@@ -1,0 +1,101 @@
+// Inside Weir: one command, the crates that the tools build in, and what those
+// keep on a computer. An arrow lies with its start, and ends at another tool as a
+// whole, so this repository needs no other tool's files. `weir-git-tree` runs in a
+// tool's build, and `weir-testing` and `packages/make-drives` in tests, so they
+// have no box.
+model {
+  extend boomdrive.weir {
+    command = container 'weir' {
+      description 'Checks kinds, writes and publishes schemas'
+      metadata {
+        paths [
+          'crates/weir/**',
+          'crates/weir-command/**',
+          'crates/weir-adapters/**',
+          'crates/weir-pack/**',
+          'crates/weir-schema/**',
+          'packages/schema-effect/**',
+          'pack/**'
+        ]
+      }
+    }
+    // No program of their own. Every tool builds in the nine crates of `core`
+    // together, and of `records` each tool only those that it needs.
+    core = component 'Store, keys and sync' {
+      description 'Keeps and syncs the data of every tool'
+      metadata {
+        paths [
+          'crates/weir-attach/**',
+          'crates/weir-bounded/**',
+          'crates/weir-decide/**',
+          'crates/weir-drive-id/**',
+          'crates/weir-instance/**',
+          'crates/weir-resident/**',
+          'crates/weir-sign/**',
+          'crates/weir-tree/**',
+          'crates/weir-words/**'
+        ]
+      }
+    }
+    records = component 'Shared records' {
+      description 'Inbox, kinds and ledger, for the tools that need them'
+      metadata {
+        paths [
+          'crates/weir-branch/**',
+          'crates/weir-cadence/**',
+          'crates/weir-capture/**',
+          'crates/weir-delivery/**',
+          'crates/weir-duration/**',
+          'crates/weir-engine/**',
+          'crates/weir-kinds/**',
+          'crates/weir-ledger/**',
+          'crates/weir-policy/**',
+          'crates/weir-signals/**',
+          'crates/weir-terminal/**'
+        ]
+      }
+    }
+    stores = store 'Stores of a tool' {
+      description 'Its events, one store for each drive'
+      metadata {
+        paths ['crates/weir-resident/src/store.rs']
+      }
+    }
+    attachment = store 'host.toml' {
+      description 'The account and drives of a computer'
+      metadata {
+        paths ['crates/weir-attach/src/attachment.rs', 'crates/weir-attach/src/folder.rs']
+      }
+    }
+    keys = store 'Credential store' {
+      description 'Keys and secrets of a computer'
+      metadata {
+        paths ['crates/weir-attach/src/keychain.rs', 'crates/weir-attach/src/systemd.rs']
+      }
+    }
+    inbox = store 'Inbox branch' {
+      description 'Captures, moves and items, in git'
+      metadata {
+        paths ['crates/weir-signals/src/layout.rs', 'crates/weir-branch/src/write.rs']
+      }
+    }
+    you -[calls]-> command 'runs'
+    command -[calls]-> github 'publishes schemas to'
+    command -[calls]-> core 'calls'
+    command -[calls]-> records 'calls'
+    records -[calls]-> core 'builds on'
+    records -[calls]-> inbox 'writes'
+    core -[calls]-> stores 'reads and writes'
+    core -[calls]-> attachment 'reads and writes'
+    core -[calls]-> keys 'keeps keys in'
+    core -[calls]-> boomdrive.cloud 'attaches to, syncs with'
+  }
+}
+
+views {
+  view weir of boomdrive.weir {
+    title 'Inside Weir'
+    include *, -> boomdrive.weir ->
+    autoLayout LeftRight 90 50
+  }
+}

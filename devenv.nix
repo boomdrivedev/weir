@@ -196,6 +196,9 @@ let
   };
 in
 {
+  # check-structure, likec4 and the viewer that `devenv up structure` starts.
+  imports = [ "${inputs.boomdrive}/nix/devenv/structure.nix" ];
+
   packages = [
     pkgs.git
     pkgs.jq

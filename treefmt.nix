@@ -13,6 +13,8 @@
     "pnpm-lock.yaml"
     ".mcp.json"
     ".claude/settings.json"
+    # LikeC4's files, whose format root:lint-structure checks.
+    "structure/*.c4"
     # The two license texts, each kept as issued
     # (each-tool-is-licensed-mit-or-apache-2-0).
     "LICENSE-MIT"

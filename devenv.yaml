@@ -12,6 +12,11 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
+  # Gives check-structure and likec4, and the shared part of the drawing in
+  # structure/. Under another name the shared part is not taken.
+  boomdrive:
+    url: github:boomdrivedev/boomdrive/a7a71341e9fd111e46bd37d0d86bc07398d6d4e2
+    flake: false
   # The published schemas, at the set that holds the ledger in its one
   # version, marked beta.
   schemas:
