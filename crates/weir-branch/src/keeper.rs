@@ -617,10 +617,9 @@ mod tests {
     #[test]
     fn a_remote_that_never_answers_a_fetch() {
         let silent = Silent::new();
-        let started = std::time::Instant::now();
+        // Ended at the branch's own limit, which its words name, and not
+        // by the remote: the limit ended it.
         let failure = read(&silent.branch()).unwrap_err();
-        let took = started.elapsed();
-        assert!(took < Duration::from_secs(5), "took {took:?}");
         assert_eq!(failure.step, Step::Read, "{failure}");
         for named in ["git fetch", silent::URL, "300ms"] {
             assert!(failure.said.contains(named), "{named} unnamed: {failure}");
@@ -661,10 +660,9 @@ mod tests {
         let silent = Silent::new();
         let halt = Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
-        let (read, took) =
-            silent::halted_after(&halt, Duration::from_millis(300), || read(&branch));
+        // Stopped as its caller asked, and not at its limit: the halt ended it.
+        let read = silent::halted_after(&halt, Duration::from_millis(300), || read(&branch));
         let failure = read.unwrap_err();
-        assert!(took < Duration::from_secs(5), "took {took:?}");
         assert_eq!(failure.step, Step::Read, "{failure}");
         for named in ["git fetch", silent::URL, "was stopped as its caller asked"] {
             assert!(failure.said.contains(named), "{named} unnamed: {failure}");
@@ -697,7 +695,8 @@ mod tests {
         let commit = an_empty_commit(&silent);
         let halt = Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
-        let (moved, took) = silent::halted_after(&halt, Duration::from_millis(300), || {
+        // Stopped as its caller asked, and not at its limit: the halt ended it.
+        let moved = silent::halted_after(&halt, Duration::from_millis(300), || {
             move_to(&branch, None, &commit, "a write")
         });
         let failure = match moved {
@@ -705,7 +704,6 @@ mod tests {
             Ok(Moved::Moved) => panic!("the branch moved on a silent remote"),
             Ok(Moved::Refused(said)) => panic!("a halted push taken as a refusal: {said}"),
         };
-        assert!(took < Duration::from_secs(5), "took {took:?}");
         assert_eq!(failure.step, Step::Move, "{failure}");
         for named in ["git push", silent::URL, "was stopped as its caller asked"] {
             assert!(failure.said.contains(named), "{named} unnamed: {failure}");

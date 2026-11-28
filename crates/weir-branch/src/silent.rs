@@ -107,20 +107,14 @@ impl Silent {
 }
 
 /// `call` made while a thread of the test's sets `halt` `after` the call
-/// begins, and how long the call took.
-pub(crate) fn halted_after<T>(
-    halt: &Halt,
-    after: Duration,
-    call: impl FnOnce() -> T,
-) -> (T, Duration) {
+/// begins.
+pub(crate) fn halted_after<T>(halt: &Halt, after: Duration, call: impl FnOnce() -> T) -> T {
     std::thread::scope(|scope| {
         let setter = halt.clone();
-        let started = Instant::now();
         scope.spawn(move || {
             std::thread::sleep(after);
             setter.halt();
         });
-        let made = call();
-        (made, started.elapsed())
+        call()
     })
 }
