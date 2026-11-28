@@ -2,7 +2,7 @@
 //! "record holds a key once" and "record refuses a delivery out of its
 //! shape" (100, 101, 104, 108; S24; core.47).
 
-use weir_delivery::{record, Delivery, Reader, Record, Recorded};
+use crate::{record, Delivery, Reader, Record, Recorded};
 
 const KEY: &str = "place/7f3a/end/2";
 const AT: &str = "2026-11-08T10:02:00-05:00";

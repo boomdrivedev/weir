@@ -3,7 +3,7 @@
 //! a key or a reader the records do not hold" (102, 104, 106, 110; S24;
 //! core.48, core.50).
 
-use weir_delivery::{confirm, owed, record, Confirmed, Record, Recorded};
+use crate::{confirm, owed, record, Confirmed, Record, Recorded};
 
 const KEY: &str = "place/7f3a/end/2";
 const AT: &str = "2026-11-08T10:02:00-05:00";
@@ -66,7 +66,7 @@ fn a_second_confirmation() {
     let again = confirm(&records, KEY, "planner", "2026-11-09T08:00:00-05:00").unwrap();
     assert_eq!(
         again,
-        Confirmed::Already(weir_delivery::Time::parse(CONFIRMED_AT, "at").unwrap())
+        Confirmed::Already(crate::Time::parse(CONFIRMED_AT, "at").unwrap())
     );
 }
 

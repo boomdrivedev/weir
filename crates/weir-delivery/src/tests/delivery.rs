@@ -2,7 +2,7 @@
 //! the four of C.8", "A message keeps its lines" and "A delivery's expiry is
 //! its recorded time and its span" (100, 104; C.8; core.49).
 
-use weir_delivery::{
+use crate::{
     Confirmation, Delivery, Handover, Key, Known, Message, Reader, Record, Span, Time, Way,
 };
 

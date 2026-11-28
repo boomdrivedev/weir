@@ -2,7 +2,7 @@
 //! way are each one line" and "A time is RFC 3339, kept as written" (C.8;
 //! core.14, core.47).
 
-use weir_delivery::{Key, Message, Reader, Span, Time, Way};
+use crate::{Key, Message, Reader, Span, Time, Way};
 
 #[test]
 fn a_key_holding_a_line_break() {
