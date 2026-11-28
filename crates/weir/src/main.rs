@@ -352,3 +352,6 @@ fn print(command: &str, mut lines: impl Iterator<Item = String>) -> Exit {
         Err(error) => failed(command, &format!("standard output: {error}")),
     }
 }
+
+#[cfg(test)]
+mod tests;
