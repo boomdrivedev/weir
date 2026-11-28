@@ -2,16 +2,13 @@
 //! excerpts as they stand, held to the scenarios of inbox-items (36, 128,
 //! 129; C.2; core.20, core.21).
 
-mod common;
-
 use weir_capture::{Capture, Nature, OwnSignal, RuleMove, RuleOutcome, Taken};
 use weir_policy::Priority;
-use weir_signals::{InboxAt, Write};
+use weir_signals::InboxAt;
 
-use common::{after, capture, empty, paths, recfix};
+use super::common::{after, capture, empty, paths, recfix};
 
 const FIRST: &str = "point-releases-20261112T103000Z";
-const NEXT: &str = "point-releases-20261112T110000Z";
 const CLOSED_AT: &str = "2026-11-12T10:30:04Z";
 
 /// A release under `key`, released at `event_at`, its own excerpt
@@ -104,68 +101,4 @@ fn a_rules_item_closes_with_its_brief() {
     );
     assert!(closed.rule_item("point-releases").is_none());
     assert_eq!(closed.item_signals(FIRST).len(), 2);
-}
-
-#[test]
-fn a_closed_items_rule_makes_its_next_item() {
-    let inbox = two_releases();
-    let closed = after(&inbox, &inbox.close_rule_item(FIRST, CLOSED_AT).unwrap());
-    let next = took(
-        &closed,
-        &release(
-            "release/mise/2026.11.3",
-            "2026-11-12T10:40:00Z",
-            "mise 2026.11.3",
-            NEXT,
-        ),
-    );
-    assert_eq!(next.rule_item("point-releases").unwrap().item.item, NEXT);
-    assert_eq!(next.item_signals(FIRST).len(), 2);
-    assert_eq!(next.item_signals(NEXT).len(), 1);
-}
-
-#[test]
-fn an_item_closes_once() {
-    let inbox = two_releases();
-    let closed = after(&inbox, &inbox.close_rule_item(FIRST, CLOSED_AT).unwrap());
-    let refused = closed
-        .close_rule_item(FIRST, "2026-11-12T11:00:00Z")
-        .unwrap_err();
-    assert_eq!(refused.0[0].field.as_deref(), Some("closed_at"));
-}
-
-#[test]
-fn an_item_no_rule_made_does_not_close() {
-    let inbox = empty();
-    let inbox = after(
-        &inbox,
-        &inbox
-            .propose_item("pin-mise", "inquiry/toolchain#3", "operator", CLOSED_AT)
-            .unwrap(),
-    );
-    let refused = inbox.close_rule_item("pin-mise", CLOSED_AT).unwrap_err();
-    assert_eq!(refused.0[0].field.as_deref(), Some("rule"));
-    let refused = inbox
-        .close_rule_item("no-such-item", CLOSED_AT)
-        .unwrap_err();
-    assert_eq!(refused.0[0].what, "no-such-item");
-}
-
-#[test]
-fn a_close_at_no_time() {
-    let refused = two_releases()
-        .close_rule_item(FIRST, "half past ten")
-        .unwrap_err();
-    assert_eq!(refused.0[0].field.as_deref(), Some("closed_at"));
-}
-
-#[test]
-fn an_item_record_changed_otherwise_is_refused() {
-    let inbox = two_releases();
-    let path = format!("inbox/items/{FIRST}/item.rec");
-    let text = inbox.files()[&path].replace("priority: low", "priority: high");
-    let mut write = Write::new();
-    write.put(&path, format!("{text}closed_at: {CLOSED_AT}\n"));
-    let refused = inbox.check(&write).unwrap_err();
-    assert_eq!(refused.0[0].what, path);
 }

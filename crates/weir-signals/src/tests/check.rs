@@ -2,12 +2,10 @@
 //! write only adds, and is checked against the tip it is formed on, which
 //! a write formed elsewhere meets too (41, 46; core.21, core.24, core.26).
 
-mod common;
-
+use crate::{InboxAt, Refused, Write};
 use weir_capture::rec;
-use weir_signals::{InboxAt, Refused, Write};
 
-use common::{a_move, after, capture, empty, moved, with_signals};
+use super::common::{a_move, after, capture, empty, moved, with_signals};
 
 const AT: &str = "2026-10-25T09:00:00Z";
 
@@ -159,7 +157,9 @@ fn a_write_formed_elsewhere() {
     // One that keeps every rule is taken, and gives the inbox after it.
     let drop = promote.replace("move: promote", "move: drop");
     let after = inbox.check(&one(path, &format!("{tip}\n{drop}"))).unwrap();
-    assert!(after.standing(&common::signal("release/x#2")).is_some());
+    assert!(after
+        .standing(&super::common::signal("release/x#2"))
+        .is_some());
 }
 
 #[test]

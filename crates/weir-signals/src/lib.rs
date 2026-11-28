@@ -36,3 +36,6 @@ pub use layout::Place;
 pub use moves::{Batch, Decision, Move, NewMove, Proposal, Word};
 pub use signal::{ReadSignal, Signal, SignalId};
 pub use write::{NotTaken, Refused, Write};
+
+#[cfg(test)]
+mod tests;

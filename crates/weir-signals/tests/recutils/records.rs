@@ -2,8 +2,6 @@
 //! format first, every `.rec` file passes `recfix`, and each reads back as
 //! it was written (40; core.22, core.24).
 
-mod common;
-
 use weir_capture::rec;
 use weir_capture::{LeftOut, Nature, OwnSignal, RawFile, Taken};
 use weir_signals::format::Format;
@@ -12,7 +10,7 @@ use weir_signals::{
     SignalId, Word, Write,
 };
 
-use common::{a_move, capture, empty, key, recfix, signal};
+use super::common::{a_move, capture, empty, key, recfix, signal};
 
 const AT: &str = "2026-10-25T09:00:00Z";
 

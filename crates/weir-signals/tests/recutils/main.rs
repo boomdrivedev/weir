@@ -1,7 +1,21 @@
+//! The crate's records held to GNU recutils itself: each test here runs
+//! `recfix` or `recsel` over what the crate forms (core.24), the seam with
+//! a real tool. Every other test of the crate is a unit in `src/tests`,
+//! starting no process (logic-is-tested-as-units-and-few-tests-run-the-binary).
 //! The tests' recutils helper: what it holds to `recfix` and reads with
-//! `recsel` is GNU recutils' own reading (core.24).
+//! `recsel` is GNU recutils' own reading.
 
+mod batches;
+mod closes;
 mod common;
+mod import;
+mod items;
+mod moves;
+mod pack;
+mod records;
+mod rules;
+mod sends;
+mod signals;
 
 use common::{recfix, recsel_value, run};
 
