@@ -1,11 +1,11 @@
 //! A rule's item is named for its rule and its window's close (128, 129;
 //! C.5, C.9; record 0011).
 
+use crate::{Policy, Rule};
 use jiff::tz::{TimeZone, TimeZoneDatabase};
 use jiff::Timestamp;
-use weir_policy::{Policy, Rule};
 
-const C9: &str = include_str!("c9.toml");
+const C9: &str = include_str!("../../tests/c9.toml");
 
 fn instant(text: &str) -> Timestamp {
     text.parse().expect(text)

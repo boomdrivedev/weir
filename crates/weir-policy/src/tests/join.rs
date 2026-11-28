@@ -1,10 +1,10 @@
 //! An attendee joins by its address and a speaker by its name (119, 121;
 //! record 0011).
 
+use crate::{Facts, People, Value};
 use serde_json::json;
-use weir_policy::{Facts, People, Value};
 
-const C9: &str = include_str!("c9.toml");
+const C9: &str = include_str!("../../tests/c9.toml");
 
 fn c9() -> People {
     People::read(C9).expect("C.9's people list")

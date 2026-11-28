@@ -1,9 +1,9 @@
 //! Reading a policy gives the first rule whose match holds, and a capture
 //! as it lands is read by rules on stated facts alone (117, 124, 125; I10).
 
+use crate::{Facts, People, Policy, Priority, Stated};
 use jiff::Timestamp;
 use serde_json::json;
-use weir_policy::{Facts, People, Policy, Priority, Stated};
 
 const NOW: &str = "2026-11-12T10:05:00Z";
 
@@ -32,7 +32,7 @@ fn capture<'a>(facts: &'a Facts, source: &'a str, title: Option<&'a str>) -> Sta
     }
 }
 
-fn name(rule: Option<&weir_policy::Rule>) -> Option<&str> {
+fn name(rule: Option<&crate::Rule>) -> Option<&str> {
     rule.map(|rule| rule.name.as_str())
 }
 

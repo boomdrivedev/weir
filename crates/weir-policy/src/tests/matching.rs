@@ -1,9 +1,9 @@
 //! A rule's match reads facts and the capture's age alone (123; record
 //! 0011).
 
+use crate::{Facts, Match, People, Policy, Value};
 use jiff::SignedDuration;
 use serde_json::json;
-use weir_policy::{Facts, Match, People, Policy, Value};
 
 /// The match a rule's `when` spells.
 fn when(when: &str) -> Match {

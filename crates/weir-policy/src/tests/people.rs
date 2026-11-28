@@ -1,9 +1,9 @@
 //! The people list is read whole and refused naming the field (119; C.9;
 //! record 0011).
 
-use weir_policy::{About, Org, People, Person};
+use crate::{About, Org, People, Person};
 
-const C9: &str = include_str!("c9.toml");
+const C9: &str = include_str!("../../tests/c9.toml");
 
 fn refused(settings: &str) -> String {
     match People::read(settings) {

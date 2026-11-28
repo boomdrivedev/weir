@@ -1,9 +1,9 @@
 //! A fact is a name with one value or several, and each name has one sort
 //! (117, 118; C.1, C.9; record 0011).
 
+use crate::{sort, FactError, Facts, Sort, Value};
 use jiff::civil::date;
 use serde_json::{json, Number};
-use weir_policy::{sort, FactError, Facts, Sort, Value};
 
 fn text(text: &str) -> Value {
     Value::Text(text.to_string())

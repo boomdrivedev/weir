@@ -1,7 +1,7 @@
 //! Facts at rest are one `fact` field per value (C.2, C.9; record 0011).
 
+use crate::Facts;
 use serde_json::json;
-use weir_policy::Facts;
 
 #[test]
 fn facts_at_rest_in_their_names_order() {

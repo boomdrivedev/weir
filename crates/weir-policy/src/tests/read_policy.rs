@@ -1,10 +1,10 @@
 //! A policy is read whole and refused naming the field (122, 123; C.9;
 //! record 0011).
 
+use crate::{Match, Outcome, Policy, Priority, Test, Value};
 use weir_cadence::Schedule;
-use weir_policy::{Match, Outcome, Policy, Priority, Test, Value};
 
-const C9: &str = include_str!("c9.toml");
+const C9: &str = include_str!("../../tests/c9.toml");
 
 /// The field a policy is refused naming.
 fn refused(settings: &str) -> String {
