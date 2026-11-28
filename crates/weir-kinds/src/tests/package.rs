@@ -3,7 +3,7 @@
 //! naming every field that fails it (89, 90, 92; C.4 as amended at
 //! blueprints 361a599; S17; core.43).
 
-use weir_kinds::{read_package, ContentHash, Identity, Package, Problem, Refusal};
+use crate::{read_package, ContentHash, Identity, Package, Problem, Refusal};
 
 const REVIEW: &str = r#"
 [kinds.review]

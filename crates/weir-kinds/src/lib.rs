@@ -103,3 +103,6 @@ pub use toml;
 /// The engine's crate, whose types a statechart kind's statechart is read
 /// into (81, C.4; section 9), so that a caller names the same version.
 pub use weir_engine;
+
+#[cfg(test)]
+mod tests;

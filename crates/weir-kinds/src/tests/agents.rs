@@ -2,13 +2,11 @@
 //! kind's table that holds agents and declares no kind, read apart from the
 //! kinds as settings given to a kind declared elsewhere (52, 57, 58; C.4).
 
-mod common;
-
 use std::collections::BTreeMap;
 
-use common::read;
-use weir_kinds::toml::Table;
-use weir_kinds::KindAgents;
+use super::common::read;
+use crate::toml::Table;
+use crate::KindAgents;
 
 fn table(text: &str) -> Table {
     text.parse().unwrap()
@@ -106,7 +104,7 @@ fn settings_carry_every_field_as_written() {
 
 #[test]
 fn a_table_with_neither_agents_nor_stages_is_still_a_kind_with_no_stage() {
-    let refusal = weir_kinds::read_kinds("[kinds.tidy]\nowner = \"docs\"\n").unwrap_err();
+    let refusal = crate::read_kinds("[kinds.tidy]\nowner = \"docs\"\n").unwrap_err();
     let fields: Vec<_> = refusal.problems.iter().map(|p| p.field.as_str()).collect();
     assert_eq!(fields, ["kinds.tidy.stages"]);
     assert!(refusal.problems[0]

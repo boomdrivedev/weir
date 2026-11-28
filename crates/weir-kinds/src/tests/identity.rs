@@ -2,7 +2,7 @@
 //! back, and a kind named with its source or version left out reads into
 //! its parts (88; C.4 as amended at blueprints 361a599; core.42).
 
-use weir_kinds::{Identity, NamedKind, LAUNCH, REPO};
+use crate::{Identity, NamedKind, LAUNCH, REPO};
 
 const A_NAME_IS: &str = "a name is one or more ASCII letters, digits, `_` and `-`";
 const A_VERSION_IS: &str =

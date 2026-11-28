@@ -2,13 +2,11 @@
 //! reads as its form, and a section the reader does not know never fails
 //! the read (51 to 54, 56; C.4).
 
-mod common;
-
 use std::time::Duration;
 
-use common::read;
-use weir_kinds::toml::Table;
-use weir_kinds::{Deliverable, End, Repeat};
+use super::common::read;
+use crate::toml::Table;
+use crate::{Deliverable, End, Repeat};
 
 fn table(text: &str) -> Table {
     text.parse().unwrap()

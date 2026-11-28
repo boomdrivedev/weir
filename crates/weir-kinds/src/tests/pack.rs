@@ -17,13 +17,13 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use serde::de::DeserializeOwned;
-use serde::Deserialize;
-use weir_kinds::weir_engine::Region;
-use weir_kinds::{
+use crate::weir_engine::Region;
+use crate::{
     read_elaboration, read_kinds, read_lock, read_package_dir, ContentHash, Declaration, End,
     Identity, Kind, Package, ParamAgents, Params, Problem, StatechartKind,
 };
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
 
 /// A case as its `case.toml` writes it: a field the format does not name
 /// fails the read, naming it, and so does a case of no form or of several.
@@ -586,7 +586,7 @@ fn read_laid_out(
     package: &PackageCase,
     held: &Identity,
     depth: &[&str],
-) -> Result<Result<Package, weir_kinds::Refusal>, String> {
+) -> Result<Result<Package, crate::Refusal>, String> {
     let top = tempfile::tempdir().map_err(|error| format!("a temporary folder: {error}"))?;
     let mut dir = top.path().to_path_buf();
     dir.extend(depth);

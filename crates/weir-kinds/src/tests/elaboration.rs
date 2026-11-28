@@ -2,11 +2,9 @@
 //! elaborations: a read of the kinds returns it unread and never fails on
 //! it, and a read of the elaboration checks it whole (55, 56, 57; S11).
 
-mod common;
-
-use common::read;
-use weir_kinds::toml::{Table, Value};
-use weir_kinds::{read_elaboration, Elaboration, Ending};
+use super::common::read;
+use crate::toml::{Table, Value};
+use crate::{read_elaboration, Elaboration, Ending};
 
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()

@@ -3,7 +3,7 @@
 //! table of settings under any other key, naming it (57, 88; C.4 as
 //! amended at blueprints 361a599; core.42; record 0004).
 
-use weir_kinds::{check_name, read_kinds, Problem};
+use crate::{check_name, read_kinds, Problem};
 
 const A_NAME_IS: &str = "a name is one or more ASCII letters, digits, `_` and `-`";
 const A_KINDS_NAME_IS: &str = "a kind's name is one or more ASCII letters, digits, `_` and `-`";

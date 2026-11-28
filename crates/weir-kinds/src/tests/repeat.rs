@@ -1,10 +1,8 @@
 //! A stage reads whether it repeats per task group, and a repeat the format
 //! does not allow is refused naming the field (53, 57; C.4).
 
-mod common;
-
-use common::read;
-use weir_kinds::{Deliverable, End, Problem, Repeat};
+use super::common::read;
+use crate::{Deliverable, End, Problem, Repeat};
 
 // A stage reads whether it repeats per task group.
 

@@ -1,10 +1,8 @@
 //! The same declaration always reads the same, and reading it depends on
 //! its text alone (58, 82, I7; S10).
 
-mod common;
-
-use common::read;
-use weir_kinds::{Deliverable, End, Kind};
+use super::common::read;
+use crate::{Deliverable, End, Kind};
 
 /// Each stage of a kind by name, with its end.
 fn stages(kind: &Kind) -> Vec<(&str, &End)> {

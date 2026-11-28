@@ -2,7 +2,7 @@
 //! path, and spells and reads back as `sha256:` and 64 lowercase hex
 //! digits (90, C.4; S18; core.44).
 
-use weir_kinds::ContentHash;
+use crate::ContentHash;
 
 const A_CONTENT_HASH_IS: &str = "a content hash is `sha256:` and 64 lowercase hex digits";
 

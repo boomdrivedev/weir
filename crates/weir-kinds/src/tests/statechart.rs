@@ -3,10 +3,8 @@
 //! kinds and checked whole, every failing field refused by its path (51,
 //! 52, 57, 81, 94, 95; C.4; core.54).
 
-mod common;
-
-use weir_kinds::toml::Table;
-use weir_kinds::{read_kinds, Declaration, Refusal, StatechartKind};
+use crate::toml::Table;
+use crate::{read_kinds, Declaration, Refusal, StatechartKind};
 
 /// The declaration `text` read, which must read.
 fn reads(text: &str) -> Declaration {
@@ -129,12 +127,12 @@ fn kind(name: &str, fields: &str) -> String {
 #[test]
 fn read_kinds_gives_the_engines_types() {
     let persona = statechart(PERSONA, "persona");
-    let chart: &weir_kinds::weir_engine::Statechart = &persona.statechart;
+    let chart: &crate::weir_engine::Statechart = &persona.statechart;
     assert_eq!(chart.name, "persona");
     assert_eq!(chart.version, 1);
     assert_eq!(persona.name(), "persona");
     assert_eq!(persona.version(), 1);
-    let region: &weir_kinds::weir_engine::Region = &chart.regions["stages"];
+    let region: &crate::weir_engine::Region = &chart.regions["stages"];
     assert_eq!(region.initial, "build");
 }
 
@@ -444,9 +442,9 @@ fn guarded(guards: &[&str]) -> String {
 
 #[test]
 fn every_form_of_guard_reads() {
+    use crate::toml::Value;
+    use crate::weir_engine::{ChildrenTest, Guard, Test};
     use std::time::Duration;
-    use weir_kinds::toml::Value;
-    use weir_kinds::weir_engine::{ChildrenTest, Guard, Test};
 
     let text = guarded(&[
         r#"{ all = [{ always = true }] }"#,
@@ -634,7 +632,7 @@ decision = { answers = ["yes"] }
 
 #[test]
 fn a_statechart_reads_as_written() {
-    let declaration = common::read("persona.toml").unwrap();
+    let declaration = super::common::read("persona.toml").unwrap();
     let persona = &declaration.statecharts["persona"];
     assert_eq!(persona.title, "Persona test");
     assert_eq!(persona.branch, "persona");
@@ -680,7 +678,7 @@ fn a_statechart_reads_as_written() {
 
 #[test]
 fn a_states_params_read_as_the_stage_templates() {
-    use weir_kinds::{Deliverable, Join, ParamAgents, Params};
+    use crate::{Deliverable, Join, ParamAgents, Params};
 
     let declaration = reads(&format!(
         "{PERSONA}\n{}",
@@ -757,7 +755,7 @@ fn with_params(params: &[&str]) -> String {
 
 #[test]
 fn a_join_of_all_any_or_a_count() {
-    use weir_kinds::Join;
+    use crate::Join;
 
     let p = statechart(
         &with_params(&[r#"{ join = "any" }"#, r#"{ join = "count:3" }"#]),
@@ -839,7 +837,7 @@ fn an_agents_rule_of_the_wrong_shape() {
 
 #[test]
 fn any_template_or_atom_name_reads() {
-    use weir_kinds::weir_engine::Guard;
+    use crate::weir_engine::Guard;
 
     let anything = statechart(
         r#"
@@ -906,10 +904,10 @@ transitions = [{ when = { always = true }, to = "nowhere" }]
 
 #[test]
 fn a_statechart_kind_beside_a_simple_kind() {
-    use weir_kinds::{Deliverable, End, Join, ParamAgents};
+    use crate::{Deliverable, End, Join, ParamAgents};
 
-    let declaration = common::read("persona.toml").unwrap();
-    assert_eq!(common::read("persona.toml").unwrap(), declaration);
+    let declaration = super::common::read("persona.toml").unwrap();
+    assert_eq!(super::common::read("persona.toml").unwrap(), declaration);
     assert_eq!(declaration.kinds.keys().collect::<Vec<_>>(), ["bump"]);
     let bump = &declaration.kinds["bump"];
     assert_eq!(bump.version, 2);
