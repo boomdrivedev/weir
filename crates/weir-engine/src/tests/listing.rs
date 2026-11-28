@@ -1,11 +1,9 @@
 //! The engine lists the names a statechart reads and runs (98).
 
-mod common;
-
 use std::collections::BTreeSet;
 
-use common::*;
-use weir_engine::{names, Guard, Test};
+use super::common::*;
+use crate::{names, Guard, Test};
 
 fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| name.to_string()).collect()

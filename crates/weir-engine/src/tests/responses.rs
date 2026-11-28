@@ -1,11 +1,9 @@
 //! A response is applied once, and its pattern binds the argument its
 //! answer gives (97).
 
-mod common;
-
-use common::*;
-use weir_engine::toml::{Table, Value};
-use weir_engine::{tick, Applied, Phase, Planned};
+use super::common::*;
+use crate::toml::{Table, Value};
+use crate::{tick, Applied, Phase, Planned};
 
 #[test]
 fn a_response_applied_once() {
@@ -71,7 +69,7 @@ fn two_regions_take_one_response_in_one_tick() {
         vec![
             (
                 "down",
-                weir_engine::State {
+                crate::State {
                     transitions: vec![transition(response("go"), "up")],
                     ..state()
                 },

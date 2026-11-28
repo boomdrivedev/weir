@@ -1,12 +1,10 @@
 //! The engine refuses a state or a template it cannot read, naming the
 //! path (96, 97).
 
-mod common;
-
 use std::collections::BTreeMap;
 
-use common::*;
-use weir_engine::{start, tick, Refusal};
+use super::common::*;
+use crate::{start, tick, Refusal};
 
 #[test]
 fn a_region_the_statechart_does_not_hold() {

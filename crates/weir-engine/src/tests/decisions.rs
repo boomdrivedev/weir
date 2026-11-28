@@ -1,9 +1,7 @@
 //! A decision stands while its state is active (97).
 
-mod common;
-
-use common::*;
-use weir_engine::{decisions, Decision, Standing};
+use super::common::*;
+use crate::{decisions, Decision, Standing};
 
 #[test]
 fn a_decision_stands_while_its_state_is_active() {

@@ -1,10 +1,8 @@
 //! The tick answers from its inputs alone (69, 96, 98, 99; S21).
 
-mod common;
-
-use common::*;
-use weir_engine::toml::{Table, Value};
-use weir_engine::{tick, Fired, Phase, Planned};
+use super::common::*;
+use crate::toml::{Table, Value};
+use crate::{tick, Fired, Phase, Planned};
 
 #[test]
 fn the_lamp_switched_on() {

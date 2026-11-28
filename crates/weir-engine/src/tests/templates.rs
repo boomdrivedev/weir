@@ -2,16 +2,14 @@
 //! entered, keeps it when left, reads it by its final states and moves it
 //! by an enter (96, 97).
 
-mod common;
-
 use std::collections::BTreeMap;
 
-use common::*;
-use weir_engine::toml::Value;
-use weir_engine::{tick, Guard, Phase, Statechart};
+use super::common::*;
+use crate::toml::Value;
+use crate::{tick, Guard, Phase, Statechart};
 
 /// The lamp's `on`'s transitions, to be changed.
-fn on_transitions(chart: &mut Statechart) -> &mut Vec<weir_engine::Transition> {
+fn on_transitions(chart: &mut Statechart) -> &mut Vec<crate::Transition> {
     &mut chart
         .regions
         .get_mut("power")

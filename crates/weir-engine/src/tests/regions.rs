@@ -2,11 +2,9 @@
 //! fires, every guard reading the one snapshot and the state as given
 //! (96).
 
-mod common;
-
-use common::*;
-use weir_engine::toml::{Table, Value};
-use weir_engine::{tick, Applied, Fired, Guard, Phase, Planned, State};
+use super::common::*;
+use crate::toml::{Table, Value};
+use crate::{tick, Applied, Fired, Guard, Phase, Planned, State};
 
 #[test]
 fn the_first_transition_whose_guard_holds() {
@@ -74,7 +72,7 @@ fn innermost_first_at_most_one_per_region() {
 
 /// A lamp of two regions: `power`, `off` moving `on` when `lamp.switch`
 /// reads `up`, and `shade`, `down` moving `up` when `power` is `on`.
-fn lamp_with_a_shade() -> weir_engine::Statechart {
+fn lamp_with_a_shade() -> crate::Statechart {
     let mut chart = one_region(is("lamp.switch", "up"));
     let down = State {
         transitions: vec![transition(

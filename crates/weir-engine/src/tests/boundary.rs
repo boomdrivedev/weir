@@ -2,13 +2,11 @@
 //! names an object the family's readers run, or the toy its tests run,
 //! as a whole word in any case (98).
 
-mod common;
-
 use std::fs;
 use std::path::Path;
 
-use common::*;
-use weir_engine::names;
+use super::common::*;
+use crate::names;
 
 /// The objects the family's readers run, which the engine never names.
 const READERS_OBJECTS: [&str; 10] = [
@@ -39,6 +37,10 @@ fn holds_word(text: &str, word: &str) -> bool {
 fn files(dir: &Path, found: &mut Vec<(String, String)>) {
     for entry in fs::read_dir(dir).expect("a readable directory") {
         let path = entry.expect("a directory entry").path();
+        // The crate's tests, under src/tests, are not its code.
+        if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests") {
+            continue;
+        }
         if path.is_dir() {
             files(&path, found);
         } else {

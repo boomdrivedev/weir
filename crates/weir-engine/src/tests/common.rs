@@ -5,13 +5,13 @@
 
 use std::collections::BTreeMap;
 
-use time::format_description::well_known::Rfc3339;
-use time::{Duration, OffsetDateTime};
-use weir_engine::toml::{Table, Value};
-use weir_engine::{
+use crate::toml::{Table, Value};
+use crate::{
     ChildrenTest, Decision, Effect, Guard, ObjectState, Region, Related, Response, Snapshot, State,
     Statechart, Test, Transition,
 };
+use time::format_description::well_known::Rfc3339;
+use time::{Duration, OffsetDateTime};
 
 /// The lamp: one region, `power`. `off` carries the decision `switch`; a
 /// response `mode <name>` keeps it `off` planning `set_mode`, and a

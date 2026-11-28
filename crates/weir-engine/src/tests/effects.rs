@@ -1,11 +1,9 @@
 //! Firing plans its effects, each only while its proof is absent, and
 //! records the move (96).
 
-mod common;
-
-use common::*;
-use weir_engine::toml::{Table, Value};
-use weir_engine::{tick, Phase, Planned, State, Statechart, Transition};
+use super::common::*;
+use crate::toml::{Table, Value};
+use crate::{tick, Phase, Planned, State, Statechart, Transition};
 
 /// A planned effect's atom, region and phase.
 fn planned(effects: &[Planned]) -> Vec<(&str, &str, Phase)> {

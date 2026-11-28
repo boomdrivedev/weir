@@ -1,13 +1,11 @@
 //! Each guard tried through the tick, over a lamp of one region whose one
 //! transition is under the guard (94, 96, 98).
 
-mod common;
-
-use common::*;
+use super::common::*;
+use crate::toml::value::Datetime;
+use crate::toml::Value;
+use crate::{tick, ChildrenTest, Guard, ObjectState, Snapshot, Statechart, Test};
 use time::format_description::well_known::Rfc3339;
-use weir_engine::toml::value::Datetime;
-use weir_engine::toml::Value;
-use weir_engine::{tick, ChildrenTest, Guard, ObjectState, Snapshot, Statechart, Test};
 
 /// Whether the lamp of one region, in `off`, moves under `guard` over
 /// `snapshot`.
@@ -221,7 +219,7 @@ fn no_evidence_of_the_engines_own() {
 fn a_sibling_region() {
     let shade = |guard: Guard| {
         let mut chart = one_region(guard);
-        let up = weir_engine::State {
+        let up = crate::State {
             regions: [(
                 "slat".to_string(),
                 region("shut", vec![("shut", state()), ("open", state())]),

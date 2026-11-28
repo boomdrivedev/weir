@@ -1,9 +1,7 @@
 //! An object starts in its initial states (96, 97).
 
-mod common;
-
-use common::*;
-use weir_engine::{start, Statechart};
+use super::common::*;
+use crate::{start, Statechart};
 
 #[test]
 fn a_lamp_starts_off() {
