@@ -41,6 +41,10 @@ fn the_commands_code_names_no_tool() {
         let mut in_folder = 0;
         for entry in fs::read_dir(&dir).unwrap() {
             let file = entry.unwrap().path();
+            // The command's tests, under src/tests, are not its code.
+            if file == dir.join("tests") {
+                continue;
+            }
             let text = fs::read_to_string(&file).unwrap();
             assert!(
                 named(&text).is_empty(),
