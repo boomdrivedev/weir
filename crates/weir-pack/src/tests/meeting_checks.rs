@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use weir_pack::{check_meeting_lines, Breach, Meetings, RawPlace};
+use crate::{check_meeting_lines, Breach, Meetings, RawPlace};
 
 fn meeting(key: &str, event_at: &str, more: &str) -> String {
     format!(

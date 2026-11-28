@@ -2,7 +2,7 @@
 //! keeps an index of the statement's clauses" (conformance-pack; 67;
 //! core.37).
 
-use weir_pack::{read_index, Clause, Pack};
+use crate::{read_index, Clause, Pack};
 
 /// The sections of Parts A and B and the clauses each holds, as the
 /// statement numbers them.
@@ -43,7 +43,7 @@ fn the_statements_sections() -> Vec<(&'static str, Vec<Clause>)> {
     ]
 }
 
-fn the_packs_index() -> weir_pack::Index {
+fn the_packs_index() -> crate::Index {
     let pack = Pack::embedded();
     let text = std::str::from_utf8(pack.file("clauses.toml").expect("the pack's index")).unwrap();
     read_index(text).unwrap_or_else(|why| panic!("{why}"))

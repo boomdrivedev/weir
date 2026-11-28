@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use weir_pack::{check, satisfies, Clause, Fault, Pack, Shape};
+use crate::{check, satisfies, Clause, Fault, Pack, Shape};
 
 #[test]
 fn the_repositorys_pack() {

@@ -3,11 +3,11 @@
 //! ticked twice and compared" and "The pack holds the tick cases" (C.7;
 //! 96 to 99; S21).
 
-use weir_pack::{read_tick_case, run_tick_case, Pack, Shape};
+use crate::{read_tick_case, run_tick_case, Pack, Shape};
 
 /// The case `tick/<name>` of a pack holding `files`, each by its path from
 /// the case's folder.
-fn case_of(name: &str, files: &[(&str, &str)]) -> weir_pack::Case {
+fn case_of(name: &str, files: &[(&str, &str)]) -> crate::Case {
     let pack = Pack::from_files(
         files
             .iter()
@@ -187,8 +187,8 @@ const THE_CASES: [(&str, &[u32]); 15] = [
 
 #[test]
 fn the_cases_named() {
+    use crate::Clause;
     use std::collections::BTreeSet;
-    use weir_pack::Clause;
 
     let pack = Pack::embedded();
     let names: BTreeSet<String> = pack

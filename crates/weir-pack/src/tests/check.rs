@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::Path;
 
-use weir_pack::{check, Clause, Fault, Pack, Shape};
+use crate::{check, Clause, Fault, Pack, Shape};
 
 /// A small index: one clause or a few in each counted section, A.13 and
 /// A.14 among them, the pack's own and the never-does clauses, and a section of Part

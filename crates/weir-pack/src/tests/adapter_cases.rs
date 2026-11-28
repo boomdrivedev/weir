@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
-use weir_pack::{read_adapter_case, AdapterCase, Case, LinesCase, Pack, RawPlace, Shape};
+use crate::{read_adapter_case, AdapterCase, Case, LinesCase, Pack, RawPlace, Shape};
 
 /// Every case of lines in the pack, read.
 fn lines_cases(pack: &Pack) -> Vec<(Case, LinesCase)> {
@@ -178,7 +178,7 @@ fn the_checks_over_one_cases_lines_on_two_machines() {
         .unwrap();
     let out = tempfile::tempdir().unwrap();
     case.write_to(out.path()).unwrap();
-    let from_folder = weir_pack::check_lines(
+    let from_folder = crate::check_lines(
         &read.lines,
         RawPlace::Folder(&out.path().join("raw")),
         read.exited_ok,

@@ -6,12 +6,10 @@
 
 use std::collections::BTreeMap;
 
+use crate::{compare_report, compare_tip, read_host_case, verdict, HostCase, Machine, Pack, Shape};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_capture::{Failure, Key, Refused, Report};
-use weir_pack::{
-    compare_report, compare_tip, read_host_case, verdict, HostCase, Machine, Pack, Shape,
-};
 
 const NOTES: &str = "## acme 1.0\n\n- the shim fixed\n";
 

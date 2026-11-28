@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use weir_pack::{check_lines, Breach, RawPlace};
+use crate::{check_lines, Breach, RawPlace};
 
 fn offer(key: &str, more: &str) -> String {
     format!(

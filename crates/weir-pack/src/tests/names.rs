@@ -36,6 +36,10 @@ fn named(text: &str) -> Vec<&'static str> {
 fn files(dir: &Path, found: &mut Vec<(String, String)>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
+        // The crate's tests, under src/tests, are not its code.
+        if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests") {
+            continue;
+        }
         if path.is_dir() {
             files(&path, found);
         } else {

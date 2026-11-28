@@ -2,11 +2,11 @@
 //! store's starting records and one call" and "A delivery case names one
 //! thing that must come of its call" (C.7, C.8).
 
-use weir_pack::{read_delivery_case, Pack, Shape};
+use crate::{read_delivery_case, Pack, Shape};
 
 /// The case `delivery/<name>` of a pack holding `files`, each by its path
 /// from the case's folder.
-fn case_of(name: &str, files: &[(&str, &str)]) -> weir_pack::Case {
+fn case_of(name: &str, files: &[(&str, &str)]) -> crate::Case {
     let pack = Pack::from_files(
         files
             .iter()
@@ -83,7 +83,7 @@ fn a_case_that_expects_both_records_and_a_refusal() {
     let read = read_delivery_case(&one).unwrap();
     assert_eq!(read.id, "delivery/one");
     assert_eq!(read.start.len(), 1);
-    assert!(matches!(&read.expected, weir_pack::Outcome::Added(added) if added.len() == 1));
+    assert!(matches!(&read.expected, crate::Outcome::Added(added) if added.len() == 1));
 }
 
 #[test]
@@ -198,20 +198,20 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 21] = [
     ),
 ];
 
-fn outcome(outcome: &weir_pack::Outcome) -> &'static str {
+fn outcome(outcome: &crate::Outcome) -> &'static str {
     match outcome {
-        weir_pack::Outcome::Added(_) => "added",
-        weir_pack::Outcome::Held => "held",
-        weir_pack::Outcome::Already(_) => "already",
-        weir_pack::Outcome::Refused { .. } => "refused",
-        weir_pack::Outcome::Owed { .. } => "owed",
+        crate::Outcome::Added(_) => "added",
+        crate::Outcome::Held => "held",
+        crate::Outcome::Already(_) => "already",
+        crate::Outcome::Refused { .. } => "refused",
+        crate::Outcome::Owed { .. } => "owed",
     }
 }
 
 #[test]
 fn the_cases_named() {
+    use crate::Clause;
     use std::collections::BTreeSet;
-    use weir_pack::Clause;
 
     let pack = Pack::embedded();
     let names: BTreeSet<String> = pack
@@ -412,15 +412,15 @@ fn the_cases_through_a_store_of_each_spelling() {
     for (store, verdicts) in [
         (
             "a list",
-            weir_pack::conform_deliveries(&pack, stores::List::default),
+            crate::conform_deliveries(&pack, stores::List::default),
         ),
         (
             "recutils",
-            weir_pack::conform_deliveries(&pack, stores::Recutils::default),
+            crate::conform_deliveries(&pack, stores::Recutils::default),
         ),
         (
             "JSON lines",
-            weir_pack::conform_deliveries(&pack, stores::JsonLines::default),
+            crate::conform_deliveries(&pack, stores::JsonLines::default),
         ),
     ] {
         assert_eq!(verdicts.len(), THE_CASES.len(), "{store}");
@@ -431,7 +431,7 @@ fn the_cases_through_a_store_of_each_spelling() {
 
 #[test]
 fn a_store_that_drops_expired_deliveries() {
-    let verdicts = weir_pack::conform_deliveries(&Pack::embedded(), stores::DropsExpired::default);
+    let verdicts = crate::conform_deliveries(&Pack::embedded(), stores::DropsExpired::default);
     let said = verdict_of(&verdicts, "an-expired-delivery-is-shown")
         .as_ref()
         .expect_err("the case fails");
@@ -448,8 +448,7 @@ fn a_store_that_drops_expired_deliveries() {
 
 #[test]
 fn a_store_that_loses_known_names() {
-    let verdicts =
-        weir_pack::conform_deliveries(&Pack::embedded(), stores::LosesKnownNames::default);
+    let verdicts = crate::conform_deliveries(&Pack::embedded(), stores::LosesKnownNames::default);
     let said = verdict_of(&verdicts, "a-name-stays-known")
         .as_ref()
         .expect_err("the case fails");
@@ -470,8 +469,8 @@ fn a_case_read_from_its_folder() {
         .unwrap();
     let pack = Pack::read(dir.path()).unwrap();
     assert_eq!(pack.files().len(), built_in.files.len(), "its folder alone");
-    let first = weir_pack::conform_deliveries(&pack, stores::List::default);
-    let second = weir_pack::conform_deliveries(&pack, stores::Recutils::default);
+    let first = crate::conform_deliveries(&pack, stores::List::default);
+    let second = crate::conform_deliveries(&pack, stores::Recutils::default);
     assert_eq!(first, [(format!("delivery/{name}"), Ok(()))]);
     assert_eq!(first, second, "the same verdict from its own files alone");
 }
@@ -483,7 +482,7 @@ fn a_store_implemented_outside_the_crate() {
         .unwrap();
     let case = read_delivery_case(&case).unwrap();
     let mut store = stores::List::default();
-    weir_pack::run_delivery_case(&case, &mut store).unwrap();
+    crate::run_delivery_case(&case, &mut store).unwrap();
     assert_eq!(
         store.adds, 2,
         "the starting records, then what the call gave"
@@ -520,7 +519,7 @@ fn a_case_whose_answer_differs() {
         .map(|(path, text)| (*path, text.as_str()))
         .collect();
     let case = read_delivery_case(&case_of("handed-and-still-owed", &files)).unwrap();
-    let said = weir_pack::run_delivery_case(&case, &mut stores::List::default()).unwrap_err();
+    let said = crate::run_delivery_case(&case, &mut stores::List::default()).unwrap_err();
     assert_eq!(said.len(), 1, "{said:#?}");
     assert!(
         said[0].starts_with(

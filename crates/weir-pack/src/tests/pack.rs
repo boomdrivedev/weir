@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::Path;
 
-use weir_pack::{Pack, Shape};
+use crate::{Pack, Shape};
 
 /// The repository's pack, read from its folder.
 fn from_the_folder() -> Pack {
