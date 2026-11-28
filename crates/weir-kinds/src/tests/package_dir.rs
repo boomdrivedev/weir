@@ -10,9 +10,7 @@ use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use weir_kinds::{
-    read_package, read_package_dir, ContentHash, Identity, Package, Problem, Refusal,
-};
+use crate::{read_package, read_package_dir, ContentHash, Identity, Package, Problem, Refusal};
 
 const REVIEW: &str = r#"
 [kinds.review]

@@ -2,10 +2,8 @@
 //! fails it, a deliverable not of the six spellings among them (51, 52,
 //! 54, 57, 81; S12).
 
-mod common;
-
-use common::read;
-use weir_kinds::{read_kinds, Problem, Refusal};
+use super::common::read;
+use crate::{read_kinds, Problem, Refusal};
 
 /// The fields the fixture `name` is refused naming, in the order named.
 fn fields(name: &str) -> Vec<String> {

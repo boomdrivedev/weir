@@ -1,6 +1,6 @@
 //! The fixtures every test reads: declarations under `tests/fixtures/`.
 
-use weir_kinds::{read_kinds, Declaration, Refusal};
+use crate::{read_kinds, Declaration, Refusal};
 
 /// The fixture `name` read as a declaration.
 pub fn read(name: &str) -> Result<Declaration, Refusal> {

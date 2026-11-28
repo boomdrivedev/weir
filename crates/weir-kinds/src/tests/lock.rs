@@ -4,8 +4,8 @@
 //! package is checked against it (91, 93, C.4 as amended at blueprints
 //! 361a599; S18; core.30, core.45).
 
-use weir_kinds::toml::{Table, Value};
-use weir_kinds::{
+use crate::toml::{Table, Value};
+use crate::{
     read_lock, read_package, spell_lock, Checked, ContentHash, Identity, Lock, LockEntry, Mismatch,
     Package, Problem,
 };
