@@ -2,13 +2,11 @@
 //! it, held to the scenarios of shared-branch-write (44 to 48, 50, 71;
 //! record 0008 as amended 2026-11-12).
 
-mod common;
-
 use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 
-use common::{
+use super::common::{
     all_commits, ask, at, git, header, left_in, message, now, parents, seed, working, write_of,
     Stage,
 };
@@ -362,7 +360,7 @@ fn only_the_writes_files_change() {
         ),
         "inbox/moves/moves.rec"
     );
-    let files = common::files(&git_dir, &landed.commit);
+    let files = super::common::files(&git_dir, &landed.commit);
     assert_eq!(files.len(), 51);
     assert_eq!(files["inbox/moves/moves.rec"], replaced);
     assert_eq!(working_state(&tree), before, "the working tree changed");
@@ -409,7 +407,7 @@ fn the_commits_message() {
 #[test]
 fn a_branch_with_no_remote_takes_no_halt() {
     let folder = tempfile::tempdir().unwrap();
-    let git_dir = common::working(folder.path(), "repo", &[("README", "an inbox\n")]);
+    let git_dir = super::common::working(folder.path(), "repo", &[("README", "an inbox\n")]);
     let halt = Halt::default();
     halt.halt();
     let landed = landed(
@@ -420,5 +418,5 @@ fn a_branch_with_no_remote_takes_no_halt() {
         )
         .unwrap(),
     );
-    assert_eq!(common::tip(&git_dir, "inbox"), Some(landed.commit));
+    assert_eq!(super::common::tip(&git_dir, "inbox"), Some(landed.commit));
 }

@@ -1,8 +1,6 @@
 //! The lock that keeps one machine's writers in turn, held to the scenarios
 //! of shared-branch-lock (44, 49; core.28).
 
-mod common;
-
 use std::cell::Cell;
 use std::fs;
 use std::path::Path;
@@ -10,7 +8,7 @@ use std::sync::Barrier;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use common::{ask, at, commits_since, left_in, now, parents, seed, write_of, Stage};
+use super::common::{ask, at, commits_since, left_in, now, parents, seed, write_of, Stage};
 use time::format_description::well_known::Rfc3339;
 use weir_branch::{write, Branch, Broken, Landed, WriteError, Written, LOCK};
 
@@ -137,7 +135,7 @@ fn many_writers_on_one_machine_each_land_on_the_last() {
     );
     let tip = stage.tip().unwrap();
     assert_eq!(commits_since(&stage.remote, Some(&a), &tip).len(), 12);
-    assert_eq!(common::files(&stage.remote, &tip).len(), 13);
+    assert_eq!(super::common::files(&stage.remote, &tip).len(), 13);
     no_lock_left(&stage.cache("cache"));
 }
 
@@ -197,7 +195,7 @@ fn the_lock_is_let_go_on_every_end() {
     assert!(panicked.is_err());
     no_lock_left(&cache);
 
-    let repo = common::bare(stage.folder.path(), "local.git");
+    let repo = super::common::bare(stage.folder.path(), "local.git");
     write(&Branch::local("inbox", &repo), &asked, |_| {
         assert!(
             repo.join(LOCK).exists(),
