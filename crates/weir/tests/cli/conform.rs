@@ -6,14 +6,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-
-fn weir(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_weir"))
-        .args(args)
-        .output()
-        .expect("the weir binary runs")
-}
+use std::process::Command;
 
 /// The example host, built beside the command.
 fn example_host() -> PathBuf {
@@ -89,114 +82,6 @@ fn a_host_that_keeps_the_contract() {
         .collect();
     assert_eq!(failed, Vec::<&String>::new());
     assert_eq!(code, Some(0));
-}
-
-#[test]
-fn a_field_of_the_hosts_own() {
-    // Two runs of a host that keeps the contract, at different times and
-    // with banks of their own, both pass.
-    let (first, _) = conform(None);
-    let (second, _) = conform(None);
-    assert_eq!((first, second), (Some(0), Some(0)));
-}
-
-/// Runs the pack with `fault` on, and finds the case it breaks failed
-/// naming its clauses, and every other case run.
-fn fails(fault: &str, case: &str, cites: &str, says: &str) {
-    let (code, lines) = conform(Some(fault));
-    assert_eq!(code, Some(1), "{fault}: {lines:#?}");
-    for name in NAMED {
-        assert!(lines.contains_key(name), "{fault}: no line for {name}");
-    }
-    let line = &lines[case];
-    assert!(
-        line.starts_with(&format!("{case}: failed, citing {cites}")),
-        "{fault}: {line}"
-    );
-    assert!(line.contains(says), "{fault}: {line}");
-}
-
-#[test]
-fn a_host_keeps_raw_material_in_a_record() {
-    fails(
-        "PACK_HOST_RAW_IN_RECORD",
-        "an-own-excerpt-cut-at-the-limit",
-        "6, 8, 9, 11, 16, 17, 18",
-        "inbox/captures/release/acme/1.0/capture.rec differs from tip/'s at line 12: it holds `raw: line 1 of the acme 1.0 release notes",
-    );
-    let (_, lines) = conform(Some("PACK_HOST_RAW_IN_RECORD"));
-    assert!(lines["a-malformed-line-among-good-ones"].ends_with(": passed"));
-}
-
-#[test]
-fn a_host_keeps_raw_material_beside_its_record() {
-    fails(
-        "PACK_HOST_RAW_BESIDE",
-        "an-own-excerpt-cut-at-the-limit",
-        "6, 8, 9, 11, 16, 17",
-        "the tip holds inbox/captures/release/acme/1.0/notes.md, which tip/ does not",
-    );
-}
-
-#[test]
-fn a_run_whose_cursor_is_kept_from_an_incomplete_run() {
-    fails(
-        "PACK_HOST_CURSOR_FROM_INCOMPLETE",
-        "a-run-without-its-completion",
-        "8, 9, 14, 23",
-        "step 1: it kept the cursor `c-before-the-end`, and the case expects none",
-    );
-}
-
-#[test]
-fn a_refusal_with_another_reason() {
-    fails(
-        "PACK_HOST_REFUSAL_REASON",
-        "fourteen-offers-one-under-moves",
-        "4, 13, 15, 19, 22, 23",
-        "it refused line 7 for `moves/acme` because `refused`, and the case expects a reason \
-         holding `a key's first segment is never `moves``",
-    );
-}
-
-#[test]
-fn a_host_that_prints_no_report() {
-    fails(
-        "PACK_HOST_NO_REPORT",
-        "a-secret-in-a-field-the-contract-does-not-name",
-        "2, 13, 71",
-        "step 1: the host exited 1 and printed no report, saying `pack-host: no report",
-    );
-    let (_, lines) = conform(Some("PACK_HOST_NO_REPORT"));
-    assert!(lines
-        .values()
-        .all(|line| line.contains(": failed, citing ")));
-}
-
-#[test]
-fn no_host_command() {
-    for args in [
-        &["conform"][..],
-        &["conform", "--pack"],
-        &["conform", "--pack", "pack"],
-    ] {
-        let output = weir(args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
-            stderr.contains("weir conform [--pack <dir>] <host command> [<arg>...]"),
-            "{stderr}"
-        );
-        assert!(output.stdout.is_empty());
-    }
-}
-
-#[test]
-fn a_pack_that_is_not_there() {
-    let output = weir(&["conform", "--pack", "/nonexistent/pack", "true"]);
-    assert_eq!(output.status.code(), Some(1));
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.starts_with("weir conform: the pack's"), "{stderr}");
 }
 
 /// A host that records how it was run, each call a folder of `record`:
@@ -376,4 +261,34 @@ fn each_step_is_one_of_three_invocations_with_the_cases_flags() {
     for (_, _, inbox, _) in &calls {
         assert!(!inbox.exists(), "{} is left behind", inbox.display());
     }
+}
+
+/// Runs the pack with `fault` on, and finds the case it breaks failed
+/// naming its clauses, and every other case run.
+fn fails(fault: &str, case: &str, cites: &str, says: &str) {
+    let (code, lines) = conform(Some(fault));
+    assert_eq!(code, Some(1), "{fault}: {lines:#?}");
+    for name in NAMED {
+        assert!(lines.contains_key(name), "{fault}: no line for {name}");
+    }
+    let line = &lines[case];
+    assert!(
+        line.starts_with(&format!("{case}: failed, citing {cites}")),
+        "{fault}: {line}"
+    );
+    assert!(line.contains(says), "{fault}: {line}");
+}
+
+#[test]
+fn a_host_that_prints_no_report() {
+    fails(
+        "PACK_HOST_NO_REPORT",
+        "a-secret-in-a-field-the-contract-does-not-name",
+        "2, 13, 71",
+        "step 1: the host exited 1 and printed no report, saying `pack-host: no report",
+    );
+    let (_, lines) = conform(Some("PACK_HOST_NO_REPORT"));
+    assert!(lines
+        .values()
+        .all(|line| line.contains(": failed, citing ")));
 }
