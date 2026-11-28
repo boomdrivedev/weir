@@ -30,9 +30,6 @@ pub mod line;
 pub mod rec;
 pub mod take;
 
-#[cfg(test)]
-mod testing;
-
 pub use capture::{CameIn, Capture};
 pub use cut::{closing_line, cut, Cut, LeftOut, SMALLEST_LIMIT};
 pub use declaration::{
@@ -51,3 +48,6 @@ pub use take::{
     RuleMove, RuleOutcome, Take, TakeError, Taken, REPORT_FORMAT,
 };
 pub use weir_policy::Facts;
+
+#[cfg(test)]
+mod tests;

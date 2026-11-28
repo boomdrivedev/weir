@@ -1,16 +1,14 @@
 //! Taking lines through a host's inbox and bank, held to the scenarios of
 //! capture-take, with in-memory fakes of both.
 
-mod fakes;
-
 use std::fs;
 
+use crate::take::{take, Bank, Inbox, OwnSignal, RawFile, Refused, Take, TakeError, Taken};
+use crate::{closing_line, cut, CameIn, Capture, Facts, Key, Nature, SMALLEST_LIMIT};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_capture::take::{take, Bank, Inbox, OwnSignal, RawFile, Refused, Take, TakeError, Taken};
-use weir_capture::{closing_line, cut, CameIn, Capture, Facts, Key, Nature, SMALLEST_LIMIT};
 
-use fakes::{host, Banked, Call};
+use super::fakes::{host, Banked, Call};
 
 const LIMIT: usize = 8192;
 
@@ -125,7 +123,7 @@ fn offer(key: &str, extra: &str) -> String {
 
 const RAW_AND_EXCERPT: &str = r#", "raw": ["notes.md"], "excerpt": {"text": "the notes", "kind": "ask", "asserted_by": "jdx/mise", "assertion": "a release", "subjects": [], "argues_with": [], "position": "notes"}"#;
 
-fn keys(report: &weir_capture::Report) -> Vec<&str> {
+fn keys(report: &crate::Report) -> Vec<&str> {
     report.taken.iter().map(Key::as_str).collect()
 }
 
@@ -725,7 +723,7 @@ fn the_report_serializes_to_json() {
 
 /// What one host writes of the lines of two_hosts: each capture's record,
 /// and each own signal, in the order written.
-fn one_host(machine: &str) -> (Vec<String>, Vec<Option<OwnSignal>>, weir_capture::Report) {
+fn one_host(machine: &str) -> (Vec<String>, Vec<Option<OwnSignal>>, crate::Report) {
     let text = forty_kibibytes();
     let lines = [
         offer(
