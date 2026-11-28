@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -17,8 +17,8 @@ use std::time::Duration;
 use time::OffsetDateTime;
 use weir_branch::{write, Ask, Branch, Files};
 use weir_pack::{
-    compare_report, compare_tip, read_host_case, verdict, Case, HostCase, Invocation, Machine,
-    Pack, Shape,
+    compare_report, compare_tip, read_host_case, verdict, Case, Expected, HostCase, Invocation,
+    Machine, Pack, Shape,
 };
 
 /// The branch every case seeds and every host writes (C.7).
@@ -40,9 +40,14 @@ const REDIRECTS: [&str; 7] = [
 ];
 
 /// Every host case of `pack` run against `program` with `args`, a line
-/// printed for each; whether every case passed, or why the cases could not
-/// be run at all.
-pub fn conform(pack: &Pack, program: &str, args: &[&str]) -> Result<bool, String> {
+/// printed on `out` for each; whether every case passed, or why the cases
+/// could not be run at all.
+pub fn conform(
+    pack: &Pack,
+    program: &str,
+    args: &[&str],
+    out: &mut dyn Write,
+) -> Result<bool, String> {
     let hostname = short_hostname()?;
     let mut passed = true;
     for case in pack.cases(Shape::Host) {
@@ -57,7 +62,7 @@ pub fn conform(pack: &Pack, program: &str, args: &[&str]) -> Result<bool, String
                 format!("{}: failed: the case does not read: {why}", case.name)
             }
         };
-        println!("{line}");
+        let _ = writeln!(out, "{line}");
     }
     Ok(passed)
 }
@@ -232,7 +237,7 @@ fn run_case(case: &HostCase, program: &str, args: &[&str], hostname: &str) -> Ve
     let mut said = Vec::new();
     let began = OffsetDateTime::now_utc();
     for (n, step) in (1..).zip(&case.steps) {
-        match run_step(
+        let ran = run_step(
             case,
             &step.invocation,
             program,
@@ -240,16 +245,13 @@ fn run_case(case: &HostCase, program: &str, args: &[&str], hostname: &str) -> Ve
             &repo,
             &case_dir,
             scratch.path(),
-        ) {
+        );
+        match step_says(n, &step.expected, ran) {
+            Ok(differences) => said.extend(differences),
             Err(why) => {
-                said.push(format!("step {n}: {why}"));
+                said.push(why);
                 break;
             }
-            Ok(printed) => said.extend(
-                compare_report(&step.expected, &printed)
-                    .into_iter()
-                    .map(|difference| format!("step {n}: {difference}")),
-            ),
         }
     }
     let ended = OffsetDateTime::now_utc();
@@ -330,11 +332,39 @@ fn run_step(
         .stderr(Stdio::piped())
         .output()
         .map_err(|error| format!("the host could not be run: {error}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    last_report(&output.stdout, &output.stderr, output.status.code())
+}
+
+/// What step `n` of a case says: each way the report it printed differs
+/// from the one it `expected`, or why it printed none, which ends the
+/// case's steps; each named by its step.
+pub(crate) fn step_says(
+    n: u32,
+    expected: &Expected,
+    printed: Result<String, String>,
+) -> Result<Vec<String>, String> {
+    match printed {
+        Err(why) => Err(format!("step {n}: {why}")),
+        Ok(printed) => Ok(compare_report(expected, &printed)
+            .into_iter()
+            .map(|difference| format!("step {n}: {difference}"))
+            .collect()),
+    }
+}
+
+/// The report a step of the host printed, the last line of its `stdout`
+/// that holds more than blanks; or, where it printed none, how the host
+/// exited, `code` or ended by a signal, and the last line of its `stderr`.
+pub(crate) fn last_report(
+    stdout: &[u8],
+    stderr: &[u8],
+    code: Option<i32>,
+) -> Result<String, String> {
+    let stdout = String::from_utf8_lossy(stdout);
     if let Some(last) = stdout.lines().rev().find(|line| !line.trim().is_empty()) {
         return Ok(last.to_string());
     }
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = String::from_utf8_lossy(stderr);
     let said = stderr
         .lines()
         .rev()
@@ -343,7 +373,7 @@ fn run_step(
             || "saying nothing".to_string(),
             |line| format!("saying `{}`", line.trim()),
         );
-    let exit = match output.status.code() {
+    let exit = match code {
         Some(code) => format!("exited {code}"),
         None => "was ended by a signal".to_string(),
     };
