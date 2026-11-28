@@ -1,11 +1,9 @@
 //! The shared helpers do what the other tests rest on: a seeded branch
 //! reads back as it was seeded, and `recfix` refuses what is no record.
 
-mod common;
-
 use std::collections::BTreeMap;
 
-use common::{bare, commits_since, files, message, parents, recfix, recfix_says, seed, tip};
+use super::common::{bare, commits_since, files, message, parents, recfix, recfix_says, seed, tip};
 
 #[test]
 fn a_seeded_branch_reads_back_as_it_was_seeded() {

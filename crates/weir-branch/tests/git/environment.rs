@@ -2,12 +2,10 @@
 //! writes only the git directory the crate names. The variables are the
 //! process's, so this binary holds one test alone.
 
-mod common;
-
 use std::fs;
 use std::path::Path;
 
-use common::{ask, bare, now, refs, seed, tip, write_of};
+use super::common::{ask, bare, now, refs, seed, tip, write_of};
 use weir_branch::{read, write, Branch, Written};
 
 /// Every file under `folder`, with its bytes.

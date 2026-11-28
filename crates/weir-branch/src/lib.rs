@@ -32,3 +32,6 @@ pub use keeper::{read, Branch, Failure, Files, Place, Step, Tip, TipError};
 pub use lock::{Broken, LOCK};
 pub use weir_bounded::Halt;
 pub use write::{write, Ask, Landed, Nothing, WriteError, Written, BOUND};
+
+#[cfg(test)]
+mod tests;

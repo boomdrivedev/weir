@@ -2,11 +2,9 @@
 //! ("A branch is read at one tip") on a remote and on a branch with no
 //! remote (78, 80; I7).
 
-mod common;
-
 use std::path::Path;
 
-use common::{bare, land_raw, refs, seed, tip};
+use super::common::{bare, land_raw, refs, seed, tip};
 use weir_branch::{read, Branch, Step};
 
 fn remote_branch(folder: &Path, remote: &Path) -> Branch {
@@ -70,7 +68,7 @@ fn a_tip_read_stays_readable() {
         assert_eq!(read(&branch).unwrap().expect("a tip").commit(), b);
         assert_eq!(tip(&repo, "inbox"), Some(b));
         // The next kind of branch starts from none.
-        common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
+        super::common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
     }
 }
 

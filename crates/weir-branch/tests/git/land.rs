@@ -2,13 +2,11 @@
 //! forming it again on a moved branch up to the writer's bound, held to
 //! the scenarios of shared-branch-write (44 to 46, 48, 79, 80; S5, S6, S7).
 
-mod common;
-
 use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 
-use common::{
+use super::common::{
     all_commits, ask, commits_since, files, message, now, parents, refs, seed, tip, write_of, Stage,
 };
 use weir_branch::{write, Branch, Files, Landed, Nothing, Tip, WriteError, Written};
@@ -34,7 +32,7 @@ fn both(folder: &Path, repo: &Path) -> [Branch; 2] {
 #[test]
 fn the_branch_stands_where_it_was_read() {
     let folder = tempfile::tempdir().unwrap();
-    let repo = common::bare(folder.path(), "repo.git");
+    let repo = super::common::bare(folder.path(), "repo.git");
     for branch in both(folder.path(), &repo) {
         let a = seed(
             &repo,
@@ -60,14 +58,14 @@ fn the_branch_stands_where_it_was_read() {
                 "the cache's ref does not follow the push"
             );
         }
-        common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
+        super::common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
     }
 }
 
 #[test]
 fn the_first_write_makes_the_branch() {
     let folder = tempfile::tempdir().unwrap();
-    let repo = common::bare(folder.path(), "repo.git");
+    let repo = super::common::bare(folder.path(), "repo.git");
     for branch in both(folder.path(), &repo) {
         assert_eq!(tip(&repo, "inbox"), None);
         let landed = landed(
@@ -80,7 +78,7 @@ fn the_first_write_makes_the_branch() {
         assert_eq!(landed.on, None);
         assert!(parents(&repo, &landed.commit).is_empty());
         assert_eq!(tip(&repo, "inbox"), Some(landed.commit));
-        common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
+        super::common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
     }
 }
 
@@ -263,7 +261,7 @@ fn two_moves_of_one_signal_in_one_second() {
 #[test]
 fn the_first_write_meets_a_branch_made_meanwhile() {
     let folder = tempfile::tempdir().unwrap();
-    let repo = common::bare(folder.path(), "repo.git");
+    let repo = super::common::bare(folder.path(), "repo.git");
     for branch in both(folder.path(), &repo) {
         let made = Cell::new(None);
         let landed = landed(
@@ -284,7 +282,7 @@ fn the_first_write_meets_a_branch_made_meanwhile() {
         let made = made.take().unwrap();
         assert_eq!(landed.tries, 2);
         assert_eq!(parents(&repo, &landed.commit), vec![made]);
-        common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
+        super::common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
     }
 }
 
@@ -406,7 +404,7 @@ fn a_write_formed_against_the_old_tip() {
     let folder = tempfile::tempdir().unwrap();
     // A repository on this machine alone, with a working tree, whose
     // reflog keeps update-ref's message.
-    let repo = common::working(folder.path(), "repo", &[("README", "an inbox\n")]);
+    let repo = super::common::working(folder.path(), "repo", &[("README", "an inbox\n")]);
     let a = seed(
         &repo,
         "inbox",
@@ -447,7 +445,7 @@ fn a_write_formed_against_the_old_tip() {
     );
     let at = files(&repo, &landed.commit);
     assert!(at.contains_key("inbox/b") && at.contains_key("inbox/c"));
-    let reflog = common::git(
+    let reflog = super::common::git(
         &repo,
         &["reflog", "show", "--format=%gs", "refs/heads/inbox"],
     );
