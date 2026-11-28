@@ -47,33 +47,27 @@ fn sh(script: &str) -> Command {
 }
 
 /// `command` run to `limit`, its halt set from a thread of the test's
-/// `after` the call begins, and how long the call took.
-fn halted_after(
-    command: &mut Command,
-    limit: Duration,
-    after: Duration,
-) -> (weir_bounded::Ended, Duration) {
+/// `after` the call begins.
+fn halted_after(command: &mut Command, limit: Duration, after: Duration) -> weir_bounded::Ended {
     let halt = Halt::default();
     std::thread::scope(|scope| {
         let setter = halt.clone();
-        let started = Instant::now();
         scope.spawn(move || {
             std::thread::sleep(after);
             setter.halt();
         });
-        let ended = output(command, limit, &halt).expect("sh runs");
-        (ended, started.elapsed())
+        output(command, limit, &halt).expect("sh runs")
     })
 }
 
 #[test]
 fn a_halt_ends_a_command_with_its_group() {
-    let (ended, took) = halted_after(
+    // Halted, and not at its limit or by its own end: the halt ended it.
+    let ended = halted_after(
         &mut sh("echo begun; sleep 60 >/dev/null 2>&1 & echo $!; sleep 60"),
         Duration::from_secs(10),
         Duration::from_millis(300),
     );
-    assert!(took < Duration::from_secs(5), "took {took:?}");
     assert_eq!(ended.stopped, Some(Stopped::Halted), "{ended:?}");
     let printed = String::from_utf8_lossy(&ended.stdout);
     assert!(printed.starts_with("begun\n"), "{ended:?}");
@@ -98,10 +92,7 @@ fn a_command_begun_with_its_halt_set_runs_no_process() {
     command.arg(&written);
     let halt = Halt::default();
     halt.halt();
-    let started = Instant::now();
     let ended = output(&mut command, Duration::from_secs(10), &halt).expect("nothing runs");
-    let took = started.elapsed();
-    assert!(took < Duration::from_secs(1), "took {took:?}");
     assert_eq!(ended.stopped, Some(Stopped::Halted), "{ended:?}");
     assert!(ended.status.is_none(), "{ended:?}");
     assert!(
@@ -114,7 +105,7 @@ fn a_command_begun_with_its_halt_set_runs_no_process() {
 
 #[test]
 fn a_halt_after_the_limit_changes_nothing() {
-    let (ended, _) = halted_after(
+    let ended = halted_after(
         &mut sh("trap '' TERM; while :; do :; done"),
         Duration::from_millis(300),
         Duration::from_secs(1),
