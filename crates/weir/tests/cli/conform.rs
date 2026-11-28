@@ -264,8 +264,8 @@ fn each_step_is_one_of_three_invocations_with_the_cases_flags() {
 }
 
 /// Runs the pack with `fault` on, and finds the case it breaks failed
-/// naming its clauses, and every other case run.
-fn fails(fault: &str, case: &str, cites: &str, says: &str) {
+/// naming its clauses, and every other case run; gives each case's line.
+fn fails(fault: &str, case: &str, cites: &str, says: &str) -> BTreeMap<String, String> {
     let (code, lines) = conform(Some(fault));
     assert_eq!(code, Some(1), "{fault}: {lines:#?}");
     for name in NAMED {
@@ -277,17 +277,17 @@ fn fails(fault: &str, case: &str, cites: &str, says: &str) {
         "{fault}: {line}"
     );
     assert!(line.contains(says), "{fault}: {line}");
+    lines
 }
 
 #[test]
 fn a_host_that_prints_no_report() {
-    fails(
+    let lines = fails(
         "PACK_HOST_NO_REPORT",
         "a-secret-in-a-field-the-contract-does-not-name",
         "2, 13, 71",
         "step 1: the host exited 1 and printed no report, saying `pack-host: no report",
     );
-    let (_, lines) = conform(Some("PACK_HOST_NO_REPORT"));
     assert!(lines
         .values()
         .all(|line| line.contains(": failed, citing ")));
