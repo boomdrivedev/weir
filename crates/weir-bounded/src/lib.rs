@@ -58,3 +58,6 @@ pub fn stopped(call: &str, remote: &str, limit: Duration) -> String {
 pub fn halted(call: &str, remote: &str) -> String {
     format!("{call} with {remote} was stopped as its caller asked")
 }
+
+#[cfg(test)]
+mod tests;

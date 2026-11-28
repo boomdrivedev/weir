@@ -29,6 +29,10 @@ fn sources() -> Vec<(PathBuf, String)> {
     fn walk(folder: &Path, found: &mut Vec<PathBuf>) {
         for entry in fs::read_dir(folder).expect("the crate's sources") {
             let path = entry.expect("a source's entry").path();
+            // The crate's tests, under src/tests, are not its code.
+            if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests") {
+                continue;
+            }
             if path.is_dir() {
                 walk(&path, found);
             } else {

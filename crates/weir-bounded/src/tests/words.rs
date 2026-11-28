@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use weir_bounded::{halted, span, stopped, GRACE, TRY_FOR};
+use crate::{halted, span, stopped, GRACE, TRY_FOR};
 
 #[test]
 fn a_stopped_calls_words_name_its_call_remote_and_limit() {
