@@ -1,7 +1,7 @@
 //! A delivery's records in JSON, held to delivery-records' "The records are
 //! spelled in JSON" (C.8; core.52).
 
-use weir_delivery::{json, Reader, Record};
+use crate::{json, Reader, Record};
 
 /// C.8's example, its four lines as written at blueprints 006fc34.
 const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}

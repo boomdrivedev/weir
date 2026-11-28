@@ -1,13 +1,11 @@
 //! Whether a thing is due (59), caught up once (60), on daylight-saving
 //! days (C.5), and through the clock (83 to 85).
 
-mod common;
-
 use std::cell::RefCell;
 
-use common::{instant, local, schedule, zone};
+use super::common::{instant, local, schedule, zone};
+use crate::{due, is_due, Clock};
 use jiff::{Timestamp, Zoned};
-use weir_cadence::{due, is_due, Clock};
 
 const NEW_YORK: &str = "America/New_York";
 

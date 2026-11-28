@@ -29,3 +29,6 @@ pub use record::{
 };
 pub use store::Store;
 pub use text::{Key, Message, Reader, Span, Time, Way};
+
+#[cfg(test)]
+mod tests;

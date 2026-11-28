@@ -3,7 +3,7 @@
 //! that hands it over" and "hand hands nothing to a reader that confirmed
 //! or is not named" (102, 103, 109; S22; core.48).
 
-use weir_delivery::{confirm, hand, owed, record, Confirmed, Handed, Record, Recorded, Time};
+use crate::{confirm, hand, owed, record, Confirmed, Handed, Record, Recorded, Time};
 
 const KEY: &str = "place/7f3a/end/2";
 const AT: &str = "2026-11-08T10:02:00-05:00";

@@ -52,3 +52,6 @@ pub fn due<C: Clock>(schedule: &Schedule, thing: &C::Thing, clock: &C) -> bool {
 pub fn machine_now() -> Zoned {
     Zoned::now()
 }
+
+#[cfg(test)]
+mod tests;

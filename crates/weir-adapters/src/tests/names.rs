@@ -38,6 +38,8 @@ fn only_the_signals_folder_import_names_a_tool() {
     let mut files: Vec<_> = fs::read_dir(&src)
         .unwrap()
         .map(|entry| entry.unwrap().path())
+        // The crate's tests, under src/tests, are not its code.
+        .filter(|path| *path != src.join("tests"))
         .collect();
     files.sort();
     assert!(files.len() > 1, "{files:?}");

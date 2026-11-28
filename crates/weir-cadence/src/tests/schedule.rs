@@ -1,13 +1,11 @@
 //! A schedule is five-field cron, and a schedule that is not is refused
 //! (C.5).
 
-mod common;
-
-use common::{disagreements, instant, local, schedule};
+use super::common::{disagreements, instant, local, schedule};
+use crate::{is_due, Field, Reason, Schedule, ScheduleError};
 use jiff::civil::Weekday;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use weir_cadence::{is_due, Field, Reason, Schedule, ScheduleError};
 
 const WEEK: i64 = 7 * 24 * 60;
 
@@ -129,7 +127,7 @@ fn both_day_fields_restricted() {
     // And 09:00 every day of two months.
     let mut day = utc("2026-11-01T09:00");
     while day.month() <= 12 && day.year() == 2026 {
-        assert_eq!(common::names(&read, &day), expected(&day), "{day}");
+        assert_eq!(super::common::names(&read, &day), expected(&day), "{day}");
         day = day.tomorrow().expect("a day later");
     }
 }

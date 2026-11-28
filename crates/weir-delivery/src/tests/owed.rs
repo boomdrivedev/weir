@@ -4,7 +4,7 @@
 //! says whether a reader's name is known" and "owed lists the deliveries
 //! done" (104 to 107, 111; I9; S22, S23; core.49, core.50, core.51).
 
-use weir_delivery::{
+use crate::{
     owed, Confirmation, Delivery, Handover, Key, Known, Message, Owed, Reader, Record, Span, Time,
     Way,
 };
@@ -92,9 +92,9 @@ fn an_expired_delivery_for_a_misspelt_reader() {
     };
     assert!(delivery.expired);
     assert!(owed.done.is_empty());
-    let before = weir_delivery::owed(&records, "2026-11-09T10:01:59-05:00").unwrap();
+    let before = crate::owed(&records, "2026-11-09T10:01:59-05:00").unwrap();
     assert!(!before.readers[0].deliveries[0].expired);
-    let at_expiry = weir_delivery::owed(&records, "2026-11-09T15:02:00Z").unwrap();
+    let at_expiry = crate::owed(&records, "2026-11-09T15:02:00Z").unwrap();
     assert!(at_expiry.readers[0].deliveries[0].expired, "at its expiry");
 }
 

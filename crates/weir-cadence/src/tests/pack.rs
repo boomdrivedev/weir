@@ -5,11 +5,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::{is_due, Schedule};
 use jiff::fmt::temporal::DateTimeParser;
 use jiff::tz::TimeZoneDatabase;
 use jiff::{Timestamp, Zoned};
 use serde::Deserialize;
-use weir_cadence::{is_due, Schedule};
 
 /// A case as its file writes it: a field the shape does not hold is
 /// refused, so a misspelt `last_run` never reads as a thing that has never
