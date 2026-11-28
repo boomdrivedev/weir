@@ -45,3 +45,6 @@ pub use host::{
 };
 pub use pack::{Case, Pack, Shape};
 pub use tick::{read_tick_case, run_tick_case, TickCase};
+
+#[cfg(test)]
+mod tests;
