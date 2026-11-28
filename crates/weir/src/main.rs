@@ -58,67 +58,80 @@ enum Command {
 }
 
 /// How a command ended: its exit status.
+#[derive(Debug, PartialEq)]
 enum Exit {
     Done,
     /// A run that could not begin, or did not finish, said why on standard
     /// error.
     Failed,
+    /// `weir check` could not read its declaration, and named it.
+    NotRead,
     /// The command line asked for no command weir has.
     Usage,
 }
 
-impl From<Exit> for ExitCode {
-    fn from(exit: Exit) -> ExitCode {
-        match exit {
-            Exit::Done => ExitCode::SUCCESS,
-            Exit::Failed => ExitCode::from(1),
-            Exit::Usage => {
-                eprint!("{}", usage());
-                ExitCode::from(2)
-            }
+impl Exit {
+    /// The exit status: 0, 1, or 2 for a file not read or a usage.
+    fn code(&self) -> u8 {
+        match self {
+            Exit::Done => 0,
+            Exit::Failed => 1,
+            Exit::NotRead | Exit::Usage => 2,
         }
     }
 }
 
-/// `weir check` is read by its parser; a built-in adapter's arguments and
-/// the import's are read by hand, the few a host appends (C.1).
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    match args.as_slice() {
-        ["check", ..] => match Cli::parse().command {
-            Command::Check { declaration } => check(&declaration),
-        },
-        ["capture", adapter @ ("folder" | "meeting"), rest @ ..] => capture(adapter, rest).into(),
-        ["import", "signals", rest @ ..] => import_signals(rest).into(),
-        ["conform", rest @ ..] => conform(rest).into(),
-        _ => Exit::Usage.into(),
+    let exit = run(&args, &mut io::stdout().lock(), &mut io::stderr().lock());
+    ExitCode::from(exit.code())
+}
+
+/// The command `args` name, writing to `out` and `err` as the process's
+/// standard output and error, and the usage on `err` where `args` name no
+/// command. `weir check` is read by its parser; a built-in adapter's
+/// arguments and the import's are read by hand, the few a host appends
+/// (C.1).
+fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
+    let exit = match args {
+        ["check", ..] => {
+            let words = std::iter::once("weir").chain(args.iter().copied());
+            match Cli::parse_from(words).command {
+                Command::Check { declaration } => check(&declaration, out, err),
+            }
+        }
+        ["capture", adapter @ ("folder" | "meeting"), rest @ ..] => {
+            capture(adapter, rest, out, err)
+        }
+        ["import", "signals", rest @ ..] => import_signals(rest, out, err),
+        ["conform", rest @ ..] => conform(rest, out, err),
+        _ => Exit::Usage,
+    };
+    if exit == Exit::Usage {
+        let _ = write!(err, "{}", usage());
     }
+    exit
 }
 
 /// `weir check`: the kinds listed on standard output and exit 0; each
 /// problem as `<field>: <reason>` on standard error and exit 1; a file it
 /// cannot read named on standard error and exit 2.
-fn check(path: &Path) -> ExitCode {
+fn check(path: &Path, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) => {
-            eprintln!("weir check: {}: {error}", path.display());
-            return ExitCode::from(2);
+            let _ = writeln!(err, "weir check: {}: {error}", path.display());
+            return Exit::NotRead;
         }
     };
     match listing(&text) {
-        Ok(lines) => {
-            for line in lines {
-                println!("{line}");
-            }
-            ExitCode::SUCCESS
-        }
+        Ok(lines) => print("check", lines.into_iter(), out, err),
         Err(problems) => {
             for problem in problems {
-                eprintln!("{problem}");
+                let _ = writeln!(err, "{problem}");
             }
-            ExitCode::from(1)
+            Exit::Failed
         }
     }
 }
@@ -220,7 +233,7 @@ fn statechart_listing(kind: &StatechartKind) -> Vec<String> {
 
 /// A built-in adapter's run: its path, then the options a host appends.
 /// The cursor is taken and never read, since neither adapter keeps one (8).
-fn capture(adapter: &str, args: &[&str]) -> Exit {
+fn capture(adapter: &str, args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = format!("capture {adapter}");
     let mut path = None;
     let mut raw_dir = None;
@@ -248,6 +261,7 @@ fn capture(adapter: &str, args: &[&str]) -> Exit {
         return failed(
             &command,
             "--raw-dir <dir> is required: the raw place a host hands the run",
+            err,
         );
     };
     let run: fn(&Path, &Path) -> Result<Vec<Line>, String> = match adapter {
@@ -255,8 +269,8 @@ fn capture(adapter: &str, args: &[&str]) -> Exit {
         _ => meeting::run,
     };
     match run(&path, &raw_dir) {
-        Ok(lines) => print(&command, lines.iter().map(Line::to_json)),
-        Err(why) => failed(&command, &why),
+        Ok(lines) => print(&command, lines.iter().map(Line::to_json), out, err),
+        Err(why) => failed(&command, &why, err),
     }
 }
 
@@ -264,7 +278,7 @@ fn capture(adapter: &str, args: &[&str]) -> Exit {
 /// `--moves` names when it names one, and on standard error each capture
 /// not read whole and each move not carried, one a line; it fails when any
 /// capture was not read, once the rest is printed (15).
-fn import_signals(args: &[&str]) -> Exit {
+fn import_signals(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "import signals";
     let mut root = None;
     let mut moves = None;
@@ -285,14 +299,19 @@ fn import_signals(args: &[&str]) -> Exit {
     };
     let reading = match signals_folder::read(&root, moves.as_deref()) {
         Ok(reading) => reading,
-        Err(why) => return failed(command, &why),
+        Err(why) => return failed(command, &why, err),
     };
-    let printed = print(command, reading.lines.iter().map(ImportLine::to_json));
+    let printed = print(
+        command,
+        reading.lines.iter().map(ImportLine::to_json),
+        out,
+        err,
+    );
     for not_read in &reading.not_read {
-        eprintln!("weir {command}: {not_read}");
+        let _ = writeln!(err, "weir {command}: {not_read}");
     }
     for not_carried in &reading.not_carried {
-        eprintln!("weir {command}: {not_carried}");
+        let _ = writeln!(err, "weir {command}: {not_carried}");
     }
     match printed {
         Exit::Done if reading.not_read.is_empty() => Exit::Done,
@@ -304,7 +323,7 @@ fn import_signals(args: &[&str]) -> Exit {
 /// and the first word that is none of them begins the host command, run
 /// with no shell (C.7). Exits 0 when every case passed, 1 when any failed,
 /// and 2 when no host command is given (65, 87).
-fn conform(args: &[&str]) -> Exit {
+fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "conform";
     let mut pack_dir = None;
     let mut args = args;
@@ -324,32 +343,37 @@ fn conform(args: &[&str]) -> Exit {
     let pack = match pack_dir {
         Some(dir) => match Pack::read(&dir) {
             Ok(pack) => pack,
-            Err(why) => return failed(command, &why),
+            Err(why) => return failed(command, &why, err),
         },
         None => Pack::embedded(),
     };
-    match conform::conform(&pack, program, host_args) {
+    match conform::conform(&pack, program, host_args, out) {
         Ok(true) => Exit::Done,
         Ok(false) => Exit::Failed,
-        Err(why) => failed(command, &why),
+        Err(why) => failed(command, &why, err),
     }
 }
 
 /// Says on standard error, in one line, why the command did not finish.
-fn failed(command: &str, why: &str) -> Exit {
-    eprintln!("weir {command}: {}", why.replace('\n', " "));
+fn failed(command: &str, why: &str, err: &mut dyn Write) -> Exit {
+    let _ = writeln!(err, "weir {command}: {}", why.replace('\n', " "));
     Exit::Failed
 }
 
 /// Prints `lines` to standard output, one a line.
-fn print(command: &str, mut lines: impl Iterator<Item = String>) -> Exit {
-    let mut out = io::BufWriter::new(io::stdout().lock());
+fn print(
+    command: &str,
+    mut lines: impl Iterator<Item = String>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Exit {
+    let mut out = io::BufWriter::new(out);
     let written = lines
         .try_for_each(|line| writeln!(out, "{line}"))
         .and_then(|()| out.flush());
     match written {
         Ok(()) => Exit::Done,
-        Err(error) => failed(command, &format!("standard output: {error}")),
+        Err(error) => failed(command, &format!("standard output: {error}"), err),
     }
 }
 
