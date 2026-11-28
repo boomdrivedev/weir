@@ -8,9 +8,9 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::{folder, meeting};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_adapters::{folder, meeting};
 use weir_capture::{read_line, Line};
 use weir_pack::{
     check_lines, read_adapter_case, satisfies, AdapterCase, BuiltIn, BuiltInCase, Clause, Pack,
