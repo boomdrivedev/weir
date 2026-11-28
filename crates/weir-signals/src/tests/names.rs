@@ -28,10 +28,14 @@ fn holds_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// Every file under `dir`, with its path.
+/// Every file under `dir`, with its path, but the crate's tests, under
+/// `src/tests`, which are not its code.
 fn files(dir: &Path, found: &mut Vec<(String, String)>) {
     for entry in fs::read_dir(dir).expect("a readable directory") {
         let path = entry.expect("a directory entry").path();
+        if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests") {
+            continue;
+        }
         if path.is_dir() {
             files(&path, found);
         } else {

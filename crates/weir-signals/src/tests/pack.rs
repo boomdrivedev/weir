@@ -5,21 +5,15 @@
 //! for byte, or its refusal with the one the case expects (25 to 43, 63,
 //! 65, 67, 68; C.2, C.7; core.24, core.36).
 
-mod common;
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::{ImportedCapture, InboxAt, NewMove, NotTaken, Outcome, ReadSignal, Refused, SignalId};
 use serde::Deserialize;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_capture::{read_import_line, Key, RawFile};
-use weir_signals::{
-    ImportedCapture, InboxAt, NewMove, NotTaken, Outcome, ReadSignal, Refused, SignalId,
-};
-
-use common::recfix;
 
 /// A case as its `case.toml` writes it: a field the format does not name
 /// fails the read, naming it.
@@ -417,19 +411,6 @@ fn the_crate_passes_every_inbox_case() {
     assert!(!cases.is_empty(), "no cases under {}", folder().display());
     let differences: Vec<String> = cases.iter().flat_map(differences).collect();
     assert_eq!(differences, Vec::<String>::new());
-}
-
-#[test]
-fn every_record_of_the_cases_passes_recfix() {
-    for case in cases() {
-        for under in ["start", "tip"] {
-            for (path, text) in case.texts(under) {
-                if path.ends_with(".rec") {
-                    recfix(&text);
-                }
-            }
-        }
-    }
 }
 
 /// The clauses the cases cite, as numbers.

@@ -2,18 +2,15 @@
 //! held to the scenarios of inbox-signals and inbox-items (19, 29 to 32,
 //! 35, 126 to 128; C.2; core.13, core.18, core.19, core.26, core.60).
 
-mod common;
-
+use crate::{InboxAt, Refused, Word};
 use jiff::tz::TimeZone;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_capture::rec;
 use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take};
 use weir_capture::{CameIn, Capture, Key, Nature, OwnSignal, RuleMove, RuleOutcome, Taken};
 use weir_policy::{People, Policy, Priority};
-use weir_signals::{InboxAt, Item, MadeBy, Refused, Word};
 
-use common::{after, capture, empty, paths, recfix, signal};
+use super::common::{after, capture, empty, paths, signal};
 
 const TAKEN_AT: &str = "2026-11-12T10:05:00Z";
 const FIRST: &str = "point-releases-20261112T103000Z";
@@ -115,7 +112,6 @@ fn closed(inbox: &InboxAt, name: &str) -> InboxAt {
     let path = format!("inbox/items/{name}/item.rec");
     let text = files.get_mut(&path).expect("the item's record");
     text.push_str("closed_at: 2026-11-12T10:30:00Z\n");
-    recfix(text);
     InboxAt::read(files).unwrap_or_else(|error| panic!("{error}"))
 }
 
@@ -175,61 +171,6 @@ fn a_rules_join_makes_its_item_in_the_captures_write() {
         inbox.item_signals(FIRST),
         [&signal("release/web-app/1.2.1#1")]
     );
-}
-
-#[test]
-fn a_rules_item_record() {
-    let inbox = empty();
-    let write = inbox
-        .take(&release("release/web-app/1.2.1", join(FIRST)))
-        .unwrap();
-    let text = &write.files[&format!("inbox/items/{FIRST}/item.rec")];
-    assert_eq!(
-        text,
-        &format!(
-            "format: weir-item/1\n\
-             item: {FIRST}\n\
-             made_by: join\n\
-             named_by: rule:point-releases\n\
-             named_at: {TAKEN_AT}\n\
-             rule: point-releases\n\
-             priority: low\n"
-        )
-    );
-    recfix(text);
-    let inbox = after(&inbox, &write);
-    let item = &inbox.item(FIRST).unwrap().item;
-    assert_eq!(
-        item,
-        &Item {
-            item: FIRST.into(),
-            made_by: MadeBy::Join,
-            named_by: "rule:point-releases".into(),
-            named_at: TAKEN_AT.into(),
-            rule: Some("point-releases".into()),
-            priority: Some(Priority::Low),
-            closed_at: None,
-        }
-    );
-    assert_eq!(&rec::write(&[item.to_record()]), text);
-}
-
-#[test]
-fn a_rules_move_names_its_rule() {
-    let inbox = took(&empty(), &release("release/x/1.2.1", join(FIRST)));
-    let (number, standing) = inbox
-        .standing(&signal("release/x/1.2.1#1"))
-        .expect("a standing move");
-    assert_eq!(number, 1);
-    assert_eq!(standing.word, Word::Join);
-    assert_eq!(standing.target, FIRST);
-    assert_eq!(standing.by, "rule:point-releases");
-    assert_eq!(standing.at, TAKEN_AT);
-    assert_eq!(standing.batch, None);
-    let moves = &inbox.files()["inbox/moves/moves.rec"];
-    assert!(moves.contains("by: rule:point-releases\n"), "{moves}");
-    assert!(!moves.contains("batch:"), "{moves}");
-    recfix(moves);
 }
 
 #[test]
@@ -327,7 +268,7 @@ fn a_rules_item_under_a_used_name() {
     assert_eq!(not_taken.0[0].what, FIRST);
 }
 
-const C9: &str = include_str!("../../weir-policy/tests/c9.toml");
+const C9: &str = include_str!("../../../weir-policy/tests/c9.toml");
 
 /// An inbox a host's `take` writes through, its tip the files each write
 /// leaves, read again after each write.

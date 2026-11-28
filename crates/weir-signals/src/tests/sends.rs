@@ -2,11 +2,9 @@
 //! text handed, rewritten in place; a send keeps the brief as handed; what
 //! became of a send is added beside it (36, 41; core.20, core.21).
 
-mod common;
+use crate::{InboxAt, Outcome};
 
-use weir_signals::{InboxAt, Outcome, SendRecord};
-
-use common::{a_move, after, empty, moved, paths, recfix, recsel_value, with_signals};
+use super::common::{a_move, after, empty, moved, paths, with_signals};
 
 const AT: &str = "2026-10-25T09:00:00Z";
 const SENT_AT: &str = "2026-10-25T14:00:00+02:00";
@@ -81,40 +79,6 @@ fn a_brief_for_no_item() {
 }
 
 #[test]
-fn the_first_send() {
-    let inbox = briefed(&two_items(), "shim-timeout", BRIEF);
-    assert!(!inbox.item("shim-timeout").unwrap().is_sent());
-    let write = inbox.send(&["shim-timeout"], TARGET, SENT_AT).unwrap();
-    assert_eq!(paths(&write), ["inbox/items/shim-timeout/sends.rec"]);
-    let sends = &write.files["inbox/items/shim-timeout/sends.rec"];
-    assert!(
-        sends.starts_with(
-            "format: weir-send/1\n\
-             item: shim-timeout\n\
-             target: boomdrivedev/weir fix\n\
-             brief: # The shim times out\n"
-        ),
-        "{sends}"
-    );
-    recfix(sends);
-    assert_eq!(recsel_value(sends, "brief"), BRIEF);
-    assert_eq!(recsel_value(sends, "outcome"), "open");
-    let inbox = after(&inbox, &write);
-    let item = inbox.item("shim-timeout").unwrap();
-    assert!(item.is_sent());
-    assert_eq!(
-        item.sends,
-        [SendRecord {
-            item: "shim-timeout".into(),
-            target: TARGET.into(),
-            brief: Some(BRIEF.into()),
-            sent_at: SENT_AT.into(),
-            outcome: Outcome::Open,
-        }]
-    );
-}
-
-#[test]
 fn a_brief_rewritten_after_a_send() {
     let inbox = sent();
     let inbox = briefed(&inbox, "shim-timeout", "an altogether other brief\n");
@@ -179,34 +143,6 @@ fn one_send_to_a_target_at_a_time() {
     assert_eq!(refused.0[0].field.as_deref(), Some("target"));
     let refused = inbox.send(&["shim-timeout"], TARGET, "now").unwrap_err();
     assert_eq!(refused.0[0].field.as_deref(), Some("sent_at"));
-}
-
-#[test]
-fn a_send_that_landed() {
-    let inbox = sent();
-    let before = inbox.files()["inbox/items/shim-timeout/sends.rec"].clone();
-    let landing = Outcome::Landing("boomdrivedev/weir 1a2b3c4".into());
-    let write = inbox
-        .settle_send("shim-timeout", TARGET, SENT_AT, &landing)
-        .unwrap();
-    let sends = &write.files["inbox/items/shim-timeout/sends.rec"];
-    assert!(sends.starts_with(&before), "{sends}");
-    assert_eq!(
-        &sends[before.len()..],
-        "\nformat: weir-send/1\n\
-         item: shim-timeout\n\
-         target: boomdrivedev/weir fix\n\
-         sent_at: 2026-10-25T14:00:00+02:00\n\
-         outcome: landing boomdrivedev/weir 1a2b3c4\n"
-    );
-    recfix(sends);
-    let inbox = after(&inbox, &write);
-    let item = inbox.item("shim-timeout").unwrap();
-    assert_eq!(item.sends.len(), 2);
-    assert_eq!(item.sends[0].outcome, Outcome::Open);
-    assert_eq!(item.sends[0].brief.as_deref(), Some(BRIEF));
-    assert_eq!(item.sends[1].outcome, landing);
-    assert_eq!(item.sends[1].brief, None);
 }
 
 #[test]

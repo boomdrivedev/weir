@@ -2,11 +2,9 @@
 //! inbox-layout: every record where the layout places it, in a format and
 //! major this crate reads (40, 42, 43).
 
-mod common;
+use crate::{InboxAt, InboxError};
 
-use weir_signals::{InboxAt, InboxError};
-
-use common::{capture, key, read};
+use super::common::{capture, key, read};
 
 fn refused(files: &[(&str, &str)]) -> InboxError {
     InboxAt::read(files.iter().copied()).expect_err("the inbox is refused")

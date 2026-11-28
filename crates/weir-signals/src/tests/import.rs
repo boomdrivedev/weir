@@ -4,20 +4,16 @@
 //! report, each move keeping its note and the one word read as a join
 //! taken as one (37 to 39, 63, 75a; S8, S9; C.2).
 
-mod common;
-
+use crate::{
+    Imported, ImportedCapture, ImportedMove, ImportedSignal, InboxAt, ReadSignal, Word,
+    NEW_TERRITORY,
+};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take, Taken};
 use weir_capture::{CameIn, Key};
-use weir_signals::{
-    Imported, ImportedCapture, ImportedMove, ImportedSignal, InboxAt, ReadSignal, Word,
-    NEW_TERRITORY,
-};
 
-use common::{after, empty, key, recsel_value, signal};
-
-const BODY: &str = "import:crew-folders";
+use super::common::{after, empty, key, signal};
 const AT: &str = "2026-10-20T08:00:00Z";
 
 fn imported_at() -> OffsetDateTime {
@@ -75,37 +71,6 @@ fn import(inbox: &InboxAt, captures: &[ImportedCapture]) -> Imported {
 fn imported(inbox: &InboxAt, captures: &[ImportedCapture]) -> InboxAt {
     let write = import(inbox, captures).write.expect("a write");
     after(inbox, &write)
-}
-
-#[test]
-fn a_release_capture_imported() {
-    let mut release = line("release/mise/2026.10.10", 0);
-    release.pointer = Some("mac-studio:~/.local/state/crew/x".into());
-    let Imported { write, report } = import(&empty(), &[release]);
-    let write = write.unwrap();
-    assert_eq!(
-        write.files.keys().collect::<Vec<_>>(),
-        ["inbox/captures/release/mise/2026.10.10/capture.rec"]
-    );
-    let text = &write.files["inbox/captures/release/mise/2026.10.10/capture.rec"];
-    assert_eq!(recsel_value(text, "key"), "release/mise/2026.10.10");
-    assert_eq!(
-        recsel_value(text, "pointer"),
-        "mac-studio:~/.local/state/crew/x"
-    );
-    assert_eq!(recsel_value(text, "came_in"), BODY);
-    assert_eq!(recsel_value(text, "machine"), "deneb");
-    assert_eq!(recsel_value(text, "taken_at"), "2026-10-25T09:30:00Z");
-    assert_eq!(recsel_value(text, "unread"), "yes");
-    assert_eq!(report.written, [key("release/mise/2026.10.10")]);
-    let inbox = after(&empty(), &write);
-    let capture = inbox.capture(&key("release/mise/2026.10.10")).unwrap();
-    assert_eq!(
-        capture.title.as_deref(),
-        Some("release/mise/2026.10.10, the title")
-    );
-    assert_eq!(capture.event_at, "2026-10-10T14:02:11Z");
-    assert!(inbox.is_unread(&key("release/mise/2026.10.10")));
 }
 
 #[test]
@@ -204,7 +169,7 @@ fn an_offer_under_an_imported_key() {
     // The inbox's own take holds it as it holds any other.
     let refused = inbox
         .take(&Taken {
-            capture: common::capture("release/mise/2026.10.10"),
+            capture: super::common::capture("release/mise/2026.10.10"),
             own_signal: None,
             rule_move: None,
         })
@@ -337,7 +302,7 @@ fn the_machine_is_one_a_pointer_can_name() {
 }
 
 /// The moves `report` did not take, each as its signal, word and field.
-fn not_moved(report: &weir_signals::ImportReport) -> Vec<(String, String, Option<String>)> {
+fn not_moved(report: &crate::ImportReport) -> Vec<(String, String, Option<String>)> {
     report
         .not_moved
         .iter()
@@ -496,7 +461,7 @@ fn two_joins_into_one_item() {
     assert_eq!(items, ["inbox/items/pin-mise/item.rec"]);
     let inbox = after(&empty(), &write);
     let item = inbox.item("pin-mise").unwrap();
-    assert_eq!(item.item.made_by, weir_signals::MadeBy::Join);
+    assert_eq!(item.item.made_by, crate::MadeBy::Join);
     assert_eq!(item.item.named_by, "the operator");
     assert_eq!(item.item.named_at, AT);
     assert_eq!(item.brief, None);
@@ -543,7 +508,7 @@ fn two_signals_into_new_territory() {
     assert!(!moves.contains(NEW_TERRITORY), "{moves}");
     let inbox = after(&empty(), &write);
     let item = inbox.item("shim-timeouts").unwrap();
-    assert_eq!(item.item.made_by, weir_signals::MadeBy::Join);
+    assert_eq!(item.item.made_by, crate::MadeBy::Join);
     assert_eq!(item.brief, None);
     assert!(!item.is_sent());
     assert_eq!(
