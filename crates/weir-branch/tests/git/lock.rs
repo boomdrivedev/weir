@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Barrier;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::common::{ask, at, commits_since, left_in, now, parents, seed, write_of, Stage};
 use time::format_description::well_known::Rfc3339;
@@ -244,24 +244,29 @@ fn a_lock_let_go_while_a_writer_waits() {
     let stage = Stage::new();
     let cache = stage.cache("cache");
     place_lock(&cache, "curation@two", Duration::ZERO);
-    let started = Instant::now();
+    let lock = cache.join(LOCK);
     let written = thread::scope(|scope| {
-        let lock = cache.join(LOCK);
+        let held = lock.clone();
         scope.spawn(move || {
             thread::sleep(Duration::from_millis(200));
-            fs::remove_file(lock).unwrap();
+            fs::remove_file(held).unwrap();
         });
+        // The writer forms its write once it holds the lock: the other
+        // writer's lock is gone by then, whenever it was let go.
         write(
             &stage.branch("cache"),
             &ask("add a", "operator@one", &now),
-            |_| Ok(write_of(&[("inbox/a", "a\n")])),
+            |_| {
+                let holds = fs::read_to_string(&lock).expect("the writer's own lock");
+                assert!(
+                    !holds.contains("curation@two"),
+                    "the writer did not wait: {holds}"
+                );
+                Ok(write_of(&[("inbox/a", "a\n")]))
+            },
         )
         .unwrap()
     });
-    assert!(
-        started.elapsed() >= Duration::from_millis(200),
-        "the writer did not wait"
-    );
     assert_eq!(written.broke(), None);
     assert_eq!(stage.tip(), Some(landed(written).commit));
     no_lock_left(&cache);
