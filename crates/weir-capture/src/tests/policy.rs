@@ -2,21 +2,16 @@
 //! scenarios of capture-take, through the fakes of a host's inbox and bank
 //! (125 to 128; C.1 step 5, C.9; core.13, core.14, core.16, core.60).
 
-mod fakes;
-
-use std::io::Write as _;
-use std::process::Command;
-
+use crate::take::{take, OwnSignal, Take, Taken};
+use crate::{CameIn, Nature, RuleMove, RuleOutcome};
 use jiff::tz::TimeZone;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_capture::take::{take, OwnSignal, Take, Taken};
-use weir_capture::{CameIn, Capture, Nature, RuleMove, RuleOutcome};
-use weir_policy::{People, Policy, Priority, Value};
+use weir_policy::{People, Policy, Priority};
 
-use fakes::host;
+use super::fakes::host;
 
-const C9: &str = include_str!("../../weir-policy/tests/c9.toml");
+const C9: &str = include_str!("../../../weir-policy/tests/c9.toml");
 
 const TAKEN_AT: &str = "2026-11-12T10:05:00Z";
 
@@ -223,49 +218,4 @@ fn two_hosts_one_policy() {
         })
         .collect();
     assert_eq!(moves, ["stand-ups", "point-releases", "point-releases"]);
-}
-
-#[test]
-fn a_captures_stated_facts_are_written_with_it() {
-    let line = meeting(
-        "meeting/file/planning",
-        "Planning",
-        r#"{"length": 900, "attendee": ["dana@acme.com"]}"#,
-    );
-    let written = written(&[line], &take_with(C9, CameIn::Run("meetings".into())));
-    let [taken] = written.as_slice() else {
-        panic!("one write: {written:?}");
-    };
-    let record = taken.capture.to_rec();
-    assert!(
-        record.ends_with("unread: yes\nfact: attendee \"dana@acme.com\"\nfact: length 900\n"),
-        "{record}"
-    );
-    assert!(!record.contains("attendee."), "{record}");
-    recfix_check(&record);
-    let read = Capture::from_rec(&record).expect("the record read back");
-    assert_eq!(read, taken.capture);
-    assert_eq!(
-        read.facts.get("attendee"),
-        Some(&[Value::Text("dana@acme.com".into())][..])
-    );
-}
-
-/// Holds `record` to `recfix --check`, as a write is held before it lands
-/// (core.24).
-fn recfix_check(record: &str) {
-    let mut file = tempfile::NamedTempFile::new().expect("a temporary file");
-    file.write_all(record.as_bytes())
-        .expect("the record written");
-    file.flush().expect("the record flushed");
-    let output = Command::new("recfix")
-        .arg("--check")
-        .arg(file.path())
-        .output()
-        .unwrap_or_else(|error| panic!("recfix is not on PATH: {error}"));
-    assert!(
-        output.status.success(),
-        "recfix refused:\n{record}\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
 }

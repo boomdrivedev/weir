@@ -3,15 +3,13 @@
 //! core.22).
 
 // The fakes are shared with take.rs, which uses all of them.
+use crate::take::{read_report, take, Refused, Report, Take};
+use crate::{CameIn, Failure, Key, REPORT_FORMAT};
 #[allow(dead_code)]
-mod fakes;
-
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_capture::take::{read_report, take, Refused, Report, Take};
-use weir_capture::{CameIn, Failure, Key, REPORT_FORMAT};
 
-use fakes::host;
+use super::fakes::host;
 
 fn key(text: &str) -> Key {
     Key::parse(text).unwrap()

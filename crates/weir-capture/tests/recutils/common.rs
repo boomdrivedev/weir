@@ -1,4 +1,4 @@
-//! What the crate's tests share: GNU recutils, from the devenv shell, run
+//! What the recutils tests share: GNU recutils, from the devenv shell, run
 //! over what the crate writes. A test that needs it fails when it is not on
 //! `PATH`.
 
