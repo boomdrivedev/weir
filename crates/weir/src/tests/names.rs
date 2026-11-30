@@ -3,7 +3,7 @@
 //! that reads it (core.2).
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The names core.2 rules out, each read as a whole word in any case.
 const TOOLS: [&str; 8] = [
@@ -33,18 +33,31 @@ fn named(text: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// Every file under `dir` and its folders, but `src/tests`.
+fn files(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        // The command's tests, under src/tests, are not its code.
+        if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests") {
+            continue;
+        }
+        if path.is_dir() {
+            files(&path, found);
+        } else {
+            found.push(path);
+        }
+    }
+}
+
 #[test]
 fn the_commands_code_names_no_tool() {
     let mut checked = 0;
     for folder in ["src", "examples"] {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(folder);
         let mut in_folder = 0;
-        for entry in fs::read_dir(&dir).unwrap() {
-            let file = entry.unwrap().path();
-            // The command's tests, under src/tests, are not its code.
-            if file == dir.join("tests") {
-                continue;
-            }
+        let mut found = Vec::new();
+        files(&dir, &mut found);
+        for file in found {
             let text = fs::read_to_string(&file).unwrap();
             assert!(
                 named(&text).is_empty(),

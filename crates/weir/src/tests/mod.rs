@@ -8,3 +8,8 @@ mod common;
 mod conform;
 mod import;
 mod names;
+
+/// The example host's bank, taken in so that its tests run with the
+/// command's.
+#[path = "../../examples/pack-host/bank.rs"]
+mod pack_host_bank;

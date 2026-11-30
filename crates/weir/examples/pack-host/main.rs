@@ -14,14 +14,12 @@
 //! reports every refusal with another reason, and `PACK_HOST_NO_REPORT`
 //! prints none.
 
-use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::env;
 use std::fs;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::rc::Rc;
 use std::time::Duration;
 
 use time::OffsetDateTime;
@@ -29,10 +27,14 @@ use weir_branch::{Ask, Branch, Files, Tip};
 use weir_capture::declaration::CAPTURE_CONFIG;
 use weir_capture::rec;
 use weir_capture::{
-    check_config, content_hash, read_declarations, read_import_line, take, Bank, CameIn, Inbox,
-    Key, RawFile, Refusal, Refused, Report, Take, Taken,
+    check_config, content_hash, read_declarations, read_import_line, take, CameIn, Inbox, Key,
+    RawFile, Refusal, Refused, Report, Take, Taken,
 };
 use weir_signals::{ImportedCapture, InboxAt};
+
+mod bank;
+
+use bank::{Banked, FolderBank};
 
 /// The folder the host banks raw material and keeps its cursors under.
 const BANK: &str = "PACK_HOST_BANK";
@@ -241,10 +243,6 @@ struct Host<'a> {
     faults: &'a Faults,
 }
 
-/// What a capture's raw files were, by its key, as the bank was handed
-/// them.
-type Banked = Rc<RefCell<BTreeMap<String, Vec<RawFile>>>>;
-
 /// The inbox take writes through: each capture one write of the branch,
 /// formed and checked at its tip (19, 44 to 46).
 struct BranchInbox<'a> {
@@ -276,45 +274,6 @@ impl Inbox for BranchInbox<'_> {
     }
 }
 
-/// The bank: each capture's raw files and the whole text of a cut excerpt
-/// under `<root>/<key>/`, byte for byte (17, 18, 21).
-struct FolderBank {
-    root: PathBuf,
-    banked: Banked,
-}
-
-impl Bank for FolderBank {
-    fn bank(
-        &mut self,
-        key: &Key,
-        files: &[RawFile],
-        whole_excerpt: Option<&str>,
-    ) -> Result<String, Refusal> {
-        let dir = self.root.join(key.as_str());
-        let fail = |error: io::Error| Refusal(format!("{}: {error}", dir.display()));
-        for file in files {
-            let path = dir.join("raw").join(&file.path);
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent).map_err(fail)?;
-            }
-            fs::write(&path, &file.bytes).map_err(fail)?;
-        }
-        if let Some(text) = whole_excerpt {
-            fs::create_dir_all(&dir).map_err(fail)?;
-            fs::write(dir.join("excerpt.txt"), text).map_err(fail)?;
-        }
-        self.banked
-            .borrow_mut()
-            .insert(key.to_string(), files.to_vec());
-        Ok(dir.to_string_lossy().into_owned())
-    }
-
-    fn discard(&mut self, key: &Key) {
-        let _ = fs::remove_dir_all(self.root.join(key.as_str()));
-        self.banked.borrow_mut().remove(key.as_str());
-    }
-}
-
 impl Host<'_> {
     /// Takes `lines` through the branch's inbox and the bank, the keys the
     /// tip holds before the take held (13 to 22).
@@ -333,10 +292,7 @@ impl Host<'_> {
             banked: banked.clone(),
             faults: self.faults,
         };
-        let mut bank = FolderBank {
-            root: self.state.join("bank"),
-            banked,
-        };
+        let mut bank = FolderBank::new(self.state.join("bank"), banked);
         let how = Take::new(self.machine, OffsetDateTime::now_utc(), self.limit, came_in)
             .map_err(|error| error.to_string())?;
         Ok(take(lines, raw_dir, &how, &mut inbox, &mut bank))
