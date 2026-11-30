@@ -598,6 +598,38 @@ fn the_inbox_refuses_a_write() {
 }
 
 #[test]
+fn a_key_another_writer_lands_first_is_held_and_its_bank_let_go() {
+    let place = raw_place(&[("notes.md", NOTES)]);
+    let (mut inbox, mut bank, calls) = host();
+    inbox.landed_first.insert("release/a/1".into());
+    let lines = [
+        offer("release/a/1", &raw(&["notes.md"])),
+        offer("release/a/1", &raw(&["notes.md"])),
+    ];
+    let report = take(
+        &lines,
+        Some(place.path()),
+        &take_on("deneb"),
+        &mut inbox,
+        &mut bank,
+    );
+    assert!(report.taken.is_empty(), "{:?}", report.taken);
+    assert!(report.refused.is_empty(), "{:?}", report.refused);
+    assert_eq!(report.held, 2);
+    assert!(inbox.written.is_empty());
+    assert!(bank.banked.is_empty());
+    assert_eq!(
+        calls.borrow()[..],
+        [
+            Call::Holds("release/a/1".into()),
+            Call::Bank("release/a/1".into()),
+            Call::Write("release/a/1".into()),
+            Call::Discard("release/a/1".into()),
+        ]
+    );
+}
+
+#[test]
 fn a_refused_write_with_nothing_banked_discards_nothing() {
     let (mut inbox, mut bank, calls) = host();
     inbox.refuse.insert("release/a/1".into(), "no".into());

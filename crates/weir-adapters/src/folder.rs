@@ -151,7 +151,7 @@ mod tests {
     use time::format_description::well_known::Rfc3339;
     use time::OffsetDateTime;
     use weir_capture::content_hash;
-    use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take, Taken};
+    use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take, Taken, Wrote};
     use weir_capture::CameIn;
 
     use super::*;
@@ -197,10 +197,10 @@ mod tests {
             self.held.contains(key.as_str())
         }
 
-        fn write(&mut self, taken: &Taken) -> Result<(), Refusal> {
+        fn write(&mut self, taken: &Taken) -> Result<Wrote, Refusal> {
             self.held.insert(taken.capture.key.to_string());
             self.written.push(taken.clone());
-            Ok(())
+            Ok(Wrote::Taken)
         }
     }
 

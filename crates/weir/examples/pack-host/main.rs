@@ -23,12 +23,12 @@ use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
 use time::OffsetDateTime;
-use weir_branch::{Ask, Branch, Files, Tip};
+use weir_branch::{Ask, Branch, Files, Tip, Written};
 use weir_capture::declaration::CAPTURE_CONFIG;
 use weir_capture::rec;
 use weir_capture::{
     check_config, content_hash, read_declarations, read_import_line, take, CameIn, Inbox, Key,
-    RawFile, Refusal, Refused, Report, Take, Taken,
+    RawFile, Refusal, Refused, Report, Take, Taken, Wrote,
 };
 use weir_signals::{ImportedCapture, InboxAt};
 
@@ -257,20 +257,30 @@ impl Inbox for BranchInbox<'_> {
         self.held.contains(key)
     }
 
-    fn write(&mut self, taken: &Taken) -> Result<(), Refusal> {
+    /// A key another writer landed first is held at the tip the write
+    /// would land on: the write is formed as nothing there, and is answered
+    /// held (14).
+    fn write(&mut self, taken: &Taken) -> Result<Wrote, Refusal> {
         let key = taken.capture.key.to_string();
         let raw = self.banked.borrow().get(&key).cloned().unwrap_or_default();
         let what = format!("take {key}");
-        weir_branch::write(self.branch, &ask(&what), |tip| {
-            let mut files = inbox_at(tip)?
+        let written = weir_branch::write(self.branch, &ask(&what), |tip| {
+            let inbox = inbox_at(tip)?;
+            if inbox.holds(&taken.capture.key) {
+                return Ok(Files::new());
+            }
+            let mut files = inbox
                 .take(taken)
                 .map_err(|refused| refused.to_string())?
                 .files;
             self.faults.on_capture(&key, &raw, &mut files);
             Ok(files)
-        })
-        .map(|_| ())
-        .map_err(|error| Refusal(error.to_string()))
+        });
+        match written {
+            Ok(Written::Landed(_)) => Ok(Wrote::Taken),
+            Ok(Written::Nothing(_)) => Ok(Wrote::Held),
+            Err(error) => Err(Refusal(error.to_string())),
+        }
     }
 }
 

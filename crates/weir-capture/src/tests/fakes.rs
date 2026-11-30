@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use crate::take::{Bank, Inbox, RawFile, Refusal, Taken};
+use crate::take::{Bank, Inbox, RawFile, Refusal, Taken, Wrote};
 use crate::Key;
 
 /// One call made of a fake, by the key it named.
@@ -28,6 +28,10 @@ pub struct FakeInbox {
     pub written: Vec<Taken>,
     /// Keys whose write it refuses, with the reason it gives.
     pub refuse: BTreeMap<String, String>,
+    /// Keys another writer lands first: `holds` answers from the tip read
+    /// before the take, and the write finds them held at the tip it would
+    /// land on.
+    pub landed_first: BTreeSet<String>,
 }
 
 /// A bank that keeps what it is handed under `<root>/<key>`.
@@ -53,6 +57,7 @@ pub fn host() -> (FakeInbox, FakeBank, Calls) {
         held: BTreeSet::new(),
         written: Vec::new(),
         refuse: BTreeMap::new(),
+        landed_first: BTreeSet::new(),
     };
     let bank = FakeBank {
         calls: calls.clone(),
@@ -69,14 +74,17 @@ impl Inbox for FakeInbox {
         self.held.contains(key.as_str())
     }
 
-    fn write(&mut self, taken: &Taken) -> Result<(), Refusal> {
+    fn write(&mut self, taken: &Taken) -> Result<Wrote, Refusal> {
         let key = taken.capture.key.to_string();
         self.calls.borrow_mut().push(Call::Write(key.clone()));
+        if self.landed_first.contains(&key) {
+            return Ok(Wrote::Held);
+        }
         if let Some(reason) = self.refuse.get(&key) {
             return Err(Refusal(reason.clone()));
         }
         self.written.push(taken.clone());
-        Ok(())
+        Ok(Wrote::Taken)
     }
 }
 
