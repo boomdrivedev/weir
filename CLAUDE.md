@@ -6,21 +6,18 @@ shared-branch write protocol, the kind format, cadence, the built-in
 adapters and the conformance pack. millpond, headwater, eddy, sounding
 and flume build on it, and Boomdrive later. Designed, not built.
 
-The design is in boomdrivedev/blueprints: the capture design,
-`design/capture/design.md`, and its plan, `plan.md` beside it. weir's
-statement, `design/weir/requirements.md`, is written from them next
-(plan step F1). This repository cites the statement's clauses by number
-and never restates them. Where this repository and the design disagree,
-the design wins.
+The design is in Boom: the claims that bind weir, which
+`boom query --repository weir` gives, and the narratives that include
+them. Where this repository and Boom disagree, Boom wins.
 
 ## The family
 
 **The family.** This tool works with the others of the Boomdrive
 family: sluice (the merge queue), Flume (places and their agents),
-Boomdrive (the runner), timber, weir and boom. Each tool's statement is
-in boomdrivedev/blueprints, `design/<tool>/requirements.md`. Before
-designing or fixing a behavior here, look at how the related tools do
-the same thing, in their code and their statements: readiness,
+Boomdrive (the runner), timber, weir and boom. Each tool's claims are
+in Boom: `boom query --repository <tool>`. Before designing or fixing a
+behavior here, look at how the related tools do the same thing, in
+their code and their claims: readiness,
 configuration, credentials, retries, what a place is. Where two tools do
 one thing, reconcile them into one design with one owner the others call
 or cite, and say so in the design. Never fix one tool alone when the
@@ -35,18 +32,15 @@ spec file directly.
 
 ## Rules
 
-The rules are in `docs/architecture/`: `core.md` binds wherever a change
-is made, and an area page, when one exists, binds the paths its
-frontmatter names. The decisions behind them are `docs/adr/`, one MADR
-record each, proposed until the operator's yes. A design or a commit
-that relies on a rule cites its id; one that departs from a rule says
-which and why. Where `docs/architecture/` and the narrative docs
-disagree, `docs/architecture/` wins. A rule is sent to `core.md` or its
-area page with an id, the next free number in its area, amended in the
-same commit as the decision that changes it. The kit standard binds
-beside them as its `code` profile says.
-
-@docs/architecture/core.md
+**Rules.** weir's rules and decisions are claims in Boom, and this
+repository keeps none of its own. Before you change a file, read the
+claims that bind it: `boom query --path weir:<file>`, or
+`boom search <words>`. A design or a commit that relies on a claim
+names it. One that departs from a claim names it and says why. A new
+rule or decision is proposed to Boom as a claim, with `boom propose`,
+naming its provenance. A change to one is a new version of the claim
+that covers it. The claim stays proposed until the person accepts it in
+Boom. Where Boom and the narrative docs disagree, Boom wins.
 
 ## Checks
 
@@ -55,14 +49,14 @@ Every tool runs through the shell, one command at a time:
 
 | layer | what | how long |
 |---|---|---|
-| `check-fast` | format (treefmt), a new place's first commit through the hooks, the Rust toolchain's pin, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (core.59) | seconds |
+| `check-fast` | format (treefmt), a new place's first commit through the hooks, the Rust toolchain's pin, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
 
 `devenv shell -- check-fast` runs them (`moon run :#check-fast`);
 `devenv shell -- moon run root:format`, `hooks`, `toolchain`, `specs`,
 `changes` and `changes-cases` run one each. Each crate brings its cargo
 tests and lint as a moon project of its own. No task reads a Markdown
 file of the tree's own but OpenSpec's validation of the specs and of
-each open change as it would archive (core.39, core.59).
+each open change as it would archive (`no-task-reads-markdown`).
 
 ## Claude Code
 
@@ -71,12 +65,11 @@ each open change as it would archive (core.39, core.59).
 each approved by name, so a session in a trusted folder starts them
 unasked. devenv writes `.mcp.json` and `.claude/settings.json` on
 entering the shell, and as a place's readiness sources it, and git
-ignores both (boomdrivedev/boomdrive's record 0022; record 0007): a Claude
+ignores both (`weirs-devenv-declares-its-mcp-servers`): a Claude
 Code setting of the repository's goes into devenv's options, never into
 those files. OpenSpec's skills and commands under `.claude/` are tracked
 as the OpenSpec `devenv.nix` pins writes them; when the pin moves,
-`devenv shell -- sh write-openspec-claude.sh` writes them again (record
-0007).
+`devenv shell -- sh write-openspec-claude.sh` writes them again.
 
 ## Commits
 
