@@ -9,9 +9,9 @@ use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::group::{end_group, is_there};
+use crate::group::{end_group, is_there, KILLED_FOR};
 use crate::halt::Halt;
-use crate::GRACE;
+use crate::{span, GRACE};
 
 /// How often a running command is looked at.
 const LOOK: Duration = Duration::from_millis(10);
@@ -88,13 +88,7 @@ pub fn output_kept(
         .process_group(0)
         .spawn()?;
     let group = child.id() as libc::pid_t;
-    let (status, stopped) = match wait(&mut child, group, limit, halt) {
-        Ok(waited) => waited,
-        Err(error) => {
-            end(&mut child, group, &mut None);
-            return Err(error);
-        }
-    };
+    let (status, stopped) = wait(&mut child, group, limit, halt)?;
     let (stdout, stdout_cut) = taken(&mut out, kept)?;
     let (stderr, stderr_cut) = taken(&mut err, kept)?;
     Ok(Ended {
@@ -110,7 +104,9 @@ pub fn output_kept(
 /// Waits for `child`, the leader of `group`, until it is reaped and its
 /// group is gone, or to `limit` or `halt`, whichever comes first, when the
 /// group is ended. Gives the leader's exit and what stopped the command,
-/// if anything did. The wait is the caller's thread (core.1).
+/// if anything did. The wait is the caller's thread (core.1). No wait of
+/// it runs with no limit: once the group is killed, the leader is waited
+/// for no longer than [`KILLED_FOR`].
 fn wait(
     child: &mut Child,
     group: libc::pid_t,
@@ -121,7 +117,13 @@ fn wait(
     let mut status = None;
     let stopped = loop {
         if status.is_none() {
-            status = child.try_wait()?;
+            status = match child.try_wait() {
+                Ok(status) => status,
+                Err(error) => {
+                    end(child, group, &mut status);
+                    return Err(error);
+                }
+            };
         }
         if let Some(status) = status {
             if !is_there(group) {
@@ -137,11 +139,29 @@ fn wait(
         std::thread::sleep(LOOK);
     };
     end(child, group, &mut status);
-    let status = match status {
-        Some(status) => status,
-        None => child.wait()?,
-    };
+    let status = reaped(status, || child.try_wait())?;
     Ok((status, Some(stopped)))
+}
+
+/// The leader's exit once its group is ended: `status` where the end
+/// reaped it, or else one last look by `reap`, with no wait. The end has
+/// already waited [`KILLED_FOR`] for the leader after the kill, so a
+/// leader still not reaped, such as one held in a kernel wait, outlived
+/// that wait: it is left unreaped, and the command fails with words that
+/// say so.
+pub(crate) fn reaped(
+    status: Option<ExitStatus>,
+    reap: impl FnOnce() -> io::Result<Option<ExitStatus>>,
+) -> io::Result<ExitStatus> {
+    match status {
+        Some(status) => Ok(status),
+        None => reap()?.ok_or_else(|| {
+            io::Error::other(format!(
+                "its leader was still there {} after it was killed, and is left unreaped",
+                span(KILLED_FOR)
+            ))
+        }),
+    }
 }
 
 /// Ends `group`, reaping its leader `child` into `status` as it goes.
