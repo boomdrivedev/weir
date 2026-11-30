@@ -4,13 +4,16 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # C.8). One task per check (core.39), each declaring everything it reads:
 # weir-capture, which it builds on, and weir-policy and weir-cadence,
 # which weir-capture builds on, among them (kit:testing.3).
+# moon walks the disk for each folder outside the crate's own, so each
+# task leaves out what git ignores
+# (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
 dependsOn: [capture]
 
 tasks:
   format:
     command: 'cargo fmt -p weir-delivery --check'
-    inputs: &inputs ['/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   lint:

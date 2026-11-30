@@ -4,29 +4,32 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # from the workspace root (core.39). The pack's protocol cases are inputs: the
 # tests run every one of them. It builds on weir-bounded, whose files are
 # among its inputs (kit:testing.3).
+# moon walks the disk for each folder outside the crate's own, so each
+# task leaves out what git ignores
+# (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
 dependsOn: [bounded]
 
 tasks:
   format:
     command: 'cargo fmt -p weir-branch --check'
-    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-branch --all-targets -- -D warnings'
-    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-branch --all-targets'
-    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # The tests run git and recfix, both from devenv.nix, against repositories
   # they make in temporary folders.
   test:
     command: 'cargo test -p weir-branch'
-    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}

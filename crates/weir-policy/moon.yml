@@ -3,13 +3,16 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # weir-policy: the facts, the people list and the policy (117 to 129; C.9).
 # One task per check (core.39), each declaring everything it reads, a
 # rule's window being weir-cadence's schedule (kit:testing.3).
+# moon walks the disk for each folder outside the crate's own, so each
+# task leaves out what git ignores
+# (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
 dependsOn: [cadence]
 
 tasks:
   format:
     command: 'cargo fmt -p weir-policy --check'
-    inputs: &inputs ['/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   lint:

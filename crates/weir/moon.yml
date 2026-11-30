@@ -7,13 +7,16 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # weir-policy's and weir-cadence's, which weir-capture builds on
 # (kit:testing.3); `weir conform` builds the pack in, and its tests run
 # every host case against the example host.
+# moon walks the disk for each folder outside the crate's own, so each
+# task leaves out what git ignores
+# (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
 dependsOn: [kinds, capture, adapters, pack, signals, branch, engine]
 
 tasks:
   format:
     command: 'cargo fmt -p weir --check'
-    inputs: &inputs ['/crates/weir/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/crates/weir-signals/**/*', '/crates/weir-branch/**/*', '/pack/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/crates/weir-signals/**/*', '/crates/weir-branch/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   lint:
