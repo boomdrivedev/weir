@@ -9,22 +9,17 @@ context: |
   state or knows which tool or host uses it. Cargo.toml lists the
   planned crates; each joins `members` as it lands.
 
-  The design is in boomdrivedev/blueprints (local:
-  ~/Code/github_agentplot/blueprints/main): the capture design,
-  design/capture/design.md, its plan, plan.md beside it, and weir's
-  statement of invariants, design/weir/requirements.md. An artifact that
-  rests on a clause cites it by bare number, (12), and never restates
-  it. Where this repository and the design disagree, the design wins: a
-  clause that no longer holds is changed in the statement first, never
-  worked around here.
+  The design is in Boom: the claims that bind weir, which
+  `boom query --repository weir` gives, and the narratives that include
+  them. Where this repository and Boom disagree, Boom wins. A part of
+  the design that no longer holds changes in Boom first, never worked
+  around here.
 
-  Rules: weir's own are written into docs/architecture/ (core.md binds
-  every change; an area's page beside it binds that area), with the
-  decisions behind them in docs/adr/. Where weir has no rule of its own,
-  the kit standard binds as its code profile says, cited as
-  kit:<id> (kit:testing.5): its rules are docs/architecture/ in
-  afterthought/kit-standard (local:
-  ~/Code/github_afterthought/kit-standard/main/docs/architecture/).
+  Rules: weir's rules and decisions are claims in Boom, and this
+  repository keeps none of its own. The claims that bind a file are
+  `boom query --path weir:<file>`. An artifact that rests on a claim
+  names it and never restates it. A new rule or decision is proposed to
+  Boom as a claim, or as a new version of the claim that covers it.
 
   Stack: Rust in a cargo workspace; devenv for the shell, moon (through
   proto) for the checks and treefmt for formatting. Every tool runs
@@ -34,29 +29,28 @@ context: |
   archive and each crate's checks) runs in seconds: a change OpenSpec's
   archive would refuse, or one that would archive into a spec that fails
   openspec validate --strict, such as a requirement past 500 characters,
-  fails check-fast while it is open (core.59). No task reads a Markdown
-  file of the tree's own but OpenSpec's validation of the specs and of
-  each open change as it would archive (core.39). sluice gates every merge into a bolt
+  fails check-fast while it is open (open-changes-archive-cleanly). No
+  task reads a Markdown file of the tree's own but OpenSpec's validation
+  of the specs and of each open change as it would archive
+  (no-task-reads-markdown). sluice gates every merge into a bolt
   and onto main on the layers .config/sluice.toml requires. treefmt
   fails on a tracked file no formatter claims and no exclude names
   (treefmt.nix).
 
   Commits: stage by pathspec and commit the paths you wrote, git add
   <paths>, then git commit -m "<subject>" -- <paths>; never -a, never
-  add . (kit:agents.3). Conventional Commits subjects, scoped to the part
-  of the tree touched; the commit-msg hook refuses any other.
+  add . Conventional Commits subjects, scoped to the part of the tree
+  touched; the commit-msg hook refuses any other.
 
 rules:
   specs:
-    - "A spec changes only through a delta in the change that builds it, and each scenario is one a moon task proves (kit:specs.3, kit:testing.5). A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
+    - "A spec changes only through a delta in the change that builds it, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
   design:
-    - "Cite by id the rules in docs/architecture/ that this design relies on, and name each page of docs/architecture/ whose area the change touches. Where the design departs from a rule, name the rule and say why."
-    - "Where weir has no rule of its own for the area, cite the kit standard's rules the same way, as kit:<id>; a departure from one is recorded as an ADR in docs/adr/ naming the rule (kit:kit.4)."
-    - "Cite by number the clauses of the statement (design/weir/requirements.md in boomdrivedev/blueprints) the design satisfies."
-    - "The design holds no proof list of any name, no *Proof in dev*, no *Proof on real work*: a change is proved by weir's checks, named task by task (kit:testing.5)."
+    - "Name each claim in Boom that this design relies on, as `boom query --path weir:<file>` gives the claims of each file the change touches. Where the design departs from a claim, name the claim and say why."
+    - "The design holds no proof list of any name, no *Proof in dev*, no *Proof on real work*: a change is proved by weir's checks, named task by task."
   tasks:
-    - "Each task says what must be true and names the moon task that proves it, run as `devenv shell -- moon run <project>:<task>` (kit:specs.3). No task is a step done by hand, a deploy or work after the landing."
-    - "A task that adds a crate adds it to the workspace's `members` and as a moon project of its own in .moon/workspace.yml, with a task per check, format, lint, typecheck and test, each tagged with its layer and declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (kit:testing.1, kit:testing.3)."
+    - "Each task says what must be true and names the moon task that proves it, run as `devenv shell -- moon run <project>:<task>`. No task is a step done by hand, a deploy or work after the landing."
+    - "A task that adds a crate adds it to the workspace's `members` and as a moon project of its own in .moon/workspace.yml, with a task per check, format, lint, typecheck and test, each tagged with its layer and declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (each-part-is-a-moon-project, one-task-per-check)."
     - "A task that adds a file type has treefmt.nix claim it with a formatter or name it in an exclude, with its reason, in the same task."
     - "The last task runs the checks of the moon projects the change touches, never the whole workspace, which sluice runs at the merge."
 
@@ -64,5 +58,5 @@ operations:
   apply:
     guidance:
       - "Tick a task only once the check it names passes, run as the task names it."
-      - "Where a task leaves a detail open, decide it the way a careful engineer would from docs/architecture (where weir has no rule, the kit standard's), openspec/specs, the statement in boomdrivedev/blueprints, CLAUDE.md and the code, in that order, hold similar things to the same rule, and name each choice in your summary. An open detail is not a reason to pause."
-      - "Pause only when the same check still fails after two attempts, or when passing would mean changing a rule in docs/architecture, a spec under openspec/specs or a clause of the statement that the task does not tell you to change."
+      - "Where a task leaves a detail open, decide it the way a careful engineer would from the claims in Boom that bind the files it touches, openspec/specs, CLAUDE.md and the code, in that order, hold similar things to the same rule, and name each choice in your summary. An open detail is not a reason to pause."
+      - "Pause only when the same check still fails after two attempts, or when passing would mean changing a claim in Boom or a spec under openspec/specs that the task does not tell you to change."
