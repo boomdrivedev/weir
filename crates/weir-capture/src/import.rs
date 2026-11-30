@@ -279,7 +279,7 @@ fn read_move(index: usize, value: &Value) -> Result<ImportLineMove, Malformed> {
 mod tests {
     use super::*;
 
-    const RELEASE: &str = r#"{"import": {"capture": {"key": "release/mise/2026.10.10", "source": "release", "event_at": "2026-10-10T14:02:11Z", "title": "mise 2026.10.10"}, "pointer": "mac-studio:~/.local/state/x/", "came_in": "import:crew-folders", "signals": [{"n": 1, "kind": "ask", "asserted_by": "jdx/mise", "assertion": "mise 2026.10.10 is released.", "subjects": ["release"], "argues_with": [], "excerpt": "notes", "position": "release notes"}], "moves": [{"signal": 1, "move": "route", "target": "unit/bump-mise", "by": "planner", "at": "2026-10-11T00:00:00Z"}]}}"#;
+    const RELEASE: &str = r#"{"import": {"capture": {"key": "release/mise/2026.10.10", "source": "release", "event_at": "2026-10-10T14:02:11Z", "title": "mise 2026.10.10"}, "pointer": "mac-studio:~/.local/state/x/", "came_in": "import:old-folders", "signals": [{"n": 1, "kind": "ask", "asserted_by": "jdx/mise", "assertion": "mise 2026.10.10 is released.", "subjects": ["release"], "argues_with": [], "excerpt": "notes", "position": "release notes"}], "moves": [{"signal": 1, "move": "route", "target": "unit/bump-mise", "by": "planner", "at": "2026-10-11T00:00:00Z"}]}}"#;
 
     fn refused(line: &str) -> Malformed {
         read_import_line(line).expect_err(line)
@@ -313,7 +313,7 @@ mod tests {
                     url: None,
                 },
                 pointer: Some("mac-studio:~/.local/state/x/".into()),
-                came_in: CameIn::Import("crew-folders".into()),
+                came_in: CameIn::Import("old-folders".into()),
                 signals: vec![ImportLineSignal {
                     n: 1,
                     kind: Nature::Ask,
@@ -451,11 +451,11 @@ mod tests {
     #[test]
     fn a_pointer_of_another_machine() {
         let line = edited(|import| {
-            import["pointer"] = "deneb:~/.local/state/crew/raw/a.jsonl".into();
+            import["pointer"] = "deneb:~/.local/state/importer/raw/a.jsonl".into();
         });
         assert_eq!(
             read_import_line(&line).unwrap().pointer.as_deref(),
-            Some("deneb:~/.local/state/crew/raw/a.jsonl")
+            Some("deneb:~/.local/state/importer/raw/a.jsonl")
         );
         let none = edited(|import| {
             import.remove("pointer");
@@ -710,18 +710,18 @@ mod tests {
     fn a_line_round_trips() {
         let line = ImportLine {
             capture: ImportLineCapture {
-                key: Key::parse("2026-10-09-swancloud-design-6d65f646").unwrap(),
-                source: "crew-session".into(),
+                key: Key::parse("2026-10-09-cloud-design-6d65f646").unwrap(),
+                source: "agent-session".into(),
                 event_at: "2026-10-09T22:21:18Z".into(),
                 title: None,
                 url: Some("https://example.org/x".into()),
             },
             pointer: None,
-            came_in: CameIn::Import("crew-folders".into()),
+            came_in: CameIn::Import("old-folders".into()),
             signals: vec![ImportLineSignal {
                 n: 1,
                 kind: Nature::Constraint,
-                asserted_by: "swancloud-design".into(),
+                asserted_by: "cloud-design".into(),
                 assertion: "Claude Code does not fetch the tools again.".into(),
                 subjects: vec![],
                 argues_with: vec!["flake.nix".into()],
@@ -733,7 +733,7 @@ mod tests {
                 word: "join".into(),
                 target: Some("upstream-x".into()),
                 note: Some("nothing covers it".into()),
-                by: Some("swancloud-design".into()),
+                by: Some("cloud-design".into()),
                 at: None,
             }],
         };
@@ -754,7 +754,7 @@ mod tests {
         let written = read_import_line(RELEASE).unwrap().to_json();
         assert_eq!(
             written,
-            r#"{"import":{"capture":{"key":"release/mise/2026.10.10","source":"release","event_at":"2026-10-10T14:02:11Z","title":"mise 2026.10.10"},"pointer":"mac-studio:~/.local/state/x/","came_in":"import:crew-folders","signals":[{"n":1,"kind":"ask","asserted_by":"jdx/mise","assertion":"mise 2026.10.10 is released.","subjects":["release"],"argues_with":[],"excerpt":"notes","position":"release notes"}],"moves":[{"signal":1,"move":"route","target":"unit/bump-mise","by":"planner","at":"2026-10-11T00:00:00Z"}]}}"#
+            r#"{"import":{"capture":{"key":"release/mise/2026.10.10","source":"release","event_at":"2026-10-10T14:02:11Z","title":"mise 2026.10.10"},"pointer":"mac-studio:~/.local/state/x/","came_in":"import:old-folders","signals":[{"n":1,"kind":"ask","asserted_by":"jdx/mise","assertion":"mise 2026.10.10 is released.","subjects":["release"],"argues_with":[],"excerpt":"notes","position":"release notes"}],"moves":[{"signal":1,"move":"route","target":"unit/bump-mise","by":"planner","at":"2026-10-11T00:00:00Z"}]}}"#
         );
     }
 }

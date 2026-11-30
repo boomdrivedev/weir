@@ -245,16 +245,16 @@ mod tests {
         let declarations = read_declarations(
             r#"
             [plugin]
-            name = "eddy"
+            name = "recorder"
 
             [adapter.wispr]
-            command = ["eddy", "capture", "wispr"]
+            command = ["recorder", "capture", "wispr"]
             config = "wispr.schema.json"
             secrets = ["WISPR_TOKEN"]
             notes = "ignored"
 
             [adapter.files]
-            command = ["eddy", "capture", "files"]
+            command = ["recorder", "capture", "files"]
             config = "files.schema.json"
             secrets = []
             "#,

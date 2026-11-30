@@ -170,7 +170,7 @@ fn a_line_that_is_not_json_is_named_and_passed() {
 fn an_import_line_is_named_among_the_refusals_and_the_next_line_taken() {
     let lines = [
         offer("release/a/1", ""),
-        r#"{"import": {"capture": {"key": "release/b/1", "source": "release", "event_at": "2026-10-10T14:02:11Z"}, "came_in": "import:crew-folders", "signals": [], "moves": []}}"#.into(),
+        r#"{"import": {"capture": {"key": "release/b/1", "source": "release", "event_at": "2026-10-10T14:02:11Z"}, "came_in": "import:old-folders", "signals": [], "moves": []}}"#.into(),
         offer("release/c/1", ""),
     ];
     let (mut inbox, mut bank, _) = host();
