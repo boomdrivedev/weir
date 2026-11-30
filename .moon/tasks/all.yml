@@ -1,0 +1,28 @@
+$schema: 'https://moonrepo.dev/schemas/tasks.json'
+
+# What every project of the workspace inherits.
+fileGroups:
+  # The paths git ignores, each negated. moon 2.6.1 walks the disk for each
+  # glob of the root project, and for each glob a crate's task names outside
+  # the crate's own folder, whatever hasher.walkStrategy says, and hashes
+  # each file it finds. So each task with such a glob takes in
+  # '@group(ignored)', and its key names only files the commit holds
+  # (a-tasks-key-names-only-files-the-commit-holds,
+  # every-gate-task-leaves-out-what-git-ignores): sluice's key check
+  # refuses a key that names a file the tree lacks. Each entry of
+  # .gitignore is negated here where git matches it, at any depth where the
+  # entry has no slash but a last one, and at the root where it has one
+  # before its last. An entry added there is added here.
+  ignored:
+    - '!/target/**'
+    - '!/**/.devenv/**'
+    - '!/**/.devenv.flake.nix'
+    - '!/**/devenv.local.nix'
+    - '!/**/.pre-commit-config.yaml'
+    - '!/.moon/cache/**'
+    - '!/result'
+    - '!/result/**'
+    - '!/**/.DS_Store'
+    - '!/.mcp.json'
+    - '!/.claude/settings.json'
+    - '!/.claude/settings.local.json'

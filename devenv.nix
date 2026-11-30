@@ -110,9 +110,14 @@ in
     # GNU recutils: the crates' tests hold every record they write to
     # `recfix`, as a write is held before it lands (core.24).
     pkgs.recutils
-    # shellcheck: the shell's scripts, linted in the shell as treefmt lints
-    # them before shfmt lays them out.
+    # The linters, one for each language of the tree that has one, each run
+    # by a lint task of the root's own (moon.yml): shellcheck for the shell
+    # scripts, deadnix for the Nix files, yamllint for the YAML and taplo
+    # for the TOML. taplo is treefmt's TOML formatter too, the same build.
     pkgs.shellcheck
+    pkgs.deadnix
+    pkgs.yamllint
+    config.treefmt.config.programs.taplo.package
   ];
 
   # The commit hooks' config (.pre-commit-config.yaml) is linked at the top of

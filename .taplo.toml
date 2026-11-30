@@ -1,0 +1,4 @@
+# taplo's settings, which root:lint-toml and treefmt's taplo read: the
+# files it takes are the TOML, .prototools among it, under a name with no
+# extension.
+include = ["**/*.toml", ".prototools"]

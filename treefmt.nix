@@ -19,8 +19,7 @@ _: {
     # rewrite them: their lines and import lines, the records a case starts
     # from and the records it expects, the raw material a case hands a
     # host, and the input a case hands a built-in adapter. A case's
-    # case.toml stays taplo's, and its adapter script shellcheck's and
-    # shfmt's.
+    # case.toml stays taplo's, and its adapter script shfmt's.
     "pack/**/*.jsonl"
     "pack/**/*.rec"
     "pack/**/start/**"
@@ -37,22 +36,16 @@ _: {
   programs.rustfmt.enable = true;
   programs.rustfmt.edition = "2021";
 
-  # Shell scripts, linted by shellcheck before shfmt lays them out.
-  programs.shellcheck.enable = true;
+  # The shell scripts, laid out by shfmt, and the Nix files by nixfmt.
+  # Their linters, shellcheck and deadnix, are moon tasks of their own,
+  # root:lint-shell and root:lint-nix
+  # (each-language-with-a-linter-has-a-lint-task-of-its-own).
   programs.shfmt.enable = true;
   programs.shfmt.indent_size = 2;
-  settings.formatter.shellcheck.pipeline = "shell";
-  settings.formatter.shellcheck.priority = 1;
-  settings.formatter.shfmt.pipeline = "shell";
-  settings.formatter.shfmt.priority = 2;
-
-  programs.deadnix.enable = true;
   programs.nixfmt.enable = true;
-  settings.formatter.deadnix.pipeline = "nix";
-  settings.formatter.deadnix.priority = 1;
-  settings.formatter.nixfmt.pipeline = "nix";
-  settings.formatter.nixfmt.priority = 2;
 
+  # The TOML, laid out by taplo, and the YAML by yamlfmt. Their linters,
+  # taplo lint and yamllint, are root:lint-toml and root:lint-yaml.
   # .prototools is TOML and .versionrc convco's YAML, under names with no
   # extension.
   programs.taplo.enable = true;

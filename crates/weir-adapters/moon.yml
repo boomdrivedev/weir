@@ -5,27 +5,31 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # It builds on weir-capture, and weir-capture on weir-policy and
 # weir-cadence, so the three crates are among each task's inputs.
 # The tests run the pack's cases of the two adapters, read through
-# weir-pack, so its crate and the adapter cases are inputs too.
+# weir-pack, so its crate and the adapter cases are inputs too, with
+# weir-delivery, weir-kinds and weir-engine, which weir-pack builds on.
+# moon walks the disk for each folder outside the crate's own, so each
+# task leaves out what git ignores
+# (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
 
 tasks:
   format:
     command: 'cargo fmt -p weir-adapters --check'
-    inputs: ['/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/pack/adapter/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/crates/weir-delivery/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/pack/adapter/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-adapters --all-targets -- -D warnings'
-    inputs: ['/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/pack/adapter/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-adapters --all-targets'
-    inputs: ['/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/pack/adapter/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   test:
     command: 'cargo test -p weir-adapters'
-    inputs: ['/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/pack/adapter/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}

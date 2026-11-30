@@ -1,7 +1,8 @@
-# Each entry is negated among root:format's inputs (moon.yml) where git
-# matches it, at any depth where it has no slash but a last one, so moon
-# hashes nothing git ignores: an entry added here is added there (record
-# 0013, core.39).
+# Each entry is negated in moon's file group `ignored` (.moon/tasks/all.yml)
+# where git matches it, at any depth where it has no slash but a last one,
+# and each gate task whose globs moon walks on the disk takes in that
+# group, so moon hashes nothing git ignores: an entry added here is added
+# there (every-gate-task-leaves-out-what-git-ignores).
 
 /target
 .devenv/

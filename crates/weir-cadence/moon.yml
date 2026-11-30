@@ -2,6 +2,9 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-cadence: when a scheduled thing is due (59, 60, 83 to 85). One task
 # per check (core.39), each declaring everything it reads (kit:testing.3).
+# moon walks the disk for each folder outside the crate's own, so the test
+# task, which reads the pack's cases, leaves out what git ignores
+# (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
 
 tasks:
@@ -24,6 +27,6 @@ tasks:
   # tree beside the crate.
   test:
     command: 'cargo test -p weir-cadence'
-    inputs: ['/crates/weir-cadence/**/*', '/pack/cadence/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-cadence/**/*', '/pack/cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}

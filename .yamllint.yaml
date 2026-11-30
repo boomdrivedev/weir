@@ -1,0 +1,11 @@
+# yamllint's rules for the YAML of the tree (root:lint-yaml): its own
+# defaults, but two that the tree's files do not follow, each with its
+# reason.
+extends: default
+rules:
+  # A moon task holds its inputs on one line, and openspec/config.yaml
+  # holds each rule of its context on one line.
+  line-length: disable
+  # No file of the tree starts with `---`: yamlfmt writes none, and
+  # OpenSpec writes each change's .openspec.yaml with none.
+  document-start: disable
