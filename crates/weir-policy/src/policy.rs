@@ -14,7 +14,7 @@ use serde_json::Number;
 use toml::{Table, Value as Toml};
 use weir_cadence::Schedule;
 
-use crate::fact::{sort, Facts, Value};
+use crate::fact::{is_text, sort, Facts, Value};
 use crate::people::{document, path, required_text, tables, text, unnamed, SettingsError};
 
 /// A keeper's rules for one inbox, in order (122).
@@ -437,13 +437,14 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
         _ => return Err(SettingsError::new(path(at, "fact"), "is not a text")),
     };
     let field = path(at, test);
+    let text = is_text(&name);
     let test = match (test, &table[test]) {
-        ("is", value) => Test::Is(read_value(value, &field)?),
+        ("is", value) => Test::Is(read_value(value, &field, text)?),
         ("in", Toml::Array(items)) => Test::In(
             items
                 .iter()
                 .enumerate()
-                .map(|(n, item)| read_value(item, &format!("{field}[{n}]")))
+                .map(|(n, item)| read_value(item, &format!("{field}[{n}]"), text))
                 .collect::<Result<Vec<_>, _>>()?,
         ),
         ("in", _) => return Err(SettingsError::new(field, "is not a list of values")),
@@ -456,9 +457,13 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
 }
 
 /// A value spelled as an offer spells it (C.9): a TOML date or time is
-/// refused, since an offer's JSON spells none (record 0011).
-fn read_value(value: &Toml, at: &str) -> Result<Value, SettingsError> {
+/// refused, since an offer's JSON spells none (record 0011). A string is a
+/// text where `text` says the fact's every value is one, as `source` and
+/// `title` are, and is read by the value rule otherwise
+/// (a-policys-value-for-a-title-or-a-source-is-read-as-text).
+fn read_value(value: &Toml, at: &str, text: bool) -> Result<Value, SettingsError> {
     match value {
+        Toml::String(spelled) if text => Ok(Value::Text(spelled.clone())),
         Toml::String(text) => Ok(Value::from_text(text)),
         Toml::Integer(number) => Ok(Value::Number(Number::from(*number))),
         Toml::Float(number) => Number::from_f64(*number)

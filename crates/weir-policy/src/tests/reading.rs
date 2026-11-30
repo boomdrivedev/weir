@@ -215,3 +215,44 @@ priority = "high"
         Some("a-clients-word")
     );
 }
+
+#[test]
+fn a_title_that_is_a_bare_date() {
+    let policy = policy(
+        r#"
+[[rules]]
+name = "is"
+when = { all = [{ fact = "title", is = "2026-11-28" }, { fact = "source", is = "meeting" }] }
+drop = "the day's notes"
+
+[[rules]]
+name = "in"
+when = { fact = "source", in = ["2026-11-27", "2026-11-28"] }
+drop = "a day's source"
+
+[[rules]]
+name = "released"
+when = { fact = "released", is = "2026-11-28" }
+drop = "a day's release"
+"#,
+    );
+    let people = People::default();
+    let none = Facts::new();
+    let titled = capture(&none, "meeting", Some("2026-11-28"));
+    assert_eq!(
+        name(policy.for_capture(&titled, &people, now())),
+        Some("is")
+    );
+    let sourced = capture(&none, "2026-11-28", None);
+    assert_eq!(
+        name(policy.for_capture(&sourced, &people, now())),
+        Some("in")
+    );
+    // A stated fact other than these still reads a full-date as a date.
+    let released = stated(json!({"released": "2026-11-28"}));
+    let dated = capture(&released, "release", None);
+    assert_eq!(
+        name(policy.for_capture(&dated, &people, now())),
+        Some("released")
+    );
+}
