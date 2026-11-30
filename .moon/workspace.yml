@@ -1,9 +1,10 @@
 # moon runs weir's checks. Each check is tagged with its layer, which a
 # branch's policy will require by tag:
-#   check-fast    format, a new place's first commit through the hooks,
-#                 the Rust toolchain's pin, the specs read strictly, each
-#                 open change as it would archive, and each crate's
-#                 format, lint, typecheck and tests: seconds
+#   check-fast    format, the lint of the shell, Nix, YAML and TOML, a
+#                 new place's first commit through the hooks, the Rust
+#                 toolchain's pin, the specs read strictly, each open
+#                 change as it would archive, and each crate's format,
+#                 lint, typecheck and tests: seconds
 # Each crate is a project of its own, holding its own checks (core.39); the
 # root holds what spans the tree. No task reads a Markdown file of the
 # tree's own but OpenSpec's validation of the specs and of each open

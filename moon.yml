@@ -1,16 +1,54 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # The workspace as a whole: a candidate is held to what the commit hooks
-# hold a commit to.
+# hold a commit to, and to the linter of each language of the tree.
 tasks:
   # Every formatter treefmt.nix configures, writing nothing it would change
   # and keeping no cache outside the tree. It reads every tracked file: one
   # that no formatter claims and no exclude names fails it
-  # (each-tracked-file-has-a-formatter). Its inputs leave out what git
-  # ignores, by the group .moon/tasks/all.yml holds.
+  # (each-tracked-file-has-a-formatter). It runs formatters alone; each
+  # language's linter is a lint task below
+  # (each-language-with-a-linter-has-a-lint-task-of-its-own). Its inputs
+  # leave out what git ignores, by the group .moon/tasks/all.yml holds.
   format:
     command: 'treefmt --ci'
     inputs: ['/**/*', '@group(ignored)']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # Each language of the tree that has a linter is linted in a task of its
+  # own (each-language-with-a-linter-has-a-lint-task-of-its-own,
+  # one-task-per-check), over each tracked file of that language, as git
+  # lists them and treefmt.nix's formatter of the language claims them.
+  # Each linter is the release devenv.nix pins
+  # (tools-at-their-pinned-versions). Their globs walk the disk, so each
+  # leaves out what git ignores. The Rust is each crate's lint.
+  #
+  # The shell scripts, by shellcheck.
+  lint-shell:
+    script: "git ls-files -z -- '*.sh' '*.bash' '*.envrc' '*.envrc.*' | xargs -0 shellcheck"
+    inputs: ['/**/*.sh', '/**/*.bash', '/**/*.envrc', '/**/*.envrc.*', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The Nix files, by deadnix, which fails on a binding no code uses.
+  lint-nix:
+    script: "git ls-files -z -- '*.nix' | xargs -0 deadnix --fail"
+    inputs: ['/**/*.nix', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The YAML, .versionrc among it, by yamllint, which fails on a warning
+  # too, with the rules .yamllint.yaml gives.
+  lint-yaml:
+    script: "git ls-files -z -- '*.yaml' '*.yml' '.versionrc' | xargs -0 yamllint --strict -c .yamllint.yaml"
+    inputs: ['/**/*.yaml', '/**/*.yml', '/.versionrc', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The TOML, .prototools among it, by taplo lint, which takes the files
+  # .taplo.toml includes: their syntax and their keys, against no schema,
+  # so it reaches no network. It writes its warnings and errors alone.
+  lint-toml:
+    script: "git ls-files -z -- '*.toml' '.prototools' | xargs -0 taplo lint --no-schema -c .taplo.toml"
+    env: {RUST_LOG: 'warn'}
+    inputs: ['/**/*.toml', '/.prototools', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,

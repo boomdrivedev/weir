@@ -49,11 +49,12 @@ Every tool runs through the shell, one command at a time:
 
 | layer | what | how long |
 |---|---|---|
-| `check-fast` | format (treefmt), a new place's first commit through the hooks, the Rust toolchain's pin, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint) and the TOML (taplo), a new place's first commit through the hooks, the Rust toolchain's pin, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
 
 `devenv shell -- check-fast` runs them (`moon run :#check-fast`);
-`devenv shell -- moon run root:format`, `hooks`, `toolchain`, `specs`,
-`changes` and `changes-cases` run one each. Each crate brings its cargo
+`devenv shell -- moon run root:format`, `lint-shell`, `lint-nix`,
+`lint-yaml`, `lint-toml`, `hooks`, `toolchain`, `specs`, `changes` and
+`changes-cases` run one each. Each crate brings its cargo
 tests and lint as a moon project of its own. No task reads a Markdown
 file of the tree's own but OpenSpec's validation of the specs and of
 each open change as it would archive (`no-task-reads-markdown`).
