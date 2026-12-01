@@ -22,4 +22,4 @@ every task is done.
 
 ## 2. The pack's case of every spelling holds plan
 
-- [ ] 2.1 Rename `pack/kinds/the-six-deliverables` to `pack/kinds/the-seven-deliverables` (design 5; `every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises`). Its comment says each of the seven forms. Its declaration gains a seventh stage of `all` after `six`: name `seven`, prompt `p.md`, `deliverables = ["plan"]`. Its expectation gains `{ name = "seven", end = "plan" }` after `six`. It still cites 54 alone. True when `devenv shell -- moon run kinds:test -- every_kinds_case_is_answered_as_it_says` passes.
+- [x] 2.1 Rename `pack/kinds/the-six-deliverables` to `pack/kinds/the-seven-deliverables` (design 5; `every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises`). Its comment says each of the seven forms. Its declaration gains a seventh stage of `all` after `six`: name `seven`, prompt `p.md`, `deliverables = ["plan"]`. Its expectation gains `{ name = "seven", end = "plan" }` after `six`. It still cites 54 alone. True when `devenv shell -- moon run kinds:test -- every_kinds_case_is_answered_as_it_says` passes.

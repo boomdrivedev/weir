@@ -1,4 +1,4 @@
-# Each of the six forms a deliverable takes, spelled the one way the
+# Each of the seven forms a deliverable takes, spelled the one way the
 # format spells it (54).
 satisfies = [54]
 declaration = """
@@ -31,6 +31,11 @@ deliverables = ["report:reports/five.md"]
 name = "six"
 prompt = "p.md"
 deliverables = ["committed:reports/six.md"]
+
+[[kinds.all.stages]]
+name = "seven"
+prompt = "p.md"
+deliverables = ["plan"]
 """
 
 [expect.kinds.all]
@@ -42,4 +47,5 @@ stages = [
   { name = "four", end = "archived" },
   { name = "five", end = "report:reports/five.md" },
   { name = "six", end = "committed:reports/six.md" },
+  { name = "seven", end = "plan" },
 ]
