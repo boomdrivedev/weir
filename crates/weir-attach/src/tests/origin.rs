@@ -52,3 +52,28 @@ fn an_address_with_a_path() {
         "{error}"
     );
 }
+
+#[test]
+fn the_address_of_a_socket() {
+    let address = |origin: &str| {
+        Origin::of_address(origin)
+            .unwrap()
+            .socket_address("/host/v1/connect")
+    };
+    assert_eq!(
+        address("https://cloud.example"),
+        "wss://cloud.example/host/v1/connect"
+    );
+    assert_eq!(
+        address("https://cloud.example:8443"),
+        "wss://cloud.example:8443/host/v1/connect"
+    );
+    assert_eq!(
+        address("http://localhost:8787"),
+        "ws://localhost:8787/host/v1/connect"
+    );
+    assert_eq!(
+        address("http://[::1]:8787"),
+        "ws://[::1]:8787/host/v1/connect"
+    );
+}
