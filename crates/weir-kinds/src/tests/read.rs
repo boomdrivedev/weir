@@ -272,11 +272,11 @@ fn a_hibernate_on_a_kinds_table_is_a_section() {
     assert_eq!(draft.hibernate, None);
 }
 
-// A deliverable is one of six spellings.
+// A deliverable is one of seven spellings.
 
 #[test]
 fn each_spelling_reads_as_its_form() {
-    let every = &read("six-deliverables.toml").unwrap().kinds["every"];
+    let every = &read("seven-deliverables.toml").unwrap().kinds["every"];
     let ends: Vec<_> = every.stages.iter().map(|s| s.end.clone()).collect();
     assert_eq!(
         ends,
@@ -287,6 +287,7 @@ fn each_spelling_reads_as_its_form() {
             End::Deliverable(Deliverable::Archived),
             End::Deliverable(Deliverable::Report("out/conclusion.md".to_owned())),
             End::Deliverable(Deliverable::Committed("docs/verify.md".to_owned())),
+            End::Deliverable(Deliverable::Plan),
         ]
     );
     let spellings: Vec<_> = ends
@@ -305,6 +306,7 @@ fn each_spelling_reads_as_its_form() {
             "archived",
             "report:out/conclusion.md",
             "committed:docs/verify.md",
+            "plan",
         ]
     );
 }
