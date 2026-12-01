@@ -8,8 +8,11 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
+use livestore_sync::{InitialSyncOptions, OnBackendIdMismatch, OnSyncError, SyncOptions};
+use livestore_sync_cf::make_ws_sync;
+use livestore_sync_cf::transport::{upgrade_headers, ClientOptions, UpgradeHeaders};
 use time::OffsetDateTime;
 use weir_attach::{read_attachment, sync_token, KeyStore, Origin, SyncToken, Words};
 use weir_bounded::Halt;
@@ -146,4 +149,92 @@ pub(crate) fn backend_of(
         }
         _ => Ok(Backend::None),
     }
+}
+
+/// The address of a store's sync at the cloud's `origin`: the Worker's
+/// sync route, `/sync`, over `wss` for an `https` origin and `ws` for an
+/// `http` one. LiveStore's client adds the store's id and the transport to
+/// its query.
+pub fn url_of(origin: &Origin) -> String {
+    let origin = origin.as_str();
+    if let Some(host) = origin.strip_prefix("https://") {
+        format!("wss://{host}/sync")
+    } else if let Some(host) = origin.strip_prefix("http://") {
+        format!("ws://{host}/sync")
+    } else {
+        format!("{origin}/sync")
+    }
+}
+
+/// The leader's sync options for a store of the backend `backend`.
+///
+/// With no backend, no failure of the leader is the network's, so the
+/// leader stops and names its cause, and each commit then fails naming
+/// it. With the cloud's object, LiveStore's Cloudflare backend syncs at
+/// [`url_of`], with no payload and each upgrade's headers from
+/// [`headers`]; it pulls live, the opening waits on no network, a failed
+/// sync leaves the store open and is tried again on LiveStore's backoff,
+/// and an object whose log is not the one the store synced with stops the
+/// leader rather than drop the host's events (design 6).
+pub(crate) fn leader_sync(
+    backend: &Backend,
+    store_id: &str,
+    tokens: Option<Arc<dyn Tokens>>,
+    halt: &Halt,
+) -> SyncOptions {
+    match (backend, tokens) {
+        (Backend::Cloud { origin }, Some(tokens)) => SyncOptions {
+            backend: Some(make_ws_sync(
+                &url_of(origin),
+                ClientOptions {
+                    upgrade_headers: Some(headers(store_id, tokens, halt)),
+                    ..ClientOptions::default()
+                },
+            )),
+            live_pull: Some(true),
+            initial_sync: InitialSyncOptions::Skip,
+            on_sync_error: OnSyncError::Ignore,
+            on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
+            ..SyncOptions::default()
+        },
+        _ => SyncOptions {
+            on_sync_error: OnSyncError::Shutdown,
+            ..SyncOptions::default()
+        },
+    }
+}
+
+/// The provider of each upgrade's headers for the store `store_id`: before
+/// each connection, the first and each one after, it asks `tokens` on
+/// tokio's blocking pool, giving the token it holds, keeps the token
+/// given, and answers `authorization: Bearer <token>`. The token lies in
+/// its memory and in the upgrade alone. A refused ask, or a store that
+/// `halt` says is shut, fails that connection, in words that hold no
+/// token.
+fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeaders {
+    let held: Arc<Mutex<Option<SyncToken>>> = Arc::default();
+    let store_id = store_id.to_string();
+    let halt = halt.clone();
+    upgrade_headers(move || {
+        let (tokens, held, store_id, halt) =
+            (tokens.clone(), held.clone(), store_id.clone(), halt.clone());
+        async move {
+            if halt.halted() {
+                return Err(
+                    format!("the store {store_id} is shut, so its sync asks for no token").into(),
+                );
+            }
+            let holding = held.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let asked = store_id.clone();
+            let given = tokio::task::spawn_blocking(move || tokens.token(&asked, holding, &halt))
+                .await
+                .map_err(|error| {
+                    format!("the ask for a sync token of {store_id} did not end: {error}")
+                })?
+                .map_err(|why| format!("no sync token of {store_id}: {why}"))?;
+            let authorization = format!("Bearer {}", given.token());
+            *held.lock().unwrap_or_else(PoisonError::into_inner) = Some(given);
+            Ok(vec![("authorization".to_string(), authorization)])
+        }
+    })
 }

@@ -20,13 +20,13 @@ use std::time::Duration;
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
 use livestore_schema::{EventInput, Schema};
-use livestore_sync::{Leader, OnSyncError, Storage, SyncOptions};
+use livestore_sync::{Leader, Storage};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_bounded::Halt;
 
-use crate::sync::{backend_of, Attached, Backend};
+use crate::sync::{backend_of, leader_sync, Attached, Backend};
 
 /// The folder of the tool's state that holds each of its stores, one
 /// folder for each by its id.
@@ -325,7 +325,8 @@ pub async fn open(
     let client_id = client_id(&folder, opening.first_client_id.as_deref())?;
     let halt = Halt::default();
 
-    let sync = sync_options(&backend);
+    let tokens = opening.attached.map(|attached| attached.tokens);
+    let sync = leader_sync(&backend, &id, tokens, &halt);
     let leader_folder = folder.clone();
     let booted: Arc<Mutex<Option<Leader>>> = Arc::default();
     let keep = booted.clone();
@@ -512,19 +513,6 @@ async fn end(
     }
     drop(lock);
     ended.send_replace(true);
-}
-
-/// The leader's sync options for the backend `backend`. With no backend,
-/// no failure of the leader is the network's, so the leader stops and
-/// names its cause, and each commit then fails naming it.
-fn sync_options(backend: &Backend) -> SyncOptions {
-    match backend {
-        Backend::None => SyncOptions {
-            on_sync_error: OnSyncError::Shutdown,
-            ..SyncOptions::default()
-        },
-        Backend::Cloud { .. } => SyncOptions::default(),
-    }
 }
 
 /// The lock of the store's folder, taken with no wait.
