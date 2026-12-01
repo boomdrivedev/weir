@@ -42,6 +42,97 @@ let
       '';
     };
 
+  # Node and pnpm at the releases .prototools pins, from their own release
+  # builds, as proto is: nixpkgs trails both. So every environment this
+  # file gives, the merge queue's among them, holds them as it holds the
+  # other tools, whether or not proto installed them there. Each version is
+  # read from .prototools, the one file that names it; a pin moved there
+  # fails the build here until each hash is the new release's
+  # (tools-at-their-pinned-versions). Linux patches each binary's loader.
+  pins = builtins.fromTOML (builtins.readFile ./.prototools);
+  releaseBuild =
+    {
+      pname,
+      version,
+      builds,
+      url,
+      installPhase,
+    }:
+    let
+      system = pkgs.stdenv.hostPlatform.system;
+      build = builds.${system} or (throw "${pname} ${version}: no release build for ${system}");
+    in
+    pkgs.stdenv.mkDerivation {
+      inherit pname version installPhase;
+      src = pkgs.fetchurl {
+        url = url build.target;
+        inherit (build) hash;
+      };
+      nativeBuildInputs = lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.autoPatchelfHook ];
+      buildInputs = lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.stdenv.cc.cc.lib ];
+      dontConfigure = true;
+      dontBuild = true;
+      dontStrip = true;
+    };
+  node = releaseBuild rec {
+    pname = "node";
+    version = pins.node;
+    builds = {
+      aarch64-darwin = {
+        target = "darwin-arm64";
+        hash = "sha256-b1sxh9nfn8AH6IEWeQW8fWmtJkUN3Dd8g9YyVqJJW24=";
+      };
+      x86_64-darwin = {
+        target = "darwin-x64";
+        hash = "sha256-i9Y2vJgakuGrkwwCNA7s4gdusar5TRTkIc3u3cEpIpg=";
+      };
+      aarch64-linux = {
+        target = "linux-arm64";
+        hash = "sha256-QG/j+94cBUrf+LKXwW/bWvZlnbMnwayKzUa1bvGvmpI=";
+      };
+      x86_64-linux = {
+        target = "linux-x64";
+        hash = "sha256-0oqWr2w4WW9tnZfA7lMcE9I411d0I4fRko3oItlZ6Zc=";
+      };
+    };
+    url = target: "https://nodejs.org/download/release/v${version}/node-v${version}-${target}.tar.xz";
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out
+      cp -R bin include lib share $out/
+      runHook postInstall
+    '';
+  };
+  # pnpm's own native binary, the build proto installs.
+  pnpm = releaseBuild rec {
+    pname = "pnpm";
+    version = pins.pnpm;
+    builds = {
+      aarch64-darwin = {
+        target = "darwin-arm64";
+        hash = "sha512-pVbmIIbhixiLvADLu1WA3TaW8FZy/D72R1De27WbbFx8/2mxvnsTyFVm4fO9kjpjMY7RzJd48CiQ96p8fO3ebQ==";
+      };
+      x86_64-darwin = {
+        target = "darwin-x64";
+        hash = "sha512-xZvQBFqcZjO7vFKTK3XsJpqY6lnBL9EWSLCzVUPq3kZ94+D96gwJCa76xxGNK8Cj32f4eeM91Qg+yNRR4sRpDw==";
+      };
+      aarch64-linux = {
+        target = "linux-arm64";
+        hash = "sha512-JaRd5gNxwdNGBBkrZFt8bknrK4YmHVJBW0JMhUQ0fJ0dEYp6C2GT9ExaCqOO8EwYEyqM+jpKgJIK+8WFaJy3ew==";
+      };
+      x86_64-linux = {
+        target = "linux-x64";
+        hash = "sha512-RK//8ZLcXGW8A2k8bQOXZDBN1Qu92zN4dYnG1bzj1zoQ1fkZ6jNzZ1AvXtsfGVma795CJtvoaF5bLXf4l/FIUw==";
+      };
+    };
+    url = target: "https://registry.npmjs.org/@pnpm/exe.${target}/-/exe.${target}-${version}.tgz";
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 -t $out/bin pnpm
+      runHook postInstall
+    '';
+  };
+
   # The application toolchain .prototools pins (moon), on PATH: what the
   # shell activates, and what a git hook, which runs outside any shell a
   # session opened, activates for itself. proto's home is this repository's,
@@ -101,11 +192,14 @@ in
 {
   # The system tools are this file's, pinned by devenv.lock; moon is
   # .prototools', installed by the weir:proto:install task on entering the
-  # shell and activated by enterShell.
+  # shell and activated by enterShell. Node and pnpm are this file's too,
+  # at the releases .prototools pins.
   packages = [
     pkgs.git
     pkgs.jq
     proto
+    node
+    pnpm
     openspec
     # GNU recutils: the crates' tests hold every record they write to
     # `recfix`, as a write is held before it lands (core.24).

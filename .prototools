@@ -13,7 +13,9 @@ moon = "2.6.1"
 # 1.99).
 rust = "1.99.1"
 # Node and pnpm, the cloud's pins, which the generator's TypeScript half
-# is built, checked and run with. check-toolchain.sh holds node and pnpm
-# on PATH to them (core.40).
+# is built, checked and run with. devenv.nix reads these two pins and
+# builds each release, so every environment it gives holds them, the
+# merge queue's among them. check-toolchain.sh holds node and pnpm on PATH
+# to them (core.40).
 node = "26.13.0"
 pnpm = "12.16.1"

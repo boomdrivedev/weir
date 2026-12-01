@@ -367,8 +367,13 @@ pinned schema, and its gate runs `weir schema check` with
 ### 10. weir's TypeScript part and its tasks
 
 - `.prototools` pins `node = "26.13.0"` and `pnpm = "12.16.1"`, and
-  `rust = "1.99.1"`, and the devenv shell activates them.
-  `check-toolchain.sh` holds `node` and `pnpm` on `PATH` to the pins.
+  `rust = "1.99.1"`. `check-toolchain.sh` holds `node` and `pnpm` on
+  `PATH` to the pins.
+- `devenv.nix` gives Node and pnpm as it gives the other tools, in its
+  packages. It reads each version from `.prototools` and builds each
+  from its own release, as it builds proto, since nixpkgs trails both.
+  So every environment it gives holds them, the merge queue's among
+  them, whether or not proto installed them there.
 - `.moon/toolchains.yml` takes no JavaScript toolchain, as the cloud's
   takes none. The TypeScript part's tasks run the `node` and `pnpm` that
   the shell activates. The root's `install` task, of no layer and
