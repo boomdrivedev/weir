@@ -11,3 +11,12 @@
 //! Schema and the map of each event's permission. Its check writes nothing,
 //! and fails where what a folder holds differs from what it would write.
 #![deny(missing_docs)]
+
+mod check;
+mod tree;
+
+pub use check::{check_schema, Refusal, Schema, Version};
+pub use tree::{read_schema, Entry, ReadError, Tree};
+
+#[cfg(test)]
+mod tests;
