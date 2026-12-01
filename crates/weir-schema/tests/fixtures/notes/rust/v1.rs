@@ -24,6 +24,7 @@ pub enum Body {
 #[event(name = "v1.NoteArchived")]
 #[serde(deny_unknown_fields)]
 pub struct NoteArchived {
+    ///The note archived.
     pub id: NoteId,
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub note: ::std::option::Option<::std::string::String>,

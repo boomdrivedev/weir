@@ -62,7 +62,10 @@ interface Written {
   readonly roots: ReadonlyArray<string>;
   /** Each import declaration beside the file's own. */
   readonly imports: ReadonlyArray<string>;
-  /** Each shared definition, as a line `const <Name> = <its Effect Schema>;`. */
+  /**
+   * Each shared definition, as a line `const <Name> = <its Effect Schema>;`
+   * and a line `type <Name> = <its type>;`.
+   */
   readonly shared: ReadonlyArray<string>;
 }
 
@@ -108,7 +111,13 @@ function write(
         `version ${number}: a shared definition is named \`${reference.$ref}\` in the TypeScript, a name the file takes already`,
       );
     }
-    shared.push(`const ${reference.$ref} = ${reference.code.runtime};`);
+    // The printer names a definition as a type where it suspends a
+    // reference, as it does for a `$ref` with sibling keywords, so the
+    // definition's type, as the printer gives it, stands beside its const.
+    shared.push(
+      `const ${reference.$ref} = ${reference.code.runtime};`,
+      `type ${reference.$ref} = ${reference.code.Type};`,
+    );
   }
   return { roots: code.codes.map((root) => root.runtime), imports, shared };
 }

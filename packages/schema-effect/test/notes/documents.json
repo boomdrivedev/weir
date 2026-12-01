@@ -65,7 +65,8 @@
         "description": "A note was archived.",
         "properties": {
           "id": {
-            "$ref": "#/$defs/note_id"
+            "$ref": "#/$defs/note_id",
+            "description": "The note archived."
           },
           "note": {
             "maxLength": 500,
