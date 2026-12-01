@@ -96,3 +96,11 @@ Against the cloud's Worker, run locally in its local stage from a checkout of bo
 #### Scenario: Two hosts of one drive
 - **WHEN** the stage's member makes a drive and two attach codes, two hosts attach by them, each opens `test_<drive>` in its own state folder, and the first commits `v1.NoteWritten`
 - **THEN** the second's store holds that note within 30 seconds, and no file of either store's folder holds a sync token that either host was given
+
+### Requirement: A connection's open stops at the family's limit
+
+Each connection of a store's sync, the first and each reconnection, SHALL open its TCP connection, its TLS and its upgrade within `weir-bounded`'s `TRY_FOR`. A connection that is not open at the limit SHALL fail as one that cannot open, the store SHALL stay open on the host, and its sync SHALL try again.
+
+#### Scenario: A server that never answers the upgrade
+- **WHEN** a store's sync reaches a server that takes the TCP connection and never answers the upgrade
+- **THEN** the sync ends that connection `TRY_FOR` after its token's ask, asks for a token again no sooner, and the store stays open
