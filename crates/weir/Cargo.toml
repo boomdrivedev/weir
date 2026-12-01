@@ -3,7 +3,7 @@ name = "weir"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The family's weir command line: weir check reads a declaration of kinds, weir capture and weir import signals run the built-in adapters and the signals-folder import, and weir conform runs a host against the pack's host cases (statement section 9; C.6, C.7)."
+description = "The family's weir command line: weir check reads a declaration of kinds, weir capture and weir import signals run the built-in adapters and the signals-folder import, weir conform runs a host against the pack's host cases (statement section 9; C.6, C.7), and weir schema gen and weir schema check write a store's Rust and TypeScript from its schema and check what is committed (each-stores-events-have-one-schema-and-one-generator)."
 
 [[bin]]
 name = "weir"
@@ -17,6 +17,7 @@ weir-adapters = { path = "../weir-adapters" }
 weir-pack = { path = "../weir-pack" }
 weir-signals = { path = "../weir-signals" }
 weir-branch = { path = "../weir-branch" }
+weir-schema = { path = "../weir-schema" }
 time.workspace = true
 tempfile.workspace = true
 

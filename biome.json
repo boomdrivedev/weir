@@ -1,0 +1,41 @@
+{
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!pack/**/raw",
+      "!pack/**/start",
+      "!pack/**/tip",
+      "!pack/**/input",
+      "!packages/schema-effect/test/notes/documents.json",
+      "!packages/schema-effect/test/notes/v*.ts",
+      "!crates/weir-schema/emitter/emit.mjs"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "trailingCommas": "all",
+      "semicolons": "always"
+    }
+  },
+  "json": {
+    "formatter": {
+      "trailingCommas": "none"
+    }
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended"
+    }
+  }
+}

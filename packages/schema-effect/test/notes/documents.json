@@ -1,0 +1,255 @@
+[
+  {
+    "$defs": {
+      "body": {
+        "description": "A note's body: plain text, or a link.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "plain"
+              },
+              "text": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "caption": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "link"
+              },
+              "url": {
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "url"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "note_id": {
+        "description": "A note's identity.",
+        "pattern": "^note-[0-9a-f]{8}$",
+        "type": "string"
+      },
+      "tag": {
+        "description": "A tag a note carries.",
+        "enum": [
+          "urgent",
+          "later",
+          "done"
+        ],
+        "type": "string"
+      }
+    },
+    "events": {
+      "NoteArchived": {
+        "additionalProperties": false,
+        "description": "A note was archived.",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/note_id"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "done",
+              "duplicate",
+              "spam"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "NoteWritten": {
+        "additionalProperties": false,
+        "description": "A note was written, or written again.",
+        "properties": {
+          "author": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "format": "email",
+                "type": "string"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "body": {
+            "$ref": "#/$defs/body"
+          },
+          "id": {
+            "$ref": "#/$defs/note_id"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/$defs/tag"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weight": {
+            "exclusiveMaximum": 1,
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "words": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "written_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "tags",
+          "labels",
+          "words",
+          "weight",
+          "pinned",
+          "author",
+          "written_at"
+        ],
+        "title": "A note written",
+        "type": "object"
+      }
+    },
+    "permissions": {
+      "v1.NoteArchived": "note.archive",
+      "v1.NoteWritten": "note.write"
+    },
+    "version": 1
+  },
+  {
+    "$defs": {},
+    "events": {
+      "NoteWritten": {
+        "additionalProperties": false,
+        "description": "A note was written, or written again: version 2, with a revision and its links.",
+        "properties": {
+          "id": {
+            "pattern": "^note-[0-9a-f]{8}$",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "seen": {
+                  "type": "boolean"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "moved_from": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "high"
+            ],
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scores": {
+            "items": {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "text",
+          "links",
+          "priority"
+        ],
+        "type": "object"
+      }
+    },
+    "permissions": {
+      "v2.NoteWritten": "note.write"
+    },
+    "version": 2
+  }
+]

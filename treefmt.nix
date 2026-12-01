@@ -1,4 +1,5 @@
-_: {
+{ pkgs, lib, ... }:
+{
   # A tracked file no formatter claims and no exclude names fails the check:
   # a new file type is decided in the change that adds it.
   settings.on-unmatched = "fatal";
@@ -9,8 +10,9 @@ _: {
     # Claude Code skills and commands under .claude are kept as the pinned
     # openspec writes them (`write-openspec-claude.sh`, record 0007).
     "*.md"
-    # Written by cargo and devenv in their own layouts.
+    # Written by cargo, devenv and pnpm in their own layouts.
     "*.lock"
+    "pnpm-lock.yaml"
     # The license text, kept as issued.
     "LICENSE"
     # A list in gitignore syntax, which no formatter reads.
@@ -19,17 +21,36 @@ _: {
     # rewrite them: their lines and import lines, the records a case starts
     # from and the records it expects, the raw material a case hands a
     # host, and the input a case hands a built-in adapter. A case's
-    # case.toml stays taplo's, and its adapter script shfmt's.
+    # case.toml stays taplo's, and its adapter script shfmt's. biome.json's
+    # files leave the same folders out for the same reason: Biome reads no
+    # comment there, so its reasons are these.
     "pack/**/*.jsonl"
     "pack/**/*.rec"
     "pack/**/start/**"
     "pack/**/tip/**"
     "pack/**/raw/**"
     "pack/**/input/**"
+    # The test schema's documents, which weir-schema writes from the test
+    # schema in its own layout and its tests compare byte for byte, and
+    # the emitter's tests read. biome.json's files leave it out for the
+    # same reason.
+    "packages/schema-effect/test/notes/documents.json"
+    # The test schema's TypeScript, which the emitter writes from those
+    # documents and its tests compare byte for byte. biome.json's files
+    # leave it out for the same reason.
+    "packages/schema-effect/test/notes/v*.ts"
+    # The emitter's bundle, which esbuild writes minified from the emitter
+    # and schema-effect:bundle compares byte for byte with a fresh one.
+    # biome.json's files leave it out for the same reason.
+    "crates/weir-schema/emitter/emit.mjs"
+    # The test schema's Rust, which weir-schema writes from the test schema
+    # as prettyplease lays it out, and its tests compare byte for byte.
+    "crates/weir-schema/tests/fixtures/notes/rust/**"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"
     ".moon/cache/**"
+    "**/node_modules/**"
   ];
 
   # The crates' Rust, with the pinned toolchain's rustfmt (devenv.nix).
@@ -55,5 +76,25 @@ _: {
   programs.yamlfmt.settings.formatter = {
     type = "basic";
     retain_line_breaks_single = true;
+  };
+
+  # The TypeScript and the JSON, laid out by Biome, devenv.nix's, with the
+  # root's biome.json, the cloud's formatter settings: the one
+  # configuration the TypeScript part's format and lint tasks read too, so
+  # the hook, root:format and each part hold a file to one Biome. It runs
+  # Biome's formatter alone; Biome's lint is root:lint-json for the JSON and
+  # schema-effect:lint for the TypeScript
+  # (each-language-with-a-linter-has-a-lint-task-of-its-own).
+  settings.formatter.biome = {
+    command = lib.getExe pkgs.biome;
+    options = [
+      "format"
+      "--write"
+      "--no-errors-on-unmatched"
+    ];
+    includes = [
+      "*.ts"
+      "*.json"
+    ];
   };
 }

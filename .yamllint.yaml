@@ -9,3 +9,6 @@ rules:
   # No file of the tree starts with `---`: yamlfmt writes none, and
   # OpenSpec writes each change's .openspec.yaml with none.
   document-start: disable
+# pnpm writes its lock in its own layout.
+ignore: |
+  pnpm-lock.yaml

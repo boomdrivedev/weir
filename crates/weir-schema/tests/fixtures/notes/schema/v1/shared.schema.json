@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "The definitions that version 1's events share.",
+  "$defs": {
+    "note_id": {
+      "description": "A note's identity.",
+      "type": "string",
+      "pattern": "^note-[0-9a-f]{8}$"
+    },
+    "tag": {
+      "description": "A tag a note carries.",
+      "type": "string",
+      "enum": ["urgent", "later", "done"]
+    },
+    "body": {
+      "description": "A note's body: plain text, or a link.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "text"],
+          "properties": {
+            "kind": { "const": "plain" },
+            "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "url"],
+          "properties": {
+            "kind": { "const": "link" },
+            "url": { "type": "string", "format": "uri" },
+            "caption": { "type": "string" }
+          }
+        }
+      ]
+    }
+  }
+}

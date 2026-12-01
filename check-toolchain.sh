@@ -1,10 +1,12 @@
 #!/bin/sh
-# Every Rust tool the gate runs is the build .prototools pins, on every
-# host (core.40). The pin is read from .prototools, the one file that names
-# Rust's version, and rustc, cargo, clippy-driver and rustfmt on PATH must
-# each be that build. A tool missing, or found in another toolchain, a
-# runner's rustup default say, fails here, named with what was found,
-# rather than holding the tree to another version's rules.
+# Every Rust tool the gate runs is the build .prototools pins, and node and
+# pnpm the releases it pins, on every host (core.40). Each pin is read from
+# .prototools, the one file that names it: rustc, cargo, clippy-driver and
+# rustfmt on PATH must each be the Rust build, and node and pnpm on PATH
+# each its release. A tool missing, or found in another toolchain, a
+# runner's rustup default or the host's own node say, fails here, named
+# with what was found, rather than holding the tree to another version's
+# rules.
 set -eu
 
 fail() {
@@ -54,3 +56,16 @@ same() {
 same clippy-driver clippy
 same rustfmt rustfmt
 echo "rustc, cargo, clippy-driver and rustfmt are $pin"
+
+# node and pnpm, each the release .prototools pins: missing, or another
+# release, fails naming what PATH found.
+release() {
+  want=$(sed -n "s/^$1 *= *\"\(.*\)\"$/\1/p" .prototools)
+  [ -n "$want" ] || fail ".prototools pins no $1"
+  found=$(command -v "$1" 2>/dev/null) || fail "$1 is missing from PATH, not $want"
+  said=$("$1" --version 2>&1) || fail "$1 at $found did not say its version: $said"
+  [ "${said#v}" = "$want" ] || fail "$1 at $found is $said, not $want"
+  echo "$1 is $want"
+}
+release node
+release pnpm

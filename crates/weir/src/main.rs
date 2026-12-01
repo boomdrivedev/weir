@@ -8,7 +8,10 @@
 //! import operation, and names on standard error what it could not carry
 //! (63, 75a). What it says of the body comes from the crate that reads it
 //! (core.2). `weir conform <host command>` runs a host against every host
-//! case of the pack and says which it passed (65, 87; C.7).
+//! case of the pack and says which it passed (65, 87; C.7). `weir schema
+//! gen` writes a store's Rust and TypeScript from its schema, and `weir
+//! schema check` fails where a folder differs from what it writes
+//! (each-stores-events-have-one-schema-and-one-generator).
 
 mod conform;
 
@@ -34,7 +37,11 @@ fn usage() -> String {
          weir import signals <root> [--moves <file>]\n      \
          {}\n  \
          weir conform [--pack <dir>] <host command> [<arg>...]\n      \
-         run a host against every host case of the pack, one line a case\n",
+         run a host against every host case of the pack, one line a case\n  \
+         weir schema gen <schema> [--rust <dir>] [--typescript <dir>]\n      \
+         write a store's Rust and its TypeScript, the latter by node, from its schema\n  \
+         weir schema check <schema> [--rust <dir>] [--typescript <dir>]\n      \
+         name each file where a folder differs from what weir schema gen writes\n",
         signals_folder::HELP
     )
 }
@@ -64,7 +71,8 @@ enum Exit {
     /// A run that could not begin, or did not finish, said why on standard
     /// error.
     Failed,
-    /// `weir check` could not read its declaration, and named it.
+    /// `weir check` could not read its declaration, or `weir schema` its
+    /// schema's folder, and named it.
     NotRead,
     /// The command line asked for no command weir has.
     Usage,
@@ -106,6 +114,7 @@ fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
         }
         ["import", "signals", rest @ ..] => import_signals(rest, out, err),
         ["conform", rest @ ..] => conform(rest, out, err),
+        ["schema", action @ ("gen" | "check"), rest @ ..] => schema(action, rest, err),
         _ => Exit::Usage,
     };
     if exit == Exit::Usage {
@@ -351,6 +360,71 @@ fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
         Ok(true) => Exit::Done,
         Ok(false) => Exit::Failed,
         Err(why) => failed(command, &why, err),
+    }
+}
+
+/// `weir schema gen|check <schema> [--rust <dir>] [--typescript <dir>]`:
+/// gen writes what each option names and exits 0; check writes nothing,
+/// and exits 0 where each folder holds what gen writes, or names on
+/// standard error each file that differs, is missing or names no version,
+/// one a line, and exits 1. A schema refused is named a refusal a line, and
+/// a TypeScript node could not write in one line, each exiting 1 with no
+/// file written; a schema's folder that cannot be read is named, exiting 2.
+fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
+    let command = format!("schema {action}");
+    let mut schema = None;
+    let mut rust = None;
+    let mut typescript = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match *arg {
+            "--rust" => match args.next() {
+                Some(dir) => rust = Some(PathBuf::from(dir)),
+                None => return Exit::Usage,
+            },
+            "--typescript" => match args.next() {
+                Some(dir) => typescript = Some(PathBuf::from(dir)),
+                None => return Exit::Usage,
+            },
+            option if option.starts_with("--") => return Exit::Usage,
+            given if schema.is_none() => schema = Some(PathBuf::from(given)),
+            _ => return Exit::Usage,
+        }
+    }
+    let Some(schema) = schema else {
+        return Exit::Usage;
+    };
+    if rust.is_none() && typescript.is_none() {
+        return Exit::Usage;
+    }
+    let outputs = weir_schema::Outputs {
+        rust: rust.as_deref(),
+        typescript: typescript.as_deref(),
+    };
+    let done = if action == "gen" {
+        weir_schema::generate(&schema, &outputs).map(|()| Vec::new())
+    } else {
+        weir_schema::check(&schema, &outputs)
+    };
+    match done {
+        Ok(differences) if differences.is_empty() => Exit::Done,
+        Ok(differences) => {
+            for difference in differences {
+                let _ = writeln!(err, "weir {command}: {difference}");
+            }
+            Exit::Failed
+        }
+        Err(weir_schema::Failure::Read(error)) => {
+            let _ = writeln!(err, "weir {command}: {error}");
+            Exit::NotRead
+        }
+        Err(weir_schema::Failure::Refused(refusals)) => {
+            for refusal in refusals {
+                let _ = writeln!(err, "weir {command}: {refusal}");
+            }
+            Exit::Failed
+        }
+        Err(failure) => failed(&command, &failure.to_string(), err),
     }
 }
 

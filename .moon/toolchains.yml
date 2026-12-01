@@ -10,3 +10,10 @@ proto:
 # older result.
 rust:
   versionFromPrototools: true
+
+# No JavaScript toolchain, as boomdrive-cloud takes none: the TypeScript
+# part's tasks run the Node and pnpm .prototools pins, which the devenv
+# shell activates, and install the workspace's packages through
+# root:install rather than through moon. So moon installs no tool and runs
+# no pnpm outside a task, and an install that fails fails only the tasks
+# that need the packages (design 10).

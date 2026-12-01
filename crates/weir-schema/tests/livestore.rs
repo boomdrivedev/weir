@@ -1,0 +1,103 @@
+//! The test schema's generated Rust, built against LiveStore's Rust client:
+//! each event is a LiveStore event under its name, and reads and writes its
+//! JSON as its schema gives it (schema-generation).
+
+// The generated Rust as weir-schema wrote it, which its tests hold byte for
+// byte, so the crate's format task leaves it as prettyplease laid it out.
+// A tool's crate exports these types; this test reads some of them alone.
+#[rustfmt::skip]
+#[allow(dead_code)]
+#[path = "fixtures/notes/rust/mod.rs"]
+mod notes;
+
+use std::path::PathBuf;
+
+use livestore_schema::Event;
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+use serde_json::Value;
+
+/// The examples an event's file gives.
+fn examples(version: u32, event: &str) -> Vec<Value> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "tests/fixtures/notes/schema/v{version}/{event}.schema.json"
+    ));
+    let schema: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    schema["examples"].as_array().unwrap().clone()
+}
+
+/// Reads each of an event's examples through `T` and writes it back.
+fn reads_and_writes_back<T: Event + Serialize + DeserializeOwned>(version: u32, event: &str) {
+    let examples = examples(version, event);
+    assert!(!examples.is_empty(), "{event} gives no example");
+    for example in examples {
+        let read: T = serde_json::from_value(example.clone())
+            .unwrap_or_else(|error| panic!("{} refuses {example}: {error}", T::NAME));
+        assert_eq!(serde_json::to_value(&read).unwrap(), example, "{}", T::NAME);
+    }
+}
+
+/// Holds an event's definition to its name, and its fields to its file's
+/// properties, by their wire names.
+fn defines<T: Event>(version: u32, event: &str) {
+    let definition = T::def();
+    assert_eq!(T::NAME, format!("v{version}.{event}"));
+    assert_eq!(definition.name, T::NAME);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "tests/fixtures/notes/schema/v{version}/{event}.schema.json"
+    ));
+    let schema: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let mut properties: Vec<&String> = schema["properties"].as_object().unwrap().keys().collect();
+    properties.sort();
+    let fields = definition.schema.as_ref().unwrap().fields();
+    let mut names: Vec<&String> = fields.iter().map(|(name, _)| name).collect();
+    names.sort();
+    assert_eq!(names, properties, "{}", T::NAME);
+}
+
+#[test]
+fn each_event_defines_its_name() {
+    defines::<notes::v1::NoteWritten>(1, "NoteWritten");
+    defines::<notes::v1::NoteArchived>(1, "NoteArchived");
+    defines::<notes::v2::NoteWritten>(2, "NoteWritten");
+}
+
+#[test]
+fn each_example_reads_and_writes_back() {
+    reads_and_writes_back::<notes::v1::NoteWritten>(1, "NoteWritten");
+    reads_and_writes_back::<notes::v1::NoteArchived>(1, "NoteArchived");
+    reads_and_writes_back::<notes::v2::NoteWritten>(2, "NoteWritten");
+}
+
+/// The first example of v1.NoteWritten, which gives every property.
+fn written() -> Value {
+    examples(1, "NoteWritten").remove(0)
+}
+
+#[test]
+fn an_unknown_field_is_refused() {
+    let mut json = written();
+    json["colour"] = Value::from("red");
+    let read = serde_json::from_value::<notes::v1::NoteWritten>(json);
+    assert!(read.is_err(), "{read:?}");
+}
+
+#[test]
+fn a_property_not_required_is_left_out() {
+    let mut note: notes::v1::NoteWritten = serde_json::from_value(written()).unwrap();
+    note.summary = None;
+    let json = serde_json::to_value(&note).unwrap();
+    assert!(json.get("summary").is_none(), "{json}");
+    // A property required that may be null is written as null.
+    note.title = None;
+    let json = serde_json::to_value(&note).unwrap();
+    assert_eq!(json["title"], Value::Null);
+}
+
+#[test]
+fn a_text_past_its_pattern_reads_in_rust() {
+    let mut json = written();
+    json["id"] = Value::from("not a note's identity");
+    let note: notes::v1::NoteWritten = serde_json::from_value(json).unwrap();
+    assert_eq!(note.id.as_str(), "not a note's identity");
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A note was written, or written again: version 2, with a revision and its links.",
+  "x-permission": "note.write",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "revision", "text", "links", "priority"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^note-[0-9a-f]{8}$" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "text": { "type": "string", "maxLength": 2000 },
+    "links": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url"],
+        "properties": {
+          "url": { "type": "string" },
+          "seen": { "type": "boolean" }
+        }
+      }
+    },
+    "priority": { "type": "string", "enum": ["low", "high"] },
+    "scores": {
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 10 },
+      "maxItems": 3
+    },
+    "moved_from": { "type": ["integer", "null"] }
+  },
+  "examples": [
+    {
+      "id": "note-0a1b2c3d",
+      "revision": 2,
+      "text": "Milk, bread, eggs and tea.",
+      "links": { "shop": { "url": "https://example.com/shop", "seen": true } },
+      "priority": "high",
+      "scores": [1.5, 9.75],
+      "moved_from": 1
+    },
+    {
+      "id": "note-12345678",
+      "revision": 1,
+      "text": "",
+      "links": {},
+      "priority": "low"
+    }
+  ]
+}

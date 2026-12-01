@@ -1,0 +1,155 @@
+# Spec Delta
+
+## Purpose
+
+The form of a store's schema: the folder of JSON Schema, one folder for each version, that a tool keeps for its store's events, and how weir reads it and refuses one that breaks the form.
+
+## ADDED Requirements
+
+### Requirement: A store's schema is a folder of version folders
+
+A store's schema SHALL be one folder whose entries are each a folder named `v<N>`, where `<N>` is a whole number from 1, written with no leading zero. Each such folder holds one version. weir SHALL refuse any other entry of the schema's folder, naming it, and SHALL refuse a schema's folder that holds no version.
+
+#### Scenario: Two versions
+- **WHEN** weir reads a schema whose folder holds `v1` and `v2`, each a valid version
+- **THEN** it reads two versions, 1 and 2, in that order
+
+#### Scenario: An entry that is no version
+- **WHEN** weir reads a schema whose folder holds `v1` and a file `notes.txt`
+- **THEN** it refuses the schema, naming `notes.txt`
+
+#### Scenario: A version with a leading zero
+- **WHEN** weir reads a schema whose folder holds `v01`
+- **THEN** it refuses the schema, naming `v01`
+
+#### Scenario: No version
+- **WHEN** weir reads a schema whose folder is empty
+- **THEN** it refuses the schema, saying that it holds no version
+
+### Requirement: Each event is one file of its version
+
+In a version's folder, each event SHALL be one file named `<Name>.schema.json`, where `<Name>` starts with a capital letter and holds only letters and digits. The event's name SHALL be `v<N>.<Name>`. The folder MAY hold one more file, `shared.schema.json`. weir SHALL refuse any other entry, naming it, and SHALL refuse a version with no event.
+
+#### Scenario: An event's name
+- **WHEN** weir reads the file `v1/NoteWritten.schema.json`
+- **THEN** it reads the event `v1.NoteWritten`
+
+#### Scenario: A file named for no event
+- **WHEN** a version's folder holds `noteWritten.schema.json`
+- **THEN** weir refuses the schema, naming `v1/noteWritten.schema.json`
+
+#### Scenario: A version with shared definitions alone
+- **WHEN** a version's folder holds `shared.schema.json` and no event's file
+- **THEN** weir refuses the schema, naming the version as holding no event
+
+### Requirement: Each event names the one permission it needs
+
+Each event's file SHALL name the one permission that the event needs, as the text of the keyword `x-permission` at the file's root. A permission SHALL be one or more words of lowercase letters, digits and hyphens, each word starting with a letter, joined by dots. weir SHALL refuse an event's file whose permission is missing or is not such a name, naming the file.
+
+#### Scenario: A permission
+- **WHEN** the file `v1/NoteWritten.schema.json` holds `"x-permission": "note.write"` at its root
+- **THEN** weir reads `note.write` as the permission of `v1.NoteWritten`
+
+#### Scenario: No permission
+- **WHEN** an event's file holds no `x-permission`
+- **THEN** weir refuses the schema, naming the file and `/x-permission`
+
+#### Scenario: A permission that is no name
+- **WHEN** an event's file holds `"x-permission": "Note Write"`
+- **THEN** weir refuses the schema, naming the file and `/x-permission`
+
+### Requirement: Each file is closed JSON Schema of draft 2020-12
+
+Each event's file and each `shared.schema.json` SHALL be JSON Schema that names draft 2020-12 in `$schema` and passes its meta-schema. An event's root SHALL be an object. Every object that a file describes SHALL be closed: it names `additionalProperties: false`, or it names no `properties` and gives `additionalProperties` the schema of each value, as a map. weir SHALL refuse a file that breaks this, naming it and the JSON Pointer of the place.
+
+#### Scenario: An open object
+- **WHEN** an event's file describes, at `/properties/body`, an object with `properties` and no `additionalProperties`
+- **THEN** weir refuses the schema, naming the file and `/properties/body`
+
+#### Scenario: Another draft
+- **WHEN** an event's file names `http://json-schema.org/draft-07/schema#` in `$schema`
+- **THEN** weir refuses the schema, naming the file and `/$schema`
+
+#### Scenario: A file that fails the meta-schema
+- **WHEN** an event's file gives `"type": "text"` at `/properties/body`
+- **THEN** weir refuses the schema, naming the file and `/properties/body/type`
+
+#### Scenario: A map
+- **WHEN** an event's file describes, at `/properties/tags`, an object with no `properties` and `additionalProperties: {"type": "string"}`
+- **THEN** weir reads it as a map of text
+
+### Requirement: A file uses only the keywords both sides write
+
+Beside `x-permission` and `$defs` where they stand, a file SHALL use only `$schema`, `$ref`, `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `const`, `oneOf`, the limits `pattern`, `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minItems` and `maxItems`, and the notes `title`, `description`, `$comment` and `examples`. weir SHALL refuse another keyword, naming the file, the place and the keyword.
+
+#### Scenario: A keyword outside the set
+- **WHEN** an event's file gives `"if"` at `/properties/body`
+- **THEN** weir refuses the schema, naming the file, `/properties/body` and `if`
+
+### Requirement: A type is one kind of value, or one kind or null
+
+A `type` SHALL name one of `string`, `integer`, `number`, `boolean`, `object` and `array`, or a list of one of them and `null`. An `enum` SHALL list text alone. A `oneOf` SHALL list closed objects that each fix one same property, the tag, to a different text by `const`. weir SHALL refuse a file that breaks this, naming it and the place.
+
+#### Scenario: A value or null
+- **WHEN** an event's file gives `"type": ["string", "null"]` at `/properties/title`
+- **THEN** weir reads `title` as text or null
+
+#### Scenario: Two kinds of value
+- **WHEN** an event's file gives `"type": ["string", "integer"]` at `/properties/title`
+- **THEN** weir refuses the schema, naming the file and `/properties/title/type`
+
+#### Scenario: A union with no tag
+- **WHEN** an event's file gives, at `/properties/body`, a `oneOf` of two objects that fix no same property by `const`
+- **THEN** weir refuses the schema, naming the file and `/properties/body/oneOf`
+
+### Requirement: A reference stays in its version
+
+`shared.schema.json` SHALL hold its definitions in `$defs` at its root, and no event's file SHALL hold `$defs`. An event's file SHALL refer only to a definition of its version's `shared.schema.json`, as `shared.schema.json#/$defs/<name>`. `shared.schema.json` SHALL refer only to its own definitions, as `#/$defs/<name>`. weir SHALL refuse any other reference, and a reference to a definition that is not there, naming the file and the place.
+
+#### Scenario: Definitions in an event's file
+- **WHEN** an event's file holds `$defs` at its root
+- **THEN** weir refuses the schema, naming the file and `/$defs`
+
+#### Scenario: A shared definition
+- **WHEN** `v1/NoteWritten.schema.json` gives `"$ref": "shared.schema.json#/$defs/note_id"` at `/properties/id`, and `v1/shared.schema.json` defines `note_id`
+- **THEN** weir reads `id` as the shared definition `note_id`
+
+#### Scenario: A reference to another version
+- **WHEN** `v2/NoteWritten.schema.json` gives `"$ref": "../v1/shared.schema.json#/$defs/note_id"`
+- **THEN** weir refuses the schema, naming the file and the place of the reference
+
+#### Scenario: A definition that is not there
+- **WHEN** an event's file refers to `shared.schema.json#/$defs/missing`, and the version's `shared.schema.json` defines no `missing`
+- **THEN** weir refuses the schema, naming the file, the place and `missing`
+
+### Requirement: A shared definition is named apart from each event
+
+Each definition of `shared.schema.json` SHALL be named with lowercase letters, digits and underscores, starting with a letter. Its name in the generated code SHALL differ from each event's name in the same version. weir SHALL refuse a definition that breaks this, naming it.
+
+#### Scenario: A definition named as an event
+- **WHEN** `v1` holds the event `NoteWritten` and `v1/shared.schema.json` defines `note_written`
+- **THEN** weir refuses the schema, naming `note_written` and the event `v1.NoteWritten`
+
+### Requirement: A schema holds only the shapes both sides write
+
+weir SHALL refuse, naming the file and the place: an object whose `required` names a property it does not name; `properties` or `additionalProperties` where `type` is not `object`; a `const` that is not text; an `enum` that lists one text twice; an item of a `oneOf` that is no object given in place; a shared definition that refers to itself; and an event or a definition named `Events` or `Schema` in the code, or a definition named in the code as another is.
+
+#### Scenario: A required property not named
+- **WHEN** an event's file gives, at `/properties/body`, an object with `"required": ["text"]` and no property `text`
+- **THEN** weir refuses the schema, naming the file and `/properties/body/required`
+
+#### Scenario: A definition that refers to itself
+- **WHEN** `v1/shared.schema.json` defines `chain`, whose items refer to `link`, and `link`, whose items refer to `chain`
+- **THEN** weir refuses the schema, naming `v1/shared.schema.json`, `/$defs/chain` and `/$defs/link`
+
+#### Scenario: An event named as an import
+- **WHEN** a version's folder holds `Events.schema.json`
+- **THEN** weir refuses the schema, naming `v1/Events.schema.json`
+
+### Requirement: A schema is checked whole
+
+weir SHALL read every file of a schema before it answers. It SHALL give every refusal of the schema at once, each naming its file and its place, and SHALL generate nothing from a schema that it refuses.
+
+#### Scenario: Two refusals in two files
+- **WHEN** one event's file has no permission and another's describes an open object
+- **THEN** weir refuses the schema once, with both refusals, each naming its file and its place

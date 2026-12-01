@@ -1,0 +1,51 @@
+//! A store's schema, and the one generator that writes both sides of the
+//! store from it (each-stores-events-have-one-schema-and-one-generator).
+//!
+//! The crate reads a store's schema: closed JSON Schema of draft 2020-12,
+//! one folder for each version, one file for each event naming the one
+//! permission it needs, and the definitions a version's events share. It
+//! checks the schema whole and gives every refusal at once, each naming its
+//! file and its place. From a schema it accepts, it writes the tool's Rust
+//! event types for LiveStore's Rust client, and the TypeScript events of
+//! the cloud and the page, LiveStore's `Events.synced` with their Effect
+//! Schema and the map of each event's permission. Its check writes nothing,
+//! and fails where what a folder holds differs from what it would write.
+#![deny(missing_docs)]
+
+mod check;
+mod compare;
+mod document;
+mod json;
+mod rust;
+mod tree;
+mod typescript;
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+pub use check::{check_schema, Event, Refusal, Schema, Version};
+pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outputs};
+pub use document::documents;
+pub use rust::rust;
+pub use typescript::typescript;
+
+/// The files the generator writes into one folder: each file's contents by
+/// its name.
+pub type Files = BTreeMap<String, String>;
+
+/// A schema the generator could not write from, though its check accepted
+/// it: a fault of the generator's, named with what failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenerateError(pub String);
+
+impl fmt::Display for GenerateError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for GenerateError {}
+pub use tree::{read_schema, Entry, ReadError, Tree};
+
+#[cfg(test)]
+mod tests;
