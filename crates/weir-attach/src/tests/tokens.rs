@@ -125,3 +125,99 @@ fn five_minutes_left() {
     assert!(token.due(at("10:15:00")));
     assert!(token.due(at("10:20:00")));
 }
+
+#[test]
+fn a_held_token_not_due() {
+    let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:30:00")]);
+    let host = host(&worker);
+    let held = SyncToken::new("bds1.held", "test_atlas", at("10:15:00"));
+    let token = ask(&host, "test_atlas", Some(held.clone()), at("10:05:00")).unwrap();
+    assert_eq!(token, held);
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+#[test]
+fn a_held_token_due() {
+    let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:26:00")]);
+    let host = host(&worker);
+    let held = SyncToken::new("bds1.held", "test_atlas", at("10:15:00"));
+    let token = ask(&host, "test_atlas", Some(held), at("10:11:00")).unwrap();
+    assert_eq!(token.token(), "bds1.new");
+    assert_eq!(token.ends(), at("10:26:00"));
+    let requests = worker.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].json(), json!({"store": "test_atlas"}));
+    let time = at("10:11:00").unix_timestamp().to_string();
+    let header = requests[0].header("authorization").unwrap();
+    assert_eq!(header.split('.').nth(1), Some(time.as_str()), "{header}");
+}
+
+#[test]
+fn a_held_token_of_another_store() {
+    let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:30:00")]);
+    let host = host(&worker);
+    let held = SyncToken::new("bds1.held", "test_boreas", at("10:15:00"));
+    let token = ask(&host, "test_atlas", Some(held), at("10:05:00")).unwrap();
+    assert_eq!(token.store(), "test_atlas");
+    assert_eq!(token.token(), "bds1.new");
+    assert_eq!(worker.requests()[0].json(), json!({"store": "test_atlas"}));
+}
+
+#[test]
+fn a_host_that_is_not_attached() {
+    let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:30:00")]);
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    let store = MemoryStore::default();
+    store
+        .keep(&KeyName::of(&path).unwrap(), &rfc_8032_key())
+        .unwrap();
+    let error = sync_token_within(
+        &example(),
+        &path,
+        &store,
+        "test_atlas",
+        None,
+        at("10:05:00"),
+        &Halt::default(),
+        LIMIT,
+    )
+    .unwrap_err();
+    assert!(matches!(error, CallError::NotAttached(_)), "{error:?}");
+    assert!(error.to_string().contains("not attached"), "{error}");
+    let error = crate::tokens::forge_token_within(
+        &example(),
+        &path,
+        &store,
+        "example/app",
+        at("10:05:00"),
+        &Halt::default(),
+        LIMIT,
+    )
+    .unwrap_err();
+    assert!(matches!(error, CallError::NotAttached(_)), "{error:?}");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+#[test]
+fn a_forge_token_asked_under_host_toml() {
+    let worker = Worker::start(vec![Answer::Json(
+        200,
+        json!({"repository": "example/app", "token": "forge-token-of-the-test", "expires_at": "2026-12-01T11:00:00Z"}),
+    )]);
+    let host = host(&worker);
+    let token = crate::tokens::forge_token_within(
+        &example(),
+        &host.path,
+        &host.store,
+        "example/app",
+        at("10:05:00"),
+        &Halt::default(),
+        LIMIT,
+    )
+    .unwrap();
+    assert_eq!(token.token(), "forge-token-of-the-test");
+    assert_eq!(worker.requests()[0].path, "/host/v1/forge-token");
+}
