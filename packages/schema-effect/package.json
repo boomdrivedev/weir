@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "bundle": "esbuild src/main.ts --bundle --minify --format=esm --platform=node --target=node26 --legal-comments=eof --outfile=${BUNDLE_OUT:-../../crates/weir-schema/emitter/emit.mjs}"
+  },
   "dependencies": {
     "effect": "catalog:"
   },

@@ -39,6 +39,10 @@
     # documents and its tests compare byte for byte. biome.json's files
     # leave it out for the same reason.
     "packages/schema-effect/test/notes/v*.ts"
+    # The emitter's bundle, which esbuild writes minified from the emitter
+    # and schema-effect:bundle compares byte for byte with a fresh one.
+    # biome.json's files leave it out for the same reason.
+    "crates/weir-schema/emitter/emit.mjs"
     # The test schema's Rust, which weir-schema writes from the test schema
     # as prettyplease lays it out, and its tests compare byte for byte.
     "crates/weir-schema/tests/fixtures/notes/rust/**"

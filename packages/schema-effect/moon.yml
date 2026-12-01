@@ -10,7 +10,7 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 language: 'typescript'
 
 fileGroups:
-  sources: ['src/**/*', 'test/**/*', 'package.json', 'tsconfig.json']
+  sources: ['src/**/*', 'test/**/*', 'package.json', 'tsconfig.json', 'check-bundle.sh']
   pins: ['/package.json', '/pnpm-workspace.yaml', '/pnpm-lock.yaml', '/tsconfig.json', '/devenv.nix', '/devenv.lock', '/.prototools']
 
 tasks:
@@ -34,4 +34,10 @@ tasks:
   test:
     command: 'node --test "test/*.test.ts"'
     inputs: ['@group(sources)', '@group(pins)', '/crates/weir-schema/tests/fixtures/**/*', '@group(ignored)']
+    tags: [check-fast]
+  # The bundle weir-schema carries is a fresh bundle of the emitter, by
+  # esbuild at its pinned version (check-bundle.sh; design 8).
+  bundle:
+    command: 'sh check-bundle.sh'
+    inputs: ['@group(sources)', '@group(pins)', '/crates/weir-schema/emitter/**/*', '@group(ignored)']
     tags: [check-fast]
