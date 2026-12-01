@@ -33,3 +33,12 @@ tasks:
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
+  # The proof against the cloud's object, the Worker served in its local
+  # stage from a checkout of the cloud (cloud.sh; design 12). No layer,
+  # never cached and never run in CI, as the cloud's own preview task and
+  # attach:cloud: it needs a checkout of a private repository and serves a
+  # stage, so no gate runs it. It takes WEIR_RESIDENT_CLOUD_TREE,
+  # WEIR_RESIDENT_WORD and WEIR_RESIDENT_SCHEME from its environment.
+  cloud:
+    command: 'sh crates/weir-resident/cloud.sh'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
