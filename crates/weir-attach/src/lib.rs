@@ -23,7 +23,7 @@ pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
     Refusal, ATTACH_LINE, FORMAT,
 };
-pub use key::{HostKey, KeyError};
+pub use key::{HostKey, KeyError, KeyName, SERVICE};
 pub use origin::{Origin, OriginError};
 
 // The calls' bodies, beside the folder `bodies` that weir's generator

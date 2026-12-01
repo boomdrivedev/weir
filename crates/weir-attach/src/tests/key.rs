@@ -1,7 +1,9 @@
 //! The host's key, its id, the name it is kept under, and the key an
 //! attach and a call take (host-key).
 
-use crate::HostKey;
+use std::path::Path;
+
+use crate::{HostKey, KeyError, KeyName};
 
 /// The private half of RFC 8032's first test key, its published test
 /// vector, which attaches no host.
@@ -59,4 +61,21 @@ fn a_keys_debug_form() {
         assert!(!debug.contains(&encoding), "{debug} holds {encoding}");
     }
     assert!(!debug.contains(&hex[..16]), "{debug}");
+}
+
+#[test]
+fn the_account_of_a_path() {
+    let name = KeyName::of(Path::new("/Users/example/.config/attach/host.toml")).unwrap();
+    assert_eq!(
+        name.account(),
+        "453ff9fd258fac04eb4e39410d954cb68ffc7ad7b168eb9f941e2a32aacdb405"
+    );
+    assert_eq!(name.service(), "weir-attach");
+}
+
+#[test]
+fn a_relative_path() {
+    let error = KeyName::of(Path::new("host.toml")).unwrap_err();
+    assert_eq!(error, KeyError::RelativePath("host.toml".into()));
+    assert!(error.to_string().contains("host.toml"), "{error}");
 }
