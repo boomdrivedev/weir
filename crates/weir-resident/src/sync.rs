@@ -127,10 +127,12 @@ impl fmt::Debug for Attached {
 }
 
 /// The backend of a store of the drive `drive`: the cloud's object at
-/// `host.toml`'s origin where the file names the drive, and none for the
-/// drive `local`, with no `host.toml` given or at its path, or where the
-/// file names other drives alone. A `host.toml` that does not read
-/// refuses the opening, naming the file and each refusal.
+/// `host.toml`'s origin where the file names the drive, and none with no
+/// `host.toml` given or at its path, or where the file names other drives
+/// alone. A `host.toml` that does not read refuses the opening, naming the
+/// file and each refusal. The drive `local` never syncs, so its opening
+/// reads no `host.toml` and gives no backend, whatever the file holds
+/// (store-sync, "A host.toml that does not read refuses the opening").
 pub(crate) fn backend_of(
     drive: &DriveId,
     attached: Option<&Attached>,

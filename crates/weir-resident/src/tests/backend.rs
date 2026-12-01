@@ -1,6 +1,6 @@
 //! A store's backend follows host.toml, a host.toml that does not read
-//! refuses the opening, and a store with no backend opens no connection
-//! (store-sync).
+//! refuses the opening of a drive other than `local`, and a store with no
+//! backend opens no connection (store-sync).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -127,11 +127,10 @@ fn a_host_that_is_not_attached() {
     assert_eq!(asks, 0);
 }
 
-#[test]
-fn a_host_toml_of_a_later_format() {
-    let state = tempfile::tempdir().unwrap();
-    let scratch = tempfile::tempdir().unwrap();
-    let path = host_toml(scratch.path(), &[NAMED]);
+/// The path of a `host.toml` in `scratch` that names `drives` and the
+/// format `weir-attachment/2`, which weir does not read.
+fn later_host_toml(scratch: &Path, drives: &[&str]) -> PathBuf {
+    let path = host_toml(scratch, drives);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("weir-attachment/1"));
     std::fs::write(
@@ -139,6 +138,14 @@ fn a_host_toml_of_a_later_format() {
         text.replace("weir-attachment/1", "weir-attachment/2"),
     )
     .unwrap();
+    path
+}
+
+#[test]
+fn a_host_toml_of_a_later_format() {
+    let state = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = later_host_toml(scratch.path(), &[NAMED]);
     let tokens = Arc::new(Refusing::default());
     let refusal = runtime().block_on(async {
         notes_of(
@@ -173,6 +180,15 @@ fn a_host_toml_of_a_later_format() {
         "a folder was made"
     );
     assert_eq!(tokens.0.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn the_drive_local_beside_a_host_toml_that_does_not_read() {
+    for drives in [&[NAMED][..], &["local"][..]] {
+        let (backend, asks) = backend("local", |scratch| later_host_toml(scratch, drives));
+        assert_eq!(backend, Backend::None, "{drives:?}");
+        assert_eq!(asks, 0);
+    }
 }
 
 #[test]

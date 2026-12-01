@@ -28,11 +28,15 @@ weir SHALL give a store the cloud's object as its backend only where the `host.t
 
 ### Requirement: A host.toml that does not read refuses the opening
 
-Where a `host.toml` is at the path the tool gives and weir cannot read it as an attachment, weir SHALL refuse to open the store, naming the file and each refusal, and SHALL make no folder and take no lock.
+Where a `host.toml` is at the path the tool gives and weir cannot read it as an attachment, weir SHALL refuse to open a store of a drive other than `local`, naming the file and each refusal, and SHALL make no folder and take no lock. The opening of a store of the drive `local` SHALL NOT read `host.toml`, and SHALL open the store with no backend whatever the file holds.
 
 #### Scenario: A host.toml of a later format
-- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names the format `weir-attachment/2`
+- **WHEN** a tool opens `notes_<drive>`, of a drive other than `local`, with the path of a `host.toml` that names the format `weir-attachment/2`
 - **THEN** weir refuses the opening, naming the file and its `format`
+
+#### Scenario: The drive local beside a host.toml that does not read
+- **WHEN** a tool opens `notes_local` with the path of a `host.toml` that names the format `weir-attachment/2`
+- **THEN** the store opens with no backend, and weir asks for no token
 
 ### Requirement: A store with no backend opens no connection
 

@@ -221,11 +221,20 @@ at the path the tool gives, before it makes the folder:
 | `host.toml` does not read | the opening is refused, naming the file and each refusal |
 
 `local` never syncs, even where `host.toml` names a drive `local`: no
-drive of the cloud has that id. A store of a drive that `host.toml` no
-longer names still opens, with its events, on the host
+drive of the cloud has that id. So the opening of a `local` store reads
+no `host.toml`, and a `host.toml` that does not read refuses the opening
+of a store of a drive other than `local` alone: a host's own drive works
+the same whatever its attachment holds. A store of a drive that
+`host.toml` no longer names still opens, with its events, on the host
 (`no-open-source-tool-needs-the-cloud`). The opening answers
 `Backend::None` or `Backend::Cloud { origin }`, so the tool can say
 which.
+
+Alternatives: reading `host.toml` for the drive `local` too, and
+refusing its opening where the file does not read. The store would still
+take no backend, so the refusal would hold a host's own drive on a file
+that its store never uses, and a tool would stop working on a host whose
+attachment a later weir wrote.
 
 The backend is fixed for as long as the store is open. A change to
 `host.toml` takes effect at the next opening.
