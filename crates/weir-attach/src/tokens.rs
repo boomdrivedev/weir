@@ -196,6 +196,6 @@ pub(crate) fn forge_token_within(
 
 /// The attachment of the `host.toml` at `path`, or the refusal that the
 /// host is not attached.
-fn attached(path: &Path) -> Result<Attachment, CallError> {
+pub(crate) fn attached(path: &Path) -> Result<Attachment, CallError> {
     read_attachment(path)?.ok_or_else(|| CallError::NotAttached(path.to_path_buf()))
 }

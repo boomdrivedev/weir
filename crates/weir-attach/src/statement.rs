@@ -157,6 +157,18 @@ pub(crate) fn statement(
     ))
 }
 
+/// The header of the connect at `origin` at `time`, under a fresh nonce,
+/// with no field after the nonce.
+pub(crate) fn connect(
+    words: &Words,
+    key: &HostKey,
+    origin: &str,
+    time: i64,
+) -> Result<String, CallError> {
+    let nonce = fresh_nonce()?;
+    Ok(header(words, key, origin, time, &nonce, CONNECT, &[]))
+}
+
 /// `sha256:` and the lowercase hex of the SHA-256 digest of the code's
 /// bytes, as the attach's context holds it.
 pub(crate) fn code_digest(code: &str) -> String {

@@ -1,0 +1,83 @@
+//! The upgrade of a host's socket: its address at the cloud's origin, and
+//! the connect's statement, which weir gives and never sends (host-calls).
+
+use std::path::PathBuf;
+
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use time::OffsetDateTime;
+
+use super::attachment::{host_toml, ATTACHED};
+use super::calls::TIME;
+use super::key::{rfc_8032_key, MemoryStore};
+use super::statement::{example, verifies};
+use crate::{socket_upgrade, CallError, KeyName, KeyStore, SocketUpgrade};
+
+/// A host attached to the cloud at `origin`, its `host.toml` in a scratch
+/// folder, and RFC 8032's first test key kept for it in memory.
+struct Host {
+    _scratch: tempfile::TempDir,
+    path: PathBuf,
+    store: MemoryStore,
+}
+
+fn host(origin: &str) -> Host {
+    let scratch = tempfile::tempdir().unwrap();
+    let path = host_toml(
+        scratch.path(),
+        &ATTACHED.replace("https://cloud.example", origin),
+    );
+    let store = MemoryStore::default();
+    store
+        .keep(&KeyName::of(&path).unwrap(), &rfc_8032_key())
+        .unwrap();
+    Host {
+        _scratch: scratch,
+        path,
+        store,
+    }
+}
+
+/// The upgrade of `host` at the tests' time.
+fn upgrade(host: &Host) -> Result<SocketUpgrade, CallError> {
+    socket_upgrade(
+        &example(),
+        &host.path,
+        &host.store,
+        OffsetDateTime::from_unix_timestamp(TIME).unwrap(),
+    )
+}
+
+/// The four parts of a header's statement, after the scheme `ExampleHost`.
+fn parts(authorization: &str) -> Vec<String> {
+    let statement = authorization.strip_prefix("ExampleHost ").unwrap();
+    let parts: Vec<String> = statement.split('.').map(str::to_string).collect();
+    assert_eq!(parts.len(), 4, "{statement}");
+    parts
+}
+
+#[test]
+fn the_upgrade_of_an_attached_host() {
+    let host = host("https://cloud.example");
+    let upgrade = upgrade(&host).unwrap();
+    assert_eq!(upgrade.address(), "wss://cloud.example/host/v1/connect");
+    let parts = parts(upgrade.authorization());
+    assert_eq!(parts[0], URL_SAFE_NO_PAD.encode(rfc_8032_key().public()));
+    assert_eq!(parts[1], "1796000000");
+    let nonce = URL_SAFE_NO_PAD.decode(&parts[2]).unwrap();
+    assert_eq!(nonce.len(), 16);
+    let mut context = b"example.v1 connect".to_vec();
+    for field in [
+        "https://cloud.example".as_bytes(),
+        &rfc_8032_key().public(),
+        b"1796000000",
+        &nonce,
+    ] {
+        context.push(0);
+        context.extend_from_slice(field);
+    }
+    assert!(
+        verifies(&parts[3], &context),
+        "the signature does not verify over the connect's context"
+    );
+}

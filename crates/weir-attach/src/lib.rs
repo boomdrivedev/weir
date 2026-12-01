@@ -8,7 +8,9 @@
 //! key, an Ed25519 key pair made on the host, whose private half lies only
 //! in the host's credential store. It calls the cloud's Worker by the
 //! calls of version 1, the attach, a sync token and a forge token, each
-//! signed by the key and each one try to the family's limit. A host in this
+//! signed by the key and each one try to the family's limit. It gives the
+//! upgrade of the host's socket, version 1, signed by the key, which its
+//! caller opens: weir sends nothing for it. A host in this
 //! crate is a machine attached to the cloud, as the family's claims use the
 //! word. The crate keeps no state past a call, reads no environment
 //! variable, setting, clock or machine's name, and calls the cloud only
@@ -21,6 +23,7 @@ mod error;
 mod key;
 mod keychain;
 mod origin;
+mod socket;
 mod statement;
 mod tokens;
 
@@ -33,6 +36,7 @@ pub use error::{Call, CallError, Failure};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
+pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::Words;
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 
