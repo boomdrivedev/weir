@@ -1,7 +1,7 @@
 #!/bin/sh
 # The emitter's bundle, crates/weir-schema/emitter/emit.mjs, which
 # weir-schema carries, is what the project's bundle script writes from the
-# emitter at the versions the lock pins (design 8): it bundles into a
+# emitter at the versions the lock pins: it bundles into a
 # scratch folder and fails where the result differs from the committed
 # file. `pnpm run bundle` writes the committed file again.
 set -eu
