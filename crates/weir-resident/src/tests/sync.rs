@@ -1,10 +1,11 @@
-//! A store syncs at the Worker's sync route, each upgrade carries the
+//! A store syncs at the cloud's sync route, each upgrade carries the
 //! store's sync token, a store whose token cannot be had stays on the
-//! host, and an opening waits on no network (store-sync). The sync is
-//! served on 127.0.0.1 by a fake sync server, which records each upgrade
-//! and closes the socket as its test says.
+//! host, a refused ask ends the asks, and an opening waits on no network
+//! (store-sync; a-host-has-no-runner). The sync is served on 127.0.0.1 by a
+//! fake sync server, which records each upgrade and closes the socket as
+//! its test says.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,13 +18,13 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::WebSocketStream;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{write_attachment, Origin, SyncToken};
+use weir_attach::{write_attachment, CallError, Failure, Origin, SyncToken};
 use weir_bounded::Halt;
 
-use super::backend::{attachment, Refusing};
+use super::backend::{attachment, failed, refused_key, Refusing};
 use super::{note, runtime, schema};
 use crate::store::{open, OpenStore, Opening};
-use crate::sync::{url_of, Attached, Backend, Tokens};
+use crate::sync::{headers, url_of, Attached, Backend, Tokens};
 
 /// The drive of the tests' stores.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -151,7 +152,7 @@ impl Tokens for Giving {
         store_id: &str,
         held: Option<SyncToken>,
         _: &Halt,
-    ) -> Result<SyncToken, String> {
+    ) -> Result<SyncToken, CallError> {
         let mut asks = self.asks.lock().unwrap();
         let given = self.tokens[asks.len().min(self.tokens.len() - 1)];
         asks.push((
@@ -181,9 +182,96 @@ async fn synced(
         .expect("the store opens")
 }
 
+/// A source of tokens that fails each ask with the error that `error`
+/// makes, and counts its asks.
+struct Failing {
+    error: fn() -> CallError,
+    asks: AtomicUsize,
+}
+
+impl Failing {
+    fn new(error: fn() -> CallError) -> Arc<Failing> {
+        Arc::new(Failing {
+            error,
+            asks: AtomicUsize::new(0),
+        })
+    }
+
+    fn asks(&self) -> usize {
+        self.asks.load(Ordering::SeqCst)
+    }
+}
+
+impl Tokens for Failing {
+    fn token(&self, _: &str, _: Option<SyncToken>, _: &Halt) -> Result<SyncToken, CallError> {
+        self.asks.fetch_add(1, Ordering::SeqCst);
+        Err((self.error)())
+    }
+}
+
+/// The headers of three connections of the store, each failed, with the
+/// asks that `tokens` took and the words of each failure.
+async fn three_connections(tokens: Arc<Failing>) -> (usize, Vec<String>) {
+    let provider = headers(STORE, tokens.clone(), &Halt::default());
+    let mut words = vec![];
+    for _ in 0..3 {
+        let failure = provider().await.expect_err("no headers");
+        words.push(failure.to_string());
+    }
+    (tokens.asks(), words)
+}
+
+#[test]
+fn a_cloud_that_refuses_is_asked_once() {
+    let refusals: [(fn() -> CallError, &str); 2] = [
+        (|| failed(refused_key()), "`key`"),
+        (
+            || CallError::NotAttached(PathBuf::from("/state/host.toml")),
+            "the host is not attached",
+        ),
+    ];
+    runtime().block_on(async {
+        for (refusal, said) in refusals {
+            let (asks, words) = three_connections(Failing::new(refusal)).await;
+            assert_eq!(asks, 1, "{said}");
+            for words in &words {
+                assert!(words.contains(STORE), "{words}");
+                assert!(words.contains(said), "{words}");
+            }
+            assert!(
+                words[1].contains("until the store opens again"),
+                "{}",
+                words[1]
+            );
+        }
+    });
+}
+
+#[test]
+fn a_cloud_not_reached_is_asked_again() {
+    let unreached: [fn() -> CallError; 2] = [
+        || failed(Failure::Unreached("no connection was made".into())),
+        || {
+            failed(Failure::Stopped {
+                limit: Duration::from_secs(30),
+            })
+        },
+    ];
+    runtime().block_on(async {
+        for failure in unreached {
+            let (asks, _) = three_connections(Failing::new(failure)).await;
+            assert_eq!(asks, 3);
+        }
+    });
+}
+
 #[test]
 fn the_address_of_a_stores_sync() {
-    let url = |origin: &str| url_of(&Origin::of_address(origin).unwrap());
+    let url = |origin: &str| {
+        url_of(&Origin::of_address(origin).unwrap())
+            .unwrap()
+            .to_string()
+    };
     assert_eq!(url("https://cloud.example"), "wss://cloud.example/sync");
     assert_eq!(
         url("https://cloud.example:8443"),
@@ -280,15 +368,19 @@ fn a_worker_that_refuses_the_ask() {
             &tasks,
         )
         .await;
-        within(
-            || tokens.0.load(Ordering::SeqCst) >= 2,
-            "a second ask, on LiveStore's backoff",
-        )
-        .await;
+        within(|| tokens.0.load(Ordering::SeqCst) >= 1, "the first ask").await;
         store
             .commit(vec![note("note-1", "Milk.").into()])
             .await
             .unwrap();
+        // LiveStore's backoff tries the connection again after about one
+        // second, and again after two more.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        assert_eq!(
+            tokens.0.load(Ordering::SeqCst),
+            1,
+            "the cloud was asked again"
+        );
         assert!(store.store().is_some(), "the store did not stay open");
         assert_eq!(
             server.connections.load(Ordering::SeqCst),

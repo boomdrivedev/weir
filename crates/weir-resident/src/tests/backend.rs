@@ -8,7 +8,10 @@ use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{write_attachment, Attachment, AttachmentError, Drive, Origin, SyncToken};
+use weir_attach::{
+    write_attachment, Attachment, AttachmentError, Call, CallError, Drive, Failure, Origin,
+    SyncToken,
+};
 use weir_bounded::Halt;
 
 use super::{note, runtime, schema};
@@ -21,14 +24,33 @@ const NAMED: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 /// A drive of the cloud that it does not.
 const OTHER: &str = "16fd2706-8baf-433b-82eb-8c7fada847da";
 
-/// A source of tokens that counts its asks and refuses each.
+/// A source of tokens that counts its asks and refuses each, as the cloud
+/// refuses a revoked host's key.
 #[derive(Default)]
 pub(crate) struct Refusing(pub AtomicUsize);
 
 impl Tokens for Refusing {
-    fn token(&self, _: &str, _: Option<SyncToken>, _: &Halt) -> Result<SyncToken, String> {
+    fn token(&self, _: &str, _: Option<SyncToken>, _: &Halt) -> Result<SyncToken, CallError> {
         self.0.fetch_add(1, Ordering::SeqCst);
-        Err("the sync token call was refused: the test gives no token".to_string())
+        Err(failed(refused_key()))
+    }
+}
+
+/// The sync token call, failed `failure` at `https://cloud.example`.
+pub(crate) fn failed(failure: Failure) -> CallError {
+    CallError::Failed {
+        call: Call::SyncToken,
+        origin: "https://cloud.example".into(),
+        failure,
+    }
+}
+
+/// The cloud's refusal of a revoked host's key.
+pub(crate) fn refused_key() -> Failure {
+    Failure::Refused {
+        status: 401,
+        refused: "key".into(),
+        words: "The host's key is revoked.".into(),
     }
 }
 

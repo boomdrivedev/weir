@@ -1,5 +1,6 @@
 //! A refused call names the Worker's check, an answer of another form
-//! fails its call, and no word of a call holds a credential (host-calls).
+//! fails its call, no word of a call holds a credential, and only a call
+//! that did not reach the Worker is tried again (host-calls).
 
 use serde_json::json;
 use weir_bounded::Halt;
@@ -9,7 +10,7 @@ use super::key::rfc_8032_key;
 use super::statement::example;
 use super::worker::{Answer, Worker};
 use crate::calls::ask_sync_token;
-use crate::{attach, CallError, Failure, Origin};
+use crate::{attach, Call, CallError, Failure, KeyError, Origin};
 
 /// Asks the Worker for a sync token of `test_atlas`.
 fn ask(worker: &Worker) -> CallError {
@@ -138,5 +139,36 @@ fn a_refused_attachs_error() {
         &signature[..16],
     ] {
         assert!(!words.contains(secret), "{words} holds {secret}");
+    }
+}
+
+#[test]
+fn a_call_tried_again() {
+    let failed =
+        |failure: Failure| CallError::failed(Call::SyncToken, "https://cloud.example", failure);
+    let tried_again = [
+        failed(Failure::Halted),
+        failed(Failure::Stopped { limit: LIMIT }),
+        failed(Failure::Unreached("no connection was made".into())),
+    ];
+    for error in &tried_again {
+        assert!(error.is_tried_again(), "{error:?}");
+    }
+    let host_toml = std::path::PathBuf::from("/state/host.toml");
+    let ended = [
+        failed(Failure::Refused {
+            status: 401,
+            refused: "key".into(),
+            words: "The host's key is revoked.".into(),
+        }),
+        failed(Failure::Unreadable(
+            "it answered 502 with no refusal".into(),
+        )),
+        CallError::NotAttached(host_toml.clone()),
+        CallError::Key(KeyError::NoneKept(host_toml)),
+        CallError::Given("the store id is refused".into()),
+    ];
+    for error in &ended {
+        assert!(!error.is_tried_again(), "{error:?}");
     }
 }

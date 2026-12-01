@@ -10,15 +10,14 @@ use super::{runtime, schema};
 use crate::store::{open, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK};
 use crate::sync::Backend;
 
-/// Opens `notes_local` in `state`, giving `first` as its first client id.
-async fn notes(
-    state: &Path,
-    first: Option<&str>,
-    tasks: &TaskTracker,
-) -> Result<OpenStore, OpenError> {
-    let mut opening = Opening::new(state, "notes", "local", schema());
-    opening.first_client_id = first.map(str::to_string);
-    open(opening, tasks, CancellationToken::new()).await
+/// Opens `notes_local` in `state`.
+async fn notes(state: &Path, tasks: &TaskTracker) -> Result<OpenStore, OpenError> {
+    open(
+        Opening::new(state, "notes", "local", schema()),
+        tasks,
+        CancellationToken::new(),
+    )
+    .await
 }
 
 /// What the folder `folder` keeps as its client id.
@@ -40,7 +39,7 @@ fn the_folder_of_a_store() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let store = notes(state.path(), None, &tasks).await.unwrap();
+        let store = notes(state.path(), &tasks).await.unwrap();
         let folder = state.path().join("stores").join("notes_local");
         assert_eq!(store.id(), "notes_local");
         assert_eq!(store.folder(), folder);
@@ -59,8 +58,8 @@ fn a_second_opening_of_a_store() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let first = notes(state.path(), None, &tasks).await.unwrap();
-        let refusal = notes(state.path(), None, &tasks)
+        let first = notes(state.path(), &tasks).await.unwrap();
+        let refusal = notes(state.path(), &tasks)
             .await
             .expect_err("a second leader is refused");
         let folder = state.path().join("stores").join("notes_local");
@@ -86,7 +85,7 @@ fn a_client_id_made_at_the_first_opening() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let store = notes(state.path(), None, &tasks).await.unwrap();
+        let store = notes(state.path(), &tasks).await.unwrap();
         let made = kept(store.folder());
         assert_eq!(made.len(), 32, "{made}");
         assert!(
@@ -105,10 +104,10 @@ fn a_client_id_kept() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let first = notes(state.path(), None, &tasks).await.unwrap();
+        let first = notes(state.path(), &tasks).await.unwrap();
         let made = first.client_id().to_string();
         first.shut().await;
-        let again = notes(state.path(), Some("atlas"), &tasks).await.unwrap();
+        let again = notes(state.path(), &tasks).await.unwrap();
         assert_eq!(again.client_id(), made);
         assert_eq!(kept(again.folder()), made);
         again.shut().await;
@@ -116,31 +115,17 @@ fn a_client_id_kept() {
 }
 
 #[test]
-fn a_first_client_id_given() {
+fn a_client_id_that_the_folder_holds_before_the_first_opening() {
     let state = tempfile::tempdir().unwrap();
+    let folder = state.path().join("stores").join("notes_local");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(CLIENT_ID), "atlas\n").unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let store = notes(state.path(), Some("atlas"), &tasks).await.unwrap();
-        assert_eq!(kept(store.folder()), "atlas");
+        let store = notes(state.path(), &tasks).await.unwrap();
         assert_eq!(store.client_id(), "atlas");
         assert_eq!(store.store().unwrap().client_id(), "atlas");
+        assert_eq!(kept(&folder), "atlas");
         store.shut().await;
-    });
-}
-
-#[test]
-fn a_first_client_id_that_is_refused() {
-    let state = tempfile::tempdir().unwrap();
-    runtime().block_on(async {
-        let tasks = TaskTracker::new();
-        for first in ["", "at las"] {
-            let refusal = notes(state.path(), Some(first), &tasks)
-                .await
-                .expect_err("the first client id is refused");
-            assert!(
-                matches!(&refusal, OpenError::ClientId(given) if given == first),
-                "{refusal:?}"
-            );
-        }
     });
 }

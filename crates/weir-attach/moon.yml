@@ -34,11 +34,11 @@ tasks:
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # The proof against the cloud's Worker, served in its local stage from a
-  # checkout of the cloud (cloud.sh). No layer, never cached and
-  # never run in CI, as the cloud's own preview task: it needs a checkout
-  # of a private repository and serves a stage, so no gate runs it. It
-  # takes WEIR_ATTACH_CLOUD_TREE, WEIR_ATTACH_WORD and WEIR_ATTACH_SCHEME
-  # from its environment.
+  # checkout of the cloud (cloud.sh). No layer, never cached and never run
+  # in CI: it needs a checkout of a private repository and serves a stage,
+  # so no gate runs it. It takes WEIR_ATTACH_CLOUD_TREE, WEIR_ATTACH_WORD,
+  # WEIR_ATTACH_SCHEME, WEIR_ATTACH_SERVE and WEIR_ATTACH_STOP from its
+  # environment.
   cloud:
     command: 'sh crates/weir-attach/cloud.sh'
     options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

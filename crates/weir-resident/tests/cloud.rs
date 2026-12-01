@@ -1,10 +1,11 @@
-//! The crate against the cloud's Worker, served in its local stage from a
-//! checkout of the cloud by `cloud.sh`, which `resident:cloud` runs (design
-//! 12). The test is ignored unless named, and reads the Worker's origin
-//! from `WEIR_RESIDENT_ORIGIN` and the calls' word and scheme from
+//! The crate against the cloud, served in its local stage from a checkout
+//! of the cloud by `cloud.sh`, which `resident:cloud` runs (store-sync, "A
+//! note reaches a second host through the store's object"). The test is
+//! ignored unless named, and reads the cloud's origin from
+//! `WEIR_RESIDENT_ORIGIN` and the calls' word and scheme from
 //! `WEIR_RESIDENT_WORD` and `WEIR_RESIDENT_SCHEME`, so the test names no
 //! tool. The stage's stand-in member makes a drive and takes two attach
-//! codes through the Worker's own routes, and each host's key is kept in a
+//! codes through the cloud's own routes, and each host's key is kept in a
 //! store in memory, so the run needs no credential and touches no
 //! keychain.
 
@@ -25,9 +26,10 @@ use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue,
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+use uuid::Uuid;
 use weir_attach::{
-    attach, key_for_attach, write_attachment, HostKey, KeyError, KeyName, KeyStore, SyncToken,
-    Words,
+    attach, key_for_attach, write_attachment, CallError, HostKey, KeyError, KeyName, KeyStore,
+    SyncToken, Words,
 };
 use weir_bounded::Halt;
 use weir_resident::store::{open, OpenStore, Opening};
@@ -66,7 +68,7 @@ impl Tokens for Keeping {
         store_id: &str,
         held: Option<SyncToken>,
         halt: &Halt,
-    ) -> Result<SyncToken, String> {
+    ) -> Result<SyncToken, CallError> {
         let token = self.attached.token(store_id, held, halt)?;
         self.given.lock().unwrap().push(token.token().to_string());
         Ok(token)
@@ -78,7 +80,7 @@ fn given(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set: cloud.sh sets it"))
 }
 
-/// The Worker's origin.
+/// The cloud's origin.
 fn origin() -> String {
     given("WEIR_RESIDENT_ORIGIN")
 }
@@ -88,31 +90,7 @@ fn words() -> Words {
     Words::new(&given("WEIR_RESIDENT_WORD"), &given("WEIR_RESIDENT_SCHEME")).unwrap()
 }
 
-/// `count` random bytes in lowercase hex.
-fn hex(count: usize) -> String {
-    let mut bytes = vec![0u8; count];
-    getrandom::fill(&mut bytes).unwrap();
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// A random UUID of version 4, for a message's id.
-fn uuid() -> String {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).unwrap();
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    format!(
-        "{}-{}-{}-{}-{}",
-        &hex[..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..]
-    )
-}
-
-/// A request of the stand-in member's page to the Worker's own route
+/// A request of the stand-in member's page to the cloud's own route
 /// `path`, from its origin, which must answer 201.
 fn as_member(path: &str, body: Value) -> Value {
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -137,14 +115,17 @@ fn as_member(path: &str, body: Value) -> Value {
 fn drive() -> String {
     let made = as_member(
         "/api/account/drives",
-        json!({"messageId": uuid(), "name": "atlas"}),
+        json!({"messageId": Uuid::new_v4().to_string(), "name": "atlas"}),
     );
     made["drive"].as_str().unwrap().to_string()
 }
 
 /// An attach code the member takes.
 fn code() -> String {
-    let issued = as_member("/api/account/attach-codes", json!({"messageId": uuid()}));
+    let issued = as_member(
+        "/api/account/attach-codes",
+        json!({"messageId": Uuid::new_v4().to_string()}),
+    );
     issued["code"].as_str().unwrap().to_string()
 }
 
@@ -251,7 +232,7 @@ fn secret(token: &str) -> &str {
 }
 
 #[test]
-#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+#[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn a_note_reaches_a_second_host() {
     let drive = drive();
     let first = attached_host(&code(), "studio");
@@ -260,7 +241,10 @@ fn a_note_reaches_a_second_host() {
         .enable_all()
         .build()
         .unwrap();
-    let note = (format!("note-{}", hex(8)), "Milk and bread.".to_string());
+    let note = (
+        format!("note-{}", Uuid::new_v4().simple()),
+        "Milk and bread.".to_string(),
+    );
     let folders = runtime.block_on(async {
         let tasks = TaskTracker::new();
         let writer = test_store(&first, &drive, &tasks).await;
