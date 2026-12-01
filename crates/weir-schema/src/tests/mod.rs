@@ -9,6 +9,7 @@ mod keywords;
 mod notes;
 mod permission;
 mod references;
+mod rust;
 mod versions;
 mod whole;
 

@@ -15,10 +15,32 @@
 mod check;
 mod document;
 mod json;
+mod rust;
 mod tree;
+
+use std::collections::BTreeMap;
+use std::fmt;
 
 pub use check::{check_schema, Event, Refusal, Schema, Version};
 pub use document::documents;
+pub use rust::rust;
+
+/// The files the generator writes into one folder: each file's contents by
+/// its name.
+pub type Files = BTreeMap<String, String>;
+
+/// A schema the generator could not write from, though its check accepted
+/// it: a fault of the generator's, named with what failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenerateError(pub String);
+
+impl fmt::Display for GenerateError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for GenerateError {}
 pub use tree::{read_schema, Entry, ReadError, Tree};
 
 #[cfg(test)]

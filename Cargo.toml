@@ -76,6 +76,20 @@ clap = { version = "4", features = ["derive"] }
 # croner finds the times a cron pattern names, over jiff's zoned times.
 croner = { version = "4", default-features = false, features = ["jiff"] }
 jiff = "0.2"
+# weir-schema's Rust: typify writes serde types from each version's JSON
+# Schema, exactly this release so a tool's lock and weir's write the same
+# bytes, and with no macro, as weir calls it as a library.
+typify = { version = "=0.10.2", default-features = false }
+# The JSON Schema model typify reads, at typify's version.
+schemars = "0.8.22"
+# Lays out typify's tokens and weir's own as source with no rustfmt on the
+# machine, exactly this release, the one for typify's syn 3.
+prettyplease = "=0.3.0"
+# weir's own tokens, the SchemaType impls and the version modules, at the
+# versions typify builds with.
+quote = "1.0.45"
+syn = { version = "3.0.2", features = ["full"] }
+proc-macro2 = "1.0.106"
 
 # The lints every crate takes with `[lints] workspace = true`: clippy's own,
 # which each crate's lint task holds at -D warnings.
