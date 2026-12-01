@@ -132,3 +132,19 @@ fn an_upgrade_of_a_host_not_attached() {
         "{error}"
     );
 }
+
+#[test]
+fn an_upgrades_debug_form() {
+    let host = host("https://cloud.example");
+    let upgrade = upgrade(&host).unwrap();
+    let debug = format!("{upgrade:?}");
+    assert!(
+        debug.contains("wss://cloud.example/host/v1/connect"),
+        "{debug}"
+    );
+    assert!(!debug.contains(upgrade.authorization()), "{debug}");
+    assert!(!debug.contains("ExampleHost"), "{debug}");
+    for part in parts(upgrade.authorization()) {
+        assert!(!debug.contains(&part), "{debug} holds {part}");
+    }
+}
