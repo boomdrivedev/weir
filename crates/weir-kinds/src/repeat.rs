@@ -1,12 +1,15 @@
 use std::fmt;
 
-/// How a stage repeats: the one way the format names (53, C.4). Its
+/// How a stage repeats: the one way the format names
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field). Its
 /// [`Display`](fmt::Display) is its spelling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Repeat {
     /// Worked one group of its change's tasks at a time, spelled
     /// `per-task-group`; only on a stage whose deliverable is tasks ticked
-    /// (57). How a reader works a repetition is its own (58).
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+    /// How a reader works a repetition is its own
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     PerTaskGroup,
 }
 

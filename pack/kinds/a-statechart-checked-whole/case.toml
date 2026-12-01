@@ -1,8 +1,9 @@
 # A statechart kind is checked whole: a region with no states, an initial
 # state its region does not hold, a guard of no form, a join that is not
 # all, any or a count, a deliverable not of the format's spellings and a
-# final of the wrong shape, each refused naming its field in one refusal,
-# in the reader's walk (95; C.4).
+# final of the wrong shape, each refused naming its field in one refusal, in
+# the reader's walk
+# (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 satisfies = [95]
 declaration = """
 [kinds.persona]

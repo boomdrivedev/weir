@@ -1,7 +1,8 @@
-# A kind that lands with no stages naming its landing fix, by the fix
-# kind's identity with its version, and how many landing fixes it runs, as
-# C.4's `[kinds.train]` writes them: read with both, the identity as
-# written (52, 57 as amended at blueprints 8eec6dd; record 0005).
+# A kind that lands with no stages naming its landing fix, by the fix kind's
+# identity with its version, and how many landing fixes it runs, as the kind
+# format's example `[kinds.train]` writes them: read with both, the identity
+# as written
+# (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 satisfies = [52, 57]
 declaration = """
 [kinds.train]

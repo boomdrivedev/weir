@@ -1,6 +1,7 @@
 # A kind with stages naming its landing fix and how many landing fixes it
 # runs: refused naming each, since only a kind that lands with no stages
-# names them (52, 57 as amended at blueprints 8eec6dd).
+# names them
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 satisfies = [52, 57]
 declaration = """
 [kinds.bump]

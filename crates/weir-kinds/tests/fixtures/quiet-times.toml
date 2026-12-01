@@ -1,4 +1,4 @@
-# Quiet times in each of the three units (57, C.4).
+# Quiet times in each of the three units.
 [[kinds.wait.stages]]
 name = "draft"
 prompt = "prompts/draft.md"

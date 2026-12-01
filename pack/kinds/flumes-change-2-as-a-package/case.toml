@@ -1,7 +1,8 @@
-# flume reads its own kinds, one package per version (S10): change@2 beside
+# flume reads its own kinds, one package per version: change@2 beside
 # change@1, its code stage repeating per task group, read as a package of
-# its own held at flume/change@2, with a content hash of its own (88, 89,
-# 90, 92).
+# its own held at flume/change@2, with a content hash of its own
+# (a-package-declares-one-kind-and-holds-no-symbolic-link,
+# a-packages-content-hash-is-one-function).
 satisfies = [88, 89, 90, 92]
 
 [package]

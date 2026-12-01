@@ -1,5 +1,5 @@
 # A kind's agents table, for every stage and for one stage by name, beside
-# a stage's own agents; and the same table written inline (52, C.4).
+# a stage's own agents; and the same table written inline.
 [kinds.bump]
 
 [kinds.bump.agents]

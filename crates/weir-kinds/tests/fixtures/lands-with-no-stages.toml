@@ -1,5 +1,6 @@
-# A kind that lands declaring no stages, as C.4's example does: none,
-# declared so (51, 57 as amended at blueprints 51b6316).
+# A kind that lands declaring no stages, as the kind format's example does:
+# none, declared so
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.train]
 branch = "train"
 lands = true

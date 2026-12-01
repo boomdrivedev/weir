@@ -1,6 +1,6 @@
-# A kind with its lands left out declaring no stages (S12): refused
-# naming its stages, since a kind that does not land has at least one
-# (51, 57 as amended at blueprints 51b6316).
+# A kind with its lands left out declaring no stages: refused naming its
+# stages, since a kind that does not land has at least one
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 satisfies = [51, 57]
 declaration = """
 [kinds.bump]

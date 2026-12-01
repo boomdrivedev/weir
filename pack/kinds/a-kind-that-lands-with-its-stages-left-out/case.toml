@@ -1,6 +1,6 @@
 # A kind that lands with its stages left out: refused naming its stages,
-# since a kind declares them, none as `stages = []` (51, 57 as amended at
-# blueprints 51b6316).
+# since a kind declares them, none as `stages = []`
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 satisfies = [51, 57]
 declaration = """
 [kinds.bump]

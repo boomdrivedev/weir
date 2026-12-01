@@ -1,6 +1,6 @@
 # An agents table beside stages declared as none: a table that holds
-# `stages` is a kind, never settings (57 as amended at blueprints 51b6316;
-# C.4).
+# `stages` is a kind, never settings
+# (a-kinds-agents-tables-are-returned-as-written).
 [kinds.train]
 lands = true
 stages = []

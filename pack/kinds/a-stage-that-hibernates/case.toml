@@ -1,7 +1,9 @@
 # A stage declares whether it hibernates, a bool returned as written: a
-# conversation that waits and hibernates, a stage of commits that does
-# not, and a conversation that leaves it out, returned left out, its
-# meaning the reader's (53 and C.4 as amended at blueprints 30dce35; 58).
+# conversation that waits and hibernates, a stage of commits that does not,
+# and a conversation that leaves it out, returned left out, its meaning the
+# reader's
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+# weir-resolves-no-kind-name-and-checks-no-agent-setting).
 satisfies = [53, 58]
 declaration = """
 [kinds.talk]

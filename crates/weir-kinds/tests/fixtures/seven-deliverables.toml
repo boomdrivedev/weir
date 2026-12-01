@@ -1,4 +1,4 @@
-# One stage for each of the seven spellings of a deliverable (54).
+# One stage for each of the seven spellings of a deliverable.
 [[kinds.every.stages]]
 name = "commits"
 prompt = "prompts/commits.md"

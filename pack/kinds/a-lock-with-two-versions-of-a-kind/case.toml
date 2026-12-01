@@ -1,6 +1,7 @@
-# One source holds two versions of a name, each in a package of its own,
-# and a lock records both, each with its content hash: read-lock gives
-# both identities in order (88, 91, 93).
+# One source holds two versions of a name, each in a package of its own, and
+# a lock records both, each with its content hash: read-lock gives both
+# identities in order (a-kinds-identity-is-its-source-name-and-version,
+# a-lock-of-kinds-records-each-identity-once-with-its-hash).
 satisfies = [88, 91, 93]
 lock = """
 [[kinds]]

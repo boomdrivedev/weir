@@ -1,7 +1,7 @@
 # A package of a kind that lands with no stages and names its landing fix:
-# an identity and no part of the package, so `kind.toml` is the one file
-# it holds, and its content hash is that file's alone (52, 89 as amended
-# at blueprints 8eec6dd; 92; record 0005).
+# an identity and no part of the package, so `kind.toml` is the one file it
+# holds, and its content hash is that file's alone
+# (a-package-declares-one-kind-and-holds-no-symbolic-link).
 satisfies = [52, 89, 92]
 
 [package]

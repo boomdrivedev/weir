@@ -1,8 +1,9 @@
-//! A lock reads into every identity it records with its hash, by
-//! identity, or is refused whole, naming every field that fails it, and
-//! spells in identity order as C.4 writes it, reading back as it was; a
-//! package is checked against it (91, 93, C.4 as amended at blueprints
-//! 361a599; S18; core.30, core.45).
+//! A lock reads into every identity it records with its hash, by identity,
+//! or is refused whole, naming every field that fails it, and spells in
+//! identity order as the kind format writes it, reading back as it was; a
+//! package is checked against it
+//! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone,
+//! a-lock-of-kinds-records-each-identity-once-with-its-hash).
 
 use crate::toml::{Table, Value};
 use crate::{
@@ -441,7 +442,7 @@ fn locking(package: &Package) -> Lock {
 }
 
 #[test]
-fn a_package_changed_by_a_byte_s18() {
+fn a_package_changed_by_a_byte() {
     let package = review("Review the change.\n");
     let lock = locking(&package);
     let changed = review("Review the changes\n");

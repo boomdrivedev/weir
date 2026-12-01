@@ -1,9 +1,11 @@
-//! A package read from a folder: walked without following any link into
-//! the files read-package reads, so it answers as its paths and bytes do,
+//! A package read from a folder: walked without following any link into the
+//! files read-package reads, so it answers as its paths and bytes do,
 //! hashes the same wherever it lies and whenever it was written, and is
-//! refused naming each symbolic link it holds (89, 90, 92; C.4 as amended
-//! at blueprints 361a599; S17; record 0004). Every folder is a temporary
-//! one of the test's own.
+//! refused naming each symbolic link it holds
+//! (a-package-declares-one-kind-and-holds-no-symbolic-link,
+//! a-packages-content-hash-is-one-function,
+//! a-kinds-name-is-letters-digits-underscore-and-hyphen-and-a-package-holds-no-symbolic-link).
+//! Every folder is a temporary one of the test's own.
 
 use std::fs::{self, File};
 use std::os::unix::fs::{symlink, PermissionsExt};
@@ -144,8 +146,9 @@ fn the_same_files_on_disk_and_in_memory() {
 
 #[test]
 fn a_package_of_a_kind_that_lands_with_no_stages() {
-    // Its kind names no part, so `kind.toml` is the one file it holds (51,
-    // 57 as amended at blueprints 51b6316; 89, 92).
+    // Its kind names no part, so `kind.toml` is the one file it holds
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+    // a-package-declares-one-kind-and-holds-no-symbolic-link).
     let train = "[kinds.train]\nlands = true\nstages = []\n";
     let files = [("kind.toml", train)];
     let top = tempfile::tempdir().unwrap();
@@ -170,8 +173,9 @@ fn a_package_of_a_kind_that_lands_with_no_stages() {
 fn a_package_of_a_kind_that_names_its_fix() {
     // Its landing fix is an identity and no part of it, so `kind.toml` is
     // still the one file it holds, and its hash covers the identity as that
-    // file's bytes alone (52 and 89 as amended at blueprints 8eec6dd; 90,
-    // 92; core.43, core.44; record 0005).
+    // file's bytes alone
+    // (a-package-declares-one-kind-and-holds-no-symbolic-link,
+    // a-packages-content-hash-is-one-function).
     let train = "[kinds.train]\nlands = true\nstages = []\nlanding_fix = \"acme/fix@1\"\nmax_landing_fixes = 2\n";
     let files = [("kind.toml", train)];
     let top = tempfile::tempdir().unwrap();
@@ -236,7 +240,7 @@ fn a_folder_reached_through_a_link() {
 }
 
 #[test]
-fn two_machines_two_folders_s17() {
+fn two_machines_two_folders() {
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
     let here = first.path().join("pkg");
@@ -259,7 +263,7 @@ fn two_machines_two_folders_s17() {
 }
 
 #[test]
-fn a_file_added_to_the_folder_moves_its_hash_s18() {
+fn a_file_added_to_the_folder_moves_its_hash() {
     let (_top, dir) = review_package();
     let before = read_package_dir(&dir, &held()).unwrap().hash;
     fs::write(dir.join(".DS_Store"), "").unwrap();
@@ -288,7 +292,7 @@ fn an_empty_folder_is_not_hashed() {
 // A package holds no symbolic link.
 
 #[test]
-fn a_prompt_that_is_a_link_inside_the_package_s17() {
+fn a_prompt_that_is_a_link_inside_the_package() {
     let (_top, dir) = review_package();
     let kind_toml = REVIEW.replace("prompts/review.md", "prompts/code.md");
     fs::write(dir.join("kind.toml"), kind_toml).unwrap();

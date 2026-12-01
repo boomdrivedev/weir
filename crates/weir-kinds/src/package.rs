@@ -1,7 +1,8 @@
-//! A kind's package: one kind at one version with every part it names,
-//! read at the identity it is held at, from its files given as paths and
-//! bytes or from a folder, and hashed the same on every machine (89, 90,
-//! 92; C.4 as amended at blueprints 361a599; core.43, core.44).
+//! A kind's package: one kind at one version with every part it names, read
+//! at the identity it is held at, from its files given as paths and bytes
+//! or from a folder, and hashed the same on every machine
+//! (a-package-declares-one-kind-and-holds-no-symbolic-link,
+//! a-packages-content-hash-is-one-function).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -16,36 +17,41 @@ use crate::kinds::{read_kinds, Kind};
 use crate::refusal::{Problem, Problems, Refusal};
 use crate::statechart::StatechartKind;
 
-/// The file at a package's root that declares its kind (C.4).
+/// The file at a package's root that declares its kind
+/// (a-package-declares-one-kind-and-holds-no-symbolic-link).
 const KIND_TOML: &str = "kind.toml";
 
-/// A package read: the one kind it declares, at the identity it is held
-/// at, with its content hash (89, 90, 92).
+/// A package read: the one kind it declares, at the identity it is held at,
+/// with its content hash
+/// (a-package-declares-one-kind-and-holds-no-symbolic-link).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Package {
     /// The identity it was held at, which its declaration's name and
-    /// version are (89; core.43).
+    /// version are
+    /// (a-package-declares-one-kind-and-holds-no-symbolic-link).
     pub identity: Identity,
     /// Its one kind, of either format, as `read-kinds` reads it, each part
-    /// a stage names returned as written (53, 89, 92).
+    /// a stage names returned as written.
     pub kind: PackageKind,
-    /// Its content hash, over every regular file it holds (90, C.4).
+    /// Its content hash, over every regular file it holds
+    /// (a-packages-content-hash-is-one-function).
     pub hash: ContentHash,
     /// Every top-level key of its `kind.toml` but `kinds`, unread and as
-    /// written (56).
+    /// written
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: Table,
 }
 
 /// A package's one kind, a simple kind or a statechart kind, as
-/// `read-kinds` reads each (51, 89, 92).
+/// `read-kinds` reads each.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PackageKind {
-    /// A simple kind, its stages in order (52).
+    /// A simple kind, its stages in order.
     Simple(Kind),
-    /// A statechart kind, its statechart with each state's parameters
-    /// (94); every part its states' parameters name is its reader's to
-    /// read, since the stage template's parameters beside weir's are the
-    /// reader's (95, 98).
+    /// A statechart kind, its statechart with each state's parameters;
+    /// every part its states' parameters name is its reader's to read,
+    /// since the stage template's parameters beside weir's are the reader's
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     Statechart(StatechartKind),
 }
 
@@ -85,19 +91,20 @@ impl PackageKind {
 
 /// `read-package` over a package's files, each a path within the package
 /// and its bytes, as a tool holds its built-in kinds, and the identity it
-/// is held at (92). It gives the package's one kind, that identity and
-/// its content hash, or refuses the package whole, naming every field
-/// that fails it (57, 89). Its one kind is of either format: a statechart
-/// kind its `kind.toml` declares is counted among its kinds, and a package
-/// whose one kind is a statechart kind gives it, checked against the
-/// identity it is held at as a simple kind is (89, 92; core.43).
+/// is held at. It gives the package's one kind, that identity and its
+/// content hash, or refuses the package whole, naming every field that
+/// fails it (a-package-declares-one-kind-and-holds-no-symbolic-link). Its
+/// one kind is of either format: a statechart kind its `kind.toml` declares
+/// is counted among its kinds, and a package whose one kind is a statechart
+/// kind gives it, checked against the identity it is held at as a simple
+/// kind is.
 ///
 /// A path is relative, with `/` between segments none of which is empty,
 /// `.` or `..`, and names one file; a path that is not, or that lies
-/// beneath another file's, is refused naming it, since no folder holds
-/// such files. The same files give the same answer as the folder that
-/// holds them read by [`read_package_dir`], and every time; nothing is
-/// read but what is given (90, 93).
+/// beneath another file's, is refused naming it, since no folder holds such
+/// files. The same files give the same answer as the folder that holds them
+/// read by [`read_package_dir`], and every time; nothing is read but what
+/// is given (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 pub fn read_package<P: AsRef<[u8]>, B: AsRef<[u8]>>(
     files: impl IntoIterator<Item = (P, B)>,
     held: &Identity,
@@ -110,18 +117,21 @@ pub fn read_package<P: AsRef<[u8]>, B: AsRef<[u8]>>(
     read(files, &Walked::default(), held)
 }
 
-/// `read-package` over the folder `dir` and the identity it is held at
-/// (92): the folder walked into its regular files, read as
+/// `read-package` over the folder `dir` and the identity it is held at:
+/// the folder walked into its regular files, read as
 /// [`read_package`] reads them.
 ///
 /// The walk follows no link: a symbolic link anywhere in the package,
-/// whatever it leads to, is refused naming its path within the package,
-/// and an entry that is neither a regular file, a folder nor a link is no
-/// part of it and is not hashed (89, 90; C.4 as amended at blueprints
-/// 361a599; record 0004). The path to `dir` is the reader's and may pass
-/// through links. A file or folder that cannot be read is refused naming
-/// its path within the package, and a `dir` that cannot be read naming
-/// `dir`. Reading changes nothing (93; core.1).
+/// whatever it leads to, is refused naming its path within the package, and
+/// an entry that is neither a regular file, a folder nor a link is no part
+/// of it and is not hashed
+/// (a-package-declares-one-kind-and-holds-no-symbolic-link,
+/// a-kinds-name-is-letters-digits-underscore-and-hyphen-and-a-package-holds-no-symbolic-link).
+/// The path to `dir` is the reader's and may pass through links. A file or
+/// folder that cannot be read is refused naming its path within the
+/// package, and a `dir` that cannot be read naming `dir`. Reading changes
+/// nothing (the-kind-format-is-weirs-and-read-through-weir-kinds-alone,
+/// no-crate-keeps-state-or-outlives-its-call).
 pub fn read_package_dir(dir: &Path, held: &Identity) -> Result<Package, Refusal> {
     let shown = dir.display().to_string();
     match fs::metadata(dir) {
@@ -177,8 +187,9 @@ fn walk(dir: &Path, within: &[u8], walked: &mut Walked) -> std::io::Result<()> {
                     .refused
                     .push((path, format!("could not be read: {error}"))),
             },
-            // A fifo, a socket or a device is no part, and C.4 hashes
-            // regular files alone.
+            // A fifo, a socket or a device is no part, and the content hash
+            // covers regular files alone
+            // (a-packages-content-hash-is-one-function).
             Ok(_) => {}
             Err(error) => walked
                 .refused
@@ -197,10 +208,10 @@ fn joined(within: &[u8], name: &[u8]) -> Vec<u8> {
     }
 }
 
-/// The one reading of a package, whether its files were given or walked
-/// (92), checking in the order design 4 gives: the entries a walk
-/// refused, the paths given, `kind.toml`, its one kind and no other, the
-/// identity held at, and every part a stage names.
+/// The one reading of a package, whether its files were given or walked,
+/// checking in this order: the entries a walk refused, the paths given,
+/// `kind.toml`, its one kind and no other, the identity held at, and every
+/// part a stage names.
 fn read(
     mut given: Vec<(&[u8], &[u8])>,
     walked: &Walked,
@@ -215,7 +226,7 @@ fn read(
     }
     let named: BTreeSet<&[u8]> = refused.iter().map(|(path, _)| path.as_slice()).collect();
 
-    // One file at each path, each path within the package (90, 92).
+    // One file at each path, each path within the package.
     given.sort_by_key(|(path, _)| *path);
     let mut files: BTreeMap<&[u8], &[u8]> = BTreeMap::new();
     let mut twice = BTreeSet::new();
@@ -255,7 +266,7 @@ fn read(
     };
 
     // `kind.toml` at the root, a regular file, read by `read-kinds`, whose
-    // problems are the package's (57, 89).
+    // problems are the package's.
     let declaration = match files.get(KIND_TOML.as_bytes()) {
         Some(bytes) => match std::str::from_utf8(bytes) {
             Ok(text) => match read_kinds(text) {
@@ -291,7 +302,8 @@ fn read(
 
     if let Some(declaration) = &declaration {
         // Exactly one kind, of either format, and settings given to none
-        // other, which would name a kind outside the package (57, 89).
+        // other, which would name a kind outside the package
+        // (a-package-declares-one-kind-and-holds-no-symbolic-link).
         let mut names: Vec<&String> = declaration
             .kinds
             .keys()
@@ -323,7 +335,7 @@ fn read(
         }
 
         // The identity held at, its name and version the declaration's
-        // (89; core.43).
+        // (a-package-declares-one-kind-and-holds-no-symbolic-link).
         let one: Vec<(&str, u64)> = declaration
             .kinds
             .values()
@@ -348,8 +360,8 @@ fn read(
             }
         }
 
-        // Every part a stage names, a regular file inside the package (89;
-        // C.4 as amended at blueprints 361a599; S17).
+        // Every part a stage names, a regular file inside the package
+        // (a-package-declares-one-kind-and-holds-no-symbolic-link).
         for kind in declaration.kinds.values() {
             let stages = field(&format!("kinds.{}", key(&kind.name)), "stages");
             for (n, stage) in kind.stages.iter().enumerate() {
@@ -466,11 +478,11 @@ impl Holds<'_> {
         }
     }
 
-    /// Why a part a stage names, `prompt` or `standing`, is no regular
-    /// file inside the package, or `None` when it is one, or names an
-    /// entry refused already: relative to `kind.toml`, no segment `..`,
-    /// and a `.` or empty segment the folder it stands in (89; C.4 as
-    /// amended at blueprints 361a599).
+    /// Why a part a stage names, `prompt` or `standing`, is no regular file
+    /// inside the package, or `None` when it is one, or names an entry
+    /// refused already: relative to `kind.toml`, no segment `..`, and a `.`
+    /// or empty segment the folder it stands in
+    /// (a-package-declares-one-kind-and-holds-no-symbolic-link).
     fn part_fault(&self, part: &str) -> Option<&'static str> {
         if part.starts_with('/') {
             return Some("is absolute, and a part's path is relative to `kind.toml`");

@@ -1,16 +1,17 @@
-//! The pack's kinds cases, `pack/kinds/<case>/case.toml`, each of one
-//! form: a declaration and the kinds it reads into, each with its landing
-//! fix and its bound where it names them, and each stage with its end, its
-//! repeat and its hibernate, and the statechart kinds it reads into, each
-//! with its title, its regions and states and its states' parameters (94;
-//! C.4); a package held at an identity, laid out in two
-//! folders, and the kind, identity and content hash it reads into, checked
-//! against a lock where the case names one; or a lock and the identities
-//! and hashes it records; or each field refused. Read against the crate,
-//! held to "The pack holds the kind format's cases" and "The pack holds
-//! package and lock cases" (kinds; 51 to 58, 65, 67, 87 to 93; C.4, C.7 as
-//! amended at blueprints 361a599; S17; core.35, core.36). Every folder a
-//! package is laid out in is a temporary one of the test's own.
+//! The pack's kinds cases, `pack/kinds/<case>/case.toml`, each of one form:
+//! a declaration and the kinds it reads into, each with its landing fix and
+//! its bound where it names them, and each stage with its end, its repeat
+//! and its hibernate, and the statechart kinds it reads into, each with its
+//! title, its regions and states and its states' parameters; a package held
+//! at an identity, laid out in two folders, and the kind, identity and
+//! content hash it reads into, checked against a lock where the case names
+//! one; or a lock and the identities and hashes it records; or each field
+//! refused. Read against the crate, held to "The pack holds the kind
+//! format's cases" and "The pack holds package and lock cases", under the
+//! kinds shape
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
+//! every-profile-host-and-adapter-passes-the-pack). Every folder a package
+//! is laid out in is a temporary one of the test's own.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -126,10 +127,11 @@ struct ExpectKind {
     version: u64,
     stages: Vec<ExpectStage>,
     /// Its landing fix, the identity as spelled; left out where the kind
-    /// names none (52, C.4; record 0005).
+    /// names none
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     landing_fix: Option<String>,
     /// How many landing fixes it runs; left out where the kind names none
-    /// (52, C.4; record 0005).
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     max_landing_fixes: Option<u64>,
     /// The kind's sections the format does not name, returned unread.
     #[serde(default)]
@@ -145,11 +147,12 @@ struct ExpectStage {
     /// How it repeats as the format spells it; left out when it does not.
     repeat: Option<String>,
     /// Whether it hibernates, as written; left out where the case's stage
-    /// leaves it out (53, C.4 as amended at blueprints 30dce35).
+    /// leaves it out
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     hibernate: Option<bool>,
 }
 
-/// A statechart kind as its case writes it (94; C.4).
+/// A statechart kind as its case writes it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExpectStatechart {
@@ -158,10 +161,11 @@ struct ExpectStatechart {
     /// Its label; left out where the kind names none.
     label: Option<String>,
     /// Its landing fix, the identity as spelled; left out where the kind
-    /// names none (94; record 0005).
+    /// names none
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     landing_fix: Option<String>,
     /// How many landing fixes it runs; left out where the kind names none
-    /// (94; record 0005).
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     max_landing_fixes: Option<u64>,
     /// The kind's sections the format does not name, returned unread.
     #[serde(default)]
@@ -242,7 +246,7 @@ struct ExpectRefusal {
 
 /// The field a package's case names a lock's refusal of it at: the case's
 /// own `lock`, since a mismatch is the lock's and names no field of the
-/// package (91, S18).
+/// package (a-lock-of-kinds-records-each-identity-once-with-its-hash).
 const LOCK: &str = "lock";
 
 fn folder() -> PathBuf {
@@ -723,8 +727,7 @@ fn kind_differences(name: &str, kind: &Kind, expected: &ExpectKind) -> Vec<Strin
 }
 
 /// How a statechart kind read differs from the statechart kind its case
-/// writes, each difference naming the case, the kind and the field (94;
-/// C.4).
+/// writes, each difference naming the case, the kind and the field.
 fn statechart_differences(
     name: &str,
     kind: &StatechartKind,
@@ -938,7 +941,7 @@ fn every_kinds_case_is_answered_as_it_says() {
 }
 
 #[test]
-fn the_cases_cite_each_of_51_to_58_and_88_to_93() {
+fn the_cases_cite_each_clause_on_kinds_packages_and_locks() {
     let cited: BTreeSet<i64> = cases()
         .iter()
         .flat_map(|(_, case)| case.satisfies.iter().filter_map(toml::Value::as_integer))
@@ -949,7 +952,7 @@ fn the_cases_cite_each_of_51_to_58_and_88_to_93() {
 }
 
 #[test]
-fn the_cases_of_s10_s11_and_s12() {
+fn the_cases_of_flumes_own_kinds_an_elaboration_kind_and_two_refused_declarations() {
     let flume = case("flumes-own-declaration-read-twice-the-same");
     let kinds = declaration_expect(&flume).kinds.as_ref().unwrap();
     assert_eq!(kinds.keys().collect::<Vec<_>>(), ["change", "fix"]);
@@ -991,9 +994,9 @@ fn the_cases_of_s10_s11_and_s12() {
 }
 
 /// A kind that lands with `stages = []` reads with none, and its two
-/// neighbours are refused naming their kind's `stages`: one with `stages =
-/// []` that does not land, one that lands with `stages` left out (51, 57
-/// as amended at blueprints 51b6316; S12).
+/// neighbours are refused naming their kind's `stages`: one with
+/// `stages = []` that does not land, one that lands with `stages` left out
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 #[test]
 fn a_kind_that_lands_with_no_stages_and_its_two_neighbours() {
     let name = "a-kind-that-lands-with-no-stages";
@@ -1060,7 +1063,7 @@ fn flumes_change_1_and_2_each_a_package_of_its_own() {
 }
 
 #[test]
-fn the_cases_of_s17_and_s18() {
+fn the_cases_of_a_prompt_inside_or_outside_its_package_and_a_changed_package() {
     let outside = case("a-prompt-outside-its-package");
     let refused = package_expect(&outside).refused.as_ref().unwrap();
     assert_eq!(refused.len(), 1);
@@ -1216,12 +1219,13 @@ stages = [{ name = "review", end = "commits" }]
     );
 }
 
-/// S19's declaration, a simple kind beside a statechart kind, read the
-/// same twice and as the kinds crate's `persona.toml`; its third kind
-/// holding both `stages` and `regions`, refused naming its `regions`; and
-/// S20's transition, refused naming its `to` (51, 81, 94, 95; C.4).
+/// The declaration of a simple kind beside a statechart kind, read the same
+/// twice and as the kinds crate's `persona.toml`; its third kind holding
+/// both `stages` and `regions`, refused naming its `regions`; and the
+/// transition to a state its region does not hold, refused naming its `to`
+/// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 #[test]
-fn the_cases_of_s19_and_s20() {
+fn the_cases_of_a_statechart_kind_beside_a_simple_kind_and_a_transition_to_no_state() {
     let name = "a-statechart-kind-beside-a-simple-kind";
     let beside = case(name);
     let Form::Declaration { text, expect } = &beside.form else {
@@ -1277,7 +1281,7 @@ fn the_cases_of_s19_and_s20() {
 }
 
 #[test]
-fn the_cases_cite_94_and_95() {
+fn the_cases_cite_each_clause_on_statechart_kinds() {
     let cited: BTreeSet<i64> = cases()
         .iter()
         .flat_map(|(_, case)| case.satisfies.iter().filter_map(toml::Value::as_integer))
@@ -1290,7 +1294,7 @@ fn the_cases_cite_94_and_95() {
 #[test]
 fn a_case_whose_statechart_differs_is_named() {
     // A statechart kind is held against the kind read, each difference
-    // naming the case, the kind and the field (94; C.4; C.7).
+    // naming the case, the kind and the field.
     let text = r#"
 satisfies = [94]
 declaration = """
@@ -1352,8 +1356,8 @@ join = "all"
 
 #[test]
 fn a_case_whose_kind_differs_in_its_fix_is_named() {
-    // A kind's landing fix and its bound are held against the kind read
-    // (52, C.4 as amended at blueprints 8eec6dd; C.7).
+    // A kind's landing fix and its bound are held against the kind
+    // read.
     let text = r#"
 satisfies = [52]
 declaration = """
@@ -1382,8 +1386,7 @@ landing_fix = "acme/fix@1"
 #[test]
 fn a_case_whose_stage_differs_in_its_hibernate_is_named() {
     // A stage's hibernate is held against the stage read, a stage the case
-    // expects with it left out being one read with it left out (53, C.4 as
-    // amended at blueprints 30dce35; C.7).
+    // expects with it left out being one read with it left out.
     let text = r#"
 satisfies = [53]
 declaration = """
@@ -1407,9 +1410,9 @@ stages = [{ name = "draft", end = "conversation", hibernate = true }]
 }
 
 /// A kind that lands with no stages names its landing fix and its bound,
-/// read with both as a declaration and as a package, and a kind with
-/// stages naming both is refused naming each (52, 57 and 89 as amended at
-/// blueprints 8eec6dd; 92).
+/// read with both as a declaration and as a package, and a kind with stages
+/// naming both is refused naming each
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 #[test]
 fn a_kind_that_names_its_fix_and_one_with_stages_that_may_not() {
     let cites = |case: &Case| -> Vec<i64> {
@@ -1505,8 +1508,8 @@ fn a_kind_that_names_its_fix_and_one_with_stages_that_may_not() {
 }
 
 /// A landing fix named by a bare name is a case of its own, refused naming
-/// the field, since a landing fix is an identity with its version (52, 57
-/// as amended at blueprints 8eec6dd; record 0005).
+/// the field, since a landing fix is an identity with its version
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 #[test]
 fn a_landing_fix_that_is_no_identity_is_a_case_of_its_own() {
     let name = "a-landing-fix-that-is-no-identity";
@@ -1537,7 +1540,7 @@ fn a_landing_fix_that_is_no_identity_is_a_case_of_its_own() {
 }
 
 /// A stage that hibernates, one that does not and one that leaves it out,
-/// a case of its own (53, 58; C.4 as amended at blueprints 30dce35; C.7).
+/// a case of its own.
 #[test]
 fn a_stage_that_hibernates_is_a_case_of_its_own() {
     let name = "a-stage-that-hibernates";

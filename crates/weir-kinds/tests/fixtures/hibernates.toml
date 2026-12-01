@@ -1,6 +1,6 @@
-# A conversation that hibernates, a stage delivering commits that does
-# not, and a conversation that declares no `hibernate`, which is returned
-# left out (53, 56, 58; C.4 as amended at blueprints 30dce35).
+# A conversation that hibernates, a stage delivering commits that does not,
+# and a conversation that declares no `hibernate`, which is returned left
+# out (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.talk]
 
 [[kinds.talk.stages]]

@@ -1,5 +1,5 @@
-# A landing fix of the wrong shape on a kind with stages: named once, by
-# its shape (57 as amended at blueprints 8eec6dd).
+# A landing fix of the wrong shape on a kind with stages: named once, by its
+# shape (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.bump]
 lands = true
 landing_fix = 3

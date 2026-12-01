@@ -1,15 +1,18 @@
 //! A kind's identity, `<source>/<name>@<version>`, and a kind's name as a
-//! reader is given it, its source or its version left out (88, C.4).
+//! reader is given it, its source or its version left out
+//! (a-kinds-identity-is-its-source-name-and-version).
 
 use std::fmt;
 use std::str::FromStr;
 
 use crate::name::{fault, NameRefusal, NAME};
 
-/// The source of a repository's kinds (C.4; core.42).
+/// The source of a repository's kinds
+/// (a-kinds-identity-is-its-source-name-and-version).
 pub const REPO: &str = "repo";
 
-/// The source of a launch's kinds (C.4; core.42).
+/// The source of a launch's kinds
+/// (a-kinds-identity-is-its-source-name-and-version).
 pub const LAUNCH: &str = "launch";
 
 /// What a version is, as every reason that refuses one says it.
@@ -19,10 +22,11 @@ const VERSION: &str = "a whole number of at least 1, in decimal digits with no l
 const IDENTITY: &str = "an identity is `<source>/<name>@<version>`";
 
 /// A kind's identity: its source, its name and its version, spelled
-/// `<source>/<name>@<version>` (88, C.4). It spells back as the text it
-/// was read from, and orders by source, then name, then version as a
-/// number. A tool's own source is the tool's name as its reader gives it;
-/// [`REPO`] and [`LAUNCH`] are a repository's and a launch's (core.42).
+/// `<source>/<name>@<version>`
+/// (a-kinds-identity-is-its-source-name-and-version). It spells back as the
+/// text it was read from, and orders by source, then name, then version as
+/// a number. A tool's own source is the tool's name as its reader gives it;
+/// [`REPO`] and [`LAUNCH`] are a repository's and a launch's.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Identity {
     source: String,
@@ -70,9 +74,10 @@ impl fmt::Display for Identity {
 
 /// A kind's name as a reader is given it: `<name>`, `<name>@<version>`,
 /// `<source>/<name>` or `<source>/<name>@<version>`, the parts checked as
-/// an identity's are (C.4 as amended at blueprints 361a599). It spells
-/// back as it was written. What a name with a part left out names, and
-/// which version it takes, is the reader's (58; core.32).
+/// an identity's are (a-kinds-identity-is-its-source-name-and-version). It
+/// spells back as it was written. What a name with a part left out names,
+/// and which version it takes, is the reader's
+/// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct NamedKind {
     source: Option<String>,
@@ -173,8 +178,8 @@ fn named(part: &str, text: &str) -> Result<(), String> {
 }
 
 /// A version's digits read as a number, or why they are no version: one
-/// spelling for each version, so that a lock never holds one kind under
-/// two (C.4 as amended at blueprints 361a599).
+/// spelling for each version, so that a lock never holds one kind under two
+/// (a-kinds-identity-is-its-source-name-and-version).
 fn read_version(text: &str) -> Result<u64, String> {
     let fault = if text.is_empty() {
         "is empty".to_owned()

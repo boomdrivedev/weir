@@ -1,13 +1,15 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # The kind format's reader: its format, lint, typecheck and test, one task
-# per check (core.39). It builds on weir-capture, whose sha256 a
-# package's content hash is computed through (core.44), and weir-engine,
-# whose types a statechart kind is read into (core.54). Each task names
-# every file it reads, weir-capture's, weir-policy's and weir-cadence's,
-# which weir-capture builds on, weir-engine's, the toolchain's and the
-# pack's kinds cases among them, so a replayed pass stands for a run on
-# the same inputs (kit:testing.3).
+# per check (one-task-per-check). It builds on weir-capture, whose sha256
+# a package's content hash is computed through
+# (a-packages-content-hash-is-one-function), and weir-engine, whose types
+# a statechart kind is read into
+# (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). Each task
+# names every file it reads, weir-capture's, weir-policy's and
+# weir-cadence's, which weir-capture builds on, weir-engine's, the
+# toolchain's and the pack's kinds cases among them, so a replayed pass
+# stands for a run on the same inputs.
 # moon walks the disk for each folder outside the crate's own, so each
 # task leaves out what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).

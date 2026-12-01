@@ -1,5 +1,6 @@
-# A package's kind.toml names its prompt ../prompts/code.md (S17): a part
-# outside the package, refused naming the stage's prompt (89, 92).
+# A package's kind.toml names its prompt ../prompts/code.md: a part outside
+# the package, refused naming the stage's prompt
+# (a-package-declares-one-kind-and-holds-no-symbolic-link).
 satisfies = [89, 92]
 
 [package]

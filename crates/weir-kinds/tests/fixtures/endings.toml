@@ -1,5 +1,5 @@
 # The three endings, an elaboration section that declares none, and a
-# field the format does not name (55, 56).
+# field the format does not name.
 [[kinds.closing.stages]]
 name = "write"
 prompt = "prompts/write.md"

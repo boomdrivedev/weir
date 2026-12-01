@@ -1,7 +1,7 @@
 # A kind with every field the format names: its version, how its places'
 # branches are named, whether it starts unready and lands, and stages with
 # their prompts, standing instructions, agents, quiet, waiting and where a
-# failed submission sends a place back (52, 53).
+# failed submission sends a place back.
 satisfies = [52, 53]
 declaration = """
 [kinds.bump]

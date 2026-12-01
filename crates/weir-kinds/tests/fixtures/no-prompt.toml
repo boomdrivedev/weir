@@ -1,4 +1,4 @@
-# A second stage with a name and no prompt (57).
+# A second stage with a name and no prompt.
 [[kinds.bump.stages]]
 name = "code"
 prompt = "prompts/bump-code.md"

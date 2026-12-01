@@ -1,4 +1,4 @@
-# Fields the format does not name, on a kind and on a stage (56).
+# Fields the format does not name, on a kind and on a stage.
 [kinds.tidy]
 owner = "docs"
 

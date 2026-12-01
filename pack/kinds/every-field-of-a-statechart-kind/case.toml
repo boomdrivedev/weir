@@ -1,8 +1,8 @@
-# Every field of a statechart kind: a title, label, branch, landing,
-# landing fix and its bound; a state's own regions, a decision, entry and
-# exit effects, machine, params and enter; transitions with effects, a
-# bump and an enter; every form of guard; and a `doc` returned unread (94;
-# C.4).
+# Every field of a statechart kind: a title, label, branch, landing, landing
+# fix and its bound; a state's own regions, a decision, entry and exit
+# effects, machine, params and enter; transitions with effects, a bump and
+# an enter; every form of guard; and a `doc` returned unread
+# (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 satisfies = [94]
 declaration = """
 [kinds.release]

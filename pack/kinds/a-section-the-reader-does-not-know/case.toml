@@ -1,5 +1,6 @@
 # Sections the format does not name, on a kind and beside the kinds: the
-# reader returns them unread and fails on none (56).
+# reader returns them unread and fails on none
+# (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 satisfies = [56]
 declaration = """
 [notify]

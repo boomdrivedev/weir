@@ -1,5 +1,5 @@
-# Standing instructions of the wrong shape: an empty path, and a number
-# (53, 57, C.4).
+# Standing instructions of the wrong shape: an empty path, and a
+# number.
 [[kinds.bump.stages]]
 name = "code"
 prompt = "prompts/bump-code.md"

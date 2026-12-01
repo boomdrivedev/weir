@@ -24,7 +24,8 @@ pub(crate) fn field(at: &str, name: &str) -> String {
 
 /// A flag that may be left out: `None` when left out, the boolean when it
 /// is one, and otherwise `None` with the field refused, so that every flag
-/// is refused in one place and in the same words (57).
+/// is refused in one place and in the same words
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 pub(crate) fn flag(table: &Table, name: &str, at: &str, problems: &mut Problems) -> Option<bool> {
     match table.get(name)? {
         Value::Boolean(flag) => Some(*flag),
@@ -62,7 +63,7 @@ pub(crate) fn strings(table: &Table, name: &str, at: &str, problems: &mut Proble
 }
 
 /// Every key of `table` but those the format names, unread and as written
-/// (56).
+/// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 pub(crate) fn unnamed(table: &Table, named: &[&str]) -> Table {
     table
         .iter()

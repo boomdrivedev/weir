@@ -1,6 +1,7 @@
-# A kind's name is one or more ASCII letters, digits, _ and -, so every
-# kind read has an identity: a kind under the key "a/b" is refused naming
-# it (57, 88; record 0004).
+# A kind's name is one or more ASCII letters, digits, _ and -, so every kind
+# read has an identity: a kind under the key "a/b" is refused naming it
+# (a-kinds-identity-is-its-source-name-and-version,
+# a-kinds-name-is-letters-digits-underscore-and-hyphen-and-a-package-holds-no-symbolic-link).
 satisfies = [57, 88]
 declaration = """
 [[kinds."a/b".stages]]

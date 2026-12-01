@@ -1,6 +1,6 @@
-# A kind that lands with no stages naming how many landing fixes it runs
-# and no landing fix: either reads without the other (52, 57, 58 and C.4
-# as amended at blueprints 8eec6dd).
+# A kind that lands with no stages naming how many landing fixes it runs and
+# no landing fix: either reads without the other
+# (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 [kinds.train]
 lands = true
 stages = []

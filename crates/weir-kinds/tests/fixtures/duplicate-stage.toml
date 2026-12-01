@@ -1,4 +1,4 @@
-# Two stages of one kind that share a name (52).
+# Two stages of one kind that share a name.
 [[kinds.bump.stages]]
 name = "code"
 prompt = "prompts/bump-code.md"

@@ -1,4 +1,4 @@
-# Two kinds, each read the same every time (S10).
+# Two kinds, each read the same every time.
 [kinds.fix]
 version = 1
 starts_unready = true

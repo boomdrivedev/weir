@@ -1,4 +1,4 @@
-# A report that names no path (54).
+# A report that names no path.
 [[kinds.bump.stages]]
 name = "code"
 prompt = "prompts/bump-code.md"

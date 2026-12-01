@@ -1,6 +1,7 @@
 //! A kind's agents table, for every stage and for stages it names, and a
 //! kind's table that holds agents and declares no kind, read apart from the
-//! kinds as settings given to a kind declared elsewhere (52, 57, 58; C.4).
+//! kinds as settings given to a kind declared elsewhere
+//! (a-kinds-agents-tables-are-returned-as-written).
 
 use std::collections::BTreeMap;
 
@@ -93,7 +94,8 @@ fn settings_read_for_every_stage_and_for_stages_named() {
 #[test]
 fn settings_carry_every_field_as_written() {
     // The environment is returned as written: whether a declaration may
-    // give one is its reader's rule (58).
+    // give one is its reader's rule
+    // (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     let fix = &read("settings-only.toml").unwrap().settings["fix"];
     assert_eq!(
         fix.agents.every_stage,
@@ -115,7 +117,7 @@ fn a_table_with_neither_agents_nor_stages_is_still_a_kind_with_no_stage() {
 #[test]
 fn agents_beside_stages_declared_as_none() {
     // A table that holds `stages`, `stages = []` among them, is a kind and
-    // never settings (57 as amended at blueprints 51b6316; core.41).
+    // never settings (a-kinds-agents-tables-are-returned-as-written).
     let declaration = read("agents-beside-no-stages.toml").unwrap();
     assert!(declaration.settings.is_empty());
     assert_eq!(declaration.kinds.keys().collect::<Vec<_>>(), ["train"]);
@@ -156,8 +158,8 @@ fn agents_tables_of_the_wrong_shape_are_refused() {
 #[test]
 fn agents_beside_a_fix_with_no_stages() {
     // A table that holds `landing_fix` or `max_landing_fixes` is a kind and
-    // never settings, and a kind declares its stages (57 and C.4 as amended
-    // at blueprints 8eec6dd; core.41).
+    // never settings, and a kind declares its stages
+    // (a-kinds-agents-tables-are-returned-as-written).
     let refusal = read("agents-beside-a-fix.toml").unwrap_err();
     let fields: Vec<_> = refusal.problems.iter().map(|p| p.field.as_str()).collect();
     assert_eq!(fields, ["kinds.train.stages", "kinds.yard.stages"]);

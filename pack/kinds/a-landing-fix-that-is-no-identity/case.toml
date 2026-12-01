@@ -1,6 +1,7 @@
 # A kind that lands with no stages naming its landing fix by a bare name:
 # refused naming the field, since a landing fix is an identity with its
-# version (52, 57 as amended at blueprints 8eec6dd; record 0005).
+# version
+# (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 satisfies = [52, 57]
 declaration = """
 [kinds.train]

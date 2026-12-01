@@ -1,7 +1,7 @@
-# Any stage may hibernate: a conversation that waits, and a stage
-# delivering tasks that repeats per task group, each declaring
-# `hibernate = true`, judged against no other field of the stage (53, 58;
-# core.32).
+# Any stage may hibernate: a conversation that waits, and a stage delivering
+# tasks that repeats per task group, each declaring `hibernate = true`,
+# judged against no other field of the stage
+# (weir-resolves-no-kind-name-and-checks-no-agent-setting).
 [kinds.talk]
 
 [[kinds.talk.stages]]

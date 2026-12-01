@@ -1,4 +1,4 @@
-# The agents tables and makes of the wrong shape, once each (52, 53, 57).
+# The agents tables and makes of the wrong shape, once each.
 [kinds.agents-array]
 agents = ["claude"]
 

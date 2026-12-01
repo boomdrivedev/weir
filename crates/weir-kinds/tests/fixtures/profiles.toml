@@ -1,5 +1,6 @@
 # A tool's own table beside the kinds, holding fields that a kind would be
-# refused for: the format does not name it, so nothing in it is read (56).
+# refused for: the format does not name it, so nothing in it is read
+# (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 [profiles.fast]
 quiet = 45
 stages = "none"

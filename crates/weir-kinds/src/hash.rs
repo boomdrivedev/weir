@@ -1,6 +1,6 @@
 //! A package's content hash: `sha256:` and the lowercase hex sha256 of its
 //! regular files, each with its path within the package, computed through
-//! weir's one sha256 (90, C.4; core.44).
+//! weir's one sha256 (a-packages-content-hash-is-one-function).
 
 use std::fmt;
 use std::io::{self, Read};
@@ -16,8 +16,9 @@ const PREFIX: &str = "sha256:";
 const NUL: &[u8] = b"\0";
 
 /// A package's content hash, spelled `sha256:` and 64 lowercase hex digits
-/// (90, C.4). It is computed by [`ContentHash::of`] alone, or read back from
-/// its spelling, as a lock records it (91).
+/// (a-packages-content-hash-is-one-function). It is computed by
+/// [`ContentHash::of`] alone, or read back from its spelling, as a lock
+/// records it (a-lock-of-kinds-records-each-identity-once-with-its-hash).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ContentHash {
     /// The whole spelling, `sha256:` among it.
@@ -27,10 +28,11 @@ pub struct ContentHash {
 impl ContentHash {
     /// The content hash of a package's files, each a path within the
     /// package and its bytes: the sha256 of the concatenation, in byte
-    /// order of the paths, of each path, a NUL byte, its length in bytes
-    /// in decimal, a NUL byte and its bytes (90, C.4; core.44). Nothing but
-    /// the paths and the bytes reaches it, so where a package lies and when
-    /// its files were written never do.
+    /// order of the paths, of each path, a NUL byte, its length in bytes in
+    /// decimal, a NUL byte and its bytes
+    /// (a-packages-content-hash-is-one-function). Nothing but the paths and
+    /// the bytes reaches it, so where a package lies and when its files
+    /// were written never do.
     ///
     /// A package holds one file at each path, which `read_package` holds
     /// it to; the files are hashed in that order whatever order they are
@@ -99,7 +101,7 @@ impl fmt::Display for ContentHash {
     }
 }
 
-/// Text refused as a content hash, with why (90, C.4). Its
+/// Text refused as a content hash, with why. Its
 /// [`Display`](fmt::Display) gives the text and the reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HashRefusal {
@@ -121,8 +123,8 @@ impl fmt::Display for HashRefusal {
 
 impl std::error::Error for HashRefusal {}
 
-/// The concatenation C.4 hashes, read one piece after another, so that no
-/// file's bytes are copied to be hashed.
+/// The concatenation the content hash is computed over, read one piece
+/// after another, so that no file's bytes are copied to be hashed.
 struct Pieces<'a, I> {
     pieces: I,
     current: &'a [u8],

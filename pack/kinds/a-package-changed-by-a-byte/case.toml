@@ -1,7 +1,7 @@
 # A lock records acme/review@1 at the hash of the-prompt-inside-its-package,
-# and the package held at that identity has its prompt changed by a byte
-# (S18): its content hash differs, and the lock refuses it naming the kind
-# and both hashes (90, 91, 92).
+# and the package held at that identity has its prompt changed by a byte:
+# its content hash differs, and the lock refuses it naming the kind and both
+# hashes (a-lock-of-kinds-records-each-identity-once-with-its-hash).
 satisfies = [90, 91, 92]
 
 [package]

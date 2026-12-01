@@ -1,8 +1,8 @@
 # A landing fix beside stages the read refuses: a kind that lands with its
 # stages left out, and one that does not land with `stages = []`. Each
-# kind's stages are named once, and neither its landing fix nor its bound
-# is judged against them (57 as amended at blueprints 51b6316 and
-# 8eec6dd).
+# kind's stages are named once, and neither its landing fix nor its bound is
+# judged against them
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.landing]
 lands = true
 landing_fix = "acme/fix@1"

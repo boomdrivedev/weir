@@ -1,5 +1,6 @@
 # Elaboration sections of the wrong shape, field by field, and one that is
-# not a table; the kinds' stages read whatever they hold (55, 56).
+# not a table; the kinds' stages read whatever they hold
+# (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 [kinds.scalar]
 elaboration = "later"
 
