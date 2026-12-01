@@ -1,5 +1,6 @@
-//! A store's schema checked whole: its version folders, its events, their
-//! permissions and the JSON Schema each file holds (design 1, 2).
+//! A store's schema, or a schema of calls, checked whole: its version
+//! folders, its events or bodies, an event's permission and the JSON Schema
+//! each file holds (design 1, 2).
 
 use std::fmt;
 
@@ -41,34 +42,62 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// A store's schema that keeps its form: its versions, in their order.
+/// Which schema a folder holds: a store's, whose files are events that each
+/// name a permission, or a schema of calls, whose files are the bodies of a
+/// tool's calls and name none. A schema of calls is read by every rule of a
+/// store's schema but the permission (call-schema).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Form {
+    /// A store's schema: each file of a version is an event.
+    #[default]
+    Store,
+    /// A schema of calls: each file of a version is a body.
+    Calls,
+}
+
+impl Form {
+    /// What one file of a version is, in words: an event or a body.
+    pub(crate) fn noun(self) -> &'static str {
+        match self {
+            Form::Store => "event",
+            Form::Calls => "body",
+        }
+    }
+}
+
+/// A schema that keeps its form: its versions, in their order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Schema {
+    /// Which schema it is.
+    pub form: Form,
     /// Each version, from the lowest number.
     pub versions: Vec<Version>,
 }
 
-/// One version of a store's schema, the folder `v<N>`.
+/// One version of a schema, the folder `v<N>`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Version {
     /// Its number, `N`.
     pub number: u32,
-    /// Each event of the version, in name order.
+    /// Each event of the version, or each body of a schema of calls, in
+    /// name order.
     pub events: Vec<Event>,
     /// The JSON Schema of its `shared.schema.json`, as written, where it
     /// has one.
     pub shared: Option<Value>,
 }
 
-/// One event of a version, the file `v<N>/<Name>.schema.json`.
+/// One event of a version, or one body of a schema of calls, the file
+/// `v<N>/<Name>.schema.json`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Event {
     /// The number of its version.
     pub version: u32,
     /// Its name in its version, `<Name>`.
     pub name: String,
-    /// The one permission it needs, its file's `x-permission`.
-    pub permission: String,
+    /// The one permission an event needs, its file's `x-permission`, and
+    /// none for a body.
+    pub permission: Option<String>,
     /// Its file's JSON Schema, as written.
     pub schema: Value,
 }
@@ -83,11 +112,11 @@ impl Event {
 /// The file of the definitions a version's events share.
 const SHARED: &str = "shared.schema.json";
 
-/// The ending of an event's file.
+/// The ending of an event's or a body's file.
 const EVENT_FILE: &str = ".schema.json";
 
-/// The names each TypeScript file imports from LiveStore, `Events` and
-/// `Schema`, which no event and no definition takes.
+/// The names the generated TypeScript takes for its imports, `Events` and
+/// `Schema`, which no event, body or definition takes.
 const IMPORTED: [&str; 2] = ["Events", "Schema"];
 
 /// The meta-schema each file names in `$schema`.
@@ -124,16 +153,16 @@ const KEYWORDS: [&str; 24] = [
 /// The kinds of value a `type` names, beside `null`.
 const KINDS: [&str; 6] = ["string", "integer", "number", "boolean", "object", "array"];
 
-/// Checks a schema's tree whole: every file is read before it answers, and
-/// a schema that breaks its form gives every refusal at once, in the order
-/// of their files and their places.
-pub fn check_schema(tree: &Tree) -> Result<Schema, Vec<Refusal>> {
+/// Checks a schema's tree whole, as a schema of `form`: every file is read
+/// before it answers, and a schema that breaks its form gives every refusal
+/// at once, in the order of their files and their places.
+pub fn check_schema(tree: &Tree, form: Form) -> Result<Schema, Vec<Refusal>> {
     let mut refusals = Vec::new();
     let mut versions = Vec::new();
     for (name, entry) in tree.children("") {
         match (version_number(name), entry) {
             (Some(number), Entry::Folder) => {
-                versions.push(version(tree, name, number, &mut refusals));
+                versions.push(version(tree, form, name, number, &mut refusals));
             }
             (Some(_), Entry::File(_)) => refusals.push(Refusal::new(
                 name,
@@ -152,16 +181,23 @@ pub fn check_schema(tree: &Tree) -> Result<Schema, Vec<Refusal>> {
     }
     versions.sort_by_key(|version| version.number);
     if refusals.is_empty() {
-        Ok(Schema { versions })
+        Ok(Schema { form, versions })
     } else {
         refusals.sort();
         Err(refusals)
     }
 }
 
-/// Reads the version `number` from its folder `folder`: an event for each
-/// file `<Name>.schema.json`, and at most the shared definitions.
-fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) -> Version {
+/// Reads the version `number` from its folder `folder`: an event or a body
+/// for each file `<Name>.schema.json`, and at most the shared definitions.
+fn version(
+    tree: &Tree,
+    kind: Form,
+    folder: &str,
+    number: u32,
+    refusals: &mut Vec<Refusal>,
+) -> Version {
+    let noun = kind.noun();
     let mut events = Vec::new();
     let mut shared = None;
     for (name, entry) in tree.children(folder) {
@@ -169,7 +205,7 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
         match entry {
             Entry::File(bytes) if name == SHARED => {
                 if let Some(schema) = json(&file, bytes, refusals) {
-                    form(&file, &schema, Root::Shared, refusals);
+                    form(&file, &schema, kind, Root::Shared, refusals);
                     shared = Some(schema);
                 }
             }
@@ -177,34 +213,42 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
                 refusals.push(Refusal::new(
                     &file,
                     "",
-                    "is named for an event `Events` or `Schema`, the names each TypeScript file imports from LiveStore",
+                    format!(
+                        "is named for {} `Events` or `Schema`, the names the generated TypeScript takes for its imports",
+                        article(noun)
+                    ),
                 ));
             }
             Entry::File(bytes) if event_stem(name).is_some() => {
                 let Some(schema) = json(&file, bytes, refusals) else {
                     continue;
                 };
-                let permission = permission(&file, &schema, refusals);
-                form(&file, &schema, Root::Event, refusals);
+                let permission = match kind {
+                    Form::Store => permission(&file, &schema, refusals),
+                    Form::Calls => None,
+                };
+                form(&file, &schema, kind, Root::Event, refusals);
                 events.push(Event {
                     version: number,
                     name: event_stem(name).unwrap_or_default().to_string(),
-                    permission: permission.unwrap_or_default(),
+                    permission,
                     schema,
                 });
             }
             Entry::File(_) | Entry::Folder => refusals.push(Refusal::new(
                 &file,
                 "",
-                "is named for no event: a version holds `<Name>.schema.json` for each event, \
-                 `<Name>` a capital letter then letters and digits, and at most `shared.schema.json`",
+                format!(
+                    "is named for no {noun}: a version holds `<Name>.schema.json` for each {noun}, \
+                     `<Name>` a capital letter then letters and digits, and at most `shared.schema.json`"
+                ),
             )),
         }
     }
     if events.is_empty() {
-        refusals.push(Refusal::new(folder, "", "holds no event"));
+        refusals.push(Refusal::new(folder, "", format!("holds no {noun}")));
     }
-    references(folder, &events, shared.as_ref(), refusals);
+    references(kind, folder, &events, shared.as_ref(), refusals);
     Version {
         number,
         events,
@@ -212,12 +256,19 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
     }
 }
 
-/// Holds each reference of a version in it: an event's file refers only to
-/// a definition of its version's `shared.schema.json`, which refers only to
-/// its own, each definition is there, and each is named apart from the
-/// version's events and from the others, and refers to itself through
-/// none.
-fn references(folder: &str, events: &[Event], shared: Option<&Value>, refusals: &mut Vec<Refusal>) {
+/// Holds each reference of a version in it: an event's or a body's file
+/// refers only to a definition of its version's `shared.schema.json`, which
+/// refers only to its own, each definition is there, and each is named apart
+/// from the version's events or bodies and from the others, and refers to
+/// itself through none.
+fn references(
+    kind: Form,
+    folder: &str,
+    events: &[Event],
+    shared: Option<&Value>,
+    refusals: &mut Vec<Refusal>,
+) {
+    let noun = kind.noun();
     let shared_file = format!("{folder}/{SHARED}");
     let definitions = shared
         .and_then(|shared| shared.get("$defs"))
@@ -249,7 +300,7 @@ fn references(folder: &str, events: &[Event], shared: Option<&Value>, refusals: 
                     &shared_file,
                     &at,
                     format!(
-                        "`{name}` is named `{code}` in the code, the name each TypeScript file imports from LiveStore"
+                        "`{name}` is named `{code}` in the code, a name the generated TypeScript takes for its imports"
                     ),
                 ));
             } else if let Some(event) = events.iter().find(|event| event.name == code) {
@@ -257,7 +308,7 @@ fn references(folder: &str, events: &[Event], shared: Option<&Value>, refusals: 
                     &shared_file,
                     &at,
                     format!(
-                        "`{name}` is named `{code}` in the code, the name of the event {}",
+                        "`{name}` is named `{code}` in the code, the name of the {noun} {}",
                         event.event_name()
                     ),
                 ));
@@ -291,7 +342,7 @@ fn references(folder: &str, events: &[Event], shared: Option<&Value>, refusals: 
             refusals.push(Refusal::new(
                 &file,
                 "/$defs",
-                "holds definitions: an event's file refers to its version's shared.schema.json for them",
+                format!("holds definitions: {}'s file refers to its version's shared.schema.json for them", article(noun)),
             ));
         }
         let mut found = Vec::new();
@@ -302,7 +353,7 @@ fn references(folder: &str, events: &[Event], shared: Option<&Value>, refusals: 
                 None => refusals.push(Refusal::new(
                     &file,
                     at,
-                    format!("refers to `{reference}`: an event's file refers only to its version's shared definitions, as `shared.schema.json#/$defs/<name>`"),
+                    format!("refers to `{reference}`: {}'s file refers only to its version's shared definitions, as `shared.schema.json#/$defs/<name>`", article(noun)),
                 )),
             }
         }
@@ -408,10 +459,11 @@ enum Root {
 }
 
 /// Holds a file to the draft 2020-12 meta-schema, then to the form: it
-/// names the draft, an event's root is an object, and every object is
-/// closed or a map. A file that fails the meta-schema is given its
-/// meta-schema's refusals alone.
-fn form(file: &str, schema: &Value, root: Root, refusals: &mut Vec<Refusal>) {
+/// names the draft, an event's or a body's root is an object, and every
+/// object is closed or a map. An event's root names its permission beside
+/// the set, and a body's names none. A file that fails the meta-schema is
+/// given its meta-schema's refusals alone.
+fn form(file: &str, schema: &Value, kind: Form, root: Root, refusals: &mut Vec<Refusal>) {
     match schema.get("$schema") {
         Some(Value::String(draft)) if draft.trim_end_matches('#') == DRAFT => {}
         Some(_) => refusals.push(Refusal::new(
@@ -442,12 +494,15 @@ fn form(file: &str, schema: &Value, root: Root, refusals: &mut Vec<Refusal>) {
         refusals.push(Refusal::new(
             file,
             "",
-            "is no object: an event's root gives `type: \"object\"`",
+            format!(
+                "is no object: {}'s root gives `type: \"object\"`",
+                article(kind.noun())
+            ),
         ));
     }
-    let standing: &[&str] = match root {
-        Root::Event => &["x-permission", "$defs"],
-        Root::Shared => &["$defs"],
+    let standing: &[&str] = match (root, kind) {
+        (Root::Event, Form::Store) => &["x-permission", "$defs"],
+        (Root::Event, Form::Calls) | (Root::Shared, _) => &["$defs"],
     };
     walk(file, "", schema, standing, refusals);
 }
@@ -707,6 +762,14 @@ fn subschemas(object: &serde_json::Map<String, Value>) -> Vec<(String, &Value)> 
         }
     }
     found
+}
+
+/// A noun with its indefinite article: `an event`, `a body`.
+fn article(noun: &str) -> String {
+    match noun.chars().next() {
+        Some('a' | 'e' | 'i' | 'o' | 'u') => format!("an {noun}"),
+        _ => format!("a {noun}"),
+    }
 }
 
 /// A name as one token of a JSON Pointer.

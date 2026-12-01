@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The host attached, its account and the account's drives.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["host", "account", "drives"],
+  "properties": {
+    "host": {
+      "description": "The host's id: hst- and the first 32 hex digits of the SHA-256 digest of its key's bytes.",
+      "type": "string"
+    },
+    "account": { "description": "The account's id.", "type": "string" },
+    "drives": {
+      "description": "Each drive of the account, in the order the account made them.",
+      "type": "array",
+      "items": {
+        "description": "A drive of the account, by its id and its name.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "description": "The drive's id.", "type": "string" },
+          "name": {
+            "description": "The drive's name, left out once its text is erased.",
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "host": "hst-21fe31dfa154a261626bf854046fd227",
+      "account": "acct-1",
+      "drives": [
+        { "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "name": "atlas" },
+        { "id": "16fd2706-8baf-433b-82eb-8c7fada847da", "name": "boreas" }
+      ]
+    },
+    {
+      "host": "hst-21fe31dfa154a261626bf854046fd227",
+      "account": "acct-1",
+      "drives": [{ "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7" }]
+    },
+    { "host": "hst-21fe31dfa154a261626bf854046fd227", "account": "acct-1", "drives": [] }
+  ]
+}

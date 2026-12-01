@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A tool asks for a forge token of one repository.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repository"],
+  "properties": {
+    "repository": { "$ref": "shared.schema.json#/$defs/repository" }
+  },
+  "examples": [{ "repository": "example/app" }]
+}

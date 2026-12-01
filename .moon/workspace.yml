@@ -16,6 +16,7 @@ $schema: 'https://moonrepo.dev/schemas/workspace.json'
 
 projects:
   adapters: 'crates/weir-adapters'
+  attach: 'crates/weir-attach'
   bounded: 'crates/weir-bounded'
   branch: 'crates/weir-branch'
   cadence: 'crates/weir-cadence'

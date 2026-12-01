@@ -1,9 +1,11 @@
 //! Each version as one document: its events as roots by name, its shared
-//! definitions under `$defs`, and its permissions (design 3).
+//! definitions under `$defs`, and its permissions (design 3), or, for a
+//! schema of calls, its bodies as roots by name and its shared definitions
+//! (design 9).
 
 use serde_json::{Map, Value};
 
-use crate::check::{Schema, Version};
+use crate::check::{Form, Schema, Version};
 use crate::json;
 
 /// The reference an event's file makes to a shared definition, before its
@@ -20,13 +22,30 @@ const SHARED_REF: &str = "shared.schema.json#/$defs/";
 /// definition, `shared.schema.json#/$defs/<name>`, is written
 /// `#/$defs/<name>`, and each schema's `examples`, the schema's own test
 /// data and no part of an event's shape, are taken out.
+///
+/// A schema of calls' document holds `form`, `"calls"`, and `bodies` in
+/// place of `events`, each body's JSON Schema by its name, and no
+/// `permissions`.
 pub fn documents(schema: &Schema) -> String {
-    let documents = schema.versions.iter().map(document).collect();
+    let documents = schema
+        .versions
+        .iter()
+        .map(|version| document(schema.form, version))
+        .collect();
     json::write(&Value::Array(documents))
 }
 
-/// The document of one version.
-pub(crate) fn document(version: &Version) -> Value {
+/// The key of a document that holds its roots by name: `events`, or
+/// `bodies` for a schema of calls.
+pub(crate) fn roots_key(form: Form) -> &'static str {
+    match form {
+        Form::Store => "events",
+        Form::Calls => "bodies",
+    }
+}
+
+/// The document of one version of a schema of `form`.
+pub(crate) fn document(form: Form, version: &Version) -> Value {
     let mut events = Map::new();
     let mut permissions = Map::new();
     for event in &version.events {
@@ -37,7 +56,9 @@ pub(crate) fn document(version: &Version) -> Value {
         }
         local(&mut root);
         events.insert(event.name.clone(), root);
-        permissions.insert(event.event_name(), Value::String(event.permission.clone()));
+        if let Some(permission) = &event.permission {
+            permissions.insert(event.event_name(), Value::String(permission.clone()));
+        }
     }
     let mut definitions = version
         .shared
@@ -50,8 +71,15 @@ pub(crate) fn document(version: &Version) -> Value {
     }
     let mut document = Map::new();
     document.insert("$defs".into(), definitions);
-    document.insert("events".into(), Value::Object(events));
-    document.insert("permissions".into(), Value::Object(permissions));
+    document.insert(roots_key(form).into(), Value::Object(events));
+    match form {
+        Form::Store => {
+            document.insert("permissions".into(), Value::Object(permissions));
+        }
+        Form::Calls => {
+            document.insert("form".into(), Value::String("calls".into()));
+        }
+    }
     document.insert("version".into(), Value::from(version.number));
     Value::Object(document)
 }

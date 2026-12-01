@@ -5,7 +5,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::check::{check_schema, Refusal, Schema};
+use crate::check::{check_schema, Form, Refusal, Schema};
 use crate::tree::{read_schema, ReadError};
 use crate::{rust, typescript, Files, GenerateError};
 
@@ -32,10 +32,12 @@ impl Kind {
     }
 }
 
-/// The folders the generator writes into, or that the check reads: either
-/// may be left out.
+/// The folders the generator writes into, or that the check reads, either
+/// of which may be left out, and the form of the schema it reads.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Outputs<'a> {
+    /// Whether the schema is a store's or a schema of calls.
+    pub form: Form,
     /// The folder of the Rust.
     pub rust: Option<&'a Path>,
     /// The folder of the TypeScript.
@@ -165,7 +167,8 @@ pub fn compare(files: &Files, dir: &Path, kind: Kind) -> Result<Vec<Difference>,
     Ok(differences)
 }
 
-/// Reads and checks the schema at `schema_dir`, and writes in memory what
+/// Reads and checks the schema at `schema_dir` as a schema of the form
+/// `outputs` names, and writes in memory what
 /// the generator writes for each output `outputs` names: the TypeScript
 /// runs `node`, and the Rust alone needs nothing outside weir.
 fn written(
@@ -173,7 +176,7 @@ fn written(
     outputs: &Outputs,
 ) -> Result<(Option<Files>, Option<Files>), Failure> {
     let tree = read_schema(schema_dir).map_err(Failure::Read)?;
-    let schema: Schema = check_schema(&tree).map_err(Failure::Refused)?;
+    let schema: Schema = check_schema(&tree, outputs.form).map_err(Failure::Refused)?;
     let rust = match outputs.rust {
         Some(_) => Some(rust(&schema).map_err(Failure::Generate)?),
         None => None,

@@ -1,0 +1,56 @@
+[
+  {
+    "$defs": {
+      "person_name": {
+        "description": "The name of the one greeted: a capital letter, then lowercase letters.",
+        "maxLength": 40,
+        "pattern": "^[A-Z][a-z]+$",
+        "type": "string"
+      }
+    },
+    "bodies": {
+      "GreetAnswer": {
+        "additionalProperties": false,
+        "description": "The greeting given.",
+        "properties": {
+          "greeting": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/$defs/person_name"
+          }
+        },
+        "required": [
+          "greeting",
+          "name"
+        ],
+        "type": "object"
+      },
+      "GreetRequest": {
+        "additionalProperties": false,
+        "description": "An ask for a greeting.",
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "fr",
+              "de"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/$defs/person_name"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "form": "calls",
+    "version": 1
+  }
+]

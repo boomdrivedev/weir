@@ -15,6 +15,16 @@ fn typescript_notes() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/schema-effect/test/notes")
 }
 
+/// The test schema of calls' folder, and what is committed beside it.
+fn greetings() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../weir-schema/tests/fixtures/greetings")
+}
+
+/// The folder of the test schema of calls' committed TypeScript.
+fn typescript_greetings() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/schema-effect/test/greetings")
+}
+
 /// `weir schema <args>`, its `PATH` the caller's, or `path` where given.
 fn schema(args: &[&Path], path: Option<&Path>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_weir"));
@@ -253,4 +263,85 @@ fn schema_gen_names_node_where_none_is() {
         assert!(!ts.exists(), "{action} made the TypeScript's folder");
         assert!(!rust.exists(), "{action} wrote the Rust");
     }
+}
+
+#[test]
+fn schema_calls_gen_writes_both_sides() {
+    let scratch = tempfile::tempdir().unwrap();
+    let rust = scratch.path().join("src/bodies");
+    let typescript = scratch.path().join("calls-ts");
+    let output = schema(
+        &[
+            Path::new("gen"),
+            &greetings().join("schema"),
+            Path::new("--calls"),
+            Path::new("--rust"),
+            &rust,
+            Path::new("--typescript"),
+            &typescript,
+        ],
+        None,
+    );
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+    holds(&rust, &greetings().join("rust"), &["mod.rs", "v1.rs"]);
+    holds(&typescript, &typescript_greetings(), &["v1.ts"]);
+}
+
+#[test]
+fn schema_calls_check_passes_where_alike() {
+    let scratch = tempfile::tempdir().unwrap();
+    let rust = scratch.path().join("rust");
+    let gen = schema(
+        &[
+            Path::new("gen"),
+            &greetings().join("schema"),
+            Path::new("--calls"),
+            Path::new("--rust"),
+            &rust,
+        ],
+        None,
+    );
+    assert_eq!(text(&gen.stderr), "");
+    assert_eq!(gen.status.code(), Some(0));
+    let output = schema(
+        &[
+            Path::new("check"),
+            &greetings().join("schema"),
+            Path::new("--calls"),
+            Path::new("--rust"),
+            &rust,
+        ],
+        None,
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn schema_calls_read_as_a_stores_is_refused() {
+    let scratch = tempfile::tempdir().unwrap();
+    let rust = scratch.path().join("rust");
+    let output = schema(
+        &[
+            Path::new("gen"),
+            &greetings().join("schema"),
+            Path::new("--rust"),
+            &rust,
+        ],
+        None,
+    );
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for body in ["v1/GreetAnswer.schema.json", "v1/GreetRequest.schema.json"] {
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains(body) && line.contains("/x-permission")),
+            "{body}: {lines:?}"
+        );
+    }
+    assert!(!rust.exists(), "gen made the Rust's folder");
+    assert_eq!(output.status.code(), Some(1));
 }

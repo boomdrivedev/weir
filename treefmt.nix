@@ -35,10 +35,19 @@
     # the emitter's tests read. biome.json's files leave it out for the
     # same reason.
     "packages/schema-effect/test/notes/documents.json"
+    # The test schema of calls' documents, which weir-schema writes from
+    # the test schema of calls in its own layout and its tests compare byte
+    # for byte, and the emitter's tests read. biome.json's files leave it
+    # out for the same reason.
+    "packages/schema-effect/test/greetings/documents.json"
     # The test schema's TypeScript, which the emitter writes from those
     # documents and its tests compare byte for byte. biome.json's files
     # leave it out for the same reason.
     "packages/schema-effect/test/notes/v*.ts"
+    # The test schema of calls' TypeScript, which the emitter writes from
+    # its documents and its tests compare byte for byte. biome.json's files
+    # leave it out for the same reason.
+    "packages/schema-effect/test/greetings/v*.ts"
     # The emitter's bundle, which esbuild writes minified from the emitter
     # and schema-effect:bundle compares byte for byte with a fresh one.
     # biome.json's files leave it out for the same reason.
@@ -46,6 +55,14 @@
     # The test schema's Rust, which weir-schema writes from the test schema
     # as prettyplease lays it out, and its tests compare byte for byte.
     "crates/weir-schema/tests/fixtures/notes/rust/**"
+    # The test schema of calls' Rust, which weir-schema writes from the
+    # test schema of calls as prettyplease lays it out, and its tests
+    # compare byte for byte.
+    "crates/weir-schema/tests/fixtures/greetings/rust/**"
+    # weir-attach's Rust of its calls' bodies, which weir schema gen lays
+    # out with prettyplease from the crate's schema of calls, and a test
+    # compares byte for byte.
+    "crates/weir-attach/src/bodies/**"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"

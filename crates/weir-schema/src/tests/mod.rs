@@ -1,11 +1,13 @@
 //! The crate's tests of its logic, as units: each builds its schema's tree
-//! in memory, or reads the test schema of notes and what is committed from
-//! it, and starts no process, no git and no network
+//! in memory, or reads the test schema of notes or the test schema of
+//! calls and what is committed from them, and starts no process, no git and no network
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+mod calls;
 mod check;
 mod closed;
 mod events;
+mod greetings;
 mod keywords;
 mod notes;
 mod permission;
@@ -16,7 +18,7 @@ mod whole;
 
 use serde_json::json;
 
-use crate::{check_schema, Refusal, Schema, Tree};
+use crate::{check_schema, Form, Refusal, Schema, Tree};
 
 /// An event's file that keeps the form, naming `permission`.
 fn event(permission: &str) -> Vec<u8> {
@@ -40,7 +42,7 @@ fn event_with(change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
 
 /// The schema a tree reads as, which must keep its form.
 fn accepted(tree: &Tree) -> Schema {
-    match check_schema(tree) {
+    match check_schema(tree, Form::Store) {
         Ok(schema) => schema,
         Err(refusals) => panic!("refused: {refusals:#?}"),
     }
@@ -48,7 +50,7 @@ fn accepted(tree: &Tree) -> Schema {
 
 /// The refusals of a tree, which must break its form.
 fn refused(tree: &Tree) -> Vec<Refusal> {
-    match check_schema(tree) {
+    match check_schema(tree, Form::Store) {
         Ok(schema) => panic!("accepted: {schema:#?}"),
         Err(refusals) => refusals,
     }

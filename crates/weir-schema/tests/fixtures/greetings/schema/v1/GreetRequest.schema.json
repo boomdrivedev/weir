@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An ask for a greeting.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name"],
+  "properties": {
+    "name": { "$ref": "shared.schema.json#/$defs/person_name" },
+    "language": { "type": "string", "enum": ["en", "fr", "de"] }
+  },
+  "examples": [{ "name": "Ada" }, { "name": "Grace", "language": "fr" }]
+}

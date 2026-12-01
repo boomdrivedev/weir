@@ -23,7 +23,7 @@ mod typescript;
 use std::collections::BTreeMap;
 use std::fmt;
 
-pub use check::{check_schema, Event, Refusal, Schema, Version};
+pub use check::{check_schema, Event, Form, Refusal, Schema, Version};
 pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outputs};
 pub use document::documents;
 pub use rust::rust;

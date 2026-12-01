@@ -19,8 +19,8 @@ fn without_permission() -> Vec<u8> {
 fn a_permission() {
     let tree = Tree::new().file("v1/NoteWritten.schema.json", event("note.write"));
     assert_eq!(
-        accepted(&tree).versions[0].events[0].permission,
-        "note.write"
+        accepted(&tree).versions[0].events[0].permission.as_deref(),
+        Some("note.write")
     );
 }
 
@@ -28,7 +28,10 @@ fn a_permission() {
 fn a_permission_of_one_word_or_several() {
     for permission in ["notes", "note.write", "fw.map.edit", "note-2.re-write"] {
         let tree = Tree::new().file("v1/NoteWritten.schema.json", event(permission));
-        assert_eq!(accepted(&tree).versions[0].events[0].permission, permission);
+        assert_eq!(
+            accepted(&tree).versions[0].events[0].permission.as_deref(),
+            Some(permission)
+        );
     }
 }
 
