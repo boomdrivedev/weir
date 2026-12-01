@@ -1,9 +1,9 @@
 //! A delivery's records in JSON, held to delivery-records' "The records are
-//! spelled in JSON" (C.8; core.52).
+//! spelled in JSON" (weir-delivery-alone-spells-a-deliverys-records).
 
 use crate::{json, Reader, Record};
 
-/// C.8's example, its four lines as written at blueprints 006fc34.
+/// The statement's example of the four records, its four lines as written.
 const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
 {"format": "weir-handover/1", "key": "place/7f3a/end/2", "reader": "planner", "by": "notice", "at": "2026-11-08T10:02:05-05:00"}
 {"format": "weir-confirmation/1", "key": "place/7f3a/end/2", "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}
@@ -11,7 +11,7 @@ const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "re
 "#;
 
 #[test]
-fn c8s_example_read() {
+fn the_statements_example_read() {
     let records = json::read_lines(C8).unwrap();
     let [Record::Delivery(delivery), Record::Handover(handover), Record::Confirmation(confirmation), Record::Known(known)] =
         records.as_slice()

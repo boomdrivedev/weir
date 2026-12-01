@@ -1,7 +1,7 @@
 //! A delivery's records in JSON, in flight and in a store on a machine
-//! (C.8): each one object on one line, `format` first and its fields as C.8
-//! names them, a delivery's readers a list, `readers`, spelled as C.8's
-//! example spells them, `": "` after a name and `", "` between fields.
+//! (weir-delivery-alone-spells-a-deliverys-records): each one object on one
+//! line, `format` first and then its fields, a delivery's readers a list,
+//! `readers`, with `": "` after a name and `", "` between fields.
 
 use std::io;
 
@@ -52,7 +52,7 @@ struct KnownLine {
     known_at: String,
 }
 
-/// The fields each format names in JSON, in C.8's order, `format` first.
+/// The fields each format names in JSON, in their order, `format` first.
 fn fields_of(format: &str) -> Option<&'static [&'static str]> {
     match format {
         DELIVERY => Some(&[
@@ -70,7 +70,8 @@ fn fields_of(format: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-/// C.8's spelling: a space after each `:` and `,` of an object or a list.
+/// The records' spelling: a space after each `:` and `,` of an object or a
+/// list.
 struct Spaced;
 
 impl serde_json::ser::Formatter for Spaced {
@@ -111,7 +112,7 @@ fn spelled(line: &impl Serialize) -> String {
     String::from_utf8(bytes).expect("JSON is UTF-8")
 }
 
-/// The record as one line of JSON, with no line end (C.8).
+/// The record as one line of JSON, with no line end.
 pub fn write(record: &Record) -> String {
     let format = record.format().to_string();
     match record {
@@ -151,7 +152,8 @@ pub fn write_lines(records: &[Record]) -> String {
 
 /// The record one line of JSON holds; or a refusal naming the field: a
 /// format the crate does not read, a field missing, one the format does not
-/// name, given twice or not of its shape (C.8; core.52).
+/// name, given twice or not of its shape
+/// (weir-delivery-alone-spells-a-deliverys-records).
 pub fn read(line: &str) -> Result<Record, Refusal> {
     let object: Map<String, Value> = serde_json::from_str(line)
         .map_err(|error| Refusal::new("line", format!("is no JSON object: {error}")))?;

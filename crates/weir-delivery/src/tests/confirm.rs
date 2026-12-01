@@ -1,7 +1,9 @@
 //! `confirm`, held to delivery-calls' "confirm returns the confirmation to
 //! add", "confirm takes a reader's confirmation once" and "confirm refuses
-//! a key or a reader the records do not hold" (102, 104, 106, 110; S24;
-//! core.48, core.50).
+//! a key or a reader the records do not hold"
+//! (a-delivery-is-owed-until-its-reader-confirms-it,
+//! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
+//! an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
 
 use crate::{confirm, owed, record, Confirmed, Record, Recorded};
 

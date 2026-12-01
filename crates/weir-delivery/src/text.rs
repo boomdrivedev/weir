@@ -1,9 +1,10 @@
-//! The values a delivery's records hold (C.8): a key, a reader and a way,
-//! each one line; a message of one or more lines; a time, RFC 3339 with its
+//! The values a delivery's records hold: a key, a reader and a way, each
+//! one line; a message of one or more lines; a time, RFC 3339 with its
 //! offset and kept as written; and a span, a whole number of seconds. Each
 //! is built only by parsing, which refuses any other text naming the field
-//! it was read for (core.47), so every value is spelled the same in
-//! recutils and in JSON.
+//! it was read for
+//! (a-delivery-is-recorded-once-per-key-and-never-changes), so every value
+//! is spelled the same in recutils and in JSON.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -15,7 +16,8 @@ use time::OffsetDateTime;
 use crate::calls::Refusal;
 
 /// `text` as one line of a field: never empty, holding no line break, and
-/// never beginning or ending with a space or a tab (C.8).
+/// never beginning or ending with a space or a tab
+/// (a-delivery-is-recorded-once-per-key-and-never-changes).
 fn line(text: &str, field: &str, what: &str) -> Result<String, Refusal> {
     if text.is_empty() {
         return Err(Refusal::new(field, "is empty"));
@@ -68,29 +70,32 @@ macro_rules! one_line {
 }
 
 one_line!(
-    /// The key a deliverer gives a delivery, naming it alone (100, 101).
+    /// The key a deliverer gives a delivery, naming it alone
+    /// (a-delivery-is-recorded-once-per-key-and-never-changes).
     Key,
     "key",
     "a key"
 );
 
 one_line!(
-    /// A reader, named as its deliverer names it (106), never folded in
-    /// case or matched loosely (core.50).
+    /// A reader, named as its deliverer names it, never folded in case or
+    /// matched loosely
+    /// (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
     Reader,
     "reader",
     "a reader"
 );
 
 one_line!(
-    /// The way a delivery was handed over, as its deliverer names it (103).
+    /// The way a delivery was handed over, as its deliverer names it.
     Way,
     "by",
     "a way"
 );
 
 /// A delivery's message: text of one or more lines, never empty, kept as
-/// given (100). weir reads none of its words (core.4).
+/// given (a-delivery-is-recorded-once-per-key-and-never-changes). weir
+/// reads none of its words (weir-judges-no-capture-and-starts-no-agent).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Message(String);
 
@@ -116,10 +121,11 @@ impl fmt::Display for Message {
     }
 }
 
-/// A time, RFC 3339 with its offset, kept as written (C.8). Two times are
-/// equal when their text is, as a capture's event time is kept (core.14);
-/// they are ordered by their instants, and by their text where the
-/// instants are one.
+/// A time, RFC 3339 with its offset, kept as written. Two times are equal
+/// when their text is, as a capture's event time is kept
+/// (two-hosts-given-the-same-lines-write-the-same-records); they are
+/// ordered by their instants, and by their text where the instants are
+/// one.
 #[derive(Clone, Debug)]
 pub struct Time {
     text: String,
@@ -144,8 +150,10 @@ impl Time {
     }
 
     /// The time `span` after this one, at this one's offset, written by
-    /// RFC 3339 (104); or a refusal naming `span` when it lies past every
-    /// time RFC 3339 writes.
+    /// RFC 3339
+    /// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown);
+    /// or a refusal naming `span` when it lies past every time RFC 3339
+    /// writes.
     pub(crate) fn after(&self, span: Span) -> Result<Time, Refusal> {
         let past = || Refusal::new("span", "takes the time past every time RFC 3339 writes");
         let seconds = i64::try_from(span.as_seconds()).map_err(|_| past())?;
@@ -203,7 +211,8 @@ impl fmt::Display for Time {
 }
 
 /// The span a deliverer sets for a delivery to expire after: a whole number
-/// of seconds, at least one (104; C.8).
+/// of seconds, at least one
+/// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Span(u64);
 

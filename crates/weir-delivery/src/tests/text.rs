@@ -1,6 +1,7 @@
 //! A delivery's values, held to delivery-records' "A key, a reader and a
-//! way are each one line" and "A time is RFC 3339, kept as written" (C.8;
-//! core.14, core.47).
+//! way are each one line" and "A time is RFC 3339, kept as written"
+//! (two-hosts-given-the-same-lines-write-the-same-records,
+//! a-delivery-is-recorded-once-per-key-and-never-changes).
 
 use crate::{Key, Message, Reader, Span, Time, Way};
 
