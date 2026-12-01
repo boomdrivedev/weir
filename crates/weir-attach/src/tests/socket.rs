@@ -12,7 +12,7 @@ use super::calls::TIME;
 use super::key::{rfc_8032_key, MemoryStore};
 use super::statement::{example, verifies};
 use super::worker::Worker;
-use crate::{socket_upgrade, CallError, KeyName, KeyStore, SocketUpgrade};
+use crate::{socket_upgrade, CallError, HostKey, KeyName, KeyStore, SocketUpgrade};
 
 /// A host attached to the cloud at `origin`, its `host.toml` in a scratch
 /// folder, and RFC 8032's first test key kept for it in memory.
@@ -146,5 +146,23 @@ fn an_upgrades_debug_form() {
     assert!(!debug.contains("ExampleHost"), "{debug}");
     for part in parts(upgrade.authorization()) {
         assert!(!debug.contains(&part), "{debug} holds {part}");
+    }
+}
+
+#[test]
+fn a_refused_upgrades_error() {
+    let host = host("https://cloud.example");
+    let other = HostKey::make().unwrap();
+    host.store
+        .keep(&KeyName::of(&host.path).unwrap(), &other)
+        .unwrap();
+    let error = upgrade(&host).unwrap_err();
+    assert!(matches!(error, CallError::Key(_)), "{error:?}");
+    for words in [error.to_string(), format!("{error:?}")] {
+        for secret in [other.secret_hex(), rfc_8032_key().secret_hex()] {
+            assert!(!words.contains(secret.as_str()), "{words}");
+            assert!(!words.contains(&secret[..16]), "{words}");
+        }
+        assert!(!words.contains("ExampleHost"), "{words}");
     }
 }
