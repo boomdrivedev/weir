@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
-use livestore_schema::Schema;
+use livestore_schema::{EventInput, Schema};
 use livestore_sync::{Leader, OnSyncError, Storage, SyncOptions};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -400,6 +400,62 @@ impl OpenStore {
         parts(&self.parts)
             .as_ref()
             .map(|(_, leader)| leader.clone())
+    }
+
+    /// Commits `events` in one batch, all or none, and returns once the
+    /// store's leader holds them in its event log in the store's folder.
+    /// It waits on the leader alone, never on the network, and fails past
+    /// [`HELD_WITHIN`], or where LiveStore refuses the commit or the
+    /// leader stops, naming the store and why.
+    pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
+        let store_id = || self.id.clone();
+        let taken = parts(&self.parts).clone();
+        let Some((store, leader)) = taken else {
+            return Err(CommitError::Refused {
+                store: store_id(),
+                why: "the store is shut".to_string(),
+            });
+        };
+        let stopped = |cause: String| CommitError::Stopped {
+            store: store_id(),
+            cause,
+        };
+        let mut causes = leader.shutdown_cause();
+        if let Some(cause) = causes.borrow_and_update().as_ref() {
+            return Err(stopped(cause.to_string()));
+        }
+        let mut states = leader.sync_state();
+        store.commit(events).map_err(|error| CommitError::Refused {
+            store: store_id(),
+            why: error.to_string(),
+        })?;
+        let head = store.sync_processor().sync_state().local_head;
+        let held = tokio::time::timeout(HELD_WITHIN, async {
+            loop {
+                if states.borrow_and_update().local_head.compare(&head).is_ge() {
+                    return Ok(());
+                }
+                if let Some(cause) = causes.borrow_and_update().as_ref() {
+                    return Err(cause.to_string());
+                }
+                let gone = tokio::select! {
+                    changed = states.changed() => changed.is_err(),
+                    changed = causes.changed() => changed.is_err(),
+                };
+                if gone {
+                    return Err("its leader is gone".to_string());
+                }
+            }
+        })
+        .await;
+        match held {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(cause)) => Err(stopped(cause)),
+            Err(_) => Err(CommitError::Unheld {
+                store: store_id(),
+                within: HELD_WITHIN,
+            }),
+        }
     }
 
     /// Shuts the store, once: its session drains, its leader stops, and
