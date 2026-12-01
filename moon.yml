@@ -52,7 +52,8 @@ tasks:
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
-  # on whichever host runs the gate (core.40). It reads the tools it checks
+  # and node and pnpm the releases it pins, on whichever host runs the gate
+  # (core.40). It reads the tools it checks
   # from outside the tree, so it never replays.
   toolchain:
     command: 'sh check-toolchain.sh'

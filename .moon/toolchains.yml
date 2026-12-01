@@ -10,3 +10,20 @@ proto:
 # older result.
 rust:
   versionFromPrototools: true
+
+# The TypeScript part's Node and pnpm at the versions .prototools pins, as
+# Rust is. moon installs the workspace's packages with pnpm, as
+# pnpm-lock.yaml locks them, before a TypeScript task runs, and writes no
+# file of the tree: no lock deduped, no package.json synced, no task
+# inferred from a script.
+javascript:
+  packageManager: 'pnpm'
+  dedupeOnLockfileChange: false
+  inferTasksFromScripts: false
+  syncPackageManagerField: false
+  syncProjectWorkspaceDependencies: false
+node:
+  versionFromPrototools: true
+pnpm:
+  versionFromPrototools: true
+  installArgs: ['--frozen-lockfile']

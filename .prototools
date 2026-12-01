@@ -1,7 +1,9 @@
 # The application tools, installed by proto and activated by the devenv
-# shell: moon itself, and the Rust moon runs the crates' tasks with
-# (.moon/toolchains.yml reads the rust pin). The system tools, proto among
-# them, are devenv.nix's.
+# shell: moon itself, the Rust moon runs the crates' tasks with, and the
+# Node and pnpm it runs the TypeScript part's tasks with
+# (.moon/toolchains.yml reads each pin). The system tools, proto and Biome
+# among them, are devenv.nix's; the packages the TypeScript part uses are
+# pnpm-workspace.yaml's catalog.
 moon = "2.6.1"
 # Rust's one pin: no other file names its version. The shell's activation
 # puts this toolchain's bin first on PATH, and check-toolchain.sh holds
@@ -10,3 +12,8 @@ moon = "2.6.1"
 # tests build the generated Rust against (its workspace's rust-version is
 # 1.99).
 rust = "1.99.1"
+# Node and pnpm, the cloud's pins, which the generator's TypeScript half
+# is built, checked and run with. check-toolchain.sh holds node and pnpm
+# on PATH to them (core.40).
+node = "26.13.0"
+pnpm = "12.16.1"
