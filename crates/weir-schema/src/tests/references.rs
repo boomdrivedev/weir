@@ -174,3 +174,11 @@ fn a_definition_that_refers_to_itself() {
     assert!(names(&refusals, SHARED, "/$defs/chain"), "{refusals:#?}");
     assert!(names(&refusals, SHARED, "/$defs/link"), "{refusals:#?}");
 }
+
+#[test]
+fn a_definition_named_as_an_import() {
+    let tree = Tree::new()
+        .file(FILE, event_with(|_| {}))
+        .file(SHARED, shared(json!({"events": {"type": "string"}})));
+    assert!(names(&refused(&tree), SHARED, "/$defs/events"));
+}

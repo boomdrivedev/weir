@@ -18,7 +18,8 @@ const SHARED_REF: &str = "shared.schema.json#/$defs/";
 /// taken out; `$defs`, the shared definitions; and `permissions`, each
 /// event's permission by the event's name. Each reference to a shared
 /// definition, `shared.schema.json#/$defs/<name>`, is written
-/// `#/$defs/<name>`.
+/// `#/$defs/<name>`, and each schema's `examples`, the schema's own test
+/// data and no part of an event's shape, are taken out.
 pub fn documents(schema: &Schema) -> String {
     let documents = schema.versions.iter().map(document).collect();
     json::write(&Value::Array(documents))
@@ -38,12 +39,15 @@ pub(crate) fn document(version: &Version) -> Value {
         events.insert(event.name.clone(), root);
         permissions.insert(event.event_name(), Value::String(event.permission.clone()));
     }
-    let definitions = version
+    let mut definitions = version
         .shared
         .as_ref()
         .and_then(|shared| shared.get("$defs"))
         .cloned()
         .unwrap_or_else(|| Value::Object(Map::new()));
+    if let Value::Object(members) = &mut definitions {
+        members.values_mut().for_each(local);
+    }
     let mut document = Map::new();
     document.insert("$defs".into(), definitions);
     document.insert("events".into(), Value::Object(events));
@@ -53,17 +57,18 @@ pub(crate) fn document(version: &Version) -> Value {
 }
 
 /// Writes each reference to a shared definition as one to the document's
-/// own `$defs`.
+/// own `$defs`, and takes out each schema's `examples`.
 fn local(value: &mut Value) {
     match value {
         Value::Object(members) => {
+            members.remove("examples");
             if let Some(Value::String(reference)) = members.get_mut("$ref") {
                 if let Some(name) = reference.strip_prefix(SHARED_REF) {
                     *reference = format!("#/$defs/{name}");
                 }
             }
             for (key, member) in members.iter_mut() {
-                if key != "examples" && key != "enum" && key != "const" {
+                if key != "enum" && key != "const" {
                     local(member);
                 }
             }

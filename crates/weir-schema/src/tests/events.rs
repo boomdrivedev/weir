@@ -64,3 +64,13 @@ fn a_version_with_shared_definitions_alone() {
         "{refusals:#?}"
     );
 }
+
+#[test]
+fn an_event_named_as_an_import() {
+    for file in ["Events.schema.json", "Schema.schema.json"] {
+        let tree = Tree::new()
+            .file("v1/NoteWritten.schema.json", event("note.write"))
+            .file(&format!("v1/{file}"), event("note.write"));
+        assert!(names(&refused(&tree), &format!("v1/{file}"), ""), "{file}");
+    }
+}

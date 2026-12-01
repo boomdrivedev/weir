@@ -28,8 +28,10 @@ tasks:
     command: 'pnpm exec tsc --noEmit'
     inputs: ['@group(sources)', '@group(pins)', '@group(ignored)']
     tags: [check-fast]
-  # Node's own test runner, from the project's folder, over test/.
+  # Node's own test runner, from the project's folder, over the test
+  # files: the TypeScript under test/notes/ is the emitter's expected output,
+  # which the tests read, and no test file.
   test:
-    command: 'node --test'
+    command: 'node --test "test/*.test.ts"'
     inputs: ['@group(sources)', '@group(pins)', '/crates/weir-schema/tests/fixtures/**/*', '@group(ignored)']
     tags: [check-fast]

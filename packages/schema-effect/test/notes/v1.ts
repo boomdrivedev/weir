@@ -1,0 +1,23 @@
+// Written by `weir schema gen` from version 1 of the store's schema. Do not edit it by hand.
+import { Events, Schema } from "@livestore/livestore";
+
+const Note_id = Schema.String.annotate({ "description": "A note's identity." }).check(Schema.isPattern(new globalThis.RegExp("^note-[0-9a-f]{8}$", "u")).annotate({ "expected": "a string matching the RegExp ^note-[0-9a-f]{8}$", "identifier": "note_id" }));
+const Body = Schema.Union([Schema.Struct({ "kind": Schema.Literal("plain"), "text": Schema.String.check(Schema.isMinLength(1).annotate({ "expected": "a value with a length of at least 1" })).check(Schema.isMaxCodePoints(2000).annotate({ "expected": "a string with at most 2000 code points" })) }), Schema.Struct({ "caption": Schema.optionalKey(Schema.String), "kind": Schema.Literal("link"), "url": Schema.String.annotate({ "format": "uri" }) })], { mode: "oneOf" }).annotate({ "description": "A note's body: plain text, or a link.", "identifier": "body" });
+const Tag = Schema.Literals(["urgent", "later", "done"]).annotate({ "description": "A tag a note carries.", "identifier": "tag" });
+
+export const NoteArchived = Events.synced({
+  name: "v1.NoteArchived",
+  schema: Schema.Struct({ "id": Note_id, "note": Schema.optionalKey(Schema.String.check(Schema.isMaxCodePoints(500).annotate({ "expected": "a string with at most 500 code points" }))), "reason": Schema.Literals(["done", "duplicate", "spam"]) }).annotate({ "description": "A note was archived." }),
+});
+
+export const NoteWritten = Events.synced({
+  name: "v1.NoteWritten",
+  schema: Schema.Struct({ "author": Schema.Struct({ "email": Schema.optionalKey(Schema.String.annotate({ "format": "email" })), "name": Schema.String.check(Schema.isMinLength(1).annotate({ "expected": "a value with a length of at least 1" })) }), "body": Body, "id": Note_id, "labels": Schema.Record(Schema.String, Schema.String), "pinned": Schema.Boolean, "summary": Schema.optionalKey(Schema.String), "tags": Schema.Array(Tag).check(Schema.isMinLength(1).annotate({ "expected": "a value with a length of at least 1" })).check(Schema.isMaxLength(8).annotate({ "expected": "a value with a length of at most 8" })), "title": Schema.Union([Schema.String.check(Schema.isMaxCodePoints(200).annotate({ "expected": "a string with at most 200 code points" })), Schema.Null]), "weight": Schema.Finite.check(Schema.isGreaterThan(0).annotate({ "expected": "a value greater than 0" })).check(Schema.isLessThan(1).annotate({ "expected": "a value less than 1" })), "words": Schema.Int.check(Schema.isGreaterThanOrEqualTo(0).annotate({ "expected": "a value greater than or equal to 0" })).check(Schema.isLessThanOrEqualTo(1000000).annotate({ "expected": "a value less than or equal to 1000000" })), "written_at": Schema.String.annotate({ "format": "date-time" }) }).annotate({ "title": "A note written", "description": "A note was written, or written again." }),
+});
+
+export const events = { NoteArchived, NoteWritten } as const;
+
+export const permissions = {
+  "v1.NoteArchived": "note.archive",
+  "v1.NoteWritten": "note.write",
+} as const;

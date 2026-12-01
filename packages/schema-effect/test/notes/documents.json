@@ -63,17 +63,6 @@
       "NoteArchived": {
         "additionalProperties": false,
         "description": "A note was archived.",
-        "examples": [
-          {
-            "id": "note-0a1b2c3d",
-            "reason": "done"
-          },
-          {
-            "id": "note-12345678",
-            "note": "Kept the older one.",
-            "reason": "duplicate"
-          }
-        ],
         "properties": {
           "id": {
             "$ref": "#/$defs/note_id"
@@ -100,53 +89,6 @@
       "NoteWritten": {
         "additionalProperties": false,
         "description": "A note was written, or written again.",
-        "examples": [
-          {
-            "author": {
-              "email": "ada@example.com",
-              "name": "Ada"
-            },
-            "body": {
-              "kind": "plain",
-              "text": "Milk, bread and eggs."
-            },
-            "id": "note-0a1b2c3d",
-            "labels": {
-              "list": "home",
-              "shop": "corner"
-            },
-            "pinned": true,
-            "summary": "What to buy.",
-            "tags": [
-              "urgent",
-              "later"
-            ],
-            "title": "Groceries",
-            "weight": 0.25,
-            "words": 4,
-            "written_at": "2026-11-30T09:15:00Z"
-          },
-          {
-            "author": {
-              "name": "Grace"
-            },
-            "body": {
-              "caption": "The paper",
-              "kind": "link",
-              "url": "https://example.com/paper"
-            },
-            "id": "note-ffffffff",
-            "labels": {},
-            "pinned": false,
-            "tags": [
-              "done"
-            ],
-            "title": null,
-            "weight": 0.5,
-            "words": 0,
-            "written_at": "2026-11-29T18:00:00+01:00"
-          }
-        ],
         "properties": {
           "author": {
             "additionalProperties": false,
@@ -241,32 +183,6 @@
       "NoteWritten": {
         "additionalProperties": false,
         "description": "A note was written, or written again: version 2, with a revision and its links.",
-        "examples": [
-          {
-            "id": "note-0a1b2c3d",
-            "links": {
-              "shop": {
-                "seen": true,
-                "url": "https://example.com/shop"
-              }
-            },
-            "moved_from": 1,
-            "priority": "high",
-            "revision": 2,
-            "scores": [
-              1.5,
-              9.75
-            ],
-            "text": "Milk, bread, eggs and tea."
-          },
-          {
-            "id": "note-12345678",
-            "links": {},
-            "priority": "low",
-            "revision": 1,
-            "text": ""
-          }
-        ],
         "properties": {
           "id": {
             "pattern": "^note-[0-9a-f]{8}$",

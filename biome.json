@@ -11,7 +11,8 @@
       "!pack/**/start",
       "!pack/**/tip",
       "!pack/**/input",
-      "!packages/schema-effect/test/notes/documents.json"
+      "!packages/schema-effect/test/notes/documents.json",
+      "!packages/schema-effect/test/notes/v*.ts"
     ]
   },
   "formatter": {

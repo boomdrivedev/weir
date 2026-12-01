@@ -86,6 +86,10 @@ const SHARED: &str = "shared.schema.json";
 /// The ending of an event's file.
 const EVENT_FILE: &str = ".schema.json";
 
+/// The names each TypeScript file imports from LiveStore, `Events` and
+/// `Schema`, which no event and no definition takes.
+const IMPORTED: [&str; 2] = ["Events", "Schema"];
+
 /// The meta-schema each file names in `$schema`.
 const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
 
@@ -169,6 +173,13 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
                     shared = Some(schema);
                 }
             }
+            Entry::File(_) if event_stem(name).is_some_and(|stem| IMPORTED.contains(&stem)) => {
+                refusals.push(Refusal::new(
+                    &file,
+                    "",
+                    "is named for an event `Events` or `Schema`, the names each TypeScript file imports from LiveStore",
+                ));
+            }
             Entry::File(bytes) if event_stem(name).is_some() => {
                 let Some(schema) = json(&file, bytes, refusals) else {
                     continue;
@@ -233,7 +244,15 @@ fn references(folder: &str, events: &[Event], shared: Option<&Value>, refusals: 
                 continue;
             }
             let code = type_name(name);
-            if let Some(event) = events.iter().find(|event| event.name == code) {
+            if IMPORTED.contains(&code.as_str()) {
+                refusals.push(Refusal::new(
+                    &shared_file,
+                    &at,
+                    format!(
+                        "`{name}` is named `{code}` in the code, the name each TypeScript file imports from LiveStore"
+                    ),
+                ));
+            } else if let Some(event) = events.iter().find(|event| event.name == code) {
                 refusals.push(Refusal::new(
                     &shared_file,
                     &at,
