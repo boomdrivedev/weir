@@ -26,6 +26,7 @@ projects:
   kinds: 'crates/weir-kinds'
   pack: 'crates/weir-pack'
   policy: 'crates/weir-policy'
+  resident: 'crates/weir-resident'
   schema: 'crates/weir-schema'
   schema-effect: 'packages/schema-effect'
   signals: 'crates/weir-signals'

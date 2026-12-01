@@ -38,6 +38,11 @@
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
 #                          the host's key in its credential store, and
 #                          the calls to the cloud's Worker the key signs
+#   crates/weir-resident   the resident's skeleton, the one crate that
+#                          keeps state: a tool's store for a drive in its
+#                          own folder, led by one process, and its sync
+#                          with the store's object while host.toml names
+#                          its drive
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -57,6 +62,7 @@ members = [
   "crates/weir-engine",
   "crates/weir-schema",
   "crates/weir-attach",
+  "crates/weir-resident",
 ]
 
 [workspace.package]
