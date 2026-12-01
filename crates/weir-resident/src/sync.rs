@@ -158,28 +158,16 @@ pub(crate) fn backend_of(
 }
 
 /// The address of a store's sync at the cloud's `origin`: the cloud's sync
-/// route, `/sync`, over `wss` for an `https` origin and `ws` for an `http`
-/// one, and the refusal of an origin of another scheme, naming it.
+/// route, `/sync`, as `weir-attach`'s origin gives each socket's address,
+/// over `wss` for an `https` origin and `ws` for an `http` one
+/// (weir-attach-forms-the-address-of-each-socket-at-the-clouds-origin), and
+/// the refusal of an address that does not read, naming the origin.
 /// LiveStore's client adds the store's id and the transport to its query.
 pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
-    let refuse = |why: String| OpenError::Origin {
+    Url::parse(&origin.socket_address("/sync")).map_err(|error| OpenError::Origin {
         origin: origin.as_str().to_string(),
-        why,
-    };
-    let mut url = Url::parse(origin.as_str()).map_err(|error| refuse(error.to_string()))?;
-    let socket = match url.scheme() {
-        "https" => "wss",
-        "http" => "ws",
-        other => {
-            return Err(refuse(format!(
-                "its scheme `{other}` is neither https nor http"
-            )))
-        }
-    };
-    url.set_scheme(socket)
-        .map_err(|()| refuse(format!("its scheme does not take `{socket}`")))?;
-    url.set_path("/sync");
-    Ok(url)
+        why: error.to_string(),
+    })
 }
 
 /// The leader's sync options for a store of the backend `backend`, or the

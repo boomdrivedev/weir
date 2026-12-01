@@ -3,7 +3,7 @@
 ## 1. A socket's address at the cloud's origin
 
 - [x] 1.1 `Origin::socket_address(route)` in `crates/weir-attach/src/origin.rs` gives the address of a socket at `route` of the origin: `wss` for an `https` origin and `ws` for an `http` one, then the origin's host and port, then the route, with a doc that names `weir-attach-forms-the-address-of-each-socket-at-the-clouds-origin` (design 5). The test `the_address_of_a_socket` in `src/tests/origin.rs` asserts the addresses of `/host/v1/connect` at `https://cloud.example`, `https://cloud.example:8443`, `http://localhost:8787` and `http://[::1]:8787`: `wss://cloud.example/host/v1/connect`, `wss://cloud.example:8443/host/v1/connect`, `ws://localhost:8787/host/v1/connect` and `ws://[::1]:8787/host/v1/connect`. True when `devenv shell -- moon run attach:test -- the_address_of_a_socket` passes.
-- [ ] 1.2 `url_of` in `crates/weir-resident/src/sync.rs` takes its address from `origin.socket_address("/sync")`, keeps its signature and its refusal of an address that does not read, and its doc names `weir-attach-forms-the-address-of-each-socket-at-the-clouds-origin` (design 5). True when `devenv shell -- moon run resident:test -- the_address_of_a_stores_sync` passes.
+- [x] 1.2 `url_of` in `crates/weir-resident/src/sync.rs` takes its address from `origin.socket_address("/sync")`, keeps its signature and its refusal of an address that does not read, and its doc names `weir-attach-forms-the-address-of-each-socket-at-the-clouds-origin` (design 5). True when `devenv shell -- moon run resident:test -- the_address_of_a_stores_sync` passes.
 
 ## 2. The connect's statement
 
