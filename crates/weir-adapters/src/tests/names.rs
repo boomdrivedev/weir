@@ -1,10 +1,11 @@
 //! The signals-folder import is the one module of the crate that names a
-//! tool of the family; every other file of `src/` names none (core.2).
+//! tool of the family; every other file of `src/` names none
+//! (weirs-code-names-no-tool-of-the-family-and-no-source).
 
 use std::fs;
 use std::path::Path;
 
-/// The names core.2 rules out, each read as a whole word in any case.
+/// The tools' names, each read as a whole word in any case.
 const TOOLS: [&str; 8] = [
     "millpond",
     "flume",

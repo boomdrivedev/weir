@@ -1,8 +1,9 @@
 //! The signals-folder import: crew's folders read into import lines, one
 //! per capture, each with the pointer, signals and moves it was read with
-//! (37 to 39, 63; C.6; S8, S9). It is no adapter, and writes nothing: a
-//! host's import operation writes its lines (64, 75a). This is the one
-//! module of the crate that names crew (core.2).
+//! (an-import-is-written-by-the-import-operation-alone). It is no adapter,
+//! and writes nothing: a host's import operation writes its lines. This is
+//! the one module of the crate that names crew
+//! (weirs-code-names-no-tool-of-the-family-and-no-source).
 //!
 //! A body is a root holding `signals/`: a partition's drive branch, or a
 //! blueprints repository's meeting corpus. Each folder under `signals/`
@@ -11,10 +12,11 @@
 //! `moves.rec`: the file the caller names, the drive branch's for a
 //! blueprints corpus, or else the one at the root, where a drive branch
 //! keeps them; a `signals/moves.rec` is never read, crew having carried its
-//! moves onto the drive branch (C.6). The reading is a function of
-//! the body's files alone, sorted at every step, so one body read twice
-//! gives the same lines (38; S8; core.14), and no file a pointer names is
-//! ever opened (37; core.11, core.25).
+//! moves onto the drive branch. The reading is a function of the body's
+//! files alone, sorted at every step, so one body read twice gives the
+//! same lines (two-hosts-given-the-same-lines-write-the-same-records), and
+//! no file a pointer names is ever opened
+//! (raw-material-is-banked-whole-before-its-capture).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -31,7 +33,7 @@ use weir_capture::{
 
 use crate::event_time::day_start;
 
-/// The body crew's folders are, as each line's `came_in` names it (22).
+/// The body crew's folders are, as each line's `came_in` names it.
 pub const BODY: &str = "crew-folders";
 
 /// What `weir import signals <root> [--moves <file>]` does, for the
@@ -51,7 +53,8 @@ pub struct Reading {
     pub not_carried: Vec<NotCarried>,
 }
 
-/// A capture folder not read whole: the folder, the file and why (15, 28).
+/// A capture folder not read whole: the folder, the file and why
+/// (a-signals-identity-is-its-key-and-its-number).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotRead {
     pub capture: String,
@@ -70,7 +73,7 @@ impl fmt::Display for NotRead {
 }
 
 /// A move of `moves.rec` carried in no line: the signal it names as
-/// written, its word and why (15).
+/// written, its word and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotCarried {
     pub signal: String,
@@ -163,7 +166,7 @@ fn moves_at_root(root: &Path) -> Result<Vec<Record>, String> {
 /// The place of the line of the capture a move names its signal in, and
 /// the signal's number there, by its capture's folder name and the `NN` its
 /// signal part, `<NN>-<slug>` or `<NN>`, begins with: the one signal file
-/// of that capture whose name begins `NN`, whatever slug follows (C.6); or
+/// of that capture whose name begins `NN`, whatever slug follows; or
 /// why the body holds no one such signal it read.
 fn signal_number(
     id: &str,
@@ -211,8 +214,9 @@ fn signal_number(
 /// A move as its line carries it: crew's words as the six, `drop` with its
 /// `Reason` as its consequence, `new-territory` as a join into a proposed
 /// item named for its target, and any other word as it stands, each with
-/// its `Reason` as its note (30, 31, 39; C.2; section 10, question 3;
-/// core.25).
+/// its `Reason` as its note (a-signal-has-at-most-one-standing-move,
+/// the-eight-format-rulings-of-the-capture-contract,
+/// an-import-is-written-by-the-import-operation-alone).
 fn carried(record: &Record, word: &str, signal: u64) -> ImportLineMove {
     let field = |name: &str| {
         record
@@ -243,8 +247,9 @@ fn carried(record: &Record, word: &str, signal: u64) -> ImportLineMove {
 
 /// The name of a proposed item made from `target`: lowercase ASCII letters
 /// and digits kept, every other run of characters one `-`, trimmed of `-`,
-/// so it holds no `/` and lies as one folder (35); none when nothing is
-/// left.
+/// so it holds no `/` and lies as one folder
+/// (an-items-signals-and-weight-are-read-from-standing-moves); none when
+/// nothing is left.
 fn item_name(target: &str) -> Option<String> {
     let mut name = String::new();
     for c in target.chars() {
@@ -290,7 +295,7 @@ fn read_capture(folder: &Path, name: &str) -> Result<(ImportLine, Vec<String>), 
         .ok_or_else(|| not_read("names no `source`".to_string()))?
         .to_string();
     // A release capture keeps the key it was first held under; every other
-    // takes its folder's name (38; C.6; core.25).
+    // takes its folder's name (an-import-is-written-by-the-import-operation-alone).
     let key_text = match (source.as_str(), field("key")) {
         ("release", Some(key)) => key,
         _ => name,
@@ -347,7 +352,8 @@ fn is_signal_file(name: &str) -> bool {
 }
 
 /// A capture's signal files, in the order of their `NN` and then of their
-/// names, which byte order of the names is, `NN` being two digits (27).
+/// names, which byte order of the names is, `NN` being two digits
+/// (a-signals-identity-is-its-key-and-its-number).
 fn signal_files(folder: &Path) -> Result<Vec<String>, String> {
     let mut names: Vec<String> = fs::read_dir(folder)
         .map_err(|error| format!("the capture's folder cannot be read: {error}"))?
@@ -385,7 +391,8 @@ fn is_heading(line: &str) -> bool {
 }
 
 /// The signal numbered `n` of the capture `capture`, from its file `file`,
-/// or the file and why it could not be read whole (25, 28).
+/// or the file and why it could not be read whole
+/// (a-signals-identity-is-its-key-and-its-number).
 fn read_signal(
     folder: &Path,
     capture: &str,
