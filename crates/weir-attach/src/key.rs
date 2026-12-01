@@ -9,6 +9,9 @@ use ed25519_dalek::{Signer, SigningKey};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
+use crate::attachment::Attachment;
+use crate::keychain::KeyStore;
+
 /// A host's key. Its private half is wiped when it drops, and its debug
 /// form shows its host's id alone
 /// (a-hosts-identity-is-a-key-pair-made-on-the-host).
@@ -148,6 +151,48 @@ fn path_bytes(path: &Path) -> Vec<u8> {
     }
 }
 
+/// The key for an attach at the `host.toml` of `path`: the key the store
+/// keeps for the path, or a new key made and kept where none is kept or
+/// where the caller asks for a new one, as the Worker's words ask after
+/// `another-account`. A key made is read back from the store, and refused
+/// where the store gives another key or none, so a store that does not
+/// work is found before the attach spends its code
+/// (an-enrollment-checks-the-host-before-it-sends-the-token).
+pub fn key_for_attach(path: &Path, store: &dyn KeyStore, new: bool) -> Result<HostKey, KeyError> {
+    let name = KeyName::of(path)?;
+    if !new {
+        if let Some(kept) = store.read(&name)? {
+            return Ok(kept);
+        }
+    }
+    let key = HostKey::make()?;
+    store.keep(&name, &key)?;
+    match store.read(&name)? {
+        Some(read) if read == key => Ok(key),
+        _ => Err(KeyError::NotGivenBack(path.to_path_buf())),
+    }
+}
+
+/// The key for a call under the attachment of the `host.toml` at `path`:
+/// the key the store keeps for the path, refused where none is kept or
+/// where its id is not the attachment's `host_id`.
+pub fn key_of(
+    path: &Path,
+    attachment: &Attachment,
+    store: &dyn KeyStore,
+) -> Result<HostKey, KeyError> {
+    let name = KeyName::of(path)?;
+    match store.read(&name)? {
+        None => Err(KeyError::NoneKept(path.to_path_buf())),
+        Some(key) if key.id() == attachment.host_id => Ok(key),
+        Some(key) => Err(KeyError::AnotherHost {
+            path: path.to_path_buf(),
+            found: key.id(),
+            host_id: attachment.host_id.clone(),
+        }),
+    }
+}
+
 /// The host's id of the public key `public`.
 pub(crate) fn host_id_of(public: &[u8; 32]) -> String {
     let digest = Sha256::digest(public);
@@ -173,6 +218,21 @@ pub enum KeyError {
     /// The keychain at the path is not there, or its path cannot be given
     /// to `security`.
     NoKeychain(PathBuf),
+    /// The credential store kept a key without error, and then gave
+    /// another key, or none, under the name of the `host.toml` at the path.
+    NotGivenBack(PathBuf),
+    /// The credential store keeps no key for the `host.toml` at the path.
+    NoneKept(PathBuf),
+    /// The key kept for the `host.toml` at the path is of another host than
+    /// the one it names.
+    AnotherHost {
+        /// The `host.toml`.
+        path: PathBuf,
+        /// The id of the key the store keeps.
+        found: String,
+        /// The `host_id` the `host.toml` names.
+        host_id: String,
+    },
     /// A run of the credential store failed: the run, and why, with no
     /// byte of its input or output.
     Store {
@@ -205,6 +265,25 @@ impl fmt::Display for KeyError {
                 path.display()
             ),
             KeyError::Store { run, why } => write!(f, "{run} {why}"),
+            KeyError::NotGivenBack(path) => write!(
+                f,
+                "the credential store kept the key of {} and did not give the same key back, so no attach is sent",
+                path.display()
+            ),
+            KeyError::NoneKept(path) => write!(
+                f,
+                "the credential store keeps no host's key for {}: attach the host again",
+                path.display()
+            ),
+            KeyError::AnotherHost {
+                path,
+                found,
+                host_id,
+            } => write!(
+                f,
+                "the key kept for {} is of the host {found}, and the file names {host_id}",
+                path.display()
+            ),
         }
     }
 }

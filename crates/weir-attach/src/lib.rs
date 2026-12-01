@@ -24,7 +24,7 @@ pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
     Refusal, ATTACH_LINE, FORMAT,
 };
-pub use key::{HostKey, KeyError, KeyName, SERVICE};
+pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
 
