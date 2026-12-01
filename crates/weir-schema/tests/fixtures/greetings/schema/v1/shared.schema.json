@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "The definitions that version 1's bodies share.",
+  "$defs": {
+    "person_name": {
+      "description": "The name of the one greeted: a capital letter, then lowercase letters.",
+      "type": "string",
+      "pattern": "^[A-Z][a-z]+$",
+      "maxLength": 40
+    }
+  }
+}

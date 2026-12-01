@@ -1,12 +1,13 @@
 //! The crate's tests of its logic, as units: each builds its schema's tree
-//! in memory, or reads the test schema of notes and what is committed from
-//! it, and starts no process, no git and no network
+//! in memory, or reads the test schema of notes or the test schema of
+//! calls and what is committed from them, and starts no process, no git and no network
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod calls;
 mod check;
 mod closed;
 mod events;
+mod greetings;
 mod keywords;
 mod notes;
 mod permission;

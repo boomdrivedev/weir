@@ -1,0 +1,51 @@
+{
+  "v1.GreetAnswer": [
+    {
+      "greeting": "Hello, Ada.",
+      "name": "Ada",
+      "mood": "glad"
+    },
+    {
+      "name": "Ada"
+    },
+    {
+      "greeting": "Hello, ada.",
+      "name": "ada"
+    },
+    {
+      "greeting": "",
+      "name": "Ada"
+    },
+    {
+      "greeting": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "name": "Ada"
+    },
+    {
+      "greeting": 7,
+      "name": "Ada"
+    }
+  ],
+  "v1.GreetRequest": [
+    {
+      "name": "Ada",
+      "mood": "glad"
+    },
+    {
+      "language": "en"
+    },
+    {
+      "name": "ada"
+    },
+    {
+      "name": "Adddddddddddddddddddddddddddddddddddddddd"
+    },
+    {
+      "name": "Ada",
+      "language": "es"
+    },
+    {
+      "name": "Ada",
+      "language": 1
+    }
+  ]
+}

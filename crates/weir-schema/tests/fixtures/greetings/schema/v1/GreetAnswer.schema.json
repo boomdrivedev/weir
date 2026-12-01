@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The greeting given.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["greeting", "name"],
+  "properties": {
+    "greeting": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "name": { "$ref": "shared.schema.json#/$defs/person_name" }
+  },
+  "examples": [
+    { "greeting": "Hello, Ada.", "name": "Ada" },
+    { "greeting": "Bonjour, Grace.", "name": "Grace" }
+  ]
+}

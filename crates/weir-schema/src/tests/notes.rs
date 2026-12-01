@@ -35,9 +35,23 @@ fn refused() -> serde_json::Map<String, Value> {
 
 #[test]
 fn the_test_schema_is_a_store_schema() {
-    let schema = notes();
-    let refused = refused();
-    let mut events = Vec::new();
+    let events = holds_its_instances(&notes(), &refused());
+    assert_eq!(
+        events,
+        ["v1.NoteArchived", "v1.NoteWritten", "v2.NoteWritten"]
+    );
+}
+
+/// Holds each example of each event or body of `schema` to its file's JSON
+/// Schema as valid, and each instance `refused` names under its name
+/// `v<N>.<Name>` as refused, and gives each name in order. Each name must
+/// give an example and have a refused instance, and `refused` names no
+/// other.
+pub(crate) fn holds_its_instances(
+    schema: &Schema,
+    refused: &serde_json::Map<String, Value>,
+) -> Vec<String> {
+    let mut names = Vec::new();
     for version in &schema.versions {
         let mut registry = jsonschema::Registry::new();
         if let Some(shared) = &version.shared {
@@ -51,7 +65,7 @@ fn the_test_schema_is_a_store_schema() {
         let registry = registry.prepare().unwrap();
         for event in &version.events {
             let name = event.event_name();
-            events.push(name.clone());
+            names.push(name.clone());
             let validator = jsonschema::options()
                 .with_registry(&registry)
                 .with_base_uri(format!(
@@ -76,13 +90,10 @@ fn the_test_schema_is_a_store_schema() {
             }
         }
     }
-    assert_eq!(
-        events,
-        ["v1.NoteArchived", "v1.NoteWritten", "v2.NoteWritten"]
-    );
     let mut named: Vec<&String> = refused.keys().collect();
     named.sort();
-    assert_eq!(named, events.iter().collect::<Vec<_>>());
+    assert_eq!(named, names.iter().collect::<Vec<_>>());
+    names
 }
 
 /// Holds what the generator writes to the file committed at `path`, byte
@@ -113,7 +124,7 @@ fn the_documents_are_the_committed_ones() {
 }
 
 /// Copies the folder at `from` into a new folder at `to`.
-fn copy(from: &std::path::Path, to: &std::path::Path) {
+pub(crate) fn copy(from: &std::path::Path, to: &std::path::Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
