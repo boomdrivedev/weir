@@ -144,6 +144,13 @@ tokio-util = { version = "0.7", features = ["rt"] }
 # lets the client reach a `wss://` origin, with webpki's roots as ureq's
 # (store-sync, the scenario "A sync over TLS").
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+# The client of weir-attach's test that opens a host's socket at the
+# cloud's local stage on weir's upgrade, at the version tokio-tungstenite
+# takes, so a build holds one copy, and with no TLS, since the stage serves
+# `ws` (host-calls, "A socket opened").
+tungstenite = { version = "0.30", default-features = false, features = [
+  "handshake",
+] }
 # The TLS of ureq and of LiveStore's socket, with ring, the provider the
 # opening installs as the process's default where none is (store-sync, the
 # scenario "A sync over TLS").
