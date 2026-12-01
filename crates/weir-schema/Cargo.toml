@@ -15,6 +15,13 @@ quote.workspace = true
 syn.workspace = true
 proc-macro2.workspace = true
 
+[dev-dependencies]
+# LiveStore's Rust client, at livestore-contrib's main of 2026-11-25: the
+# tests build the generated Rust against it and check each event's name.
+# No crate of it is on crates.io, so it is taken by its revision.
+livestore-schema = { git = "https://github.com/livestorejs/livestore-contrib", rev = "a5346d4ac60f9046f39a10353dbe199e20703e39" }
+serde.workspace = true
+
 [lib]
 doctest = false
 
