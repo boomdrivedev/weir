@@ -226,3 +226,31 @@ fn schema_check_names_a_version_added_alone() {
         "check wrote v2.rs"
     );
 }
+
+#[test]
+fn schema_gen_names_node_where_none_is() {
+    let scratch = tempfile::tempdir().unwrap();
+    let ts = scratch.path().join("ts");
+    let rust = scratch.path().join("rust");
+    let no_node = scratch.path().join("bin");
+    std::fs::create_dir(&no_node).unwrap();
+    for action in ["gen", "check"] {
+        let output = schema(
+            &[
+                Path::new(action),
+                &notes().join("schema"),
+                Path::new("--rust"),
+                &rust,
+                Path::new("--typescript"),
+                &ts,
+            ],
+            Some(&no_node),
+        );
+        let lines: Vec<&str> = text(&output.stderr).lines().collect();
+        assert_eq!(lines.len(), 1, "{action}: {lines:?}");
+        assert!(lines[0].contains("node"), "{action}: {lines:?}");
+        assert_eq!(output.status.code(), Some(1), "{action}");
+        assert!(!ts.exists(), "{action} made the TypeScript's folder");
+        assert!(!rust.exists(), "{action} wrote the Rust");
+    }
+}

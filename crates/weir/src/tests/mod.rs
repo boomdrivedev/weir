@@ -8,6 +8,7 @@ mod common;
 mod conform;
 mod import;
 mod names;
+mod schema;
 
 /// The example host's bank, taken in so that its tests run with the
 /// command's.
