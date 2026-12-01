@@ -14,7 +14,7 @@ use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use livestore::adapter::InMemoryAdapter;
@@ -49,6 +49,11 @@ pub const LOCAL: &str = "local";
 /// How long a commit waits for the store's leader to hold its events on
 /// disk.
 pub const HELD_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long the store's end waits for LiveStore to let the store's
+/// databases go, which a clone of the store that the tool still holds
+/// keeps open, before it lets the store's lock go all the same.
+pub const RELEASED_WITHIN: Duration = Duration::from_secs(5);
 
 /// The most letters of a store's name, as the cloud takes it.
 const NAME_MOST: usize = 32;
@@ -257,16 +262,26 @@ impl Opening {
 }
 
 /// A store, open: its id, its folder, its client id, its backend,
-/// LiveStore's store and its leader, and the task that owns its end.
+/// LiveStore's store and its leader until its end, and the task that owns
+/// its end.
 pub struct OpenStore {
     id: String,
     folder: PathBuf,
     client_id: String,
     backend: Backend,
-    store: Store,
-    leader: Leader,
+    parts: Parts,
     shut: CancellationToken,
     ended: watch::Receiver<bool>,
+}
+
+/// LiveStore's store and its leader, which the store's end takes, so that
+/// LiveStore lets the store's databases go though the tool still holds the
+/// open store.
+type Parts = Arc<Mutex<Option<(Store, Leader)>>>;
+
+/// The parts, though a thread panicked holding them.
+fn parts(parts: &Parts) -> MutexGuard<'_, Option<(Store, Leader)>> {
+    parts.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl fmt::Debug for OpenStore {
@@ -337,24 +352,16 @@ pub async fn open(
         return Err(livestore("its leader did not boot".to_string()));
     };
 
+    let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
     let (ended_tx, ended) = watch::channel(false);
-    tasks.spawn(end(
-        store.clone(),
-        leader.clone(),
-        lock,
-        halt,
-        stop,
-        shut.clone(),
-        ended_tx,
-    ));
+    tasks.spawn(end(parts.clone(), lock, halt, stop, shut.clone(), ended_tx));
     Ok(OpenStore {
         id,
         folder,
         client_id,
         backend,
-        store,
-        leader,
+        parts,
         shut,
         ended,
     })
@@ -381,14 +388,18 @@ impl OpenStore {
         &self.backend
     }
 
-    /// LiveStore's store, for the tool's reads.
-    pub fn store(&self) -> &Store {
-        &self.store
+    /// LiveStore's store, for the tool's reads, until the store's end. A
+    /// clone that the tool keeps past the end keeps the store's databases
+    /// open.
+    pub fn store(&self) -> Option<Store> {
+        parts(&self.parts).as_ref().map(|(store, _)| store.clone())
     }
 
-    /// LiveStore's leader of the store.
-    pub fn leader(&self) -> &Leader {
-        &self.leader
+    /// LiveStore's leader of the store, until the store's end.
+    pub fn leader(&self) -> Option<Leader> {
+        parts(&self.parts)
+            .as_ref()
+            .map(|(_, leader)| leader.clone())
     }
 
     /// Shuts the store, once: its session drains, its leader stops, and
@@ -409,11 +420,12 @@ impl Drop for OpenStore {
 }
 
 /// The task that owns the store's end: it waits on `stop` or on the tool's
-/// shut, whichever comes first, then halts the store's calls, drains its
-/// session, stops its leader, and only then lets its lock go.
+/// shut, whichever comes first, then halts the store's calls, takes the
+/// store and its leader from the open store, drains the session, stops
+/// the leader, waits for LiveStore to let the store's databases go, and
+/// only then lets its lock go.
 async fn end(
-    store: Store,
-    leader: Leader,
+    held: Parts,
     lock: File,
     halt: Halt,
     stop: CancellationToken,
@@ -425,8 +437,19 @@ async fn end(
         () = shut.cancelled() => {}
     }
     halt.halt();
-    store.shutdown(None).await;
-    leader.shutdown().await;
+    let taken = parts(&held).take();
+    if let Some((store, leader)) = taken {
+        store.shutdown(None).await;
+        leader.shutdown().await;
+        let databases = Arc::downgrade(leader.db());
+        drop((store, leader));
+        let _ = tokio::time::timeout(RELEASED_WITHIN, async {
+            while databases.strong_count() > 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+    }
     drop(lock);
     ended.send_replace(true);
 }
