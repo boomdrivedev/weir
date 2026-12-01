@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { Schema } from "@livestore/livestore";
 
-import { emit, type VersionDocument } from "../src/emit.ts";
+import { emit, type JsonSchema, type StoreDocument, type VersionDocument } from "../src/emit.ts";
 import * as v1 from "./notes/v1.ts";
 import * as v2 from "./notes/v2.ts";
 
@@ -44,6 +44,24 @@ test("writes the committed TypeScript", () => {
       written === committed,
       `${name} differs from what the emitter writes; \`WEIR_SCHEMA_WRITE=1 node --test\` writes it again`,
     );
+  }
+});
+
+test("writes the type of each shared definition beside its const", () => {
+  // v1.NoteArchived's id is a `$ref` with a sibling description. Effect's
+  // printer suspends that reference and names the definition as a type, so
+  // the file compiles only where that type is declared: the typecheck task
+  // compiles the committed file, which the first test holds to the emitter.
+  const archived = (documents()[0] as StoreDocument).events.NoteArchived as {
+    readonly properties: { readonly id: JsonSchema };
+  };
+  assert.deepEqual(Object.keys(archived.properties.id).sort(), ["$ref", "description"]);
+  const written = emit(documents())["v1.ts"];
+  assert.ok(written.includes("Schema.Codec<Note_id>"), "the id is no suspended reference");
+  const shared = [...written.matchAll(/^const (\w+) = /gm)].map(([, name]) => name);
+  assert.deepEqual(shared, ["Note_id", "Body", "Tag"]);
+  for (const name of shared) {
+    assert.match(written, new RegExp(`^const ${name} = .*;\\ntype ${name} = .+;$`, "m"), name);
   }
 });
 

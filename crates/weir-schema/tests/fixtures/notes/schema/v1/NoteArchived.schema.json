@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["id", "reason"],
   "properties": {
-    "id": { "$ref": "shared.schema.json#/$defs/note_id" },
+    "id": { "description": "The note archived.", "$ref": "shared.schema.json#/$defs/note_id" },
     "reason": { "type": "string", "enum": ["done", "duplicate", "spam"] },
     "note": { "type": "string", "maxLength": 500 }
   },

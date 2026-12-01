@@ -2,12 +2,15 @@
 import { Events, Schema } from "@livestore/livestore";
 
 const Note_id = Schema.String.annotate({ "description": "A note's identity." }).check(Schema.isPattern(new globalThis.RegExp("^note-[0-9a-f]{8}$", "u")).annotate({ "expected": "a string matching the RegExp ^note-[0-9a-f]{8}$", "identifier": "note_id" }));
+type Note_id = string;
 const Body = Schema.Union([Schema.Struct({ "kind": Schema.Literal("plain"), "text": Schema.String.check(Schema.isMinLength(1).annotate({ "expected": "a value with a length of at least 1" })).check(Schema.isMaxCodePoints(2000).annotate({ "expected": "a string with at most 2000 code points" })) }), Schema.Struct({ "caption": Schema.optionalKey(Schema.String), "kind": Schema.Literal("link"), "url": Schema.String.annotate({ "format": "uri" }) })], { mode: "oneOf" }).annotate({ "description": "A note's body: plain text, or a link.", "identifier": "body" });
+type Body = { readonly "kind": "plain", readonly "text": string } | { readonly "caption"?: string, readonly "kind": "link", readonly "url": string };
 const Tag = Schema.Literals(["urgent", "later", "done"]).annotate({ "description": "A tag a note carries.", "identifier": "tag" });
+type Tag = "urgent" | "later" | "done";
 
 export const NoteArchived = Events.synced({
   name: "v1.NoteArchived",
-  schema: Schema.Struct({ "id": Note_id, "note": Schema.optionalKey(Schema.String.check(Schema.isMaxCodePoints(500).annotate({ "expected": "a string with at most 500 code points" }))), "reason": Schema.Literals(["done", "duplicate", "spam"]) }).annotate({ "description": "A note was archived." }),
+  schema: Schema.Struct({ "id": Schema.suspend((): Schema.Codec<Note_id> => Note_id).annotate({ "description": "The note archived." }), "note": Schema.optionalKey(Schema.String.check(Schema.isMaxCodePoints(500).annotate({ "expected": "a string with at most 500 code points" }))), "reason": Schema.Literals(["done", "duplicate", "spam"]) }).annotate({ "description": "A note was archived." }),
 });
 
 export const NoteWritten = Events.synced({
