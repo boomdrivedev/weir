@@ -2,9 +2,12 @@
 //! holds and weir renews before its end, and a forge token, which the
 //! caller keeps for one call (host-sync-tokens; design 11).
 //!
-//! weir keeps no token past a call: a caller that syncs holds its token
-//! and asks again before each connection and when it is due. The time is
-//! the caller's: the crate reads no clock
+//! `weir-attach` keeps no token past a call. A caller that syncs holds its
+//! token and asks again before each connection, giving the token it holds,
+//! which weir gives back until it is due. An open store's sync, in
+//! `weir-resident`, is such a caller: it holds its store's token in memory
+//! between its connections, and in no file, line or log. The time is the
+//! caller's: the crate reads no clock
 //! (no-crate-keeps-state-or-outlives-its-call).
 
 use std::fmt;

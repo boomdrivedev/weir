@@ -213,3 +213,120 @@ fn a_cloud_served_on_this_machine() {
         store.shut().await;
     });
 }
+
+#[test]
+fn the_first_connection() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(None).await;
+        let tasks = TaskTracker::new();
+        let tokens = Giving::new(&["token-1"]);
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        let upgrades = server.upgrades_once(1).await;
+        assert_eq!(tokens.asks()[0], (STORE.to_string(), None));
+        assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
+        assert!(!format!("{store:?}").contains("token-1"), "{store:?}");
+        store.shut().await;
+    });
+}
+
+#[test]
+fn a_reconnection_after_the_cloud_ends_the_socket() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(Some(4401)).await;
+        let tasks = TaskTracker::new();
+        let tokens = Giving::new(&["token-1", "token-2"]);
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        let upgrades = server.upgrades_once(2).await;
+        let asks = tokens.asks();
+        assert_eq!(asks[0], (STORE.to_string(), None));
+        assert_eq!(asks[1], (STORE.to_string(), Some("token-1".to_string())));
+        assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
+        assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-2"));
+        store.shut().await;
+    });
+}
+
+#[test]
+fn a_worker_that_refuses_the_ask() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(None).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Refusing::default());
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        within(
+            || tokens.0.load(Ordering::SeqCst) >= 2,
+            "a second ask, on LiveStore's backoff",
+        )
+        .await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        assert!(store.store().is_some(), "the store did not stay open");
+        assert_eq!(
+            server.connections.load(Ordering::SeqCst),
+            0,
+            "a connection reached the server"
+        );
+        assert_eq!(server.upgrades(), vec![]);
+        store.shut().await;
+    });
+}
+
+#[test]
+fn an_object_that_cannot_be_reached() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let origin = {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            format!("http://{}", listener.local_addr().unwrap())
+        };
+        let tasks = TaskTracker::new();
+        let tokens = Giving::new(&["token-1"]);
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        assert_eq!(
+            store.backend(),
+            &Backend::Cloud {
+                origin: Origin::of_address(&origin).unwrap()
+            }
+        );
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        within(|| !tokens.asks().is_empty(), "the first ask").await;
+        assert!(store.store().is_some(), "the store did not stay open");
+        store.shut().await;
+    });
+}
