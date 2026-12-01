@@ -1,5 +1,5 @@
 //! The statement a host's key signs for a call: its context, and the
-//! header that carries it (host-calls; design 6).
+//! header that carries it (host-calls).
 //!
 //! A context is `<word>.v1 <name>`, then each field after a NUL byte. The
 //! word and the header's scheme are the caller's, a fixed part of host

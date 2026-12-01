@@ -1,5 +1,5 @@
 //! `host.toml`, a host's attachment to the cloud, read and written at the
-//! path its caller gives (host-attachment; design 3).
+//! path its caller gives (host-attachment).
 //!
 //! The file names its format, the host's id, its account, the cloud's
 //! origin and the drives it serves, and holds no secret

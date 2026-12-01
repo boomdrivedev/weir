@@ -1,6 +1,6 @@
 //! The store that keeps a host's key, and the macOS keychain through
 //! macOS's own `/usr/bin/security` alone
-//! (the-hosts-key-is-read-through-macos-own-security; design 5).
+//! (the-hosts-key-is-read-through-macos-own-security).
 //!
 //! The keychain's access list trusts the program that made an item, so an
 //! item that `/usr/bin/security` made is read again by it with no ask,

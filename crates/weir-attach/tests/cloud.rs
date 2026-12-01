@@ -1,6 +1,6 @@
 //! The crate against the cloud's Worker, served in its local stage from a
-//! checkout of the cloud by `cloud.sh`, which `attach:cloud` runs (design
-//! 12). Each test is ignored unless named, and reads the Worker's origin
+//! checkout of the cloud by `cloud.sh`, which `attach:cloud` runs. Each
+//! test is ignored unless named, and reads the Worker's origin
 //! from `WEIR_ATTACH_ORIGIN` and the calls' word and scheme from
 //! `WEIR_ATTACH_WORD` and `WEIR_ATTACH_SCHEME`, so the test names no tool.
 //! The stage's stand-in member makes a drive and takes an attach code
