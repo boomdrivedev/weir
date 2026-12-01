@@ -21,7 +21,8 @@ tasks:
   # lists them and treefmt.nix's formatter of the language claims them.
   # Each linter is the release devenv.nix pins
   # (tools-at-their-pinned-versions). Their globs walk the disk, so each
-  # leaves out what git ignores. The Rust is each crate's lint.
+  # leaves out what git ignores. The Rust is each crate's lint, and the
+  # TypeScript the TypeScript part's.
   #
   # The shell scripts, by shellcheck.
   lint-shell:
@@ -49,6 +50,15 @@ tasks:
     script: "git ls-files -z -- '*.toml' '.prototools' | xargs -0 taplo lint --no-schema -c .taplo.toml"
     env: {RUST_LOG: 'warn'}
     inputs: ['/**/*.toml', '/.prototools', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The JSON, by Biome's lint, with the rules biome.json gives: each file
+  # git tracks that biome.json's files include, the pack's data left out
+  # there as treefmt.nix leaves it. The TypeScript's lint is
+  # schema-effect:lint.
+  lint-json:
+    script: "git ls-files -z -- '*.json' | xargs -0 biome lint --error-on-warnings --no-errors-on-unmatched"
+    inputs: ['/**/*.json', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
