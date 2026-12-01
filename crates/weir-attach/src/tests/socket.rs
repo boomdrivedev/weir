@@ -11,6 +11,7 @@ use super::attachment::{host_toml, ATTACHED};
 use super::calls::TIME;
 use super::key::{rfc_8032_key, MemoryStore};
 use super::statement::{example, verifies};
+use super::worker::Worker;
 use crate::{socket_upgrade, CallError, KeyName, KeyStore, SocketUpgrade};
 
 /// A host attached to the cloud at `origin`, its `host.toml` in a scratch
@@ -96,4 +97,20 @@ fn two_upgrades() {
     let (one, two) = (parts(one.authorization()), parts(two.authorization()));
     assert_eq!(one[1], two[1]);
     assert_ne!(one[2], two[2]);
+}
+
+#[test]
+fn an_upgrade_given_sends_nothing() {
+    let worker = Worker::start(Vec::new());
+    let host = host(&worker.origin);
+    let upgrade = upgrade(&host).unwrap();
+    assert_eq!(
+        upgrade.address(),
+        format!(
+            "ws://{}/host/v1/connect",
+            worker.origin.strip_prefix("http://").unwrap()
+        )
+    );
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the server");
 }
