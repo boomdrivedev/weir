@@ -34,6 +34,9 @@
     # the emitter's tests read. biome.json's files leave it out for the
     # same reason.
     "packages/schema-effect/test/notes/documents.json"
+    # The test schema's Rust, which weir-schema writes from the test schema
+    # as prettyplease lays it out, and its tests compare byte for byte.
+    "crates/weir-schema/tests/fixtures/notes/rust/**"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"
