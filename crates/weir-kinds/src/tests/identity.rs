@@ -1,6 +1,6 @@
 //! A kind's identity reads into its source, name and version and spells
 //! back, and a kind named with its source or version left out reads into
-//! its parts (88; C.4 as amended at blueprints 361a599; core.42).
+//! its parts (a-kinds-identity-is-its-source-name-and-version).
 
 use crate::{Identity, NamedKind, LAUNCH, REPO};
 

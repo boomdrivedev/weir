@@ -1,6 +1,6 @@
-# A stage's `hibernate` that is not a bool, once each: a string, an
-# integer and an array, each refused naming the stage's field (57; C.4 as
-# amended at blueprints 30dce35; core.31).
+# A stage's `hibernate` that is not a bool, once each: a string, an integer
+# and an array, each refused naming the stage's field
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [[kinds.talk.stages]]
 name = "draft"
 prompt = "prompts/talk-draft.md"

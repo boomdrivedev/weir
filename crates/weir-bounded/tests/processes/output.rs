@@ -1,5 +1,7 @@
 //! A command run to its limit in a process group of its own, and a group
-//! ended, asked first and then killed (69; core.1, core.53). Each command
+//! ended, asked first and then killed
+//! (no-crate-keeps-state-or-outlives-its-call,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Each command
 //! is `sh`, `sleep` or `cat`, and reaches no network.
 
 use std::io::{Seek as _, SeekFrom, Write as _};

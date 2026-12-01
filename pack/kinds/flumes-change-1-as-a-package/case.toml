@@ -1,8 +1,9 @@
-# flume reads its own kinds, one package per version (S10): change@1, its
-# construct, code and verify delivering a change written, tasks ticked and
-# a change archived, read as a package of its own held at flume/change@1,
-# with the same kind and content hash wherever the package lies (88, 89,
-# 90, 92).
+# flume reads its own kinds, one package per version: change@1, its
+# construct, code and verify delivering a change written, tasks ticked and a
+# change archived, read as a package of its own held at flume/change@1, with
+# the same kind and content hash wherever the package lies
+# (a-package-declares-one-kind-and-holds-no-symbolic-link,
+# a-packages-content-hash-is-one-function).
 satisfies = [88, 89, 90, 92]
 
 [package]

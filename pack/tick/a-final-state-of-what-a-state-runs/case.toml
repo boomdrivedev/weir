@@ -1,6 +1,6 @@
 # The lamp is ticked in `on` with its bulb's `glow` in `burnt`, a final
 # state of the bulb. `power` moves to `off` and bumps `burnouts`; what `on`
-# ran stays at its path (96, 97).
+# ran stays at its path.
 satisfies = [96, 97]
 declaration = """
 [kinds.lamp]

@@ -1,4 +1,4 @@
-# A stage names two deliverables (S12): the declaration is refused,
+# A stage names two deliverables: the declaration is refused,
 # naming the field.
 satisfies = [51, 54, 57]
 declaration = """

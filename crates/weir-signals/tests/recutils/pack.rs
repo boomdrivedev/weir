@@ -1,7 +1,8 @@
 //! The pack's inbox cases, `pack/inbox/<case>/`: every record of a case's
-//! starting inbox and of the tip it expects passes `recfix` (C.2, C.7;
-//! core.24). The cases themselves run against the crate in its unit tests,
-//! `src/tests/pack.rs` (core.35).
+//! starting inbox and of the tip it expects passes `recfix`
+//! (records-are-recutils-at-rest-and-json-in-flight). The cases themselves
+//! run against the crate in its unit tests, `src/tests/pack.rs`
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::fs;
 use std::path::{Path, PathBuf};

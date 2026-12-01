@@ -1,5 +1,5 @@
 # An offer whose event time is when its transcript was saved, not its
-# meeting's start (5, 66).
+# meeting's start (an-event-time-is-the-time-at-the-source).
 satisfies = [5, 66]
 exited_ok = true
 passes = false

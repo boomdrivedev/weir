@@ -1,6 +1,6 @@
 # A package declaring review at version 1, held at acme/review@2: refused
 # naming the kind's version, with both the identity it was held at and its
-# declaration's (88, 89, 92).
+# declaration's (a-package-declares-one-kind-and-holds-no-symbolic-link).
 satisfies = [88, 89, 92]
 
 [package]

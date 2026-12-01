@@ -1,5 +1,6 @@
-//! A policy is read whole and refused naming the field (122, 123; C.9;
-//! record 0011).
+//! A policy is read whole and refused naming the field
+//! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome,
+//! weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use crate::{Match, Outcome, Policy, Priority, Test, Value};
 use weir_cadence::Schedule;
@@ -35,7 +36,7 @@ priority = "low"
 "#;
 
 #[test]
-fn c9s_policy_read() {
+fn the_example_policy_is_read() {
     let policy = Policy::read(C9).expect("C.9's policy");
     let names: Vec<&str> = policy
         .rules()
@@ -186,7 +187,7 @@ fn a_field_the_profile_does_not_name() {
 }
 
 #[test]
-fn a_match_of_a_form_123_does_not_name() {
+fn a_match_of_no_known_form_is_refused() {
     let with_when = |when: &str| {
         LAUNCH.replace(
             "when = { fact = \"level\", in = [\"patch\", \"minor\"] }",

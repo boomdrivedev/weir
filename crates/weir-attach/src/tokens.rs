@@ -1,6 +1,6 @@
 //! A sync token for a store of an attached host's drive, which the caller
 //! holds and weir renews before its end, and a forge token, which the
-//! caller keeps for one call (host-sync-tokens; design 11).
+//! caller keeps for one call (host-sync-tokens).
 //!
 //! weir keeps no token past a call: a caller that syncs holds its token
 //! and asks again before each connection and when it is due. The time is

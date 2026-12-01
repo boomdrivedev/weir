@@ -1,4 +1,4 @@
-//! An object starts in its initial states (96, 97).
+//! An object starts in its initial states.
 
 use super::common::*;
 use crate::{start, Statechart};

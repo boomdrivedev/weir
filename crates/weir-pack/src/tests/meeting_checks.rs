@@ -53,7 +53,7 @@ fn named(breaches: &[Breach]) -> Vec<(Option<usize>, u32)> {
 }
 
 #[test]
-fn a_meeting_adapter_that_keeps_66() {
+fn a_meeting_adapter_that_keeps_the_meeting_checks() {
     let lines = [
         meeting("meeting/wispr/m-1", "2026-10-20T15:00:00-04:00", ""),
         // The same start, written in UTC.
@@ -100,7 +100,7 @@ fn an_event_time_that_is_not_the_start() {
 }
 
 #[test]
-fn every_breach_of_66_and_of_the_contract() {
+fn every_breach_of_the_meeting_checks_and_of_the_contract() {
     let excerpt = r#", "excerpt": {"text": "words", "kind": "ask", "asserted_by": "a", "assertion": "b", "subjects": [], "argues_with": [], "position": "c"}"#;
     let lines = [
         meeting("meeting/m-1", "2026-10-20T15:00:00-04:00", ""),

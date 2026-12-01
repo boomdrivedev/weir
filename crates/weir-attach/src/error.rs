@@ -1,5 +1,5 @@
 //! Why a call to the cloud's Worker gave no answer: refused before it was
-//! sent, or tried and failed (host-calls; design 7). No error and no debug
+//! sent, or tried and failed (host-calls). No error and no debug
 //! form holds a code, a key, a statement, a signature or a token.
 
 use std::fmt;

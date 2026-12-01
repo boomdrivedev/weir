@@ -1,5 +1,6 @@
 # Cursors of whatever shape the adapter makes, each kept as written and
-# never read by anything but the adapter (8).
+# never read by anything but the adapter
+# (a-cursor-is-opaque-to-all-but-its-adapter).
 satisfies = [8]
 exited_ok = true
 passes = true

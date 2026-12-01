@@ -1,7 +1,9 @@
-# A delivery names a reader misspelt, `planer`, and nothing confirms it
-# (S23). Past its expiry it is shown expired, with its reader, and the
-# name as one no reader has confirmed under. A store that drops expired
-# deliveries fails this case (S25).
+# A delivery names a reader misspelt, `planer`, and nothing confirms it.
+# Past its expiry it is shown expired, with its reader
+# (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown),
+# and the name as one no reader has confirmed under
+# (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known). A
+# store that drops expired deliveries fails this case.
 satisfies = [104, 105, 106]
 done = []
 

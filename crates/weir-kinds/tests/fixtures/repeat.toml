@@ -1,5 +1,5 @@
 # A stage delivering tasks that repeats per task group, beside stages that
-# declare no repeat (53, C.4).
+# declare no repeat.
 [kinds.change]
 version = 2
 

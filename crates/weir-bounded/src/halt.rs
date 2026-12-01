@@ -1,7 +1,9 @@
 //! A caller's halt: one flag its clones share, which the caller sets from
-//! any thread and the wait that reads a try's limit reads (record 0008 as
-//! amended 2026-11-12; core.1, core.53). The crate holds none in a static:
-//! a halt is its caller's alone.
+//! any thread and the wait that reads a try's limit reads
+//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! no-crate-keeps-state-or-outlives-its-call,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). The crate
+//! holds none in a static: a halt is its caller's alone.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

@@ -6,9 +6,10 @@
 
   # What no formatter owns, each with its reason.
   settings.excludes = [
-    # Markdown: no formatter the gate runs reads it (core.39). OpenSpec's
-    # Claude Code skills and commands under .claude are kept as the pinned
-    # openspec writes them (`write-openspec-claude.sh`, record 0007).
+    # Markdown: no formatter the gate runs reads it (no-task-reads-markdown).
+    # OpenSpec's Claude Code skills and commands under .claude are kept as
+    # the pinned openspec writes them (`write-openspec-claude.sh`;
+    # weirs-devenv-declares-its-mcp-servers).
     "*.md"
     # Written by cargo, devenv and pnpm in their own layouts.
     "*.lock"

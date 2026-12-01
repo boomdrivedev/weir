@@ -1,5 +1,6 @@
 # Only a stage that delivers tasks ticked repeats per task group: a repeat
-# on a stage of commits is refused naming the field (57; C.4).
+# on a stage of commits is refused naming the field
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 satisfies = [53, 57]
 declaration = """
 [[kinds.bump.stages]]

@@ -1,5 +1,6 @@
 //! The same declaration always reads the same, and reading it depends on
-//! its text alone (58, 82, I7; S10).
+//! its text alone
+//! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 
 use super::common::read;
 use crate::{Deliverable, End, Kind};

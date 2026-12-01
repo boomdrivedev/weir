@@ -1,4 +1,4 @@
-# One kind with no stage, and another whose stage has no prompt (57).
+# One kind with no stage, and another whose stage has no prompt.
 [kinds.bare]
 version = 1
 

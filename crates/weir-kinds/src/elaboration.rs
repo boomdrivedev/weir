@@ -10,30 +10,31 @@ use crate::refusal::{Problems, Refusal};
 /// is a section of its own.
 const ELABORATION_FIELDS: [&str; 5] = ["inputs", "conclusion", "ending", "transcripts", "lands"];
 
-/// An elaboration kind's section, read by whoever runs elaborations (55,
-/// C.4).
+/// An elaboration kind's section, read by whoever runs elaborations.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Elaboration {
     /// The inputs a round is handed beyond its opener's; none when left
-    /// out (55).
+    /// out.
     pub inputs: Vec<String>,
-    /// The sections a conclusion adds; none when left out (55).
+    /// The sections a conclusion adds; none when left out.
     pub conclusion: Vec<String>,
     /// How a round ends; `None` when left out, since the format gives no
-    /// default and what it means left out is its reader's (55, 58).
+    /// default and what it means left out is its reader's
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub ending: Option<Ending>,
-    /// Whether earlier rounds' transcripts are handed; false when left out
-    /// (55).
+    /// Whether earlier rounds' transcripts are handed; false when left
+    /// out.
     pub transcripts: bool,
-    /// What lands; nothing when left out (55).
+    /// What lands; nothing when left out.
     pub lands: Vec<String>,
     /// Every key of the section the format does not name, unread and as
-    /// written (56).
+    /// written
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: toml::Table,
 }
 
-/// How a round of an elaboration kind ends (55, C.4). Its
-/// [`Display`](fmt::Display) is its spelling.
+/// How a round of an elaboration kind ends. Its [`Display`](fmt::Display)
+/// is its spelling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ending {
     /// `self-closing`.
@@ -65,13 +66,15 @@ impl fmt::Display for Ending {
     }
 }
 
-/// The elaboration read of a kind (55): its `elaboration` section, or
-/// `None` when it has none, checked whole and refused naming every field
-/// that fails it (57).
+/// The elaboration read of a kind: its `elaboration` section, or `None`
+/// when it has none, checked whole and refused naming every field that
+/// fails it
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 ///
 /// [`read_kinds`](crate::read_kinds) returns the section unread among the
 /// kind's sections and never fails on it, so whoever runs places reads the
-/// kind's stages whatever the section holds (56).
+/// kind's stages whatever the section holds
+/// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 pub fn read_elaboration(kind: &Kind) -> Result<Option<Elaboration>, Refusal> {
     let Some(section) = kind.sections.get("elaboration") else {
         return Ok(None);

@@ -1,6 +1,8 @@
 //! Briefs and sends, held to the scenarios of inbox-items: a brief is the
 //! text handed, rewritten in place; a send keeps the brief as handed; what
-//! became of a send is added beside it (36, 41; core.20, core.21).
+//! became of a send is added beside it
+//! (an-items-signals-and-weight-are-read-from-standing-moves,
+//! a-capture-a-signal-and-a-move-never-change).
 
 use crate::{InboxAt, Outcome};
 

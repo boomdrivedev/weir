@@ -8,8 +8,11 @@ description = "The conformance pack: its cases built in, the check that every ca
 [dependencies]
 weir-capture = { path = "../weir-capture" }
 weir-delivery = { path = "../weir-delivery" }
-# The tick cases' statecharts, read by the one parser of kinds (core.30,
-# core.54), and the engine they are ticked with (96 to 99; core.35).
+# The tick cases' statecharts, read by the one parser of kinds
+# (the-kind-format-is-weirs-and-read-through-weir-kinds-alone,
+# a-statechart-kind-is-read-by-read-kinds-and-checked-whole), and the
+# engine they are ticked with
+# (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 weir-kinds = { path = "../weir-kinds" }
 weir-engine = { path = "../weir-engine" }
 serde.workspace = true

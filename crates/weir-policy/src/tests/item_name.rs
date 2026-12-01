@@ -1,5 +1,5 @@
-//! A rule's item is named for its rule and its window's close (128, 129;
-//! C.5, C.9; record 0011).
+//! A rule's item is named for its rule and its window's close
+//! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use crate::{Policy, Rule};
 use jiff::tz::{TimeZone, TimeZoneDatabase};

@@ -1,7 +1,7 @@
 //! JSON as weir writes it: two spaces to each level, and every object's
 //! keys in sorted order, by its own writing, so no feature of `serde_json`
 //! that another crate turns on, such as keeping the order keys were read
-//! in, reaches the output (design 3).
+//! in, reaches the output.
 
 use serde_json::Value;
 

@@ -1,9 +1,9 @@
 //! Moves, curation's standing judgment on a signal, as `weir-move/1`
-//! records them in `moves.rec` (29 to 31; C.2): one of six words, each with
-//! its consequence, the note given with it, who made it and when, and the
-//! batch it stood in. A
-//! signal's standing move is its last; a replacement names, as `replaces`,
-//! the number of the move it replaces among its signal's moves, from 1.
+//! records them in `moves.rec` (a-signal-has-at-most-one-standing-move):
+//! one of six words, each with its consequence, the note given with it, who
+//! made it and when, and the batch it stood in. A signal's standing move is
+//! its last; a replacement names, as `replaces`, the number of the move it
+//! replaces among its signal's moves, from 1.
 
 use std::fmt;
 
@@ -15,7 +15,7 @@ use crate::format::Format;
 use crate::layout::check_name;
 use crate::signal::{count, SignalId};
 
-/// The six words a move is one of (30).
+/// The six words a move is one of (a-signal-has-at-most-one-standing-move).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Word {
     Drop,
@@ -51,7 +51,7 @@ impl Word {
         Word::ALL.into_iter().find(|word| word.as_str() == text)
     }
 
-    /// The consequence the word carries in `target`, as 30 names it.
+    /// The consequence the word carries in `target`.
     pub fn consequence(self) -> &'static str {
         match self {
             Word::Drop => "its reason",
@@ -63,7 +63,7 @@ impl Word {
         }
     }
 
-    /// Whether its consequence is an item, by name (34).
+    /// Whether its consequence is an item, by name.
     pub fn names_an_item(self) -> bool {
         matches!(self, Word::Join | Word::Attach)
     }
@@ -81,23 +81,24 @@ pub struct Move {
     pub signal: SignalId,
     pub word: Word,
     /// The consequence: a reason, a claim or record, an item, a chore or an
-    /// ask (30).
+    /// ask (a-signal-has-at-most-one-standing-move).
     pub target: String,
     /// The reason or note given with the move, as given; a drop's reason
-    /// where it was given none of its own (39; C.2).
+    /// where it was given none of its own.
     pub note: Option<String>,
     pub by: String,
-    /// RFC 3339 with its offset, as the caller handed it (31).
+    /// RFC 3339 with its offset, as the caller handed it.
     pub at: String,
-    /// The batch it stood in, where there was one (31).
+    /// The batch it stood in, where there was one.
     pub batch: Option<String>,
     /// On a replacement, the number of the move it replaces among its
-    /// signal's moves, counting from 1 (29).
+    /// signal's moves, counting from 1
+    /// (a-signal-has-at-most-one-standing-move).
     pub replaces: Option<u64>,
 }
 
 impl Move {
-    /// The record, `format` first, then the fields in C.2's order.
+    /// The record, `format` first, then the fields in the statement's order.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Move.as_str());
@@ -116,8 +117,9 @@ impl Move {
 
     /// The move of a `weir-move/1` record, refused naming the field that is
     /// missing, given twice or not of its shape: a word not of the six or a
-    /// consequence missing among them, whatever its note (30). A record
-    /// with no `note` is a move with none.
+    /// consequence missing among them, whatever its note
+    /// (a-signal-has-at-most-one-standing-move). A record with no `note` is a
+    /// move with none.
     pub fn from_record(record: &Record) -> Result<Move, RecError> {
         Format::of_record(record, &[Format::Move])?;
         let signal = record.required("signal")?;
@@ -171,18 +173,19 @@ pub struct NewMove {
     pub signal: SignalId,
     pub word: String,
     pub target: String,
-    /// The reason or note given with it, or none (39; C.2).
+    /// The reason or note given with it, or none.
     pub note: Option<String>,
     pub by: String,
     pub at: String,
-    /// The number of the standing move it replaces, on a replacement (29).
+    /// The number of the standing move it replaces, on a replacement
+    /// (a-signal-has-at-most-one-standing-move).
     pub replaces: Option<u64>,
 }
 
 impl NewMove {
     /// The move this is, in `batch` where it is proposed in one, or the
     /// field out of its shape and why. Its note is the one given, and a
-    /// drop given none carries its reason as its note (39; C.2).
+    /// drop given none carries its reason as its note.
     pub(crate) fn to_move(&self, batch: Option<&str>) -> Result<Move, (String, String)> {
         let word = shape(&self.word, &self.target, &self.by, &self.at)
             .map_err(|(field, reason)| (field.to_string(), reason))?;
@@ -204,9 +207,10 @@ impl NewMove {
 }
 
 /// A batch, as its file holds it: its proposal, its moves, each naming
-/// the batch, and at most one decision, last (32; C.2). While it is
-/// proposed its moves do not stand; when it stands, the same move records
-/// are appended to `moves.rec`.
+/// the batch, and at most one decision, last
+/// (a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted). While
+/// it is proposed its moves do not stand; when it stands, the same move
+/// records are appended to `moves.rec`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Batch {
     pub proposal: Proposal,
@@ -321,7 +325,7 @@ pub(crate) fn required_text(record: &Record, name: &str) -> Result<String, RecEr
 
 /// The word of a move, refused naming the field when it is not one of the
 /// six, its consequence is missing or not an item's name where it is one,
-/// or it names no maker or no time (30, 31).
+/// or it names no maker or no time (a-signal-has-at-most-one-standing-move).
 fn shape(word: &str, target: &str, by: &str, at: &str) -> Result<Word, (&'static str, String)> {
     let parsed = Word::parse(word).ok_or_else(|| {
         (
@@ -362,7 +366,8 @@ fn given(note: Option<&str>) -> Option<&str> {
 }
 
 /// That `text` is a time in RFC 3339 with its offset, as every time an
-/// inbox's records hold is (core.14).
+/// inbox's records hold is
+/// (two-hosts-given-the-same-lines-write-the-same-records).
 pub(crate) fn check_time(text: &str) -> Result<(), String> {
     OffsetDateTime::parse(text, &Rfc3339)
         .map(|_| ())

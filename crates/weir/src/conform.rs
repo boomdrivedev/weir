@@ -1,11 +1,13 @@
 //! `weir conform`: a host run against every host case of the pack through
-//! the one seam the pack fixes (65, 87; C.7). For each case, a bare git
+//! the one seam the pack fixes (weir-conform-holds-a-host-through-one-seam,
+//! every-profile-host-and-adapter-passes-the-pack). For each case, a bare git
 //! repository with no remote in a temporary folder, its branch `inbox`
 //! seeded with the case's starting records; the host run once per step
 //! with the case's flags and input, and the `weir-report/1` it prints last
 //! compared with the step's; then the records at the branch's tip
 //! compared with the case's, through `weir-pack`. Nothing is fetched or
-//! pushed anywhere else, and the temporary folder goes with the case (68).
+//! pushed anywhere else, and the temporary folder goes with the case
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -21,10 +23,12 @@ use weir_pack::{
     Machine, Pack, Shape,
 };
 
-/// The branch every case seeds and every host writes (C.7).
+/// The branch every case seeds and every host writes
+/// (weir-conform-holds-a-host-through-one-seam).
 const BRANCH: &str = "inbox";
 
-/// Who seeds a case's branch, as its commit names (50).
+/// Who seeds a case's branch, as its commit names
+/// (every-writes-commit-names-what-it-did-and-who-asked).
 const SEEDER: &str = "weir conform";
 
 /// The variables that would point git at another repository than the one
@@ -67,7 +71,8 @@ pub fn conform(
     Ok(passed)
 }
 
-/// This machine's short hostname, the name a pointer gives it (17).
+/// This machine's short hostname, the name a pointer gives it
+/// (raw-material-is-banked-whole-before-its-capture).
 fn short_hostname() -> Result<String, String> {
     let output = Command::new("hostname")
         .stdin(Stdio::null())
@@ -115,7 +120,8 @@ fn git(repo: &Path, args: &[&str], input: Option<&Path>) -> Result<String, Strin
 
 /// Seeds the branch with the case's starting records in one write of
 /// `weir-branch`, or with an empty tree when it has none, the branch made
-/// from the expected old value of none (core.27).
+/// from the expected old value of none
+/// (a-write-is-one-commit-pushed-with-its-expected-tip).
 fn seed(
     branch: &Branch,
     repo: &Path,
@@ -171,7 +177,7 @@ fn toml_string(text: &str) -> String {
 
 /// The declaration a run step names: the case's adapter by the case's
 /// name, its command the case's script, its configuration's schema one
-/// that takes any configuration, and no secret (11; C.1, C.7).
+/// that takes any configuration, and no secret.
 fn declaration(scratch: &Path, name: &str, script: &Path) -> io::Result<PathBuf> {
     fs::write(scratch.join("config.schema.json"), "{}\n")?;
     let path = scratch.join("adapter.toml");
@@ -287,7 +293,8 @@ fn run_case(case: &HostCase, program: &str, args: &[&str], hostname: &str) -> Ve
 
 /// Runs the host for one step, with no shell: its words, then
 /// `--inbox <repo> --branch inbox --limit <bytes>`, then the step's own
-/// flags, and its input on standard input (C.7). The last line it printed
+/// flags, and its input on standard input
+/// (weir-conform-holds-a-host-through-one-seam). The last line it printed
 /// on standard output, or why there is none.
 fn run_step(
     case: &HostCase,

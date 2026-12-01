@@ -1,6 +1,7 @@
 //! What the crate's unit tests share: the captures, inboxes and moves they
 //! build. None runs a program: the records' passing `recfix` is proven by
-//! the tests in `tests/recutils`, which run GNU recutils itself (core.24).
+//! the tests in `tests/recutils`, which run GNU recutils itself
+//! (records-are-recutils-at-rest-and-json-in-flight).
 
 #![allow(dead_code)]
 

@@ -1,9 +1,10 @@
-# S19: a simple kind, bump, with stages code and review, and C.4's
-# statechart kind, persona, whose test state runs the stage template with a
-# rule for its agents and joins all, as the kinds crate's
+# A simple kind, bump, with stages code and review, and the kind format's
+# example statechart kind, persona, whose test state runs the stage template
+# with a rule for its agents and joins all, as the kinds crate's
 # tests/fixtures/persona.toml holds them. read-kinds gives bump with its
 # stages and persona with its statechart, each as written, and reads both
-# the same twice (51, 81, 94; C.4).
+# the same twice
+# (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 satisfies = [51, 81, 94]
 declaration = """
 [kinds.bump]

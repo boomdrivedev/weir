@@ -1,7 +1,8 @@
 //! A package given as paths and bytes reads into its one kind at the
 //! identity it is held at, with its content hash, or is refused whole,
-//! naming every field that fails it (89, 90, 92; C.4 as amended at
-//! blueprints 361a599; S17; core.43).
+//! naming every field that fails it
+//! (a-package-declares-one-kind-and-holds-no-symbolic-link,
+//! a-packages-content-hash-is-one-function).
 
 use crate::{read_package, ContentHash, Identity, Package, Problem, Refusal};
 
@@ -240,8 +241,9 @@ regions.main.initial = "done"
 regions.main.states.done.final = true
 "#;
 
-// A package of a statechart kind gives its statechart kind, at the
-// identity it is held at, with its content hash (89, 92).
+// A package of a statechart kind gives its statechart kind, at the identity
+// it is held at, with its content hash
+// (a-package-declares-one-kind-and-holds-no-symbolic-link).
 
 #[test]
 fn a_package_of_a_statechart_kind() {
@@ -316,7 +318,7 @@ fn a_kind_toml_that_is_no_toml() {
 // Every part a package names is a regular file inside it.
 
 #[test]
-fn a_prompt_outside_the_package_s17() {
+fn a_prompt_outside_the_package() {
     let kind_toml = review_naming("../prompts/code.md", None);
     let problems = refused(read(&kind_toml, &[PROMPT], "acme/review@1"));
     assert_eq!(fields(&problems), ["kinds.review.stages[0].prompt"]);
@@ -327,7 +329,7 @@ fn a_prompt_outside_the_package_s17() {
 }
 
 #[test]
-fn the_same_package_with_its_prompt_moved_inside_it_reads_s17() {
+fn the_same_package_with_its_prompt_moved_inside_it_reads() {
     let kind_toml = review_naming("prompts/code.md", None);
     let package = read(
         &kind_toml,

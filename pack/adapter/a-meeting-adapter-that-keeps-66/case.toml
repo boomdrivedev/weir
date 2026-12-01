@@ -1,8 +1,9 @@
-# A meeting adapter's run that keeps 66: each capture keyed by its service
+# A meeting adapter's run that keeps the meeting checks: each capture keyed by its service
 # and the meeting's own identity, at the meeting's start, with the
 # transcript as served and a plain copy, and no own excerpt; the meeting
 # too short to hold anything left out and counted in the completion. Its
-# lines keep the contract besides (3, 5, 6).
+# lines keep the contract besides (one-event-has-one-key-everywhere,
+# an-event-time-is-the-time-at-the-source).
 satisfies = [66, 3, 5, 6]
 exited_ok = true
 passes = true

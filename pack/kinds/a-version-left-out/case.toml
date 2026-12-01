@@ -1,4 +1,5 @@
-# A kind whose version is left out reads as the first (57).
+# A kind whose version is left out reads as the first
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 satisfies = [57]
 declaration = """
 [[kinds.fix.stages]]

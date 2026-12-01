@@ -1,8 +1,8 @@
 # A kind's landing fix or its bound of the wrong shape, one kind that lands
 # with no stages for each: a landing fix that is not a string, or a string
 # that is no identity with its version, and a bound that is not an integer
-# of at least 0, each refused naming the field (57 and C.4 as amended at
-# blueprints 8eec6dd; core.42).
+# of at least 0, each refused naming the field
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.fix-number]
 lands = true
 stages = []

@@ -1,11 +1,12 @@
 //! The crate's code names no tool of the family, and holds the one word of
-//! another tool's it reads once, as a constant (core.2).
+//! another tool's it reads once, as a constant
+//! (weirs-code-names-no-tool-of-the-family-and-no-source).
 
 use std::fs;
 use std::path::Path;
 
-/// The names core.2 rules out of every module but the signals-folder
-/// import and the pack's cases, each read as a whole word in any case.
+/// The names ruled out of every module but the signals-folder import and
+/// the pack's cases, each read as a whole word in any case.
 const RULED_OUT: [&str; 8] = [
     "millpond",
     "flume",

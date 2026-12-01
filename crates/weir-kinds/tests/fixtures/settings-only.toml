@@ -1,6 +1,6 @@
 # Tables that hold agents and nothing that declares a kind: settings given
 # to kinds of those names declared elsewhere, beside a kind this file
-# declares (52, 57, C.4).
+# declares (a-kinds-agents-tables-are-returned-as-written).
 [kinds.change.agents]
 model = "sonnet"
 instructions = "Work in British English."

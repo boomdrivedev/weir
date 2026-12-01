@@ -1,5 +1,5 @@
 # A stage that names what it makes besides its deliverable, and one that
-# names nothing (53).
+# names nothing.
 [[kinds.spike.stages]]
 name = "build"
 prompt = "prompts/build.md"

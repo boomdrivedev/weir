@@ -1,7 +1,9 @@
 //! A delivery's records held to GNU recutils itself, the crate's seam with
 //! a real tool: delivery-records' "The records are spelled in recutils"
-//! (40; C.8; core.22, core.24, core.52). Every other test of the crate is a
-//! unit in `src/tests`, starting no process
+//! (every-record-names-its-format-and-major,
+//! records-are-recutils-at-rest-and-json-in-flight,
+//! weir-delivery-alone-spells-a-deliverys-records). Every other
+//! test of the crate is a unit in `src/tests`, starting no process
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 use std::io::Write as _;
@@ -12,7 +14,7 @@ use weir_delivery::{
 };
 
 /// What `recfix --check` says of `text` where it refuses it, run as
-/// weir-branch's tests run it (core.24).
+/// weir-branch's tests run it (records-are-recutils-at-rest-and-json-in-flight).
 fn recfix_says(text: &str) -> Option<String> {
     let mut child = Command::new("recfix")
         .arg("--check")

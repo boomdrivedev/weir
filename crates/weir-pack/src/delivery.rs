@@ -1,9 +1,9 @@
-//! The delivery shape's cases (C.7, C.8): each holds, in its folder,
-//! `case.toml`, naming its clauses, one call of B.7 with its arguments and
-//! what must come of it; `start.rec`, the store's starting records in
-//! recutils, which may be absent; and, where the call adds records,
-//! `added.rec`, the records it adds in order. A field the format does not
-//! name fails the read, naming the case and the field.
+//! The delivery shape's cases: each holds, in its folder, `case.toml`,
+//! naming its clauses, one delivery call with its arguments and what must
+//! come of it; `start.rec`, the store's starting records in recutils, which
+//! may be absent; and, where the call adds records, `added.rec`, the
+//! records it adds in order. A field the format does not name fails the
+//! read, naming the case and the field.
 //!
 //! A case names exactly one thing that must come of its call: the records
 //! added (`added.rec`); that the key is held (`held = true`, for `record`);
@@ -13,8 +13,9 @@
 //! (`done` and `[[owed]]`).
 //!
 //! The run holds a deliverer's store to the cases through its read and add
-//! alone (112): a case runs against weir's crate, through a store its
-//! caller hands it (65, 87, 113).
+//! alone (weir-delivery-alone-spells-a-deliverys-records): a case runs
+//! against weir's crate, through a store its caller hands it
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use serde::Deserialize;
 use toml::Value;
@@ -41,8 +42,8 @@ pub struct DeliveryCase {
     pub expected: Outcome,
 }
 
-/// The one call of B.7 a case makes, its arguments as the case writes them,
-/// so the call parses them and a refusal names the field (108 to 111).
+/// The one delivery call a case makes, its arguments as the case writes
+/// them, so the call parses them and a refusal names the field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Call {
     Record {
@@ -81,15 +82,17 @@ impl Call {
     }
 }
 
-/// The one thing that must come of a case's call (C.7).
+/// The one thing that must come of a case's call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// The records the call adds, in order, after the starting records.
     Added(Vec<Record>),
     /// The key is held, the delivery the starting records hold under it
-    /// standing (101).
+    /// standing
+    /// (a-second-record-under-a-held-key-returns-the-delivery-that-stands).
     Held,
-    /// The reader has confirmed: when it first did (102, 103).
+    /// The reader has confirmed: when it first did
+    /// (a-delivery-is-owed-until-its-reader-confirms-it).
     Already(String),
     /// The refusal: its field, and a phrase its reason holds.
     Refused { field: String, reason_holds: String },
@@ -427,7 +430,7 @@ fn answer(call: &Call, records: &[Record]) -> Answer {
 }
 
 /// Each record of `expected` a store did not read back as written, and
-/// each it read back that is not expected, by its JSON line (C.8).
+/// each it read back that is not expected, by its JSON line.
 fn differences(expected: &[Record], read: &[Record]) -> Vec<String> {
     let mut unmatched: Vec<Option<&Record>> = read.iter().map(Some).collect();
     let mut said = Vec::new();
@@ -511,13 +514,13 @@ fn said_of(readers: &[ExpectedReader]) -> String {
         .join(" | ")
 }
 
-/// Runs `case` through `store`, an empty store its caller hands it, as C.7
-/// says: adds the starting records and reads them back, makes the case's
-/// call with weir's crate over what it read, adds what the call gives, and
-/// reads the store back (65, 87, 112, 113). Compares the store with the
-/// starting records followed by those the case expects added, record by
-/// record, and the answer with the case's; or names every difference, a
-/// record by its JSON line (S25; core.52).
+/// Runs `case` through `store`, an empty store its caller hands it: adds
+/// the starting records and reads them back, makes the case's call with
+/// weir's crate over what it read, adds what the call gives, and reads the
+/// store back. Compares the store with the starting records followed by
+/// those the case expects added, record by record, and the answer with the
+/// case's; or names every difference, a record by its JSON line
+/// (weir-delivery-alone-spells-a-deliverys-records).
 pub fn run_delivery_case<S: Store>(case: &DeliveryCase, store: &mut S) -> Result<(), Vec<String>> {
     let mut said: Vec<String> = Vec::new();
     let mut say = |difference: String| {
@@ -629,7 +632,7 @@ pub fn run_delivery_case<S: Store>(case: &DeliveryCase, store: &mut S) -> Result
 
 /// Runs every delivery case of `pack`, each through a fresh store from
 /// `make`, and gives each case's name, `delivery/<name>`, with its
-/// verdict; a case that does not read fails, saying why (87, 113). A
+/// verdict; a case that does not read fails, saying why. A
 /// deliverer calls it in its own tests over its own store, with
 /// `Pack::embedded()`.
 pub fn conform_deliveries<S: Store>(

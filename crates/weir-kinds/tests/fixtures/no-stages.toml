@@ -1,6 +1,5 @@
 # Two kinds that do not land declaring no stage, one with `lands` left out
-# and the other `lands = false` (S12; 51, 57 as amended at blueprints
-# 51b6316).
+# and the other `lands = false`.
 [kinds.empty]
 stages = []
 

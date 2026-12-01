@@ -1,8 +1,11 @@
 //! The protocol: one write asked for, formed by its caller against the tip
 //! read, checked there, made one commit, and landed only while the branch
 //! still stands at that tip; a moved branch has it formed again on the new
-//! tip, every check made again there, up to the writer's bound (44 to 50;
-//! C.3 steps 1 to 5; core.26 to core.29).
+//! tip, every check made again there, up to the writer's bound
+//! (a-write-lands-only-on-the-tip-it-was-checked-on,
+//! a-write-is-one-commit-pushed-with-its-expected-tip,
+//! the-writers-lock-keeps-one-machines-writers-in-turn,
+//! every-writes-commit-names-what-it-did-and-who-asked).
 
 use std::fmt;
 use std::time::Duration;
@@ -16,14 +19,15 @@ use crate::recfix;
 
 /// The bound when a writer sets none: how many replays a write is given,
 /// each a forming again on a moved branch. So a write is tried at most six
-/// times, and reported after its sixth refusal (44;
-/// the-replay-bound-counts-replays-so-a-write-is-tried-six-times-by-default).
+/// times, and reported after its sixth refusal
+/// (the-replay-bound-counts-replays-so-a-write-is-tried-six-times-by-default).
 pub const BOUND: u32 = 5;
 
-/// A write asked for: what it does and who asked, each one line (50), its
-/// bound, how many times it may be replayed on a moved branch, `None` for
-/// [`BOUND`], the age past which a lock is stale (49), and the clock the
-/// lock's times and the commit's date are read from (core.1).
+/// A write asked for: what it does and who asked, each one line
+/// (every-writes-commit-names-what-it-did-and-who-asked), its bound, how
+/// many times it may be replayed on a moved branch, `None` for [`BOUND`],
+/// the age past which a lock is stale, and the clock the lock's times and
+/// the commit's date are read from (no-crate-keeps-state-or-outlives-its-call).
 pub struct Ask<'a> {
     pub what: &'a str,
     pub who: &'a str,
@@ -68,13 +72,13 @@ pub struct Nothing {
 }
 
 /// A write that did not land, the branch unmoved by it. Each refusal after
-/// the lock was taken names the stale lock the write broke, if any (49).
+/// the lock was taken names the stale lock the write broke, if any.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WriteError {
     /// The ask names no one or nothing, or a branch or address git cannot
-    /// be handed; refused before anything was read (50, 71).
+    /// be handed; refused before anything was read.
     Asked { field: &'static str, reason: String },
-    /// The caller's check refused the write at the tip `at` (46).
+    /// The caller's check refused the write at the tip `at`.
     Refused {
         at: Option<String>,
         reason: String,
@@ -89,7 +93,8 @@ pub enum WriteError {
         tries: u32,
         broke: Option<Broken>,
     },
-    /// `recfix` refused a record file of the write (46; core.24).
+    /// `recfix` refused a record file of the write
+    /// (records-are-recutils-at-rest-and-json-in-flight).
     Recfix {
         at: Option<String>,
         path: String,
@@ -99,7 +104,7 @@ pub enum WriteError {
     },
     /// The branch moved on every try, and the write's replays reached its
     /// bound: it was tried `tries` times, the first try and `bound`
-    /// replays (44).
+    /// replays (a-write-lands-only-on-the-tip-it-was-checked-on).
     KeptMoving {
         tries: u32,
         bound: u32,
@@ -205,7 +210,8 @@ impl WriteError {
 
 impl std::error::Error for WriteError {}
 
-/// One line, not empty: what a write does and who asked (50; core.29).
+/// One line, not empty: what a write does and who asked
+/// (every-writes-commit-names-what-it-did-and-who-asked).
 fn one_line(field: &'static str, value: &str) -> Result<(), WriteError> {
     let asked = |reason: &str| {
         Err(WriteError::Asked {
@@ -222,7 +228,9 @@ fn one_line(field: &'static str, value: &str) -> Result<(), WriteError> {
     Ok(())
 }
 
-/// The ask checked before anything is read or run (50, 71; core.3).
+/// The ask checked before anything is read or run
+/// (every-writes-commit-names-what-it-did-and-who-asked,
+/// no-record-of-weirs-holds-a-secret).
 fn check_ask(branch: &Branch, ask: &Ask<'_>) -> Result<(), WriteError> {
     one_line("what", ask.what)?;
     one_line("who", ask.who)?;

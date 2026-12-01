@@ -1,4 +1,4 @@
-# A stage that declares two deliverables (S12).
+# A stage that declares two deliverables.
 [[kinds.bump.stages]]
 name = "code"
 prompt = "prompts/bump-code.md"

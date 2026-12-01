@@ -1,7 +1,7 @@
-//! Builds the pack into the crate: every file under the workspace's `pack/`,
-//! by its path from the pack's root, written to `$OUT_DIR/pack.rs` as
-//! bytes, so the crate holds the pack it was built with wherever it runs
-//! (C.7). A name beginning with `.` is passed over, as `Pack::read` passes
+//! Builds the pack into the crate: every file under the workspace's
+//! `pack/`, by its path from the pack's root, written to `$OUT_DIR/pack.rs`
+//! as bytes, so the crate holds the pack it was built with wherever it
+//! runs. A name beginning with `.` is passed over, as `Pack::read` passes
 //! it over. Cargo builds it again whenever a file under `pack/` changes.
 
 use std::fmt::Write as _;

@@ -1,6 +1,7 @@
 //! The report a host prints last, held to the scenarios of "The report is
-//! written and read as weir-report/1" (capture-take; 23, 76; C.7;
-//! core.22).
+//! written and read as weir-report/1" (capture-take; a-run-is-recorded-whole,
+//! weir-conform-holds-a-host-through-one-seam,
+//! every-record-names-its-format-and-major).
 
 // The fakes are shared with take.rs, which uses all of them.
 use crate::take::{read_report, take, Refused, Report, Take};

@@ -1,7 +1,8 @@
-# A kind's agents table, read with the kind and never returned unread; and
-# a kind's table holding agents and no stages, read as settings given to a
+# A kind's agents table, read with the kind and never returned unread; and a
+# kind's table holding agents and no stages, read as settings given to a
 # kind of that name declared elsewhere, flume's own change among them, and
-# never refused as a kind with no stage (52, 57, C.4).
+# never refused as a kind with no stage
+# (a-kinds-agents-tables-are-returned-as-written).
 satisfies = [52, 57]
 declaration = """
 [kinds.bump.agents]

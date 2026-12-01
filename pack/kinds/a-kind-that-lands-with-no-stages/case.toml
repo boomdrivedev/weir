@@ -1,5 +1,6 @@
-# A kind that lands declaring no stages, as C.4's example does: read as a
-# kind with none (51, 52, 57 as amended at blueprints 51b6316).
+# A kind that lands declaring no stages, as the kind format's example does:
+# read as a kind with none
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 satisfies = [51, 52, 57]
 declaration = """
 [kinds.train]

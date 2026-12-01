@@ -1,6 +1,7 @@
 # An offer carrying a field the contract does not name, holding a
 # secret's value: the host reads no field the contract does not name, so
-# the value reaches no record (2, 13, 71; core.3, core.6).
+# the value reaches no record (an-offer-is-taken-only-whole,
+# no-record-of-weirs-holds-a-secret).
 satisfies = [2, 13, 71]
 limit = 8192
 

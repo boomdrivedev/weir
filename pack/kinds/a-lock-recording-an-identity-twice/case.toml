@@ -1,6 +1,6 @@
 # A lock holds an identity at most once: one that records acme/review@1 in
-# its first and its third entry is refused naming the third, with the
-# first (91, 93).
+# its first and its third entry is refused naming the third, with the first
+# (a-lock-of-kinds-records-each-identity-once-with-its-hash).
 satisfies = [91, 93]
 lock = """
 [[kinds]]

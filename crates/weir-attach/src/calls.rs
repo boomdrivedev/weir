@@ -1,5 +1,6 @@
 //! The calls of version 1 to the cloud's Worker: the attach, a sync token
-//! and a forge token, each one try over HTTP (host-calls; design 7).
+//! and a forge token, each one try over HTTP (host-calls;
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 //!
 //! Each call posts its body as JSON to `<origin>/host/v1/<call>` through a
 //! `ureq` agent made for the call, whose whole timeout is the family's

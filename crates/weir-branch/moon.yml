@@ -1,9 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-branch: the shared-branch write protocol. One task per check, each run
-# from the workspace root (core.39). The pack's protocol cases are inputs: the
-# tests run every one of them. It builds on weir-bounded, whose files are
-# among its inputs (kit:testing.3).
+# from the workspace root (one-task-per-check). The pack's protocol cases are
+# inputs: the tests run every one of them. It builds on weir-bounded, whose
+# files are among its inputs.
 # moon walks the disk for each folder outside the crate's own, so each
 # task leaves out what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).

@@ -1,7 +1,8 @@
 # A lamp of two regions: `power`, moving `on` when `lamp.switch` reads `up`,
 # and `shade`, moving `up` when a `region` guard reads `power` in `on`.
 # Ticked with `power` in `off` and `lamp.switch` read `up`, `power` moves and
-# `shade` does not: every guard reads the state as given (96).
+# `shade` does not: every guard reads the state as given
+# (the-engines-tick-is-one-pure-function).
 satisfies = [96]
 declaration = """
 [kinds.lamp]

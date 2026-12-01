@@ -1,4 +1,4 @@
-//! A decision stands while its state is active (97).
+//! A decision stands while its state is active.
 
 use super::common::*;
 use crate::{decisions, Decision, Standing};

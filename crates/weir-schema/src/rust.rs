@@ -1,6 +1,6 @@
 //! The Rust of a store's schema: typify's types from each version's
 //! document, LiveStore's `Event` derive on each event, and weir's
-//! `SchemaType` impls for each other type (design 5, 6). The Rust of a
+//! `SchemaType` impls for each other type. The Rust of a
 //! schema of calls is typify's types alone, which need serde and nothing
 //! else (call-schema).
 

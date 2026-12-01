@@ -1,10 +1,13 @@
 //! An adapter's lines, JSON Lines on standard output: each exactly one of
-//! an offer, a cursor or a completion (1; C.1; core.5), and never an import
-//! line, which a host's import operation alone reads (63, 64). A line is read to a
-//! JSON value first and each field checked by name, so a refusal names the
-//! field, and a field the contract does not name is ignored (core.6). A
-//! line is written as one line of compact JSON, which reads back the same
-//! (C.1; core.34).
+//! an offer, a cursor or a completion
+//! (an-adapter-line-is-one-offer-cursor-or-completion), and never an import
+//! line, which a host's import operation alone reads
+//! (an-import-is-written-by-the-import-operation-alone). A line is read to
+//! a JSON value first and each field checked by name, so a refusal names
+//! the field, and a field the contract does not name is ignored
+//! (an-offer-is-taken-only-whole). A line is written as one line of compact
+//! JSON, which reads back the same
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter).
 
 use std::fmt;
 
@@ -16,42 +19,44 @@ use time::OffsetDateTime;
 use crate::key::Key;
 use crate::Facts;
 
-/// One line an adapter tells its host (1).
+/// One line an adapter tells its host
+/// (an-adapter-line-is-one-offer-cursor-or-completion).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub enum Line {
     #[serde(rename = "capture")]
     Offer(Offer),
-    /// Opaque: kept as given, and never parsed or compared (8; core.9).
+    /// Opaque: kept as given, and never parsed or compared
+    /// (a-cursor-is-opaque-to-all-but-its-adapter).
     #[serde(rename = "cursor")]
     Cursor(String),
     #[serde(rename = "done")]
     Done(Completion),
 }
 
-/// What is handed to a host for one event (2; C.1).
+/// What is handed to a host for one event (an-offer-is-taken-only-whole).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Offer {
     pub key: Key,
     pub source: String,
     /// The time at the source, in RFC 3339 with its offset, as offered
-    /// (5; core.8).
+    /// (an-event-time-is-the-time-at-the-source).
     pub event_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
-    /// Paths relative to the raw place, none with a `..` segment (6).
+    /// Paths relative to the raw place, none with a `..` segment.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub raw: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub excerpt: Option<Excerpt>,
-    /// The facts its source states, each spelled as C.9 spells it (2, 117;
-    /// core.6).
+    /// The facts its source states, each spelled as the facts and the
+    /// policy spell it (an-offer-is-taken-only-whole).
     #[serde(skip_serializing_if = "Facts::is_empty")]
     pub facts: Facts,
 }
 
-/// An own excerpt: every field of a signal (7, 25).
+/// An own excerpt: every field of a signal (an-offer-is-taken-only-whole).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Excerpt {
     /// Verbatim and whole, never empty.
@@ -64,8 +69,8 @@ pub struct Excerpt {
     pub position: String,
 }
 
-/// Which of five a signal is, spelled in the field `kind` (25; section 10,
-/// question 2).
+/// Which of five a signal is, spelled in the field `kind`
+/// (the-eight-format-rulings-of-the-capture-contract).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Nature {
@@ -76,14 +81,14 @@ pub enum Nature {
     Reaction,
 }
 
-/// The mark a complete run ends with (9).
+/// The mark a complete run ends with (a-run-is-recorded-whole).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Completion {
     pub listed: u64,
     pub failed: Vec<Failure>,
 }
 
-/// One event the listing could not offer, and why (9).
+/// One event the listing could not offer, and why (a-run-is-recorded-whole).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Failure {
     pub what: String,
@@ -255,7 +260,7 @@ fn offer_fields(offer: &Map<String, Value>) -> Result<Offer, Malformed> {
 }
 
 /// A raw path names a file inside the raw place: relative, and with no
-/// `..` segment (6). Where it resolves on disk is the host's to check.
+/// `..` segment. Where it resolves on disk is the host's to check.
 fn check_raw_path(path: &str) -> Result<(), String> {
     if path.is_empty() {
         return Err("is empty".to_string());
@@ -322,15 +327,17 @@ fn read_completion(value: &Value) -> Result<Completion, Malformed> {
     Ok(Completion { listed, failed })
 }
 
-/// The key the field `key` holds, by the key rule (3, 4); `path` names the
-/// field in a refusal, as `key` or `import.capture.key`.
+/// The key the field `key` holds, by the key rule
+/// (one-event-has-one-key-everywhere); `path` names the field in a refusal,
+/// as `key` or `import.capture.key`.
 pub(crate) fn read_key(object: &Map<String, Value>, path: &str) -> Result<Key, Malformed> {
     let key_text = required_string(object, "key", path)?;
     Key::parse(&key_text)
         .map_err(|error| Malformed::field(path, format!("is `{key_text}`: {error}")))
 }
 
-/// The source the field `source` names, never empty (2).
+/// The source the field `source` names, never empty
+/// (an-offer-is-taken-only-whole).
 pub(crate) fn read_source(object: &Map<String, Value>, path: &str) -> Result<String, Malformed> {
     let source = required_string(object, "source", path)?;
     if source.is_empty() {
@@ -340,7 +347,7 @@ pub(crate) fn read_source(object: &Map<String, Value>, path: &str) -> Result<Str
 }
 
 /// The event time the field `event_at` holds, in RFC 3339 with its offset,
-/// kept as written (5; core.8).
+/// kept as written (an-event-time-is-the-time-at-the-source).
 pub(crate) fn read_event_at(object: &Map<String, Value>, path: &str) -> Result<String, Malformed> {
     let event_at = required_string(object, "event_at", path)?;
     if OffsetDateTime::parse(&event_at, &Rfc3339).is_err() {
@@ -352,7 +359,7 @@ pub(crate) fn read_event_at(object: &Map<String, Value>, path: &str) -> Result<S
     Ok(event_at)
 }
 
-/// The nature the field `name` spells, one of the five (25).
+/// The nature the field `name` spells, one of the five.
 pub(crate) fn read_nature(
     object: &Map<String, Value>,
     name: &str,
@@ -576,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn an_offer_stating_a_fact_c9_does_not_spell() {
+    fn an_offer_stating_a_fact_no_offer_may_state() {
         let malformed = refused(&offer_line(
             r#""key": "release/x", "source": "release", "event_at": "2026-10-10T14:02:11Z", "facts": {"says": "request"}"#,
         ));

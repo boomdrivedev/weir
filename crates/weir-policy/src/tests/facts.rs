@@ -1,5 +1,6 @@
 //! A fact is a name with one value or several, and each name has one sort
-//! (117, 118; C.1, C.9; record 0011).
+//! (a-fact-is-a-name-with-values-of-one-of-three-sorts,
+//! weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use crate::{sort, FactError, Facts, Sort, Value};
 use jiff::civil::date;
@@ -101,7 +102,8 @@ fn a_stated_fact_under_an_offers_own_field() {
     let error = refused(json!({"title": "Daily stand-up"}));
     assert_eq!(error.field, "facts.title");
     assert!(error.reason.contains("own `title`"), "{error}");
-    // A rule reads the offer's own fields as stated facts (117).
+    // A rule reads the offer's own fields as stated facts
+    // (a-fact-is-a-name-with-values-of-one-of-three-sorts).
     assert_eq!(sort("title"), Some(Sort::Stated));
 }
 

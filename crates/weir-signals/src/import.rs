@@ -1,14 +1,14 @@
-//! The import operation (75a): captures read before their inbox existed,
-//! carried into it with the pointer, signals and moves each was read with
-//! (37 to 39, 63). Each is held by key like any other capture, so a body
-//! imported twice writes nothing the second time (38); nothing is banked,
-//! no pointer of the host's own is written and no excerpt is looked for
-//! (37); a move not of the six, or without its consequence, is not taken,
-//! and its signal arrives unmoved, but for the one word read as a join
-//! into a proposed item named for its target; every move keeps the note
-//! the body gave with it (39). The import line itself is read in
-//! `weir-capture`; what it carries is handed here as [`ImportedCapture`],
-//! by the one conversion from [`ImportLine`].
+//! The import operation (an-import-is-written-by-the-import-operation-alone):
+//! captures read before their inbox existed, carried into it with the pointer,
+//! signals and moves each was read with. Each is held by key like any other
+//! capture, so a body imported twice writes nothing the second time; nothing is
+//! banked, no pointer of the host's own is written and no excerpt is looked
+//! for; a move not of the six, or without its consequence, is not taken, and
+//! its signal arrives unmoved, but for the one word read as a join into a
+//! proposed item named for its target; every move keeps the note the body gave
+//! with it. The import line itself is read in `weir-capture`; what it carries
+//! is handed here as [`ImportedCapture`], by the one conversion from
+//! [`ImportLine`].
 
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
@@ -21,11 +21,12 @@ use crate::moves::{check_time, NewMove, Word};
 use crate::signal::{signals_rec, ReadSignal, Signal, SignalId};
 use crate::write::{joined_item, NotTaken, Refused, Write};
 
-/// What one import line carries (C.1): the capture as an offer would,
-/// without raw material or an own excerpt, the pointer it was held under,
-/// how it came in, and its signals and moves as read. The key, source and
-/// event time are the line's text, so the import refuses a capture that
-/// names none, whatever built the value (75a).
+/// What one import line carries: the capture as an offer would, without
+/// raw material or an own excerpt, the pointer it was held under, how it
+/// came in, and its signals and moves as read. The key, source and event
+/// time are the line's text, so the import refuses a capture that names
+/// none, whatever built the value
+/// (an-import-is-written-by-the-import-operation-alone).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportedCapture {
     pub key: String,
@@ -33,9 +34,9 @@ pub struct ImportedCapture {
     pub event_at: String,
     pub title: Option<String>,
     pub url: Option<String>,
-    /// As the body gave it, or none (37).
+    /// As the body gave it, or none.
     pub pointer: Option<String>,
-    /// `import:<body>` (22).
+    /// `import:<body>`.
     pub came_in: CameIn,
     /// In the body's order, numbered from 1.
     pub signals: Vec<ImportedSignal>,
@@ -48,7 +49,7 @@ impl From<ImportLine> for ImportedCapture {
     /// the signals with their numbers and the moves with their words,
     /// targets and notes, a target, maker or time the line left out handed
     /// over empty, for the import to refuse as it refuses any move lacking
-    /// one (39, 63, 75a; C.1).
+    /// one (an-import-is-written-by-the-import-operation-alone).
     fn from(line: ImportLine) -> ImportedCapture {
         ImportedCapture {
             key: line.capture.key.as_str().to_string(),
@@ -98,17 +99,20 @@ pub struct ImportedSignal {
 }
 
 /// The one word not of the six an import takes: a move of it is read as a
-/// join into the proposed item its target names (39; core.25).
+/// join into the proposed item its target names
+/// (an-import-is-written-by-the-import-operation-alone).
 pub const NEW_TERRITORY: &str = "new-territory";
 
 /// One move of an imported capture, naming its signal by number, its word
-/// kept as it stands in the body (39).
+/// kept as it stands in the body
+/// (an-import-is-written-by-the-import-operation-alone).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportedMove {
     pub signal: u64,
     pub word: String,
     pub target: String,
-    /// The reason or note the body gave with it, or none (39; C.2).
+    /// The reason or note the body gave with it, or none
+    /// (an-import-is-written-by-the-import-operation-alone).
     pub note: Option<String>,
     pub by: String,
     pub at: String,
@@ -122,7 +126,7 @@ pub struct Imported {
     pub report: ImportReport,
 }
 
-/// What an import reports (75a): the captures written, in the order of
+/// What an import reports: the captures written, in the order of
 /// their lines, the count held, each refusal of a capture refused, and each
 /// move not taken, each with why.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -146,7 +150,8 @@ pub struct CaptureRefused {
 }
 
 /// An imported move not taken: its signal, which arrives unmoved, its word
-/// as the body gave it, the field where there is one, and why (39).
+/// as the body gave it, the field where there is one, and why
+/// (an-import-is-written-by-the-import-operation-alone).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MoveNotTaken {
     pub signal: SignalId,
@@ -157,34 +162,38 @@ pub struct MoveNotTaken {
 
 impl InboxAt {
     /// The import of `captures`, in order, by the machine `machine` at
-    /// `imported_at`, as one write checked at this tip (45, 46), with its
-    /// report (75a).
+    /// `imported_at`, as one write checked at this tip
+    /// (a-write-lands-only-on-the-tip-it-was-checked-on), with its report.
     ///
     /// A capture that names no key or one the key rule refuses, no source,
     /// an event time not in RFC 3339 with its offset, or a way in other
-    /// than an import, is refused whole and reported with the field (4,
-    /// 13). A key the inbox holds, or that an earlier capture of the
-    /// import took, is counted held and passed over with its signals and
-    /// moves (14, 38). A capture whose signals do not number from 1 in
-    /// order, or whose signal lacks a field or names a nature not of the
-    /// five, is refused whole (25, 28). Every other capture is written with
-    /// its pointer as given, the machine and time handed in, unread when it
-    /// has no signals, and its signals as its reading, no excerpt looked
-    /// for (37). Each of its moves is checked as [`InboxAt::make_move`]
+    /// than an import, is refused whole and reported with the field
+    /// (one-event-has-one-key-everywhere, an-offer-is-taken-only-whole). A key
+    /// the inbox holds, or that an earlier capture of the import took, is
+    /// counted held and passed over with its signals and moves
+    /// (an-inbox-holds-one-capture-per-key). A capture whose signals do not
+    /// number from 1 in order, or whose signal lacks a field or names a nature
+    /// not of the five, is refused whole
+    /// (a-signals-identity-is-its-key-and-its-number). Every other capture is
+    /// written with its pointer as given, the machine and time handed in,
+    /// unread when it has no signals, and its signals as its reading, no
+    /// excerpt looked for (an-import-is-written-by-the-import-operation-alone).
+    /// Each of its moves is checked as [`InboxAt::make_move`]
     /// checks one, against the inbox as the import has grown it; one not
     /// taken is reported with the word it came with, its signal left
     /// unmoved, and an imported join makes or grows a proposed item with no
     /// brief. A move of [`NEW_TERRITORY`] is read as a join whose item is
     /// its target, and written as one. Every move written keeps the note
-    /// the body gave, and a drop given none carries its reason (39; C.2).
+    /// the body gave, and a drop given none carries its reason.
     pub fn import(
         &self,
         captures: &[ImportedCapture],
         machine: &str,
         imported_at: OffsetDateTime,
     ) -> Result<Imported, Refused> {
-        // The machine and the time are written as take writes them (17,
-        // 22): a short hostname a pointer can name, and the time in UTC.
+        // The machine and the time are written as take writes them
+        // (raw-material-is-banked-whole-before-its-capture): a short hostname
+        // a pointer can name, and the time in UTC.
         if machine.is_empty() || machine.chars().any(|c| c == ':' || c.is_whitespace()) {
             return Err(NotTaken::field(
                 machine,
@@ -232,7 +241,7 @@ impl InboxAt {
                 taken_at: imported_at.clone(),
                 unread: signals.is_empty(),
                 // An import states no fact: no rule reads an imported
-                // capture (126; core.60).
+                // capture (take-reads-the-policy-in-the-captures-write).
                 facts: Facts::new(),
             };
             write.put(Place::Capture(key.clone()).path(), capture.to_rec());
@@ -323,7 +332,8 @@ impl InboxAt {
 impl ImportedCapture {
     /// Its key, or why it is refused whole before its key is looked up:
     /// no key or one the rule refuses, no source, an event time not in RFC
-    /// 3339 with its offset, or a way in other than an import (4, 13, 75a).
+    /// 3339 with its offset, or a way in other than an import
+    /// (one-event-has-one-key-everywhere, an-offer-is-taken-only-whole).
     fn check(&self) -> Result<Key, CaptureRefused> {
         let refused = |field: &str, why: String| CaptureRefused {
             key: self.key.clone(),
@@ -357,9 +367,10 @@ impl ImportedCapture {
         Ok(key)
     }
 
-    /// Its signals as its reading, numbered from 1 in the body's order, or
-    /// each signal and field that refuses the capture whole (25, 28). No
-    /// excerpt is looked for in raw material (26, 37).
+    /// Its signals as its reading, numbered from 1 in the body's order, or each
+    /// signal and field that refuses the capture whole
+    /// (a-signals-identity-is-its-key-and-its-number). No excerpt is looked for
+    /// in raw material (an-import-is-written-by-the-import-operation-alone).
     fn read_signals(&self, key: &Key) -> Result<Vec<Signal>, Vec<CaptureRefused>> {
         let mut signals = Vec::with_capacity(self.signals.len());
         let mut refused = Vec::new();
@@ -406,7 +417,8 @@ mod tests {
 
     /// The line of "A release capture with one signal and one move"
     /// (import-lines), with a note added to its move, come in from folders
-    /// named for no tool, since this crate names none (core.2).
+    /// named for no tool, since this crate names none
+    /// (weirs-code-names-no-tool-of-the-family-and-no-source).
     const RELEASE: &str = r#"{"import": {"capture": {"key": "release/mise/2026.10.10", "source": "release", "event_at": "2026-10-10T14:02:11Z", "title": "mise 2026.10.10"}, "pointer": "mac-studio:~/.local/state/x/", "came_in": "import:old-folders", "signals": [{"n": 1, "kind": "ask", "asserted_by": "jdx/mise", "assertion": "mise 2026.10.10 is released.", "subjects": ["release"], "argues_with": [], "excerpt": "notes", "position": "release notes"}], "moves": [{"signal": 1, "move": "route", "target": "unit/bump-mise", "note": "the pin is behind", "by": "planner", "at": "2026-10-11T00:00:00Z"}]}}"#;
 
     #[test]

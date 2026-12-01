@@ -1,6 +1,9 @@
 //! A take given a policy reads it in the capture's write, held to the
 //! scenarios of capture-take, through the fakes of a host's inbox and bank
-//! (125 to 128; C.1 step 5, C.9; core.13, core.14, core.16, core.60).
+//! (take-reads-the-policy-in-the-captures-write,
+//! a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+//! two-hosts-given-the-same-lines-write-the-same-records,
+//! a-signals-excerpt-stands-verbatim-in-its-raw-material).
 
 use crate::take::{take, OwnSignal, Take, Taken};
 use crate::{CameIn, Nature, RuleMove, RuleOutcome};

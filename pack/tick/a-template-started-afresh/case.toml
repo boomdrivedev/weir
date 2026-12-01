@@ -1,7 +1,7 @@
 # The lamp is ticked in `off` with `lamp.switch` read `up`, the bulb an
 # earlier `on` ran left at `power.on.glow` in `lit`. `on` is entered, the
 # earlier bulb is set aside under `power.on#1` with `glow` in `lit`, and a
-# fresh one starts with `glow` in `warming` (97).
+# fresh one starts with `glow` in `warming`.
 satisfies = [97]
 declaration = """
 [kinds.lamp]

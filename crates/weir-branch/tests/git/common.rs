@@ -317,7 +317,8 @@ pub fn recfix_says(text: &str) -> Option<String> {
     (!output.status.success()).then(|| String::from_utf8_lossy(&output.stderr).into_owned())
 }
 
-/// Holds `text` to `recfix`, as a write is held before it lands (core.24).
+/// Holds `text` to `recfix`, as a write is held before it lands
+/// (records-are-recutils-at-rest-and-json-in-flight).
 pub fn recfix(text: &str) {
     if let Some(said) = recfix_says(text) {
         panic!("recfix refused:\n{text}\n{said}");

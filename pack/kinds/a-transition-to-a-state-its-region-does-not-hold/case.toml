@@ -1,6 +1,6 @@
-# S20: persona's test state's first transition names `tested`, a state its
-# region does not hold. The declaration is refused naming the transition's
-# `to` (95; C.4).
+# persona's test state's first transition names `tested`, a state its region
+# does not hold. The declaration is refused naming the transition's `to`
+# (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 satisfies = [95]
 declaration = """
 [kinds.bump]

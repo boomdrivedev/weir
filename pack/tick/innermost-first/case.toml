@@ -1,6 +1,7 @@
 # The lamp is ticked in `on`, `level` in `dim`, with `lamp.level` read 7 and
 # `lamp.faulty` read `true`. `level`, the inner region, moves to `bright`
-# first, and then `power` moves to `off`, each once (96).
+# first, and then `power` moves to `off`, each once
+# (the-engines-tick-is-one-pure-function).
 satisfies = [96]
 declaration = """
 [kinds.lamp]

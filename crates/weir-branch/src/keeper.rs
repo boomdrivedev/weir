@@ -1,11 +1,11 @@
 //! The branch's keeper: reading a branch at one tip, the files at that tip,
-//! and moving the branch from the tip read to the next (78 to 80; C.3).
+//! and moving the branch from the tip read to the next.
 //!
 //! A branch lies on a remote, reached from a bare cache the caller names,
 //! or in a repository with no remote. Reading a remote fetches its tip into
-//! the cache's `refs/weir/<branch>` and changes nothing on the branch (I7);
-//! a tip once read stays readable whole from the cache however the branch
-//! moves after (80).
+//! the cache's `refs/weir/<branch>` and changes nothing on the branch; a
+//! tip once read stays readable whole from the cache however the branch
+//! moves after.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -24,19 +24,20 @@ pub type Files = BTreeMap<String, String>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
     /// On a remote at `url`, reached from the bare cache at `cache`, where
-    /// commits are made and the lock lies (C.3).
+    /// commits are made and the lock lies.
     Remote { cache: PathBuf, url: String },
-    /// In the repository whose git directory is `git_dir`, with no remote
-    /// (48).
+    /// In the repository whose git directory is `git_dir`, with no remote.
     Local { git_dir: PathBuf },
 }
 
 /// A shared branch: its name, where it lies, the most a try of a git call
 /// that reaches its remote may take, `weir-bounded`'s limit, which no
 /// caller sets, and its caller's halt, at which each try ends when it
-/// comes before the limit (C.3; record 0008 as amended 2026-11-12;
-/// core.53). Two branches are equal when their names, places and limits
-/// are and their halts share one flag.
+/// comes before the limit
+/// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Two branches
+/// are equal when their names, places and limits are and their halts share
+/// one flag.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Branch {
     name: String,
@@ -81,8 +82,9 @@ impl Branch {
     /// of it, the fetch, the listing and the push, ends at the branch's
     /// limit or at that halt, whichever comes first, and one begun with it
     /// set runs no git. A branch with no remote makes no try, and its calls
-    /// run to their end whatever its halt says (48; C.3; record 0008 as
-    /// amended 2026-11-12; core.53).
+    /// run to their end whatever its halt says
+    /// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+    /// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
     pub fn with_halt(self, halt: Halt) -> Branch {
         Branch { halt, ..self }
     }
@@ -156,7 +158,8 @@ fn check_name(name: &str) -> Result<(), String> {
 }
 
 /// A remote's address: never one holding a password, which would reach a
-/// command line (71; core.3). The refusal names the address without it.
+/// command line (no-record-of-weirs-holds-a-secret). The refusal names the
+/// address without it.
 pub(crate) fn check_url(url: &str) -> Result<(), String> {
     if url.is_empty() {
         return Err("the remote's address is empty".to_string());
@@ -267,7 +270,7 @@ impl fmt::Display for TipError {
 impl std::error::Error for TipError {}
 
 /// The commit a branch was read at, whose files read as they stood there
-/// however the branch moves after (78, 80).
+/// however the branch moves after.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tip {
     commit: String,
@@ -395,13 +398,14 @@ impl Tip {
     }
 }
 
-/// Reads `branch`: the commit it stands at, or none when it does not exist
-/// (78). A remote's tip is fetched into the cache, made with
+/// Reads `branch`: the commit it stands at, or none when it does not exist.
+/// A remote's tip is fetched into the cache, made with
 /// `git init --bare` when it is missing; nothing on the branch changes. The
 /// fetch, and the listing that says whether a branch not fetched exists,
 /// are each one try to the branch's limit or its caller's halt, whichever
-/// comes first, a stopped or halted one failing the read (69; C.3; record
-/// 0008 as amended 2026-11-12; core.53).
+/// comes first, a stopped or halted one failing the read
+/// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 pub fn read(branch: &Branch) -> Result<Option<Tip>, Failure> {
     branch
         .check()
@@ -516,8 +520,10 @@ pub(crate) enum Moved {
 /// expected value, never with force, as one try to the branch's limit or
 /// its caller's halt, whichever comes first, a stopped or halted one
 /// failing the move; with no remote by `update-ref` from the tip, forty
-/// zeros for none, whatever the halt says (44, 48, 79; C.3 step 4; record
-/// 0008 as amended 2026-11-12; core.27, core.53).
+/// zeros for none, whatever the halt says
+/// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+/// a-write-is-one-commit-pushed-with-its-expected-tip,
+/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 pub(crate) fn move_to(
     branch: &Branch,
     tip: Option<&Tip>,
@@ -535,7 +541,7 @@ pub(crate) fn move_to(
             );
             // One try to the branch's limit or its caller's halt: a stopped
             // or halted push fails the move and is no refusal, so it is
-            // never replayed (C.3; core.26).
+            // never replayed (a-write-lands-only-on-the-tip-it-was-checked-on).
             let pushed = git
                 .reach(
                     &[

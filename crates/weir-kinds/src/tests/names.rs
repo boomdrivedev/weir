@@ -1,7 +1,8 @@
-//! A source's name and a kind's name are one or more ASCII letters,
-//! digits, `_` and `-`, and `read-kinds` refuses a kind's table or a
-//! table of settings under any other key, naming it (57, 88; C.4 as
-//! amended at blueprints 361a599; core.42; record 0004).
+//! A source's name and a kind's name are one or more ASCII letters, digits,
+//! `_` and `-`, and `read-kinds` refuses a kind's table or a table of
+//! settings under any other key, naming it
+//! (a-kinds-identity-is-its-source-name-and-version,
+//! a-kinds-name-is-letters-digits-underscore-and-hyphen-and-a-package-holds-no-symbolic-link).
 
 use crate::{check_name, read_kinds, Problem};
 

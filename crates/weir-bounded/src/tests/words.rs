@@ -1,5 +1,6 @@
 //! The family's limit and grace, and a stopped or halted call's words
-//! (C.3; record 0008 as amended 2026-11-12; core.53).
+//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
 use std::time::Duration;
 

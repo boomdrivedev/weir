@@ -1,5 +1,5 @@
-# An own excerpt ending with the line a host adds when it cuts one: an
-# adapter never cuts an excerpt (12, 20).
+# An own excerpt ending with the line a host adds when it cuts one
+# (the-excerpt-cut-is-one-function): an adapter never cuts an excerpt.
 satisfies = [12]
 exited_ok = true
 passes = false

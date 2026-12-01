@@ -1,6 +1,6 @@
-//! A package's content hash is C.4's, over every regular file with its
-//! path, and spells and reads back as `sha256:` and 64 lowercase hex
-//! digits (90, C.4; S18; core.44).
+//! A package's content hash is the kind format's, over every regular file
+//! with its path, and spells and reads back as `sha256:` and 64 lowercase
+//! hex digits (a-packages-content-hash-is-one-function).
 
 use crate::ContentHash;
 
@@ -11,7 +11,8 @@ const KNOWN: [(&str, &str); 2] = [("a.md", "one\n"), ("a/b.md", "two\n")];
 
 const KNOWN_HASH: &str = "sha256:9fd22069b62b656b446d5cc2b60f897a2640d2d005bab6cfb39d6289ca8a9cf8";
 
-// A package's content hash is C.4's, over every regular file.
+// A package's content hash is the kind format's, over every regular file
+// (a-packages-content-hash-is-one-function).
 
 #[test]
 fn a_known_packages_hash() {
@@ -29,7 +30,7 @@ fn files_are_hashed_in_byte_order_of_their_paths_whatever_order_they_come_in() {
 }
 
 #[test]
-fn one_byte_changed_s18() {
+fn one_byte_changed() {
     let before = ContentHash::of(KNOWN);
     let changed = ContentHash::of([("a.md", "one\n"), ("a/b.md", "twO\n")]);
     assert_ne!(changed, before);

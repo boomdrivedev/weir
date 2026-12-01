@@ -1,9 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-capture: the capture contract. One task per check, each run from the
-# workspace root (core.39). It builds on weir-policy, and weir-policy on
-# weir-cadence, so both crates are among each task's inputs
-# (kit:testing.3).
+# workspace root (one-task-per-check). It builds on weir-policy, and
+# weir-policy on weir-cadence, so both crates are among each task's
+# inputs.
 # moon walks the disk for each folder outside the crate's own, so each
 # task leaves out what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).

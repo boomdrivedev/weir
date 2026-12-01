@@ -1,11 +1,12 @@
 //! The command's own code, and the example host's beside it, names no tool
 //! of the family: what it says of a body it imports comes from the crate
-//! that reads it (core.2).
+//! that reads it (weirs-code-names-no-tool-of-the-family-and-no-source).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The names core.2 rules out, each read as a whole word in any case.
+/// The names weir's rule on tool names rules out, each read as a whole word
+/// in any case.
 const TOOLS: [&str; 8] = [
     "millpond",
     "flume",

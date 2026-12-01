@@ -1,6 +1,7 @@
-# The same adapter runs the next day and offers the same release again
-# (S2): the inbox holds its key, so nothing is written or banked, the
-# later offer changes nothing of the capture, and the run counts it held.
+# The same adapter runs the next day and offers the same release again:
+# the inbox holds its key, so nothing is written or banked, the later
+# offer changes nothing of the capture, and the run counts it held
+# (an-inbox-holds-one-capture-per-key).
 satisfies = [14, 16, 23]
 limit = 8192
 

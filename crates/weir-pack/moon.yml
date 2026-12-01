@@ -1,11 +1,10 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-pack: the conformance pack. One task per check, each run from the
-# workspace root (core.39). The pack's files are built into the crate, so
-# every file under pack/ is among each task's inputs, beside the capture,
-# delivery, kinds and engine crates it builds on, weir-policy and
-# weir-cadence, which the capture crate builds on, and the toolchain's
-# (kit:testing.3).
+# workspace root (one-task-per-check). The pack's files are built into
+# the crate, so every file under pack/ is among each task's inputs, beside
+# the capture, delivery, kinds and engine crates it builds on, weir-policy
+# and weir-cadence, which the capture crate builds on, and the toolchain's.
 # moon walks the disk for each folder outside the crate's own, so each
 # task leaves out what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).

@@ -1,5 +1,5 @@
-//! Whether a thing is due (59), caught up once (60), on daylight-saving
-//! days (C.5), and through the clock (83 to 85).
+//! Whether a thing is due, caught up once, on daylight-saving days, and
+//! through the clock (cadence-reads-a-schedule-the-last-run-and-now-alone).
 
 use std::cell::RefCell;
 

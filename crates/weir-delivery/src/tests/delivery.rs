@@ -1,6 +1,9 @@
 //! A delivery's records, held to delivery-records' "A delivery's records are
 //! the four of C.8", "A message keeps its lines" and "A delivery's expiry is
-//! its recorded time and its span" (100, 104; C.8; core.49).
+//! its recorded time and its span"
+//! (a-delivery-is-recorded-once-per-key-and-never-changes,
+//! a-deliverys-records-name-four-formats,
+//! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 
 use crate::{
     Confirmation, Delivery, Handover, Key, Known, Message, Reader, Record, Span, Time, Way,

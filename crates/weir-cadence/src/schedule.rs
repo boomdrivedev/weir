@@ -1,4 +1,4 @@
-//! A schedule, read as five-field cron and nothing more (C.5).
+//! A schedule, read as five-field cron and nothing more.
 //!
 //! The search for the times a schedule names is croner's. croner reads more
 //! than five-field cron, with no switch to refuse the rest, so the text is
@@ -12,15 +12,15 @@ use croner::Cron;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 
-/// A schedule (59), five-field cron read in the time zone of the now it is
-/// asked against (C.5).
+/// A schedule, five-field cron read in the time zone of the now it is
+/// asked against (cadence-reads-a-schedule-the-last-run-and-now-alone).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Schedule {
     cron: Cron,
 }
 
 impl Schedule {
-    /// Reads `text` as five-field cron (59; C.5), or refuses it naming the
+    /// Reads `text` as five-field cron, or refuses it naming the
     /// field and the token that is not.
     pub fn parse(text: &str) -> Result<Schedule, ScheduleError> {
         let text = text.trim();
@@ -49,8 +49,8 @@ impl Schedule {
 
     /// The first time the schedule names strictly after `instant`, read in
     /// `zone`, or none when it names no later time. A rule's item is named
-    /// for the first time its window names after the item's making (129;
-    /// C.9).
+    /// for the first time its window names after the item's making
+    /// (cadence-reads-a-schedule-the-last-run-and-now-alone).
     pub fn first_after(&self, instant: Timestamp, zone: &TimeZone) -> Option<Zoned> {
         // Searched from the instant's whole second, that second included, so
         // a fraction past a named time never decides whether it was passed.
@@ -65,8 +65,8 @@ impl Schedule {
     }
 }
 
-/// Why a schedule was refused (59): the part of it that is not five-field
-/// cron (C.5).
+/// Why a schedule was refused: the part of it that is not five-field
+/// cron.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScheduleError {
     /// Other than five fields: the count found.
@@ -128,7 +128,7 @@ impl fmt::Display for ScheduleError {
 
 impl std::error::Error for ScheduleError {}
 
-/// One of the five fields of a schedule (59; C.5).
+/// One of the five fields of a schedule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Field {
     /// The minute, 0 to 59.
@@ -155,7 +155,7 @@ impl fmt::Display for Field {
     }
 }
 
-/// Why a token of a field of a schedule is refused (59; C.5).
+/// Why a token of a field of a schedule is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     /// A specifier five-field cron does not have: `L`, `W`, `#`, `?` or `+`.

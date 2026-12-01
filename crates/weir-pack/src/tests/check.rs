@@ -1,7 +1,8 @@
 //! The pack's check, over packs built in temporary folders, held to the
 //! scenarios of conformance-pack: one folder per case under its shape, the
-//! index, a number naming no clause and a counted clause no case cites
-//! (S16), and the same verdict from fixed inputs alone (67, 68; core.35).
+//! index, a number naming no clause and a counted clause no case cites,
+//! and the same verdict from fixed inputs alone
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::fs;
 use std::path::Path;
@@ -9,8 +10,8 @@ use std::path::Path;
 use crate::{check, Clause, Fault, Pack, Shape};
 
 /// A small index: one clause or a few in each counted section, A.13 and
-/// A.14 among them, the pack's own and the never-does clauses, and a section of Part
-/// B.
+/// A.14 among them, the pack's own and the never-does clauses, and a
+/// section of Part B.
 const INDEX: &str = r#"statement = "boomdrivedev/blueprints:design/weir/requirements.md"
 commit = "ae9d782"
 
@@ -314,7 +315,7 @@ fn a_clause_of_part_a_cited_by_no_case() {
 }
 
 #[test]
-fn a_clause_of_a14_cited_by_no_case() {
+fn a_delivery_clause_cited_by_no_case() {
     let files = with(
         &passing(),
         "delivery/a-second-confirmation/case.toml",
@@ -324,7 +325,7 @@ fn a_clause_of_a14_cited_by_no_case() {
 }
 
 #[test]
-fn a_clause_of_a13_cited_by_no_case() {
+fn an_engine_clause_cited_by_no_case() {
     let files = with(
         &passing(),
         "tick/a-response-applied-once/case.toml",

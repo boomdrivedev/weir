@@ -1,4 +1,4 @@
-# flume reads its own change@2 (S10): construct, code and verify delivering
+# flume reads its own change@2: construct, code and verify delivering
 # a change written, tasks ticked and a change archived, its code stage
 # repeating per task group. It reads the same twice, and reading changes
 # nothing.

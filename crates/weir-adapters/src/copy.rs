@@ -1,5 +1,6 @@
 //! A file copied into the raw place as its raw material, hashed as it is
-//! copied, so the bytes banked are the bytes keyed (6, 61, 62; core.34).
+//! copied, so the bytes banked are the bytes keyed
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter).
 //! The copy is written under a temporary name in the raw place and renamed
 //! to `<sha256>/<file name>` once its hash is known.
 

@@ -1,6 +1,6 @@
 //! The toy the engine's tests run: a lamp and the bulb it runs, built from
 //! the engine's types with no reading of TOML, naming only a lamp's and a
-//! bulb's atoms (98).
+//! bulb's atoms (the-engines-tick-is-one-pure-function).
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -121,7 +121,7 @@ pub fn bulb() -> Statechart {
     )
 }
 
-/// S21's lamp: `power`'s two states alone, `off` moving `on` when
+/// A lamp: `power`'s two states alone, `off` moving `on` when
 /// `lamp.switch` reads `up`, and `on` planning `light` on entry.
 pub fn s21_lamp() -> Statechart {
     let off = State {

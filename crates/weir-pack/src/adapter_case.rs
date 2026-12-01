@@ -1,12 +1,13 @@
-//! The adapter shape's cases (65; C.7), of two kinds. A case of lines fixes
-//! a run's lines in (`lines.jsonl`), its raw place where it has one
-//! (`raw/`), whether it exited reporting success, whether it is checked as
-//! a meeting adapter with the fixture's facts, and the verdict the checks
-//! must give out. A case of a built-in adapter names the adapter, its
-//! input, a folder or a file of the case, the modification times its files
-//! are given, and the lines it must print (`lines.jsonl`), which must also
-//! pass the checks (61, 62, 64). Each reads whole, and a field the format
-//! does not name fails the read, naming the case and the field.
+//! The adapter shape's cases, of two kinds. A case of lines fixes a run's
+//! lines in (`lines.jsonl`), its raw place where it has one (`raw/`),
+//! whether it exited reporting success, whether it is checked as a meeting
+//! adapter with the fixture's facts, and the verdict the checks must give
+//! out. A case of a built-in adapter names the adapter, its input, a folder
+//! or a file of the case, the modification times its files are given, and
+//! the lines it must print (`lines.jsonl`), which must also pass the checks
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter). Each reads
+//! whole, and a field the format does not name fails the read, naming the
+//! case and the field.
 
 use std::collections::BTreeMap;
 
@@ -56,9 +57,9 @@ pub struct ExpectedBreach {
 /// A built-in adapter a case names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuiltIn {
-    /// The folder drop, given a folder (61).
+    /// The folder drop, given a folder.
     Folder,
-    /// The meeting file, given a file (62).
+    /// The meeting file, given a file.
     Meeting,
 }
 

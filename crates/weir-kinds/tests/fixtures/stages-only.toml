@@ -1,5 +1,6 @@
 # A kind that declares only its stages: every other field reads as the
-# format says when left out (C.4).
+# format says when left out
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [[kinds.tidy.stages]]
 name = "code"
 prompt = "prompts/tidy.md"

@@ -1,7 +1,8 @@
 //! The cut: an own excerpt shortened at a line, with one closing line
-//! saying what was left out, to keep within the limit (20; core.12). It is
-//! the only cut: every host cuts with it, so every host cuts the same way
-//! (24).
+//! saying what was left out, to keep within the limit
+//! (the-excerpt-cut-is-one-function). It is the only cut: every host cuts
+//! with it, so every host cuts the same way
+//! (two-hosts-given-the-same-lines-write-the-same-records).
 
 const OPEN: &str = "[cut: ";
 const CLOSE: &str = " left out, banked whole with the capture]";
@@ -29,9 +30,10 @@ pub struct Cut {
     pub left_out: Option<LeftOut>,
 }
 
-/// The line the host adds to a cut excerpt (20), in C.1's one spelling:
-/// the numbers in decimal, and `lines` and `bytes` whatever they are, so
-/// every host writes the same (24).
+/// The line the host adds to a cut excerpt
+/// (the-excerpt-cut-is-one-function), in one spelling: the numbers in
+/// decimal, and `lines` and `bytes` whatever they are, so every host
+/// writes the same (two-hosts-given-the-same-lines-write-the-same-records).
 pub fn closing_line(left_out: LeftOut) -> String {
     let LeftOut { lines, bytes } = left_out;
     format!("{OPEN}{lines} lines and {bytes} bytes{CLOSE}")

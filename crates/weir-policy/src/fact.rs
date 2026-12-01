@@ -1,11 +1,12 @@
-//! A fact's names, values and sorts (117, 118; C.9).
+//! A fact's names, values and sorts
+//! (a-fact-is-a-name-with-values-of-one-of-three-sorts).
 //!
 //! A fact is a name with one value or several, each a text, a number, true
-//! or false, or a date (117). In flight it is a key of an object, each value
+//! or false, or a date. In flight it is a key of an object, each value
 //! JSON's string, number or boolean, a date being a string that reads as an
-//! RFC 3339 full-date, or a list of them (C.1, C.9). Its name gives its
-//! sort: stated by a source, joined by a host, or read by a reader (117 to
-//! 120; record 0011).
+//! RFC 3339 full-date, or a list of them. Its name gives its sort: stated
+//! by a source, joined by a host, or read by a reader
+//! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -14,17 +15,20 @@ use jiff::civil::Date;
 use serde::{Serialize, Serializer};
 use serde_json::Number;
 
-/// One value of a fact (117): a text, a number, true or false, or a date.
+/// One value of a fact (a-fact-is-a-name-with-values-of-one-of-three-sorts): a text, a
+/// number, true or false, or a date.
 #[derive(Clone, Debug)]
 pub enum Value {
     /// A text, as written.
     Text(String),
     /// A number, one value however it is spelled: `900` and `900.0` are
-    /// equal (record 0011).
+    /// equal
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     Number(Number),
     /// True or false.
     Bool(bool),
-    /// A date, spelled as an RFC 3339 full-date in a string (C.9).
+    /// A date, spelled as an RFC 3339 full-date in a string
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     Date(Date),
 }
 
@@ -45,8 +49,9 @@ impl Eq for Value {}
 
 impl Value {
     /// The value a JSON scalar spells, or none for `null`, an object or a
-    /// list (117; C.9). A string that reads as an RFC 3339 full-date is a
-    /// date.
+    /// list
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
+    /// A string that reads as an RFC 3339 full-date is a date.
     pub fn from_json(json: &serde_json::Value) -> Option<Value> {
         match json {
             serde_json::Value::String(text) => Some(Value::from_text(text)),
@@ -57,7 +62,8 @@ impl Value {
     }
 
     /// The value a string spells: a date where it is an RFC 3339
-    /// full-date, `YYYY-MM-DD`, and a text otherwise (C.9).
+    /// full-date, `YYYY-MM-DD`, and a text otherwise
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     pub fn from_text(text: &str) -> Value {
         match full_date(text) {
             Some(date) => Value::Date(date),
@@ -99,32 +105,35 @@ fn full_date(text: &str) -> Option<Date> {
     Date::new(year, i8::try_from(month).ok()?, i8::try_from(day).ok()?).ok()
 }
 
-/// Which of three a fact is, by its name (117 to 120; C.9).
+/// Which of three a fact is, by its name
+/// (a-fact-is-a-name-with-values-of-one-of-three-sorts).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Sort {
     /// Stated by a source in its capture's offer: lowercase letters,
     /// digits, `_` and `-`, and the offer's own `source`, `title` and
-    /// `event_at` (117, 118).
+    /// `event_at` (a-fact-is-a-name-with-values-of-one-of-three-sorts).
     Stated,
     /// Joined by a host from its people list: `attendee.` or `speaker.`,
-    /// then `name`, `role`, `teams`, `org` or `client` (119).
+    /// then `name`, `role`, `teams`, `org` or `client`
+    /// (a-fact-is-a-name-with-values-of-one-of-three-sorts).
     Joined,
     /// Read by a reader: `says`, `speaker`, `about`, `owner` or `due`
-    /// (120).
+    /// (a-fact-is-a-name-with-values-of-one-of-three-sorts).
     Read,
 }
 
-/// The read facts' names (120; C.9).
+/// The read facts' names.
 const READ: [&str; 5] = ["says", "speaker", "about", "owner", "due"];
 
-/// Whom a joined fact is of (119; C.9).
+/// Whom a joined fact is of.
 const WHOM: [&str; 2] = ["attendee", "speaker"];
 
-/// What a joined fact gives of whom it is of (119; C.9).
+/// What a joined fact gives of whom it is of.
 const JOINED: [&str; 5] = ["name", "role", "teams", "org", "client"];
 
 /// The stated facts an offer gives as fields of its own, never in its
-/// `facts` (117; record 0011).
+/// `facts`
+/// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 const OWN_FIELDS: [&str; 3] = ["source", "title", "event_at"];
 
 /// The facts whose every value is a text: an offer's own `source` and
@@ -138,7 +147,7 @@ pub(crate) fn is_text(name: &str) -> bool {
     TEXTS.contains(&name)
 }
 
-/// The sort C.9 gives the name `name`, or none where it spells none.
+/// The sort the name `name` spells, or none where it spells none.
 pub fn sort(name: &str) -> Option<Sort> {
     if READ.contains(&name) {
         return Some(Sort::Read);
@@ -154,7 +163,7 @@ pub fn sort(name: &str) -> Option<Sort> {
 }
 
 /// Why facts were refused, naming the field: `facts.<name>`, or
-/// `facts.<name>[<n>]` for one value of a list, or `fact` at rest (C.9).
+/// `facts.<name>[<n>]` for one value of a list, or `fact` at rest.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FactError {
     /// The field refused.
@@ -181,7 +190,8 @@ impl fmt::Display for FactError {
 impl std::error::Error for FactError {}
 
 /// Facts: each name with its values, in the names' order, each fact's
-/// values in the order given, and never a name with none (117).
+/// values in the order given, and never a name with none
+/// (a-fact-is-a-name-with-values-of-one-of-three-sorts).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Facts {
     facts: BTreeMap<String, Vec<Value>>,
@@ -226,9 +236,11 @@ impl Facts {
         }
     }
 
-    /// The stated facts of an offer's `facts` object (2, 117; C.1, C.9):
-    /// names of the stated sort alone, but the offer's own `source`,
-    /// `title` and `event_at`, each with values of 117's forms.
+    /// The stated facts of an offer's `facts` object
+    /// (an-offer-is-taken-only-whole,
+    /// a-fact-is-a-name-with-values-of-one-of-three-sorts): names of the stated sort
+    /// alone, but the offer's own `source`, `title` and `event_at`, each with
+    /// values of a fact's forms.
     pub fn stated(json: &serde_json::Value) -> Result<Facts, FactError> {
         Facts::of_sort(json, |name| match sort(name) {
             _ if OWN_FIELDS.contains(&name) => Err(format!(
@@ -241,9 +253,10 @@ impl Facts {
         })
     }
 
-    /// The read facts of a reader's object (120; C.9): names of the read
-    /// sort alone, each with values of 117's forms. Whether a value is on
-    /// its list is the reading's to check.
+    /// The read facts of a reader's object
+    /// (a-fact-is-a-name-with-values-of-one-of-three-sorts): names of the read sort
+    /// alone, each with values of a fact's forms. Whether a value is on its
+    /// list is the reading's to check.
     pub fn read(json: &serde_json::Value) -> Result<Facts, FactError> {
         Facts::of_sort(json, |name| match sort(name) {
             Some(Sort::Read) => Ok(()),
@@ -288,7 +301,7 @@ impl Facts {
     }
 
     /// The facts as an object, a fact of one value as the value and one of
-    /// several as a list (C.1, C.9).
+    /// several as a list.
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::Value::Object(
             self.facts
@@ -310,7 +323,8 @@ impl Facts {
 impl Facts {
     /// The facts at rest: one text per value, `<name> <value as JSON>`, in
     /// the names' order, each fact's values in the order given, each the
-    /// value of one `fact` field (C.2, C.9; record 0011).
+    /// value of one `fact` field
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     pub fn to_fields(&self) -> Vec<String> {
         self.facts
             .iter()
@@ -325,7 +339,8 @@ impl Facts {
     /// The stated facts `fact` fields hold, each `<name> <value as JSON>`,
     /// a name's values gathered in the order written, so a fact of one
     /// value and a list of one read back alike; a field of another shape is
-    /// refused naming `fact` (C.2, C.9; record 0011).
+    /// refused naming `fact`
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     pub fn from_fields<'a>(fields: impl IntoIterator<Item = &'a str>) -> Result<Facts, FactError> {
         let mut facts = Facts::new();
         for field in fields {
@@ -365,7 +380,7 @@ impl Serialize for Facts {
 
 const NOT_SPELLED: &str = "is not a fact's name C.9 spells: lowercase letters, digits, `_` and `-`";
 
-/// Why a JSON value is no value of 117's forms.
+/// Why a JSON value is no value of a fact's forms.
 fn not_a_value(json: &serde_json::Value) -> &'static str {
     match json {
         serde_json::Value::Null => "is null, not a text, a number, true or false, or a date",

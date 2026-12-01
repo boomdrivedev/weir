@@ -1,5 +1,5 @@
 //! Firing plans its effects, each only while its proof is absent, and
-//! records the move (96).
+//! records the move (the-engines-tick-is-one-pure-function).
 
 use super::common::*;
 use crate::toml::{Table, Value};

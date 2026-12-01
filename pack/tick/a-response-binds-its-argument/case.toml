@@ -1,7 +1,7 @@
 # The lamp is ticked in `off` with `r1` answering `mode warm`. `power` moves
 # from `off` to `off` taking `r1` with the argument `warm`, plans `set_mode`
 # with `mode` given `warm` for `$response`, and keeps the time `off` was
-# entered (96, 97).
+# entered.
 satisfies = [96, 97]
 declaration = """
 [kinds.lamp]

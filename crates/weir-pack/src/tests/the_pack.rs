@@ -1,6 +1,8 @@
 //! weir's own pack passes its own check, held to "weir's pack passes its
-//! own check" (conformance-pack; 67; core.35), its cases of each of the
-//! eight shapes read, `tick` and `delivery` among them.
+//! own check" (conformance-pack;
+//! every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises),
+//! its cases of each of the eight shapes read, `tick` and `delivery` among
+//! them.
 
 use std::collections::BTreeSet;
 
@@ -29,7 +31,7 @@ fn the_repositorys_pack() {
 }
 
 #[test]
-fn the_branch_cases_cite_44_to_50() {
+fn the_branch_cases_cite_every_counted_clause_on_the_shared_branch() {
     let pack = Pack::embedded();
     let cited: BTreeSet<Clause> = pack
         .cases(Shape::Branch)
@@ -45,7 +47,7 @@ fn the_branch_cases_cite_44_to_50() {
 }
 
 #[test]
-fn the_delivery_cases_cite_100_to_107() {
+fn the_delivery_cases_cite_every_counted_clause_on_deliveries() {
     let pack = Pack::embedded();
     let cited: BTreeSet<Clause> = pack
         .cases(Shape::Delivery)
@@ -61,7 +63,7 @@ fn the_delivery_cases_cite_100_to_107() {
 }
 
 #[test]
-fn the_tick_cases_cite_96_to_99() {
+fn the_tick_cases_cite_every_clause_on_the_engine_and_the_tick() {
     let pack = Pack::embedded();
     let cited: BTreeSet<Clause> = pack
         .cases(Shape::Tick)

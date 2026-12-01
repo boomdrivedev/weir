@@ -1,8 +1,9 @@
 //! Cadence in processes of their own time zones: the same three values give
-//! the same answer whatever the process's zone (59), and the machine's now
-//! is in the machine's local zone (83, C.5). Each case runs this test binary
-//! again with `TZ` set, so no test shares an environment variable with
-//! another thread.
+//! the same answer whatever the process's zone, and the machine's now is
+//! in the machine's local zone
+//! (cadence-reads-a-schedule-the-last-run-and-now-alone). Each case runs
+//! this test binary again with `TZ` set, so no test shares an environment
+//! variable with another thread.
 
 mod common;
 

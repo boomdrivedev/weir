@@ -1,23 +1,25 @@
 //! The conformance pack of the statement in boomdrivedev/blueprints
 //! `design/weir/requirements.md`: the cases every host, adapter and profile
 //! of the family is held to, the same on every machine, with no source and
-//! no network (65 to 68, 87; C.7).
+//! no network (every-profile-host-and-adapter-passes-the-pack,
+//! every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 //!
 //! The crate holds the pack's files, built in, read the same way as a
-//! folder its caller names, one folder per case under each of the eight
-//! shapes C.7 names; the index of the statement's clause numbers the pack
+//! folder its caller names, one folder per case under each of the pack's
+//! eight shapes; the index of the statement's clause numbers the pack
 //! keeps; the pack's check, which fails when a case cites a number that
-//! names no clause or a counted clause is cited by no case (67); the adapter checks an adapter's lines must pass and the meeting
-//! checks a meeting adapter passes (65, 66), with the adapter cases that
-//! fix their verdicts; the host cases, read, and compared with the report
-//! a host prints and the records at its branch's tip (65, 87); and the
-//! delivery cases, read, and run through a deliverer's store its caller
-//! hands it (65, 87, 112, 113; C.7, C.8).
+//! names no clause or a counted clause is cited by no case; the adapter
+//! checks an adapter's lines must pass and the meeting checks a meeting
+//! adapter passes, with the adapter cases that fix their verdicts; the
+//! host cases, read, and compared with the report a host prints and the
+//! records at its branch's tip (weir-conform-holds-a-host-through-one-seam);
+//! and the delivery cases, read, and run through a deliverer's store its
+//! caller hands it (weir-delivery-alone-spells-a-deliverys-records).
 //!
 //! It runs no program and reads no repository: `weir conform` makes the
 //! repository a host is run against, runs the host and reads the tip, and
 //! hands what it found here to compare. Every function answers from its
-//! arguments alone (core.1).
+//! arguments alone (no-crate-keeps-state-or-outlives-its-call).
 
 pub mod adapter;
 pub mod adapter_case;

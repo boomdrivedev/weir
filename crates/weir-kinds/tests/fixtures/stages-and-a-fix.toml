@@ -1,6 +1,7 @@
 # A kind with stages naming its landing fix and how many it runs, one that
 # lands and one that does not: each field refused, since only a kind that
-# lands with no stages names them (57 as amended at blueprints 8eec6dd).
+# lands with no stages names them
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.bump]
 lands = true
 landing_fix = "acme/fix@1"

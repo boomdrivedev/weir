@@ -1,5 +1,5 @@
 # An elaboration kind: stages for whoever runs places, and a section for
-# whoever runs elaborations (55, S11).
+# whoever runs elaborations.
 [kinds.writeback]
 lands = true
 

@@ -5,7 +5,7 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 tasks:
   # No layer: it checks nothing. It installs the workspace's packages, as
   # pnpm-lock.yaml locks them, with the pnpm .prototools pins, for the
-  # TypeScript part's tasks that read them, which run it first (design 10).
+  # TypeScript part's tasks that read them, which run it first.
   install:
     command: 'pnpm install --frozen-lockfile'
     inputs: ['/package.json', '/pnpm-workspace.yaml', '/pnpm-lock.yaml', '/packages/*/package.json', '@group(ignored)', '/.prototools']
@@ -70,7 +70,7 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
   # and node and pnpm the releases it pins, on whichever host runs the gate
-  # (core.40). It reads the tools it checks
+  # (tools-at-their-pinned-versions). It reads the tools it checks
   # from outside the tree, so it never replays.
   toolchain:
     command: 'sh check-toolchain.sh'
@@ -78,11 +78,12 @@ tasks:
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true, cache: false}
   # Every spec under openspec/specs passes openspec validate --strict, which
-  # fails a warning as an error, by the openspec devenv.nix pins (core.39,
-  # core.40), as sluice, flume and boomdrive hold theirs. It is OpenSpec's
-  # own validation of the files it works on, which with root:changes are
-  # the tasks here that read Markdown (boomdrivedev/blueprints principle
-  # 16). It sends no usage statistics and asks for no newer release.
+  # fails a warning as an error, by the openspec devenv.nix pins
+  # (the-gate-validates-specs-strictly, tools-at-their-pinned-versions), as
+  # sluice, flume and boomdrive hold theirs. It is OpenSpec's own
+  # validation of the files it works on, which with root:changes are the
+  # tasks here that read Markdown (no-task-reads-markdown). It sends no
+  # usage statistics and asks for no newer release.
   specs:
     command: 'openspec validate --specs --strict --no-interactive'
     env: {OPENSPEC_TELEMETRY: '0', OPENSPEC_NO_UPDATE_CHECK: '1'}
@@ -92,20 +93,24 @@ tasks:
   # Every open change under openspec/changes passes openspec validate
   # --strict, and archives cleanly: openspec archive applies its deltas,
   # alone, to a scratch copy of the specs, and each spec it writes passes
-  # openspec validate --strict (check-changes.sh; record 0012, core.59). So
-  # a change archive would refuse, or one that would archive into a spec
-  # root:specs fails, such as a requirement past 500 characters, fails its
-  # own branch's checks and not first at its archive. It is OpenSpec's own
-  # validation, as principle 16 keeps it. The specs it is applied to are
-  # inputs too; the archived changes are not.
+  # openspec validate --strict (check-changes.sh;
+  # weirs-open-changes-are-checked-as-they-would-archive,
+  # open-changes-archive-cleanly). So a change archive would refuse, or one
+  # that would archive into a spec root:specs fails, such as a requirement
+  # past 500 characters, fails its own branch's checks and not first at its
+  # archive. It is OpenSpec's own validation, as no-task-reads-markdown
+  # keeps it. The specs it is applied to are inputs too; the archived
+  # changes are not.
   changes:
     command: 'sh check-changes.sh'
     inputs: ['/openspec/changes/**/*', '!/openspec/changes/archive/**/*', '/openspec/specs/**/*', '@group(ignored)', '/openspec/config.yaml', '/check-changes.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
-  # check-changes.sh does what core.59 asks of each open change: its cases,
-  # each a scratch tree of its own holding the changes it names as data,
-  # check its exit and its words (record 0012, core.59, core.39).
+  # check-changes.sh does what open-changes-archive-cleanly asks of each
+  # open change: its cases, each a scratch tree of its own holding the
+  # changes it names as data, check its exit and its words
+  # (weirs-open-changes-are-checked-as-they-would-archive,
+  # no-task-reads-markdown).
   changes-cases:
     command: 'sh check-changes-cases.sh'
     inputs: ['/check-changes.sh', '/check-changes-cases.sh', '/devenv.nix', '/devenv.lock']

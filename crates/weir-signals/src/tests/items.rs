@@ -1,6 +1,6 @@
 //! Items, held to the scenarios of inbox-items: made by a join or from a
 //! conclusion, named once, their signals and weight read from the standing
-//! moves (34, 35; core.20).
+//! moves (an-items-signals-and-weight-are-read-from-standing-moves).
 
 use crate::{InboxAt, Item, MadeBy, NewMove, Outcome, SendRecord, Weight, Write};
 use weir_capture::rec;

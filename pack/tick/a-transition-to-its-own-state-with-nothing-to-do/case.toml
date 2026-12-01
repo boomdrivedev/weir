@@ -1,7 +1,7 @@
 # A lamp whose `off` moves to itself, with nothing to do, before moving `on`
 # under the same guard. Ticked in `off` with `lamp.switch` read `up`, nothing
 # fires and the region tries no later transition: reading twice with nothing
-# changed writes nothing (96).
+# changed writes nothing.
 satisfies = [96]
 declaration = """
 [kinds.lamp]

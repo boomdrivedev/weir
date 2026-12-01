@@ -1,6 +1,8 @@
-//! An elaboration kind's section is read only by whoever runs
-//! elaborations: a read of the kinds returns it unread and never fails on
-//! it, and a read of the elaboration checks it whole (55, 56, 57; S11).
+//! An elaboration kind's section is read only by whoever runs elaborations:
+//! a read of the kinds returns it unread and never fails on it, and a read
+//! of the elaboration checks it whole
+//! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone,
+//! a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 
 use super::common::read;
 use crate::toml::{Table, Value};

@@ -1,5 +1,6 @@
-//! A rule's match reads facts and the capture's age alone (123; record
-//! 0011).
+//! A rule's match reads facts and the capture's age alone
+//! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome,
+//! weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use crate::{Facts, Match, People, Policy, Value};
 use jiff::SignedDuration;

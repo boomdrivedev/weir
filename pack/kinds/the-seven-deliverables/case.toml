@@ -1,5 +1,6 @@
 # Each of the seven forms a deliverable takes, spelled the one way the
-# format spells it (54).
+# format spells it
+# (a-deliverable-is-one-of-seven-spellings-plan-among-them).
 satisfies = [54]
 declaration = """
 [[kinds.all.stages]]

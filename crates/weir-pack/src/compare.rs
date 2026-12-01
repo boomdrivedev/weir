@@ -1,10 +1,12 @@
-//! What a host case compares (C.7): the `weir-report/1` a host prints after
-//! each step with the step's, and the files at the branch's tip after the
-//! last step with the case's `tip/`. Every file and field is compared as
-//! written, but the three fields of a capture the host wrote during the
-//! case that are the host's and its machine's (22): its `machine`, its
-//! `taken_at` and its `pointer`, each held to what the statement says of
-//! it (17, 18, 21; core.14).
+//! What a host case compares (weir-conform-holds-a-host-through-one-seam):
+//! the `weir-report/1` a host prints after each step with the step's, and
+//! the files at the branch's tip after the last step with the case's
+//! `tip/`. Every file and field is compared as written, but the three
+//! fields of a capture the host wrote during the case that are the host's
+//! and its machine's: its `machine`, its `taken_at` and its `pointer`, each
+//! held to what the statement says of it
+//! (raw-material-is-banked-whole-before-its-capture,
+//! two-hosts-given-the-same-lines-write-the-same-records).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,7 +18,8 @@ use crate::host::{Expected, HostCase, Offered};
 
 /// What the comparison of a tip is handed of this machine: its short
 /// hostname, when the case began and ended, and a way to read every file
-/// under a path on it, each with its bytes (core.1).
+/// under a path on it, each with its bytes
+/// (no-crate-keeps-state-or-outlives-its-call).
 pub struct Machine<'a> {
     pub hostname: &'a str,
     pub began: OffsetDateTime,
@@ -31,9 +34,9 @@ fn or_none<T: std::fmt::Display>(value: Option<T>) -> String {
 
 /// How the report `printed`, the last line a host printed after a step,
 /// differs from what the step expects; none when it agrees. A refusal is
-/// matched by its line and key, its reason holding the step's phrase (15);
-/// a run's listing, failures, cursor and completeness are compared besides
-/// (8, 9, 23).
+/// matched by its line and key, its reason holding the step's phrase
+/// (weir-conform-holds-a-host-through-one-seam); a run's listing, failures,
+/// cursor and completeness are compared besides (a-run-is-recorded-whole).
 pub fn compare_report(expected: &Expected, printed: &str) -> Vec<String> {
     let report = match read_report(printed) {
         Ok(report) => report,
@@ -134,12 +137,15 @@ fn complete(complete: bool) -> &'static str {
 
 /// How the files at the tip differ from the case's `tip/`; none when they
 /// agree. A file the tip holds that `tip/` does not, or lacks, or holds
-/// with other text, differs (24); in a capture the host wrote during the
-/// case, `machine` is this machine's short hostname, `taken_at` a time
-/// within the case's running, and `pointer`, where `tip/` holds one,
+/// with other text, differs; in a capture the host wrote during the case,
+/// `machine` is this machine's short hostname, `taken_at` a time within
+/// the case's running, and `pointer`, where `tip/` holds one,
 /// `<machine>:<path>` with a path here holding every raw file the case's
 /// offer named and the whole text of an own excerpt cut, or, for an
-/// imported capture, the body's pointer as written (17, 18, 21, 22, 37).
+/// imported capture, the body's pointer as written
+/// (two-hosts-given-the-same-lines-write-the-same-records,
+/// raw-material-is-banked-whole-before-its-capture,
+/// an-import-is-written-by-the-import-operation-alone).
 pub fn compare_tip(
     case: &HostCase,
     tip: &BTreeMap<String, Vec<u8>>,
@@ -304,8 +310,8 @@ fn compare_capture(
     said
 }
 
-/// How a pointer the host wrote falls short of what 17, 18 and 21 say of
-/// it.
+/// How a pointer the host wrote falls short of what a pointer must be
+/// (raw-material-is-banked-whole-before-its-capture).
 fn compare_pointer(
     path: &str,
     pointer: &str,
@@ -359,7 +365,7 @@ fn compare_pointer(
 }
 
 /// The line `weir conform` prints of a case: its name and `passed`, or
-/// `failed` with the clauses it cites and each difference found (65, 87).
+/// `failed` with the clauses it cites and each difference found.
 pub fn verdict(case: &HostCase, differences: &[String]) -> String {
     if differences.is_empty() {
         return format!("{}: passed", case.name);

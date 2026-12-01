@@ -1,4 +1,4 @@
-# A conversation that declares a deliverable (51).
+# A conversation that declares a deliverable.
 [[kinds.bump.stages]]
 name = "review"
 prompt = "prompts/bump-review.md"

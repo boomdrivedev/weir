@@ -1,8 +1,10 @@
-//! A delivery's records in recutils, as on a shared branch (C.8), written
-//! as C.2 writes records through `weir_capture::rec`: in the order given,
-//! `format` first and then each field in C.8's order, one `reader` field
-//! per reader of a delivery, a message's later lines as `+` lines. What it
-//! writes passes `recfix` (core.24), which the crate's tests hold it to.
+//! A delivery's records in recutils, as on a shared branch
+//! (weir-delivery-alone-spells-a-deliverys-records), written as the inbox's
+//! records are written, through `weir_capture::rec`: in the order given,
+//! `format` first and then each field in its order, one `reader` field per
+//! reader of a delivery, a message's later lines as `+` lines. What it
+//! writes passes `recfix` (records-are-recutils-at-rest-and-json-in-flight),
+//! which the crate's tests hold it to.
 
 use weir_capture::rec;
 
@@ -12,7 +14,7 @@ use crate::record::{
 };
 use crate::text::{Key, Message, Reader, Time, Way};
 
-/// The fields each format names, in C.8's order, `format` first.
+/// The fields each format names, in their order, `format` first.
 pub(crate) fn fields_of(format: &str) -> Option<&'static [&'static str]> {
     match format {
         DELIVERY => Some(&[
@@ -30,7 +32,7 @@ pub(crate) fn fields_of(format: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-/// The records as recutils text, in the order given (C.8).
+/// The records as recutils text, in the order given.
 pub fn write(records: &[Record]) -> String {
     let written: Vec<rec::Record> = records.iter().map(spelled).collect();
     rec::write(&written)
@@ -70,8 +72,9 @@ fn spelled(record: &Record) -> rec::Record {
 
 /// The records of recutils text, in order; or a refusal naming the field:
 /// a format the crate does not read, a field missing, a field the format
-/// does not name, or one given twice where C.8 gives it once (40; C.8;
-/// core.22).
+/// does not name, or one given twice where the format gives it once
+/// (every-record-names-its-format-and-major,
+/// weir-delivery-alone-spells-a-deliverys-records).
 pub fn read(text: &str) -> Result<Vec<Record>, Refusal> {
     let read = rec::read(text).map_err(|error| match error.field {
         Some(field) => Refusal::new(field, error.reason),

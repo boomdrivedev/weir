@@ -1,7 +1,8 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-adapters: the folder drop, the meeting file and the signals-folder
-# import. One task per check, each run from the workspace root (core.39).
+# import. One task per check, each run from the workspace root
+# (one-task-per-check).
 # It builds on weir-capture, and weir-capture on weir-policy and
 # weir-cadence, so the three crates are among each task's inputs.
 # The tests run the pack's cases of the two adapters, read through

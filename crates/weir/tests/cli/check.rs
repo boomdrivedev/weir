@@ -1,5 +1,6 @@
 //! `weir check` reads a declaration: the built binary run against the kind
-//! format's fixtures, each fixture's bytes the same after as before (58).
+//! format's fixtures, each fixture's bytes the same after as before
+//! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

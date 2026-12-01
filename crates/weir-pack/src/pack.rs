@@ -1,7 +1,8 @@
 //! The pack's files and its cases: one folder per case under
-//! `<shape>/<case>/`, the shapes the eight C.7 names (87; C.7). The pack is
-//! read the same way whether it is the one built into the crate or a
-//! folder the caller names.
+//! `<shape>/<case>/`, one of the pack's eight shapes
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
+//! The pack is read the same way whether it is the one built into the
+//! crate or a folder the caller names.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -13,7 +14,8 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/pack.rs"));
 }
 
-/// The shapes the pack holds, each a folder of its root (87; C.7).
+/// The shapes the pack holds, each a folder of its root
+/// (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Shape {
     Host,
@@ -182,7 +184,8 @@ impl Case {
 
     /// Writes every file of the case into `dir`, by its path, so a program
     /// the case names can be run there: a script, `*.sh`, is written so it
-    /// can be run. The write is the caller's to ask for (core.1).
+    /// can be run. The write is the caller's to ask for
+    /// (no-crate-keeps-state-or-outlives-its-call).
     pub fn write_to(&self, dir: &Path) -> io::Result<()> {
         for (path, bytes) in &self.files {
             let file = dir.join(path);

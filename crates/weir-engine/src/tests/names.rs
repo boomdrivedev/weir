@@ -1,9 +1,10 @@
-//! The engine's code names no tool of the family (core.2).
+//! The engine's code names no tool of the family
+//! (weirs-code-names-no-tool-of-the-family-and-no-source).
 
 use std::fs;
 use std::path::Path;
 
-/// The names core.2 rules out of every module but the signals-folder
+/// The names ruled out of every module but the signals-folder
 /// import and the pack's cases, each read as a whole word in any case.
 const RULED_OUT: [&str; 8] = [
     "millpond",

@@ -1,6 +1,7 @@
 //! A transition's guard, read into the engine's [`Guard`]: a table of
-//! exactly one form C.4 names, a guard of no form refused naming its path
-//! (94, 95; C.4; core.54).
+//! exactly one form the format names, a guard of no form refused naming its
+//! path (a-statechart-kind-is-read-by-read-kinds-and-checked-whole,
+//! a-guard-holds-the-keys-of-its-form-alone).
 
 use toml::{Table, Value};
 use weir_engine::{ChildrenTest, Guard, Test};
@@ -9,25 +10,26 @@ use crate::fields::field;
 use crate::quiet;
 use crate::refusal::Problems;
 
-/// Why a guard of no form C.4 names is refused (95).
+/// Why a guard of no form the format names is refused
+/// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 const NO_FORM: &str = "is not a guard of a form the format names";
 
-/// The tests an evidence is put to, one beside its `ev` (94, C.4).
+/// The tests an evidence is put to, one beside its `ev`.
 const EVIDENCE_TESTS: [&str; 13] = [
     "is", "in", "exists", "gt", "gte", "lt", "lte", "older", "eq_ev", "ne_ev", "gt_ev", "gte_ev",
     "lt_ev",
 ];
 
 /// The tests a `children` guard puts its children to, one beside its
-/// `kind` (C.4).
+/// `kind`.
 const CHILDREN_TESTS: [&str; 4] = ["all", "any", "none", "count_gte"];
 
 /// The guard at `at`, its path built from its transition's `when` and,
 /// within it, `all[<n>]`, `any[<n>]` and `not`. A value that is no table,
-/// or a table whose keys are those of no form C.4 names, is refused naming
-/// `at`; a form's own field of the wrong shape is refused naming that field
-/// (95). What a guard's names name is the reader's, and no guard is
-/// evaluated (98; core.32).
+/// or a table whose keys are those of no form the format names, is refused
+/// naming `at`; a form's own field of the wrong shape is refused naming
+/// that field. What a guard's names name is the reader's, and no guard is
+/// evaluated (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 pub(crate) fn read_guard(guard: &Value, at: &str, problems: &mut Problems) -> Guard {
     let Some(table) = guard.as_table() else {
         problems.refuse(at, NO_FORM);
@@ -81,7 +83,7 @@ pub(crate) fn read_guard(guard: &Value, at: &str, problems: &mut Problems) -> Gu
 /// are those of no form: one key of a form, or `ev` beside exactly one of
 /// its tests; and for `region`, `parent` and `children`, a table holding
 /// exactly the keys of the form, a `children` with exactly one of its
-/// tests (C.4).
+/// tests.
 fn form(table: &Table) -> Option<&'static str> {
     let keys: Vec<&str> = table.keys().map(String::as_str).collect();
     let within = |value: &Value, required: &[&str], one_of: &[&str]| {
@@ -126,8 +128,8 @@ fn inner(value: &Value) -> &Table {
     value.as_table().expect("the form's table")
 }
 
-/// An evidence, `{ ev = "<atom>", <test> = ... }`, put to its one test
-/// (94, C.4).
+/// An evidence, `{ ev = "<atom>", <test> = ... }`, put to its one
+/// test.
 fn evidence(table: &Table, at: &str, problems: &mut Problems) -> Guard {
     let ev = name(&table["ev"], &field(at, "ev"), problems);
     let (test, value) = table

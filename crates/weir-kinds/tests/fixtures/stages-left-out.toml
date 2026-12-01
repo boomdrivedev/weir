@@ -1,6 +1,6 @@
-# Two kinds that leave their stages out, one that does not land and one
-# that does: a kind declares its stages, none as `stages = []` where it
-# lands (57 as amended at blueprints 51b6316; C.4).
+# Two kinds that leave their stages out, one that does not land and one that
+# does: a kind declares its stages, none as `stages = []` where it lands
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.bare]
 version = 1
 

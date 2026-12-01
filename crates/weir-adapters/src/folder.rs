@@ -1,10 +1,10 @@
 //! The folder drop: one capture per distinct content among the files
 //! directly in a folder, keyed `folder/<the folder's name>/<sha256>`, so a
-//! file dropped twice, or under another name, is one capture (61; C.6;
-//! core.34). Each file is copied whole into the raw place as its raw
-//! material, and no offer carries an excerpt (6). Every run offers every
-//! file, prints no cursor and ends with its completion, a file that fails
-//! stopping no other (8 to 10; C.1).
+//! file dropped twice, or under another name, is one capture
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter). Each file
+//! is copied whole into the raw place as its raw material, and no offer
+//! carries an excerpt. Every run offers every file, prints no cursor and
+//! ends with its completion, a file that fails stopping no other.
 
 use std::collections::HashSet;
 use std::fs;
@@ -20,7 +20,8 @@ pub const SOURCE: &str = "folder";
 
 /// The lines of one run over `dir`, copying into `raw_dir`, or why the run
 /// cannot begin: a folder or raw place that cannot be read, or a folder
-/// whose name the key rule refuses, found before any file is read (4, 9).
+/// whose name the key rule refuses, found before any file is read
+/// (one-event-has-one-key-everywhere).
 pub fn run(dir: &Path, raw_dir: &Path) -> Result<Vec<Line>, String> {
     let folder = dir
         .canonicalize()
@@ -72,7 +73,7 @@ pub fn run(dir: &Path, raw_dir: &Path) -> Result<Vec<Line>, String> {
 }
 
 /// The raw place must be a folder that is there: the host hands a fresh
-/// one for each run (73).
+/// one for each run.
 pub(crate) fn check_raw_dir(raw_dir: &Path) -> Result<(), String> {
     if raw_dir.is_dir() {
         Ok(())
@@ -135,7 +136,7 @@ pub(crate) fn offer_with(
         url: None,
         raw: vec![raw],
         excerpt: None,
-        // The built-in adapters state no fact (61, 62).
+        // The built-in adapters state no fact.
         facts: Facts::new(),
     }))
 }

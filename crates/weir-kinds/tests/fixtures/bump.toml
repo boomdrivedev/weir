@@ -1,4 +1,4 @@
-# A kind with every field the format names (C.4).
+# A kind with every field the format names.
 [kinds.bump]
 version = 2
 branch = "bump"

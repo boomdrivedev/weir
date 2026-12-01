@@ -1,9 +1,10 @@
 //! The tests' silent remote: one that takes the call and never answers,
-//! reached with no network (68). Its address is an `ssh://` one, and the
+//! reached with no network. Its address is an `ssh://` one, and the
 //! cache's `core.sshCommand` a script that writes its process id to a file
 //! in the test's folder and then becomes a `sleep 60`; `ssh.variant` is
 //! `simple`, so git runs it once, with no probe. A halt set mid-call is
-//! set from a thread the test makes, never the crate (core.1).
+//! set from a thread the test makes, never the crate
+//! (no-crate-keeps-state-or-outlives-its-call).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

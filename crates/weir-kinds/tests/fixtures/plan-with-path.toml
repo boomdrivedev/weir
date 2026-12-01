@@ -1,4 +1,4 @@
-# A plan that names a path (54).
+# A plan that names a path.
 [[kinds.bump.stages]]
 name = "code"
 prompt = "prompts/bump-code.md"

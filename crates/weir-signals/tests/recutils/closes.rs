@@ -1,6 +1,7 @@
 //! A rule's item closed at its window, with its brief of its signals'
-//! excerpts as they stand, held to the scenarios of inbox-items (36, 128,
-//! 129; C.2; core.20, core.21).
+//! excerpts as they stand, held to the scenarios of inbox-items
+//! (an-items-signals-and-weight-are-read-from-standing-moves,
+//! closing-a-rules-item-writes-its-item-record-again-with-its-close).
 
 use weir_capture::{Capture, Nature, OwnSignal, RuleMove, RuleOutcome, Taken};
 use weir_policy::Priority;

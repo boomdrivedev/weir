@@ -1,7 +1,8 @@
-# S7: an inbox on a branch of a repository with no remote. Another write
-# moves the branch after the writer reads it, so the move from the tip read
-# is refused by update-ref, and the write is formed again on the new tip
-# and lands there. Both writes stand.
+# An inbox on a branch of a repository with no remote. Another write moves
+# the branch after the writer reads it, so the move from the tip read is
+# refused by update-ref, and the write is formed again on the new tip and
+# lands there (a-write-is-one-commit-pushed-with-its-expected-tip). Both
+# writes stand.
 satisfies = [44, 48]
 remote = false
 stale_after_seconds = 60

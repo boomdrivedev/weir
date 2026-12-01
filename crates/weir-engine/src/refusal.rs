@@ -1,5 +1,5 @@
 //! A refusal: a state or a template the engine cannot read, named by its
-//! path (96, 97).
+//! path.
 
 use std::fmt;
 

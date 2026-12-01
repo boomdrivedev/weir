@@ -1,8 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-engine: a statechart's types, which weir-kinds reads a statechart
-# kind into (94, C.4; section 9). One task per check (core.39), each
-# declaring everything it reads (kit:testing.3).
+# kind into (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+# One task per check (one-task-per-check), each declaring everything it
+# reads.
 language: 'rust'
 
 tasks:

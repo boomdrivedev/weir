@@ -1,7 +1,7 @@
 # The lamp is ticked in `off` with a response `r1` answering `on` and
 # `lamp.switch` read `up`. The transition on the response, written before
 # the one on the switch, fires and takes `r1`; no other transition of
-# `power` fires (96).
+# `power` fires (the-engines-tick-is-one-pure-function).
 satisfies = [96]
 declaration = """
 [kinds.lamp]

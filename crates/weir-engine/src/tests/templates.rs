@@ -1,6 +1,6 @@
 //! A state that runs a statechart starts it afresh each time it is
 //! entered, keeps it when left, reads it by its final states and moves it
-//! by an enter (96, 97).
+//! by an enter.
 
 use std::collections::BTreeMap;
 

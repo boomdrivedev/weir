@@ -1,5 +1,5 @@
 # Event times with no offset, breaking 5: the time at the source is
-# written with its offset (C.1).
+# written with its offset.
 satisfies = [5]
 exited_ok = true
 passes = false

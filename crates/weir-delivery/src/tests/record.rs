@@ -1,6 +1,8 @@
 //! `record`, held to delivery-calls' "record returns the delivery to add",
 //! "record holds a key once" and "record refuses a delivery out of its
-//! shape" (100, 101, 104, 108; S24; core.47).
+//! shape" (a-delivery-is-recorded-once-per-key-and-never-changes,
+//! a-second-record-under-a-held-key-returns-the-delivery-that-stands,
+//! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 
 use crate::{record, Delivery, Reader, Record, Recorded};
 

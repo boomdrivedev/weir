@@ -25,9 +25,11 @@ const KIND_FIELDS: [&str; 8] = [
 ];
 
 /// The fields of a kind's table that declare a kind: a table holding
-/// `agents` and none of these gives settings and declares no kind (57,
-/// C.4). An elaboration kind's section is the format's own (55), and a
-/// landing fix and its bound are fields the format names on a kind (52).
+/// `agents` and none of these gives settings and declares no kind
+/// (a-kinds-agents-tables-are-returned-as-written). An elaboration kind's
+/// section is the format's own, and a landing fix and its bound are fields
+/// the format names on a kind
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 const DECLARING_FIELDS: [&str; 8] = [
     "version",
     "branch",
@@ -56,122 +58,142 @@ const STAGE_FIELDS: [&str; 13] = [
     "hibernate",
 ];
 
-/// A declaration read: every kind it declares, simple and statechart, the settings it gives kinds
-/// it does not declare, and every section beside them (81).
+/// A declaration read: every kind it declares, simple and statechart, the
+/// settings it gives kinds it does not declare, and every section beside
+/// them (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Declaration {
     /// Every simple kind under the `kinds` table, by name, in name order;
-    /// none when there is no `kinds` table (51, 52).
+    /// none when there is no `kinds` table.
     pub kinds: BTreeMap<String, Kind>,
     /// Every statechart kind under the `kinds` table, a table holding
     /// `regions` and no `stages`, by name, in name order; none when there
-    /// is none (51, 81, 94; C.4). A name is under one of `kinds` and
-    /// `statecharts` at most.
+    /// is none (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+    /// A name is under one of `kinds` and `statecharts` at most.
     pub statecharts: BTreeMap<String, StatechartKind>,
     /// Every `[kinds.<kind>]` table that holds `agents` and nothing that
     /// declares a kind, by name, in name order: settings given to a kind of
-    /// that name declared elsewhere, never a kind with no stage (57, C.4).
-    /// Whether a stage they name exists, and which declaration they join,
-    /// are the reader's to say (58, core.32).
+    /// that name declared elsewhere, never a kind with no stage
+    /// (a-kinds-agents-tables-are-returned-as-written). Whether a stage
+    /// they name exists, and which declaration they join, are the reader's
+    /// to say (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub settings: BTreeMap<String, KindSettings>,
-    /// Every top-level key but `kinds`, unread and as written (56).
+    /// Every top-level key but `kinds`, unread and as written
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: Table,
 }
 
 /// A kind: its version and its stages in order, with how its places are
-/// run (51, 52, C.4).
+/// run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Kind {
-    /// The kind's name, its key under `kinds`, a name (88, C.4; core.42).
+    /// The kind's name, its key under `kinds`, a name
+    /// (a-kinds-identity-is-its-source-name-and-version).
     pub name: String,
-    /// Its version, at least 1; 1 when left out (51, 57).
+    /// Its version, at least 1; 1 when left out
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub version: u64,
-    /// The prefix of its places' branches; the kind's name when left out
-    /// (52, C.4).
+    /// The prefix of its places' branches; the kind's name when left
+    /// out.
     pub branch: String,
     /// Whether its first stage starts in a place that could not be made
-    /// ready; false when left out (52).
+    /// ready; false when left out.
     pub starts_unready: bool,
     /// Whether its work is submitted after the last stage; false when left
-    /// out (52).
+    /// out.
     pub lands: bool,
     /// Its `agents` table: settings for every stage's agents and for the
     /// stages it names, which a stage's own `agents` come before; empty
-    /// when left out (52, C.4).
+    /// when left out (a-kinds-agents-tables-are-returned-as-written).
     pub agents: KindAgents,
     /// Its stages in the order written: at least one, or none where the
-    /// kind lands, declared as `stages = []`, and then it runs no agent (51,
-    /// 57).
+    /// kind lands, declared as `stages = []`, and then it runs no agent
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub stages: Vec<Stage>,
     /// Its landing fix, the kind a place runs when the merge queue sends
     /// its branch back, named by that kind's identity with its version and
     /// returned as written; `None` when left out, since the format gives no
-    /// default (52, 57, 58, C.4; record 0005). Only a kind that lands with
-    /// no stages names it. Which kind the identity resolves to, and what
-    /// that kind holds, are the reader's (58; core.32).
+    /// default
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
+    /// Only a kind that lands with no stages names it. Which kind the
+    /// identity resolves to, and what that kind holds, are the reader's
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub landing_fix: Option<Identity>,
-    /// How many landing fixes it runs before its place waits on its
-    /// caller, at least 0; `None` when left out, its meaning then its
-    /// reader's (52, 57, 58, C.4; record 0005). Only a kind that lands with
-    /// no stages names it, and it reads with or without `landing_fix`.
+    /// How many landing fixes it runs before its place waits on its caller,
+    /// at least 0; `None` when left out, its meaning then its reader's
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
+    /// Only a kind that lands with no stages names it, and it reads with or
+    /// without `landing_fix`.
     pub max_landing_fixes: Option<u64>,
     /// Every key of the kind the format does not name, unread and as
     /// written, an elaboration kind's `elaboration` section among them
-    /// (55, 56).
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: Table,
 }
 
-/// A stage of a kind (53, C.4).
+/// A stage of a kind.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stage {
-    /// Its name, unique in its kind (52, 53).
+    /// Its name, unique in its kind
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub name: String,
     /// Its prompt as written; resolving it against the declaration's file
-    /// is the reader's (53, C.4).
+    /// is the reader's
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub prompt: String,
     /// The path of its standing instructions as written; `None` when left
     /// out. Resolving it is the reader's, as a prompt's is, and how the
-    /// text is sent is its own (53, 58, C.4; core.32).
+    /// text is sent is its own
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub standing: Option<String>,
-    /// Its one deliverable, or that it is a conversation (51, 54).
+    /// Its one deliverable, or that it is a conversation.
     pub end: End,
     /// Its agents, each a table of its settings as written, since an
-    /// agent's settings are its runner's; none when left out (53).
+    /// agent's settings are its runner's; none when left out
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub agents: Vec<Table>,
     /// What it makes besides its deliverable, each by its name as written,
-    /// in the order written; none when left out (53).
+    /// in the order written; none when left out.
     pub makes: Vec<String>,
-    /// Whether it waits on its caller's word; false when left out (53).
+    /// Whether it waits on its caller's word; false when left out.
     pub wait: bool,
-    /// How long its agent may be quiet before the stage is stuck, one
-    /// whole number of seconds, minutes or hours (53, 57, C.4); `None` when
-    /// left out, since the format gives no default and what it means left
-    /// out is its reader's (58).
+    /// How long its agent may be quiet before the stage is stuck, one whole
+    /// number of seconds, minutes or hours; `None` when left out, since the
+    /// format gives no default and what it means left out is its reader's
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub quiet: Option<Duration>,
     /// The stage of its kind a failed submission sends a place back to;
-    /// `None` when left out, its meaning then its reader's (52, 58).
+    /// `None` when left out, its meaning then its reader's
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub on_fail: Option<String>,
     /// How many times a place may go back before it waits on its caller;
-    /// `None` when left out, its meaning then its reader's (52, 58).
+    /// `None` when left out, its meaning then its reader's
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub max_send_backs: Option<u64>,
     /// Whether it repeats, worked one group of its change's tasks at a
-    /// time; `None` when left out (53, C.4). Only a stage whose deliverable
-    /// is tasks ticked repeats (57); how a reader works a repetition is its
-    /// own (58).
+    /// time; `None` when left out. Only a stage whose deliverable is tasks
+    /// ticked repeats
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field);
+    /// how a reader works a repetition is its own
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub repeat: Option<Repeat>,
     /// Whether it hibernates, its agent let go once idle and its session
     /// resumed later, as written; `None` when left out, since the format
-    /// gives no default (53, 58, C.4). Any stage may declare it, and what
-    /// hibernating means, and what a stage that leaves it out does, are its
-    /// reader's (58; core.32).
+    /// gives no default
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+    /// Any stage may declare it, and what hibernating means, and what a
+    /// stage that leaves it out does, are its reader's
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub hibernate: Option<bool>,
     /// Every key of the stage the format does not name, unread and as
-    /// written (56).
+    /// written
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: Table,
 }
 
 /// A kind's `agents` table: settings for its agents as written, since an
-/// agent's settings are its runner's (52, C.4). Its fields, such as
+/// agent's settings are its runner's
+/// (a-kinds-agents-tables-are-returned-as-written). Its fields, such as
 /// `program`, `model`, `instructions` and `env`, are returned unread; the
 /// format checks only that the table and each stage's are tables.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -193,52 +215,58 @@ impl KindAgents {
 
 /// Settings a declaration gives a kind it does not declare: a
 /// `[kinds.<kind>]` table holding `agents` and nothing that declares a kind
-/// (57, C.4).
+/// (a-kinds-agents-tables-are-returned-as-written).
 #[derive(Debug, Clone, PartialEq)]
 pub struct KindSettings {
     /// The name of the kind the settings are given to, its key under
-    /// `kinds`, a name (88, C.4; core.42).
+    /// `kinds`, a name (a-kinds-identity-is-its-source-name-and-version).
     pub name: String,
     /// The settings for its agents, for every stage and for the stages
-    /// named (52).
+    /// named.
     pub agents: KindAgents,
-    /// Every other key of the table, unread and as written (56).
+    /// Every other key of the table, unread and as written
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: Table,
 }
 
-/// `read-kinds` (81): every kind a declaration's text declares, each with
-/// its stages and its sections, or the declaration refused whole, naming
-/// every field that fails it (57).
+/// `read-kinds`: every kind a declaration's text declares, each with its
+/// stages and its sections, or the declaration refused whole, naming every
+/// field that fails it
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 ///
 /// A kind declares its stages: one or more, or none as `stages = []` where
-/// it lands (51, 57). A kind's table that declares a kind and leaves
-/// `stages` out is refused naming its `stages`, whether it lands or not,
-/// and so is `stages = []` on a kind that does not land (S12); a table that
-/// holds `agents` and nothing else the format names gives settings and is
-/// never refused for its stages (57, C.4).
+/// it lands. A kind's table that declares a kind and leaves `stages` out is
+/// refused naming its `stages`, whether it lands or not, and so is
+/// `stages = []` on a kind that does not land; a table that holds `agents`
+/// and nothing else the format names gives settings and is never refused
+/// for its stages
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+/// a-kinds-agents-tables-are-returned-as-written).
 ///
 /// A kind that lands with no stages may name its landing fix,
 /// `landing_fix`, by the kind's identity with its version, and how many
 /// landing fixes it runs, `max_landing_fixes`, either without the other
-/// (52, C.4; record 0005). A `landing_fix` that is not a string holding an
-/// identity with its version, a bare name among them, or a
-/// `max_landing_fixes` that is not an integer of at least 0, is refused
-/// naming the field, and so is either on a kind whose stages read as one
-/// or more, whether it lands or not, named after the stages' own problems;
-/// where the kind's `stages` is refused, neither is judged against them
-/// (57).
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats). A
+/// `landing_fix` that is not a string holding an identity with its version,
+/// a bare name among them, or a `max_landing_fixes` that is not an integer
+/// of at least 0, is refused naming the field, and so is either on a kind
+/// whose stages read as one or more, whether it lands or not, named after
+/// the stages' own problems; where the kind's `stages` is refused, neither
+/// is judged against them
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 ///
 /// A table holding `regions` is a statechart kind, returned in the
 /// declaration's `statecharts`: its statechart read into the engine's
 /// types, the kind's name and version its own, and checked whole with the
-/// simple kinds, every failing field of either refused in one refusal;
-/// a table holding both `stages` and `regions` is refused naming its
-/// `regions`, and nothing else of it is read (51, 81, 94, 95; C.4;
-/// core.54).
+/// simple kinds, every failing field of either refused in one refusal; a
+/// table holding both `stages` and `regions` is refused naming its
+/// `regions`, and nothing else of it is read
+/// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 ///
 /// A table or field the format does not name is returned unread and never
-/// fails the read (56). The same text always gives the same result, and
-/// nothing is read but the text (58, 82).
+/// fails the read. The same text always gives the same result, and nothing
+/// is read but the text
+/// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 pub fn read_kinds(text: &str) -> Result<Declaration, Refusal> {
     let root: Table = text.parse().map_err(|error| not_toml(text, &error))?;
     let mut problems = Problems::default();
@@ -250,18 +278,20 @@ pub fn read_kinds(text: &str) -> Result<Declaration, Refusal> {
         Some(Value::Table(table)) => {
             for (name, kind) in table {
                 let at = format!("kinds.{}", key(name));
-                // Every kind read has an identity, so a key that is no
-                // name is refused once and nothing under it is read (57,
-                // 88, C.4; core.42).
+                // Every kind read has an identity, so a key that is no name
+                // is refused once and nothing under it is read
+                // (a-kinds-identity-is-its-source-name-and-version).
                 if let Some(reason) = not_a_kinds_name(name) {
                     problems.refuse(&at, reason);
                     continue;
                 }
                 match kind {
                     // A kind's table says its format by what it holds:
-                    // regions for a statechart kind, and never both
-                    // regions and stages (94, 95, C.4); a table holding
-                    // `agents` and `regions` declares a kind (core.41).
+                    // regions for a statechart kind, and never both regions
+                    // and stages
+                    // (a-statechart-kind-is-read-by-read-kinds-and-checked-whole);
+                    // a table holding `agents` and `regions` declares a
+                    // kind (a-kinds-agents-tables-are-returned-as-written).
                     Value::Table(kind) if kind.contains_key("regions") => {
                         if kind.contains_key("stages") {
                             problems.refuse(&field(&at, "regions"), STAGES_AND_REGIONS);
@@ -300,14 +330,16 @@ pub fn read_kinds(text: &str) -> Result<Declaration, Refusal> {
 }
 
 /// Whether a kind's table gives settings and declares no kind: it holds
-/// `agents` and nothing that declares a kind (57, C.4).
+/// `agents` and nothing that declares a kind
+/// (a-kinds-agents-tables-are-returned-as-written).
 fn gives_settings(kind: &Table) -> bool {
     kind.contains_key("agents") && !DECLARING_FIELDS.iter().any(|f| kind.contains_key(*f))
 }
 
 /// A kind's `agents` table, for every stage and for the stages it names;
 /// empty when left out. A table of the wrong shape is refused naming the
-/// field, and the settings inside are returned as written (52, 57, C.4).
+/// field, and the settings inside are returned as written
+/// (a-kinds-agents-tables-are-returned-as-written).
 fn read_agents(kind: &Table, at: &str, problems: &mut Problems) -> KindAgents {
     let here = field(at, "agents");
     let table = match kind.get("agents") {
@@ -359,7 +391,8 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
     let stages = read_stages(kind, lands_read, at, problems);
     // `landing_fix` and `max_landing_fixes` are judged against stages read
     // as one or more: where `stages` is refused, it is named once and
-    // neither is judged against it (57).
+    // neither is judged against it
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let with_stages = !stages.is_empty();
     let landing_fix = read_landing_fix(
         kind,
@@ -387,8 +420,8 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
     }
 }
 
-/// A kind's `version`: an integer of at least 1, 1 when left out (51, 57,
-/// 94).
+/// A kind's `version`: an integer of at least 1, 1 when left out
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 pub(crate) fn read_version(kind: &Table, at: &str, problems: &mut Problems) -> u64 {
     match kind.get("version") {
         None => 1,
@@ -400,8 +433,8 @@ pub(crate) fn read_version(kind: &Table, at: &str, problems: &mut Problems) -> u
     }
 }
 
-/// A kind's `branch`: a non-empty string, the kind's name when left out
-/// (52, 94).
+/// A kind's `branch`: a non-empty string, the kind's name when left
+/// out.
 pub(crate) fn read_branch(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> String {
     match kind.get("branch") {
         None => name.to_owned(),
@@ -414,21 +447,25 @@ pub(crate) fn read_branch(name: &str, kind: &Table, at: &str, problems: &mut Pro
 }
 
 /// Why a simple kind whose stages read as one or more names no landing fix
-/// (57).
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 const LANDING_FIX_WITH_STAGES: &str = "is on a kind with stages, and only a kind that lands with no stages names its landing fix; a kind with stages names where a failed submission sends its place back by a stage's `on_fail`";
 
 /// Why a simple kind whose stages read as one or more names no bound on its
-/// landing fixes (57).
+/// landing fixes
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 const MAX_LANDING_FIXES_WITH_STAGES: &str = "is on a kind with stages, and only a kind that lands with no stages names how many landing fixes it runs; a kind with stages bounds its send-backs by a stage's `max_send_backs`";
 
-/// A kind's `landing_fix`, the kind a place runs when the merge queue
-/// sends its branch back: an identity with its version,
+/// A kind's `landing_fix`, the kind a place runs when the merge queue sends
+/// its branch back: an identity with its version,
 /// `<source>/<name>@<version>`, returned as written; `None` when left out
-/// (52, 94, C.4; record 0005). A value that is not a string, or a string
-/// that is no identity with its version, a bare name among them, is refused
-/// naming the field with why, and so is an identity on a kind that may not
-/// name one, refused with `misplaced`, its reason (57); which kind it names
-/// is the reader's (58; core.32).
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats). A
+/// value that is not a string, or a string that is no identity with its
+/// version, a bare name among them, is refused naming the field with why,
+/// and so is an identity on a kind that may not name one, refused with
+/// `misplaced`, its reason
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field);
+/// which kind it names is the reader's
+/// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
 pub(crate) fn read_landing_fix(
     kind: &Table,
     misplaced: Option<&str>,
@@ -458,11 +495,12 @@ pub(crate) fn read_landing_fix(
     }
 }
 
-/// A kind's `max_landing_fixes`, how many landing fixes it runs: an
-/// integer of at least 0; `None` when left out (52, 94, C.4; record 0005),
-/// its meaning then its reader's (58). Any other value is refused naming
-/// the field, and so is a count on a kind that may not name one, refused
-/// with `misplaced`, its reason (57).
+/// A kind's `max_landing_fixes`, how many landing fixes it runs: an integer
+/// of at least 0; `None` when left out, its meaning then its reader's
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
+/// Any other value is refused naming the field, and so is a count on a kind
+/// that may not name one, refused with `misplaced`, its reason
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 pub(crate) fn read_max_landing_fixes(
     kind: &Table,
     misplaced: Option<&str>,
@@ -484,16 +522,19 @@ pub(crate) fn read_max_landing_fixes(
 }
 
 /// A kind's stages, in the order written: one or more, or none declared as
-/// `stages = []` on a kind that lands (51, 57). `lands` is what the kind's
-/// `lands` read as, false when left out, or `None` where the read refused
-/// it.
+/// `stages = []` on a kind that lands
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+/// `lands` is what the kind's `lands` read as, false when left out, or
+/// `None` where the read refused it.
 ///
 /// `stages` left out is refused naming it, whatever the kind's `lands`,
-/// since a kind declares its stages, none among them (57, C.4); a table that
-/// gives settings is no kind and never reaches here (core.41). `stages = []`
-/// is refused naming it on a kind that does not land (S12). Beside a
-/// `lands` the read refused, `lands` is named once, by its own field, and
-/// `stages = []` is judged against no `lands` and not refused.
+/// since a kind declares its stages, none among them
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field); a
+/// table that gives settings is no kind and never reaches here
+/// (a-kinds-agents-tables-are-returned-as-written). `stages = []` is
+/// refused naming it on a kind that does not land. Beside a `lands` the
+/// read refused, `lands` is named once, by its own field, and `stages = []`
+/// is judged against no `lands` and not refused.
 fn read_stages(kind: &Table, lands: Option<bool>, at: &str, problems: &mut Problems) -> Vec<Stage> {
     let here = field(at, "stages");
     let tables = match kind.get("stages") {
@@ -525,7 +566,9 @@ fn read_stages(kind: &Table, lands: Option<bool>, at: &str, problems: &mut Probl
     };
 
     // A send-back names the stage, which a name two stages share does not
-    // do (52): the second use of a name is refused.
+    // do
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field):
+    // the second use of a name is refused.
     let mut stages: Vec<Stage> = Vec::with_capacity(tables.len());
     for (n, table) in tables.into_iter().enumerate() {
         let at = format!("{here}[{n}]");
@@ -635,8 +678,8 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
     };
     let repeat = read_repeat(stage, &end, end_read, at, problems);
     // Read last, so a stage's refusals name its `hibernate` after every
-    // other field, and judged against no other field of the stage (53, 58;
-    // core.32).
+    // other field, and judged against no other field of the stage
+    // (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     let hibernate = flag(stage, "hibernate", at, problems);
     Stage {
         name,
@@ -657,8 +700,9 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
 
 /// A stage's `repeat`: none when left out, and refused naming the field
 /// when it is not `per-task-group` or the stage's end is not tasks ticked
-/// (53, 57, C.4). An end the read already refused is named once, by its own
-/// field, and the `repeat` is judged against no end.
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field). An
+/// end the read already refused is named once, by its own field, and the
+/// `repeat` is judged against no end.
 fn read_repeat(
     stage: &Table,
     end: &End,
@@ -701,7 +745,8 @@ fn read_repeat(
     None
 }
 
-/// A stage's name or prompt: a non-empty string it must hold (57).
+/// A stage's name or prompt: a non-empty string it must hold
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 fn required(stage: &Table, name: &str, at: &str, problems: &mut Problems) -> String {
     match stage.get(name) {
         Some(Value::String(text)) if !text.is_empty() => text.clone(),
@@ -719,8 +764,8 @@ fn required(stage: &Table, name: &str, at: &str, problems: &mut Problems) -> Str
     }
 }
 
-/// A stage's end: exactly one deliverable, or a conversation with none
-/// (51, 54).
+/// A stage's end: exactly one deliverable, or a conversation with
+/// none.
 fn read_end(stage: &Table, at: &str, problems: &mut Problems) -> End {
     let here = field(at, "deliverables");
     let conversation = match stage.get("conversation") {

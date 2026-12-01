@@ -1,6 +1,8 @@
-//! A lock of kinds: every identity it records with the content hash of
-//! its package, read by identity, spelled in identity order, and a
-//! package checked against it (91, 93, C.4; S18; core.30, core.45).
+//! A lock of kinds: every identity it records with the content hash of its
+//! package, read by identity, spelled in identity order, and a package
+//! checked against it
+//! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone,
+//! a-lock-of-kinds-records-each-identity-once-with-its-hash).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -17,34 +19,39 @@ use crate::refusal::{not_toml, Problems, Refusal};
 /// returned unread.
 const ENTRY_FIELDS: [&str; 2] = ["kind", "hash"];
 
-/// A lock read: every identity it records, each with its content hash,
-/// and every key beside them the format does not name (91, C.4). It holds
-/// an identity at most once.
+/// A lock read: every identity it records, each with its content hash, and
+/// every key beside them the format does not name
+/// (a-lock-of-kinds-records-each-identity-once-with-its-hash). It holds an
+/// identity at most once.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Lock {
     /// Every identity its `kinds` tables record, in identity order, each
-    /// with its hash; none when there is no `kinds` table (91, 93).
+    /// with its hash; none when there is no `kinds` table.
     pub entries: BTreeMap<Identity, LockEntry>,
-    /// Every top-level key but `kinds`, unread and as written (C.4).
+    /// Every top-level key but `kinds`, unread and as written
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: Table,
 }
 
-/// What a lock records of one identity (91, C.4).
+/// What a lock records of one identity.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LockEntry {
     /// The content hash of the identity's package.
     pub hash: ContentHash,
     /// Every key of its `kinds` table but `kind` and `hash`, unread and as
-    /// written (C.4).
+    /// written
+    /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     pub sections: Table,
 }
 
 impl Lock {
     /// What the lock says of a package held at `identity` with the content
-    /// hash `hash`: recorded at that hash, or not recorded, or refused, where
-    /// the lock records the identity at another hash, naming the kind and
-    /// both hashes (91, S18; core.45). Whether a kind not recorded runs,
-    /// and which locks are checked, are the reader's (91; core.32).
+    /// hash `hash`: recorded at that hash, or not recorded, or refused,
+    /// where the lock records the identity at another hash, naming the kind
+    /// and both hashes
+    /// (a-lock-of-kinds-records-each-identity-once-with-its-hash). Whether
+    /// a kind not recorded runs, and which locks are checked, are the
+    /// reader's (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub fn check(&self, identity: &Identity, hash: &ContentHash) -> Result<Checked, Mismatch> {
         match self.entries.get(identity) {
             None => Ok(Checked::NotRecorded),
@@ -58,7 +65,7 @@ impl Lock {
     }
 }
 
-/// What a lock says of a package it does not refuse (91).
+/// What a lock says of a package it does not refuse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Checked {
     /// The lock records the package's identity at its content hash.
@@ -68,7 +75,8 @@ pub enum Checked {
 }
 
 /// A package a lock refuses: the lock records its identity at a content
-/// hash other than the package's (91, S18; core.45). Its
+/// hash other than the package's
+/// (a-lock-of-kinds-records-each-identity-once-with-its-hash). Its
 /// [`Display`](fmt::Display) names the kind and both hashes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mismatch {
@@ -92,17 +100,18 @@ impl fmt::Display for Mismatch {
 
 impl std::error::Error for Mismatch {}
 
-/// `read-lock` (93): every identity a lock's text records with its hash,
-/// or the lock refused whole, naming every field that fails it (91).
+/// `read-lock`: every identity a lock's text records with its hash, or the
+/// lock refused whole, naming every field that fails it
+/// (a-lock-of-kinds-records-each-identity-once-with-its-hash).
 ///
 /// A lock is refused where its text is not TOML, `kinds` is not an array
 /// of tables, an entry has no `kind` or no `hash`, a `kind` is no whole
 /// identity, a `hash` is no content hash, or an identity is recorded
-/// again, which is named at its second entry with its first (91, C.4;
-/// core.45). An identity of any source is read, [`REPO`](crate::REPO) and
+/// again, which is named at its second entry with its first. An identity
+/// of any source is read, [`REPO`](crate::REPO) and
 /// [`LAUNCH`](crate::LAUNCH) among them: whose kinds a lock may record is
 /// its reader's to say. The same text always gives the same result, and
-/// reading changes nothing (93).
+/// reading changes nothing.
 pub fn read_lock(text: &str) -> Result<Lock, Refusal> {
     let root: Table = text.parse().map_err(|error| not_toml(text, &error))?;
     let mut problems = Problems::default();
@@ -155,16 +164,17 @@ pub fn read_lock(text: &str) -> Result<Lock, Refusal> {
     })
 }
 
-/// A lock's TOML in C.4's form, which [`read_lock`] reads back as `lock`:
-/// its own unread keys, then one `[[kinds]]` table per entry in identity
-/// order, `kind` then `hash`, then the entry's unread keys (C.4 as amended
-/// at blueprints 361a599; core.30). Each key is a line of its own, its
-/// value as TOML spells one, a table inline; a key the format names, put
-/// among the unread keys, is not spelled there, since the field it names
-/// is spelled in its place.
+/// A lock's TOML in the kind format's form, which [`read_lock`] reads back
+/// as `lock`: its own unread keys, then one `[[kinds]]` table per entry in
+/// identity order, `kind` then `hash`, then the entry's unread keys
+/// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone). Each key
+/// is a line of its own, its value as TOML spells one, a table inline; a
+/// key the format names, put among the unread keys, is not spelled there,
+/// since the field it names is spelled in its place.
 ///
 /// One lock always spells the same text, whatever order its entries were
-/// read or added in. Writing the file is the reader's (91; core.1).
+/// read or added in. Writing the file is the reader's
+/// (no-crate-keeps-state-or-outlives-its-call).
 pub fn spell_lock(lock: &Lock) -> String {
     let mut tables = Vec::with_capacity(lock.entries.len() + 1);
     let own = lines(&lock.sections, &["kinds"]);

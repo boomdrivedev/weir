@@ -1,12 +1,15 @@
-//! The crate's own code names no tool of the family (core.2), starts no
-//! thread and holds no static, so a halt is its caller's alone (core.1,
-//! core.53).
+//! The crate's own code names no tool of the family
+//! (weirs-code-names-no-tool-of-the-family-and-no-source), starts no
+//! thread and holds no static, so a halt is its caller's alone
+//! (no-crate-keeps-state-or-outlives-its-call,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The strings core.2 rules out of every module but the signals-folder
-/// import's and the pack's cases.
+/// The strings weir's rule on tool names rules out of every module but the
+/// signals-folder import's and the pack's cases
+/// (weirs-code-names-no-tool-of-the-family-and-no-source).
 const RULED_OUT: [&str; 8] = [
     "millpond",
     "flume",

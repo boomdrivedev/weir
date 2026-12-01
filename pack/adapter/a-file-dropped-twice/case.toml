@@ -1,7 +1,8 @@
 # One file dropped twice into a watched folder, the second time under
-# another name (S14): the folder drop offers it once, keyed by the folder
+# another name: the folder drop offers it once, keyed by the folder
 # and the file's content, at the first name's last write, and its lines
-# keep the contract (61, 64).
+# keep the contract
+# (the-built-in-adapters-speak-the-contract-like-any-adapter).
 satisfies = [61, 64]
 adapter = "folder"
 input = "input/drop"

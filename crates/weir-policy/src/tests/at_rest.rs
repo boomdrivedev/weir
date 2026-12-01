@@ -1,4 +1,5 @@
-//! Facts at rest are one `fact` field per value (C.2, C.9; record 0011).
+//! Facts at rest are one `fact` field per value
+//! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use crate::Facts;
 use serde_json::json;

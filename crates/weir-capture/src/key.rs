@@ -1,15 +1,16 @@
 //! The key rule: a key is made of `/`-separated segments and names nothing
-//! in an inbox but its own capture (3, 4; C.1; core.7).
+//! in an inbox but its own capture (one-event-has-one-key-everywhere).
 
 use std::fmt;
 
 use serde::{Serialize, Serializer};
 
 /// The first segments a key never has: where captures, moves and items lie
-/// in an inbox (C.2; record 0002).
+/// in an inbox (each-capture-lies-where-its-key-fixes,
+/// the-eight-format-rulings-of-the-capture-contract).
 const ROOTS: [&str; 3] = ["captures", "moves", "items"];
 
-/// The files the layout places, each with what it holds (C.2). Each segment
+/// The files the layout places, each with what it holds. Each segment
 /// of a key is a folder, so a segment of one of these names would stand
 /// where that file lies: `x/capture.rec` where capture `x`'s record does.
 /// A later record's file is added here.
@@ -31,7 +32,8 @@ pub struct Key(String);
 pub enum KeyError {
     Empty,
     LeadingSlash,
-    /// `a//b` or a trailing `/`: the same place as a key without it (42).
+    /// `a//b` or a trailing `/`: the same place as a key without it
+    /// (each-capture-lies-where-its-key-fixes).
     EmptySegment,
     /// `.` or `..`: the same place as another key, or a place outside.
     DotSegment(String),

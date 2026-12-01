@@ -1,6 +1,6 @@
 //! The host's key: an Ed25519 key pair made on the host, the host's id
 //! that its public half gives, the name it is kept under, and the store
-//! that keeps its private half (host-key; design 4).
+//! that keeps its private half (host-key).
 
 use std::fmt;
 use std::path::{Path, PathBuf};

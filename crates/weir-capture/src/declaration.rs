@@ -1,6 +1,6 @@
 //! An adapter's declaration: how it is started, the shape of its
-//! configuration, and the secrets it needs, by name (11, 72; C.1). The
-//! shape is a JSON Schema, draft 2020-12 (section 10, question 8).
+//! configuration, and the secrets it needs, by name. The shape is a JSON
+//! Schema, draft 2020-12 (the-eight-format-rulings-of-the-capture-contract).
 
 use std::ffi::OsString;
 use std::fmt;
@@ -9,7 +9,7 @@ use std::path::Path;
 use toml::{Table, Value};
 
 /// The environment variable that names the file holding a run's
-/// configuration (C.1).
+/// configuration.
 pub const CAPTURE_CONFIG: &str = "CAPTURE_CONFIG";
 
 /// One `[adapter.<name>]` table.
@@ -20,13 +20,14 @@ pub struct Declaration {
     pub command: Vec<String>,
     /// The path of the configuration's JSON Schema, beside the declaration.
     pub config: String,
-    /// The secrets' names; a declaration holds no secret's value (core.3).
+    /// The secrets' names; a declaration holds no secret's value
+    /// (no-record-of-weirs-holds-a-secret).
     pub secrets: Vec<String>,
 }
 
 /// How a run is started: the command line, and the names of the
-/// environment variables the host places, holding no value (11, 73;
-/// core.3).
+/// environment variables the host places, holding no value
+/// (no-record-of-weirs-holds-a-secret).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invocation {
     pub args: Vec<OsString>,
@@ -36,8 +37,8 @@ pub struct Invocation {
 
 impl Declaration {
     /// The run of this adapter with the raw place `raw_dir` and, when one
-    /// is kept, the cursor of its last complete run (8; C.1). It starts
-    /// nothing.
+    /// is kept, the cursor of its last complete run
+    /// (a-cursor-is-opaque-to-all-but-its-adapter). It starts nothing.
     pub fn invocation(&self, raw_dir: &Path, cursor: Option<&str>) -> Invocation {
         let mut args: Vec<OsString> = self.command.iter().map(OsString::from).collect();
         args.push("--raw-dir".into());
@@ -147,7 +148,8 @@ fn strings(adapter: &Table, name: &str, path: &str) -> Result<Vec<String>, Decla
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConfigError {
     /// The schema is not a draft 2020-12 schema, or refers to something it
-    /// does not hold: nothing it refers to is fetched (core.1).
+    /// does not hold: nothing it refers to is fetched
+    /// (no-crate-keeps-state-or-outlives-its-call).
     Schema(String),
     /// The configuration fails the schema, at each place named.
     Fails(Vec<ConfigFailure>),

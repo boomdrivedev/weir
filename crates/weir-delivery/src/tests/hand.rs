@@ -1,7 +1,7 @@
 //! `hand`, held to delivery-calls' "hand returns a hand-over, which
 //! confirms nothing by itself", "A reader confirms on receipt in the call
 //! that hands it over" and "hand hands nothing to a reader that confirmed
-//! or is not named" (102, 103, 109; S22; core.48).
+//! or is not named" (a-delivery-is-owed-until-its-reader-confirms-it).
 
 use crate::{confirm, hand, owed, record, Confirmed, Handed, Record, Recorded, Time};
 

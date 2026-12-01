@@ -1,6 +1,7 @@
 # An offer at the intake naming raw material, with no raw place handed: it
 # is refused, nothing of it banked or written, and the offer beside it is
-# taken (6, 15, 18).
+# taken (raw-material-is-banked-whole-before-its-capture,
+# a-run-is-recorded-whole).
 satisfies = [6, 15, 18]
 limit = 8192
 

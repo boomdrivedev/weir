@@ -1,5 +1,5 @@
 # An adapter exits without its completion after offering five captures
-# (S4): the five stand, no cursor is kept, and the run is recorded
+# (a-run-is-recorded-whole): the five stand, no cursor is kept, and the run is recorded
 # incomplete. The next run is handed no cursor, since no complete run kept
 # one; it offers the five again with its completion, writes nothing for
 # them and keeps its cursor.

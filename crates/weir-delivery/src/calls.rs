@@ -1,4 +1,4 @@
-//! The calls a deliverer makes over its own records (B.7), and the refusal
+//! The calls a deliverer makes over its own records, and the refusal
 //! each gives naming the field that failed.
 
 use std::fmt;
@@ -7,7 +7,7 @@ use crate::record::{self, Confirmation, Delivery, Handover, Known, Record};
 use crate::text::{Key, Message, Reader, Span, Time, Way};
 
 /// A call, or a read of a record, refused: the field that failed and why
-/// (100, 108 to 110; core.47).
+/// (a-delivery-is-recorded-once-per-key-and-never-changes).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
     /// The field refused, as the call's argument or the record's field is
@@ -35,8 +35,9 @@ impl fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
-/// What `record` gives (108): the delivery's record to add, or that the
-/// key is held, with the delivery that stands (101).
+/// What `record` gives: the delivery's record to add, or that the key is
+/// held, with the delivery that stands
+/// (a-second-record-under-a-held-key-returns-the-delivery-that-stands).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Recorded {
     /// The one `weir-delivery/1` record to add.
@@ -47,7 +48,7 @@ pub enum Recorded {
 }
 
 /// The first delivery `records` hold under `key`, which is the one that
-/// stands (101).
+/// stands (a-second-record-under-a-held-key-returns-the-delivery-that-stands).
 pub(crate) fn delivery_under<'a>(records: &'a [Record], key: &Key) -> Option<&'a Delivery> {
     records.iter().find_map(|record| match record {
         Record::Delivery(delivery) if delivery.key() == key => Some(delivery),
@@ -55,15 +56,17 @@ pub(crate) fn delivery_under<'a>(records: &'a [Record], key: &Key) -> Option<&'a
     })
 }
 
-/// `record` (108): the delivery of `message` to `readers` under `key`,
-/// recorded `at` and expiring `span` seconds after it (100, 104); or, where
-/// `records` hold a delivery under `key`, that delivery, adding nothing,
-/// whatever the rest of the call carries (101). The held key is looked
+/// `record`: the delivery of `message` to `readers` under `key`, recorded
+/// `at` and expiring `span` seconds after it
+/// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown);
+/// or, where `records` hold a delivery under `key`, that delivery, adding
+/// nothing, whatever the rest of the call carries. The held key is looked
 /// for once the key is read, before any other field. A call under a key
 /// not held is refused at the first field that fails, in the order of its
 /// arguments: a key, a message or a reader out of its shape, no reader or
 /// one named twice (`readers`), a time out of its shape (`at`), and a span
-/// of 0 seconds (`span`) (core.47;
+/// of 0 seconds (`span`)
+/// (a-delivery-is-recorded-once-per-key-and-never-changes,
 /// a-second-record-under-a-held-key-returns-the-delivery-that-stands).
 pub fn record(
     records: &[Record],
@@ -89,8 +92,9 @@ pub fn record(
     Ok(Recorded::Add(vec![delivery.into()]))
 }
 
-/// What `confirm` gives (110): the records to add, or that the reader has
-/// confirmed the delivery, and when it first did (102).
+/// What `confirm` gives: the records to add, or that the reader has
+/// confirmed the delivery, and when it first did
+/// (a-delivery-is-owed-until-its-reader-confirms-it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Confirmed {
     /// The `weir-confirmation/1` record and, where no `weir-known/1` record
@@ -103,7 +107,8 @@ pub enum Confirmed {
 
 /// The delivery `records` hold under `key`, where `reader` is one of its
 /// readers; or a refusal naming `key` when no delivery is under it, or
-/// `reader` when the delivery does not name it (102, 103).
+/// `reader` when the delivery does not name it
+/// (a-delivery-is-owed-until-its-reader-confirms-it).
 fn delivery_to<'a>(
     records: &'a [Record],
     key: &Key,
@@ -135,7 +140,8 @@ fn first_confirmed<'a>(records: &'a [Record], key: &Key, reader: &Reader) -> Opt
 
 /// The records `reader`'s confirmation of `key` at `at` adds: the
 /// confirmation, and its name made known where no `weir-known/1` record of
-/// `records` names it (106; core.50).
+/// `records` names it
+/// (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
 fn confirming(records: &[Record], key: Key, reader: Reader, at: Time) -> Vec<Record> {
     let known = records
         .iter()
@@ -158,13 +164,17 @@ fn confirming(records: &[Record], key: Key, reader: Reader, at: Time) -> Vec<Rec
     add
 }
 
-/// `confirm` (110): `reader`'s confirmation of the delivery under `key`
-/// `at`, with its name made known where it was not (102, 106); or, where
-/// the records hold its confirmation of `key`, when it first confirmed,
-/// adding nothing. An expired delivery is confirmed as an owed one (104).
+/// `confirm`: `reader`'s confirmation of the delivery under `key` `at`,
+/// with its name made known where it was not
+/// (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known); or,
+/// where the records hold its confirmation of `key`, when it first
+/// confirmed, adding nothing. An expired delivery is confirmed as an owed
+/// one
+/// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 /// A call is refused at the first field out of its shape, `key`, `reader`
 /// or `at`, then naming `key` where no delivery is under it, or `reader`
-/// where the delivery does not name it (core.48).
+/// where the delivery does not name it
+/// (a-delivery-is-owed-until-its-reader-confirms-it).
 pub fn confirm(
     records: &[Record],
     key: &str,
@@ -181,8 +191,9 @@ pub fn confirm(
     Ok(Confirmed::Add(confirming(records, key, reader, at)))
 }
 
-/// What `hand` gives (109): the records to add, or that the reader has
-/// confirmed the delivery, and when it first did (103).
+/// What `hand` gives: the records to add, or that the reader has
+/// confirmed the delivery, and when it first did
+/// (a-delivery-is-owed-until-its-reader-confirms-it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Handed {
     /// The `weir-handover/1` record and, where the reader confirms on
@@ -193,14 +204,15 @@ pub enum Handed {
     Confirmed(Time),
 }
 
-/// `hand` (109): the hand-over of the delivery under `key` to `reader`
-/// `by` a way `at`, which confirms nothing (103); where `confirms`, the
+/// `hand`: the hand-over of the delivery under `key` to `reader` `by` a
+/// way `at`, which confirms nothing; where `confirms`, the
 /// reader confirming on receipt, the confirmation `confirm` gives after
 /// it, in the same answer. Where the records hold the reader's
 /// confirmation of `key`, it says when, adding nothing. A call is refused
 /// at the first field out of its shape, `key`, `reader`, `by` or `at`,
 /// then naming `key` where no delivery is under it, or `reader` where the
-/// delivery does not name it (core.48).
+/// delivery does not name it
+/// (a-delivery-is-owed-until-its-reader-confirms-it).
 pub fn hand(
     records: &[Record],
     key: &str,

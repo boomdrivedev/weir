@@ -1,5 +1,5 @@
 //! The pack built into the crate, read the same way as the folder it was
-//! built from (C.7).
+//! built from.
 
 use std::fs;
 use std::path::Path;

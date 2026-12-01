@@ -1,5 +1,6 @@
 //! A stage reads whether it repeats per task group, and a repeat the format
-//! does not allow is refused naming the field (53, 57; C.4).
+//! does not allow is refused naming the field
+//! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 
 use super::common::read;
 use crate::{Deliverable, End, Problem, Repeat};

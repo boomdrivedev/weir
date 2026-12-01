@@ -1,6 +1,6 @@
-//! The host case format, held to "A host case holds its steps, its
-//! starting records and the records expected" (host-conformance; 15, 23;
-//! C.7).
+//! The host case format, held to "A host case holds its steps, its starting
+//! records and the records expected" (host-conformance;
+//! weir-conform-holds-a-host-through-one-seam).
 
 use crate::{read_host_case, Clause, ExpectedRun, HostCase, Invocation, Pack, Shape};
 

@@ -2,8 +2,10 @@
 //! files and run against the crate, held to the scenarios of inbox-cases:
 //! a starting inbox read with `InboxAt::read`, one operation formed on it,
 //! and the tip its write leaves compared with `tip/` file for file and byte
-//! for byte, or its refusal with the one the case expects (25 to 43, 63,
-//! 65, 67, 68; C.2, C.7; core.24, core.36).
+//! for byte, or its refusal with the one the case expects
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
+//! records-are-recutils-at-rest-and-json-in-flight,
+//! every-profile-host-and-adapter-passes-the-pack).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -26,7 +28,7 @@ struct Written {
     refused: Vec<ExpectedRefusal>,
 }
 
-/// The one operation a case forms on its starting inbox (C.2; C.7).
+/// The one operation a case forms on its starting inbox.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Operation {

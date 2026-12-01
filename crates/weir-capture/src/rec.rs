@@ -1,9 +1,10 @@
-//! Records at rest, as GNU recutils (C.2; section 9): one `name: value`
-//! line per field in the order given, a value's later lines as `+ `
-//! continuation lines, a field with no value left out, a list as one field
-//! per entry, and records separated by a blank line. Every record a write
-//! changes passes `recfix` before it lands (core.24); the crate's tests hold
-//! what it writes to `recfix`, and the crate itself never runs it (core.1).
+//! Records at rest, as GNU recutils: one `name: value` line per field in
+//! the order given, a value's later lines as `+ ` continuation lines, a
+//! field with no value left out, a list as one field per entry, and
+//! records separated by a blank line. Every record a write changes passes
+//! `recfix` before it lands (records-are-recutils-at-rest-and-json-in-flight);
+//! the crate's tests hold what it writes to `recfix`, and the crate itself
+//! never runs it (no-crate-keeps-state-or-outlives-its-call).
 //!
 //! recutils joins a line that ends in `\` to the next. A value's line that
 //! ends in `\` is written with one more `\` and an empty line after it, so

@@ -1,4 +1,4 @@
-# A stage with neither a deliverable nor a conversation (51).
+# A stage with neither a deliverable nor a conversation.
 [[kinds.bump.stages]]
 name = "code"
 prompt = "prompts/bump-code.md"

@@ -1,4 +1,5 @@
-# Import lines written as read (37 to 39, 63, 75a; S8, S9): each capture
+# Import lines written as read
+# (an-import-is-written-by-the-import-operation-alone): each capture
 # with the pointer the body gave it, or none, and its signals as its
 # reading, no excerpt looked for and nothing banked; a new-territory move
 # read as a join into a proposed item named for its target, its note kept;

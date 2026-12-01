@@ -1,5 +1,7 @@
 //! The example host's bank: each capture's raw files and the whole text of
-//! a cut excerpt, byte for byte, in a folder of the key's own (17, 18, 21).
+//! a cut excerpt, byte for byte, in a folder of the key's own
+//! (raw-material-is-banked-whole-before-its-capture,
+//! the-excerpt-cut-is-one-function).
 //! weir's own tests take this module in, so its tests run with the
 //! command's.
 

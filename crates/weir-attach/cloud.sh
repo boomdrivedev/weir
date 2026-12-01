@@ -1,7 +1,7 @@
 #!/bin/sh
-# The proof of weir-attach against the cloud's Worker, run locally (design
-# 12). It serves the Worker in its local stage from a checkout of the
-# cloud by the cloud's own preview task, which needs no credential and
+# The proof of weir-attach against the cloud's Worker, run locally. It
+# serves the Worker in its local stage from a checkout of the cloud by the
+# cloud's own preview task, which needs no credential and
 # makes nothing in a cloud, runs the crate's ignored tests of tests/cloud.rs
 # against it, and on exit, whether they passed or not, ends the server by
 # the stop script the preview wrote and removes its scratch folder.

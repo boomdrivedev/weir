@@ -1,5 +1,5 @@
 //! A schema's folder as read: each file's path in the folder and its bytes,
-//! and each folder (design 2).
+//! and each folder.
 
 use std::collections::BTreeMap;
 use std::fmt;

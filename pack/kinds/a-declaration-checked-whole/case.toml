@@ -1,6 +1,7 @@
 # A declaration is checked whole: a stage with no prompt, a deliverable not
 # of the seven, and a field of the wrong shape, each refused naming its
-# field in one refusal (53, 54, 57).
+# field in one refusal
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 satisfies = [53, 54, 57]
 declaration = """
 [kinds.bump]

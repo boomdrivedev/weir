@@ -21,7 +21,8 @@ pub fn run(program: &str, args: &[&str], text: &str) -> Output {
         .unwrap_or_else(|error| panic!("{program} is not on PATH: {error}"))
 }
 
-/// Holds `text` to `recfix`, as a write is held before it lands (core.24).
+/// Holds `text` to `recfix`, as a write is held before it lands
+/// (records-are-recutils-at-rest-and-json-in-flight).
 pub fn recfix(text: &str) {
     let output = run("recfix", &[], text);
     assert!(
@@ -73,7 +74,8 @@ pub fn read(files: &[(&str, &str)]) -> InboxAt {
     InboxAt::read(files.iter().copied()).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// Holds every `.rec` file of `write` to `recfix`, file by file (core.24).
+/// Holds every `.rec` file of `write` to `recfix`, file by file
+/// (records-are-recutils-at-rest-and-json-in-flight).
 pub fn recfix_write(write: &Write) {
     for (path, text) in &write.files {
         if path.ends_with(".rec") {

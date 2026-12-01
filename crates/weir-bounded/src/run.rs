@@ -1,7 +1,9 @@
 //! A command run to its limit or its caller's halt, whichever comes first,
 //! in a process group of its own, its output written to unnamed temporary
-//! files and read once it has ended, with no thread (69; record 0008 as
-//! amended 2026-11-12; core.1, core.53).
+//! files and read once it has ended, with no thread
+//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! no-crate-keeps-state-or-outlives-its-call,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
@@ -104,7 +106,8 @@ pub fn output_kept(
 /// Waits for `child`, the leader of `group`, until it is reaped and its
 /// group is gone, or to `limit` or `halt`, whichever comes first, when the
 /// group is ended. Gives the leader's exit and what stopped the command,
-/// if anything did. The wait is the caller's thread (core.1). No wait of
+/// if anything did. The wait is the caller's thread
+/// (no-crate-keeps-state-or-outlives-its-call). No wait of
 /// it runs with no limit: once the group is killed, the leader is waited
 /// for no longer than [`KILLED_FOR`].
 fn wait(

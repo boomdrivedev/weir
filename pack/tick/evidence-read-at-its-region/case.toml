@@ -1,6 +1,6 @@
 # The lamp is ticked in `on`, `level` in `dim`, with `lamp.level` read 7 at
 # `power.on.level` and 1 for the object. `level` reads the value given at
-# its own path, and moves to `bright` (96).
+# its own path, and moves to `bright`.
 satisfies = [96]
 declaration = """
 [kinds.lamp]

@@ -1,6 +1,8 @@
 //! Signals and readings, held to the scenarios of inbox-signals: the
 //! record `weir-signal/1`, the own signal written with its capture, and a
-//! reader's one reading (19, 25 to 28).
+//! reader's one reading
+//! (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+//! a-signals-identity-is-its-key-and-its-number).
 
 use weir_capture::rec::{self, Record};
 use weir_capture::{LeftOut, Nature, OwnSignal, Taken};
@@ -55,7 +57,7 @@ fn taken_with_own(key: &str, cut: Option<LeftOut>) -> Taken {
 
 /// A rule's own signal of the capture `key`, titled `title`: no nature,
 /// its excerpt and assertion the title, asserted by its source, at
-/// `title` (127).
+/// `title` (a-signals-excerpt-stands-verbatim-in-its-raw-material).
 fn rules_signal(key: &str, title: &str, source: &str) -> Signal {
     Signal {
         signal: id(&format!("{key}#1")),

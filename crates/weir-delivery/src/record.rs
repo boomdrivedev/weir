@@ -1,12 +1,15 @@
-//! A delivery's four records (C.8), each written once and never changed:
-//! what happens to a delivery is added beside it (100, 41). Each names its
-//! format (40; core.22).
+//! A delivery's four records (a-deliverys-records-name-four-formats), each
+//! written once and never changed: what happens to a delivery is added
+//! beside it (a-delivery-is-recorded-once-per-key-and-never-changes). Each
+//! names its format (every-record-names-its-format-and-major).
 
 use crate::calls::Refusal;
 use crate::text::{Key, Message, Reader, Span, Time, Way};
 
 /// `weir-delivery/1`: one message a deliverer owes its readers, under its
-/// key, with when it was recorded and when it expires (100, 104).
+/// key, with when it was recorded and when it expires
+/// (a-delivery-is-recorded-once-per-key-and-never-changes,
+/// a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Delivery {
     key: Key,
@@ -17,7 +20,8 @@ pub struct Delivery {
 }
 
 /// `weir-handover/1`: a delivery handed to one of its readers, the way its
-/// deliverer names, and when; it confirms nothing (103).
+/// deliverer names, and when; it confirms nothing
+/// (a-delivery-is-owed-until-its-reader-confirms-it).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Handover {
     /// The delivery's key.
@@ -31,7 +35,7 @@ pub struct Handover {
 }
 
 /// `weir-confirmation/1`: a reader's confirmation of a delivery, naming its
-/// key (102).
+/// key (a-delivery-is-owed-until-its-reader-confirms-it).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Confirmation {
     /// The delivery's key.
@@ -43,7 +47,7 @@ pub struct Confirmation {
 }
 
 /// `weir-known/1`: a name a reader has confirmed under, and when it first
-/// did (106).
+/// did (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Known {
     /// The name.
@@ -52,7 +56,7 @@ pub struct Known {
     pub known_at: Time,
 }
 
-/// One of a delivery's records (C.8).
+/// One of a delivery's records (a-deliverys-records-name-four-formats).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Record {
     /// `weir-delivery/1`.
@@ -75,7 +79,8 @@ pub const CONFIRMATION: &str = "weir-confirmation/1";
 pub const KNOWN: &str = "weir-known/1";
 
 /// `readers` as a delivery holds them: at least one, none named twice, or a
-/// refusal naming `field` (100).
+/// refusal naming `field`
+/// (a-delivery-is-recorded-once-per-key-and-never-changes).
 pub(crate) fn readers(readers: Vec<Reader>, field: &str) -> Result<Vec<Reader>, Refusal> {
     if readers.is_empty() {
         return Err(Refusal::new(field, "names no reader"));
@@ -90,10 +95,11 @@ pub(crate) fn readers(readers: Vec<Reader>, field: &str) -> Result<Vec<Reader>, 
 
 impl Delivery {
     /// The delivery of `message` to `readers` under `key`, recorded at
-    /// `recorded_at` and expiring `span` after it, at its offset (100,
-    /// 104); or a refusal naming `readers` when it names no reader or one
-    /// twice, or `span` when the expiry lies past every time RFC 3339
-    /// writes.
+    /// `recorded_at` and expiring `span` after it, at its offset
+    /// (a-delivery-is-recorded-once-per-key-and-never-changes,
+    /// a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown);
+    /// or a refusal naming `readers` when it names no reader or one twice,
+    /// or `span` when the expiry lies past every time RFC 3339 writes.
     pub fn new(
         key: Key,
         message: Message,
@@ -152,7 +158,8 @@ impl Delivery {
         &self.recorded_at
     }
 
-    /// When it expires, fixed when it was recorded (104).
+    /// When it expires, fixed when it was recorded
+    /// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
     pub fn expires_at(&self) -> &Time {
         &self.expires_at
     }
@@ -160,7 +167,8 @@ impl Delivery {
 
 impl Record {
     /// The format it names: `weir-delivery/1`, `weir-handover/1`,
-    /// `weir-confirmation/1` or `weir-known/1` (40; C.8).
+    /// `weir-confirmation/1` or `weir-known/1`
+    /// (every-record-names-its-format-and-major, a-deliverys-records-name-four-formats).
     pub fn format(&self) -> &'static str {
         match self {
             Record::Delivery(_) => DELIVERY,

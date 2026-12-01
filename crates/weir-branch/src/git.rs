@@ -1,13 +1,15 @@
 //! Running git: every command as `git --git-dir <dir>`, with the variables
 //! that would send it to another repository removed from its environment,
 //! so a caller inside a hook or a worktree never redirects it; never waiting
-//! on a prompt; and always in one language (C.3). Reaching a remote is
-//! git's own, through its credential helpers: the crate passes no secret
-//! (core.3). Each try of a call that reaches the remote, the fetch, the
-//! listing and the push, runs through `weir-bounded` to the branch's limit
-//! or its caller's halt, whichever comes first, ended there with
-//! everything it started; every other call runs to its end (69; C.3;
-//! record 0008 as amended 2026-11-12; core.53).
+//! on a prompt; and always in one language. Reaching a remote is git's
+//! own, through its credential helpers: the crate passes no secret
+//! (no-record-of-weirs-holds-a-secret). Each try of a call that reaches
+//! the remote, the fetch, the listing and the push, runs through
+//! `weir-bounded` to the branch's limit or its caller's halt, whichever
+//! comes first, ended there with everything it started; every other call
+//! runs to its end
+//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
 use std::ffi::OsStr;
 use std::io::{Seek, SeekFrom, Write as _};
@@ -102,14 +104,15 @@ pub(crate) fn run_program<S: AsRef<OsStr>>(
 
 /// A stopped call's failure: git's last line, as [`after_last_line`] puts
 /// it, then `weir-bounded`'s words naming the call, its remote and its
-/// limit (C.3; core.53).
+/// limit (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 pub(crate) fn stopped(call: &str, remote: &str, limit: Duration, err: &[u8]) -> String {
     after_last_line(err, weir_bounded::stopped(call, remote, limit))
 }
 
 /// A halted call's failure: git's last line, as [`after_last_line`] puts
-/// it, then `weir-bounded`'s words naming the call and its remote (C.3;
-/// record 0008 as amended 2026-11-12; core.53).
+/// it, then `weir-bounded`'s words naming the call and its remote
+/// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 pub(crate) fn halted(call: &str, remote: &str, err: &[u8]) -> String {
     after_last_line(err, weir_bounded::halted(call, remote))
 }
@@ -168,7 +171,8 @@ impl<'a> Git<'a> {
     /// group of its own, with nothing on its standard input. `Err` is git
     /// failing to start, or the try stopped at its limit or halted, its
     /// standard output never read; a try begun with its halt set runs no
-    /// git (C.3; record 0008 as amended 2026-11-12; core.53).
+    /// git (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+    /// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
     pub fn reach<S: AsRef<OsStr>>(
         &self,
         args: &[S],

@@ -1,6 +1,6 @@
-//! A declaration is checked whole and refused naming every field that
-//! fails it, a deliverable not of the seven spellings among them (51, 52,
-//! 54, 57, 81; S12).
+//! A declaration is checked whole and refused naming every field that fails
+//! it, a deliverable not of the seven spellings among them
+//! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 
 use super::common::read;
 use crate::{read_kinds, Problem, Refusal};
@@ -70,7 +70,8 @@ fn a_conversation_with_a_deliverable() {
 #[test]
 fn a_kind_with_no_stage_is_refused() {
     // A kind that does not land, its `lands` left out or false, has at
-    // least one stage (S12; 51, 57 as amended at blueprints 51b6316).
+    // least one stage
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let reason = "is empty, and a kind that does not land has at least one stage";
     assert_eq!(
         read("no-stages.toml"),
@@ -87,8 +88,8 @@ fn a_kind_with_no_stage_is_refused() {
 
 #[test]
 fn a_kinds_stages_left_out_are_refused_whether_it_lands_or_not() {
-    // A kind declares its stages, none as `stages = []` where it lands (57
-    // as amended at blueprints 51b6316; C.4).
+    // A kind declares its stages, none as `stages = []` where it lands
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let reason = "is missing, and a kind declares its stages: one or more, \
                   or none as `stages = []` where it lands";
     assert_eq!(
@@ -107,7 +108,8 @@ fn a_kinds_stages_left_out_are_refused_whether_it_lands_or_not() {
 #[test]
 fn empty_stages_beside_a_lands_of_the_wrong_shape() {
     // The stages are judged against no `lands`, as a repeat is against a
-    // refused end (57).
+    // refused end
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     assert_eq!(
         fields("no-stages-beside-a-refused-lands.toml"),
         ["kinds.train.lands"]
@@ -118,7 +120,8 @@ fn empty_stages_beside_a_lands_of_the_wrong_shape() {
 fn a_kind_with_stages_that_names_its_fix_is_refused() {
     // Only a kind that lands with no stages names its landing fix and its
     // bound, and a kind with stages is refused naming each, whether it
-    // lands or not (57 as amended at blueprints 8eec6dd).
+    // lands or not
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let refusal = read("stages-and-a-fix.toml").unwrap_err();
     let fields: Vec<_> = refusal.problems.iter().map(|p| p.field.as_str()).collect();
     assert_eq!(
@@ -142,7 +145,8 @@ fn a_kind_with_stages_that_names_its_fix_is_refused() {
 
 #[test]
 fn a_fix_of_the_wrong_shape_beside_stages() {
-    // Named once, by its shape (57).
+    // Named once, by its shape
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     assert_eq!(
         read("a-fix-of-the-wrong-shape-beside-stages.toml"),
         Err(Refusal {
@@ -158,7 +162,7 @@ fn a_fix_of_the_wrong_shape_beside_stages() {
 #[test]
 fn a_fix_beside_stages_already_refused() {
     // Where the stages are refused, neither field is judged against them
-    // (57).
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     assert_eq!(
         fields("a-fix-beside-stages-already-refused.toml"),
         ["kinds.landing.stages", "kinds.not-landing.stages"]
@@ -192,8 +196,9 @@ fn a_field_of_the_wrong_shape_is_refused() {
 fn a_fix_in_every_form_of_a_kinds_name() {
     // Only the identity with its version is a landing fix; a bare name, a
     // name with a version and a source with a name are each refused naming
-    // the field (57, C.4 as amended at blueprints 8eec6dd; core.42; record
-    // 0005).
+    // the field
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+    // a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     let refusal = read("fix-forms.toml").unwrap_err();
     let named: Vec<_> = refusal
         .problems
@@ -221,7 +226,7 @@ fn a_fix_in_every_form_of_a_kinds_name() {
 
 #[test]
 fn a_fix_or_a_bound_of_the_wrong_shape_is_refused() {
-    // 57 and C.4 as amended at blueprints 8eec6dd; core.42.
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let refusal = read("fix-shapes.toml").unwrap_err();
     let fields: Vec<_> = refusal.problems.iter().map(|p| p.field.as_str()).collect();
     assert_eq!(
@@ -340,7 +345,7 @@ fn every_failing_field_is_named() {
 
 #[test]
 fn a_hibernate_of_the_wrong_shape() {
-    // 57; C.4 as amended at blueprints 30dce35; core.31.
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let refusal = read("hibernate-shapes.toml").unwrap_err();
     let problems: Vec<_> = (0..3)
         .map(|n| Problem {
@@ -362,8 +367,9 @@ fn text_that_is_not_toml_is_refused() {
 
 #[test]
 fn a_key_a_path_cannot_hold_bare_is_quoted() {
-    // A kind's key is a name (core.42); a stage's key under its kind's
-    // `agents` need not be.
+    // A kind's key is a name
+    // (a-kinds-identity-is-its-source-name-and-version); a stage's key
+    // under its kind's `agents` need not be.
     let refusal = read_kinds("[kinds.bump.agents.stages]\n\"a.b\" = 3\n").unwrap_err();
     let fields: Vec<_> = refusal.problems.iter().map(|p| p.field.as_str()).collect();
     assert_eq!(fields, ["kinds.bump.agents.stages.\"a.b\""]);

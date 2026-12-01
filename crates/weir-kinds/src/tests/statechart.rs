@@ -1,7 +1,7 @@
 //! A statechart kind: a `[kinds.<kind>]` table holding `regions` and no
 //! `stages`, read by `read-kinds` into the engine's types beside the simple
-//! kinds and checked whole, every failing field refused by its path (51,
-//! 52, 57, 81, 94, 95; C.4; core.54).
+//! kinds and checked whole, every failing field refused by its path
+//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 
 use crate::toml::Table;
 use crate::{read_kinds, Declaration, Refusal, StatechartKind};
@@ -33,7 +33,8 @@ fn table(text: &str) -> Table {
     text.parse().unwrap()
 }
 
-/// C.4's statechart kind `persona`, as C.4 writes it.
+/// The kind format's example statechart kind `persona`, as the format
+/// writes it.
 const PERSONA: &str = r#"
 [kinds.persona]
 version = 1
@@ -74,7 +75,8 @@ transitions = [
 final = true
 "#;
 
-/// C.4's simple kind `bump`, its stages as C.4 writes them.
+/// The kind format's example simple kind `bump`, its stages as the format
+/// writes them.
 const BUMP: &str = r#"
 [kinds.bump]
 version = 2
@@ -438,7 +440,8 @@ fn guarded(guards: &[&str]) -> String {
     )
 }
 
-// A guard is one of the forms C.4 names.
+// A guard is one of the forms the format names
+// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 
 #[test]
 fn every_form_of_guard_reads() {

@@ -1,10 +1,11 @@
 //! The meeting file: one capture for one meeting file, keyed
 //! `meeting/file/<sha256>` so the same bytes under any name key the same,
 //! the transcript copied whole into the raw place as its raw material, and
-//! no excerpt (62; C.6; core.34). Its event time is the meeting's start
-//! where the file states it, in its front matter or on its first line,
-//! else the folder drop's (5, 62; C.6). It prints no cursor and ends with
-//! its completion (8, 9).
+//! no excerpt (the-built-in-adapters-speak-the-contract-like-any-adapter).
+//! Its event time is the meeting's start where the file states it, in its
+//! front matter or on its first line, else the folder drop's
+//! (a-meetings-stated-start-is-read-from-its-first-line-that-is-not-blank).
+//! It prints no cursor and ends with its completion.
 
 use std::collections::HashSet;
 use std::fs::File;
@@ -24,7 +25,7 @@ pub const SOURCE: &str = "meeting";
 const PREFIX: &str = "meeting/file";
 
 /// The lines of one run over `file`, copying into `raw_dir`, or why the
-/// run cannot begin: a file or raw place that is not there (9).
+/// run cannot begin: a file or raw place that is not there.
 pub fn run(file: &Path, raw_dir: &Path) -> Result<Vec<Line>, String> {
     let metadata = file
         .metadata()
@@ -60,7 +61,8 @@ pub fn run(file: &Path, raw_dir: &Path) -> Result<Vec<Line>, String> {
 }
 
 /// The meeting's start where the file states it, else the folder drop's
-/// event time (5, 62; C.6).
+/// event time
+/// (a-meetings-stated-start-is-read-from-its-first-line-that-is-not-blank).
 fn event_at(file: &Path) -> Result<String, String> {
     let start = stated_start(file).map_err(|error| format!("cannot be read: {error}"))?;
     match start {
@@ -134,7 +136,8 @@ fn unquoted(value: &str) -> &str {
 
 /// The time `text` states whole: an RFC 3339 time with its offset, kept as
 /// written, or else a day `YYYY-MM-DD`, as that day's start in UTC as a
-/// name's day is read (5; C.6).
+/// name's day is read
+/// (a-meetings-stated-start-is-read-from-its-first-line-that-is-not-blank).
 fn stated_time(text: &str) -> Option<String> {
     if OffsetDateTime::parse(text, &Rfc3339).is_ok() {
         return Some(text.to_string());

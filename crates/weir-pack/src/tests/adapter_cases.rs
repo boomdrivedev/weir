@@ -1,7 +1,7 @@
 //! The adapter shape's cases of lines in and the verdict out, every one
 //! run against the checks, held to "An adapter case fixes lines in and the
 //! verdict out" and "The adapter checks run from fixed inputs alone"
-//! (adapter-checks; 65, 68; C.7).
+//! (adapter-checks; every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -43,7 +43,7 @@ fn every_case_of_lines_gives_its_verdict() {
 }
 
 #[test]
-fn the_cases_cite_each_of_1_to_12_and_66() {
+fn the_lines_cases_cite_every_clause_on_offers_and_the_meeting_checks() {
     let cases = lines_cases(&Pack::embedded());
     let all: BTreeSet<i64> = cases.iter().flat_map(|(case, _)| cited(case)).collect();
     for clause in (1..=12).chain([66]) {

@@ -1,12 +1,12 @@
 //! The names a statechart reads and runs: its evidence, its effects and
-//! its templates, which its reader binds (98).
+//! its templates, which its reader binds
+//! (the-engines-tick-is-one-pure-function).
 
 use std::collections::BTreeSet;
 
 use crate::{Effect, Guard, Region, Statechart, Test};
 
-/// The names a statechart reads and runs, each by name in name order
-/// (98).
+/// The names a statechart reads and runs, each by name in name order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Names {
     /// Every evidence its guards read: each `ev`, and the evidence each
@@ -21,7 +21,7 @@ pub struct Names {
 
 /// The names `chart` reads and runs, through its states' own regions and
 /// not into the templates they run, for its reader to check that it binds
-/// each (98).
+/// each (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 pub fn names(chart: &Statechart) -> Names {
     let mut names = Names {
         evidence: BTreeSet::new(),

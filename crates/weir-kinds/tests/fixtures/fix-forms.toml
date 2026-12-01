@@ -1,7 +1,7 @@
 # A kind's landing fix in each of a kind's name's four forms: only the
 # identity with its version is one, and each other form is refused naming
-# its kind's `landing_fix` (57, C.4 as amended at blueprints 8eec6dd;
-# core.42; record 0005).
+# its kind's `landing_fix`
+# (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 [kinds.bare]
 lands = true
 stages = []

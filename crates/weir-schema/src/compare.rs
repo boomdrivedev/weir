@@ -1,5 +1,5 @@
 //! What the generator writes, written into folders or held against what
-//! they hold (design 9).
+//! they hold.
 
 use std::fmt;
 use std::io;

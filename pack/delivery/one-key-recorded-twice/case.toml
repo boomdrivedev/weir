@@ -1,5 +1,6 @@
-# A key recorded twice (S24): the second call, with another message, another
-# reader and another span, adds nothing, and the first delivery stands.
+# A key recorded twice: the second call, with another message, another
+# reader and another span, adds nothing, and the first delivery stands
+# (a-second-record-under-a-held-key-returns-the-delivery-that-stands).
 satisfies = [101]
 held = true
 

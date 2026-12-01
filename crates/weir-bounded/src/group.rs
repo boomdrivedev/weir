@@ -1,4 +1,5 @@
-//! A process group's ending: asked, given its grace, then killed (core.53).
+//! A process group's ending: asked, given its grace, then killed
+//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
 use std::io;
 use std::time::{Duration, Instant};

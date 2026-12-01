@@ -1,6 +1,7 @@
-# The same package with its prompt moved inside it (S17): it reads, and its
+# The same package with its prompt moved inside it: it reads, and its
 # content hash is the same laid out in two folders at different paths
-# (89, 90, 92).
+# (a-package-declares-one-kind-and-holds-no-symbolic-link,
+# a-packages-content-hash-is-one-function).
 satisfies = [89, 90, 92]
 
 [package]

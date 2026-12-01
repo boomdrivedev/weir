@@ -1,6 +1,8 @@
 //! A declaration reads into its kinds and their stages, each deliverable
 //! reads as its form, and a section the reader does not know never fails
-//! the read (51 to 54, 56; C.4).
+//! the read
+//! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+//! the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 
 use std::time::Duration;
 
@@ -52,7 +54,7 @@ fn a_declaration_with_no_kinds() {
 
 #[test]
 fn a_kind_that_lands_with_no_stages() {
-    // 51 and 57 as amended at blueprints 51b6316.
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let declaration = read("lands-with-no-stages.toml").unwrap();
     assert_eq!(declaration.kinds.keys().collect::<Vec<_>>(), ["train"]);
     assert!(declaration.settings.is_empty());
@@ -68,7 +70,8 @@ fn a_kind_that_lands_with_no_stages() {
 #[test]
 fn a_kind_with_no_stages_holds_what_any_kind_holds() {
     // What its version, `starts_unready` and `agents` mean for a kind that
-    // runs no agent is its reader's (51, 58; core.32).
+    // runs no agent is its reader's
+    // (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     let declaration = read("no-stages-holds-the-rest.toml").unwrap();
     assert!(declaration.settings.is_empty());
     let train = &declaration.kinds["train"];
@@ -87,7 +90,7 @@ fn a_kind_with_no_stages_holds_what_any_kind_holds() {
 
 #[test]
 fn a_kind_that_lands_with_no_stages_names_its_fix() {
-    // 52, 57 and C.4 as amended at blueprints 8eec6dd; core.42; record 0005.
+    // (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     let declaration = read("names-its-fix.toml").unwrap();
     assert_eq!(declaration.kinds.keys().collect::<Vec<_>>(), ["train"]);
     assert!(declaration.settings.is_empty());
@@ -111,7 +114,8 @@ fn a_kind_that_lands_with_no_stages_names_its_fix() {
 
 #[test]
 fn a_fix_and_its_bound_left_out_are_returned_left_out() {
-    // The format gives neither a default (58, C.4).
+    // The format gives neither a default
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let train = &read("lands-with-no-stages.toml").unwrap().kinds["train"];
     assert!(train.stages.is_empty());
     assert_eq!(train.landing_fix, None);
@@ -129,8 +133,8 @@ fn a_bound_without_a_fix() {
 #[test]
 fn the_fields_old_spellings_are_sections() {
     // `fix` and `max_fixes` are no fields the format names, so each is a
-    // section, unread and unrefused (56; C.4 as amended at blueprints
-    // 8eec6dd; core.30).
+    // section, unread and unrefused
+    // (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     let train = &read("the-fields-old-spellings.toml").unwrap().kinds["train"];
     assert!(train.stages.is_empty());
     assert_eq!(train.landing_fix, None);
@@ -220,7 +224,7 @@ fn a_stages_quiet_time_reads_as_a_duration() {
 }
 
 // A stage reads whether it hibernates, as written, and left out when left
-// out (53, 56, 58; C.4 as amended at blueprints 30dce35).
+// out (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 
 #[test]
 fn a_stage_reads_whether_it_hibernates() {
@@ -246,8 +250,8 @@ fn a_stage_reads_whether_it_hibernates() {
 #[test]
 fn any_stage_may_hibernate() {
     // A conversation that waits and a stage that repeats each hibernate:
-    // weir judges `hibernate` against no other field of the stage (53, 58;
-    // core.32).
+    // weir judges `hibernate` against no other field of the stage
+    // (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     let talk = &read("hibernate-on-any-stage.toml").unwrap().kinds["talk"];
     let draft = &talk.stages[0];
     assert_eq!(draft.name, "draft");
@@ -264,7 +268,8 @@ fn any_stage_may_hibernate() {
 #[test]
 fn a_hibernate_on_a_kinds_table_is_a_section() {
     // On a kind's table `hibernate` is no field the format names, and is
-    // never read as its stages' (53, 56; core.30).
+    // never read as its stages'
+    // (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
     let talk = &read("hibernate-on-a-kind.toml").unwrap().kinds["talk"];
     assert_eq!(talk.sections, table("hibernate = true"));
     let draft = &talk.stages[0];

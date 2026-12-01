@@ -1,6 +1,7 @@
 # The same package with its prompt made a symbolic link to another file
-# inside it (S17): refused naming the link's file, and the prompt it is
-# not named again (89, 92; record 0004).
+# inside it: refused naming the link's file, and the prompt it is not named
+# again (a-package-declares-one-kind-and-holds-no-symbolic-link,
+# a-kinds-name-is-letters-digits-underscore-and-hyphen-and-a-package-holds-no-symbolic-link).
 satisfies = [89, 92]
 
 [package]

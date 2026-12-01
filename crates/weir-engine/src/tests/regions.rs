@@ -1,6 +1,6 @@
 //! In each region, innermost first, the first transition whose guard holds
 //! fires, every guard reading the one snapshot and the state as given
-//! (96).
+//! (the-engines-tick-is-one-pure-function).
 
 use super::common::*;
 use crate::toml::{Table, Value};

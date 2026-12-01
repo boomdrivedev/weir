@@ -1,5 +1,5 @@
 //! Each guard tried through the tick, over a lamp of one region whose one
-//! transition is under the guard (94, 96, 98).
+//! transition is under the guard.
 
 use super::common::*;
 use crate::toml::value::Datetime;

@@ -1,6 +1,6 @@
 //! A statechart kind: a `[kinds.<kind>]` table holding `regions` and no
-//! `stages`, read into the engine's types beside the simple kinds (51, 81,
-//! 94, 95; C.4; core.54).
+//! `stages`, read into the engine's types beside the simple kinds
+//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -17,7 +17,7 @@ use crate::name::{fault, NAME};
 use crate::refusal::Problems;
 
 /// The fields of a statechart kind the format names; every other key is a
-/// section (56, 94).
+/// section (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 const KIND_FIELDS: [&str; 8] = [
     "version",
     "title",
@@ -29,10 +29,10 @@ const KIND_FIELDS: [&str; 8] = [
     "regions",
 ];
 
-/// The fields of a region the format names (94, C.4).
+/// The fields of a region the format names.
 const REGION_FIELDS: [&str; 2] = ["initial", "states"];
 
-/// The fields of a state the format names (94, C.4).
+/// The fields of a state the format names.
 const STATE_FIELDS: [&str; 9] = [
     "final",
     "decision",
@@ -45,74 +45,82 @@ const STATE_FIELDS: [&str; 9] = [
     "transitions",
 ];
 
-/// The fields of a transition the format names (94, C.4).
+/// The fields of a transition the format names.
 const TRANSITION_FIELDS: [&str; 5] = ["when", "to", "effects", "bump", "enter"];
 
-/// The fields of an effect the format names (94, C.4).
+/// The fields of an effect the format names.
 const EFFECT_FIELDS: [&str; 2] = ["do", "args"];
 
-/// The fields of a decision the format names (94, C.4).
+/// The fields of a decision the format names.
 const DECISION_FIELDS: [&str; 3] = ["kind", "answers", "shows"];
 
-/// Why a statechart kind that does not land names no landing fix (94, 57;
-/// record 0005).
+/// Why a statechart kind that does not land names no landing fix
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 const LANDING_FIX_NOT_LANDING: &str =
     "is on a kind that does not land, and only a kind that lands names its landing fix";
 
 /// Why a statechart kind that does not land names no bound on its landing
-/// fixes (94, 57; record 0005).
+/// fixes
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
 const MAX_LANDING_FIXES_NOT_LANDING: &str =
     "is on a kind that does not land, and only a kind that lands names how many landing fixes it runs";
 
-/// Why a kind's table holding both `stages` and `regions` is refused (95).
+/// Why a kind's table holding both `stages` and `regions` is refused
+/// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 pub(crate) const STAGES_AND_REGIONS: &str = "is declared beside `stages`, and a kind's table holds stages for a simple kind or regions for a statechart kind, never both";
 
 /// A statechart kind: its statechart, in the engine's types, its name and
 /// version the kind's, and the fields of the kind the format names beside
-/// it (81, 94; C.4).
+/// it (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 #[derive(Debug, Clone, PartialEq)]
 pub struct StatechartKind {
     /// Its statechart: its regions side by side, its name the kind's key
     /// under `kinds` and its version the kind's `version`, at least 1 and 1
-    /// when left out (81, 94; C.4).
+    /// when left out
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     pub statechart: Statechart,
-    /// Its `title`, the words a person reads for it, a non-empty string
-    /// (94).
+    /// Its `title`, the words a person reads for it, a non-empty
+    /// string.
     pub title: String,
     /// Its `label`, a non-empty string; `None` when left out. What it
-    /// means is its reader's (94).
+    /// means is its reader's.
     pub label: Option<String>,
     /// The prefix of its places' branches; the kind's name when left out,
-    /// as a simple kind's (52, 94).
+    /// as a simple kind's.
     pub branch: String,
-    /// Whether its work is submitted; false when left out (52, 94).
+    /// Whether its work is submitted; false when left out.
     pub lands: bool,
     /// Its landing fix, the kind a place runs when the merge queue sends
     /// its branch back, named by that kind's identity with its version and
     /// returned as written; `None` when left out. Only a statechart kind
     /// that lands names it, and which kind it resolves to is the reader's
-    /// (52, 58, 94; core.32; record 0005).
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats,
+    /// weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub landing_fix: Option<Identity>,
     /// How many landing fixes it runs, at least 0; `None` when left out,
     /// its meaning then its reader's. Only a statechart kind that lands
-    /// names it (52, 58, 94; record 0005).
+    /// names it
+    /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     pub max_landing_fixes: Option<u64>,
     /// The stage template's parameters of each state that gives `params`,
     /// by the state's path: its regions' names and its own joined by `.`,
-    /// as `stages.test` (94, C.4).
+    /// as `stages.test`.
     pub params: BTreeMap<String, Params>,
     /// Every key of the kind the format does not name, unread and as
-    /// written, `agents` and `starts_unready` among them (56).
+    /// written, `agents` and `starts_unready` among them
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     pub sections: Table,
 }
 
 impl StatechartKind {
-    /// The kind's name, its statechart's (81, C.4).
+    /// The kind's name, its statechart's
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     pub fn name(&self) -> &str {
         &self.statechart.name
     }
 
-    /// The kind's version, its statechart's (81, C.4).
+    /// The kind's version, its statechart's
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     pub fn version(&self) -> u64 {
         self.statechart.version
     }
@@ -121,33 +129,35 @@ impl StatechartKind {
 /// The stage template's parameters a state gives in its `params`, read
 /// wherever a state gives them, whatever its `machine` names; every other
 /// key of `params` is a template's own, left as written in the engine's
-/// state (94, 95, 98; C.4).
+/// state (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Params {
     /// Its `agents`: entries with their settings, or a rule its reader
-    /// resolves; `None` when left out (94, C.4).
+    /// resolves; `None` when left out.
     pub agents: Option<ParamAgents>,
-    /// Its `join`: all, any or a count; `None` when left out (94, 95).
+    /// Its `join`: all, any or a count; `None` when left out
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     pub join: Option<Join>,
     /// Its `on_fail`, the state of its own region a send-back returns to;
-    /// `None` when left out (52, 94, C.4).
+    /// `None` when left out.
     pub on_fail: Option<String>,
     /// Its `max_send_backs`, how many times before the work waits on its
-    /// caller, at least 0; `None` when left out (52, 94, C.4).
+    /// caller, at least 0; `None` when left out.
     pub max_send_backs: Option<u64>,
     /// Its `deliverables`, each spelled as a simple stage's is, several or
-    /// none; `None` when left out (54, 94, 95; C.4).
+    /// none; `None` when left out
+    /// (a-deliverable-is-one-of-seven-spellings-plan-among-them).
     pub deliverables: Option<Vec<Deliverable>>,
 }
 
-/// A state's `params.agents` (94, C.4).
+/// A state's `params.agents`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParamAgents {
     /// A list of entries, each a table of its settings as written, as a
-    /// simple stage's `agents` are (53, C.4).
+    /// simple stage's `agents` are.
     Entries(Vec<Table>),
-    /// `{ rule, pattern }`: a rule its reader resolves against the place
-    /// (94, C.4).
+    /// `{ rule, pattern }`: a rule its reader resolves against the
+    /// place.
     Rule {
         /// Its `rule`, by name as written; what it means is the reader's.
         rule: String,
@@ -156,9 +166,9 @@ pub enum ParamAgents {
     },
 }
 
-/// A state's `params.join`: all, any or a count (94, 95; C.4). Its
-/// [`Display`](fmt::Display) is its spelling: `all`, `any` or
-/// `count:<n>`.
+/// A state's `params.join`: all, any or a count
+/// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). Its
+/// [`Display`](fmt::Display) is its spelling: `all`, `any` or `count:<n>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Join {
     /// `all`.
@@ -171,7 +181,7 @@ pub enum Join {
 
 impl Join {
     /// The join a spelling names: `all`, `any` or `count:<n>`, `n` a whole
-    /// number of at least 1 in decimal digits with no leading zero (95).
+    /// number of at least 1 in decimal digits with no leading zero.
     fn from_spelling(spelling: &str) -> Option<Self> {
         match spelling {
             "all" => Some(Self::All),
@@ -197,11 +207,12 @@ impl fmt::Display for Join {
     }
 }
 
-/// A statechart kind's table, `kinds.<name>` at `at`, holding `regions`
-/// and no `stages`, read into the engine's types and checked whole, every
-/// failing field refused by its path (81, 94, 95; C.4; core.54).
+/// A statechart kind's table, `kinds.<name>` at `at`, holding `regions` and
+/// no `stages`, read into the engine's types and checked whole, every
+/// failing field refused by its path
+/// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 ///
-/// The walk names its problems in one order (57): the kind's `version`,
+/// The walk names its problems in one order: the kind's `version`,
 /// `branch`, `title`, `label` and `lands`, its regions in name order, then
 /// its `landing_fix` and `max_landing_fixes`. In a region, its key, its
 /// `initial`'s shape and its states in name order; in a state, its key,
@@ -228,7 +239,8 @@ pub(crate) fn read_statechart_kind(
     let lands_read = (walk.problems.len() == before).then_some(lands);
     let regions = walk.regions(kind.get("regions"), &field(at, "regions"), None);
     // Beside a `lands` the read refused, `lands` is named once, by its own
-    // field, and neither is judged against it (57).
+    // field, and neither is judged against it
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     let not_landing = lands_read == Some(false);
     let landing_fix = read_landing_fix(
         kind,
@@ -268,7 +280,7 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
-    /// The kind's `title`: a non-empty string it must hold (94).
+    /// The kind's `title`: a non-empty string it must hold.
     fn title(&mut self, kind: &Table, at: &str) -> String {
         match kind.get("title") {
             Some(Value::String(title)) if !title.is_empty() => title.clone(),
@@ -287,7 +299,7 @@ impl Walk<'_> {
         }
     }
 
-    /// The kind's `label`: a non-empty string; `None` when left out (94).
+    /// The kind's `label`: a non-empty string; `None` when left out.
     fn label(&mut self, kind: &Table, at: &str) -> Option<String> {
         match kind.get("label")? {
             Value::String(label) if !label.is_empty() => Some(label.clone()),
@@ -301,9 +313,10 @@ impl Walk<'_> {
 
     /// A statechart's `regions` at `here`, by name in name order: the
     /// kind's, `within` none, one or more, and a state's own, `within` the
-    /// state's path, none when left out or empty (94, 95). A region's key is
-    /// a name, and one that is no name is refused naming it, nothing under
-    /// it read (C.4; core.42).
+    /// state's path, none when left out or empty
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). A
+    /// region's key is a name, and one that is no name is refused naming
+    /// it, nothing under it read.
     fn regions(
         &mut self,
         regions: Option<&Value>,
@@ -354,8 +367,9 @@ impl Walk<'_> {
     /// A region, `regions.<region>` at `at`, its path `path`: its initial
     /// state and its states, the states in name order and then, once they
     /// are read, every name of a state of the region checked against them
-    /// (94, 95; C.4). Where its `states` is refused, its `initial` is named
-    /// for its own shape alone, judged against no states.
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). Where
+    /// its `states` is refused, its `initial` is named for its own shape
+    /// alone, judged against no states.
     fn region(&mut self, region: &Table, at: &str, path: &str) -> Region {
         let initial = match region.get("initial") {
             None => {
@@ -429,9 +443,9 @@ impl Walk<'_> {
         }
     }
 
-    /// A state's name a field at `at` gives, refused naming the field
-    /// where `states`, its region's as written, holds no state of that
-    /// name (95).
+    /// A state's name a field at `at` gives, refused naming the field where
+    /// `states`, its region's as written, holds no state of that name
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     fn held(&mut self, states: &Table, at: &str, name: &str) {
         if !states.contains_key(name) {
             self.problems
@@ -440,7 +454,7 @@ impl Walk<'_> {
     }
 
     /// A state, `states.<state>` at `at`, its path `path`, every name of a
-    /// state of its region it gives gathered in `targets` (94, C.4).
+    /// state of its region it gives gathered in `targets`.
     fn state(&mut self, state: &Table, at: &str, path: &str, targets: &mut Targets) -> State {
         let is_final = boolean(state, "final", at, self.problems);
         let decision = self.decision(state, at);
@@ -482,7 +496,8 @@ impl Walk<'_> {
     /// The stage template's parameters a state's `params` at `at` gives,
     /// read whatever its `machine` names, its `on_fail` gathered in
     /// `targets`; every other key is a template's own, left as written in
-    /// the state (94, 95, 98; C.4).
+    /// the state
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     fn stage_params(&mut self, params: &Table, at: &str, targets: &mut Targets) -> Params {
         let agents = params.get("agents").and_then(|agents| {
             let read = match agents {
@@ -566,7 +581,7 @@ impl Walk<'_> {
     }
 
     /// A state's `transitions`, in priority order as written, each `to`
-    /// gathered in `targets`; none when left out (94, 96).
+    /// gathered in `targets`; none when left out.
     fn transitions(&mut self, state: &Table, at: &str, targets: &mut Targets) -> Vec<Transition> {
         let here = field(at, "transitions");
         match state.get("transitions") {
@@ -595,9 +610,10 @@ impl Walk<'_> {
         }
     }
 
-    /// A transition at `at`: its guard, `when`, and the state of its
-    /// region it goes to, `to`, which `targets` gathers to be checked once
-    /// the region's states are read (94, 95, S20).
+    /// A transition at `at`: its guard, `when`, and the state of its region
+    /// it goes to, `to`, which `targets` gathers to be checked once the
+    /// region's states are read
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     fn transition(&mut self, transition: &Table, at: &str, targets: &mut Targets) -> Transition {
         let when = match transition.get("when") {
             None => {
@@ -643,8 +659,8 @@ impl Walk<'_> {
     }
 
     /// The effects under `name`, a state's `entry` or `exit` or a
-    /// transition's `effects`, in the order written; none when left out
-    /// (94, 96).
+    /// transition's `effects`, in the order written; none when left
+    /// out.
     fn effects(&mut self, table: &Table, name: &str, at: &str) -> Vec<Effect> {
         let here = field(at, name);
         match table.get(name) {
@@ -671,7 +687,7 @@ impl Walk<'_> {
     }
 
     /// An effect at `at`: its atom, `do`, a non-empty string it must hold,
-    /// and its `args`, a table, empty when left out (94, 98; C.4).
+    /// and its `args`, a table, empty when left out.
     fn effect(&mut self, effect: &Table, at: &str) -> Effect {
         let atom = self.required(effect, "do", at, "is missing, and an effect names its atom");
         let args = match effect.get("args") {
@@ -692,7 +708,7 @@ impl Walk<'_> {
 
     /// A state's `decision`: its `kind`, a non-empty string it must hold,
     /// and its `answers` and `shows`, arrays of strings, each empty when
-    /// left out; `None` when left out (94, 97; C.4).
+    /// left out; `None` when left out.
     fn decision(&mut self, state: &Table, at: &str) -> Option<Decision> {
         let here = field(at, "decision");
         let Value::Table(decision) = state.get("decision")? else {
@@ -736,7 +752,7 @@ impl Walk<'_> {
     }
 
     /// A field holding a name as written, a non-empty string; `None` when
-    /// left out (94).
+    /// left out.
     fn name(&mut self, table: &Table, name: &str, at: &str) -> Option<String> {
         match table.get(name)? {
             Value::String(text) if !text.is_empty() => Some(text.clone()),
@@ -750,7 +766,7 @@ impl Walk<'_> {
 
     /// An `enter`, a state's or a transition's: for each region of what the
     /// state runs, the state it enters, a non-empty string, as written; none
-    /// when left out (94, 96).
+    /// when left out.
     fn enter(&mut self, table: &Table, at: &str) -> BTreeMap<String, String> {
         let here = field(at, "enter");
         let mut read = BTreeMap::new();
@@ -780,7 +796,7 @@ impl Walk<'_> {
 
 /// Every name of a state of its region a region's states give, each with
 /// the path of the field that gives it, checked once the region's states
-/// are read (95).
+/// are read (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 #[derive(Default)]
 struct Targets {
     /// Each transition's `to`, in state order and then the order written.
@@ -790,7 +806,7 @@ struct Targets {
 }
 
 /// A state's `params.agents` given as a rule: `rule`, a non-empty string,
-/// and, where given, `pattern`, a string, and no other key (C.4).
+/// and, where given, `pattern`, a string, and no other key.
 fn agents_rule(table: &Table) -> Option<ParamAgents> {
     if table.keys().any(|key| key != "rule" && key != "pattern") {
         return None;
@@ -810,7 +826,7 @@ fn agents_rule(table: &Table) -> Option<ParamAgents> {
 }
 
 /// A table's entries in name order, whatever order the table keeps, so
-/// that a walk names its problems in one order (57).
+/// that a walk names its problems in one order.
 fn in_name_order(table: &Table) -> Vec<(&String, &Value)> {
     let mut entries: Vec<_> = table.iter().collect();
     entries.sort_by(|a, b| a.0.cmp(b.0));

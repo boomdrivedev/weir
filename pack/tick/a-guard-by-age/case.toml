@@ -1,6 +1,6 @@
 # A lamp moving `on` when `lamp.since` is `older = "10m"`, ticked with
 # `lamp.since` read eleven minutes before the snapshot's time. The age is
-# measured to the snapshot's time, and `power` moves (96).
+# measured to the snapshot's time, and `power` moves.
 satisfies = [96]
 declaration = """
 [kinds.lamp]

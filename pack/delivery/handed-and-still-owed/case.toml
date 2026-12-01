@@ -1,5 +1,6 @@
-# A delivery for two readers, handed to the first by a notice (S22): both
-# are still owed it, the first with its hand-over, and it is not done.
+# A delivery for two readers, handed to the first by a notice: both are
+# still owed it, the first with its hand-over, and it is not done
+# (a-delivery-is-owed-until-its-reader-confirms-it).
 satisfies = [102, 103, 105]
 done = []
 

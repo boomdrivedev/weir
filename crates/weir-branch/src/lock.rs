@@ -1,6 +1,6 @@
 //! The lock that keeps one machine's writers of a branch in turn, and does
-//! nothing more: it never stands in for the move from the tip read (49;
-//! C.3; core.28).
+//! nothing more: it never stands in for the move from the tip read
+//! (the-writers-lock-keeps-one-machines-writers-in-turn).
 //!
 //! The lock is the file `weir.lock` in the git directory the branch is
 //! written through, holding one record: who holds it and when it was taken,

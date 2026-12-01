@@ -1,6 +1,8 @@
 //! A delivery's records in recutils, held to delivery-records' "The records
 //! are spelled in recutils" and "A record out of its format is refused"
-//! (40; C.8; core.22, core.24, core.52).
+//! (every-record-names-its-format-and-major,
+//! records-are-recutils-at-rest-and-json-in-flight,
+//! weir-delivery-alone-spells-a-deliverys-records).
 
 use crate::rec;
 

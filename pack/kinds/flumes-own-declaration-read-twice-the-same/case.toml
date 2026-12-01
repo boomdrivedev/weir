@@ -1,4 +1,4 @@
-# flume reads its own declaration (S10): fix@1 with one stage delivering
+# flume reads its own declaration: fix@1 with one stage delivering
 # commits, and change@1 with construct, code and verify delivering a
 # change written, tasks ticked and a change archived. Each reads the same
 # twice, and reading changes nothing.

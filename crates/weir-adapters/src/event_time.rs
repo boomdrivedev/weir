@@ -1,7 +1,9 @@
 //! A file's event time, read once for every built-in adapter: the day its
 //! name begins with, as that day's start in UTC, or else its last write in
-//! UTC to the second (5, 61; C.6; core.8). UTC, never the machine's zone, so
-//! two machines listing one file give one event time (24; core.14). The
+//! UTC to the second (an-event-time-is-the-time-at-the-source,
+//! the-built-in-adapters-speak-the-contract-like-any-adapter). UTC, never
+//! the machine's zone, so two machines listing one file give one event
+//! time (two-hosts-given-the-same-lines-write-the-same-records). The
 //! signals-folder import reads a day alone, a capture's and a move's, with
 //! [`day_start`].
 

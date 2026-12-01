@@ -2,7 +2,10 @@
 //! records their caller passes", "owed gives every delivery a reader has
 //! not confirmed", "owed marks a delivery past its expiry expired", "owed
 //! says whether a reader's name is known" and "owed lists the deliveries
-//! done" (104 to 107, 111; I9; S22, S23; core.49, core.50, core.51).
+//! done" (a-delivery-is-owed-until-its-reader-confirms-it,
+//! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
+//! an-answer-of-what-is-owed-says-whether-the-readers-name-is-known,
+//! the-delivery-calls-are-functions-over-records-and-times).
 
 use crate::{
     owed, Confirmation, Delivery, Handover, Key, Known, Message, Owed, Reader, Record, Span, Time,

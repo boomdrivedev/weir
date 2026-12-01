@@ -1,7 +1,6 @@
 // The emitter as weir-schema runs it: the versions' documents as JSON on
 // standard input, each version's file as JSON on standard output, by its
-// name (design 8). A failure is written on standard error, and the exit is
-// 1.
+// name. A failure is written on standard error, and the exit is 1.
 
 import { readFileSync } from "node:fs";
 

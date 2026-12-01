@@ -1,9 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-signals: the inbox's records and layout. One task per check, each run
-# from the workspace root (core.39); the capture crate it builds on is among
-# each task's inputs, with weir-policy and weir-cadence, which the capture
-# crate builds on.
+# from the workspace root (one-task-per-check); the capture crate it builds
+# on is among each task's inputs, with weir-policy and weir-cadence, which
+# the capture crate builds on.
 # moon walks the disk for each folder outside the crate's own, so each
 # task leaves out what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).

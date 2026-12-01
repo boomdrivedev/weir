@@ -1,6 +1,7 @@
-# S19: beside bump and persona, a third kind's table holds both `stages`
-# and `regions`. It is refused naming its `regions`, and nothing else of it
-# is read, though its version, title and region would each fail (95; C.4).
+# Beside bump and persona, a third kind's table holds both `stages` and
+# `regions`. It is refused naming its `regions`, and nothing else of it is
+# read, though its version, title and region would each fail
+# (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 satisfies = [95]
 declaration = """
 [kinds.bump]

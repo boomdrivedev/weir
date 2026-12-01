@@ -1,6 +1,6 @@
-# S21's lamp is ticked in `off` with `lamp.switch` read `up` and `lamp.lit`
-# already read `true`. `power` moves to `on` and plans no effect, `light`'s
-# proof being present (96).
+# The lamp of two states alone is ticked in `off` with `lamp.switch` read
+# `up` and `lamp.lit` already read `true`. `power` moves to `on` and plans no
+# effect, `light`'s proof being present (the-engines-tick-is-one-pure-function).
 satisfies = [96]
 declaration = """
 [kinds.lamp]

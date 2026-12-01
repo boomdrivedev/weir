@@ -1,4 +1,4 @@
-//! The engine lists the names a statechart reads and runs (98).
+//! The engine lists the names a statechart reads and runs.
 
 use std::collections::BTreeSet;
 

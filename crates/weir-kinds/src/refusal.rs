@@ -1,14 +1,15 @@
 use std::fmt;
 
 /// One field a declaration fails on, by its path from the declaration's
-/// root, with its reason (57, 81).
+/// root, with its reason
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     /// The field's path, stages indexed from 0:
     /// `kinds.bump.stages[1].prompt`. For text that is not TOML, the line
     /// and column it fails at: `line 3, column 7`. For a package, a file
     /// of it is named by its path within the package, `prompts/code.md`,
-    /// and a folder that could not be read by its path as given (92).
+    /// and a folder that could not be read by its path as given.
     pub field: String,
     /// Why the field fails.
     pub reason: String,
@@ -20,8 +21,9 @@ impl fmt::Display for Problem {
     }
 }
 
-/// A declaration refused whole: every field that fails it, in the order
-/// the reader walks the declaration, and no kind (57, 81).
+/// A declaration refused whole: every field that fails it, in the order the
+/// reader walks the declaration, and no kind
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     /// Every problem found; never empty.
@@ -43,7 +45,8 @@ impl fmt::Display for Refusal {
 impl std::error::Error for Refusal {}
 
 /// The problems a read gathers as it walks, so that one read names every
-/// field that fails (57).
+/// field that fails
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 #[derive(Debug, Default)]
 pub(crate) struct Problems(Vec<Problem>);
 

@@ -1,5 +1,6 @@
 # A meeting file that states no start: offered at its last write, as the
-# folder drop offers a file (5, 62, 64).
+# folder drop offers a file (an-event-time-is-the-time-at-the-source,
+# the-built-in-adapters-speak-the-contract-like-any-adapter).
 satisfies = [5, 62, 64]
 adapter = "meeting"
 input = "input/call.txt"

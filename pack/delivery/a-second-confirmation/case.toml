@@ -1,4 +1,5 @@
-# A reader confirms a delivery it has confirmed (S24): nothing is added, and
+# A reader confirms a delivery it has confirmed
+# (a-delivery-is-owed-until-its-reader-confirms-it): nothing is added, and
 # the answer says when it first confirmed.
 satisfies = [102]
 already = "2026-11-08T10:40:12-05:00"

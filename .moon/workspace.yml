@@ -5,13 +5,14 @@
 #                 toolchain's pins, the specs read strictly, each open
 #                 change as it would archive, and each crate's format,
 #                 lint, typecheck and tests: seconds
-# Each crate is a project of its own, holding its own checks (core.39); the
-# root holds what spans the tree. No task reads a Markdown file of the
-# tree's own but OpenSpec's validation of the specs and of each open
-# change as it would archive (core.39, core.59). A task whose inputs are
-# identical to a run that passed on this host, in any worktree, replays
-# from .moon/cache/outputs (a link into the git common dir, made by
-# devenv.nix) instead of running again.
+# Each crate is a project of its own, holding its own checks
+# (each-part-is-a-moon-project); the root holds what spans the tree. No
+# task reads a Markdown file of the tree's own but OpenSpec's validation
+# of the specs and of each open change as it would archive
+# (no-task-reads-markdown, open-changes-archive-cleanly). A task whose
+# inputs are identical to a run that passed on this host, in any
+# worktree, replays from .moon/cache/outputs (a link into the git common
+# dir, made by devenv.nix) instead of running again.
 $schema: 'https://moonrepo.dev/schemas/workspace.json'
 
 projects:

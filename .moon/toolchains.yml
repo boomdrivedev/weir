@@ -5,9 +5,9 @@ $schema: 'https://moonrepo.dev/schemas/toolchains.json'
 proto:
   version: '0.63.1'
 
-# Rust at the version .prototools pins (kit:toolchain.2). Its version is
-# part of every rust task's hash, so a toolchain change never replays an
-# older result.
+# Rust at the version .prototools pins (tools-at-their-pinned-versions).
+# Its version is part of every rust task's hash, so a toolchain change
+# never replays an older result.
 rust:
   versionFromPrototools: true
 
@@ -16,4 +16,4 @@ rust:
 # shell activates, and install the workspace's packages through
 # root:install rather than through moon. So moon installs no tool and runs
 # no pnpm outside a task, and an install that fails fails only the tasks
-# that need the packages (design 10).
+# that need the packages.

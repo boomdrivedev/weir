@@ -1,8 +1,9 @@
 use std::fmt;
 
 /// What a stage that is not a conversation leaves behind: one of seven
-/// forms, each spelled one way (54, C.4). Its [`Display`](fmt::Display)
-/// is its spelling.
+/// forms, each spelled one way
+/// (a-deliverable-is-one-of-seven-spellings-plan-among-them). Its
+/// [`Display`](fmt::Display) is its spelling.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Deliverable {
     /// Commits, spelled `commits`.
@@ -68,11 +69,11 @@ impl fmt::Display for Deliverable {
 }
 
 /// How a stage ends: on its one deliverable, or as a conversation, which
-/// has none (51, 53).
+/// has none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum End {
-    /// The stage's one deliverable, from `deliverables` (54).
+    /// The stage's one deliverable, from `deliverables`.
     Deliverable(Deliverable),
-    /// The stage is a conversation: `conversation = true` (51).
+    /// The stage is a conversation: `conversation = true`.
     Conversation,
 }

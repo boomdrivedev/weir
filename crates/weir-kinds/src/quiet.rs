@@ -1,7 +1,9 @@
-//! A stage's quiet time (57, C.4): one whole number followed by one unit,
-//! `s`, `m` or `h`, as `45m`, `90s` or `2h`. Two parts, such as `1h30m`,
-//! are no quiet time. The format reads it into a [`Duration`] so that no
-//! two readers read one declaration's quiet time two ways (58).
+//! A stage's quiet time
+//! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field): one
+//! whole number followed by one unit, `s`, `m` or `h`, as `45m`, `90s` or
+//! `2h`. Two parts, such as `1h30m`, are no quiet time. The format reads it
+//! into a [`Duration`] so that no two readers read one declaration's quiet
+//! time two ways.
 
 use std::time::Duration;
 
