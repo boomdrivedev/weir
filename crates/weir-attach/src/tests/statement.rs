@@ -1,0 +1,150 @@
+//! The statement a host's key signs, and the words its caller gives
+//! (host-calls).
+
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use ed25519_dalek::{Signature, VerifyingKey};
+
+use super::key::rfc_8032_key;
+use crate::error::{Call, CallError};
+use crate::statement::{context, header, statement};
+use crate::Words;
+
+/// The words of the tests, which name no tool.
+pub(crate) fn example() -> Words {
+    Words::new("example", "ExampleHost").unwrap()
+}
+
+/// Verifies `signature`, in base64url, under RFC 8032's first test key
+/// over `message`, strictly.
+pub(crate) fn verifies(signature: &str, message: &[u8]) -> bool {
+    let key = VerifyingKey::from_bytes(&rfc_8032_key().public()).unwrap();
+    let bytes: [u8; 64] = URL_SAFE_NO_PAD
+        .decode(signature)
+        .unwrap()
+        .try_into()
+        .unwrap();
+    key.verify_strict(message, &Signature::from_bytes(&bytes))
+        .is_ok()
+}
+
+#[test]
+fn a_word_with_a_space() {
+    let error = Words::new("ex ample", "ExampleHost").unwrap_err();
+    assert!(matches!(error, CallError::Given(_)), "{error:?}");
+    assert!(error.to_string().contains("ex ample"), "{error}");
+    for (word, scheme) in [
+        ("Example", "ExampleHost"),
+        ("1example", "ExampleHost"),
+        ("", "ExampleHost"),
+        ("example", "Example Host"),
+        ("example", "Example-Host"),
+        ("example", ""),
+    ] {
+        assert!(Words::new(word, scheme).is_err(), "{word} {scheme}");
+    }
+    assert!(Words::new("example2", "Example2Host").is_ok());
+}
+
+#[test]
+fn a_sync_tokens_statement() {
+    let origin = "https://cloud.example";
+    let header = header(
+        &example(),
+        &rfc_8032_key(),
+        origin,
+        1_796_000_000,
+        &[0; 16],
+        Call::SyncToken,
+        "test_atlas",
+    );
+    let prefix = "ExampleHost 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo.1796000000.AAAAAAAAAAAAAAAAAAAAAA.";
+    assert!(header.starts_with(prefix), "{header}");
+    let signature = &header[prefix.len()..];
+    let mut message = b"example.v1 sync".to_vec();
+    for field in [
+        origin.as_bytes(),
+        &rfc_8032_key().public(),
+        b"1796000000",
+        &[0; 16],
+        b"test_atlas",
+    ] {
+        message.push(0);
+        message.extend_from_slice(field);
+    }
+    assert!(
+        verifies(signature, &message),
+        "the signature does not verify"
+    );
+}
+
+#[test]
+fn a_forge_tokens_context() {
+    let bytes = context(
+        &example(),
+        Call::ForgeToken.context_name(),
+        &[b"https://cloud.example", b"example/app"],
+    );
+    assert!(bytes.starts_with(b"example.v1 forge token\0"));
+    assert!(bytes.ends_with(b"\0example/app"));
+    let header = header(
+        &example(),
+        &rfc_8032_key(),
+        "https://cloud.example",
+        1_796_000_000,
+        &[0; 16],
+        Call::ForgeToken,
+        "example/app",
+    );
+    let signature = header.rsplit('.').next().unwrap();
+    let mut message = b"example.v1 forge token".to_vec();
+    for field in [
+        "https://cloud.example".as_bytes(),
+        &rfc_8032_key().public(),
+        b"1796000000",
+        &[0; 16],
+        b"example/app",
+    ] {
+        message.push(0);
+        message.extend_from_slice(field);
+    }
+    assert!(verifies(signature, &message));
+}
+
+#[test]
+fn a_fresh_nonce_for_each_statement() {
+    let make = || {
+        statement(
+            &example(),
+            &rfc_8032_key(),
+            "https://cloud.example",
+            1_796_000_000,
+            Call::SyncToken,
+            "store id",
+            "test_atlas",
+        )
+        .unwrap()
+    };
+    let nonce = |header: &str| header.split('.').nth(2).unwrap().to_string();
+    let (one, two) = (make(), make());
+    assert_ne!(nonce(&one), nonce(&two));
+    assert_eq!(URL_SAFE_NO_PAD.decode(nonce(&one)).unwrap().len(), 16);
+}
+
+#[test]
+fn a_store_id_with_a_nul_byte() {
+    for store in ["test_\0atlas", ""] {
+        let error = statement(
+            &example(),
+            &rfc_8032_key(),
+            "https://cloud.example",
+            1_796_000_000,
+            Call::SyncToken,
+            "store id",
+            store,
+        )
+        .unwrap_err();
+        assert!(matches!(error, CallError::Given(_)), "{error:?}");
+        assert!(error.to_string().contains("store id"), "{error}");
+    }
+}

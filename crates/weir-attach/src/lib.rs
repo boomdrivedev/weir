@@ -16,17 +16,21 @@
 #![deny(missing_docs)]
 
 mod attachment;
+mod error;
 mod key;
 mod keychain;
 mod origin;
+mod statement;
 
 pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
     Refusal, ATTACH_LINE, FORMAT,
 };
+pub use error::{Call, CallError, Failure};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
+pub use statement::Words;
 
 // The calls' bodies, beside the folder `bodies` that weir's generator
 // writes: its `mod.rs` is the generator's, so the module's own file is
