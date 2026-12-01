@@ -7,8 +7,17 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { emit, type VersionDocument } from "../src/emit.ts";
+import * as v1 from "./notes/v1.ts";
 
 const notes = new URL("./notes/", import.meta.url);
+
+/** The test schema's folder, in weir-schema's fixtures. */
+const schema = new URL("../../../crates/weir-schema/tests/fixtures/notes/schema/", import.meta.url);
+
+/** An event's file in the test schema, as JSON. */
+function eventFile(version: number, name: string): { readonly [keyword: string]: unknown } {
+  return JSON.parse(readFileSync(new URL(`v${version}/${name}.schema.json`, schema), "utf8"));
+}
 
 /** The test schema's documents, as weir-schema committed them. */
 function documents(): ReadonlyArray<VersionDocument> {
@@ -31,6 +40,37 @@ test("writes the committed TypeScript", () => {
     assert.ok(
       written === committed,
       `${name} differs from what the emitter writes; \`WEIR_SCHEMA_WRITE=1 node --test\` writes it again`,
+    );
+  }
+});
+
+test("writes each event as Events.synced", () => {
+  assert.equal(v1.NoteWritten.name, "v1.NoteWritten");
+  assert.equal(v1.NoteArchived.name, "v1.NoteArchived");
+  assert.ok(v1.NoteWritten.schema !== undefined);
+  assert.equal(v1.events.NoteWritten, v1.NoteWritten);
+  assert.deepEqual(Object.keys(v1.events).sort(), ["NoteArchived", "NoteWritten"]);
+});
+
+test("writes the permission map", () => {
+  const expected = Object.fromEntries(
+    ["NoteArchived", "NoteWritten"].map((name) => [
+      `v1.${name}`,
+      eventFile(1, name)["x-permission"],
+    ]),
+  );
+  assert.deepEqual({ ...v1.permissions }, expected);
+  assert.deepEqual(expected, { "v1.NoteArchived": "note.archive", "v1.NoteWritten": "note.write" });
+});
+
+test("begins each file with its comment", () => {
+  for (const [name, written] of Object.entries(emit(documents()))) {
+    const version = name.slice(1, -".ts".length);
+    assert.ok(
+      written.startsWith(
+        `// Written by \`weir schema gen\` from version ${version} of the store's schema. Do not edit it by hand.\n`,
+      ),
+      name,
     );
   }
 });
