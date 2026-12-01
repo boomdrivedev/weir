@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::common::read;
 use crate::toml::Table;
-use crate::{Deliverable, End, Repeat};
+use crate::{read_kinds, Deliverable, End, Repeat};
 
 fn table(text: &str) -> Table {
     text.parse().unwrap()
@@ -307,6 +307,24 @@ fn each_spelling_reads_as_its_form() {
             "committed:docs/verify.md",
         ]
     );
+}
+
+#[test]
+fn a_stage_that_delivers_a_plan() {
+    let declaration = read_kinds(
+        "[[kinds.draft.stages]]\n\
+         name = \"plan\"\n\
+         prompt = \"prompts/plan.md\"\n\
+         deliverables = [\"plan\"]\n",
+    )
+    .unwrap();
+    let plan = &declaration.kinds["draft"].stages[0];
+    assert_eq!(plan.name, "plan");
+    assert_eq!(plan.end, End::Deliverable(Deliverable::Plan));
+    let End::Deliverable(deliverable) = &plan.end else {
+        panic!("the stage is no conversation");
+    };
+    assert_eq!(deliverable.to_string(), "plan");
 }
 
 // A section the reader does not know never fails the read.
