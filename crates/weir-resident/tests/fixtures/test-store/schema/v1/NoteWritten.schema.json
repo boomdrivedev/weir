@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A note was written.",
+  "x-permission": "fw.read",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text"],
+  "properties": {
+    "id": { "$ref": "shared.schema.json#/$defs/note_id" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+  },
+  "examples": [
+    { "id": "note-0a1b2c3d", "text": "Milk and bread." },
+    { "id": "note-groceries2026", "text": "Eggs." }
+  ]
+}

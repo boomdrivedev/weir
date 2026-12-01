@@ -1,0 +1,315 @@
+//! The crate against the cloud's Worker, served in its local stage from a
+//! checkout of the cloud by `cloud.sh`, which `resident:cloud` runs (design
+//! 12). The test is ignored unless named, and reads the Worker's origin
+//! from `WEIR_RESIDENT_ORIGIN` and the calls' word and scheme from
+//! `WEIR_RESIDENT_WORD` and `WEIR_RESIDENT_SCHEME`, so the test names no
+//! tool. The stage's stand-in member makes a drive and takes two attach
+//! codes through the Worker's own routes, and each host's key is kept in a
+//! store in memory, so the run needs no credential and touches no
+//! keychain.
+
+// The test store's Rust as weir-schema wrote it, which a test of the crate
+// holds byte for byte, so the crate's format task leaves it as prettyplease
+// laid it out.
+#[rustfmt::skip]
+#[allow(dead_code)]
+#[path = "fixtures/test-store/rust/mod.rs"]
+mod test_store;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue, Table};
+use serde_json::{json, Value};
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+use weir_attach::{
+    attach, key_for_attach, write_attachment, HostKey, KeyError, KeyName, KeyStore, SyncToken,
+    Words,
+};
+use weir_bounded::Halt;
+use weir_resident::store::{open, OpenStore, Opening};
+use weir_resident::sync::{Attached, AttachedTokens, Backend, Tokens};
+
+use test_store::v1;
+
+/// A store in memory: each key by its name's account.
+#[derive(Default)]
+struct MemoryStore(Mutex<BTreeMap<String, HostKey>>);
+
+impl KeyStore for MemoryStore {
+    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
+        self.0
+            .lock()
+            .unwrap()
+            .insert(name.account().to_string(), key.clone());
+        Ok(())
+    }
+
+    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
+        Ok(self.0.lock().unwrap().get(name.account()).cloned())
+    }
+}
+
+/// The tokens of an attached host, each token given kept in the test's
+/// memory, so the test can look for it in the store's files.
+struct Keeping {
+    attached: AttachedTokens,
+    given: Mutex<Vec<String>>,
+}
+
+impl Tokens for Keeping {
+    fn token(
+        &self,
+        store_id: &str,
+        held: Option<SyncToken>,
+        halt: &Halt,
+    ) -> Result<SyncToken, String> {
+        let token = self.attached.token(store_id, held, halt)?;
+        self.given.lock().unwrap().push(token.token().to_string());
+        Ok(token)
+    }
+}
+
+/// The value of the environment's `name`, which `cloud.sh` sets.
+fn given(name: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set: cloud.sh sets it"))
+}
+
+/// The Worker's origin.
+fn origin() -> String {
+    given("WEIR_RESIDENT_ORIGIN")
+}
+
+/// The calls' word and scheme.
+fn words() -> Words {
+    Words::new(&given("WEIR_RESIDENT_WORD"), &given("WEIR_RESIDENT_SCHEME")).unwrap()
+}
+
+/// `count` random bytes in lowercase hex.
+fn hex(count: usize) -> String {
+    let mut bytes = vec![0u8; count];
+    getrandom::fill(&mut bytes).unwrap();
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// A random UUID of version 4, for a message's id.
+fn uuid() -> String {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).unwrap();
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    )
+}
+
+/// A request of the stand-in member's page to the Worker's own route
+/// `path`, from its origin, which must answer 201.
+fn as_member(path: &str, body: Value) -> Value {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .proxy(None)
+        .build()
+        .into();
+    let origin = origin();
+    let mut response = agent
+        .post(&format!("{origin}{path}"))
+        .header("content-type", "application/json")
+        .header("origin", &origin)
+        .send(body.to_string().as_bytes())
+        .unwrap();
+    let status = response.status().as_u16();
+    let text = response.body_mut().read_to_string().unwrap();
+    assert_eq!(status, 201, "{path} answered {status}");
+    serde_json::from_str(&text).unwrap()
+}
+
+/// A drive the member makes, by its id.
+fn drive() -> String {
+    let made = as_member(
+        "/api/account/drives",
+        json!({"messageId": uuid(), "name": "atlas"}),
+    );
+    made["drive"].as_str().unwrap().to_string()
+}
+
+/// An attach code the member takes.
+fn code() -> String {
+    let issued = as_member("/api/account/attach-codes", json!({"messageId": uuid()}));
+    issued["code"].as_str().unwrap().to_string()
+}
+
+/// A host attached by `code`, its `host.toml` and its state in scratch
+/// folders of its own, its key kept in memory, and its tokens kept.
+struct Host {
+    _scratch: tempfile::TempDir,
+    state: tempfile::TempDir,
+    host_toml: PathBuf,
+    tokens: Arc<Keeping>,
+}
+
+fn attached_host(code: &str, machine: &str) -> Host {
+    let scratch = tempfile::tempdir().unwrap();
+    let host_toml = scratch.path().join("host.toml");
+    let keys = Arc::new(MemoryStore::default());
+    let key = key_for_attach(&host_toml, keys.as_ref(), false).unwrap();
+    let attachment = attach(&words(), &origin(), code, &key, machine, &Halt::default()).unwrap();
+    write_attachment(&host_toml, &attachment).unwrap();
+    let tokens = Arc::new(Keeping {
+        attached: AttachedTokens::new(&host_toml, keys, words()),
+        given: Mutex::default(),
+    });
+    Host {
+        _scratch: scratch,
+        state: tempfile::tempdir().unwrap(),
+        host_toml,
+        tokens,
+    }
+}
+
+/// The test store's schema as the host keeps it: version 1's events, and
+/// the table `notes`, a row for each note written and not archived.
+fn schema() -> Arc<Schema> {
+    Schema::builder()
+        .table(
+            Table::new("notes")
+                .column(Column::text("id").primary_key())
+                .column(Column::text("text")),
+        )
+        .materialize::<v1::NoteWritten, _>(|note, _| {
+            Ok::<_, MaterializeError>(SqlStatement::new(
+                r#"insert into "notes" ("id", "text") values (?, ?)"#,
+                vec![SqlValue::Text(note.id.0), SqlValue::Text(note.text)],
+            ))
+        })
+        .materialize::<v1::NoteArchived, _>(|note, _| {
+            Ok::<_, MaterializeError>(SqlStatement::new(
+                r#"delete from "notes" where "id" = ?"#,
+                vec![SqlValue::Text(note.id.0)],
+            ))
+        })
+        .build()
+}
+
+/// Opens `test_<drive>` for `host`, in its own state folder.
+async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore {
+    let mut opening = Opening::new(host.state.path(), "test", drive, schema());
+    opening.attached = Some(Attached {
+        host_toml: host.host_toml.clone(),
+        tokens: host.tokens.clone(),
+    });
+    let store = open(opening, tasks, CancellationToken::new())
+        .await
+        .unwrap();
+    assert!(
+        matches!(store.backend(), Backend::Cloud { .. }),
+        "{:?}",
+        store.backend()
+    );
+    store
+}
+
+/// The notes that `store`'s table holds, `(id, text)`.
+fn notes(store: &OpenStore) -> Vec<(String, String)> {
+    store
+        .store()
+        .unwrap()
+        .query_raw(r#"select "id", "text" from "notes" order by "id""#, &[])
+        .unwrap()
+        .into_iter()
+        .map(|row| {
+            let text = |name: &str| row[name].as_str().unwrap().to_string();
+            (text("id"), text("text"))
+        })
+        .collect()
+}
+
+/// Every file under `folder`, read whole.
+fn files(folder: &Path, read: &mut Vec<(PathBuf, Vec<u8>)>) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files(&path, read);
+        } else {
+            read.push((path.clone(), std::fs::read(&path).unwrap()));
+        }
+    }
+}
+
+/// The secret of a sync token: what follows its scheme's dot.
+fn secret(token: &str) -> &str {
+    token.split_once('.').map_or(token, |(_, secret)| secret)
+}
+
+#[test]
+#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+fn a_note_reaches_a_second_host() {
+    let drive = drive();
+    let first = attached_host(&code(), "studio");
+    let second = attached_host(&code(), "annex");
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let note = (format!("note-{}", hex(8)), "Milk and bread.".to_string());
+    let folders = runtime.block_on(async {
+        let tasks = TaskTracker::new();
+        let writer = test_store(&first, &drive, &tasks).await;
+        let reader = test_store(&second, &drive, &tasks).await;
+        writer
+            .commit(vec![v1::NoteWritten {
+                id: v1::NoteId(note.0.clone()),
+                text: note.1.clone(),
+            }
+            .into()])
+            .await
+            .unwrap();
+        let reached = tokio::time::timeout(Duration::from_secs(30), async {
+            while !notes(&reader).contains(&note) {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await;
+        assert!(
+            reached.is_ok(),
+            "the note did not reach the second host within 30 seconds: {:?}",
+            notes(&reader)
+        );
+        let folders = [writer.folder().to_path_buf(), reader.folder().to_path_buf()];
+        writer.shut().await;
+        reader.shut().await;
+        folders
+    });
+    let tokens: Vec<String> = [&first, &second]
+        .iter()
+        .flat_map(|host| host.tokens.given.lock().unwrap().clone())
+        .collect();
+    assert!(
+        !first.tokens.given.lock().unwrap().is_empty()
+            && !second.tokens.given.lock().unwrap().is_empty(),
+        "a host was given no token"
+    );
+    let mut read = Vec::new();
+    for folder in &folders {
+        files(folder, &mut read);
+    }
+    for token in &tokens {
+        let secret = secret(token).as_bytes();
+        for (path, bytes) in &read {
+            assert!(
+                !bytes.windows(secret.len()).any(|window| window == secret),
+                "{} holds a sync token",
+                path.display()
+            );
+        }
+    }
+}

@@ -36,10 +36,12 @@ conformance pack do that for the family's captures.
 | `weir-delivery` | One form for a message a tool owes a reader, owed until the reader confirms it by its key: its records, their spellings and the calls over a deliverer's own store. |
 | `weir-schema` | A store's schema, closed JSON Schema in one folder for each version, read and checked whole, and the one generator that writes from it the Rust event types of LiveStore's Rust client and the TypeScript events in Effect Schema with their permissions, with the check of what is committed. |
 | `weir-attach` | A host's attachment to the cloud: `host.toml` read and written at its caller's path, the host's key kept in its credential store, and the attach, sync token and forge token calls to the cloud's Worker that the key signs. |
+| `weir-resident` | The resident's skeleton: a tool's store for a drive, in its own folder of the tool's state, led by one process, committed to and shut once, and synced with the store's object in the cloud while `host.toml` names its drive. |
 | the conformance pack | Contract lines in, the records a host must write out. |
 
 Each record format is named `weir-<record>/<major>`. Every crate is
-public, and none keeps state or knows which tool or host uses it.
+public, and none knows which tool or host uses it. None keeps state but
+`weir-resident`, the resident's skeleton.
 
 ## This repository
 

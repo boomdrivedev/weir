@@ -38,6 +38,11 @@
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
 #                          the host's key in its credential store, and
 #                          the calls to the cloud's Worker the key signs
+#   crates/weir-resident   the resident's skeleton, the one crate that
+#                          keeps state: a tool's store for a drive in its
+#                          own folder, led by one process, and its sync
+#                          with the store's object while host.toml names
+#                          its drive
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -57,6 +62,7 @@ members = [
   "crates/weir-engine",
   "crates/weir-schema",
   "crates/weir-attach",
+  "crates/weir-resident",
 ]
 
 [workspace.package]
@@ -114,6 +120,34 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 url = "2"
 # Wipes the text of a host's key read from the credential store.
 zeroize = "1"
+# LiveStore's Rust client and its Cloudflare backend, from the person's
+# fork until upstream merges both of its fixes: each upgrade's headers
+# (livestorejs/livestore-contrib#120) and a sync URL that keeps its path
+# (the branch `sync-cf-url-keeps-its-path`). No crate of it is on
+# crates.io. Cargo takes another URL or revision as another crate, so
+# every crate of weir, and every tool that takes weir-resident, takes
+# this one revision, and a build holds one copy of each crate (design 8).
+livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
+livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
+livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
+livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
+# The runtime that LiveStore's store runs on, and the resident's edge.
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+# TaskTracker and CancellationToken, the resident's tasks and their stop,
+# and no actor crate.
+tokio-util = { version = "0.7", features = ["rt"] }
+# LiveStore's socket, at the version livestore-sync-cf takes, with its
+# default features as LiveStore takes it: Cargo builds one
+# tokio-tungstenite with the union of the features, so this one feature
+# lets the client reach a `wss://` origin, with webpki's roots as ureq's
+# (design 9).
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+# The TLS of ureq and of LiveStore's socket, with ring, the provider the
+# opening installs as the process's default where none is (design 9).
+rustls = { version = "0.23", default-features = false, features = [
+  "ring",
+  "std",
+] }
 
 # The lints every crate takes with `[lints] workspace = true`: clippy's own,
 # which each crate's lint task holds at -D warnings.

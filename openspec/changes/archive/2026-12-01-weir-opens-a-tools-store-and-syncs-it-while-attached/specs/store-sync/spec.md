@@ -1,0 +1,99 @@
+# Spec Delta
+
+## Purpose
+
+A tool's store and its backend: the store's object in the cloud while the host's `host.toml` names the store's drive, and no backend otherwise; the sync token that each connection carries; and the proof against the cloud's Worker run locally. A host here is a machine that `host.toml` attaches to the cloud.
+
+## ADDED Requirements
+
+### Requirement: A store's backend follows host.toml
+
+weir SHALL give a store the cloud's object as its backend only where the `host.toml` at the path the tool gives names the store's drive. The drive `local`, a drive that `host.toml` does not name, a tool that gives no path, and a path where no `host.toml` is SHALL each give the store no backend. The opening SHALL answer which backend it took.
+
+#### Scenario: A drive that host.toml names
+- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names `<drive>`, with the cloud origin `https://cloud.example`
+- **THEN** the store's backend is the cloud's object at `https://cloud.example`
+
+#### Scenario: The drive local on an attached host
+- **WHEN** a tool opens `notes_local` with the path of a `host.toml` that names a drive
+- **THEN** the store has no backend
+
+#### Scenario: A drive that host.toml does not name
+- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names only another drive
+- **THEN** the store has no backend
+
+#### Scenario: A host that is not attached
+- **WHEN** a tool opens `notes_<drive>` with a path where no `host.toml` is
+- **THEN** the store has no backend, and weir reads no key
+
+### Requirement: A host.toml that does not read refuses the opening
+
+Where a `host.toml` is at the path the tool gives and weir cannot read it as an attachment, weir SHALL refuse to open a store of a drive other than `local`, naming the file and each refusal, and SHALL make no folder and take no lock. The opening of a store of the drive `local` SHALL NOT read `host.toml`, and SHALL open the store with no backend whatever the file holds.
+
+#### Scenario: A host.toml of a later format
+- **WHEN** a tool opens `notes_<drive>`, of a drive other than `local`, with the path of a `host.toml` that names the format `weir-attachment/2`
+- **THEN** weir refuses the opening, naming the file and its `format`
+
+#### Scenario: The drive local beside a host.toml that does not read
+- **WHEN** a tool opens `notes_local` with the path of a `host.toml` that names the format `weir-attachment/2`
+- **THEN** the store opens with no backend, and weir asks for no token
+
+### Requirement: A store with no backend opens no connection
+
+A store with no backend SHALL keep its events on the host, and SHALL open no connection and ask for no token for as long as it is open.
+
+#### Scenario: A store of local, open and committed
+- **WHEN** a tool opens `notes_local`, commits an event and shuts the store
+- **THEN** no connection was opened and no sync token was asked for
+
+### Requirement: A store syncs at the Worker's sync route
+
+A store with the cloud as its backend SHALL open its sync as a WebSocket upgrade at `/sync` of `host.toml`'s `cloud_origin`, over `wss` for an `https` origin and `ws` for an `http` one, with the store's id and the transport `ws` in its query and no payload.
+
+#### Scenario: The address of a store's sync
+- **WHEN** a store `notes_<drive>` syncs with the cloud origin `https://cloud.example`
+- **THEN** its upgrade asks `wss://cloud.example/sync?storeId=notes_<drive>&transport=ws`
+
+#### Scenario: A cloud served on this machine
+- **WHEN** a store `notes_<drive>` syncs with the cloud origin `http://localhost:8787`
+- **THEN** its upgrade asks `ws://localhost:8787/sync?storeId=notes_<drive>&transport=ws`
+
+#### Scenario: A sync over TLS
+- **WHEN** a store's client opens a `wss` upgrade to a server that does not speak TLS
+- **THEN** the upgrade fails in the TLS handshake, and not for want of TLS in the client
+
+### Requirement: Each upgrade carries the store's sync token
+
+Before each connection of a store's sync, the first and each reconnection, weir SHALL ask for a sync token of the store, giving the token it holds, and SHALL send it as `Authorization: Bearer <token>` on the upgrade. weir SHALL hold the token in memory alone, and no file, line, log or error SHALL hold it.
+
+#### Scenario: The first connection
+- **WHEN** a store `notes_<drive>` with the cloud as its backend opens its first connection
+- **THEN** weir asks for a token of `notes_<drive>` holding none, and the upgrade carries `Authorization: Bearer` and the token given
+
+#### Scenario: A reconnection after the cloud ends the socket
+- **WHEN** the server closes a store's socket with 4401, and the token source then gives a new token
+- **THEN** weir asks again, giving the token it held, and the next upgrade carries the new token
+
+### Requirement: A store whose token cannot be had stays on the host
+
+Where a sync token cannot be had, the connection SHALL fail as one that cannot open, the store SHALL stay open on the host, and its commits SHALL still be held on disk. The failure SHALL name the call that failed and hold no part of a token, a statement or a key.
+
+#### Scenario: A Worker that refuses the ask
+- **WHEN** the token source refuses each ask for a store's token
+- **THEN** no upgrade reaches the server, a commit to the store returns once its leader holds it on disk, and the store stays open
+
+### Requirement: An opening waits on no network
+
+weir SHALL open a store with the cloud as its backend without waiting on its first connection or its first pull, and SHALL pull from the store's object live once it connects.
+
+#### Scenario: An object that cannot be reached
+- **WHEN** a tool opens `notes_<drive>` whose `host.toml` names `<drive>` and whose cloud origin no server answers
+- **THEN** the opening returns with the cloud as the store's backend, and a commit returns once its leader holds it on disk
+
+### Requirement: A note reaches a second host through the store's object
+
+Against the cloud's Worker, run locally in its local stage from a checkout of boomdrive-cloud, two hosts attached to the Account of one drive SHALL each open the test store of that drive through weir, and an event that the first commits SHALL reach the second's store through the store's object.
+
+#### Scenario: Two hosts of one drive
+- **WHEN** the stage's member makes a drive and two attach codes, two hosts attach by them, each opens `test_<drive>` in its own state folder, and the first commits `v1.NoteWritten`
+- **THEN** the second's store holds that note within 30 seconds, and no file of either store's folder holds a sync token that either host was given

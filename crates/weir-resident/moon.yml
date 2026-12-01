@@ -1,0 +1,44 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# weir-resident: the resident's skeleton, the one weir crate that keeps
+# state (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state):
+# a tool's store for a drive and its sync. One task per check
+# (one-task-per-check), each declaring everything it reads: weir-attach
+# and weir-bounded, which the crate takes, and weir-schema, which the test
+# of the test store's committed Rust reads, among them. moon walks the disk
+# for each folder outside the crate's own, so each task leaves out what git
+# ignores (every-gate-task-leaves-out-what-git-ignores).
+language: 'rust'
+
+tasks:
+  format:
+    command: 'cargo fmt -p weir-resident --check'
+    inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  lint:
+    command: 'cargo clippy -p weir-resident --all-targets -- -D warnings'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  typecheck:
+    command: 'cargo check -p weir-resident --all-targets'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The tests open their stores in scratch folders and serve the sync on
+  # 127.0.0.1 in the test; they reach no other network.
+  test:
+    command: 'cargo test -p weir-resident'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The proof against the cloud's object, the Worker served in its local
+  # stage from a checkout of the cloud (cloud.sh; design 12). No layer,
+  # never cached and never run in CI, as the cloud's own preview task and
+  # attach:cloud: it needs a checkout of a private repository and serves a
+  # stage, so no gate runs it. It takes WEIR_RESIDENT_CLOUD_TREE,
+  # WEIR_RESIDENT_WORD and WEIR_RESIDENT_SCHEME from its environment.
+  cloud:
+    command: 'sh crates/weir-resident/cloud.sh'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
