@@ -19,7 +19,8 @@ mod attachment;
 mod origin;
 
 pub use attachment::{
-    read_attachment, Attachment, AttachmentError, Drive, Refusal, ATTACH_LINE, FORMAT,
+    can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
+    Refusal, ATTACH_LINE, FORMAT,
 };
 pub use origin::{Origin, OriginError};
 

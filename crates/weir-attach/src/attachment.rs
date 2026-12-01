@@ -318,3 +318,139 @@ fn kind(value: &toml::Value) -> &'static str {
 pub(crate) fn is_own_key(key: &str) -> bool {
     OWN_KEYS.contains(&key)
 }
+
+/// Answers whether weir could write the attachment at `path`, and writes
+/// nothing: it could where no file is at the path, or where the file
+/// begins with the attach's line. Any other file is named, for the check
+/// before an attach sends its code
+/// (an-enrollment-checks-the-host-before-it-sends-the-token).
+pub fn can_write_attachment(path: &Path) -> Result<(), AttachmentError> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(AttachmentError::Io {
+                path: path.to_path_buf(),
+                error,
+            })
+        }
+    };
+    let rest = bytes.strip_prefix(ATTACH_LINE.as_bytes());
+    let begins = rest.is_some_and(|rest| {
+        rest.is_empty() || rest.starts_with(b"\n") || rest.starts_with(b"\r\n")
+    });
+    if begins {
+        Ok(())
+    } else {
+        Err(AttachmentError::NotTheAttachs {
+            path: path.to_path_buf(),
+        })
+    }
+}
+
+/// Writes `attachment` to `path`, where [`can_write_attachment`] answers
+/// that weir could, and leaves any other file as it was. The file is
+/// written whole: a temporary file in the same folder, written, synced and
+/// moved onto the path, so a reader finds the file before the write or the
+/// file after it, and no temporary file is left behind. The file holds no
+/// secret, and its mode is the user's default.
+pub fn write_attachment(path: &Path, attachment: &Attachment) -> Result<(), AttachmentError> {
+    let text = text(attachment).map_err(|refusals| AttachmentError::Refused {
+        path: path.to_path_buf(),
+        refusals,
+    })?;
+    can_write_attachment(path)?;
+    let failed = |error: io::Error| AttachmentError::Io {
+        path: path.to_path_buf(),
+        error,
+    };
+    let folder = match path.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => Path::new("."),
+    };
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".host.toml.");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // The user's umask narrows it, as for any file the user writes.
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
+    }
+    let mut file = builder.tempfile_in(folder).map_err(failed)?;
+    io::Write::write_all(&mut file, text.as_bytes()).map_err(failed)?;
+    file.as_file().sync_all().map_err(failed)?;
+    file.persist(path).map_err(|error| failed(error.error))?;
+    Ok(())
+}
+
+/// The text of `attachment` as `host.toml`: the attach's line, weir's keys
+/// in their order, the drives, then each tool's own key. An attachment weir
+/// would not read back gives every refusal.
+pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
+    let mut refusals = Vec::new();
+    if !is_host_id(&attachment.host_id) {
+        refusals.push(Refusal::new(
+            "host_id",
+            format!(
+                "is `{}`, and a host's id is `hst-` and 32 lowercase hex digits",
+                attachment.host_id
+            ),
+        ));
+    }
+    if attachment.account_id.is_empty() {
+        refusals.push(Refusal::new("account_id", "is empty"));
+    }
+    for (index, drive) in attachment.drives.iter().enumerate() {
+        if drive.id.is_empty() {
+            refusals.push(Refusal::new(&format!("drives[{index}].id"), "is empty"));
+        }
+    }
+    for key in attachment.tools.keys().filter(|key| is_own_key(key)) {
+        refusals.push(Refusal::new(
+            key,
+            "is weir's own key, given again as a tool's own",
+        ));
+    }
+    if !refusals.is_empty() {
+        return Err(refusals);
+    }
+
+    #[derive(serde::Serialize)]
+    struct Written<'a> {
+        format: &'a str,
+        host_id: &'a str,
+        account_id: &'a str,
+        cloud_origin: &'a str,
+        drives: Vec<WrittenDrive<'a>>,
+        #[serde(flatten)]
+        tools: &'a toml::Table,
+    }
+    #[derive(serde::Serialize)]
+    struct WrittenDrive<'a> {
+        id: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+    }
+    let written = Written {
+        format: FORMAT,
+        host_id: &attachment.host_id,
+        account_id: &attachment.account_id,
+        cloud_origin: attachment.cloud_origin.as_str(),
+        drives: attachment
+            .drives
+            .iter()
+            .map(|drive| WrittenDrive {
+                id: &drive.id,
+                name: drive.name.as_deref(),
+            })
+            .collect(),
+        tools: &attachment.tools,
+    };
+    let body = toml::to_string(&written).map_err(|error| {
+        vec![Refusal::new(
+            "",
+            format!("cannot be written as TOML: {error}"),
+        )]
+    })?;
+    Ok(format!("{ATTACH_LINE}\n{body}"))
+}
