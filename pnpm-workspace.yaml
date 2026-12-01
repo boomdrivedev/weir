@@ -1,0 +1,21 @@
+# weir's TypeScript parts: packages/ holds weir-schema's emitter. Every
+# version a part uses is pinned here, exactly, and a part names it as
+# `catalog:`, so the parts never disagree on a tool
+# (tools-at-their-pinned-versions).
+packages:
+  - packages/*
+
+# The one package whose install script runs: esbuild's, which checks its
+# platform's binary.
+allowBuilds:
+  esbuild: true
+
+# effect at the release design 4 names, the newest that holds
+# toCodeDocument and the least @livestore/livestore takes as its peer;
+# TypeScript and Node's types at the cloud's pins.
+catalog:
+  '@livestore/livestore': 0.5.1
+  '@types/node': 26.6.6
+  effect: 4.1.4
+  esbuild: 0.28.2
+  typescript: 7.0.2

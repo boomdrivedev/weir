@@ -1,0 +1,15 @@
+{
+  "name": "@weir/schema-effect",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@livestore/livestore": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:"
+  }
+}

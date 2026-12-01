@@ -10,8 +10,9 @@
     # Claude Code skills and commands under .claude are kept as the pinned
     # openspec writes them (`write-openspec-claude.sh`, record 0007).
     "*.md"
-    # Written by cargo and devenv in their own layouts.
+    # Written by cargo, devenv and pnpm in their own layouts.
     "*.lock"
+    "pnpm-lock.yaml"
     # The license text, kept as issued.
     "LICENSE"
     # A list in gitignore syntax, which no formatter reads.
@@ -41,6 +42,7 @@
     "target/**"
     ".devenv/**"
     ".moon/cache/**"
+    "**/node_modules/**"
   ];
 
   # The crates' Rust, with the pinned toolchain's rustfmt (devenv.nix).

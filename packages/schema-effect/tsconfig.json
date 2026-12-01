@@ -1,0 +1,12 @@
+// The emitter's sources and tests, run by Node, which strips their types as
+// it runs them: so only syntax that erases, and imports that name their
+// `.ts` files.
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  },
+  "include": ["src", "test"]
+}
