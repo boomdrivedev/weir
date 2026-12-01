@@ -5,6 +5,7 @@
 
 mod attachment;
 mod bodies;
+mod key;
 mod names;
 mod origin;
 mod schema;
