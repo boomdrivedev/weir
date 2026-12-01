@@ -127,3 +127,81 @@ fn a_commit_to_a_stopped_leader() {
         store.shut().await;
     });
 }
+
+#[test]
+fn a_stop_token_cancelled() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let stop = CancellationToken::new();
+        let first = notes_with(state.path(), schema(), &tasks, stop.clone()).await;
+        stop.cancel();
+        tasks.close();
+        tasks.wait().await;
+        assert!(first.store().is_none(), "the store did not shut");
+        let refusal = first
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .expect_err("a shut store takes no commit");
+        assert!(
+            matches!(&refusal, CommitError::Refused { .. }),
+            "{refusal:?}"
+        );
+        let tasks = TaskTracker::new();
+        let again = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
+        again
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        again.shut().await;
+    });
+}
+
+#[test]
+fn a_store_shut_then_its_stop_token_cancelled() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let stop = CancellationToken::new();
+        let first = notes_with(state.path(), schema(), &tasks, stop.clone()).await;
+        first.shut().await;
+        let again = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
+        stop.cancel();
+        first.shut().await;
+        tokio::task::yield_now().await;
+        again
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let held = open(
+            Opening::new(state.path(), "notes", "local", schema()),
+            &tasks,
+            CancellationToken::new(),
+        )
+        .await
+        .expect_err("the second store still holds its lock");
+        assert!(matches!(held, crate::store::OpenError::Held(_)), "{held:?}");
+        again.shut().await;
+    });
+}
+
+#[test]
+fn a_store_opened_again_after_its_end() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let first = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
+        first
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        first.shut().await;
+        let again = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
+        assert_eq!(
+            notes_of(&again.store().unwrap()),
+            vec![pair("note-1", "Milk.")]
+        );
+        again.shut().await;
+        drop(first);
+    });
+}
