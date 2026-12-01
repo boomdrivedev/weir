@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_bounded::Halt;
 
-use crate::sync::{backend_of, leader_sync, Attached, Backend};
+use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend};
 
 /// The folder of the tool's state that holds each of its stores, one
 /// folder for each by its id.
@@ -325,6 +325,7 @@ pub async fn open(
     let client_id = client_id(&folder, opening.first_client_id.as_deref())?;
     let halt = Halt::default();
 
+    install_tls();
     let tokens = opening.attached.map(|attached| attached.tokens);
     let sync = leader_sync(&backend, &id, tokens, &halt);
     let leader_folder = folder.clone();

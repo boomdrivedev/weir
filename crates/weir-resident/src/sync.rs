@@ -238,3 +238,14 @@ fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeade
         }
     })
 }
+
+/// Installs `ring`'s provider as the process's default `rustls` provider
+/// where none is installed, so LiveStore's socket reaches a `wss://`
+/// origin though a tool's build also holds another provider. A provider
+/// that the tool installed first stays (design 9).
+pub(crate) fn install_tls() {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        // A provider installed meanwhile by another thread is as good.
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+}

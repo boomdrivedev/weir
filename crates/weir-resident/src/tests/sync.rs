@@ -63,6 +63,9 @@ impl FakeSync {
                 counted.fetch_add(1, Ordering::SeqCst);
                 let (taken, held) = (taken.clone(), held.clone());
                 tokio::spawn(async move {
+                    // The callback's type is tungstenite's, its refusal a
+                    // whole HTTP answer.
+                    #[allow(clippy::result_large_err)]
                     let record = move |request: &Request,
                                        response: Response|
                           -> Result<Response, ErrorResponse> {
@@ -328,5 +331,41 @@ fn an_object_that_cannot_be_reached() {
         within(|| !tokens.asks().is_empty(), "the first ask").await;
         assert!(store.store().is_some(), "the store did not stay open");
         store.shut().await;
+    });
+}
+
+#[test]
+fn a_sync_over_tls() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio_tungstenite::tungstenite::error::{Error, UrlError};
+
+    runtime().block_on(async {
+        crate::sync::install_tls();
+        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut hello = [0u8; 512];
+            let _ = stream.read(&mut hello).await;
+            let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n").await;
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        });
+        let failed = tokio_tungstenite::connect_async(format!("wss://{address}/sync"))
+            .await
+            .expect_err("a server that speaks no TLS");
+        assert!(
+            !matches!(failed, Error::Url(UrlError::TlsFeatureNotEnabled)),
+            "the client holds no TLS: {failed}"
+        );
+        match &failed {
+            Error::Io(error) => assert!(
+                error
+                    .get_ref()
+                    .is_some_and(|inner| inner.downcast_ref::<rustls::Error>().is_some()),
+                "not in the TLS handshake: {error:?}"
+            ),
+            other => panic!("not in the TLS handshake: {other:?}"),
+        }
     });
 }
