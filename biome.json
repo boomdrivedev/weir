@@ -14,6 +14,7 @@
       "!packages/schema-effect/test/notes/documents.json",
       "!packages/schema-effect/test/greetings/documents.json",
       "!packages/schema-effect/test/notes/v*.ts",
+      "!packages/schema-effect/test/greetings/v*.ts",
       "!crates/weir-schema/emitter/emit.mjs"
     ]
   },

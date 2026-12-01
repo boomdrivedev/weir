@@ -44,6 +44,10 @@
     # documents and its tests compare byte for byte. biome.json's files
     # leave it out for the same reason.
     "packages/schema-effect/test/notes/v*.ts"
+    # The test schema of calls' TypeScript, which the emitter writes from
+    # its documents and its tests compare byte for byte. biome.json's files
+    # leave it out for the same reason.
+    "packages/schema-effect/test/greetings/v*.ts"
     # The emitter's bundle, which esbuild writes minified from the emitter
     # and schema-effect:bundle compares byte for byte with a fresh one.
     # biome.json's files leave it out for the same reason.
