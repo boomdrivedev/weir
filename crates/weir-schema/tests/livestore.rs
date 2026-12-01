@@ -68,3 +68,36 @@ fn each_example_reads_and_writes_back() {
     reads_and_writes_back::<notes::v1::NoteArchived>(1, "NoteArchived");
     reads_and_writes_back::<notes::v2::NoteWritten>(2, "NoteWritten");
 }
+
+/// The first example of v1.NoteWritten, which gives every property.
+fn written() -> Value {
+    examples(1, "NoteWritten").remove(0)
+}
+
+#[test]
+fn an_unknown_field_is_refused() {
+    let mut json = written();
+    json["colour"] = Value::from("red");
+    let read = serde_json::from_value::<notes::v1::NoteWritten>(json);
+    assert!(read.is_err(), "{read:?}");
+}
+
+#[test]
+fn a_property_not_required_is_left_out() {
+    let mut note: notes::v1::NoteWritten = serde_json::from_value(written()).unwrap();
+    note.summary = None;
+    let json = serde_json::to_value(&note).unwrap();
+    assert!(json.get("summary").is_none(), "{json}");
+    // A property required that may be null is written as null.
+    note.title = None;
+    let json = serde_json::to_value(&note).unwrap();
+    assert_eq!(json["title"], Value::Null);
+}
+
+#[test]
+fn a_text_past_its_pattern_reads_in_rust() {
+    let mut json = written();
+    json["id"] = Value::from("not a note's identity");
+    let note: notes::v1::NoteWritten = serde_json::from_value(json).unwrap();
+    assert_eq!(note.id.as_str(), "not a note's identity");
+}
