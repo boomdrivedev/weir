@@ -89,3 +89,54 @@ fn schema_gen_writes_the_rust_with_no_node() {
     let made: Vec<_> = std::fs::read_dir(scratch.path()).unwrap().collect();
     assert_eq!(made.len(), 2, "gen wrote more than the Rust");
 }
+
+/// Copies the folder at `from`, and each folder in it, into `to`.
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// `weir schema gen` with both options over the schema at `schema`, into
+/// `rust` and `ts` under `into`.
+fn gen_both(schema_dir: &Path, into: &Path) {
+    let output = schema(
+        &[
+            Path::new("gen"),
+            schema_dir,
+            Path::new("--rust"),
+            &into.join("rust"),
+            Path::new("--typescript"),
+            &into.join("ts"),
+        ],
+        None,
+    );
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn schema_gen_from_two_folders_writes_the_same_files() {
+    let scratch = tempfile::tempdir().unwrap();
+    let copied = scratch.path().join("another place/schema");
+    copy(&notes().join("schema"), &copied);
+    gen_both(&notes().join("schema"), &scratch.path().join("here"));
+    gen_both(&copied, &scratch.path().join("there"));
+    for (side, names) in [
+        ("rust", &["mod.rs", "v1.rs", "v2.rs"][..]),
+        ("ts", &["v1.ts", "v2.ts"][..]),
+    ] {
+        holds(
+            &scratch.path().join("there").join(side),
+            &scratch.path().join("here").join(side),
+            names,
+        );
+    }
+}
