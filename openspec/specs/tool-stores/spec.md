@@ -45,22 +45,6 @@ An open store SHALL hold the lock `leader.lock` in its folder for as long as it 
 - **WHEN** a tool shuts `notes_local` and then opens it again in the same state folder
 - **THEN** the second opening takes the lock
 
-### Requirement: A store keeps its client id in its folder
-
-weir SHALL read the store's client id from `client-id` in its folder. Where the folder holds none, weir SHALL write the first client id that the tool gives, or else 32 random lowercase hex digits, whole, and use it from then on.
-
-#### Scenario: A client id made at the first opening
-- **WHEN** a tool opens `notes_local` for the first time and gives no first client id
-- **THEN** the folder's `client-id` holds 32 lowercase hex digits, and the store's client id is the same
-
-#### Scenario: A client id kept
-- **WHEN** a tool opens `notes_local` again, giving another first client id
-- **THEN** the store's client id is the one its folder already kept
-
-#### Scenario: A first client id given
-- **WHEN** a tool opens a store whose folder holds no `client-id`, giving the first client id `atlas`
-- **THEN** the folder's `client-id` holds `atlas`, and the store's client id is `atlas`
-
 ### Requirement: A commit returns once the leader holds its events on disk
 
 A commit SHALL take a tool's events in order, all or none, and SHALL return only once the store's leader holds them in its event log in the store's folder. A commit that the leader does not hold within 30 seconds, or that a stopped leader cannot hold, SHALL fail, naming the store and why.
@@ -85,10 +69,18 @@ An open store SHALL shut when its tool shuts it, or when the stop token that its
 - **WHEN** a tool shuts `notes_local` and then cancels the stop token it gave
 - **THEN** the store shuts once, and the cancel does nothing more
 
-### Requirement: A store that a tool wrote before keeps its events
+### Requirement: A store's client id is the one its folder keeps
 
-weir SHALL open a store whose folder an earlier opening of LiveStore's leader wrote, under another session or with no `client-id`, and SHALL give its events as written.
+weir SHALL read the store's client id from `client-id` in its folder. Where the folder holds none, weir SHALL write 32 random lowercase hex digits, whole, and use them from then on. weir SHALL take no client id from its tool.
 
-#### Scenario: A store that a tool opened on its own
-- **WHEN** a store's folder holds events that LiveStore's in-process adapter committed under another session, and holds no `client-id`, and a tool opens it giving that client id as the first
-- **THEN** the store holds those events, and a new commit follows them
+#### Scenario: A client id made at the first opening
+- **WHEN** a tool opens `notes_local` for the first time
+- **THEN** the folder's `client-id` holds 32 lowercase hex digits, and the store's client id is the same
+
+#### Scenario: A client id kept
+- **WHEN** a tool opens `notes_local`, shuts it, and opens it again
+- **THEN** the store's client id is the one its folder kept at the first opening
+
+#### Scenario: A client id that the folder holds before the first opening
+- **WHEN** a tool opens `notes_local` whose folder already holds `client-id` with `atlas`
+- **THEN** the store's client id is `atlas`, and the folder's `client-id` still holds `atlas`

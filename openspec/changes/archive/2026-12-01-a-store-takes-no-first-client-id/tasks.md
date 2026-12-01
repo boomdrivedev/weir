@@ -22,4 +22,4 @@ moon task, which passes what follows `--` to
 
 ## Workflow follow-up
 
-- Archive the change with `openspec archive`, so that tool-stores holds the modified requirement and no longer holds the removed one, and `devenv shell -- moon run root:specs` passes on the archived result.
+- Archive the change with `openspec archive`, so that tool-stores holds the added requirement and neither removed one, and `devenv shell -- moon run root:specs` passes on the archived result.
