@@ -15,7 +15,7 @@
 mod check;
 mod tree;
 
-pub use check::{check_schema, Refusal, Schema, Version};
+pub use check::{check_schema, Event, Refusal, Schema, Version};
 pub use tree::{read_schema, Entry, ReadError, Tree};
 
 #[cfg(test)]

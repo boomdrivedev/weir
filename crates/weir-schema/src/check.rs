@@ -51,7 +51,31 @@ pub struct Schema {
 pub struct Version {
     /// Its number, `N`.
     pub number: u32,
+    /// Each event of the version, in name order.
+    pub events: Vec<Event>,
 }
+
+/// One event of a version, the file `v<N>/<Name>.schema.json`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Event {
+    /// The number of its version.
+    pub version: u32,
+    /// Its name in its version, `<Name>`.
+    pub name: String,
+}
+
+impl Event {
+    /// The event's name, `v<N>.<Name>`.
+    pub fn event_name(&self) -> String {
+        format!("v{}.{}", self.version, self.name)
+    }
+}
+
+/// The file of the definitions a version's events share.
+const SHARED: &str = "shared.schema.json";
+
+/// The ending of an event's file.
+const EVENT_FILE: &str = ".schema.json";
 
 /// Checks a schema's tree whole: every file is read before it answers, and
 /// a schema that breaks its form gives every refusal at once, in the order
@@ -61,7 +85,9 @@ pub fn check_schema(tree: &Tree) -> Result<Schema, Vec<Refusal>> {
     let mut versions = Vec::new();
     for (name, entry) in tree.children("") {
         match (version_number(name), entry) {
-            (Some(number), Entry::Folder) => versions.push(Version { number }),
+            (Some(number), Entry::Folder) => {
+                versions.push(version(tree, name, number, &mut refusals));
+            }
             (Some(_), Entry::File(_)) => refusals.push(Refusal::new(
                 name,
                 "",
@@ -84,6 +110,40 @@ pub fn check_schema(tree: &Tree) -> Result<Schema, Vec<Refusal>> {
         refusals.sort();
         Err(refusals)
     }
+}
+
+/// Reads the version `number` from its folder `folder`: an event for each
+/// file `<Name>.schema.json`, and at most the shared definitions.
+fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) -> Version {
+    let mut events = Vec::new();
+    for (name, entry) in tree.children(folder) {
+        let file = format!("{folder}/{name}");
+        match entry {
+            Entry::File(_) if name == SHARED => {}
+            Entry::File(_) if event_stem(name).is_some() => events.push(Event {
+                version: number,
+                name: event_stem(name).unwrap_or_default().to_string(),
+            }),
+            Entry::File(_) | Entry::Folder => refusals.push(Refusal::new(
+                &file,
+                "",
+                "is named for no event: a version holds `<Name>.schema.json` for each event, \
+                 `<Name>` a capital letter then letters and digits, and at most `shared.schema.json`",
+            )),
+        }
+    }
+    if events.is_empty() {
+        refusals.push(Refusal::new(folder, "", "holds no event"));
+    }
+    Version { number, events }
+}
+
+/// The name of the event whose file is `file`, `<Name>.schema.json`: a
+/// capital letter, then letters and digits.
+fn event_stem(file: &str) -> Option<&str> {
+    let stem = file.strip_suffix(EVENT_FILE)?;
+    let mut chars = stem.chars();
+    (chars.next()?.is_ascii_uppercase() && chars.all(|c| c.is_ascii_alphanumeric())).then_some(stem)
 }
 
 /// The number of a version's folder, `v<N>`: a whole number from 1, with no

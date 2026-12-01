@@ -2,6 +2,7 @@
 //! in memory and starts no process, no git and no network
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+mod events;
 mod versions;
 
 use serde_json::json;
