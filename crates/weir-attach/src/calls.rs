@@ -23,6 +23,7 @@
 //! answer before it is read. No error holds a code, a statement, a
 //! signature or a token, and the crate writes no line.
 
+use std::fmt;
 use std::time::Duration;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -30,6 +31,8 @@ use base64::Engine;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{Attachment, Drive};
@@ -37,7 +40,7 @@ use crate::bodies::{check, v1, Body};
 use crate::error::{Call, CallError, Failure};
 use crate::key::HostKey;
 use crate::origin::Origin;
-use crate::statement::{attach_signature, sendable_code, Words};
+use crate::statement::{attach_signature, sendable_code, statement, Words};
 
 /// The most of an answer weir reads.
 const ANSWER_LIMIT: u64 = 64 * 1024;
@@ -229,4 +232,128 @@ fn refused_name(refused: &v1::RefusalRefused) -> String {
         .ok()
         .and_then(|value| value.as_str().map(str::to_string))
         .unwrap_or_default()
+}
+
+/// Asks the Worker at `origin` for a sync token of the store `store_id`,
+/// under a fresh statement of `key` at `time`, in whole Unix seconds.
+pub(crate) fn ask_sync_token(
+    words: &Words,
+    origin: &Origin,
+    key: &HostKey,
+    store_id: &str,
+    time: i64,
+    halt: &Halt,
+    limit: Duration,
+) -> Result<v1::SyncTokenAnswer, CallError> {
+    let call = Call::SyncToken;
+    let header = statement(
+        words,
+        key,
+        origin.as_str(),
+        time,
+        call,
+        "store id",
+        store_id,
+    )?;
+    let request = v1::SyncTokenRequest {
+        store: store_id.to_string(),
+    };
+    post(
+        call,
+        origin,
+        &header,
+        (Body::SyncTokenRequest, &request),
+        Body::SyncTokenAnswer,
+        halt,
+        limit,
+    )
+}
+
+/// A forge token for one repository, which its caller keeps for that call
+/// alone and weir keeps nowhere. Its debug form shows its repository and
+/// its end, and no part of the token.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ForgeToken {
+    repository: String,
+    token: String,
+    ends: OffsetDateTime,
+}
+
+impl ForgeToken {
+    /// The repository, `owner/name`, as the Worker named it.
+    pub fn repository(&self) -> &str {
+        &self.repository
+    }
+
+    /// The token, a secret.
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+
+    /// When it ends, as the forge gave it.
+    pub fn ends(&self) -> OffsetDateTime {
+        self.ends
+    }
+}
+
+impl fmt::Debug for ForgeToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ForgeToken")
+            .field("repository", &self.repository)
+            .field("ends", &self.ends)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Asks the Worker at `origin` for a forge token of `repository`, an
+/// `owner/name`, under a fresh statement of `key` at `time`.
+pub(crate) fn ask_forge_token(
+    words: &Words,
+    origin: &Origin,
+    key: &HostKey,
+    repository: &str,
+    time: i64,
+    halt: &Halt,
+    limit: Duration,
+) -> Result<ForgeToken, CallError> {
+    let call = Call::ForgeToken;
+    let header = statement(
+        words,
+        key,
+        origin.as_str(),
+        time,
+        call,
+        "repository",
+        repository,
+    )?;
+    let request = v1::ForgeTokenRequest {
+        repository: repository.to_string().into(),
+    };
+    let answer: v1::ForgeTokenAnswer = post(
+        call,
+        origin,
+        &header,
+        (Body::ForgeTokenRequest, &request),
+        Body::ForgeTokenAnswer,
+        halt,
+        limit,
+    )?;
+    let failed = |why: String| CallError::failed(call, origin.as_str(), Failure::Unreadable(why));
+    if !answer.repository.eq_ignore_ascii_case(repository) {
+        return Err(failed(format!(
+            "it names the repository {}, and the ask was for {repository}",
+            answer.repository.as_str()
+        )));
+    }
+    let ends = OffsetDateTime::parse(&answer.expires_at, &Rfc3339).map_err(|_| {
+        failed(format!(
+            "its end, `{}`, is not in RFC 3339",
+            answer.expires_at.as_str()
+        ))
+    })?;
+    Ok(ForgeToken {
+        repository: answer.repository.0,
+        token: answer.token,
+        ends,
+    })
 }
