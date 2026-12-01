@@ -1,4 +1,4 @@
-# Offers a meeting adapter never makes (66): one keyed with no service,
+# Offers a meeting adapter never makes: one keyed with no service,
 # and one from another source, with the plain copy alone and an own
 # excerpt.
 satisfies = [66]

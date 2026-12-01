@@ -1,7 +1,8 @@
-//! The tick cases, held to tick-cases' "A tick case is read whole", "A
-//! tick case's statechart is read by the kind format", "A tick case is
-//! ticked twice and compared" and "The pack holds the tick cases" (C.7;
-//! 96 to 99; S21).
+//! The tick cases, held to tick-cases' "A tick case is read whole", "A tick
+//! case's statechart is read by the kind format", "A tick case is ticked
+//! twice and compared" and "The pack holds the tick cases"
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
+//! the-engines-tick-is-one-pure-function).
 
 use crate::{read_tick_case, run_tick_case, Pack, Shape};
 
@@ -16,7 +17,7 @@ fn case_of(name: &str, files: &[(&str, &str)]) -> crate::Case {
     pack.case(Shape::Tick, name).expect("the case")
 }
 
-/// S21's first tick: S21's lamp `off`, `lamp.switch` read `up` and
+/// The lamp's first tick: the lamp `off`, `lamp.switch` read `up` and
 /// `lamp.lit` not read; `off` moves `on`, planning `light` at entry.
 const S21: &str = r#"satisfies = [96, 98, 99]
 declaration = """
@@ -166,7 +167,7 @@ fn a_case_read_from_its_folder() {
     assert_eq!(run_tick_case(&case), Ok(()));
 }
 
-/// The cases design 17 names, each with the clauses it cites.
+/// The tick cases, each with the clauses it cites.
 const THE_CASES: [(&str, &[u32]); 15] = [
     ("the-lamp-switched-on", &[96, 98, 99]),
     ("the-lamp-on-with-its-proof-present", &[96, 98, 99]),

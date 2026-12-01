@@ -1,6 +1,6 @@
 //! The delivery cases, held to delivery-cases' "A delivery case holds a
 //! store's starting records and one call" and "A delivery case names one
-//! thing that must come of its call" (C.7, C.8).
+//! thing that must come of its call".
 
 use crate::{read_delivery_case, Pack, Shape};
 
@@ -122,8 +122,8 @@ fn a_case_out_of_its_shape() {
     }
 }
 
-/// Design 13's cases: each case's name, its call, the outcome it names and
-/// the clauses it cites.
+/// The delivery cases: each case's name, its call, the outcome it names
+/// and the clauses it cites.
 const THE_CASES: [(&str, &str, &str, &[u32]); 21] = [
     (
         "a-delivery-recorded-for-two-readers",
@@ -244,7 +244,8 @@ fn the_cases_named() {
 
 mod stores {
     //! The stores weir's tests hold to the cases: one of each spelling of
-    //! C.8, and two that break it (113; S25).
+    //! a delivery's records, and two that break it
+    //! (weir-delivery-alone-spells-a-deliverys-records).
 
     use std::cell::Cell;
     use std::convert::Infallible;
@@ -319,7 +320,7 @@ mod stores {
     }
 
     /// A store that leaves out of its reads every delivery expiring before
-    /// 2026-11-10T00:00:00Z (S25).
+    /// 2026-11-10T00:00:00Z.
     #[derive(Default)]
     pub struct DropsExpired(pub List);
 

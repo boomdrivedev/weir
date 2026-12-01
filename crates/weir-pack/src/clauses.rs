@@ -1,8 +1,9 @@
 //! The index of the statement's clause numbers the pack keeps at
 //! `clauses.toml`: the commit of the statement it was read from, and each
-//! section of Parts A and B with the numbers it holds, numbers only
-//! (core.37). The pack's check reads it in place of the statement, which
-//! lies in another repository, so the check needs no source (67, 68).
+//! section of Parts A and B with the numbers it holds, numbers only. The
+//! pack's check reads it in place of the statement, which lies in another
+//! repository, so the check needs no source
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -105,12 +106,13 @@ pub struct Index {
 }
 
 /// The sections whose clauses the pack's check counts, A.1 to A.10, A.13
-/// and A.14, with 71 beside them (67).
+/// and A.14, with 71 beside them
+/// (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 pub const COUNTED_SECTIONS: [&str; 12] = [
     "A.1", "A.2", "A.3", "A.4", "A.5", "A.6", "A.7", "A.8", "A.9", "A.10", "A.13", "A.14",
 ];
 
-/// The clause of A.12 the check counts beside the sections (67).
+/// The clause of A.12 the check counts beside the sections.
 pub const COUNTED_BESIDE: u32 = 71;
 
 #[derive(Deserialize)]
@@ -142,8 +144,8 @@ impl Index {
     }
 
     /// The clauses the pack's check counts: every clause of A.1 to A.10,
-    /// of A.13 and of A.14, and 71 (67); or why the index cannot say, naming the section or the
-    /// clause it lacks.
+    /// of A.13 and of A.14, and 71; or why the index cannot say, naming the
+    /// section or the clause it lacks.
     pub fn counted(&self) -> Result<BTreeSet<Clause>, String> {
         let mut counted = BTreeSet::new();
         for name in COUNTED_SECTIONS {

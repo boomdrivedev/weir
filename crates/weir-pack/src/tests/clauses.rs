@@ -1,6 +1,6 @@
 //! The index of the statement's clauses the pack keeps, held to "The pack
-//! keeps an index of the statement's clauses" (conformance-pack; 67;
-//! core.37).
+//! keeps an index of the statement's clauses" (conformance-pack;
+//! every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use crate::{read_index, Clause, Pack};
 
@@ -73,7 +73,7 @@ fn the_index_holds_every_clause_under_its_section() {
 }
 
 #[test]
-fn the_check_counts_a1_to_a10_a13_a14_and_71() {
+fn the_check_counts_its_sections_and_the_clause_beside_them() {
     let counted = the_packs_index().counted().unwrap();
     let mut expected: Vec<Clause> = (1..=64).map(Clause::number).collect();
     expected.push(Clause::number(71));

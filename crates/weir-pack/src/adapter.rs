@@ -1,8 +1,10 @@
 //! The adapter checks: what an adapter's lines must be, held line by line
-//! to the contract (1 to 12; C.1; core.5, core.6), and the meeting checks
-//! a meeting adapter passes besides (66). Both are functions an adapter's
-//! own tests call over its output, reading nothing but the lines, the raw
-//! place and the facts handed in (68).
+//! to the contract (an-adapter-line-is-one-offer-cursor-or-completion,
+//! an-offer-is-taken-only-whole), and the meeting checks a meeting adapter
+//! passes besides. Both are functions an adapter's own tests call over its
+//! output, reading nothing but the lines, the raw place and the facts
+//! handed in
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -12,7 +14,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_capture::{closing_line, read_line, LeftOut, Line, Malformed, Offer};
 
-/// The source every capture a meeting adapter offers names (66).
+/// The source every capture a meeting adapter offers names.
 pub const MEETING: &str = "meeting";
 
 /// One breach of the contract: the line, counting from 1, where it has
@@ -78,7 +80,7 @@ impl RawPlace<'_> {
     }
 }
 
-/// The clause a malformed line breaks, by the field it fails on (C.1).
+/// The clause a malformed line breaks, by the field it fails on.
 fn clause_of(malformed: &Malformed) -> u32 {
     let missing = malformed.reason == "is missing";
     match malformed.field.as_deref() {
@@ -96,7 +98,7 @@ fn clause_of(malformed: &Malformed) -> u32 {
 }
 
 /// Whether `text` ends with the line a host adds when it cuts an excerpt
-/// (20), which only a host writes (12).
+/// (the-excerpt-cut-is-one-function), which only a host writes.
 fn ends_with_closing_line(text: &str) -> bool {
     let text = text.strip_suffix('\n').unwrap_or(text);
     let last = text.rsplit('\n').next().unwrap_or(text);
@@ -234,13 +236,14 @@ fn check_offer(
 /// The adapter checks: every breach of the contract `lines` make, the
 /// lines of one run, given the raw place it was handed as it stands after
 /// the run and whether it exited reporting success; none when they keep
-/// the contract. A breach stops no other line being checked (10).
+/// the contract. A breach stops no other line being checked
+/// (an-adapter-line-is-one-offer-cursor-or-completion).
 pub fn check_lines<L: AsRef<str>>(lines: &[L], raw: RawPlace<'_>, exited_ok: bool) -> Vec<Breach> {
     read_run(lines, raw, exited_ok).breaches
 }
 
 /// What a meeting adapter's own fixture says, which its lines alone
-/// cannot show (66): each meeting's start, by the key it is offered under,
+/// cannot show: each meeting's start, by the key it is offered under,
 /// and how many meetings it held too short to hold anything.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Meetings {
@@ -248,15 +251,15 @@ pub struct Meetings {
     pub short: u64,
 }
 
-/// The meeting checks: every breach of the adapter checks `lines` make,
-/// and every breach of 66 besides, in the order of their lines: an offer
-/// keyed other than `meeting/<service>/<the meeting's own identity>`, the
-/// identity one of the fixture's meetings; whose source is not `meeting`;
-/// whose event time is not its meeting's start; that names fewer than two
-/// raw files, the transcript as served and a plain copy; or that carries an
-/// own excerpt; and a completion whose count is not the offers, the
-/// failures and the meetings left out together. Lines that pass them pass
-/// the adapter checks.
+/// The meeting checks: every breach of the adapter checks `lines` make, and
+/// besides, in the order of their lines, each breach only a meeting adapter
+/// can make: an offer keyed other than `meeting/<service>/<the meeting's
+/// own identity>`, the identity one of the fixture's meetings; whose source
+/// is not `meeting`; whose event time is not its meeting's start; that
+/// names fewer than two raw files, the transcript as served and a plain
+/// copy; or that carries an own excerpt; and a completion whose count is
+/// not the offers, the failures and the meetings left out together. Lines
+/// that pass them pass the adapter checks.
 pub fn check_meeting_lines<L: AsRef<str>>(
     lines: &[L],
     raw: RawPlace<'_>,

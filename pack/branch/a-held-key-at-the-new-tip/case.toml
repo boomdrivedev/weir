@@ -1,6 +1,8 @@
-# S5: two machines take one release at once. The first lands its capture
+# Two machines take one release at once. The first lands its capture
 # while the second forms its write; formed again on the first's commit,
-# the second finds the key held there and writes nothing.
+# the second finds the key held there and writes nothing
+# (a-write-lands-only-on-the-tip-it-was-checked-on,
+# a-key-held-at-the-tip-is-counted-held-and-its-bank-let-go).
 satisfies = [44, 46]
 remote = true
 stale_after_seconds = 60

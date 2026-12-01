@@ -1,5 +1,7 @@
 # A folder of two files: one whose name begins with its day, offered at
-# that day's start, and one offered at its last write (5, 61, 64).
+# that day's start, and one offered at its last write
+# (an-event-time-is-the-time-at-the-source,
+# the-built-in-adapters-speak-the-contract-like-any-adapter).
 satisfies = [5, 61, 64]
 adapter = "folder"
 input = "input/inbox"

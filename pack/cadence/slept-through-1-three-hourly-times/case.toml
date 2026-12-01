@@ -1,4 +1,5 @@
-# Three hourly times slept through: one answer on waking (S13).
+# Three hourly times slept through: one answer on waking
+# (cadence-reads-a-schedule-the-last-run-and-now-alone).
 satisfies = [59, 60]
 schedule = "0 * * * *"
 last_run = "2026-11-03T06:00:00-05:00"

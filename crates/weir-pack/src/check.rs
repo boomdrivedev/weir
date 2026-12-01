@@ -1,9 +1,11 @@
-//! The pack's check (67; S16): every case of each of the eight shapes cites
-//! the clauses it exercises, every number it cites names a clause of the
-//! index, and every counted clause, those of A.1 to A.10, of A.13, of A.14
-//! and 71, is cited by some case. It reads each case's `satisfies` alone,
-//! so a shape's format may grow without the check changing, and it reads
-//! nothing but the pack's files (68; core.35).
+//! The pack's check
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises):
+//! every case of each of the eight shapes cites the clauses it exercises,
+//! every number it cites names a clause of the index, and every counted
+//! clause, those of A.1 to A.10, of A.13, of A.14 and 71, is cited by some
+//! case. It reads each case's `satisfies` alone, so a shape's format may
+//! grow without the check changing, and it reads nothing but the pack's
+//! files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -50,9 +52,9 @@ pub enum Fault {
     CitesNothing(String),
     /// A citation that is no clause's number.
     NotACitation { case: String, why: String },
-    /// A cited number the index does not hold (S16).
+    /// A cited number the index does not hold.
     NamesNoClause { case: String, clause: Clause },
-    /// A counted clause no case cites (S16).
+    /// A counted clause no case cites.
     Uncited(Clause),
 }
 
@@ -110,7 +112,8 @@ fn index_fault(why: String) -> Fault {
 }
 
 /// The check of `pack`: how many cases of each shape it read, or every
-/// fault found (67).
+/// fault found
+/// (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 pub fn check(pack: &Pack) -> Result<Checked, Vec<Fault>> {
     let mut faults = Vec::new();
     let index = match pack.file(INDEX).map(std::str::from_utf8) {

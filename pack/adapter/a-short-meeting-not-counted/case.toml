@@ -1,5 +1,5 @@
 # The fixture held one meeting too short to hold anything; the adapter
-# offers two and its completion lists two, leaving it uncounted (66).
+# offers two and its completion lists two, leaving it uncounted.
 satisfies = [66]
 exited_ok = true
 passes = false

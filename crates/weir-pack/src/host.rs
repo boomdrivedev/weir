@@ -1,12 +1,12 @@
-//! The host shape's cases (65; C.7): each holds, in its folder,
-//! `case.toml`, naming its clauses, the limit and its steps in order;
-//! `start/`, the files the branch holds before the first step, which may
-//! be absent; and `tip/`, every file the branch's tip must hold after the
-//! last. Each step is one invocation, an intake of a lines file with its
-//! raw place where it has one, a run of the case's adapter script, or an
-//! import of a file of import lines, and says what the host must report of
-//! it (15, 23). A field the format does not name fails the read, naming
-//! the case and the field.
+//! The host shape's cases: each holds, in its folder, `case.toml`, naming
+//! its clauses, the limit and its steps in order; `start/`, the files the
+//! branch holds before the first step, which may be absent; and `tip/`,
+//! every file the branch's tip must hold after the last. Each step is one
+//! invocation, an intake of a lines file with its raw place where it has
+//! one, a run of the case's adapter script, or an import of a file of
+//! import lines, and says what the host must report of it
+//! (a-run-is-recorded-whole). A field the format does not name fails the
+//! read, naming the case and the field.
 
 use std::collections::BTreeMap;
 
@@ -24,7 +24,8 @@ pub struct HostCase {
     pub id: String,
     pub name: String,
     pub satisfies: Vec<Clause>,
-    /// The limit, in bytes, a host cuts own excerpts at (20).
+    /// The limit, in bytes, a host cuts own excerpts at
+    /// (the-excerpt-cut-is-one-function).
     pub limit: usize,
     pub steps: Vec<Step>,
     /// The branch's files before the first step, by their paths from its
@@ -43,8 +44,7 @@ pub struct Step {
     pub expected: Expected,
 }
 
-/// How a step invokes the host (C.7), each path a file or folder of the
-/// case.
+/// How a step invokes the host, each path a file or folder of the case.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Invocation {
     /// The intake: the lines on standard input, the raw place handed with
@@ -62,7 +62,7 @@ pub enum Invocation {
     Import { lines: String },
 }
 
-/// What a step's report must hold (15, 23; C.7).
+/// What a step's report must hold (a-run-is-recorded-whole).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Expected {
     /// The keys taken, in the order of their lines.
@@ -82,7 +82,7 @@ pub struct ExpectedRefusal {
     pub reason_holds: String,
 }
 
-/// What a run step must report of the run (8, 9, 23).
+/// What a run step must report of the run (a-run-is-recorded-whole).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpectedRun {
     /// The listing's count, where a completion was read.
@@ -95,7 +95,8 @@ pub struct ExpectedRun {
 
 /// What a case's offers name of a capture, which the pointer the host
 /// writes must reach: every raw file's bytes, and the whole text of an own
-/// excerpt cut at the limit (17, 18, 21).
+/// excerpt cut at the limit (raw-material-is-banked-whole-before-its-capture,
+/// the-excerpt-cut-is-one-function).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offered {
     pub raw: Vec<(String, Vec<u8>)>,

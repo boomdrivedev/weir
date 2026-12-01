@@ -1,6 +1,8 @@
 # A meeting file whose front matter states its start: one capture keyed by
 # the file's content, at that start, the transcript its raw material and
-# no own excerpt, and its lines keep the contract (5, 62, 64).
+# no own excerpt, and its lines keep the contract
+# (an-event-time-is-the-time-at-the-source,
+# the-built-in-adapters-speak-the-contract-like-any-adapter).
 satisfies = [5, 62, 64]
 adapter = "meeting"
 input = "input/standup.md"

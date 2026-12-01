@@ -1,7 +1,7 @@
-# S6: curation and the operator each move one signal in the same second.
+# Curation and the operator each move one signal in the same second.
 # Curation's move lands while the operator's write is formed; formed again
 # on curation's commit, the operator's move is refused naming the move
-# that stands.
+# that stands (a-signal-has-at-most-one-standing-move).
 satisfies = [44, 46]
 remote = true
 stale_after_seconds = 60

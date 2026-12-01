@@ -1,10 +1,12 @@
 //! The crate's code names no tool of the family: only the pack's cases may
-//! (core.2).
+//! (weirs-code-names-no-tool-of-the-family-and-no-source).
 
 use std::fs;
 use std::path::Path;
 
-/// The names core.2 rules out, each read as a whole word in any case.
+/// The names weir's code holds no word of
+/// (weirs-code-names-no-tool-of-the-family-and-no-source), each read as a
+/// whole word in any case.
 const TOOLS: [&str; 8] = [
     "millpond",
     "flume",

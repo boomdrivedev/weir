@@ -1,6 +1,7 @@
 # An intake's lines with a line that is no JSON and one that holds two of
 # the three among good ones: each bad line is refused by its number, and
-# stops no other offer being taken (1, 10, 13, 15).
+# stops no other offer being taken
+# (an-adapter-line-is-one-offer-cursor-or-completion).
 satisfies = [1, 10, 13, 15, 22]
 limit = 8192
 

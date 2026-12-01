@@ -1,14 +1,16 @@
-//! The tick shape's cases (C.7): each holds, in its folder, `case.toml`
-//! alone, naming its clauses, a declaration and the statechart kind of it
-//! ticked, the proofs its reader names, one object's state, one snapshot
-//! and what the tick must give: the transitions that fire, each with its
-//! effects, and the next state. A field the form does not name fails the
-//! read, naming the case and the field.
+//! The tick shape's cases: each holds, in its folder, `case.toml` alone,
+//! naming its clauses, a declaration and the statechart kind of it ticked,
+//! the proofs its reader names, one object's state, one snapshot and what
+//! the tick must give: the transitions that fire, each with its effects,
+//! and the next state. A field the form does not name fails the read,
+//! naming the case and the field.
 //!
 //! The declaration is read by `read-kinds`, the one parser of kinds, and
 //! every statechart kind of it but the one ticked is a template, by its
-//! name (core.30, core.54). The case is ticked by weir's engine (96 to 99;
-//! core.35).
+//! name (the-kind-format-is-weirs-and-read-through-weir-kinds-alone,
+//! a-statechart-kind-is-read-by-read-kinds-and-checked-whole). The case is
+//! ticked by weir's engine
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
@@ -213,7 +215,7 @@ pub fn read_tick_case(case: &Case) -> Result<TickCase, String> {
 /// tick with what the case expects; or names the case and the field of
 /// each difference: a transition or an effect other than expected, a part
 /// of the next state other than expected, the two ticks unequal, an input
-/// changed by the tick, or the tick refused (65, 96, 98, 99).
+/// changed by the tick, or the tick refused.
 pub fn run_tick_case(case: &TickCase) -> Result<(), Vec<String>> {
     let mut said: Vec<String> = Vec::new();
     let mut say = |field: &str, what: String| said.push(format!("{}: {field}: {what}", case.id));
