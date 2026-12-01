@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 use super::notes::{committed, holds_its_instances};
-use crate::{check_schema, documents, read_schema, Form, Schema};
+use crate::{check_schema, documents, read_schema, rust, Form, Schema};
 
 /// The test schema of calls' folder, and the files beside it.
 pub(crate) fn fixtures() -> PathBuf {
@@ -49,4 +49,37 @@ fn the_documents_of_calls_are_the_committed_ones() {
         &emitter_greetings().join("documents.json"),
         &documents(&greetings()),
     );
+}
+
+#[test]
+fn the_rust_of_calls_is_the_committed_one() {
+    let folder = fixtures().join("rust");
+    let files = rust(&greetings()).unwrap();
+    let names: Vec<&String> = files.keys().collect();
+    assert_eq!(names, ["mod.rs", "v1.rs"]);
+    for (name, written) in files {
+        committed(&folder.join(name), &written);
+    }
+}
+
+#[test]
+fn the_rust_of_calls_begins_each_file_with_its_comment() {
+    let files = rust(&greetings()).unwrap();
+    for name in ["mod.rs", "v1.rs"] {
+        assert!(
+            files[name].starts_with(
+                "// Written by `weir schema gen` from version 1 of the schema of calls. Do not edit it by hand.\n"
+            ),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_rust_of_calls_names_no_livestore_item() {
+    for (name, text) in rust(&greetings()).unwrap() {
+        for item in ["livestore", "SchemaType", "#[event", "Event,"] {
+            assert!(!text.contains(item), "{name} names {item}");
+        }
+    }
 }

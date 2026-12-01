@@ -1,6 +1,8 @@
 //! The Rust of a store's schema: typify's types from each version's
 //! document, LiveStore's `Event` derive on each event, and weir's
-//! `SchemaType` impls for each other type (design 5, 6).
+//! `SchemaType` impls for each other type (design 5, 6). The Rust of a
+//! schema of calls is typify's types alone, which need serde and nothing
+//! else (call-schema).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,7 +40,10 @@ pub fn rust(schema: &Schema) -> Result<Files, GenerateError> {
     let mut files = Files::new();
     let mut modules = Vec::new();
     for version in &schema.versions {
-        files.insert(format!("v{}.rs", version.number), module(version)?);
+        files.insert(
+            format!("v{}.rs", version.number),
+            module(schema.form, version)?,
+        );
         let name = format_ident!("v{}", version.number);
         modules.push(quote!(pub mod #name;));
     }
@@ -46,15 +51,20 @@ pub fn rust(schema: &Schema) -> Result<Files, GenerateError> {
     let file = layout(quote!(#(#modules)*))?;
     files.insert(
         "mod.rs".into(),
-        format!("{}{file}", comment(&versions_words(&numbers))),
+        format!("{}{file}", comment(schema.form, &versions_words(&numbers))),
     );
     Ok(files)
 }
 
-/// The comment at the top of each file the generator writes.
-pub(crate) fn comment(versions: &str) -> String {
+/// The comment at the top of each file the generator writes from a schema
+/// of `form`.
+pub(crate) fn comment(form: Form, versions: &str) -> String {
+    let schema = match form {
+        Form::Store => "the store's schema",
+        Form::Calls => "the schema of calls",
+    };
     format!(
-        "// Written by `weir schema gen` from {versions} of the store's schema. Do not edit it by hand.\n"
+        "// Written by `weir schema gen` from {versions} of {schema}. Do not edit it by hand.\n"
     )
 }
 
@@ -71,12 +81,13 @@ pub(crate) fn versions_words(numbers: &[u32]) -> String {
     }
 }
 
-/// `v<N>.rs`: typify's types of the version, then weir's impls.
-fn module(version: &Version) -> Result<String, GenerateError> {
+/// `v<N>.rs`: typify's types of the version, then, for a store's schema,
+/// weir's impls.
+fn module(form: Form, version: &Version) -> Result<String, GenerateError> {
     let failed = |error: typify::Error| GenerateError(format!("v{}: {error}", version.number));
-    let document = document(Form::Store, version);
+    let document = document(form, version);
     let mut definitions: Vec<(String, Value)> = Vec::new();
-    for key in [roots_key(Form::Store), "$defs"] {
+    for key in [roots_key(form), "$defs"] {
         if let Some(Value::Object(members)) = document.get(key) {
             for (name, schema) in members {
                 let mut schema = schema.clone();
@@ -97,8 +108,11 @@ fn module(version: &Version) -> Result<String, GenerateError> {
             .with_map_type(ContainerType::btree_map())
             .with_typify_compat(true)
     });
-    let events: BTreeSet<&str> = version.events.iter().map(|e| e.name.as_str()).collect();
-    for event in &version.events {
+    let events: BTreeSet<&str> = match form {
+        Form::Store => version.events.iter().map(|e| e.name.as_str()).collect(),
+        Form::Calls => BTreeSet::new(),
+    };
+    for event in version.events.iter().filter(|_| form == Form::Store) {
         let mut patch = TypeSpacePatch::default();
         patch
             .with_derive("::livestore_schema::Event")
@@ -121,7 +135,10 @@ fn module(version: &Version) -> Result<String, GenerateError> {
         roots.push(space.add_type(&reference).map_err(failed)?);
     }
     let types = space.to_stream().map_err(failed)?;
-    let impls = schema_types(&space, &roots, &events)?;
+    let impls = match form {
+        Form::Store => schema_types(&space, &roots, &events)?,
+        Form::Calls => TokenStream::new(),
+    };
     let mut file: syn::File = syn::parse2(quote! {
         #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
         #types
@@ -131,7 +148,7 @@ fn module(version: &Version) -> Result<String, GenerateError> {
     derive_first(&mut file);
     Ok(format!(
         "{}{}",
-        comment(&versions_words(&[version.number])),
+        comment(form, &versions_words(&[version.number])),
         prettyplease::unparse(&file)
     ))
 }
