@@ -14,3 +14,6 @@
 //! variable, setting, clock or machine's name, and calls the cloud only
 //! when its caller asks.
 #![deny(missing_docs)]
+
+#[cfg(test)]
+mod tests;
