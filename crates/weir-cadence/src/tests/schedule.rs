@@ -1,5 +1,4 @@
-//! A schedule is five-field cron, and a schedule that is not is refused
-//! (C.5).
+//! A schedule is five-field cron, and a schedule that is not is refused.
 
 use super::common::{disagreements, instant, local, schedule};
 use crate::{is_due, Field, Reason, Schedule, ScheduleError};

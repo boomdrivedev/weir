@@ -1,6 +1,7 @@
-//! Cadence's cases in the pack (C.7): every case, a folder under
+//! Cadence's cases in the pack: every case, a folder under
 //! `pack/cadence/` holding its `case.toml`, cites the clauses it exercises
-//! (67, core.35) and is answered as it says (59, 60).
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises)
+//! and is answered as it says (cadence-reads-a-schedule-the-last-run-and-now-alone).
 
 use std::fs;
 use std::path::{Path, PathBuf};
