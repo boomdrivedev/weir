@@ -5,7 +5,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::check::{check_schema, Refusal, Schema};
+use crate::check::{check_schema, Form, Refusal, Schema};
 use crate::tree::{read_schema, ReadError};
 use crate::{rust, typescript, Files, GenerateError};
 
@@ -173,7 +173,7 @@ fn written(
     outputs: &Outputs,
 ) -> Result<(Option<Files>, Option<Files>), Failure> {
     let tree = read_schema(schema_dir).map_err(Failure::Read)?;
-    let schema: Schema = check_schema(&tree).map_err(Failure::Refused)?;
+    let schema: Schema = check_schema(&tree, Form::Store).map_err(Failure::Refused)?;
     let rust = match outputs.rust {
         Some(_) => Some(rust(&schema).map_err(Failure::Generate)?),
         None => None,

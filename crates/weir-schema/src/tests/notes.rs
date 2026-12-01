@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use crate::{check_schema, documents, read_schema, rust, Schema};
+use crate::{check_schema, documents, read_schema, rust, Form, Schema};
 
 /// The test schema's folder, and the files beside it.
 pub(crate) fn fixtures() -> PathBuf {
@@ -15,7 +15,7 @@ pub(crate) fn fixtures() -> PathBuf {
 /// The test schema, read and checked.
 pub(crate) fn notes() -> Schema {
     let tree = read_schema(&fixtures().join("schema")).unwrap();
-    match check_schema(&tree) {
+    match check_schema(&tree, Form::Store) {
         Ok(schema) => schema,
         Err(refusals) => panic!("the test schema is refused: {refusals:#?}"),
     }
@@ -133,7 +133,7 @@ fn two_folders_one_schema() {
     let there = scratch.path().join("elsewhere/a store's schema");
     copy(&here, &there);
     let read = |folder: &std::path::Path| {
-        let schema = check_schema(&read_schema(folder).unwrap()).unwrap();
+        let schema = check_schema(&read_schema(folder).unwrap(), Form::Store).unwrap();
         (documents(&schema), rust(&schema).unwrap())
     };
     let (documents_here, rust_here) = read(&here);

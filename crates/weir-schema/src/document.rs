@@ -37,7 +37,9 @@ pub(crate) fn document(version: &Version) -> Value {
         }
         local(&mut root);
         events.insert(event.name.clone(), root);
-        permissions.insert(event.event_name(), Value::String(event.permission.clone()));
+        if let Some(permission) = &event.permission {
+            permissions.insert(event.event_name(), Value::String(permission.clone()));
+        }
     }
     let mut definitions = version
         .shared
