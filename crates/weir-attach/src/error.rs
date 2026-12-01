@@ -77,8 +77,8 @@ pub enum Failure {
 }
 
 /// Why a call to the cloud's Worker gave no answer. A tool tries a call
-/// that failed `Halted`, `Stopped` or `Unreached` again on its own backoff
-/// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+/// again on its own backoff only where [`CallError::is_tried_again`] says
+/// so.
 #[derive(Debug)]
 pub enum CallError {
     /// What the caller gave is refused before any call, and nothing was
@@ -111,6 +111,19 @@ impl CallError {
             CallError::Failed { failure, .. } => Some(failure),
             _ => None,
         }
+    }
+
+    /// Whether a tool tries the call again on its own backoff: only where
+    /// it was tried and failed `Halted`, `Stopped` or `Unreached`
+    /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+    /// A refusal of the Worker, a host that is not attached, a `host.toml`
+    /// or a key that does not read, and an answer that does not read are
+    /// not tried again.
+    pub fn is_tried_again(&self) -> bool {
+        matches!(
+            self.failure(),
+            Some(Failure::Halted | Failure::Stopped { .. } | Failure::Unreached(_))
+        )
     }
 
     pub(crate) fn failed(call: Call, origin: &str, failure: Failure) -> CallError {
