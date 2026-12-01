@@ -4,7 +4,9 @@
 //! (store-sync; design 5 to 7, 9).
 //!
 //! A store syncs only with its object, while its host is attached
-//! (a-store-syncs-only-through-boomdrive-cloud).
+//! (store-sync, "A store's backend follows host.toml"). The design's
+//! Context names the claim that binds it, which the crate's code does
+//! not, since the claim's name holds a tool's.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
