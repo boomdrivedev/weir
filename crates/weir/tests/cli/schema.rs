@@ -140,3 +140,89 @@ fn schema_gen_from_two_folders_writes_the_same_files() {
         );
     }
 }
+
+#[test]
+fn schema_check_passes_where_alike() {
+    let scratch = tempfile::tempdir().unwrap();
+    gen_both(&notes().join("schema"), scratch.path());
+    let rust = scratch.path().join("rust");
+    let ts = scratch.path().join("ts");
+    let output = schema(
+        &[
+            Path::new("check"),
+            &notes().join("schema"),
+            Path::new("--rust"),
+            &rust,
+            Path::new("--typescript"),
+            &ts,
+        ],
+        None,
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn schema_check_names_a_file_that_differs() {
+    let scratch = tempfile::tempdir().unwrap();
+    gen_both(&notes().join("schema"), scratch.path());
+    let ts = scratch.path().join("ts");
+    let path = ts.join("v1.ts");
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes.push(b'\n');
+    std::fs::write(&path, &bytes).unwrap();
+    let output = schema(
+        &[
+            Path::new("check"),
+            &notes().join("schema"),
+            Path::new("--typescript"),
+            &ts,
+        ],
+        None,
+    );
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].contains("v1.ts") && lines[0].contains("differs"),
+        "{lines:?}"
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(std::fs::read(&path).unwrap(), bytes, "check wrote the file");
+}
+
+#[test]
+fn schema_check_names_a_version_added_alone() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema_dir = scratch.path().join("schema");
+    copy(&notes().join("schema/v1"), &schema_dir.join("v1"));
+    gen_both(&schema_dir, scratch.path());
+    copy(&notes().join("schema/v2"), &schema_dir.join("v2"));
+    let output = schema(
+        &[
+            Path::new("check"),
+            &schema_dir,
+            Path::new("--rust"),
+            &scratch.path().join("rust"),
+            Path::new("--typescript"),
+            &scratch.path().join("ts"),
+        ],
+        None,
+    );
+    let mut lines: Vec<&str> = text(&output.stderr).lines().collect();
+    lines.sort();
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    let named = |file: &str, how: &str| {
+        lines
+            .iter()
+            .any(|line| line.contains(&format!("/{file}: ")) && line.contains(how))
+    };
+    assert!(named("mod.rs", "differs"), "{lines:?}");
+    assert!(named("v2.rs", "missing"), "{lines:?}");
+    assert!(named("v2.ts", "missing"), "{lines:?}");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        !scratch.path().join("rust/v2.rs").exists(),
+        "check wrote v2.rs"
+    );
+}
