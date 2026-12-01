@@ -1710,6 +1710,7 @@ dependencies = [
  "weir-capture",
  "weir-kinds",
  "weir-pack",
+ "weir-schema",
  "weir-signals",
 ]
 
