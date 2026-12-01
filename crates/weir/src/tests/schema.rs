@@ -50,3 +50,44 @@ fn schema_gen_writes_nothing_from_a_refused_schema() {
         assert!(!rust.exists(), "{action} made the Rust's folder");
     }
 }
+
+#[test]
+fn schema_gen_with_no_output_prints_the_usage() {
+    for args in [
+        &["schema", "gen", "schema"][..],
+        &["schema", "check", "schema"],
+        &["schema", "gen", "--rust", "events"],
+        &["schema", "gen", "schema", "--rust"],
+        &[
+            "schema", "gen", "schema", "--rust", "events", "--python", "py",
+        ],
+        &["schema", "check", "schema", "other", "--rust", "events"],
+    ] {
+        let output = weir(args);
+        assert!(text(&output.stderr).starts_with("usage:"), "{args:?}");
+        assert!(
+            text(&output.stderr).contains("weir schema gen <schema>"),
+            "{args:?}"
+        );
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+    }
+}
+
+#[test]
+fn schema_check_names_a_folder_not_there() {
+    let scratch = tempfile::tempdir().unwrap();
+    let missing = scratch.path().join("missing");
+    let rust = scratch.path().join("events");
+    let output = weir(&[
+        "schema",
+        "check",
+        missing.to_str().unwrap(),
+        "--rust",
+        rust.to_str().unwrap(),
+    ]);
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("missing"), "{lines:?}");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(!rust.exists());
+}
