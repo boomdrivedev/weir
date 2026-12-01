@@ -93,7 +93,7 @@ fn repeat_beside_an_end_already_refused() {
         [Problem {
             field: "kinds.bump.stages[0].deliverables".to_owned(),
             reason: "`commit` is not one of commits, change, tasks, archived, \
-                     report:<path> and committed:<path>"
+                     report:<path>, committed:<path> and plan"
                 .to_owned(),
         }]
     );

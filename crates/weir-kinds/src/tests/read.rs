@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::common::read;
 use crate::toml::Table;
-use crate::{Deliverable, End, Repeat};
+use crate::{read_kinds, Deliverable, End, Repeat};
 
 fn table(text: &str) -> Table {
     text.parse().unwrap()
@@ -272,11 +272,11 @@ fn a_hibernate_on_a_kinds_table_is_a_section() {
     assert_eq!(draft.hibernate, None);
 }
 
-// A deliverable is one of six spellings.
+// A deliverable is one of seven spellings.
 
 #[test]
 fn each_spelling_reads_as_its_form() {
-    let every = &read("six-deliverables.toml").unwrap().kinds["every"];
+    let every = &read("seven-deliverables.toml").unwrap().kinds["every"];
     let ends: Vec<_> = every.stages.iter().map(|s| s.end.clone()).collect();
     assert_eq!(
         ends,
@@ -287,6 +287,7 @@ fn each_spelling_reads_as_its_form() {
             End::Deliverable(Deliverable::Archived),
             End::Deliverable(Deliverable::Report("out/conclusion.md".to_owned())),
             End::Deliverable(Deliverable::Committed("docs/verify.md".to_owned())),
+            End::Deliverable(Deliverable::Plan),
         ]
     );
     let spellings: Vec<_> = ends
@@ -305,8 +306,27 @@ fn each_spelling_reads_as_its_form() {
             "archived",
             "report:out/conclusion.md",
             "committed:docs/verify.md",
+            "plan",
         ]
     );
+}
+
+#[test]
+fn a_stage_that_delivers_a_plan() {
+    let declaration = read_kinds(
+        "[[kinds.draft.stages]]\n\
+         name = \"plan\"\n\
+         prompt = \"prompts/plan.md\"\n\
+         deliverables = [\"plan\"]\n",
+    )
+    .unwrap();
+    let plan = &declaration.kinds["draft"].stages[0];
+    assert_eq!(plan.name, "plan");
+    assert_eq!(plan.end, End::Deliverable(Deliverable::Plan));
+    let End::Deliverable(deliverable) = &plan.end else {
+        panic!("the stage is no conversation");
+    };
+    assert_eq!(deliverable.to_string(), "plan");
 }
 
 // A section the reader does not know never fails the read.

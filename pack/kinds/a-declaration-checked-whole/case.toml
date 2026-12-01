@@ -1,5 +1,5 @@
 # A declaration is checked whole: a stage with no prompt, a deliverable not
-# of the six, and a field of the wrong shape, each refused naming its
+# of the seven, and a field of the wrong shape, each refused naming its
 # field in one refusal (53, 54, 57).
 satisfies = [53, 54, 57]
 declaration = """

@@ -1,6 +1,6 @@
 use std::fmt;
 
-/// What a stage that is not a conversation leaves behind: one of six
+/// What a stage that is not a conversation leaves behind: one of seven
 /// forms, each spelled one way (54, C.4). Its [`Display`](fmt::Display)
 /// is its spelling.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +17,8 @@ pub enum Deliverable {
     Report(String),
     /// A committed report at a path, spelled `committed:<path>`.
     Committed(String),
+    /// A plan, spelled `plan`.
+    Plan,
 }
 
 impl Deliverable {
@@ -34,6 +36,7 @@ impl Deliverable {
             "change" => Ok(Self::Change),
             "tasks" => Ok(Self::Tasks),
             "archived" => Ok(Self::Archived),
+            "plan" => Ok(Self::Plan),
             _ => {
                 if let Some(path) = spelling.strip_prefix("report:") {
                     at_path("report", path, Self::Report)
@@ -42,7 +45,7 @@ impl Deliverable {
                 } else {
                     Err(format!(
                         "`{spelling}` is not one of commits, change, tasks, archived, \
-                         report:<path> and committed:<path>"
+                         report:<path>, committed:<path> and plan"
                     ))
                 }
             }
@@ -59,6 +62,7 @@ impl fmt::Display for Deliverable {
             Self::Archived => f.write_str("archived"),
             Self::Report(path) => write!(f, "report:{path}"),
             Self::Committed(path) => write!(f, "committed:{path}"),
+            Self::Plan => f.write_str("plan"),
         }
     }
 }

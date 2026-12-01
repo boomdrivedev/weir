@@ -75,32 +75,6 @@ Any other value SHALL be refused naming the field.
 - **WHEN** a stage declares `quiet = "1h30m"`
 - **THEN** the declaration is refused naming that stage's `quiet` field
 
-### Requirement: A deliverable is one of six spellings
-A stage that is not a conversation SHALL declare exactly one
-deliverable, spelled `commits`, `change`, `tasks`, `archived`,
-`report:<path>` or `committed:<path>`, and a conversation SHALL declare
-none (51, 54, C.4).
-
-#### Scenario: Each spelling reads as its form
-- **WHEN** six stages declare `commits`, `change`, `tasks`, `archived`, `report:out/conclusion.md` and `committed:docs/verify.md`
-- **THEN** they read as commits, a change written, tasks ticked, a change archived, a report at `out/conclusion.md` and a committed report at `docs/verify.md`
-
-#### Scenario: Two deliverables are refused
-- **WHEN** a stage declares `deliverables = ["commits", "tasks"]`
-- **THEN** the declaration is refused naming that stage's `deliverables` field (S12)
-
-#### Scenario: A spelling not of the six is refused
-- **WHEN** a stage declares `deliverables = ["commit"]`, or `deliverables = ["report:"]`
-- **THEN** the declaration is refused naming that stage's `deliverables` field
-
-#### Scenario: A stage with neither a deliverable nor a conversation
-- **WHEN** a stage declares no `deliverables` and no `conversation = true`
-- **THEN** the declaration is refused naming that stage's `deliverables` field
-
-#### Scenario: A conversation with a deliverable
-- **WHEN** a stage declares `conversation = true` and `deliverables = ["commits"]`
-- **THEN** the declaration is refused naming that stage's `deliverables` field
-
 ### Requirement: A declaration is checked whole and refused naming the field
 A declaration SHALL be checked whole, and its refusal SHALL name every
 field that fails, in the order the reader walks the declaration, a
@@ -525,8 +499,8 @@ stage of its kind (51, 52 and 57, as amended at blueprints 51b6316 and
 A declaration SHALL be refused whole when a field the format names has
 the wrong shape, a kind's `agents` table among them, a stage's `makes`
 that is not a list of non-empty names, and a `landing_fix` that is no
-identity with its version, or when a deliverable is not of the six (51,
-52 and 57, as amended at blueprints 51b6316 and 8eec6dd; C.4). A
+identity with its version, or when a deliverable is not of the seven
+(51, 52 and 57, as amended at blueprints 51b6316 and 8eec6dd; C.4). A
 `landing_fix` or a `max_landing_fixes` of the wrong shape SHALL be named
 once, by its shape.
 
@@ -768,3 +742,39 @@ C.7).
 #### Scenario: A case whose stage differs in its hibernate is named
 - **WHEN** a case expects `talk`'s one stage `draft`, a conversation, with `hibernate = true`, and the stage read leaves `hibernate` out
 - **THEN** the crate's tests give one difference naming the case, the stages read with `draft`'s `hibernate` left out and the stages the case expects with it `true`
+
+### Requirement: A deliverable is one of seven spellings
+A stage that is not a conversation SHALL declare exactly one
+deliverable, spelled `commits`, `change`, `tasks`, `archived`,
+`report:<path>`, `committed:<path>` or `plan`, and a conversation SHALL
+declare none. `plan` SHALL name no path. A statechart state's
+`params.deliverables` SHALL take the same seven spellings (51, 54, C.4;
+a-deliverable-is-one-of-seven-spellings-plan-among-them).
+
+#### Scenario: Each spelling reads as its form
+- **WHEN** seven stages declare `commits`, `change`, `tasks`, `archived`, `report:out/conclusion.md`, `committed:docs/verify.md` and `plan`
+- **THEN** they read as commits, a change written, tasks ticked, a change archived, a report at `out/conclusion.md`, a committed report at `docs/verify.md` and a plan, and each spells back as declared
+
+#### Scenario: A stage that delivers a plan
+- **WHEN** a simple kind's stage declares `deliverables = ["plan"]`
+- **THEN** the stage reads with its deliverable a plan, which spells back as `plan`
+
+#### Scenario: A state whose params deliver a plan
+- **WHEN** a statechart kind's state declares `params = { deliverables = ["plan"] }`
+- **THEN** the state's params read with the one deliverable a plan, which spells back as `plan`
+
+#### Scenario: Two deliverables are refused
+- **WHEN** a stage declares `deliverables = ["commits", "tasks"]`
+- **THEN** the declaration is refused naming that stage's `deliverables` field (S12)
+
+#### Scenario: A spelling not of the seven is refused
+- **WHEN** a stage declares `deliverables = ["commit"]`, `deliverables = ["report:"]` or `deliverables = ["plan:docs/plan.md"]`
+- **THEN** the declaration is refused naming that stage's `deliverables` field, and the reason for `commit` names the seven spellings
+
+#### Scenario: A stage with neither a deliverable nor a conversation
+- **WHEN** a stage declares no `deliverables` and no `conversation = true`
+- **THEN** the declaration is refused naming that stage's `deliverables` field
+
+#### Scenario: A conversation with a deliverable
+- **WHEN** a stage declares `conversation = true` and `deliverables = ["commits"]`
+- **THEN** the declaration is refused naming that stage's `deliverables` field
