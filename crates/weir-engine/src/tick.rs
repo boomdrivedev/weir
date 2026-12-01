@@ -1,6 +1,7 @@
 //! The tick and an object's first state: a region path resolved through a
 //! statechart, its states' own regions and the templates they run, and
-//! what a state runs started when it is entered (96, 97, 99).
+//! what a state runs started when it is entered
+//! (the-engines-tick-is-one-pure-function).
 
 use std::collections::BTreeMap;
 
@@ -12,7 +13,7 @@ use crate::state::depth;
 use crate::{Effect, ObjectState, Refusal, Region, Snapshot, State, Statechart, Transition};
 
 /// What one tick gives: the transitions that fire, in the order they
-/// fired, and the object's next state (96).
+/// fired, and the object's next state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tick {
     /// The transitions that fire, innermost first, at most one per region.
@@ -21,7 +22,7 @@ pub struct Tick {
     pub next: ObjectState,
 }
 
-/// One transition that fires (96).
+/// One transition that fires.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fired {
     /// The region path it fires in.
@@ -32,7 +33,7 @@ pub struct Fired {
     pub to: String,
     /// The counter it bumps, where it names one.
     pub bump: Option<String>,
-    /// The response its guard took, where it took one (97).
+    /// The response its guard took, where it took one.
     pub response: Option<Applied>,
     /// The effects it plans, in order: the left state's `exit`, its own,
     /// the entered state's `entry`, then the `entry` of each state its
@@ -41,7 +42,7 @@ pub struct Fired {
     pub effects: Vec<Planned>,
 }
 
-/// A response a guard took (97).
+/// A response a guard took.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Applied {
     /// Its id, which the next state applies once.
@@ -50,7 +51,8 @@ pub struct Applied {
     pub argument: String,
 }
 
-/// An effect planned, for its caller to perform (96, 98).
+/// An effect planned, for its caller to perform
+/// (the-engines-tick-is-one-pure-function).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Planned {
     /// Its atom, as written.
@@ -64,7 +66,7 @@ pub struct Planned {
     pub phase: Phase,
 }
 
-/// Where in a firing an effect is planned (96).
+/// Where in a firing an effect is planned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     /// The left state's `exit`.
@@ -162,7 +164,7 @@ impl<'a> Charts<'a> {
 
     /// The region `path` names, walked as it is written, through each
     /// state it names, whether the region above holds that state now or
-    /// held it before (97).
+    /// held it before.
     pub fn region(&self, path: &str) -> Result<Found<'a>, Refusal> {
         let no_region = || Refusal::new(path, "names no region of the statechart");
         let segments: Vec<&str> = path.split('.').collect();
@@ -207,7 +209,7 @@ impl<'a> Charts<'a> {
 
     /// Whether `key`, an `enter`'s, names the region at `path`: by the
     /// region's name, by the state that holds it, or by the template that
-    /// state runs, of which it is a region (96).
+    /// state runs, of which it is a region.
     fn names(&self, path: &str, key: &str, state: &ObjectState) -> bool {
         let segments: Vec<&str> = path.split('.').collect();
         let last = segments[segments.len() - 1];
@@ -239,7 +241,7 @@ impl<'a> Charts<'a> {
     /// for each key, the transition's first and then the entered state's,
     /// each region path `state` holds, live or not, that the key names and
     /// whose region holds the state named, the outermost alone, a path
-    /// the transition's moves never moved again by the state's (96).
+    /// the transition's moves never moved again by the state's.
     fn commands(
         &self,
         state: &ObjectState,
@@ -269,7 +271,7 @@ impl<'a> Charts<'a> {
     }
 
     /// The region at `path` started: it holds its initial state, entered
-    /// at `at`, and what that state runs is started in turn (97).
+    /// at `at`, and what that state runs is started in turn.
     pub fn start_region(
         &self,
         next: &mut ObjectState,
@@ -289,7 +291,7 @@ impl<'a> Charts<'a> {
     }
 
     /// What the state at `state_path` runs and holds started: each of its
-    /// regions at its initial state, entered at `at` (97).
+    /// regions at its initial state, entered at `at`.
     pub fn start_within(
         &self,
         next: &mut ObjectState,
@@ -308,7 +310,7 @@ impl<'a> Charts<'a> {
 /// An object's first state: each top region of `chart` at its initial
 /// state, entered at `at`, with what each initial state runs started, and
 /// no counter, response or instance set aside. It plans no effect: an
-/// initial state's `entry` runs when a transition enters it (96, 97).
+/// initial state's `entry` runs when a transition enters it.
 ///
 /// Refused, naming the path, where a state entered runs a template not
 /// given, runs a statechart it already lies inside, or holds a region of a
@@ -335,12 +337,12 @@ pub fn start(
 /// guard holds over `snapshot` and `state` as given fires, at most one per
 /// region; the effects each plans, those whose proof `snapshot` holds left
 /// out; and the object's next state, each fired transition applied in the
-/// order they fired (96, 97, 99).
+/// order they fired.
 ///
 /// `templates` holds what a state may run, by the name its `machine`
 /// gives, and `proofs` the evidence that proves each effect, by its atom.
 /// It reads nothing else and changes none of its inputs, so the same
-/// inputs always give the same tick (98).
+/// inputs always give the same tick (the-engines-tick-is-one-pure-function).
 ///
 /// Refused, naming the path, where a region path `state` holds names no
 /// region of `chart`, or holds a state its region does not; where a state
@@ -460,7 +462,7 @@ pub fn tick(
 }
 
 /// An effect's arguments as written, an argument `$response` given the
-/// argument bound (97).
+/// argument bound.
 fn given(args: &Table, argument: &str) -> Table {
     args.iter()
         .map(|(key, value)| {
@@ -482,7 +484,7 @@ fn clear_under(next: &mut ObjectState, path: &str) {
 
 /// The instance the state `to` of the region at `region` holds, set aside
 /// under its next attempt, `<region>.<to>#<n>` counting from 1, and cleared
-/// for a fresh one (97). Nothing is set aside where it holds none.
+/// for a fresh one. Nothing is set aside where it holds none.
 fn set_aside(next: &mut ObjectState, region: &str, to: &str) {
     let path = format!("{region}.{to}");
     let prefix = format!("{path}.");
@@ -512,7 +514,7 @@ impl Charts<'_> {
     /// cleared under and moved, what it enters started; the instance the
     /// target holds set aside; the region moved, entered at `at` where it
     /// moves to another state; its counter bumped and its response applied
-    /// once; and what the target runs and holds started (96, 97).
+    /// once; and what the target runs and holds started.
     fn apply(
         &self,
         next: &mut ObjectState,

@@ -1,5 +1,5 @@
 //! The engine refuses a state or a template it cannot read, naming the
-//! path (96, 97).
+//! path.
 
 use std::collections::BTreeMap;
 

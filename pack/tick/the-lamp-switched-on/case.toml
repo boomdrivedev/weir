@@ -1,7 +1,7 @@
-# S21's first tick: S21's lamp, its two states alone, is ticked in `off`
+# The first tick of the lamp of two states alone: it is ticked in `off`
 # with `lamp.switch` read `up` and `lamp.lit` not read. `power` moves from
 # `off` to `on`, planning `light` at entry, and the next state holds `power`
-# in `on` (96, 98, 99; S21).
+# in `on` (the-engines-tick-is-one-pure-function).
 satisfies = [96, 98, 99]
 declaration = """
 [kinds.lamp]

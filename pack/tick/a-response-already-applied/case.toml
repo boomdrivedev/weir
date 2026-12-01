@@ -1,5 +1,5 @@
 # The lamp is ticked in `off`, having applied `r1`, with `r1` answering `on`
-# again. A response applied never holds again: nothing fires (97).
+# again. A response applied never holds again: nothing fires.
 satisfies = [97]
 declaration = """
 [kinds.lamp]

@@ -1,5 +1,5 @@
 # The lamp is ticked in `off` with `r1` answering `on`. `power` moves to `on`
-# taking `r1`, and the next state has applied `r1`, once (97).
+# taking `r1`, and the next state has applied `r1`, once.
 satisfies = [97]
 declaration = """
 [kinds.lamp]

@@ -1,6 +1,6 @@
 //! The engine names no reader's object or atom: no file under its `src`
 //! names an object the family's readers run, or the toy its tests run,
-//! as a whole word in any case (98).
+//! as a whole word in any case (the-engines-tick-is-one-pure-function).
 
 use std::fs;
 use std::path::Path;

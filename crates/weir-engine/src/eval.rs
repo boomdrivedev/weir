@@ -1,6 +1,6 @@
 //! Guards over the snapshot and the object's state as given, evidence read
 //! at a region, values compared, and an answer matched against a
-//! response's pattern (94, 96, 97).
+//! response's pattern (the-engines-tick-is-one-pure-function).
 
 use std::cmp::Ordering;
 
@@ -50,7 +50,7 @@ impl Held {
     }
 }
 
-/// Whether `guard` holds where `scope` reads it (94, 96).
+/// Whether `guard` holds where `scope` reads it.
 pub(crate) fn holds(guard: &Guard, scope: &Scope) -> Held {
     match guard {
         Guard::All(guards) => {
@@ -93,7 +93,7 @@ pub(crate) fn holds(guard: &Guard, scope: &Scope) -> Held {
 
 /// The evidence `name` read for the region at `path`: the value the
 /// snapshot gives at that path, else at the nearest path above it, else
-/// for the object (98).
+/// for the object.
 pub(crate) fn evidence<'s>(snapshot: &'s Snapshot, path: &str, name: &str) -> Option<&'s Value> {
     let mut at = Some(path);
     while let Some(path) = at {
@@ -110,7 +110,7 @@ pub(crate) fn evidence<'s>(snapshot: &'s Snapshot, path: &str, name: &str) -> Op
 }
 
 /// Whether the snapshot holds the proof `name` for the region at `path`:
-/// read there with any value but `false` (96).
+/// read there with any value but `false`.
 pub(crate) fn proven(snapshot: &Snapshot, path: &str, name: &str) -> bool {
     evidence(snapshot, path, name).is_some_and(|value| *value != Value::Boolean(false))
 }
@@ -222,7 +222,7 @@ fn from_datetime(datetime: &Datetime) -> Option<OffsetDateTime> {
 }
 
 /// The first response of the snapshot, in its order, that the object has
-/// not applied and whose answer `pattern` matches (97).
+/// not applied and whose answer `pattern` matches.
 fn response(pattern: &str, scope: &Scope) -> Held {
     scope
         .snapshot
@@ -239,7 +239,7 @@ fn response(pattern: &str, scope: &Scope) -> Held {
 }
 
 /// `{ final = "X" }` or `{ final = "R.X" }`: a region the guard sees is in
-/// a state named `X` that is final in its region (96, 97). It sees the
+/// a state named `X` that is final in its region. It sees the
 /// regions directly under a state of its own region, and the regions of a
 /// statechart run by a state of one of the left state's own regions; where
 /// the left state runs a template or holds regions of its own, only those
@@ -285,8 +285,7 @@ fn is_final(name: &str, scope: &Scope) -> bool {
 
 /// `{ region = { name, in } }`: by a dotted name, some region path equal
 /// to it or ending in it holds a state listed; by a bare name, a region of
-/// that name under the left state, or beside the guard's own region, does
-/// (94).
+/// that name under the left state, or beside the guard's own region, does.
 fn region(name: &str, within: &[String], scope: &Scope) -> bool {
     let listed = |held: &String| within.contains(held);
     if name.contains('.') {
@@ -316,7 +315,7 @@ fn in_one_of(related: &Related, within: &[String]) -> bool {
 }
 
 /// `{ children = { kind, <test> } }`, over the children of `kind` the
-/// snapshot gives (94).
+/// snapshot gives.
 fn children(kind: &str, test: &ChildrenTest, scope: &Scope) -> bool {
     let kids: Vec<&Related> = scope
         .snapshot

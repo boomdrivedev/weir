@@ -1,7 +1,6 @@
 # The lamp is ticked in `on` with `lamp.switch` read `down`. `power` moves to
 # `off`, and the transition's `enter` moves the bulb `on` ran, at
-# `power.on.glow`, to `cold`, planning `cool` there in the phase `enter`
-# (96, 97).
+# `power.on.glow`, to `cold`, planning `cool` there in the phase `enter`.
 satisfies = [96, 97]
 declaration = """
 [kinds.lamp]

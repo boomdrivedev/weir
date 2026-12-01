@@ -1,4 +1,5 @@
-//! The tick answers from its inputs alone (69, 96, 98, 99; S21).
+//! The tick answers from its inputs alone
+//! (no-crate-keeps-state-or-outlives-its-call, the-engines-tick-is-one-pure-function).
 
 use super::common::*;
 use crate::toml::{Table, Value};

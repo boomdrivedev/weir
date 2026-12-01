@@ -1,5 +1,5 @@
 //! A response is applied once, and its pattern binds the argument its
-//! answer gives (97).
+//! answer gives.
 
 use super::common::*;
 use crate::toml::{Table, Value};

@@ -1,14 +1,15 @@
 //! The snapshot: its caller's reading of one object's evidence at one
 //! moment, read once before the tick, which every guard of the tick reads
-//! (96, 98).
+//! (the-engines-tick-is-one-pure-function).
 
 use std::collections::BTreeMap;
 
 use time::OffsetDateTime;
 use toml::Value;
 
-/// Its caller's reading of one object at one moment (96, 98). The engine
-/// serves no evidence of its own: every name is the caller's.
+/// Its caller's reading of one object at one moment. The engine serves no
+/// evidence of its own: every name is the caller's
+/// (the-engines-tick-is-one-pure-function).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
     /// The moment it was read: a region entering a state records it, and
@@ -21,7 +22,8 @@ pub struct Snapshot {
     /// else at the nearest path above it, else the object's.
     pub regions: BTreeMap<String, BTreeMap<String, Value>>,
     /// The responses addressed to the object, in the order given; which
-    /// decision each answers is its caller's (97).
+    /// decision each answers is its caller's
+    /// (the-engines-tick-is-one-pure-function).
     pub responses: Vec<Response>,
     /// The object's owner, for a `parent` guard; `None` where it has none.
     pub owner: Option<Related>,
@@ -30,10 +32,10 @@ pub struct Snapshot {
 }
 
 /// A response addressed to the object: its id, which its caller gives, and
-/// its answer as given (97).
+/// its answer as given.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Response {
-    /// Its id, by which the object applies it once (97).
+    /// Its id, by which the object applies it once.
     pub id: String,
     /// Its answer, matched against a `response` guard's pattern.
     pub answer: String,

@@ -1,5 +1,5 @@
 //! The decisions standing in an object's state, each derived from the live
-//! region whose state carries it (97).
+//! region whose state carries it.
 
 use std::collections::BTreeMap;
 
@@ -9,8 +9,7 @@ use crate::tick::Charts;
 use crate::{Decision, ObjectState, Refusal, Statechart};
 
 /// A decision standing: the live region whose state carries it, that
-/// state, the decision as declared and when the region entered the state
-/// (97).
+/// state, the decision as declared and when the region entered the state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Standing {
     /// The region path whose state carries it.
@@ -27,7 +26,7 @@ pub struct Standing {
 /// The decisions standing in `state`: for each live region path, in path
 /// order, whose state carries a decision, that decision. A decision on a
 /// region no longer live stands no more. It numbers, folds and groups
-/// nothing, which are its caller's (97).
+/// nothing, which are its caller's (the-engines-tick-is-one-pure-function).
 ///
 /// Refused, naming the path, as [`tick`](crate::tick) refuses a state it
 /// cannot read.

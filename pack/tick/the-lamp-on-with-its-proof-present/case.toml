@@ -1,6 +1,6 @@
-# S21's second tick: S21's lamp is ticked in `on` with `lamp.lit` read
-# `true`. Nothing fires, and the next state is the state given (96, 98, 99;
-# S21).
+# The second tick of the lamp of two states alone: it is ticked in `on`
+# with `lamp.lit` read `true`. Nothing fires, and the next state is the
+# state given (the-engines-tick-is-one-pure-function).
 satisfies = [96, 98, 99]
 declaration = """
 [kinds.lamp]
