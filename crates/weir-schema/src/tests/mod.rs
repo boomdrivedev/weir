@@ -8,6 +8,7 @@ mod keywords;
 mod permission;
 mod references;
 mod versions;
+mod whole;
 
 use serde_json::json;
 
