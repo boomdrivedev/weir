@@ -61,14 +61,14 @@ pub enum Failure {
     },
     /// No connection was made, or it broke before an answer.
     Unreached(String),
-    /// The Worker answered other than 200.
+    /// The Worker answered other than 200, with a refusal.
     Refused {
         /// The answer's status.
         status: u16,
-        /// The check that refused the call, where the body is a refusal.
-        refused: Option<String>,
-        /// The refusal's words, where the body is a refusal.
-        words: Option<String>,
+        /// The check that refused the call.
+        refused: String,
+        /// The refusal's words, one sentence a person reads.
+        words: String,
     },
     /// A 200 answer that its schema refuses, that does not read, or that is
     /// not the answer to what was asked; or another status whose body is no
@@ -151,16 +151,10 @@ impl fmt::Display for CallError {
                         status,
                         refused,
                         words,
-                    } => {
-                        write!(f, "{call} with {origin} was refused {status}")?;
-                        if let Some(refused) = refused {
-                            write!(f, ", `{refused}`")?;
-                        }
-                        if let Some(words) = words {
-                            write!(f, ": {words}")?;
-                        }
-                        Ok(())
-                    }
+                    } => write!(
+                        f,
+                        "{call} with {origin} was refused {status}, `{refused}`: {words}"
+                    ),
                     Failure::Unreadable(why) => {
                         write!(
                             f,
