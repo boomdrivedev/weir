@@ -1,5 +1,6 @@
 //! Reading a policy gives the first rule whose match holds, and a capture
-//! as it lands is read by rules on stated facts alone (117, 124, 125; I10).
+//! as it lands is read by rules on stated facts alone
+//! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome, take-reads-the-policy-in-the-captures-write).
 
 use crate::{Facts, People, Policy, Priority, Stated};
 use jiff::Timestamp;

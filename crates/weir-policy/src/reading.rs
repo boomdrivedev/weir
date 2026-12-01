@@ -1,11 +1,14 @@
-//! A policy read for a signal and for a capture as it lands (124, 125).
+//! A policy read for a signal and for a capture as it lands
+//! (take-reads-the-policy-in-the-captures-write).
 //!
 //! A rule reads a capture's stated facts, with its `source`, `title` and
-//! `event_at` as facts its source stated under their own names (117), the
-//! read facts a reader gave where there are some, and the facts joined from
-//! them both by the people list as it stands (119, 121). Neither reading
-//! reads a clock or changes anything: the time is its caller's (core.1,
-//! core.58).
+//! `event_at` as facts its source stated under their own names
+//! (a-fact-is-a-name-with-values-of-one-of-three-sorts), the read facts a reader
+//! gave where there are some, and the facts joined from them both by the
+//! people list as it stands. Neither reading reads a clock or changes
+//! anything: the time is its caller's
+//! (no-crate-keeps-state-or-outlives-its-call,
+//! a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
 
 use jiff::{SignedDuration, Timestamp};
 
@@ -14,7 +17,7 @@ use crate::people::People;
 use crate::policy::{Match, Policy, Rule};
 
 /// A capture's stated facts, with the offer's own fields a rule reads as
-/// stated facts (117).
+/// stated facts (a-fact-is-a-name-with-values-of-one-of-three-sorts).
 #[derive(Clone, Copy, Debug)]
 pub struct Stated<'a> {
     /// The facts its offer stated.
@@ -29,7 +32,7 @@ pub struct Stated<'a> {
 
 impl Stated<'_> {
     /// The stated facts with `source`, `title` and `event_at` added as
-    /// texts (117).
+    /// texts (a-fact-is-a-name-with-values-of-one-of-three-sorts).
     fn with_own_fields(&self) -> Facts {
         let mut facts = self.facts.clone();
         facts.push("source", Value::Text(self.source.to_string()));
@@ -40,8 +43,9 @@ impl Stated<'_> {
         facts
     }
 
-    /// The capture's age at `now`, read from its event time (core.8), none
-    /// where that cannot be read.
+    /// The capture's age at `now`, read from its event time
+    /// (an-event-time-is-the-time-at-the-source), none where that cannot be
+    /// read.
     fn age(&self, now: Timestamp) -> Option<SignedDuration> {
         let event_at: Timestamp = self.event_at.parse().ok()?;
         Some(now.duration_since(event_at))
@@ -50,7 +54,8 @@ impl Stated<'_> {
 
 impl Policy {
     /// The first rule, in the policy's order, whose match holds over a
-    /// signal's stated, joined and read facts at `now`, or none (125).
+    /// signal's stated, joined and read facts at `now`, or none
+    /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
     pub fn for_signal(
         &self,
         capture: &Stated,
@@ -70,7 +75,7 @@ impl Policy {
     /// The first rule, in the policy's order, that names no read fact nor
     /// one joined from one and whose match holds over a capture's stated
     /// facts and those joined from them at `now`, as the capture lands, or
-    /// none (125).
+    /// none (take-reads-the-policy-in-the-captures-write).
     pub fn for_capture(&self, capture: &Stated, people: &People, now: Timestamp) -> Option<&Rule> {
         let mut facts = capture.with_own_fields();
         facts.extend(&people.join(capture.facts, &Facts::new()));
@@ -84,7 +89,8 @@ impl Policy {
 
 impl Rule {
     /// Whether the rule's match, at any depth, names a read fact or a fact
-    /// joined from one, `speaker.*` (125).
+    /// joined from one, `speaker.*`
+    /// (take-reads-the-policy-in-the-captures-write).
     pub fn names_a_read_fact(&self) -> bool {
         names_a_read_fact(&self.when)
     }

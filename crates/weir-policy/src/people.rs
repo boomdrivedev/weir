@@ -1,10 +1,10 @@
-//! The people list and the join of attendees and speakers from it (119,
-//! 121; C.9).
+//! The people list and the join of attendees and speakers from it
+//! (weir-policy-alone-reads-the-facts-the-people-list-and-the-policy).
 //!
 //! The list is read from `[about]`, `[[person]]` and `[[org]]` of a host's
 //! settings document, whose other tables are its host's and are left alone.
 //! A field the profile does not name is refused naming it, as a policy's is
-//! (record 0011).
+//! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use std::fmt;
 
@@ -12,11 +12,11 @@ use toml::{Table, Value as Toml};
 
 use crate::fact::{Facts, Value};
 
-/// The people list (119): what a reader's `about` picks from, the persons
+/// The people list: what a reader's `about` picks from, the persons
 /// and the orgs.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct People {
-    /// What a reader's `about` picks from (120).
+    /// What a reader's `about` picks from.
     pub about: About,
     /// The persons, in the order given.
     pub persons: Vec<Person>,
@@ -24,7 +24,7 @@ pub struct People {
     pub orgs: Vec<Org>,
 }
 
-/// What a reader's `about` picks from (120): `[about]`.
+/// What a reader's `about` picks from: `[about]`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct About {
     /// The teams, empty where none are given.
@@ -33,7 +33,7 @@ pub struct About {
     pub repositories: Vec<String>,
 }
 
-/// One `[[person]]` (119).
+/// One `[[person]]`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person {
     /// Their name, which a joined `name` gives.
@@ -48,7 +48,7 @@ pub struct Person {
     pub teams: Vec<String>,
 }
 
-/// One `[[org]]` (119).
+/// One `[[org]]`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Org {
     /// Its name, which a joined `org` gives.
@@ -61,7 +61,8 @@ pub struct Org {
 
 /// Why a people list or a policy was refused, naming the field by its path
 /// counting from 0, as `person[0].name` or `rules[1].when.all[0].fact`
-/// (122; C.9; record 0011), or naming none where the document is not TOML.
+/// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on),
+/// or naming none where the document is not TOML.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SettingsError {
     /// The field refused, none where the document is not TOML.
@@ -91,9 +92,11 @@ impl fmt::Display for SettingsError {
 impl std::error::Error for SettingsError {}
 
 impl People {
-    /// Reads the people list from a settings document (119; C.9): its
+    /// Reads the people list from a settings document
+    /// (weir-policy-alone-reads-the-facts-the-people-list-and-the-policy): its
     /// `[about]`, `[[person]]` and `[[org]]`, each field checked and every
-    /// other taking its default (record 0011).
+    /// other taking its default
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     pub fn read(settings: &str) -> Result<People, SettingsError> {
         let document = document(settings)?;
         let about = match document.get("about") {
@@ -145,14 +148,16 @@ impl People {
 
 impl People {
     /// The joined facts of a capture's stated facts and a signal's read
-    /// facts (119, 121), written in no record: each stated `attendee` that
-    /// is an address joins the person whose addresses hold it and the org
-    /// whose domains hold its domain, and each read `speaker` the person
+    /// facts, written in no record
+    /// (a-fact-is-a-name-with-values-of-one-of-three-sorts): each stated `attendee`
+    /// that is an address joins the person whose addresses hold it and the
+    /// org whose domains hold its domain, and each read `speaker` the person
     /// whose names hold it and the orgs of that person's addresses. An
     /// address or a name two persons hold joins neither, a domain two orgs
-    /// hold neither, and each is compared with its case evened (record
-    /// 0011). Values are listed in the order of the attendees or speakers
-    /// they come from.
+    /// hold neither, and each is compared with its case evened
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
+    /// Values are listed in the order of the attendees or speakers they come
+    /// from.
     pub fn join(&self, stated: &Facts, read: &Facts) -> Facts {
         let mut joined = Facts::new();
         for given in texts(stated, "attendee") {
@@ -224,7 +229,7 @@ fn texts<'a>(facts: &'a Facts, name: &str) -> impl Iterator<Item = &'a str> {
 }
 
 /// The domain of an address: one `@` with text on each side and no blank
-/// (record 0011).
+/// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 fn domain(address: &str) -> Option<&str> {
     let (local, domain) = address.split_once('@')?;
     let shaped = !local.is_empty()
@@ -239,14 +244,15 @@ fn even(text: &str) -> String {
     text.to_lowercase()
 }
 
-/// The one item `found` holds, none where it holds none or several (119).
+/// The one item `found` holds, none where it holds none or several
+/// (a-fact-is-a-name-with-values-of-one-of-three-sorts).
 fn only<T>(mut found: impl Iterator<Item = T>) -> Option<T> {
     let first = found.next()?;
     found.next().is_none().then_some(first)
 }
 
 /// A joined person's facts: `<whom>.name`, `<whom>.role` where it has one,
-/// and `<whom>.teams`, each team a value (119; C.9).
+/// and `<whom>.teams`, each team a value.
 fn give_person(joined: &mut Facts, whom: &str, person: &Person) {
     joined.push(&format!("{whom}.name"), Value::Text(person.name.clone()));
     if let Some(role) = &person.role {
@@ -257,8 +263,7 @@ fn give_person(joined: &mut Facts, whom: &str, person: &Person) {
     }
 }
 
-/// A joined org's facts: `<whom>.org`, its name, and `<whom>.client`
-/// (119; C.9).
+/// A joined org's facts: `<whom>.org`, its name, and `<whom>.client`.
 fn give_org(joined: &mut Facts, whom: &str, org: &Org) {
     joined.push(&format!("{whom}.org"), Value::Text(org.name.clone()));
     joined.push(&format!("{whom}.client"), Value::Bool(org.client));

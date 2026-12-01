@@ -1,5 +1,5 @@
-//! The people list is read whole and refused naming the field (119; C.9;
-//! record 0011).
+//! The people list is read whole and refused naming the field
+//! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use crate::{About, Org, People, Person};
 

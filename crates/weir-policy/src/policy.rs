@@ -1,10 +1,11 @@
-//! A policy, its rules and their matches, read and checked whole (122,
-//! 123; C.9).
+//! A policy, its rules and their matches, read and checked whole
+//! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
 //!
-//! A policy is its settings document's `[[rules]]`, in order. A rule that
-//! breaks 122 or 123, a rule named twice, or a field C.9 does not name
-//! refuses the whole policy, naming the field by its path counting from 0,
-//! as `rules[1].when.all[0].fact` (record 0011).
+//! A policy is its settings document's `[[rules]]`, in order. A rule whose
+//! fields or match are out of their shape, a rule named twice, or a field
+//! the profile does not name refuses the whole policy, naming the field by
+//! its path counting from 0, as `rules[1].when.all[0].fact`
+//! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use std::fmt;
 
@@ -17,29 +18,29 @@ use weir_cadence::Schedule;
 use crate::fact::{is_text, sort, Facts, Value};
 use crate::people::{document, path, required_text, tables, text, unnamed, SettingsError};
 
-/// A keeper's rules for one inbox, in order (122).
+/// A keeper's rules for one inbox, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Policy {
     rules: Vec<Rule>,
 }
 
-/// One rule of a policy (122; C.9).
+/// One rule of a policy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
     /// Its name: lowercase letters, digits and `-`, no other rule's.
     pub name: String,
-    /// Its match (123).
+    /// Its match.
     pub when: Match,
     /// Its outcome, one of three.
     pub outcome: Outcome,
     /// Its priority, for a launch or a person's turn, and none for a drop.
     pub priority: Option<Priority>,
-    /// Its window (129), none where it has none, and always none for a
+    /// Its window, none where it has none, and always none for a
     /// drop.
     pub window: Option<Schedule>,
 }
 
-/// A rule's outcome, one of three (122), each text never empty.
+/// A rule's outcome, one of three, each text never empty.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// A kind to launch, named as a launch names it, with the repository it
@@ -56,7 +57,7 @@ pub enum Outcome {
     Drop(String),
 }
 
-/// A rule's priority, one of the five levels (122; C.9).
+/// A rule's priority, one of the five levels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Priority {
     /// `low`.
@@ -106,7 +107,7 @@ impl fmt::Display for Priority {
     }
 }
 
-/// A rule's match (123; C.9).
+/// A rule's match.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Match {
     /// `{ all = [...] }`: every match of the list holds.
@@ -117,7 +118,7 @@ pub enum Match {
     Not(Box<Match>),
     /// `{ fact = "<name>", ... }`: a fact compared.
     Fact {
-        /// The fact's name, one C.9 gives a sort.
+        /// The fact's name, one of a known sort.
         name: String,
         /// The comparison.
         test: Test,
@@ -126,7 +127,7 @@ pub enum Match {
     Older(Span),
 }
 
-/// How a fact is compared (123; C.9).
+/// How a fact is compared.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Test {
     /// `is`: a value of the fact is this one.
@@ -141,7 +142,7 @@ pub enum Test {
 }
 
 /// A span a capture's age is compared with: a whole number of `m`, `h` or
-/// `d` (C.9).
+/// `d`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Span {
     text: String,
@@ -182,13 +183,15 @@ impl fmt::Display for Span {
 }
 
 impl Match {
-    /// Whether the match holds over `facts` and a capture's age (123),
+    /// Whether the match holds over `facts` and a capture's age
+    /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome),
     /// none where its event time cannot be read. A fact of several values
     /// holds a comparison when any value does, and a fact absent holds no
     /// `is`, `in` or `contains`; `contains` evens the case of both texts;
     /// `older` holds when the age is past its span, strictly; an `all` of
-    /// none holds and an `any` of none does not (record 0011). It reads
-    /// nothing but its arguments (core.58).
+    /// none holds and an `any` of none does not
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
+    /// It reads nothing but its arguments.
     pub fn holds(&self, facts: &Facts, age: Option<SignedDuration>) -> bool {
         match self {
             Match::All(matches) => matches.iter().all(|one| one.holds(facts, age)),
@@ -214,11 +217,12 @@ impl Match {
 }
 
 impl Rule {
-    /// The name of an item the rule makes at `made_at` (128; C.9):
-    /// `<rule>-<time>`, the time the first its window names after
-    /// `made_at`, read in `zone`, or `made_at` itself for a rule with no
-    /// window or a window that names no later time, written in UTC as
-    /// `YYYYMMDDTHHMMSSZ` (C.5; record 0011).
+    /// The name of an item the rule makes at `made_at`
+    /// (take-reads-the-policy-in-the-captures-write): `<rule>-<time>`, the
+    /// time the first its window names after `made_at`, read in `zone`, or
+    /// `made_at` itself for a rule with no window or a window that names no
+    /// later time, written in UTC as `YYYYMMDDTHHMMSSZ`
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     pub fn item_name(&self, made_at: Timestamp, zone: &TimeZone) -> String {
         let close = self
             .window
@@ -229,7 +233,7 @@ impl Rule {
     }
 }
 
-/// Every field a rule may hold (C.9).
+/// Every field a rule may hold.
 const RULE_FIELDS: [&str; 8] = [
     "name",
     "when",
@@ -246,9 +250,10 @@ const NOT_A_MATCH: &str = "is not a match: a table of exactly one of `all`, `any
                            `contains` (123)";
 
 impl Policy {
-    /// Reads the policy of a settings document (122; C.9): its `[[rules]]`,
-    /// in order, each checked whole; no `rules` is a policy of none. The
-    /// document's other tables are not read.
+    /// Reads the policy of a settings document
+    /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome): its
+    /// `[[rules]]`, in order, each checked whole; no `rules` is a policy of
+    /// none. The document's other tables are not read.
     pub fn read(settings: &str) -> Result<Policy, SettingsError> {
         let document = document(settings)?;
         let mut rules: Vec<Rule> = Vec::new();
@@ -272,7 +277,8 @@ impl Policy {
 }
 
 /// One rule, its fields checked in the order name, match, outcome,
-/// priority and window, after any field C.9 does not name (122).
+/// priority and window, after any field the profile does not name
+/// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
     unnamed(table, &RULE_FIELDS, at)?;
     let name = required_text(table, "name", at)?;
@@ -338,7 +344,7 @@ fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
 }
 
 /// Exactly one of `kind`, with `repository`, `person` and `drop`, the
-/// second of several refused (122).
+/// second of several refused.
 fn read_outcome(table: &Table, at: &str) -> Result<Outcome, SettingsError> {
     let mut given = Vec::new();
     for name in ["kind", "person", "drop"] {
@@ -379,7 +385,7 @@ fn read_outcome(table: &Table, at: &str) -> Result<Outcome, SettingsError> {
     }
 }
 
-/// The match `value` spells at `at` (123; C.9).
+/// The match `value` spells at `at`.
 fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
     let Toml::Table(table) = value else {
         return Err(SettingsError::new(at, NOT_A_MATCH));
@@ -456,8 +462,9 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
     Ok(Match::Fact { name, test })
 }
 
-/// A value spelled as an offer spells it (C.9): a TOML date or time is
-/// refused, since an offer's JSON spells none (record 0011). A string is a
+/// A value spelled as an offer spells it: a TOML date or time is refused,
+/// since an offer's JSON spells none
+/// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on). A string is a
 /// text where `text` says the fact's every value is one, as `source` and
 /// `title` are, and is read by the value rule otherwise
 /// (a-policys-value-for-a-title-or-a-source-is-read-as-text).

@@ -1,5 +1,5 @@
-//! An attendee joins by its address and a speaker by its name (119, 121;
-//! record 0011).
+//! An attendee joins by its address and a speaker by its name
+//! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use crate::{Facts, People, Value};
 use serde_json::json;
