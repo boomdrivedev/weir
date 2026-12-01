@@ -3,6 +3,7 @@
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod events;
+mod permission;
 mod versions;
 
 use serde_json::json;

@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use serde_json::Value;
+
 use crate::tree::{Entry, Tree};
 
 /// One way a schema breaks its form: the file, the JSON Pointer of the
@@ -62,6 +64,10 @@ pub struct Event {
     pub version: u32,
     /// Its name in its version, `<Name>`.
     pub name: String,
+    /// The one permission it needs, its file's `x-permission`.
+    pub permission: String,
+    /// Its file's JSON Schema, as written.
+    pub schema: Value,
 }
 
 impl Event {
@@ -120,10 +126,18 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
         let file = format!("{folder}/{name}");
         match entry {
             Entry::File(_) if name == SHARED => {}
-            Entry::File(_) if event_stem(name).is_some() => events.push(Event {
-                version: number,
-                name: event_stem(name).unwrap_or_default().to_string(),
-            }),
+            Entry::File(bytes) if event_stem(name).is_some() => {
+                let Some(schema) = json(&file, bytes, refusals) else {
+                    continue;
+                };
+                let permission = permission(&file, &schema, refusals);
+                events.push(Event {
+                    version: number,
+                    name: event_stem(name).unwrap_or_default().to_string(),
+                    permission: permission.unwrap_or_default(),
+                    schema,
+                });
+            }
             Entry::File(_) | Entry::Folder => refusals.push(Refusal::new(
                 &file,
                 "",
@@ -136,6 +150,48 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
         refusals.push(Refusal::new(folder, "", "holds no event"));
     }
     Version { number, events }
+}
+
+/// A file's JSON, or its refusal.
+fn json(file: &str, bytes: &[u8], refusals: &mut Vec<Refusal>) -> Option<Value> {
+    match serde_json::from_slice(bytes) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            refusals.push(Refusal::new(file, "", format!("is not JSON: {error}")));
+            None
+        }
+    }
+}
+
+/// The permission an event's file names in `x-permission` at its root:
+/// words of lowercase letters, digits and hyphens, each starting with a
+/// letter, joined by dots.
+fn permission(file: &str, schema: &Value, refusals: &mut Vec<Refusal>) -> Option<String> {
+    let root = schema.as_object()?;
+    let refuse = |reason: &str| Refusal::new(file, "/x-permission", reason);
+    match root.get("x-permission") {
+        None => {
+            refusals.push(refuse(
+                "names no permission: an event's file names the one permission the event needs",
+            ));
+            None
+        }
+        Some(Value::String(permission)) if is_permission(permission) => Some(permission.clone()),
+        Some(_) => {
+            refusals.push(refuse(
+                "is no permission: words of lowercase letters, digits and hyphens, each starting with a letter, joined by dots",
+            ));
+            None
+        }
+    }
+}
+
+fn is_permission(permission: &str) -> bool {
+    permission.split('.').all(|word| {
+        let mut chars = word.chars();
+        chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    })
 }
 
 /// The name of the event whose file is `file`, `<Name>.schema.json`: a
