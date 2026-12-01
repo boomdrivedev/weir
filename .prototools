@@ -5,5 +5,8 @@
 moon = "2.6.1"
 # Rust's one pin: no other file names its version. The shell's activation
 # puts this toolchain's bin first on PATH, and check-toolchain.sh holds
-# rustc, cargo, clippy-driver and rustfmt to it (core.40).
-rust = "1.98.1"
+# rustc, cargo, clippy-driver and rustfmt to it (core.40). 1.99.1 is the
+# least release that builds LiveStore's Rust client, which weir-schema's
+# tests build the generated Rust against (its workspace's rust-version is
+# 1.99).
+rust = "1.99.1"

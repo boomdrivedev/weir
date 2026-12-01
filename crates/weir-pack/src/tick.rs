@@ -184,8 +184,8 @@ pub fn read_tick_case(case: &Case) -> Result<TickCase, String> {
             written.chart
         )));
     };
-    let state = object_state(written.state, "state").map_err(&refused)?;
-    let snapshot = snapshot(written.snapshot).map_err(&refused)?;
+    let state = object_state(written.state, "state").map_err(refused)?;
+    let snapshot = snapshot(written.snapshot).map_err(refused)?;
     let fired = written
         .expect
         .fired
@@ -193,8 +193,8 @@ pub fn read_tick_case(case: &Case) -> Result<TickCase, String> {
         .enumerate()
         .map(|(n, fired)| self::fired(fired, &format!("expect.fired[{n}]")))
         .collect::<Result<Vec<_>, _>>()
-        .map_err(&refused)?;
-    let next = object_state(written.expect.next, "expect.next").map_err(&refused)?;
+        .map_err(refused)?;
+    let next = object_state(written.expect.next, "expect.next").map_err(refused)?;
     Ok(TickCase {
         id: id.clone(),
         name: case.name.clone(),

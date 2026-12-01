@@ -166,6 +166,13 @@ in
     ${activate}
   '';
 
+  # rustup's proxies, which moon puts first on a task's PATH (~/.cargo/bin),
+  # run the Rust .prototools pins, not the host's rustup default: a pin
+  # other than that default is otherwise found outside its pin
+  # (tools-at-their-pinned-versions). The version is read from .prototools,
+  # which stays the one file that names it.
+  env.RUSTUP_TOOLCHAIN = (builtins.fromTOML (builtins.readFile ./.prototools)).rust;
+
   # The versions .prototools lists, installed on entering the shell, before
   # enterShell activates them. A task, not part of enterShell: the script
   # `devenv print-dev-env` prints holds enterShell and none of the tasks, so
