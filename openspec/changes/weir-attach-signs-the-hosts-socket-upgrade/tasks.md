@@ -18,7 +18,7 @@
 - [x] 3.5 The test `an_upgrade_of_a_host_not_attached` in `src/tests/socket.rs` holds the scenario "A host that is not attached": a path where no `host.toml` is gives `CallError::NotAttached`, whose words say that the host is not attached. True when `devenv shell -- moon run attach:test -- an_upgrade_of_a_host_not_attached` passes.
 - [x] 3.6 `SocketUpgrade`'s debug form shows its address alone, through `finish_non_exhaustive` (design 4). The test `an_upgrades_debug_form` in `src/tests/socket.rs` holds the scenario "An upgrade's debug form": the debug form holds the address, and neither the header, nor its key's, nonce's or signature's base64url. True when `devenv shell -- moon run attach:test -- an_upgrades_debug_form` passes.
 - [x] 3.7 The test `a_refused_upgrades_error` in `src/tests/socket.rs` holds the scenario "A refused upgrade's error": a store in memory that gives a key made at run time for a `host.toml` whose `host_id` is RFC 8032's first test key's gives `CallError::Key`, and the error's text and debug form hold neither key's private half in hex, nor the scheme `ExampleHost`. True when `devenv shell -- moon run attach:test -- a_refused_upgrades_error` passes.
-- [ ] 3.8 The crate's names test reads the new module and its tests, and finds no tool of the family named in them. True when `devenv shell -- moon run attach:test -- tests::names` passes.
+- [x] 3.8 The crate's names test reads the new module and its tests, and finds no tool of the family named in them. True when `devenv shell -- moon run attach:test -- tests::names` passes.
 
 ## 4. The socket at the cloud's local stage
 

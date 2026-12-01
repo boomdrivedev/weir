@@ -1,5 +1,5 @@
-//! The crate names no tool of the family, in its code, its tests outside
-//! this folder, its schema and its scripts
+//! The crate names no tool of the family, in its code, its tests, its
+//! schema and its scripts, this file alone aside
 //! (weirs-code-names-no-tool-of-the-family-and-no-source,
 //! weirs-test-code-names-no-tool-either).
 
@@ -29,13 +29,12 @@ fn holds_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// Every file under `dir` but the crate's tests of its names and the
-/// rest of `src/tests`, which name the tools to rule them out, with its
-/// path.
+/// Every file under `dir` but the crate's tests of its names, which name
+/// the tools to rule them out, with its path.
 fn files(dir: &Path, found: &mut Vec<(String, String)>) {
     for entry in fs::read_dir(dir).expect("a readable directory") {
         let path = entry.expect("a directory entry").path();
-        if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests") {
+        if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/names.rs") {
             continue;
         }
         if path.is_dir() {
@@ -51,10 +50,17 @@ fn files(dir: &Path, found: &mut Vec<(String, String)>) {
 fn the_code_names_no_tool_of_the_family() {
     let mut found = Vec::new();
     files(Path::new(env!("CARGO_MANIFEST_DIR")), &mut found);
-    assert!(
-        found.iter().any(|(path, _)| path.ends_with("src/lib.rs")),
-        "the crate's code was not read"
-    );
+    for read in [
+        "src/lib.rs",
+        "src/socket.rs",
+        "src/tests/socket.rs",
+        "tests/cloud.rs",
+    ] {
+        assert!(
+            found.iter().any(|(path, _)| path.ends_with(read)),
+            "{read} was not read"
+        );
+    }
     let named: Vec<String> = found
         .iter()
         .flat_map(|(path, text)| {
