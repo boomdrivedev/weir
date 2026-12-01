@@ -89,6 +89,37 @@ const EVENT_FILE: &str = ".schema.json";
 /// The meta-schema each file names in `$schema`.
 const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
 
+/// The keywords both sides write: the structure, the limits and the notes.
+const KEYWORDS: [&str; 24] = [
+    "$schema",
+    "$ref",
+    "type",
+    "properties",
+    "required",
+    "additionalProperties",
+    "items",
+    "enum",
+    "const",
+    "oneOf",
+    "pattern",
+    "format",
+    "minLength",
+    "maxLength",
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "minItems",
+    "maxItems",
+    "title",
+    "description",
+    "$comment",
+    "examples",
+];
+
+/// The kinds of value a `type` names, beside `null`.
+const KINDS: [&str; 6] = ["string", "integer", "number", "boolean", "object", "array"];
+
 /// Checks a schema's tree whole: every file is read before it answers, and
 /// a schema that breaks its form gives every refusal at once, in the order
 /// of their files and their places.
@@ -214,18 +245,204 @@ fn form(file: &str, schema: &Value, root: Root, refusals: &mut Vec<Refusal>) {
             "is no object: an event's root gives `type: \"object\"`",
         ));
     }
-    walk(file, "", schema, refusals);
+    let standing: &[&str] = match root {
+        Root::Event => &["x-permission", "$defs"],
+        Root::Shared => &["$defs"],
+    };
+    walk(file, "", schema, standing, refusals);
 }
 
 /// Holds the schema at `pointer`, and each schema beneath it, to the form.
-fn walk(file: &str, pointer: &str, schema: &Value, refusals: &mut Vec<Refusal>) {
+/// `standing` names the keywords beside the set that stand at this place.
+fn walk(file: &str, pointer: &str, schema: &Value, standing: &[&str], refusals: &mut Vec<Refusal>) {
     let Some(object) = schema.as_object() else {
         return;
     };
+    keywords(file, pointer, object, standing, refusals);
     closed(file, pointer, object, refusals);
+    kinds(file, pointer, object, refusals);
+    texts(file, pointer, object, refusals);
+    union(file, pointer, object, refusals);
     for (at, subschema) in subschemas(object) {
-        walk(file, &format!("{pointer}{at}"), subschema, refusals);
+        walk(file, &format!("{pointer}{at}"), subschema, &[], refusals);
     }
+}
+
+/// Holds a schema to the keywords of the set, and those that stand at its
+/// place.
+fn keywords(
+    file: &str,
+    pointer: &str,
+    object: &serde_json::Map<String, Value>,
+    standing: &[&str],
+    refusals: &mut Vec<Refusal>,
+) {
+    let mut outside: Vec<&String> = object
+        .keys()
+        .filter(|keyword| {
+            !KEYWORDS.contains(&keyword.as_str()) && !standing.contains(&keyword.as_str())
+        })
+        .collect();
+    outside.sort();
+    for keyword in outside {
+        refusals.push(Refusal::new(
+            file,
+            pointer,
+            format!("uses `{keyword}`, a keyword outside the set both sides write"),
+        ));
+    }
+}
+
+/// Holds a `type` to one kind of value, or one kind and `null`, and an
+/// object's `type` to `object`.
+fn kinds(
+    file: &str,
+    pointer: &str,
+    object: &serde_json::Map<String, Value>,
+    refusals: &mut Vec<Refusal>,
+) {
+    let at = format!("{pointer}/type");
+    let kinds: Vec<&str> = match object.get("type") {
+        None => Vec::new(),
+        Some(Value::String(kind)) => vec![kind.as_str()],
+        Some(Value::Array(kinds)) => kinds.iter().filter_map(Value::as_str).collect(),
+        Some(_) => return,
+    };
+    let named: Vec<&str> = kinds
+        .iter()
+        .copied()
+        .filter(|kind| *kind != "null")
+        .collect();
+    let one = named.len() == 1
+        && KINDS.contains(&named[0])
+        && (kinds.len() == 1 || (kinds.len() == 2 && kinds.contains(&"null")));
+    if !kinds.is_empty() && !one {
+        refusals.push(Refusal::new(
+            file,
+            &at,
+            "names no one kind of value: a type is one of string, integer, number, boolean, \
+             object and array, or one of them and null",
+        ));
+        return;
+    }
+    let describes_object =
+        object.contains_key("properties") || object.contains_key("additionalProperties");
+    if describes_object && named.first() != Some(&"object") {
+        refusals.push(Refusal::new(
+            file,
+            &at,
+            "is no object, and the schema describes an object's properties: it gives `type: \"object\"`",
+        ));
+    }
+    if let Some(Value::Array(required)) = object.get("required") {
+        let properties = object.get("properties").and_then(Value::as_object);
+        for name in required.iter().filter_map(Value::as_str) {
+            if !properties.is_some_and(|properties| properties.contains_key(name)) {
+                refusals.push(Refusal::new(
+                    file,
+                    &format!("{pointer}/required"),
+                    format!("requires `{name}`, a property the object does not name"),
+                ));
+            }
+        }
+    }
+}
+
+/// Holds an `enum` to text, each once, and a `const` to text.
+fn texts(
+    file: &str,
+    pointer: &str,
+    object: &serde_json::Map<String, Value>,
+    refusals: &mut Vec<Refusal>,
+) {
+    if let Some(Value::Array(values)) = object.get("enum") {
+        let at = format!("{pointer}/enum");
+        if !values.iter().all(Value::is_string) {
+            refusals.push(Refusal::new(
+                file,
+                &at,
+                "lists a value that is no text: an enum lists text alone",
+            ));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for value in values.iter().filter_map(Value::as_str) {
+            if !seen.insert(value) {
+                refusals.push(Refusal::new(file, &at, format!("lists `{value}` twice")));
+            }
+        }
+    }
+    if object.get("const").is_some_and(|value| !value.is_string()) {
+        refusals.push(Refusal::new(
+            file,
+            &format!("{pointer}/const"),
+            "fixes a value that is no text: a const fixes text alone",
+        ));
+    }
+}
+
+/// Holds a `oneOf` to objects given in place, which each fix one same
+/// property, required, the tag, to a different text by `const`.
+fn union(
+    file: &str,
+    pointer: &str,
+    object: &serde_json::Map<String, Value>,
+    refusals: &mut Vec<Refusal>,
+) {
+    let Some(Value::Array(variants)) = object.get("oneOf") else {
+        return;
+    };
+    let at = format!("{pointer}/oneOf");
+    let mut objects = Vec::new();
+    for (index, variant) in variants.iter().enumerate() {
+        match variant.as_object() {
+            Some(variant) if variant.get("type") == Some(&Value::String("object".into())) => {
+                objects.push(variant);
+            }
+            _ => refusals.push(Refusal::new(
+                file,
+                &format!("{at}/{index}"),
+                "is no object given in place: a union lists objects that each fix its tag by `const`",
+            )),
+        }
+    }
+    if objects.len() != variants.len() {
+        return;
+    }
+    if tag(&objects).is_none() {
+        refusals.push(Refusal::new(
+            file,
+            &at,
+            "is a union with no tag: each of its objects fixes one same property, required, \
+             to a different text by `const`",
+        ));
+    }
+}
+
+/// The tag of a union's objects: the first property, by name, that each
+/// object requires and fixes to a text by `const`, a different text in each.
+pub(crate) fn tag(objects: &[&serde_json::Map<String, Value>]) -> Option<String> {
+    let fixed = |variant: &serde_json::Map<String, Value>, name: &str| -> Option<String> {
+        let required = variant
+            .get("required")
+            .and_then(Value::as_array)
+            .is_some_and(|required| required.iter().any(|r| r == name));
+        let value = variant
+            .get("properties")?
+            .get(name)?
+            .get("const")?
+            .as_str()?;
+        required.then(|| value.to_string())
+    };
+    let first = objects.first()?;
+    let mut names: Vec<&String> = first.get("properties")?.as_object()?.keys().collect();
+    names.sort();
+    names.into_iter().find_map(|name| {
+        let mut values = std::collections::BTreeSet::new();
+        objects
+            .iter()
+            .all(|variant| fixed(variant, name).is_some_and(|value| values.insert(value)))
+            .then(|| name.clone())
+    })
 }
 
 /// Holds an object that a schema describes closed: it names its properties

@@ -4,6 +4,7 @@
 
 mod closed;
 mod events;
+mod keywords;
 mod permission;
 mod versions;
 
