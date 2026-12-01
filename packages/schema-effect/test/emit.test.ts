@@ -6,8 +6,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { Schema } from "@livestore/livestore";
+
 import { emit, type VersionDocument } from "../src/emit.ts";
 import * as v1 from "./notes/v1.ts";
+import * as v2 from "./notes/v2.ts";
 
 const notes = new URL("./notes/", import.meta.url);
 
@@ -73,4 +76,40 @@ test("begins each file with its comment", () => {
       name,
     );
   }
+});
+
+test("decodes each example and refuses each refused instance", () => {
+  const refused: { readonly [event: string]: ReadonlyArray<unknown> } = JSON.parse(
+    readFileSync(new URL("../refused.json", schema), "utf8"),
+  );
+  const versions = [
+    { version: 1, events: v1.events },
+    { version: 2, events: v2.events },
+  ];
+  const decoded: Array<string> = [];
+  for (const { version, events } of versions) {
+    for (const [name, event] of Object.entries(events)) {
+      // Decoded as a closed contract, as each object of a store's schema is
+      // closed: an excess property is an error, not dropped.
+      const decode = (instance: unknown) =>
+        Schema.decodeUnknownSync(event.schema as Schema.Codec<unknown>)(instance, {
+          onExcessProperty: "error",
+        });
+      const examples = eventFile(version, name).examples as ReadonlyArray<unknown>;
+      assert.ok(examples.length > 0, `${event.name} gives no example`);
+      for (const example of examples) {
+        assert.doesNotThrow(
+          () => decode(example),
+          `${event.name} refuses ${JSON.stringify(example)}`,
+        );
+      }
+      const instances = refused[event.name] ?? [];
+      assert.ok(instances.length > 0, `${event.name} has no refused instance`);
+      for (const instance of instances) {
+        assert.throws(() => decode(instance), `${event.name} accepts ${JSON.stringify(instance)}`);
+      }
+      decoded.push(event.name);
+    }
+  }
+  assert.deepEqual(decoded.sort(), Object.keys(refused).sort());
 });
