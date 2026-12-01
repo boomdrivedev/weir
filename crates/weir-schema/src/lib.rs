@@ -13,6 +13,7 @@
 #![deny(missing_docs)]
 
 mod check;
+mod compare;
 mod document;
 mod json;
 mod rust;
@@ -23,6 +24,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub use check::{check_schema, Event, Refusal, Schema, Version};
+pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outputs};
 pub use document::documents;
 pub use rust::rust;
 pub use typescript::typescript;
