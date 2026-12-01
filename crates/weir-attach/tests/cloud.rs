@@ -1,5 +1,7 @@
 //! The crate against the cloud's Worker, served in its local stage from a
-//! checkout of the cloud by `cloud.sh`, which `attach:cloud` runs. Each
+//! checkout of the cloud by `cloud.sh`, which `attach:cloud` runs: its
+//! calls, and the host's socket, opened on weir's upgrade by the test's
+//! own WebSocket client, since weir opens none. Each
 //! test is ignored unless named, and reads the Worker's origin
 //! from `WEIR_ATTACH_ORIGIN` and the calls' word and scheme from
 //! `WEIR_ATTACH_WORD` and `WEIR_ATTACH_SCHEME`, so the test names no tool.
@@ -9,15 +11,22 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::io;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
 use time::OffsetDateTime;
+use tungstenite::client::IntoClientRequest;
+use tungstenite::handshake::client::Response;
+use tungstenite::http::header::{AUTHORIZATION, SEC_WEBSOCKET_PROTOCOL};
+use tungstenite::http::HeaderValue;
+use tungstenite::{HandshakeError, WebSocket};
 use weir_attach::{
-    attach, forge_token, key_for_attach, sync_token, write_attachment, Attachment, CallError,
-    Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken, Words,
+    attach, forge_token, key_for_attach, socket_upgrade, sync_token, write_attachment, Attachment,
+    CallError, Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken, Words,
 };
-use weir_bounded::Halt;
+use weir_bounded::{Halt, TRY_FOR};
 
 /// A store in memory: each key by its name's account.
 #[derive(Default)]
@@ -153,6 +162,75 @@ fn refused(error: &CallError) -> &str {
         Some(Failure::Refused { refused, .. }) => refused,
         _ => panic!("not refused: {error}"),
     }
+}
+
+/// Opens a socket at `address` with the header `authorization`, by the
+/// test's WebSocket client, over a TCP stream whose connect, reads and
+/// writes each stop at the family's limit, `TRY_FOR`.
+fn open(
+    address: &str,
+    authorization: &str,
+) -> Result<(WebSocket<TcpStream>, Response), tungstenite::Error> {
+    let mut request = address.into_client_request()?;
+    request.headers_mut().insert(
+        AUTHORIZATION,
+        HeaderValue::from_str(authorization).expect("a header's value"),
+    );
+    let host = request.uri().host().expect("a host").to_string();
+    let port = request.uri().port_u16().unwrap_or(80);
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let mut refused = io::Error::new(io::ErrorKind::NotFound, format!("{host} names no address"));
+    let mut connected = None;
+    for at in (host, port).to_socket_addrs()? {
+        match TcpStream::connect_timeout(&at, TRY_FOR) {
+            Ok(stream) => {
+                connected = Some(stream);
+                break;
+            }
+            Err(error) => refused = error,
+        }
+    }
+    let stream = connected.ok_or(refused)?;
+    stream.set_read_timeout(Some(TRY_FOR))?;
+    stream.set_write_timeout(Some(TRY_FOR))?;
+    tungstenite::client::client(request, stream).map_err(|error| match error {
+        HandshakeError::Failure(error) => error,
+        HandshakeError::Interrupted(_) => tungstenite::Error::Io(io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("the upgrade passed the family's limit, {TRY_FOR:?}"),
+        )),
+    })
+}
+
+#[test]
+#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+fn a_socket_opened_on_the_upgrade() {
+    let host = attached_host();
+    let upgrade =
+        socket_upgrade(&words(), &host.path, &host.store, OffsetDateTime::now_utc()).unwrap();
+    assert_eq!(
+        upgrade.address(),
+        format!("{}/host/v1/connect", origin().replacen("http", "ws", 1))
+    );
+    let (mut socket, answer) = open(upgrade.address(), upgrade.authorization()).unwrap();
+    assert_eq!(answer.status(), 101);
+    assert!(
+        answer.headers().get(SEC_WEBSOCKET_PROTOCOL).is_none(),
+        "the socket opened with a subprotocol: {:?}",
+        answer.headers()
+    );
+    match open(upgrade.address(), upgrade.authorization()) {
+        Err(tungstenite::Error::Http(answer)) => {
+            assert_eq!(answer.status(), 401);
+            let body: Value =
+                serde_json::from_slice(answer.body().as_deref().unwrap_or_default()).unwrap();
+            assert_eq!(body["refused"], "statement", "{body}");
+        }
+        Err(error) => panic!("the statement sent again was not refused 401: {error}"),
+        Ok(_) => panic!("a socket opened on the statement sent again"),
+    }
+    socket.close(None).unwrap();
+    while socket.read().is_ok() {}
 }
 
 #[test]
