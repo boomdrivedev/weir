@@ -81,3 +81,10 @@ fn the_upgrade_of_an_attached_host() {
         "the signature does not verify over the connect's context"
     );
 }
+
+#[test]
+fn the_upgrade_of_a_cloud_on_this_machine() {
+    let host = host("http://localhost:8787");
+    let upgrade = upgrade(&host).unwrap();
+    assert_eq!(upgrade.address(), "ws://localhost:8787/host/v1/connect");
+}
