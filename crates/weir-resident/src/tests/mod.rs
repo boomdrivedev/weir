@@ -8,6 +8,7 @@ use std::sync::Arc;
 use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue, Table};
 use serde::{Deserialize, Serialize};
 
+mod backend;
 mod commit;
 mod folder;
 mod ids;

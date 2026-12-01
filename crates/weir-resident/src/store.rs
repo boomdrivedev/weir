@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_bounded::Halt;
 
-use crate::sync::Backend;
+use crate::sync::{backend_of, Attached, Backend};
 
 /// The folder of the tool's state that holds each of its stores, one
 /// folder for each by its id.
@@ -245,11 +245,14 @@ pub struct Opening {
     /// The client id to keep where the store's folder holds none: a store
     /// that the tool wrote before under its own client id keeps it.
     pub first_client_id: Option<String>,
+    /// The path of `host.toml` and the source of the store's sync tokens,
+    /// or neither, for a tool that never syncs.
+    pub attached: Option<Attached>,
 }
 
 impl Opening {
     /// The store `name` of the drive `drive`, in the state folder `state`,
-    /// with the schema `schema`, and no first client id.
+    /// with the schema `schema`, no first client id and no `host.toml`.
     pub fn new(state: &Path, name: &str, drive: &str, schema: Arc<Schema>) -> Opening {
         Opening {
             state: state.to_path_buf(),
@@ -257,6 +260,7 @@ impl Opening {
             drive: drive.to_string(),
             schema,
             first_client_id: None,
+            attached: None,
         }
     }
 }
@@ -309,7 +313,7 @@ pub async fn open(
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
     let id = store_id(&name, &drive);
-    let backend = Backend::None;
+    let backend = backend_of(&drive, opening.attached.as_ref())?;
     let folder = opening.state.join(STORES).join(&id);
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
