@@ -30,6 +30,11 @@
 #   crates/weir-pack       the conformance pack: its cases built in, its
 #                          check, the adapter and meeting checks and the
 #                          host cases' comparisons: landed
+#   crates/weir-schema     a store's schema read and checked whole, and
+#                          the generator that writes its Rust for
+#                          LiveStore's Rust client and its TypeScript in
+#                          Effect Schema, with the check of what is
+#                          committed
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -47,6 +52,7 @@ members = [
   "crates/weir-bounded",
   "crates/weir-policy",
   "crates/weir-engine",
+  "crates/weir-schema",
 ]
 
 [workspace.package]

@@ -1,0 +1,16 @@
+[package]
+name = "weir-schema"
+description = "A store's schema, closed JSON Schema in one folder for each version, read and checked whole, and the generator that writes from it the Rust event types of LiveStore's Rust client and the TypeScript events in Effect Schema with their permissions, with the check that fails where what is committed differs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+jsonschema.workspace = true
+serde_json.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

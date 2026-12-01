@@ -1409,6 +1409,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-schema"
+version = "0.0.0"
+dependencies = [
+ "jsonschema",
+ "serde_json",
+]
+
+[[package]]
 name = "weir-signals"
 version = "0.0.0"
 dependencies = [

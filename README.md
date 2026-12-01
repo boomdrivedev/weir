@@ -34,6 +34,7 @@ conformance pack do that for the family's captures.
 | `weir-cadence` | Five-field cron, caught up once after a missed run. |
 | `weir-policy` | The facts a signal carries, the people list they are joined from, and the keeper's policy, read and checked once for every host, which `weir-capture`'s `take` reads in a capture's write. |
 | `weir-delivery` | One form for a message a tool owes a reader, owed until the reader confirms it by its key: its records, their spellings and the calls over a deliverer's own store. |
+| `weir-schema` | A store's schema, closed JSON Schema in one folder for each version, read and checked whole, and the one generator that writes from it the Rust event types of LiveStore's Rust client and the TypeScript events in Effect Schema with their permissions, with the check of what is committed. |
 | the conformance pack | Contract lines in, the records a host must write out. |
 
 Each record format is named `weir-<record>/<major>`. Every crate is
