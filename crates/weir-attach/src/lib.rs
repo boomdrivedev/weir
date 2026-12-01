@@ -15,5 +15,11 @@
 //! when its caller asks.
 #![deny(missing_docs)]
 
+// The calls' bodies, beside the folder `bodies` that weir's generator
+// writes: its `mod.rs` is the generator's, so the module's own file is
+// named by its path.
+#[path = "bodies.rs"]
+mod bodies;
+
 #[cfg(test)]
 mod tests;

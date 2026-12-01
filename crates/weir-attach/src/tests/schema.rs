@@ -123,3 +123,20 @@ fn a_refusal_of_no_check() {
     assert!(!takes("Refusal", &refusal("expired")));
     assert!(takes("Refusal", &refusal("lapsed")));
 }
+
+#[test]
+fn the_committed_rust() {
+    let rust = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/bodies");
+    let outputs = weir_schema::Outputs {
+        form: Form::Calls,
+        rust: Some(&rust),
+        typescript: None,
+    };
+    let differences = weir_schema::check(&folder(), &outputs).unwrap();
+    let named: Vec<String> = differences.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        named,
+        Vec::<String>::new(),
+        "`weir schema gen crates/weir-attach/schema --calls --rust crates/weir-attach/src/bodies` writes it again"
+    );
+}

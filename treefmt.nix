@@ -59,6 +59,10 @@
     # test schema of calls as prettyplease lays it out, and its tests
     # compare byte for byte.
     "crates/weir-schema/tests/fixtures/greetings/rust/**"
+    # weir-attach's Rust of its calls' bodies, which weir schema gen lays
+    # out with prettyplease from the crate's schema of calls, and a test
+    # compares byte for byte.
+    "crates/weir-attach/src/bodies/**"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"
