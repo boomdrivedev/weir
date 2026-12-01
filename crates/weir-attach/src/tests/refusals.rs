@@ -1,0 +1,142 @@
+//! A refused call names the Worker's check, an answer of another form
+//! fails its call, and no word of a call holds a credential (host-calls).
+
+use serde_json::json;
+use weir_bounded::Halt;
+
+use super::calls::{LIMIT, TIME};
+use super::key::rfc_8032_key;
+use super::statement::example;
+use super::worker::{Answer, Worker};
+use crate::calls::ask_sync_token;
+use crate::{attach, CallError, Failure, Origin};
+
+/// Asks the Worker for a sync token of `test_atlas`.
+fn ask(worker: &Worker) -> CallError {
+    let origin = Origin::read(&worker.origin).unwrap();
+    ask_sync_token(
+        &example(),
+        &origin,
+        &rfc_8032_key(),
+        "test_atlas",
+        TIME,
+        &Halt::default(),
+        LIMIT,
+    )
+    .unwrap_err()
+}
+
+#[test]
+fn a_statement_refused() {
+    let worker = Worker::start(vec![Answer::Json(
+        401,
+        json!({"refused": "statement", "words": "The statement was not taken."}),
+    )]);
+    let error = ask(&worker);
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Refused {
+            status: 401,
+            refused: "statement".into(),
+            words: "The statement was not taken.".into(),
+        })
+    );
+    let words = error.to_string();
+    for part in [
+        "the sync token call",
+        "401",
+        "statement",
+        "The statement was not taken.",
+        &worker.origin,
+    ] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
+}
+
+#[test]
+fn an_answer_of_another_form() {
+    let worker = Worker::start(vec![Answer::Json(
+        200,
+        json!({"token": "bds1.abc", "store": "test_atlas"}),
+    )]);
+    let error = ask(&worker);
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    let words = error.to_string();
+    assert!(words.contains("the sync token call"), "{words}");
+    assert!(!words.contains("abc"), "{words}");
+}
+
+#[test]
+fn another_status_with_no_refusal() {
+    let worker = Worker::start(vec![Answer::Raw(502, Vec::new(), b"<html>".to_vec())]);
+    let error = ask(&worker);
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    assert!(error.to_string().contains("502"), "{error}");
+}
+
+#[test]
+fn a_redirect_is_not_followed() {
+    let worker = Worker::start(vec![Answer::Raw(
+        302,
+        vec![("location".into(), "/host/v1/elsewhere".into())],
+        Vec::new(),
+    )]);
+    let error = ask(&worker);
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    assert_eq!(worker.requests().len(), 1, "the redirect was followed");
+}
+
+#[test]
+fn an_answer_past_64_kib() {
+    let long = "x".repeat(70 * 1024);
+    let body = serde_json::to_vec(&json!({
+        "token": long, "store": "test_atlas", "expires_at": "2026-12-01T10:15:00Z"
+    }))
+    .unwrap();
+    let worker = Worker::start(vec![Answer::Raw(200, Vec::new(), body)]);
+    let error = ask(&worker);
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    assert!(error.to_string().contains("64 KiB"), "{error}");
+}
+
+#[test]
+fn a_refused_attachs_error() {
+    let worker = Worker::start(vec![Answer::Json(
+        401,
+        json!({"refused": "code", "words": "The code was not taken: take a new one from the account's page."}),
+    )]);
+    let error = attach(
+        &example(),
+        &worker.origin,
+        "bda1.acct.code.secret",
+        &rfc_8032_key(),
+        "studio",
+        &Halt::default(),
+    )
+    .unwrap_err();
+    let request = &worker.requests()[0];
+    let signature = request.json()["signature"].as_str().unwrap().to_string();
+    let words = format!("{error}\n{error:?}");
+    assert!(words.contains("`code`"), "{words}");
+    for secret in [
+        "secret",
+        "bda1.acct.code",
+        "Bearer",
+        signature.as_str(),
+        &signature[..16],
+    ] {
+        assert!(!words.contains(secret), "{words} holds {secret}");
+    }
+}
