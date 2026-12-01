@@ -1,8 +1,9 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# weir-bounded: a call to a remote run to the family's limit for a try (69;
-# C.3; record 0008; core.53). One task per check (core.39), each declaring
-# everything it reads (kit:testing.3).
+# weir-bounded: a call to a remote run to the family's limit for a try
+# (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+# no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). One task per
+# check (one-task-per-check), each declaring everything it reads.
 language: 'rust'
 
 tasks:

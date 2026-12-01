@@ -1,6 +1,9 @@
 //! A caller's halt: one flag its clones share, and a command ended at the
-//! first of its limit and its halt (record 0008 as amended 2026-11-12;
-//! core.1, core.53). Each command is `sh`, and reaches no network. A halt
+//! first of its limit and its halt
+//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! no-crate-keeps-state-or-outlives-its-call,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Each command
+//! is `sh`, and reaches no network. A halt
 //! set mid-call is set from a thread the test makes, never the crate.
 
 use std::process::{Command, Stdio};

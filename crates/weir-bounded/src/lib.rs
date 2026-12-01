@@ -1,7 +1,7 @@
 //! A call to a remote run to the family's limit for a try, or to its
-//! caller's halt, of the statement in boomdrivedev/blueprints
-//! `design/weir/requirements.md` (69; C.3; record 0008 as amended
-//! 2026-11-12; core.53).
+//! caller's halt
+//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 //!
 //! A try runs in a process group of its own and is waited on no longer
 //! than its limit or its caller's [`Halt`], whichever comes first. At the
@@ -10,9 +10,9 @@
 //! by that one: at its limit, or halted. A try begun with its halt set
 //! runs no process. What it prints is written to unnamed temporary files
 //! and read once it has ended: the crate starts no thread, and holds no
-//! halt in a static (core.1). The limit, the halt, the group's ending and
-//! a stopped call's words are written here alone, and every call weir
-//! makes to a remote takes them.
+//! halt in a static (no-crate-keeps-state-or-outlives-its-call). The
+//! limit, the halt, the group's ending and a stopped call's words are
+//! written here alone, and every call weir makes to a remote takes them.
 
 #![deny(missing_docs)]
 
@@ -27,7 +27,9 @@ pub use halt::Halt;
 pub use run::{output, output_kept, Ended, Stopped};
 
 /// The most a try of a call to a remote may take: the family's limit, one
-/// value no setting changes (C.3; record 0008).
+/// value no setting changes
+/// (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+/// weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote).
 pub const TRY_FOR: Duration = Duration::from_secs(30);
 
 /// How long a group asked to end at its limit has before it is killed:
