@@ -3,6 +3,7 @@
 //! calls on 127.0.0.1 in the test, and reaches no other network
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+mod attachment;
 mod bodies;
 mod names;
 mod schema;

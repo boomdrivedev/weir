@@ -15,6 +15,14 @@
 //! when its caller asks.
 #![deny(missing_docs)]
 
+mod attachment;
+mod origin;
+
+pub use attachment::{
+    read_attachment, Attachment, AttachmentError, Drive, Refusal, ATTACH_LINE, FORMAT,
+};
+pub use origin::{Origin, OriginError};
+
 // The calls' bodies, beside the folder `bodies` that weir's generator
 // writes: its `mod.rs` is the generator's, so the module's own file is
 // named by its path.
