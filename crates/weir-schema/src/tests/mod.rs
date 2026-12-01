@@ -2,6 +2,7 @@
 //! in memory and starts no process, no git and no network
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+mod closed;
 mod events;
 mod permission;
 mod versions;
@@ -21,6 +22,13 @@ fn event(permission: &str) -> Vec<u8> {
         "properties": {"text": {"type": "string"}}
     }))
     .unwrap()
+}
+
+/// An event's file that keeps the form but for what `change` does to it.
+fn event_with(change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+    let mut schema: serde_json::Value = serde_json::from_slice(&event("note.write")).unwrap();
+    change(&mut schema);
+    serde_json::to_vec(&schema).unwrap()
 }
 
 /// The schema a tree reads as, which must keep its form.

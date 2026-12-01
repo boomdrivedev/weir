@@ -55,6 +55,9 @@ pub struct Version {
     pub number: u32,
     /// Each event of the version, in name order.
     pub events: Vec<Event>,
+    /// The JSON Schema of its `shared.schema.json`, as written, where it
+    /// has one.
+    pub shared: Option<Value>,
 }
 
 /// One event of a version, the file `v<N>/<Name>.schema.json`.
@@ -82,6 +85,9 @@ const SHARED: &str = "shared.schema.json";
 
 /// The ending of an event's file.
 const EVENT_FILE: &str = ".schema.json";
+
+/// The meta-schema each file names in `$schema`.
+const DRAFT: &str = "https://json-schema.org/draft/2020-12/schema";
 
 /// Checks a schema's tree whole: every file is read before it answers, and
 /// a schema that breaks its form gives every refusal at once, in the order
@@ -122,15 +128,22 @@ pub fn check_schema(tree: &Tree) -> Result<Schema, Vec<Refusal>> {
 /// file `<Name>.schema.json`, and at most the shared definitions.
 fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) -> Version {
     let mut events = Vec::new();
+    let mut shared = None;
     for (name, entry) in tree.children(folder) {
         let file = format!("{folder}/{name}");
         match entry {
-            Entry::File(_) if name == SHARED => {}
+            Entry::File(bytes) if name == SHARED => {
+                if let Some(schema) = json(&file, bytes, refusals) {
+                    form(&file, &schema, Root::Shared, refusals);
+                    shared = Some(schema);
+                }
+            }
             Entry::File(bytes) if event_stem(name).is_some() => {
                 let Some(schema) = json(&file, bytes, refusals) else {
                     continue;
                 };
                 let permission = permission(&file, &schema, refusals);
+                form(&file, &schema, Root::Event, refusals);
                 events.push(Event {
                     version: number,
                     name: event_stem(name).unwrap_or_default().to_string(),
@@ -149,7 +162,139 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
     if events.is_empty() {
         refusals.push(Refusal::new(folder, "", "holds no event"));
     }
-    Version { number, events }
+    Version {
+        number,
+        events,
+        shared,
+    }
+}
+
+/// Which file a root is: an event's, or the shared definitions'.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Root {
+    Event,
+    Shared,
+}
+
+/// Holds a file to the draft 2020-12 meta-schema, then to the form: it
+/// names the draft, an event's root is an object, and every object is
+/// closed or a map. A file that fails the meta-schema is given its
+/// meta-schema's refusals alone.
+fn form(file: &str, schema: &Value, root: Root, refusals: &mut Vec<Refusal>) {
+    match schema.get("$schema") {
+        Some(Value::String(draft)) if draft.trim_end_matches('#') == DRAFT => {}
+        Some(_) => refusals.push(Refusal::new(
+            file,
+            "/$schema",
+            format!("names another draft: each file names draft 2020-12, `{DRAFT}`"),
+        )),
+        None => refusals.push(Refusal::new(
+            file,
+            "/$schema",
+            format!("names no draft: each file names draft 2020-12, `{DRAFT}`"),
+        )),
+    }
+    let meta = jsonschema::draft202012::meta::validator();
+    let mut failed = false;
+    for error in meta.iter_errors(schema) {
+        failed = true;
+        refusals.push(Refusal::new(
+            file,
+            error.instance_path().as_str(),
+            format!("fails the draft 2020-12 meta-schema: {error}"),
+        ));
+    }
+    if failed {
+        return;
+    }
+    if root == Root::Event && schema.get("type") != Some(&Value::String("object".into())) {
+        refusals.push(Refusal::new(
+            file,
+            "",
+            "is no object: an event's root gives `type: \"object\"`",
+        ));
+    }
+    walk(file, "", schema, refusals);
+}
+
+/// Holds the schema at `pointer`, and each schema beneath it, to the form.
+fn walk(file: &str, pointer: &str, schema: &Value, refusals: &mut Vec<Refusal>) {
+    let Some(object) = schema.as_object() else {
+        return;
+    };
+    closed(file, pointer, object, refusals);
+    for (at, subschema) in subschemas(object) {
+        walk(file, &format!("{pointer}{at}"), subschema, refusals);
+    }
+}
+
+/// Holds an object that a schema describes closed: it names its properties
+/// and gives `additionalProperties: false`, or it names no properties and
+/// gives `additionalProperties` the schema of each value, as a map.
+fn closed(
+    file: &str,
+    pointer: &str,
+    object: &serde_json::Map<String, Value>,
+    refusals: &mut Vec<Refusal>,
+) {
+    let typed = match object.get("type") {
+        Some(Value::String(kind)) => kind == "object",
+        Some(Value::Array(kinds)) => kinds.iter().any(|kind| kind == "object"),
+        _ => false,
+    };
+    let properties = object.contains_key("properties");
+    let additional = object.get("additionalProperties");
+    if !typed && !properties && additional.is_none() {
+        return;
+    }
+    let closed = match additional {
+        Some(Value::Bool(false)) => true,
+        Some(Value::Object(_)) => !properties,
+        _ => false,
+    };
+    if !closed {
+        refusals.push(Refusal::new(
+            file,
+            pointer,
+            "is an open object: an object names its properties and gives \
+             `additionalProperties: false`, or names no properties and gives \
+             `additionalProperties` the schema of each value, as a map",
+        ));
+    }
+}
+
+/// Each schema directly beneath a schema, by the JSON Pointer from it: its
+/// properties', its values' and items', its union's and its definitions'.
+fn subschemas(object: &serde_json::Map<String, Value>) -> Vec<(String, &Value)> {
+    let mut found = Vec::new();
+    for keyword in ["properties", "$defs"] {
+        if let Some(Value::Object(members)) = object.get(keyword) {
+            let mut names: Vec<&String> = members.keys().collect();
+            names.sort();
+            for name in names {
+                found.push((
+                    format!("/{}/{}", escape(keyword), escape(name)),
+                    &members[name],
+                ));
+            }
+        }
+    }
+    for keyword in ["additionalProperties", "items"] {
+        if let Some(subschema @ Value::Object(_)) = object.get(keyword) {
+            found.push((format!("/{keyword}"), subschema));
+        }
+    }
+    if let Some(Value::Array(variants)) = object.get("oneOf") {
+        for (index, variant) in variants.iter().enumerate() {
+            found.push((format!("/oneOf/{index}"), variant));
+        }
+    }
+    found
+}
+
+/// A name as one token of a JSON Pointer.
+fn escape(name: &str) -> String {
+    name.replace('~', "~0").replace('/', "~1")
 }
 
 /// A file's JSON, or its refusal.
