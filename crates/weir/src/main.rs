@@ -9,8 +9,9 @@
 //! (63, 75a). What it says of the body comes from the crate that reads it
 //! (core.2). `weir conform <host command>` runs a host against every host
 //! case of the pack and says which it passed (65, 87; C.7). `weir schema
-//! gen` writes a store's Rust and TypeScript from its schema, and `weir
-//! schema check` fails where a folder differs from what it writes
+//! gen` writes a store's Rust and TypeScript from its schema, or with
+//! `--calls` a schema of calls', and `weir schema check` fails where a
+//! folder differs from what it writes
 //! (each-stores-events-have-one-schema-and-one-generator).
 
 mod conform;
@@ -38,9 +39,10 @@ fn usage() -> String {
          {}\n  \
          weir conform [--pack <dir>] <host command> [<arg>...]\n      \
          run a host against every host case of the pack, one line a case\n  \
-         weir schema gen <schema> [--rust <dir>] [--typescript <dir>]\n      \
-         write a store's Rust and its TypeScript, the latter by node, from its schema\n  \
-         weir schema check <schema> [--rust <dir>] [--typescript <dir>]\n      \
+         weir schema gen <schema> [--calls] [--rust <dir>] [--typescript <dir>]\n      \
+         write a store's Rust and its TypeScript, the latter by node, from its schema,\n      \
+         or with --calls a schema of calls' Rust and TypeScript\n  \
+         weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>]\n      \
          name each file where a folder differs from what weir schema gen writes\n",
         signals_folder::HELP
     )
@@ -363,8 +365,9 @@ fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     }
 }
 
-/// `weir schema gen|check <schema> [--rust <dir>] [--typescript <dir>]`:
-/// gen writes what each option names and exits 0; check writes nothing,
+/// `weir schema gen|check <schema> [--calls] [--rust <dir>] [--typescript
+/// <dir>]`, `<schema>` a store's schema, or with `--calls` a schema of
+/// calls: gen writes what each option names and exits 0; check writes nothing,
 /// and exits 0 where each folder holds what gen writes, or names on
 /// standard error each file that differs, is missing or names no version,
 /// one a line, and exits 1. A schema refused is named a refusal a line, and
@@ -375,9 +378,11 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let mut schema = None;
     let mut rust = None;
     let mut typescript = None;
+    let mut form = weir_schema::Form::Store;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match *arg {
+            "--calls" => form = weir_schema::Form::Calls,
             "--rust" => match args.next() {
                 Some(dir) => rust = Some(PathBuf::from(dir)),
                 None => return Exit::Usage,
@@ -398,7 +403,7 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
         return Exit::Usage;
     }
     let outputs = weir_schema::Outputs {
-        form: weir_schema::Form::Store,
+        form,
         rust: rust.as_deref(),
         typescript: typescript.as_deref(),
     };

@@ -33,7 +33,7 @@ checks of the moon projects that the change touches, `root`, `schema`,
 
 ## 3. weir schema gen and check take --calls
 
-- [ ] 3.1 `weir schema gen` and `weir schema check` take `--calls`, which reads `<schema>` as a schema of calls, with the same options and exits, and the usage and the help name it. In `crates/weir/tests/cli/schema.rs`, the tests `schema_calls_gen_writes_both_sides`, which compares both folders with the committed Rust and TypeScript of the test schema of calls, `schema_calls_check_passes_where_alike` and `schema_calls_read_as_a_stores_is_refused`, which runs `weir schema gen` with no `--calls` over the test schema of calls and asserts one line for each body's file naming `/x-permission`, no folder made and exit 1. True when `devenv shell -- moon run weir:test -- schema_calls` passes.
+- [x] 3.1 `weir schema gen` and `weir schema check` take `--calls`, which reads `<schema>` as a schema of calls, with the same options and exits, and the usage and the help name it. In `crates/weir/tests/cli/schema.rs`, the tests `schema_calls_gen_writes_both_sides`, which compares both folders with the committed Rust and TypeScript of the test schema of calls, `schema_calls_check_passes_where_alike` and `schema_calls_read_as_a_stores_is_refused`, which runs `weir schema gen` with no `--calls` over the test schema of calls and asserts one line for each body's file naming `/x-permission`, no folder made and exit 1. True when `devenv shell -- moon run weir:test -- schema_calls` passes.
 
 ## 4. The crate weir-attach
 
