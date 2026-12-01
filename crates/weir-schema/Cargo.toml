@@ -21,6 +21,7 @@ proc-macro2.workspace = true
 # No crate of it is on crates.io, so it is taken by its revision.
 livestore-schema = { git = "https://github.com/livestorejs/livestore-contrib", rev = "a5346d4ac60f9046f39a10353dbe199e20703e39" }
 serde.workspace = true
+tempfile.workspace = true
 
 [lib]
 doctest = false

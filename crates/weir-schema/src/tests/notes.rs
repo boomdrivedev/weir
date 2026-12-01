@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use crate::{check_schema, documents, read_schema, Schema};
+use crate::{check_schema, documents, read_schema, rust, Schema};
 
 /// The test schema's folder, and the files beside it.
 pub(crate) fn fixtures() -> PathBuf {
@@ -110,4 +110,44 @@ fn the_documents_are_the_committed_ones() {
         &emitter_notes().join("documents.json"),
         &documents(&notes()),
     );
+}
+
+/// Copies the folder at `from` into a new folder at `to`.
+fn copy(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+#[test]
+fn two_folders_one_schema() {
+    let here = fixtures().join("schema");
+    let scratch = tempfile::tempdir().unwrap();
+    let there = scratch.path().join("elsewhere/a store's schema");
+    copy(&here, &there);
+    let read = |folder: &std::path::Path| {
+        let schema = check_schema(&read_schema(folder).unwrap()).unwrap();
+        (documents(&schema), rust(&schema).unwrap())
+    };
+    let (documents_here, rust_here) = read(&here);
+    let (documents_there, rust_there) = read(&there);
+    assert!(documents_here == documents_there, "the documents differ");
+    assert!(rust_here == rust_there, "the Rust differs");
+    let folders = [here.display().to_string(), there.display().to_string()];
+    for (name, text) in rust_here
+        .iter()
+        .chain([(&"documents.json".to_string(), &documents_here)])
+    {
+        for folder in &folders {
+            assert!(!text.contains(folder.as_str()), "{name} holds {folder}");
+        }
+        assert!(!text.contains("elsewhere"), "{name} holds the copy's path");
+    }
 }
