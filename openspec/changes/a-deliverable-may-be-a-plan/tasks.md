@@ -1,0 +1,25 @@
+# Tasks
+
+One agent works these in order, reading this change (proposal, design,
+specs) and building on the tasks before each. The crate's tests are in
+`crates/weir-kinds/src/tests/`, and its fixtures in
+`crates/weir-kinds/tests/fixtures/`. No doc, test or fixture names a
+tool (`weirs-code-names-no-tool-of-the-family-and-no-source`,
+`weirs-test-code-names-no-tool-either`). A test named for a scenario
+holds the kinds spec's scenario of that name. Each check runs one test
+by name through the kinds project's moon task, which passes what follows
+`--` to `cargo test -p weir-kinds`. The verify stage runs the checks of
+the moon projects that the change touches, `kinds` and `root`, once
+every task is done.
+
+## 1. read-kinds takes plan in both formats
+
+- [ ] 1.1 Add `Plan` to `Deliverable` in `crates/weir-kinds/src/deliverable.rs`, after `Committed`, its doc "A plan, spelled `plan`." `from_spelling` reads `plan` as `Plan`, and `Display` spells `Plan` as `plan`. The enum's doc says one of seven forms, each spelled one way (design 1, 2; `a-deliverable-is-one-of-seven-spellings-plan-among-them`). Add the test `a_stage_that_delivers_a_plan` to `src/tests/read.rs`. It reads, through `read_kinds`, a declaration from text: kind `draft` with one stage, `plan`, prompt `prompts/plan.md`, `deliverables = ["plan"]`. It asserts the stage's end is `End::Deliverable(Deliverable::Plan)`, and that the deliverable spells back as `plan`. True when `devenv shell -- moon run kinds:test -- a_stage_that_delivers_a_plan` passes.
+- [ ] 1.2 Hold `plan` in a statechart state's `params.deliverables`, read through `from_spelling` with `src/statechart.rs` unchanged (design 2; `a-statechart-kind-is-read-by-read-kinds-and-checked-whole`). Add the test `a_state_whose_params_deliver_a_plan` to `src/tests/statechart.rs`, after `a_deliverable_in_params_not_of_the_forms`. It reads `with_params(&[r#"{ deliverables = ["plan"] }"#])` as the statechart kind `p`. It asserts `p.params["main.s0"].deliverables` is `Some(vec![Deliverable::Plan])`, and that its one deliverable spells back as `plan`. True when `devenv shell -- moon run kinds:test -- a_state_whose_params_deliver_a_plan` passes.
+- [ ] 1.3 Read every spelling as its form, seven of them (design 5). Rename the fixture `six-deliverables.toml` to `seven-deliverables.toml`. Its comment says one stage for each of the seven spellings, and it gains a seventh stage after `committed`: name `plan`, prompt `prompts/plan.md`, `deliverables = ["plan"]`. In `src/tests/read.rs`, `each_spelling_reads_as_its_form` reads `seven-deliverables.toml`, and expects the six ends it expects now followed by `End::Deliverable(Deliverable::Plan)`, and the six spellings followed by `plan`. The comment above it says "A deliverable is one of seven spellings." True when `devenv shell -- moon run kinds:test -- each_spelling_reads_as_its_form` passes.
+- [ ] 1.4 Refuse a spelling not of the seven with a reason that names the seven (design 3; `a-kind-declaration-is-checked-whole-and-refused-naming-the-field`). `from_spelling`'s refusal reads "`<spelling>` is not one of commits, change, tasks, archived, report:<path>, committed:<path> and plan". `report:` and `committed:` with no path keep their reason. Add the fixture `plan-with-path.toml`, commented as a plan that names a path: kind `bump` with one stage, name `code`, prompt `prompts/bump-code.md`, `deliverables = ["plan:docs/plan.md"]`. The comment of `unknown-spelling.toml` says none of the seven ways. In `src/tests/refuse.rs`, rename `a_spelling_not_of_the_six_is_refused` to `a_spelling_not_of_the_seven_is_refused`. It reads `unknown-spelling.toml`, `report-without-path.toml` and `plan-with-path.toml`, each refused naming exactly `kinds.bump.stages[0].deliverables`. It asserts the reason for `unknown-spelling.toml` in full: "`commit` is not one of commits, change, tasks, archived, report:<path>, committed:<path> and plan". It keeps the reason for `report-without-path.toml`. The module doc and the comment above `two_deliverables_are_refused` say seven. True when `devenv shell -- moon run kinds:test -- a_spelling_not_of_the_seven_is_refused` passes.
+- [ ] 1.5 Leave no doc of the crate that says six: `deliverable.rs`, `src/tests/read.rs` and `src/tests/refuse.rs` say seven wherever they count the spellings, and `Plan` has its doc, the crate's `missing_docs` warning denied in its lint. True when `devenv shell -- moon run kinds:lint` passes.
+
+## 2. The pack's case of every spelling holds plan
+
+- [ ] 2.1 Rename `pack/kinds/the-six-deliverables` to `pack/kinds/the-seven-deliverables` (design 5; `every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises`). Its comment says each of the seven forms. Its declaration gains a seventh stage of `all` after `six`: name `seven`, prompt `p.md`, `deliverables = ["plan"]`. Its expectation gains `{ name = "seven", end = "plan" }` after `six`. It still cites 54 alone. True when `devenv shell -- moon run kinds:test -- every_kinds_case_is_answered_as_it_says` passes.
