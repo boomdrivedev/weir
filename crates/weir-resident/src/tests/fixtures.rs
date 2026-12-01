@@ -1,6 +1,7 @@
 //! The cloud's test store, version 1, copied from the cloud's own, and its
-//! Rust, which weir's generator writes and the proof against the cloud's
-//! Worker builds on (design 12).
+//! Rust, which weir's generator writes and the proof against the cloud
+//! builds on (store-sync, "A note reaches a second host through the
+//! store's object").
 
 use std::path::PathBuf;
 

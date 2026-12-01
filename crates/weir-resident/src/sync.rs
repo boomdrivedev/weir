@@ -1,22 +1,22 @@
 //! A store's backend: the store's object in the cloud while `host.toml`
 //! names its drive, and none otherwise; the sync's address; the sync token
-//! that each connection carries; and the TLS of the sync's socket
-//! (store-sync; design 5 to 7, 9).
+//! that each connection carries, and the refusal that ends the asks; and
+//! the TLS of the sync's socket (store-sync).
 //!
 //! A store syncs only with its object, while its host is attached
-//! (store-sync, "A store's backend follows host.toml"). The design's
-//! Context names the claim that binds it, which the crate's code does
-//! not, since the claim's name holds a tool's.
+//! (store-sync, "A store's backend follows host.toml"). The code does not
+//! name the claim that binds it, since the claim's name holds a tool's.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use livestore_sync::{InitialSyncOptions, OnBackendIdMismatch, OnSyncError, SyncOptions};
 use livestore_sync_cf::make_ws_sync;
 use livestore_sync_cf::transport::{upgrade_headers, ClientOptions, UpgradeHeaders};
 use time::OffsetDateTime;
-use weir_attach::{read_attachment, sync_token, KeyStore, Origin, SyncToken, Words};
+use url::Url;
+use weir_attach::{read_attachment, sync_token, CallError, KeyStore, Origin, SyncToken, Words};
 use weir_bounded::Halt;
 
 use crate::store::{DriveId, OpenError};
@@ -35,19 +35,22 @@ pub enum Backend {
 }
 
 /// The source of a store's sync tokens: the seam between the store's sync
-/// and the cloud's Worker. The sync asks it before each connection, on
-/// tokio's blocking pool, giving the store's id, the token it holds and
-/// the store's halt, which is set once the store shuts.
+/// and the cloud. The sync asks it before each connection, on tokio's
+/// blocking pool, giving the store's id, the token it holds and the
+/// store's halt, which is set once the store shuts.
 pub trait Tokens: Send + Sync {
     /// A sync token of the store `store_id`, given `held`, the token the
-    /// sync holds, or why none can be had, in words that hold no part of a
-    /// token, a statement or a key.
+    /// sync holds, or why none can be had, as `weir-attach` gives it, in
+    /// words that hold no part of a token, a statement or a key. Where the
+    /// error is not one that a tool tries again
+    /// ([`CallError::is_tried_again`]), the sync asks no more until the
+    /// store opens again.
     fn token(
         &self,
         store_id: &str,
         held: Option<SyncToken>,
         halt: &Halt,
-    ) -> Result<SyncToken, String>;
+    ) -> Result<SyncToken, CallError>;
 }
 
 /// The tokens of an attached host: `weir-attach`'s sync token call, at the
@@ -86,14 +89,14 @@ impl fmt::Debug for AttachedTokens {
 
 impl Tokens for AttachedTokens {
     /// Gives `held` back where it is for the store and not due, and asks
-    /// the Worker otherwise, one try to the family's limit, which `halt`
+    /// the cloud otherwise, one try to the family's limit, which `halt`
     /// ends.
     fn token(
         &self,
         store_id: &str,
         held: Option<SyncToken>,
         halt: &Halt,
-    ) -> Result<SyncToken, String> {
+    ) -> Result<SyncToken, CallError> {
         sync_token(
             &self.words,
             &self.host_toml,
@@ -103,7 +106,6 @@ impl Tokens for AttachedTokens {
             OffsetDateTime::now_utc(),
             halt,
         )
-        .map_err(|error| error.to_string())
     }
 }
 
@@ -155,41 +157,53 @@ pub(crate) fn backend_of(
     }
 }
 
-/// The address of a store's sync at the cloud's `origin`: the Worker's
-/// sync route, `/sync`, over `wss` for an `https` origin and `ws` for an
-/// `http` one. LiveStore's client adds the store's id and the transport to
-/// its query.
-pub fn url_of(origin: &Origin) -> String {
-    let origin = origin.as_str();
-    if let Some(host) = origin.strip_prefix("https://") {
-        format!("wss://{host}/sync")
-    } else if let Some(host) = origin.strip_prefix("http://") {
-        format!("ws://{host}/sync")
-    } else {
-        format!("{origin}/sync")
-    }
+/// The address of a store's sync at the cloud's `origin`: the cloud's sync
+/// route, `/sync`, over `wss` for an `https` origin and `ws` for an `http`
+/// one, and the refusal of an origin of another scheme, naming it.
+/// LiveStore's client adds the store's id and the transport to its query.
+pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
+    let refuse = |why: String| OpenError::Origin {
+        origin: origin.as_str().to_string(),
+        why,
+    };
+    let mut url = Url::parse(origin.as_str()).map_err(|error| refuse(error.to_string()))?;
+    let socket = match url.scheme() {
+        "https" => "wss",
+        "http" => "ws",
+        other => {
+            return Err(refuse(format!(
+                "its scheme `{other}` is neither https nor http"
+            )))
+        }
+    };
+    url.set_scheme(socket)
+        .map_err(|()| refuse(format!("its scheme does not take `{socket}`")))?;
+    url.set_path("/sync");
+    Ok(url)
 }
 
-/// The leader's sync options for a store of the backend `backend`.
+/// The leader's sync options for a store of the backend `backend`, or the
+/// refusal of the cloud's origin, naming it.
 ///
 /// With no backend, no failure of the leader is the network's, so the
 /// leader stops and names its cause, and each commit then fails naming
-/// it. With the cloud's object, LiveStore's Cloudflare backend syncs at
-/// [`url_of`], with no payload and each upgrade's headers from
-/// [`headers`]; it pulls live, the opening waits on no network, a failed
-/// sync leaves the store open and is tried again on LiveStore's backoff,
-/// and an object whose log is not the one the store synced with stops the
-/// leader rather than drop the host's events (design 6).
+/// it. With the cloud's object, `livestore-sync-cf` syncs at [`url_of`],
+/// with no payload and each upgrade's headers from [`headers`]; it pulls
+/// live, the opening waits on no network, a failed sync leaves the store
+/// open and is tried again on LiveStore's backoff, and an object whose log
+/// is not the one the store synced with stops the leader rather than drop
+/// the host's events (store-sync, "An opening waits on no network" and "A
+/// store whose token cannot be had stays on the host").
 pub(crate) fn leader_sync(
     backend: &Backend,
     store_id: &str,
     tokens: Option<Arc<dyn Tokens>>,
     halt: &Halt,
-) -> SyncOptions {
-    match (backend, tokens) {
+) -> Result<SyncOptions, OpenError> {
+    Ok(match (backend, tokens) {
         (Backend::Cloud { origin }, Some(tokens)) => SyncOptions {
             backend: Some(make_ws_sync(
-                &url_of(origin),
+                url_of(origin)?.as_str(),
                 ClientOptions {
                     upgrade_headers: Some(headers(store_id, tokens, halt)),
                     ..ClientOptions::default()
@@ -205,39 +219,79 @@ pub(crate) fn leader_sync(
             on_sync_error: OnSyncError::Shutdown,
             ..SyncOptions::default()
         },
-    }
+    })
+}
+
+/// What a store's sync keeps in memory while the store is open: the token
+/// it holds, and the refusal that ended its asks.
+#[derive(Default)]
+struct Asks {
+    held: Option<SyncToken>,
+    refused: Option<String>,
+}
+
+/// The asks, though a thread panicked holding them.
+fn asks(asks: &Mutex<Asks>) -> MutexGuard<'_, Asks> {
+    asks.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The provider of each upgrade's headers for the store `store_id`: before
 /// each connection, the first and each one after, it asks `tokens` on
 /// tokio's blocking pool, giving the token it holds, keeps the token
 /// given, and answers `authorization: Bearer <token>`. The token lies in
-/// its memory and in the upgrade alone. A refused ask, or a store that
+/// its memory and in the upgrade alone. A failed ask, or a store that
 /// `halt` says is shut, fails that connection, in words that hold no
-/// token.
-fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeaders {
-    let held: Arc<Mutex<Option<SyncToken>>> = Arc::default();
+/// token. Where the ask failed other than as one that a tool tries again,
+/// as where the cloud refuses the host's key or the drive, or `host.toml`
+/// no longer attaches the host, the provider keeps the refusal in its
+/// memory and fails each later connection with it, asking no more until
+/// the store opens again (a-host-has-no-runner). LiveStore's backoff tries
+/// again only an ask that did not reach the cloud.
+pub(crate) fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeaders {
+    let memory: Arc<Mutex<Asks>> = Arc::default();
     let store_id = store_id.to_string();
     let halt = halt.clone();
     upgrade_headers(move || {
-        let (tokens, held, store_id, halt) =
-            (tokens.clone(), held.clone(), store_id.clone(), halt.clone());
+        let (tokens, memory, store_id, halt) = (
+            tokens.clone(),
+            memory.clone(),
+            store_id.clone(),
+            halt.clone(),
+        );
         async move {
             if halt.halted() {
                 return Err(
                     format!("the store {store_id} is shut, so its sync asks for no token").into(),
                 );
             }
-            let holding = held.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let holding = {
+                let kept = asks(&memory);
+                if let Some(why) = &kept.refused {
+                    return Err(format!(
+                        "the sync of {store_id} asks for no token until the store opens again: {why}"
+                    )
+                    .into());
+                }
+                kept.held.clone()
+            };
             let asked = store_id.clone();
-            let given = tokio::task::spawn_blocking(move || tokens.token(&asked, holding, &halt))
+            let answer = tokio::task::spawn_blocking(move || tokens.token(&asked, holding, &halt))
                 .await
                 .map_err(|error| {
                     format!("the ask for a sync token of {store_id} did not end: {error}")
-                })?
-                .map_err(|why| format!("no sync token of {store_id}: {why}"))?;
+                })?;
+            let given = match answer {
+                Ok(given) => given,
+                Err(error) => {
+                    let why = error.to_string();
+                    if !error.is_tried_again() {
+                        asks(&memory).refused = Some(why.clone());
+                    }
+                    return Err(format!("no sync token of {store_id}: {why}").into());
+                }
+            };
             let authorization = format!("Bearer {}", given.token());
-            *held.lock().unwrap_or_else(PoisonError::into_inner) = Some(given);
+            asks(&memory).held = Some(given);
             Ok(vec![("authorization".to_string(), authorization)])
         }
     })
@@ -246,7 +300,8 @@ fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeade
 /// Installs `ring`'s provider as the process's default `rustls` provider
 /// where none is installed, so LiveStore's socket reaches a `wss://`
 /// origin though a tool's build also holds another provider. A provider
-/// that the tool installed first stays (design 9).
+/// that the tool installed first stays (store-sync, the scenario "A sync
+/// over TLS").
 pub(crate) fn install_tls() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         // A provider installed meanwhile by another thread is as good.

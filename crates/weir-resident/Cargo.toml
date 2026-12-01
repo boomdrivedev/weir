@@ -18,6 +18,7 @@ weir-attach = { path = "../weir-attach" }
 weir-bounded = { path = "../weir-bounded" }
 time.workspace = true
 getrandom.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 # The tests' runtime of several threads, and the fake sync server's and the
@@ -31,6 +32,7 @@ tempfile.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ureq.workspace = true
+uuid.workspace = true
 
 [lib]
 doctest = false

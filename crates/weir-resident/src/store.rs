@@ -1,6 +1,6 @@
 //! A tool's store for a drive on its host: its id, its folder in the
 //! tool's state, its one leader, its client id, a commit, and its end
-//! (tool-stores; design 2 to 4).
+//! (tool-stores).
 //!
 //! A store lies in `<state>/stores/<store id>/`, where LiveStore's leader
 //! keeps its event log and its state. The opening holds the folder's
@@ -43,7 +43,7 @@ pub const CLIENT_ID: &str = "client-id";
 /// store's one client, and every opening is a new one.
 pub const SESSION: &str = "resident";
 
-/// The drive of a host that is not attached, whose stores never sync.
+/// The drive whose stores never sync.
 pub const LOCAL: &str = "local";
 
 /// How long a commit waits for the store's leader to hold its events on
@@ -128,6 +128,13 @@ pub enum OpenError {
     /// `host.toml` is at the path the tool gave and does not read: the
     /// error names the file and each refusal.
     Attachment(weir_attach::AttachmentError),
+    /// The cloud's origin gives no address of a store's sync.
+    Origin {
+        /// The origin, as `host.toml` names it.
+        origin: String,
+        /// Why.
+        why: String,
+    },
     /// Another leader holds the store, in this folder.
     Held(PathBuf),
     /// The folder, its lock or its client id could not be made or read.
@@ -164,6 +171,10 @@ impl fmt::Display for OpenError {
             OpenError::Attachment(error) => {
                 write!(f, "the store did not open, as host.toml does not read:\n{error}")
             }
+            OpenError::Origin { origin, why } => write!(
+                f,
+                "the cloud's origin `{origin}` gives no address of a store's sync: {why}"
+            ),
             OpenError::Held(folder) => write!(
                 f,
                 "another leader holds the store at {}",
@@ -314,6 +325,9 @@ pub async fn open(
     let drive = DriveId::new(&opening.drive)?;
     let id = store_id(&name, &drive);
     let backend = backend_of(&drive, opening.attached.as_ref())?;
+    let halt = Halt::default();
+    let tokens = opening.attached.map(|attached| attached.tokens);
+    let sync = leader_sync(&backend, &id, tokens, &halt)?;
     let folder = opening.state.join(STORES).join(&id);
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
@@ -323,11 +337,8 @@ pub async fn open(
         .map_err(|error| at(format!("its folder could not be made: {error}")))?;
     let lock = take_lock(&folder)?;
     let client_id = client_id(&folder, opening.first_client_id.as_deref())?;
-    let halt = Halt::default();
 
     install_tls();
-    let tokens = opening.attached.map(|attached| attached.tokens);
-    let sync = leader_sync(&backend, &id, tokens, &halt);
     let leader_folder = folder.clone();
     let booted: Arc<Mutex<Option<Leader>>> = Arc::default();
     let keep = booted.clone();
