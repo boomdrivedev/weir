@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A note written",
+  "description": "A note was written, or written again.",
+  "x-permission": "note.write",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "body",
+    "tags",
+    "labels",
+    "words",
+    "weight",
+    "pinned",
+    "author",
+    "written_at"
+  ],
+  "properties": {
+    "id": { "$ref": "shared.schema.json#/$defs/note_id" },
+    "title": { "type": ["string", "null"], "maxLength": 200 },
+    "body": { "$ref": "shared.schema.json#/$defs/body" },
+    "tags": {
+      "type": "array",
+      "items": { "$ref": "shared.schema.json#/$defs/tag" },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "words": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+    "weight": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+    "pinned": { "type": "boolean" },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "email": { "type": "string", "format": "email" }
+      }
+    },
+    "written_at": { "type": "string", "format": "date-time" },
+    "summary": { "type": "string" }
+  },
+  "examples": [
+    {
+      "id": "note-0a1b2c3d",
+      "title": "Groceries",
+      "body": { "kind": "plain", "text": "Milk, bread and eggs." },
+      "tags": ["urgent", "later"],
+      "labels": { "list": "home", "shop": "corner" },
+      "words": 4,
+      "weight": 0.25,
+      "pinned": true,
+      "author": { "name": "Ada", "email": "ada@example.com" },
+      "written_at": "2026-11-30T09:15:00Z",
+      "summary": "What to buy."
+    },
+    {
+      "id": "note-ffffffff",
+      "title": null,
+      "body": { "kind": "link", "url": "https://example.com/paper", "caption": "The paper" },
+      "tags": ["done"],
+      "labels": {},
+      "words": 0,
+      "weight": 0.5,
+      "pinned": false,
+      "author": { "name": "Grace" },
+      "written_at": "2026-11-29T18:00:00+01:00"
+    }
+  ]
+}

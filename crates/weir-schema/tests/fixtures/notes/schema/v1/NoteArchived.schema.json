@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A note was archived.",
+  "x-permission": "note.archive",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "reason"],
+  "properties": {
+    "id": { "$ref": "shared.schema.json#/$defs/note_id" },
+    "reason": { "type": "string", "enum": ["done", "duplicate", "spam"] },
+    "note": { "type": "string", "maxLength": 500 }
+  },
+  "examples": [
+    { "id": "note-0a1b2c3d", "reason": "done" },
+    { "id": "note-12345678", "reason": "duplicate", "note": "Kept the older one." }
+  ]
+}
