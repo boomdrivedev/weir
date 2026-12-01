@@ -398,6 +398,7 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
         return Exit::Usage;
     }
     let outputs = weir_schema::Outputs {
+        form: weir_schema::Form::Store,
         rust: rust.as_deref(),
         typescript: typescript.as_deref(),
     };

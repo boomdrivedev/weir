@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use super::notes::{committed, holds_its_instances};
-use crate::{check_schema, documents, read_schema, rust, Form, Schema};
+use super::notes::{committed, copy, holds_its_instances};
+use crate::{check, check_schema, documents, generate, read_schema, rust, Form, Outputs, Schema};
 
 /// The test schema of calls' folder, and the files beside it.
 pub(crate) fn fixtures() -> PathBuf {
@@ -82,4 +82,53 @@ fn the_rust_of_calls_names_no_livestore_item() {
             assert!(!text.contains(item), "{name} names {item}");
         }
     }
+}
+
+/// The Rust of calls alone, written into or read from `dir`.
+fn rust_of_calls(dir: &std::path::Path) -> Outputs<'_> {
+    Outputs {
+        form: Form::Calls,
+        rust: Some(dir),
+        typescript: None,
+    }
+}
+
+#[test]
+fn two_folders_one_schema_of_calls() {
+    let here = fixtures().join("schema");
+    let scratch = tempfile::tempdir().unwrap();
+    let there = scratch.path().join("elsewhere/a schema of calls");
+    copy(&here, &there);
+    let (rust_here, rust_there) = (scratch.path().join("here"), scratch.path().join("there"));
+    generate(&here, &rust_of_calls(&rust_here)).unwrap();
+    generate(&there, &rust_of_calls(&rust_there)).unwrap();
+    let read = |dir: &std::path::Path| -> Vec<(String, Vec<u8>)> {
+        let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                let name = entry.file_name().to_string_lossy().into_owned();
+                (name, std::fs::read(entry.path()).unwrap())
+            })
+            .collect();
+        files.sort();
+        files
+    };
+    let (written_here, written_there) = (read(&rust_here), read(&rust_there));
+    let names: Vec<&str> = written_here.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["mod.rs", "v1.rs"]);
+    assert!(written_here == written_there, "the Rust of calls differs");
+    for (name, bytes) in &written_here {
+        let text = String::from_utf8_lossy(bytes);
+        assert!(!text.contains("elsewhere"), "{name} holds the copy's path");
+    }
+}
+
+#[test]
+fn check_passes_where_the_rust_of_calls_is_alike() {
+    let differences = check(
+        &fixtures().join("schema"),
+        &rust_of_calls(&fixtures().join("rust")),
+    );
+    assert_eq!(differences.unwrap(), []);
 }

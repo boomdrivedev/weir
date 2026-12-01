@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use super::notes::{emitter_notes, fixtures};
-use crate::{check, compare, Files, How, Kind, Outputs};
+use crate::{check, compare, Files, Form, How, Kind, Outputs};
 
 /// Copies each file of the folder at `from` into the folder at `to`.
 fn copy(from: &Path, to: &Path) {
@@ -63,6 +63,7 @@ fn named(differences: &[crate::Difference]) -> Vec<(String, How)> {
 
 fn rust_alone(dir: &Path) -> Outputs<'_> {
     Outputs {
+        form: Form::Store,
         rust: Some(dir),
         typescript: None,
     }
