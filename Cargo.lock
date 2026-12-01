@@ -1068,7 +1068,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 [[package]]
 name = "livestore-core"
 version = "0.0.0"
-source = "git+https://github.com/livestorejs/livestore-contrib?rev=a5346d4ac60f9046f39a10353dbe199e20703e39#a5346d4ac60f9046f39a10353dbe199e20703e39"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=cf7fd4cb121b046e8785303ec9d06faf3b9b75e5#cf7fd4cb121b046e8785303ec9d06faf3b9b75e5"
 dependencies = [
  "serde",
  "serde_json",
@@ -1078,7 +1078,7 @@ dependencies = [
 [[package]]
 name = "livestore-macros"
 version = "0.0.0"
-source = "git+https://github.com/livestorejs/livestore-contrib?rev=a5346d4ac60f9046f39a10353dbe199e20703e39#a5346d4ac60f9046f39a10353dbe199e20703e39"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=cf7fd4cb121b046e8785303ec9d06faf3b9b75e5#cf7fd4cb121b046e8785303ec9d06faf3b9b75e5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1088,7 +1088,7 @@ dependencies = [
 [[package]]
 name = "livestore-schema"
 version = "0.0.0"
-source = "git+https://github.com/livestorejs/livestore-contrib?rev=a5346d4ac60f9046f39a10353dbe199e20703e39#a5346d4ac60f9046f39a10353dbe199e20703e39"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=cf7fd4cb121b046e8785303ec9d06faf3b9b75e5#cf7fd4cb121b046e8785303ec9d06faf3b9b75e5"
 dependencies = [
  "base64 0.22.1",
  "indexmap",

@@ -17,10 +17,9 @@ proc-macro2.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
-# LiveStore's Rust client, at livestore-contrib's main of 2026-11-25: the
-# tests build the generated Rust against it and check each event's name.
-# No crate of it is on crates.io, so it is taken by its revision.
-livestore-schema = { git = "https://github.com/livestorejs/livestore-contrib", rev = "a5346d4ac60f9046f39a10353dbe199e20703e39" }
+# LiveStore's Rust client, at the workspace's revision: the tests build
+# the generated Rust against it and check each event's name.
+livestore-schema.workspace = true
 serde.workspace = true
 
 [lib]
