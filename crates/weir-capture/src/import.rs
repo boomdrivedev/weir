@@ -1,11 +1,12 @@
-//! The import line, the fourth line C.1 shows: printed only by an import
-//! and read only by a host's import operation, never by `take` (63, 64,
-//! 75a). It carries one capture read before its inbox existed, with the
-//! pointer, signals and moves it was read with (37 to 39). It is read as an
-//! adapter's lines are, each field checked by name so a refusal names it,
-//! as `import.signals[1].kind`, and a field the line's shape does not name
-//! ignored (core.6); it is written as one line of compact JSON, which reads
-//! back the same (C.1).
+//! The import line, the fourth line: printed only by an import and read
+//! only by a host's import operation, never by `take`
+//! (an-import-is-written-by-the-import-operation-alone). It carries one
+//! capture read before its inbox existed, with the pointer, signals and
+//! moves it was read with. It is read as an adapter's lines are, each field
+//! checked by name so a refusal names it, as `import.signals[1].kind`, and
+//! a field the line's shape does not name ignored
+//! (an-offer-is-taken-only-whole); it is written as one line of compact
+//! JSON, which reads back the same.
 
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -17,28 +18,32 @@ use crate::line::{
     Malformed, Nature,
 };
 
-/// One capture an import read, with its pointer, signals and moves (63).
+/// One capture an import read, with its pointer, signals and moves
+/// (an-import-is-written-by-the-import-operation-alone).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ImportLine {
     pub capture: ImportLineCapture,
-    /// As the body gave it, byte for byte, and never checked (37).
+    /// As the body gave it, byte for byte, and never checked
+    /// (an-import-is-written-by-the-import-operation-alone).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pointer: Option<String>,
-    /// Always `import:<body>` (22).
+    /// Always `import:<body>`.
     #[serde(serialize_with = "came_in")]
     pub came_in: CameIn,
-    /// The body's, in its order, numbered from 1 (27).
+    /// The body's, in its order, numbered from 1
+    /// (a-signals-identity-is-its-key-and-its-number).
     pub signals: Vec<ImportLineSignal>,
     pub moves: Vec<ImportLineMove>,
 }
 
 /// The capture: an offer's object without raw material or an excerpt
-/// (37, 63; C.1).
+/// (an-import-is-written-by-the-import-operation-alone).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ImportLineCapture {
     pub key: Key,
     pub source: String,
-    /// In RFC 3339 with its offset, as the body gave it (5; core.8).
+    /// In RFC 3339 with its offset, as the body gave it
+    /// (an-event-time-is-the-time-at-the-source).
     pub event_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
@@ -47,10 +52,12 @@ pub struct ImportLineCapture {
 }
 
 /// One signal as the body read it: every field of a signal, its excerpt
-/// never cut or looked for (25, 37).
+/// never cut or looked for
+/// (an-import-is-written-by-the-import-operation-alone).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ImportLineSignal {
-    /// Its number in the body's order, from 1 (27).
+    /// Its number in the body's order, from 1
+    /// (a-signals-identity-is-its-key-and-its-number).
     pub n: u64,
     pub kind: Nature,
     pub asserted_by: String,
@@ -64,7 +71,9 @@ pub struct ImportLineSignal {
 
 /// One move the body made on a signal, by the signal's number. Its word is
 /// kept as it stands, one of the six or not, with its consequence or not,
-/// for the import operation to take or leave unmoved (30, 31, 39; core.25).
+/// for the import operation to take or leave unmoved
+/// (an-import-is-written-by-the-import-operation-alone,
+/// a-signal-has-at-most-one-standing-move).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ImportLineMove {
     pub signal: u64,
@@ -73,7 +82,8 @@ pub struct ImportLineMove {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
     /// The reason or note the body gave with the move, as written, for the
-    /// import operation to keep with it (39; C.2).
+    /// import operation to keep with it
+    /// (an-import-is-written-by-the-import-operation-alone).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -92,9 +102,9 @@ struct Wrapped<'a> {
 }
 
 impl ImportLine {
-    /// The line as an import prints it: one line of JSON in C.1's order,
-    /// every newline inside a value escaped, an absent option left out, and
-    /// no newline at its end.
+    /// The line as an import prints it: one line of JSON, its fields always
+    /// in one order, every newline inside a value escaped, an absent option
+    /// left out, and no newline at its end.
     pub fn to_json(&self) -> String {
         serde_json::to_string(&Wrapped { import: self }).expect("an import line is always JSON")
     }
@@ -750,7 +760,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_is_written_in_c1s_order() {
+    fn a_line_is_written_with_its_fields_in_one_order() {
         let written = read_import_line(RELEASE).unwrap().to_json();
         assert_eq!(
             written,

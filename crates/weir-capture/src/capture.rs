@@ -1,6 +1,7 @@
 //! The capture's record, `weir-capture/1`: one event as an inbox records
-//! it, in recutils (16, 17, 22, 40; C.2; core.22). Its own signal is handed
-//! to the inbox beside it, and recorded by `weir-signals`.
+//! it, in recutils (records-are-recutils-at-rest-and-json-in-flight,
+//! every-record-names-its-format-and-major). Its own signal is handed to
+//! the inbox beside it, and recorded by `weir-signals`.
 
 use std::fmt;
 
@@ -11,10 +12,11 @@ use crate::key::Key;
 use crate::rec::{self, RecError, Record};
 use crate::Facts;
 
-/// The format and major every capture's record names (40).
+/// The format and major every capture's record names
+/// (every-record-names-its-format-and-major).
 pub const FORMAT: &str = "weir-capture/1";
 
-/// How a capture came in (22).
+/// How a capture came in.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CameIn {
     /// From a run of the adapter named.
@@ -55,26 +57,30 @@ impl fmt::Display for CameIn {
 pub struct Capture {
     pub key: Key,
     pub source: String,
-    /// As offered (16; core.8).
+    /// As offered (an-event-time-is-the-time-at-the-source).
     pub event_at: String,
     pub title: Option<String>,
     pub url: Option<String>,
-    /// `<machine>:<path>`, only where something was banked (17; core.11).
+    /// `<machine>:<path>`, only where something was banked
+    /// (raw-material-is-banked-whole-before-its-capture).
     pub pointer: Option<String>,
     pub came_in: CameIn,
-    /// The machine that took it, by its short hostname (17, 22).
+    /// The machine that took it, by its short hostname
+    /// (the-eight-format-rulings-of-the-capture-contract).
     pub machine: String,
-    /// When it was taken, in RFC 3339 in UTC (22).
+    /// When it was taken, in RFC 3339 in UTC.
     pub taken_at: String,
-    /// That it has no own signal and no reading (19).
+    /// That it has no own signal and no reading
+    /// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write).
     pub unread: bool,
     /// The facts its offer stated, written last as one `fact` field per
-    /// value; never a joined fact (16, 121; C.2, C.9; core.57).
+    /// value; never a joined fact
+    /// (a-fact-is-a-name-with-values-of-one-of-three-sorts).
     pub facts: Facts,
 }
 
 impl Capture {
-    /// The record, `format` first, then the fields in C.2's order, each
+    /// The record, `format` first, then the other fields in order, each
     /// with no value left out.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();

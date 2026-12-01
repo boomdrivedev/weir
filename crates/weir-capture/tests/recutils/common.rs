@@ -18,7 +18,8 @@ fn run(program: &str, args: &[&str], text: &str) -> Output {
         .unwrap_or_else(|error| panic!("{program} is not on PATH: {error}"))
 }
 
-/// Holds `text` to `recfix`, as a write is held before it lands (core.24).
+/// Holds `text` to `recfix`, as a write is held before it lands
+/// (records-are-recutils-at-rest-and-json-in-flight).
 pub fn recfix(text: &str) {
     let output = run("recfix", &[], text);
     assert!(

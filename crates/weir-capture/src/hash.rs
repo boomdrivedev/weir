@@ -1,6 +1,6 @@
 //! The content hash the built-in adapters key files by: sha256, as 64
 //! lowercase hexadecimal digits, the same for the same bytes whatever the
-//! file's name (61, 62; C.6; core.34).
+//! file's name (the-built-in-adapters-speak-the-contract-like-any-adapter).
 
 use std::fmt::Write as _;
 use std::io::{self, Read};

@@ -21,7 +21,8 @@ pub enum Call {
 pub type Calls = Rc<RefCell<Vec<Call>>>;
 
 /// An inbox that answers `holds` from the keys it held before the take,
-/// as an inbox read from one tip does (43), and keeps every write.
+/// as an inbox read from one tip does (each-capture-lies-where-its-key-fixes),
+/// and keeps every write.
 pub struct FakeInbox {
     pub calls: Calls,
     pub held: BTreeSet<String>,

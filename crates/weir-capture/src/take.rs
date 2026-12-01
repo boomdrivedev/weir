@@ -1,9 +1,10 @@
 //! Taking lines: the seven steps a host takes each line of a run or an
-//! intake in (13 to 23, 75, 76; C.1), fixed here so that every host takes
-//! the same lines the same way (24; I8). The host hands in what is its
-//! own: its inbox and its raw bank on this machine, as the two traits
-//! below, and the machine's name, the taken-at time, the limit and how the
-//! lines came in, as a [`Take`] (core.1, core.14).
+//! intake in, fixed here so that every host takes the same lines the same
+//! way (two-hosts-given-the-same-lines-write-the-same-records). The host
+//! hands in what is its own: its inbox and its raw bank on this machine,
+//! as the two traits below, and the machine's name, the taken-at time, the
+//! limit and how the lines came in, as a [`Take`]
+//! (no-crate-keeps-state-or-outlives-its-call).
 
 use std::collections::HashSet;
 use std::fmt;
@@ -36,18 +37,21 @@ impl std::error::Error for Refusal {}
 
 /// The host's inbox, as taking needs it.
 pub trait Inbox {
-    /// Whether the inbox holds a capture under `key` (14).
+    /// Whether the inbox holds a capture under `key`
+    /// (an-inbox-holds-one-capture-per-key).
     fn holds(&self, key: &Key) -> bool;
 
     /// Writes the capture and its own signal, when it has one, in one
-    /// write (19; core.13); or answers that the tip the write would land on
-    /// holds its key, which another writer landed first, and writes nothing
-    /// (14); or refuses naming why.
+    /// write (a-capture-its-own-signal-and-a-rules-move-land-in-one-write);
+    /// or answers that the tip the write would land on holds its key, which
+    /// another writer landed first, and writes nothing
+    /// (an-inbox-holds-one-capture-per-key); or refuses naming why.
     fn write(&mut self, taken: &Taken) -> Result<Wrote, Refusal>;
 }
 
 /// What the inbox's write did with a capture: wrote it, or found its key
-/// held at the tip the write would land on (14;
+/// held at the tip the write would land on
+/// (an-inbox-holds-one-capture-per-key,
 /// a-key-held-at-the-tip-is-counted-held-and-its-bank-let-go).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wrote {
@@ -61,8 +65,9 @@ pub enum Wrote {
 pub trait Bank {
     /// Banks a capture's raw files, whole and byte for byte, and the whole
     /// text of its own excerpt when that was cut, under the capture's name
-    /// (17, 18, 21); returns the path on this machine where the capture's
-    /// material now lies.
+    /// (raw-material-is-banked-whole-before-its-capture,
+    /// the-excerpt-cut-is-one-function); returns the path on this machine
+    /// where the capture's material now lies.
     fn bank(
         &mut self,
         key: &Key,
@@ -71,7 +76,8 @@ pub trait Bank {
     ) -> Result<String, Refusal>;
 
     /// Removes what [`Bank::bank`] banked for `key`, whose capture was not
-    /// written, so nothing a taken capture does not name is kept (18).
+    /// written, so nothing a taken capture does not name is kept
+    /// (raw-material-is-banked-whole-before-its-capture).
     fn discard(&mut self, key: &Key);
 }
 
@@ -84,20 +90,22 @@ pub struct RawFile {
 }
 
 /// What one write hands the inbox: the capture, with its own signal when
-/// its offer carried an own excerpt or a rule matched it as it landed (19,
-/// 127), and the move of the rule its keeper's policy gave (126, 128).
+/// its offer carried an own excerpt or a rule matched it as it landed
+/// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write), and the
+/// move of the rule its keeper's policy gave
+/// (take-reads-the-policy-in-the-captures-write).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taken {
     pub capture: Capture,
     pub own_signal: Option<OwnSignal>,
     /// The move of the first rule whose match held, written in the
     /// capture's write, none where the take was given no policy or no rule
-    /// matched (126, 128; core.60).
+    /// matched (take-reads-the-policy-in-the-captures-write).
     pub rule_move: Option<RuleMove>,
 }
 
 /// A rule's move of its capture's own signal, `<key>#1`, by
-/// `rule:<rule>`, in no batch (128; core.60).
+/// `rule:<rule>`, in no batch (take-reads-the-policy-in-the-captures-write).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleMove {
     /// The rule's name.
@@ -105,26 +113,29 @@ pub struct RuleMove {
     pub outcome: RuleOutcome,
 }
 
-/// What a rule's move does (128).
+/// What a rule's move does (take-reads-the-policy-in-the-captures-write).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuleOutcome {
     /// A join, for a rule that launches or gives a person's turn: into
     /// the rule's current item at the tip the write lands on, or into the
-    /// item it makes under `item` where the rule has none (record 0011).
+    /// item it makes under `item` where the rule has none
+    /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     Join { priority: Priority, item: String },
-    /// A drop, with the rule's reason (30).
+    /// A drop, with the rule's reason
+    /// (take-reads-the-policy-in-the-captures-write).
     Drop { reason: String },
 }
 
 /// A capture's own signal, as `weir-signals` records it: every field as
-/// offered but its excerpt, which is the text as cut (20); or a rule's own
-/// signal of a capture with no own excerpt, its capture's title, or its
-/// key, with no nature (127).
+/// offered but its excerpt, which is the text as cut
+/// (the-excerpt-cut-is-one-function); or a rule's own signal of a capture
+/// with no own excerpt, its capture's title, or its key, with no nature
+/// (a-signals-excerpt-stands-verbatim-in-its-raw-material).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OwnSignal {
-    /// `<key>#1` (27).
+    /// `<key>#1` (a-signals-identity-is-its-key-and-its-number).
     pub signal: String,
-    /// None for an own signal a rule made (127).
+    /// None for an own signal a rule made.
     pub kind: Option<Nature>,
     pub asserted_by: String,
     pub assertion: String,
@@ -138,14 +149,16 @@ pub struct OwnSignal {
 }
 
 /// What the host hands taking: the machine taking, by its short hostname
-/// (17), when, the limit, and how the lines came in (22); and, where it
-/// keeps one, its keeper's policy, its people list and the machine's time
-/// zone (126; core.14).
+/// (the-eight-format-rulings-of-the-capture-contract), when, the limit,
+/// and how the lines came in; and, where it keeps one, its keeper's policy,
+/// its people list and the machine's time zone
+/// (two-hosts-given-the-same-lines-write-the-same-records).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Take {
     machine: String,
     taken_at: String,
-    /// The taken-at time, the time a rule is read at (125).
+    /// The taken-at time, the time a rule is read at
+    /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
     taken_at_instant: jiff::Timestamp,
     limit: usize,
     came_in: CameIn,
@@ -153,7 +166,9 @@ pub struct Take {
 }
 
 /// A keeper's policy, the people list its facts are joined from, and the
-/// time zone a rule's window is read in (C.5, C.9).
+/// time zone a rule's window is read in
+/// (weir-policy-alone-reads-the-facts-the-people-list-and-the-policy,
+/// cadence-reads-a-schedule-the-last-run-and-now-alone).
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Keeper {
     policy: Policy,
@@ -226,8 +241,9 @@ impl Take {
     }
 
     /// The take, given its keeper's policy, the people list and the
-    /// machine's time zone, reads the policy in each capture's write (126;
-    /// core.60). A take given none reads no rule.
+    /// machine's time zone, reads the policy in each capture's write
+    /// (take-reads-the-policy-in-the-captures-write). A take given none
+    /// reads no rule.
     pub fn with_policy(self, policy: Policy, people: People, zone: TimeZone) -> Take {
         Take {
             keeper: Some(Keeper {
@@ -258,7 +274,7 @@ impl Take {
 }
 
 /// One line refused: its number, from 1, the key it offered where it had
-/// one, and why (15).
+/// one, and why (a-run-is-recorded-whole).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Refused {
     pub line: usize,
@@ -267,9 +283,10 @@ pub struct Refused {
     pub reason: String,
 }
 
-/// What taking reports of a run or an intake (23, 76), which the host
-/// keeps or prints as JSON (C.2: JSON only in flight), as `weir-report/1`
-/// when it prints it last (C.7).
+/// What taking reports of a run or an intake (a-run-is-recorded-whole),
+/// which the host keeps or prints as JSON
+/// (records-are-recutils-at-rest-and-json-in-flight), as `weir-report/1`
+/// when it prints it last (weir-conform-holds-a-host-through-one-seam).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Report {
     /// The keys taken, in the order of their lines.
@@ -294,8 +311,8 @@ pub struct Report {
 impl Report {
     /// The report of a run that has ended: complete only when a completion
     /// was read and the adapter exited reporting success, and the last
-    /// cursor read kept only then (9, 23; core.15). An intake, where no
-    /// adapter ran, finishes with `true`.
+    /// cursor read kept only then (a-run-is-recorded-whole). An intake,
+    /// where no adapter ran, finishes with `true`.
     pub fn finish(mut self, exited_ok: bool) -> Report {
         self.complete = exited_ok && self.listed.is_some();
         self.cursor = if self.complete {
@@ -306,11 +323,13 @@ impl Report {
         self
     }
 
-    /// The report as a host prints it, last of everything it prints (C.7):
-    /// one line of compact JSON naming [`REPORT_FORMAT`], then the keys
-    /// taken, the count held, each refusal, the listing's count where a
-    /// completion was read, each failure, the cursor kept where one was,
-    /// and whether the run was complete (23, 76; core.22).
+    /// The report as a host prints it, last of everything it prints
+    /// (weir-conform-holds-a-host-through-one-seam): one line of compact
+    /// JSON naming [`REPORT_FORMAT`], then the keys taken, the count held,
+    /// each refusal, the listing's count where a completion was read, each
+    /// failure, the cursor kept where one was, and whether the run was
+    /// complete (a-run-is-recorded-whole,
+    /// every-record-names-its-format-and-major).
     pub fn to_json(&self) -> String {
         let written = Written {
             format: REPORT_FORMAT,
@@ -326,7 +345,8 @@ impl Report {
     }
 }
 
-/// The format and major a printed report names (C.7; core.22).
+/// The format and major a printed report names
+/// (every-record-names-its-format-and-major).
 pub const REPORT_FORMAT: &str = "weir-report/1";
 
 /// A report as [`Report::to_json`] writes it, its fields in this order.
@@ -383,8 +403,9 @@ impl std::error::Error for ReportError {}
 /// writes it, read back into the report it was written from: the cursor
 /// kept is read as the run's last cursor too, all a report holds of it.
 /// An object naming another format, lacking a field, or holding one out
-/// of its shape, is refused naming the field (core.22); a field the format
-/// does not name is ignored.
+/// of its shape, is refused naming the field
+/// (every-record-names-its-format-and-major); a field the format does not
+/// name is ignored.
 pub fn read_report(text: &str) -> Result<Report, ReportError> {
     let value: Value = serde_json::from_str(text)
         .map_err(|error| ReportError::whole(format!("the report is not JSON: {error}")))?;
@@ -513,16 +534,21 @@ fn optional_string(
     }
 }
 
-/// Takes `lines`, a run's or an intake's, in the seven steps of C.1: each
-/// line is checked, and a malformed line or an offer that fails the
-/// contract is refused, named and passed over (13, 15); a key the inbox
-/// holds, or that an earlier line of `lines` was taken under, is counted
-/// held, and nothing is banked or written for it (14); every other offer's
-/// raw files are read from `raw_place` and banked whole, with its excerpt's
-/// whole text when cut, before its capture is written, pointing at what
-/// was banked (17, 18, 21). The report holds what the lines took, held and
-/// refused, their completion and their last cursor, for the host to
-/// [`Report::finish`] once the adapter has exited (23).
+/// Takes `lines`, a run's or an intake's, in seven steps: each line is
+/// checked, and a malformed line or an offer that fails the contract is
+/// refused, named and passed over
+/// (an-adapter-line-is-one-offer-cursor-or-completion,
+/// an-offer-is-taken-only-whole); a key the inbox holds, or that an
+/// earlier line of `lines` was taken under, is counted held, and nothing
+/// is banked or written for it (an-inbox-holds-one-capture-per-key); every
+/// other offer's raw files are read from `raw_place` and banked whole,
+/// with its excerpt's whole text when cut, before its capture is written,
+/// pointing at what was banked
+/// (raw-material-is-banked-whole-before-its-capture,
+/// the-excerpt-cut-is-one-function). The report holds what the lines took,
+/// held and refused, their completion and their last cursor, for the host
+/// to [`Report::finish`] once the adapter has exited
+/// (a-run-is-recorded-whole).
 pub fn take<L: AsRef<str>>(
     lines: impl IntoIterator<Item = L>,
     raw_place: Option<&Path>,
@@ -579,15 +605,19 @@ pub fn take<L: AsRef<str>>(
 }
 
 /// Banks and writes one offer whose key the inbox does not hold, or says
-/// why not: steps 3 to 6 of C.1. An own excerpt, cut to the limit, becomes
-/// the capture's one signal, written with it in one write, and the capture
-/// is not unread; every other capture is written unread (19, 20). A take
-/// given a policy reads it at the taken-at time, for an own excerpt's
-/// signal or, where there is none, for the capture as it lands; a capture
-/// a rule matches as it lands is its own signal, and the rule's move is
-/// handed over in the same write (125 to 128; core.13, core.60). When the
-/// inbox refuses the write, or finds the key held at the tip it would land
-/// on, what was banked for it is discarded (14, 18).
+/// why not. An own excerpt, cut to the limit, becomes the capture's one
+/// signal, written with it in one write, and the capture is not unread;
+/// every other capture is written unread
+/// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+/// the-excerpt-cut-is-one-function). A take given a policy reads it at the
+/// taken-at time, for an own excerpt's signal or, where there is none, for
+/// the capture as it lands; a capture a rule matches as it lands is its
+/// own signal, and the rule's move is handed over in the same write
+/// (take-reads-the-policy-in-the-captures-write). When the inbox refuses
+/// the write, or finds the key held at the tip it would land on, what was
+/// banked for it is discarded
+/// (a-key-held-at-the-tip-is-counted-held-and-its-bank-let-go,
+/// raw-material-is-banked-whole-before-its-capture).
 fn take_offer(
     offer: Offer,
     raw_place: Option<&Path>,
@@ -610,7 +640,8 @@ fn take_offer(
         match bank.bank(&offer.key, &files, whole_excerpt) {
             Ok(path) => Some(format!("{}:{path}", how.machine)),
             Err(refusal) => {
-                // Whatever it banked before refusing is not kept (18).
+                // Whatever it banked before refusing is not kept
+                // (raw-material-is-banked-whole-before-its-capture).
                 bank.discard(&offer.key);
                 return Err(format!("the bank refused the raw material: {refusal}"));
             }
@@ -686,7 +717,7 @@ fn take_offer(
 }
 
 /// The move of `rule`, its item named for the taken-at time read in the
-/// machine's zone (128; C.9).
+/// machine's zone (take-reads-the-policy-in-the-captures-write).
 fn rule_move(rule: &Rule, taken_at: jiff::Timestamp, zone: &TimeZone) -> RuleMove {
     let outcome = match &rule.outcome {
         Outcome::Drop(reason) => RuleOutcome::Drop {
@@ -707,7 +738,8 @@ fn rule_move(rule: &Rule, taken_at: jiff::Timestamp, zone: &TimeZone) -> RuleMov
 
 /// The raw files `raw` names, read whole from `raw_place`; a file that is
 /// missing, cannot be read or resolves outside the raw place refuses the
-/// offer, as does any raw material named with no raw place (6, 18).
+/// offer, as does any raw material named with no raw place
+/// (raw-material-is-banked-whole-before-its-capture).
 fn read_raw(raw: &[String], raw_place: Option<&Path>) -> Result<Vec<RawFile>, String> {
     if raw.is_empty() {
         return Ok(Vec::new());

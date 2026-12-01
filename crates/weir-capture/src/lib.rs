@@ -1,24 +1,31 @@
 //! The capture contract of the statement in boomdrivedev/blueprints
 //! `design/weir/requirements.md`: what an adapter tells a host, and what a
 //! host does with it, fixed once so that every host given the same lines
-//! writes the same records (24).
+//! writes the same records
+//! (two-hosts-given-the-same-lines-write-the-same-records).
 //!
-//! The crate holds an adapter's lines, offers, cursors and completions, read
-//! and written as JSON Lines (1 to 10; C.1); the import line, the fourth
-//! line, which an import prints and a host's import operation alone reads,
-//! never `take` (63, 75a; C.1); the key rule (3, 4); an
-//! adapter's declaration, its configuration's schema and the command line a
-//! run is started with (11, 12, 72 to 74); the sha256 content hash the
-//! built-in adapters key files by (C.6); the cut of an own excerpt (20);
-//! the capture's record, `weir-capture/1`, in recutils (16, 17, 22; C.2);
-//! `take`, the seven steps a host takes lines in, through the inbox and
-//! the raw bank the host hands it (13 to 24, 75 to 77; C.1); and the
-//! report of a run, an intake or an import, written and read as
-//! `weir-report/1`, the object a host prints last (23, 76; C.7).
+//! The crate holds an adapter's lines, offers, cursors and completions,
+//! read and written as JSON Lines
+//! (an-adapter-line-is-one-offer-cursor-or-completion); the import line,
+//! the fourth line, which an import prints and a host's import operation
+//! alone reads, never `take`
+//! (an-import-is-written-by-the-import-operation-alone); the key rule
+//! (one-event-has-one-key-everywhere); an adapter's declaration, its
+//! configuration's schema and the command line a run is started with; the
+//! sha256 content hash the built-in adapters key files by
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter); the cut of
+//! an own excerpt (the-excerpt-cut-is-one-function); the capture's record,
+//! `weir-capture/1`, in recutils
+//! (records-are-recutils-at-rest-and-json-in-flight); `take`, the seven
+//! steps a host takes lines in, through the inbox and the raw bank the
+//! host hands it; and the report of a run, an intake or an import, written
+//! and read as `weir-report/1`, the object a host prints last
+//! (a-run-is-recorded-whole, weir-conform-holds-a-host-through-one-seam).
 //!
 //! Every function answers from its arguments alone: the machine's name, the
 //! taken-at time, the limit and the raw place are the caller's to hand in,
-//! and every write is one the caller's inbox or bank makes (core.1).
+//! and every write is one the caller's inbox or bank makes
+//! (no-crate-keeps-state-or-outlives-its-call).
 
 pub mod capture;
 pub mod cut;
