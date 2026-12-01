@@ -123,8 +123,6 @@ pub enum OpenError {
     Name(String),
     /// The drive is not an id.
     Drive(String),
-    /// The first client id is empty or holds a space.
-    ClientId(String),
     /// `host.toml` is at the path the tool gave and does not read: the
     /// error names the file and each refusal.
     Attachment(weir_attach::AttachmentError),
@@ -163,10 +161,6 @@ impl fmt::Display for OpenError {
             OpenError::Drive(drive) => write!(
                 f,
                 "the drive `{drive}` is not a drive's id: letters, digits, `-` and `_`, and not empty"
-            ),
-            OpenError::ClientId(given) => write!(
-                f,
-                "the first client id `{given}` is empty or holds a space"
             ),
             OpenError::Attachment(error) => {
                 write!(f, "the store did not open, as host.toml does not read:\n{error}")
@@ -253,9 +247,6 @@ pub struct Opening {
     /// The store's schema, as LiveStore keeps it: its events, its tables
     /// and the materializer of each event.
     pub schema: Arc<Schema>,
-    /// The client id to keep where the store's folder holds none: a store
-    /// that the tool wrote before under its own client id keeps it.
-    pub first_client_id: Option<String>,
     /// The path of `host.toml` and the source of the store's sync tokens,
     /// or neither, for a tool that never syncs.
     pub attached: Option<Attached>,
@@ -263,14 +254,13 @@ pub struct Opening {
 
 impl Opening {
     /// The store `name` of the drive `drive`, in the state folder `state`,
-    /// with the schema `schema`, no first client id and no `host.toml`.
+    /// with the schema `schema` and no `host.toml`.
     pub fn new(state: &Path, name: &str, drive: &str, schema: Arc<Schema>) -> Opening {
         Opening {
             state: state.to_path_buf(),
             name: name.to_string(),
             drive: drive.to_string(),
             schema,
-            first_client_id: None,
             attached: None,
         }
     }
@@ -336,7 +326,7 @@ pub async fn open(
     std::fs::create_dir_all(&folder)
         .map_err(|error| at(format!("its folder could not be made: {error}")))?;
     let lock = take_lock(&folder)?;
-    let client_id = client_id(&folder, opening.first_client_id.as_deref())?;
+    let client_id = client_id(&folder)?;
 
     install_tls();
     let leader_folder = folder.clone();
@@ -555,10 +545,9 @@ fn take_lock(folder: &Path) -> Result<File, OpenError> {
     }
 }
 
-/// The client id that the folder keeps, else `first`, else 16 random bytes
-/// in lowercase hex, kept in the folder through a file beside it renamed
-/// onto it.
-fn client_id(folder: &Path, first: Option<&str>) -> Result<String, OpenError> {
+/// The client id that the folder keeps, else 16 random bytes in lowercase
+/// hex, kept in the folder through a file beside it renamed onto it.
+fn client_id(folder: &Path) -> Result<String, OpenError> {
     let path = folder.join(CLIENT_ID);
     let at = |why: String| OpenError::Folder {
         folder: folder.to_path_buf(),
@@ -570,18 +559,10 @@ fn client_id(folder: &Path, first: Option<&str>) -> Result<String, OpenError> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(at(format!("its client id could not be read: {error}"))),
     }
-    let made = match first {
-        Some(first) if first.is_empty() || first.chars().any(char::is_whitespace) => {
-            return Err(OpenError::ClientId(first.to_string()))
-        }
-        Some(first) => first.to_string(),
-        None => {
-            let mut bytes = [0u8; 16];
-            getrandom::fill(&mut bytes)
-                .map_err(|error| at(format!("no client id could be made: {error}")))?;
-            bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-        }
-    };
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)
+        .map_err(|error| at(format!("no client id could be made: {error}")))?;
+    let made: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
     let beside = folder.join(format!("{CLIENT_ID}.new"));
     std::fs::write(&beside, format!("{made}\n"))
         .and_then(|()| std::fs::rename(&beside, &path))
