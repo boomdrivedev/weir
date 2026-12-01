@@ -83,3 +83,15 @@ asserts what the scenario says, and each passed above.
 | Requirement | Where it holds |
 |---|---|
 | weir renews a held token before it ends, and keeps none | `a_held_token_not_due`, `a_held_token_due`, `a_held_token_of_another_store` (`crates/weir-attach/src/tests/tokens.rs`), unchanged, passed in `attach:test`. `crates/weir-attach/src/tokens.rs`'s module doc says that `weir-attach` keeps no token past a call, and that an open store's sync holds its token in memory. The sync's header provider holds the last `SyncToken` in an `Arc<Mutex<Option<SyncToken>>>` (`src/sync.rs:219`) and gives it at each ask. |
+
+## The archive
+
+`openspec archive weir-opens-a-tools-store-and-syncs-it-while-attached --yes`
+exited 0: `Task status: ✓ Complete`; `host-sync-tokens: update`
+(`~ 1 modified`), `store-sync: create` (`+ 8 added`) and `tool-stores:
+create` (`+ 7 added`); `Totals: + 15, ~ 1, - 0, → 0`; `Specs updated
+successfully.` It archived the change as
+`2026-12-01-weir-opens-a-tools-store-and-syncs-it-while-attached`, with
+one non-blocking warning: `Consider splitting changes with more than 10
+deltas`. `openspec validate --specs --strict` then gave `Totals: 42
+passed, 0 failed`.
