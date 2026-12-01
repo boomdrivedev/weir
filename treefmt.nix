@@ -1,4 +1,5 @@
-_: {
+{ pkgs, lib, ... }:
+{
   # A tracked file no formatter claims and no exclude names fails the check:
   # a new file type is decided in the change that adds it.
   settings.on-unmatched = "fatal";
@@ -19,7 +20,9 @@ _: {
     # rewrite them: their lines and import lines, the records a case starts
     # from and the records it expects, the raw material a case hands a
     # host, and the input a case hands a built-in adapter. A case's
-    # case.toml stays taplo's, and its adapter script shfmt's.
+    # case.toml stays taplo's, and its adapter script shfmt's. biome.json's
+    # files leave the same folders out for the same reason: Biome reads no
+    # comment there, so its reasons are these.
     "pack/**/*.jsonl"
     "pack/**/*.rec"
     "pack/**/start/**"
@@ -55,5 +58,25 @@ _: {
   programs.yamlfmt.settings.formatter = {
     type = "basic";
     retain_line_breaks_single = true;
+  };
+
+  # The TypeScript and the JSON, laid out by Biome, devenv.nix's, with the
+  # root's biome.json, the cloud's formatter settings: the one
+  # configuration the TypeScript part's format and lint tasks read too, so
+  # the hook, root:format and each part hold a file to one Biome. It runs
+  # Biome's formatter alone; Biome's lint is root:lint-json for the JSON and
+  # schema-effect:lint for the TypeScript
+  # (each-language-with-a-linter-has-a-lint-task-of-its-own).
+  settings.formatter.biome = {
+    command = lib.getExe pkgs.biome;
+    options = [
+      "format"
+      "--write"
+      "--no-errors-on-unmatched"
+    ];
+    includes = [
+      "*.ts"
+      "*.json"
+    ];
   };
 }

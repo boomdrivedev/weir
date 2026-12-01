@@ -118,6 +118,10 @@ in
     pkgs.deadnix
     pkgs.yamllint
     config.treefmt.config.programs.taplo.package
+    # Biome formats and lints the TypeScript and the JSON, as in the cloud,
+    # with the root's one biome.json: treefmt's formatter of both, the
+    # root's lint-json, and the TypeScript part's format and lint tasks.
+    pkgs.biome
   ];
 
   # The commit hooks' config (.pre-commit-config.yaml) is linked at the top of
