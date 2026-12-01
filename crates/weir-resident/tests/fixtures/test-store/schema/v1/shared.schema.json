@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "The definitions that version 1's events share.",
+  "$defs": {
+    "note_id": {
+      "description": "A note's identity.",
+      "type": "string",
+      "pattern": "^note-[0-9a-z]{8,32}$"
+    }
+  }
+}

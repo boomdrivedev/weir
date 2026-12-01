@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 mod backend;
 mod commit;
+mod fixtures;
 mod folder;
 mod ids;
 mod names;

@@ -63,6 +63,10 @@
     # out with prettyplease from the crate's schema of calls, and a test
     # compares byte for byte.
     "crates/weir-attach/src/bodies/**"
+    # weir-resident's Rust of the cloud's test store, which weir schema gen
+    # lays out with prettyplease from the store's schema, and a test
+    # compares byte for byte.
+    "crates/weir-resident/tests/fixtures/test-store/rust/**"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"
