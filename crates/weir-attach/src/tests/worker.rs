@@ -49,7 +49,7 @@ pub(crate) enum Answer {
 pub(crate) struct Worker {
     pub origin: String,
     requests: Arc<Mutex<Vec<Request>>>,
-    answers: Arc<Mutex<VecDeque<Answer>>>,
+    connections: Arc<Mutex<usize>>,
 }
 
 impl Worker {
@@ -59,13 +59,15 @@ impl Worker {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
-        let answers = Arc::new(Mutex::new(VecDeque::from(answers)));
-        let (kept, given) = (Arc::clone(&requests), Arc::clone(&answers));
+        let mut answers = VecDeque::from(answers);
+        let connections = Arc::new(Mutex::new(0));
+        let (kept, counted) = (Arc::clone(&requests), Arc::clone(&connections));
         std::thread::spawn(move || {
             let mut held = Vec::new();
             for stream in listener.incoming() {
                 let Ok(stream) = stream else { continue };
-                let answer = given.lock().unwrap().pop_front();
+                *counted.lock().unwrap() += 1;
+                let answer = answers.pop_front();
                 if let Some(stream) = serve(stream, answer, &kept) {
                     held.push(stream);
                 }
@@ -74,18 +76,18 @@ impl Worker {
         Worker {
             origin,
             requests,
-            answers,
+            connections,
         }
+    }
+
+    /// How many connections reached the Worker.
+    pub fn connections(&self) -> usize {
+        *self.connections.lock().unwrap()
     }
 
     /// Each request received, in order.
     pub fn requests(&self) -> Vec<Request> {
         self.requests.lock().unwrap().clone()
-    }
-
-    /// Adds `answer` after those the Worker has yet to give.
-    pub fn answer(&self, answer: Answer) {
-        self.answers.lock().unwrap().push_back(answer);
     }
 }
 

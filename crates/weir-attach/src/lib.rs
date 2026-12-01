@@ -22,6 +22,7 @@ mod key;
 mod keychain;
 mod origin;
 mod statement;
+mod tokens;
 
 pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
@@ -33,6 +34,7 @@ pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
 pub use statement::Words;
+pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 
 // The calls' bodies, beside the folder `bodies` that weir's generator
 // writes: its `mod.rs` is the generator's, so the module's own file is

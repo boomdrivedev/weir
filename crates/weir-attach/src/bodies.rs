@@ -31,6 +31,7 @@ const SHARED: &str = include_str!("../schema/v1/shared.schema.json");
 
 impl Body {
     /// Each body of version 1.
+    #[cfg(test)]
     pub(crate) const ALL: [Body; 7] = [
         Body::AttachRequest,
         Body::AttachAnswer,
