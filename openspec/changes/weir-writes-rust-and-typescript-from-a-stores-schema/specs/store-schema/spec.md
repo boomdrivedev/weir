@@ -130,6 +130,22 @@ Each definition of `shared.schema.json` SHALL be named with lowercase letters, d
 - **WHEN** `v1` holds the event `NoteWritten` and `v1/shared.schema.json` defines `note_written`
 - **THEN** weir refuses the schema, naming `note_written` and the event `v1.NoteWritten`
 
+### Requirement: A schema holds only the shapes both sides write
+
+weir SHALL refuse, naming the file and the place: an object whose `required` names a property it does not name; `properties` or `additionalProperties` where `type` is not `object`; a `const` that is not text; an `enum` that lists one text twice; an item of a `oneOf` that is no object given in place; a shared definition that refers to itself; and an event or a definition named `Events` or `Schema` in the code, or a definition named in the code as another is.
+
+#### Scenario: A required property not named
+- **WHEN** an event's file gives, at `/properties/body`, an object with `"required": ["text"]` and no property `text`
+- **THEN** weir refuses the schema, naming the file and `/properties/body/required`
+
+#### Scenario: A definition that refers to itself
+- **WHEN** `v1/shared.schema.json` defines `chain`, whose items refer to `link`, and `link`, whose items refer to `chain`
+- **THEN** weir refuses the schema, naming `v1/shared.schema.json`, `/$defs/chain` and `/$defs/link`
+
+#### Scenario: An event named as an import
+- **WHEN** a version's folder holds `Events.schema.json`
+- **THEN** weir refuses the schema, naming `v1/Events.schema.json`
+
 ### Requirement: A schema is checked whole
 
 weir SHALL read every file of a schema before it answers. It SHALL give every refusal of the schema at once, each naming its file and its place, and SHALL generate nothing from a schema that it refuses.
