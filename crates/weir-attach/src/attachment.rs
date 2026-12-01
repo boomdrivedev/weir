@@ -18,7 +18,8 @@ pub const FORMAT: &str = "weir-attachment/1";
 
 /// The line a file the attach writes begins with. A file that does not
 /// begin with it is a person's or a host configuration's, which weir never
-/// writes over (flume-host-attach-writes-only-host-toml).
+/// writes over: the host's attach writes `host.toml` alone, and only its
+/// own.
 pub const ATTACH_LINE: &str = "# Written by the host's attach: attach again to change it.";
 
 /// The keys weir owns at the top of `host.toml`.
