@@ -1,14 +1,16 @@
 //! A host built on the crates, for the pack's own tests: `weir conform` runs
-//! it against every host case, and it keeps the contract (65, 87; C.7). It
-//! takes the seam's flags, `--inbox <repository> --branch <name> --limit
-//! <bytes>`, then `--raw-dir <dir>` for an intake, `--run <declaration>`
-//! for a run or `--import`; takes lines through an inbox that writes the
+//! it against every host case, and it keeps the contract
+//! (weir-conform-holds-a-host-through-one-seam,
+//! every-profile-host-and-adapter-passes-the-pack). It takes the seam's
+//! flags, `--inbox <repository> --branch <name> --limit <bytes>`, then
+//! `--raw-dir <dir>` for an intake, `--run <declaration>` for a run or
+//! `--import`; takes lines through an inbox that writes the
 //! branch with `weir-branch` and a bank under the folder `PACK_HOST_BANK`
 //! names; imports with `InboxAt::import`; and prints `weir-report/1` last.
 //!
 //! Each fault a host can make is one environment variable, set by a test
 //! that holds `weir conform` to failing it: `PACK_HOST_RAW_IN_RECORD` keeps
-//! a capture's raw material in its record (S15), `PACK_HOST_RAW_BESIDE`
+//! a capture's raw material in its record, `PACK_HOST_RAW_BESIDE`
 //! copies a raw file beside its record, `PACK_HOST_CURSOR_FROM_INCOMPLETE`
 //! keeps the cursor of an incomplete run, `PACK_HOST_REFUSAL_REASON`
 //! reports every refusal with another reason, and `PACK_HOST_NO_REPORT`
@@ -39,7 +41,8 @@ use bank::{Banked, FolderBank};
 /// The folder the host banks raw material and keeps its cursors under.
 const BANK: &str = "PACK_HOST_BANK";
 
-/// Who asks for each write the host makes (50).
+/// Who asks for each write the host makes
+/// (every-writes-commit-names-what-it-did-and-who-asked).
 const WHO: &str = "pack-host";
 
 /// The faults the host makes, each when its variable is set.
@@ -202,7 +205,8 @@ fn stdin_lines() -> Result<Vec<String>, String> {
         .map_err(|error| format!("standard input: {error}"))
 }
 
-/// This machine's short hostname (17).
+/// This machine's short hostname
+/// (raw-material-is-banked-whole-before-its-capture).
 fn short_hostname() -> Result<String, String> {
     let output = Command::new("hostname")
         .stdin(Stdio::null())
@@ -226,7 +230,7 @@ fn ask(what: &str) -> Ask<'_> {
     }
 }
 
-/// The inbox at `tip`, read whole (43).
+/// The inbox at `tip`, read whole (each-capture-lies-where-its-key-fixes).
 fn inbox_at(tip: Option<&Tip>) -> Result<InboxAt, String> {
     let files = match tip {
         Some(tip) => tip.files("inbox/").map_err(|error| error.to_string())?,
@@ -244,7 +248,9 @@ struct Host<'a> {
 }
 
 /// The inbox take writes through: each capture one write of the branch,
-/// formed and checked at its tip (19, 44 to 46).
+/// formed and checked at its tip
+/// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+/// a-write-lands-only-on-the-tip-it-was-checked-on).
 struct BranchInbox<'a> {
     branch: &'a Branch,
     held: BTreeSet<Key>,
@@ -259,7 +265,7 @@ impl Inbox for BranchInbox<'_> {
 
     /// A key another writer landed first is held at the tip the write
     /// would land on: the write is formed as nothing there, and is answered
-    /// held (14).
+    /// held (a-key-held-at-the-tip-is-counted-held-and-its-bank-let-go).
     fn write(&mut self, taken: &Taken) -> Result<Wrote, Refusal> {
         let key = taken.capture.key.to_string();
         let raw = self.banked.borrow().get(&key).cloned().unwrap_or_default();
@@ -286,7 +292,7 @@ impl Inbox for BranchInbox<'_> {
 
 impl Host<'_> {
     /// Takes `lines` through the branch's inbox and the bank, the keys the
-    /// tip holds before the take held (13 to 22).
+    /// tip holds before the take held.
     fn take_lines(
         &self,
         lines: &[String],
@@ -309,9 +315,10 @@ impl Host<'_> {
     }
 
     /// A run of the adapter the declaration names, from its declaration
-    /// and nothing else (11), with a fresh raw place and the cursor of its
-    /// last complete run (8); its lines taken, and its cursor kept only
-    /// when it was complete (9, 23).
+    /// and nothing else, with a fresh raw place and the cursor of its last
+    /// complete run (a-cursor-is-opaque-to-all-but-its-adapter); its lines
+    /// taken, and its cursor kept only when it was complete
+    /// (a-run-is-recorded-whole).
     fn run(&self, declared: &Path) -> Result<Report, String> {
         let text = fs::read_to_string(declared)
             .map_err(|error| format!("{}: {error}", declared.display()))?;
@@ -366,7 +373,8 @@ impl Host<'_> {
     }
 
     /// The import of `lines` as one write, formed and checked at the tip
-    /// (37 to 39, 75a): a line that is no import line refused by its
+    /// (an-import-is-written-by-the-import-operation-alone): a line that is
+    /// no import line refused by its
     /// number, and each capture the import refuses by its line.
     fn import(&self, lines: &[String]) -> Result<Report, String> {
         let mut refused = Vec::new();

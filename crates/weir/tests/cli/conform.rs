@@ -1,7 +1,8 @@
 //! `weir conform`, run as a host's tests run it: the built binary against
 //! the example host, `examples/pack-host`, and against a host that only
-//! records how it was run, held to the scenarios of host-conformance (65,
-//! 87; C.7; S15).
+//! records how it was run, held to the scenarios of host-conformance
+//! (weir-conform-holds-a-host-through-one-seam,
+//! every-profile-host-and-adapter-passes-the-pack).
 
 use std::collections::BTreeMap;
 use std::fs;

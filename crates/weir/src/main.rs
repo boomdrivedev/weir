@@ -1,14 +1,19 @@
 //! The `weir` command line: the caller that runs the crates, holding no
-//! rule of its own (section 9; core.1). `weir check <declaration>` reads a
-//! declaration of kinds, simple and statechart (51 to 58, 94, 95). `weir
-//! capture folder` and `weir capture meeting` run the built-in adapters as
-//! a host runs any adapter, with the arguments a host appends, `--raw-dir
-//! <dir>` and `--cursor <c>`, and print their lines (C.1; core.34). `weir import signals` prints the
-//! import lines of a body read before its inbox existed, for a host's
-//! import operation, and names on standard error what it could not carry
-//! (63, 75a). What it says of the body comes from the crate that reads it
-//! (core.2). `weir conform <host command>` runs a host against every host
-//! case of the pack and says which it passed (65, 87; C.7). `weir schema
+//! rule of its own (no-crate-keeps-state-or-outlives-its-call). `weir check
+//! <declaration>` reads a declaration of kinds, simple and statechart.
+//! `weir capture folder` and `weir capture meeting` run the built-in
+//! adapters as a host runs any adapter, with the arguments a host appends,
+//! `--raw-dir <dir>` and `--cursor <c>`, and print their lines
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter). `weir
+//! import signals` prints the import lines of a body read before its inbox
+//! existed, for a host's import operation, and names on standard error
+//! what it could not carry
+//! (an-import-is-written-by-the-import-operation-alone). What it says of
+//! the body comes from the crate that reads it
+//! (weirs-code-names-no-tool-of-the-family-and-no-source). `weir conform
+//! <host command>` runs a host against every host case of the pack and
+//! says which it passed (weir-conform-holds-a-host-through-one-seam,
+//! every-profile-host-and-adapter-passes-the-pack). `weir schema
 //! gen` writes a store's Rust and TypeScript from its schema, or with
 //! `--calls` a schema of calls', and `weir schema check` fails where a
 //! folder differs from what it writes
@@ -59,9 +64,10 @@ struct Cli {
 enum Command {
     /// Read a declaration of kinds, its elaboration sections included, and
     /// list its kinds of both formats, simple and statechart, in name order,
-    /// or name every field that fails it (51 to 58, 94, 95).
+    /// or name every field that fails it.
     Check {
-        /// The declaration's file, which is read and never written (58).
+        /// The declaration's file, which is read and never written
+        /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
         declaration: PathBuf,
     },
 }
@@ -101,8 +107,7 @@ fn main() -> ExitCode {
 /// The command `args` name, writing to `out` and `err` as the process's
 /// standard output and error, and the usage on `err` where `args` name no
 /// command. `weir check` is read by its parser; a built-in adapter's
-/// arguments and the import's are read by hand, the few a host appends
-/// (C.1).
+/// arguments and the import's are read by hand, the few a host appends.
 fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let exit = match args {
         ["check", ..] => {
@@ -147,19 +152,21 @@ fn check(path: &Path, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     }
 }
 
-/// A declaration's kinds of both formats in name order (51, 81). A simple
-/// kind is `<name>@<version>` with a line per stage, or the line
-/// `  lands with no stages` for a kind that lands declaring none (51), below
-/// it `  landing fix <identity>` where the kind names its landing fix, the
+/// A declaration's kinds of both formats in name order. A simple kind is
+/// `<name>@<version>` with a line per stage, or the line
+/// `  lands with no stages` for a kind that lands declaring none, below it
+/// `  landing fix <identity>` where the kind names its landing fix, the
 /// identity as written, and `  landing fixes at most <n>` where it names how
-/// many it runs, neither where left out (52; record 0005), and one line for
-/// an elaboration kind's ending. A statechart kind is `<name>@<version>`,
+/// many it runs, neither where left out
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats),
+/// and one line for an elaboration kind's ending. A statechart kind is `<name>@<version>`,
 /// `  title <title>`, its landing fix lines as a simple kind's, and a line
 /// per region in name order,
 /// `  region <region> from <initial>: <state>, <state> (final), …`, its
 /// states in name order, each final state marked, a state's own regions
-/// not listed (94). Or every problem of the kinds and of their elaboration
-/// sections, gathered into one refusal (57, 81).
+/// not listed. Or every problem of the kinds and of their elaboration
+/// sections, gathered into one refusal
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
     let declaration = read_kinds(text).map_err(|refusal| refusal.problems)?;
     let mut lines = Vec::new();
@@ -209,7 +216,7 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
 
 /// A statechart kind's lines: its name and version, its title, its
 /// landing fix and its bound where it names them, and each region with its
-/// initial state and its states (94).
+/// initial state and its states.
 fn statechart_listing(kind: &StatechartKind) -> Vec<String> {
     let mut lines = vec![
         format!("{}@{}", kind.name(), kind.version()),
@@ -243,7 +250,8 @@ fn statechart_listing(kind: &StatechartKind) -> Vec<String> {
 }
 
 /// A built-in adapter's run: its path, then the options a host appends.
-/// The cursor is taken and never read, since neither adapter keeps one (8).
+/// The cursor is taken and never read, since neither adapter keeps one
+/// (a-cursor-is-opaque-to-all-but-its-adapter).
 fn capture(adapter: &str, args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = format!("capture {adapter}");
     let mut path = None;
@@ -288,7 +296,7 @@ fn capture(adapter: &str, args: &[&str], out: &mut dyn Write, err: &mut dyn Writ
 /// The import lines of the body at its root, its moves those of the file
 /// `--moves` names when it names one, and on standard error each capture
 /// not read whole and each move not carried, one a line; it fails when any
-/// capture was not read, once the rest is printed (15).
+/// capture was not read, once the rest is printed.
 fn import_signals(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "import signals";
     let mut root = None;
@@ -332,8 +340,8 @@ fn import_signals(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
 
 /// `weir conform [--pack <dir>] <program> [<arg>...]`: the options first,
 /// and the first word that is none of them begins the host command, run
-/// with no shell (C.7). Exits 0 when every case passed, 1 when any failed,
-/// and 2 when no host command is given (65, 87).
+/// with no shell. Exits 0 when every case passed, 1 when any failed, and 2
+/// when no host command is given.
 fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "conform";
     let mut pack_dir = None;

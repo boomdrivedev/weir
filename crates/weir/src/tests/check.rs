@@ -1,6 +1,6 @@
 //! `weir check` reads a declaration: the command's `run`, in this process,
 //! against the kind format's fixtures, each fixture's bytes the same after
-//! as before (58).
+//! as before (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 
 use super::common::{weir, Output};
 use std::path::{Path, PathBuf};
@@ -55,8 +55,8 @@ fn a_kind_that_lands_with_no_stages_is_listed() {
 
 #[test]
 fn a_kind_that_names_its_fix_is_listed() {
-    // The fix is the landing fix: 52 and C.4 as amended at blueprints
-    // 8eec6dd; record 0005.
+    // The fix is the landing fix
+    // (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     let output = check(&fixture("names-its-fix.toml"));
     assert_eq!(
         text(&output.stdout),

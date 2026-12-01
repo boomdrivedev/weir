@@ -1,5 +1,6 @@
 //! `weir conform`'s command line, run as a unit: a command that names no
-//! host, and a pack that is not there (65, 87; C.7).
+//! host, and a pack that is not there
+//! (weir-conform-holds-a-host-through-one-seam).
 
 use super::common::weir;
 
