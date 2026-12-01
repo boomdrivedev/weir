@@ -5,7 +5,14 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!pack/**/raw", "!pack/**/start", "!pack/**/tip", "!pack/**/input"]
+    "includes": [
+      "**",
+      "!pack/**/raw",
+      "!pack/**/start",
+      "!pack/**/tip",
+      "!pack/**/input",
+      "!packages/schema-effect/test/notes/documents.json"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

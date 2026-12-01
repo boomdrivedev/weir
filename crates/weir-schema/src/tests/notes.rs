@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use crate::{check_schema, read_schema, Schema};
+use crate::{check_schema, documents, read_schema, Schema};
 
 /// The test schema's folder, and the files beside it.
 pub(crate) fn fixtures() -> PathBuf {
@@ -19,6 +19,12 @@ pub(crate) fn notes() -> Schema {
         Ok(schema) => schema,
         Err(refusals) => panic!("the test schema is refused: {refusals:#?}"),
     }
+}
+
+/// The folder of the emitter's test files, where the test schema's
+/// documents and its TypeScript are committed.
+pub(crate) fn emitter_notes() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/schema-effect/test/notes")
 }
 
 /// The instances each event's JSON Schema refuses, by the event's name.
@@ -77,4 +83,31 @@ fn the_test_schema_is_a_store_schema() {
     let mut named: Vec<&String> = refused.keys().collect();
     named.sort();
     assert_eq!(named, events.iter().collect::<Vec<_>>());
+}
+
+/// Holds what the generator writes to the file committed at `path`, byte
+/// for byte. With `WEIR_SCHEMA_WRITE=1` in its environment, the test writes
+/// the file instead, as the way to commit it again after a change that
+/// moves it; the gate never sets it.
+pub(crate) fn committed(path: &std::path::Path, written: &str) {
+    if std::env::var_os("WEIR_SCHEMA_WRITE").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, written).unwrap();
+        return;
+    }
+    let committed = std::fs::read_to_string(path).unwrap_or_default();
+    assert!(
+        written == committed,
+        "{} differs from what the generator writes from the test schema; \
+         `WEIR_SCHEMA_WRITE=1 cargo test -p weir-schema` writes it again",
+        path.display()
+    );
+}
+
+#[test]
+fn the_documents_are_the_committed_ones() {
+    committed(
+        &emitter_notes().join("documents.json"),
+        &documents(&notes()),
+    );
 }

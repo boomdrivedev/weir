@@ -29,6 +29,11 @@
     "pack/**/tip/**"
     "pack/**/raw/**"
     "pack/**/input/**"
+    # The test schema's documents, which weir-schema writes from the test
+    # schema in its own layout and its tests compare byte for byte, and
+    # the emitter's tests read. biome.json's files leave it out for the
+    # same reason.
+    "packages/schema-effect/test/notes/documents.json"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"

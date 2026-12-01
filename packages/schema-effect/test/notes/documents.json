@@ -1,0 +1,339 @@
+[
+  {
+    "$defs": {
+      "body": {
+        "description": "A note's body: plain text, or a link.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "plain"
+              },
+              "text": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "caption": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "link"
+              },
+              "url": {
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "url"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "note_id": {
+        "description": "A note's identity.",
+        "pattern": "^note-[0-9a-f]{8}$",
+        "type": "string"
+      },
+      "tag": {
+        "description": "A tag a note carries.",
+        "enum": [
+          "urgent",
+          "later",
+          "done"
+        ],
+        "type": "string"
+      }
+    },
+    "events": {
+      "NoteArchived": {
+        "additionalProperties": false,
+        "description": "A note was archived.",
+        "examples": [
+          {
+            "id": "note-0a1b2c3d",
+            "reason": "done"
+          },
+          {
+            "id": "note-12345678",
+            "note": "Kept the older one.",
+            "reason": "duplicate"
+          }
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/note_id"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "done",
+              "duplicate",
+              "spam"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "NoteWritten": {
+        "additionalProperties": false,
+        "description": "A note was written, or written again.",
+        "examples": [
+          {
+            "author": {
+              "email": "ada@example.com",
+              "name": "Ada"
+            },
+            "body": {
+              "kind": "plain",
+              "text": "Milk, bread and eggs."
+            },
+            "id": "note-0a1b2c3d",
+            "labels": {
+              "list": "home",
+              "shop": "corner"
+            },
+            "pinned": true,
+            "summary": "What to buy.",
+            "tags": [
+              "urgent",
+              "later"
+            ],
+            "title": "Groceries",
+            "weight": 0.25,
+            "words": 4,
+            "written_at": "2026-11-30T09:15:00Z"
+          },
+          {
+            "author": {
+              "name": "Grace"
+            },
+            "body": {
+              "caption": "The paper",
+              "kind": "link",
+              "url": "https://example.com/paper"
+            },
+            "id": "note-ffffffff",
+            "labels": {},
+            "pinned": false,
+            "tags": [
+              "done"
+            ],
+            "title": null,
+            "weight": 0.5,
+            "words": 0,
+            "written_at": "2026-11-29T18:00:00+01:00"
+          }
+        ],
+        "properties": {
+          "author": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "format": "email",
+                "type": "string"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "body": {
+            "$ref": "#/$defs/body"
+          },
+          "id": {
+            "$ref": "#/$defs/note_id"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/$defs/tag"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weight": {
+            "exclusiveMaximum": 1,
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "words": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "written_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "tags",
+          "labels",
+          "words",
+          "weight",
+          "pinned",
+          "author",
+          "written_at"
+        ],
+        "title": "A note written",
+        "type": "object"
+      }
+    },
+    "permissions": {
+      "v1.NoteArchived": "note.archive",
+      "v1.NoteWritten": "note.write"
+    },
+    "version": 1
+  },
+  {
+    "$defs": {},
+    "events": {
+      "NoteWritten": {
+        "additionalProperties": false,
+        "description": "A note was written, or written again: version 2, with a revision and its links.",
+        "examples": [
+          {
+            "id": "note-0a1b2c3d",
+            "links": {
+              "shop": {
+                "seen": true,
+                "url": "https://example.com/shop"
+              }
+            },
+            "moved_from": 1,
+            "priority": "high",
+            "revision": 2,
+            "scores": [
+              1.5,
+              9.75
+            ],
+            "text": "Milk, bread, eggs and tea."
+          },
+          {
+            "id": "note-12345678",
+            "links": {},
+            "priority": "low",
+            "revision": 1,
+            "text": ""
+          }
+        ],
+        "properties": {
+          "id": {
+            "pattern": "^note-[0-9a-f]{8}$",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "seen": {
+                  "type": "boolean"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "moved_from": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "high"
+            ],
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scores": {
+            "items": {
+              "maximum": 10,
+              "minimum": 0,
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "text",
+          "links",
+          "priority"
+        ],
+        "type": "object"
+      }
+    },
+    "permissions": {
+      "v2.NoteWritten": "note.write"
+    },
+    "version": 2
+  }
+]

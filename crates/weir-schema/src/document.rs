@@ -1,0 +1,74 @@
+//! Each version as one document: its events as roots by name, its shared
+//! definitions under `$defs`, and its permissions (design 3).
+
+use serde_json::{Map, Value};
+
+use crate::check::{Schema, Version};
+use crate::json;
+
+/// The reference an event's file makes to a shared definition, before its
+/// name.
+const SHARED_REF: &str = "shared.schema.json#/$defs/";
+
+/// The documents of each version of `schema`, in its order, as JSON with
+/// every object's keys in sorted order: what the TypeScript half reads.
+///
+/// Each document holds `version`, its number; `events`, each event's JSON
+/// Schema by its name in the version, its `$schema` and `x-permission`
+/// taken out; `$defs`, the shared definitions; and `permissions`, each
+/// event's permission by the event's name. Each reference to a shared
+/// definition, `shared.schema.json#/$defs/<name>`, is written
+/// `#/$defs/<name>`.
+pub fn documents(schema: &Schema) -> String {
+    let documents = schema.versions.iter().map(document).collect();
+    json::write(&Value::Array(documents))
+}
+
+/// The document of one version.
+pub(crate) fn document(version: &Version) -> Value {
+    let mut events = Map::new();
+    let mut permissions = Map::new();
+    for event in &version.events {
+        let mut root = event.schema.clone();
+        if let Some(root) = root.as_object_mut() {
+            root.remove("$schema");
+            root.remove("x-permission");
+        }
+        local(&mut root);
+        events.insert(event.name.clone(), root);
+        permissions.insert(event.event_name(), Value::String(event.permission.clone()));
+    }
+    let definitions = version
+        .shared
+        .as_ref()
+        .and_then(|shared| shared.get("$defs"))
+        .cloned()
+        .unwrap_or_else(|| Value::Object(Map::new()));
+    let mut document = Map::new();
+    document.insert("$defs".into(), definitions);
+    document.insert("events".into(), Value::Object(events));
+    document.insert("permissions".into(), Value::Object(permissions));
+    document.insert("version".into(), Value::from(version.number));
+    Value::Object(document)
+}
+
+/// Writes each reference to a shared definition as one to the document's
+/// own `$defs`.
+fn local(value: &mut Value) {
+    match value {
+        Value::Object(members) => {
+            if let Some(Value::String(reference)) = members.get_mut("$ref") {
+                if let Some(name) = reference.strip_prefix(SHARED_REF) {
+                    *reference = format!("#/$defs/{name}");
+                }
+            }
+            for (key, member) in members.iter_mut() {
+                if key != "examples" && key != "enum" && key != "const" {
+                    local(member);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(local),
+        _ => {}
+    }
+}

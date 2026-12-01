@@ -13,9 +13,12 @@
 #![deny(missing_docs)]
 
 mod check;
+mod document;
+mod json;
 mod tree;
 
 pub use check::{check_schema, Event, Refusal, Schema, Version};
+pub use document::documents;
 pub use tree::{read_schema, Entry, ReadError, Tree};
 
 #[cfg(test)]
