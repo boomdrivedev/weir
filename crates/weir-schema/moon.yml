@@ -4,8 +4,8 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # writes its Rust and its TypeScript
 # (each-stores-events-have-one-schema-and-one-generator). One task per
 # check (core.39), each declaring everything it reads (kit:testing.3):
-# the test schema's documents, committed in the emitter's project, among
-# them.
+# the test schema's documents and the test schema of calls', committed in
+# the emitter's project, among them.
 # moon walks the disk for each folder outside the crate's own, so each
 # task leaves out what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).
@@ -14,7 +14,7 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-schema --check'
-    inputs: &inputs ['/crates/weir-schema/**/*', '/packages/schema-effect/test/notes/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-schema/**/*', '/packages/schema-effect/test/notes/**/*', '/packages/schema-effect/test/greetings/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   lint:

@@ -12,8 +12,8 @@ use typify::typespace::settings::{ContainerType, Settings};
 use typify::typespace::TypespaceTrait;
 use typify::{TypeId, TypeSpace, TypeSpacePatch, TypeSpaceSettings};
 
-use crate::check::{Schema, Version};
-use crate::document::document;
+use crate::check::{Form, Schema, Version};
+use crate::document::{document, roots_key};
 use crate::{Files, GenerateError};
 
 /// The limits taken out before typify reads a document: each end's check of
@@ -74,9 +74,9 @@ pub(crate) fn versions_words(numbers: &[u32]) -> String {
 /// `v<N>.rs`: typify's types of the version, then weir's impls.
 fn module(version: &Version) -> Result<String, GenerateError> {
     let failed = |error: typify::Error| GenerateError(format!("v{}: {error}", version.number));
-    let document = document(version);
+    let document = document(Form::Store, version);
     let mut definitions: Vec<(String, Value)> = Vec::new();
-    for key in ["events", "$defs"] {
+    for key in [roots_key(Form::Store), "$defs"] {
         if let Some(Value::Object(members)) = document.get(key) {
             for (name, schema) in members {
                 let mut schema = schema.clone();
