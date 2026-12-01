@@ -50,6 +50,11 @@ trap 'exit 130' INT TERM
 say "serving the Worker of $tree at http://localhost:$port"
 (
   cd "$tree"
+  # The task that runs this script sets moon's variables of weir's
+  # workspace, which the checkout's own moon would read as its own.
+  for name in $(env | sed -n 's/^\(MOON_[A-Za-z0-9_]*\)=.*/\1/p'); do
+    unset "$name"
+  done
   SLUICE_TMP=$scratch SLUICE_PORT_CONTROL_PLANE=$port ALCHEMY_TELEMETRY_DISABLED=1 \
     devenv shell -- moon run control-plane:preview
 )
