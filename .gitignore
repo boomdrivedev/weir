@@ -15,9 +15,9 @@ devenv.local.nix
 node_modules/
 
 # Claude Code's project files, which devenv writes from devenv.nix at each
-# entry to the shell and at a place's readiness (boomdrivedev/boomdrive's
-# record 0022; record 0007), and the settings Claude Code writes for a
-# person's own use of a checkout (record 0013)
+# entry to the shell and at a place's readiness
+# (weirs-devenv-declares-its-mcp-servers), and the settings Claude Code
+# writes for a person's own use of a checkout
 /.mcp.json
 /.claude/settings.json
 /.claude/settings.local.json

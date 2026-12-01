@@ -1,8 +1,8 @@
-# sluice gates every merge into a bolt and onto main (kit:gate.1): the
-# checks moon tags, in weir's devenv shell (kit:gate.2). main and the bolts
-# live on GitHub: every round fetches them from origin and forms on what it
-# holds, and a landing is a leased push as the host's [forge] app
-# (kit:gate.4). crew makes each bolt there with `sluice branch create`.
+# sluice gates every merge into a bolt and onto main: the checks moon
+# tags, in weir's devenv shell. main and the bolts live on GitHub: every
+# round fetches them from origin and forms on what it holds, and a landing
+# is a leased push as the host's [forge] app. crew makes each bolt there
+# with `sluice branch create`.
 [tests]
 runner = "moon"
 toolchain = ["devenv", "print-dev-env"]
@@ -11,7 +11,7 @@ toolchain = ["devenv", "print-dev-env"]
 # and submit, signing as sessions with its own key, as sluice's own policy
 # names it. Naming a signer keeps every branch with a remote on it, its
 # state there beside the branch, so the host that keeps main on origin takes
-# main's pull requests in (sluice record 0125).
+# main's pull requests in.
 [signers.sessions]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 

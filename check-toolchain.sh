@@ -1,12 +1,12 @@
 #!/bin/sh
 # Every Rust tool the gate runs is the build .prototools pins, and node and
-# pnpm the releases it pins, on every host (core.40). Each pin is read from
-# .prototools, the one file that names it: rustc, cargo, clippy-driver and
-# rustfmt on PATH must each be the Rust build, and node and pnpm on PATH
-# each its release. A tool missing, or found in another toolchain, a
-# runner's rustup default or the host's own node say, fails here, named
-# with what was found, rather than holding the tree to another version's
-# rules.
+# pnpm the releases it pins, on every host (tools-at-their-pinned-versions).
+# Each pin is read from .prototools, the one file that names it: rustc,
+# cargo, clippy-driver and rustfmt on PATH must each be the Rust build, and
+# node and pnpm on PATH each its release. A tool missing, or found in
+# another toolchain, a runner's rustup default or the host's own node say,
+# fails here, named with what was found, rather than holding the tree to
+# another version's rules.
 set -eu
 
 fail() {

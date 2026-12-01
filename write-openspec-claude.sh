@@ -1,13 +1,14 @@
 #!/bin/sh
 # Writes OpenSpec's Claude Code skills and commands, which the tree tracks
 # under .claude/skills/openspec-* and .claude/commands/opsx, with the
-# OpenSpec devenv.nix pins (record 0007 as amended 2026-11-15; core.40):
+# OpenSpec devenv.nix pins (weirs-devenv-declares-its-mcp-servers,
+# tools-at-their-pinned-versions):
 # ten workflows, propose, explore, new, continue, apply, ff, sync,
 # archive, bulk-archive and verify, as skills and as commands. They are
 # written into a scratch directory under a configuration of this script's
 # own, never the user's, and replace the tracked ones. Moving the pin asks
 # for it. No task runs it, and nothing compares the tracked files with
-# what it writes (core.39).
+# what it writes (no-task-reads-markdown).
 set -eu
 
 fail() {

@@ -153,7 +153,7 @@ let
   # the version, then each hash from the mismatch the build reports, then
   # write the skills and commands under .claude/ again with it, `sh
   # write-openspec-claude.sh` in the shell; no task holds them to this
-  # release (record 0007 as amended 2026-11-15; core.39).
+  # release (weirs-devenv-declares-its-mcp-servers, no-task-reads-markdown).
   openspecVersion = "1.14.3";
   openspec = pkgs.openspec.overrideAttrs (
     finalAttrs: _: {
@@ -202,7 +202,8 @@ in
     pnpm
     openspec
     # GNU recutils: the crates' tests hold every record they write to
-    # `recfix`, as a write is held before it lands (core.24).
+    # `recfix`, as a write is held before it lands
+    # (records-are-recutils-at-rest-and-json-in-flight).
     pkgs.recutils
     # The linters, one for each language of the tree that has one, each run
     # by a lint task of the root's own (moon.yml): shellcheck for the shell
@@ -232,7 +233,8 @@ in
   # devenv's files, Claude Code's below, are made here as well as by devenv's
   # own task: a place's readiness is sluice's equip, which sources the
   # script `devenv print-dev-env` prints and runs no task, and the agent
-  # started after it reads them as it starts (record 0005).
+  # started after it reads them as it starts
+  # (weirs-devenv-declares-its-mcp-servers).
   # Their words go to no output a caller reads the environment from, and a
   # working copy where they cannot be written still gets its shell.
   enterShell = ''
@@ -283,14 +285,14 @@ in
     before = [ "devenv:enterShell" ];
   };
 
-  # Claude Code's project files (boomdrivedev/boomdrive's record 0022; record
-  # 0005): .mcp.json from the servers below and .claude/settings.json from
-  # the rest, each a link devenv makes into the store and git ignores. The
-  # repository's one server is devenv's hosted one, which searches packages
-  # and devenv's options and starts no process on the host; it is named
-  # here because a list of the repository's own replaces devenv's default.
-  # Every server named is approved by name in the settings, so a session in
-  # a trusted folder, a place among them, starts them and asks nothing.
+  # Claude Code's project files (weirs-devenv-declares-its-mcp-servers):
+  # .mcp.json from the servers below and .claude/settings.json from the rest,
+  # each a link devenv makes into the store and git ignores. The repository's
+  # one server is devenv's hosted one, which searches packages and devenv's
+  # options and starts no process on the host; it is named here because a list
+  # of the repository's own replaces devenv's default. Every server named is
+  # approved by name in the settings, so a session in a trusted folder, a
+  # place among them, starts them and asks nothing.
   claude.code = {
     enable = true;
     mcpServers."mcp.devenv.sh" = {

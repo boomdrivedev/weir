@@ -1,13 +1,14 @@
 #!/bin/sh
-# The cases of check-changes.sh (record 0012, core.59), which
+# The cases of check-changes.sh
+# (weirs-open-changes-are-checked-as-they-would-archive), which
 # root:changes-cases runs, so the check is proven by a task and not by a
-# command run by hand (core.39): each runs sh check-changes.sh over a
-# scratch tree of its own, holding OpenSpec's configuration, a spec alpha
-# and the changes the case names, written here as data, and reads its
-# exit and its words. It prints each failure as one line, changes-cases:
+# command run by hand (one-task-per-check): each runs sh check-changes.sh
+# over a scratch tree of its own, holding OpenSpec's configuration, a
+# spec alpha and the changes the case names, written here as data, and
+# reads its exit and its words. It prints each failure as one line, changes-cases:
 # <case>: <what>, exits non-zero where any case fails, and says every case
 # holds otherwise. boomdrivedev/flume's check-changes-cases.sh at cdc3ddf3
-# (its record 0073, core.59) is copied here whole but for these words.
+# is copied here whole but for these words.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)

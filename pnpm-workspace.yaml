@@ -10,8 +10,8 @@ packages:
 allowBuilds:
   esbuild: true
 
-# effect at the release design 4 names, the newest that holds
-# toCodeDocument and the least @livestore/livestore takes as its peer;
+# effect at the newest release that holds toCodeDocument and the least
+# @livestore/livestore takes as its peer;
 # TypeScript and Node's types at the cloud's pins.
 catalog:
   '@livestore/livestore': 0.5.1

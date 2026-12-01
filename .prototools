@@ -7,15 +7,15 @@
 moon = "2.6.1"
 # Rust's one pin: no other file names its version. The shell's activation
 # puts this toolchain's bin first on PATH, and check-toolchain.sh holds
-# rustc, cargo, clippy-driver and rustfmt to it (core.40). 1.99.1 is the
-# least release that builds LiveStore's Rust client, which weir-schema's
-# tests build the generated Rust against (its workspace's rust-version is
-# 1.99).
+# rustc, cargo, clippy-driver and rustfmt to it
+# (tools-at-their-pinned-versions). 1.99.1 is the least release that builds
+# LiveStore's Rust client, which weir-schema's tests build the generated
+# Rust against (its workspace's rust-version is 1.99).
 rust = "1.99.1"
 # Node and pnpm, the cloud's pins, which the generator's TypeScript half
 # is built, checked and run with. devenv.nix reads these two pins and
 # builds each release, so every environment it gives holds them, the
 # merge queue's among them. check-toolchain.sh holds node and pnpm on PATH
-# to them (core.40).
+# to them (tools-at-their-pinned-versions).
 node = "26.13.0"
 pnpm = "12.16.1"

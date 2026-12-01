@@ -71,10 +71,12 @@ toml = "1"
 time = { version = "0.3", features = ["parsing", "formatting"] }
 sha2 = "0.11"
 # No feature that resolves a `$ref` by fetching it: a configuration is
-# checked with nothing but its schema (core.1).
+# checked with nothing but its schema
+# (no-crate-keeps-state-or-outlives-its-call).
 jsonschema = { version = "0.60", default-features = false }
 tempfile = "3"
-# killpg, for ending a try's process group at its limit (core.53).
+# killpg, for ending a try's process group at its limit
+# (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 libc = "0.2"
 clap = { version = "4", features = ["derive"] }
 # croner finds the times a cron pattern names, over jiff's zoned times.
