@@ -3,6 +3,13 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # The workspace as a whole: a candidate is held to what the commit hooks
 # hold a commit to, and to the linter of each language of the tree.
 tasks:
+  # No layer: it checks nothing. It installs the workspace's packages, as
+  # pnpm-lock.yaml locks them, with the pnpm .prototools pins, for the
+  # TypeScript part's tasks that read them, which run it first (design 10).
+  install:
+    command: 'pnpm install --frozen-lockfile'
+    inputs: ['/package.json', '/pnpm-workspace.yaml', '/pnpm-lock.yaml', '/packages/*/package.json', '@group(ignored)', '/.prototools']
+    options: {runFromWorkspaceRoot: true, cache: false}
   # Every formatter treefmt.nix configures, writing nothing it would change
   # and keeping no cache outside the tree. It reads every tracked file: one
   # that no formatter claims and no exclude names fails it

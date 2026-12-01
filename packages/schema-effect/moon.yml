@@ -7,6 +7,8 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # examples and refused instances its tests decode, among them. moon walks
 # the disk for each folder outside the project's own, so each task leaves
 # out what git ignores (every-gate-task-leaves-out-what-git-ignores).
+# Each task that reads the workspace's packages runs root:install first
+# (design 10).
 language: 'typescript'
 
 fileGroups:
@@ -27,6 +29,7 @@ tasks:
   typecheck:
     command: 'pnpm exec tsc --noEmit'
     inputs: ['@group(sources)', '@group(pins)', '@group(ignored)']
+    deps: ['root:install']
     tags: [check-fast]
   # Node's own test runner, from the project's folder, over the test
   # files: the TypeScript under test/notes/ is the emitter's expected output,
@@ -34,10 +37,12 @@ tasks:
   test:
     command: 'node --test "test/*.test.ts"'
     inputs: ['@group(sources)', '@group(pins)', '/crates/weir-schema/tests/fixtures/**/*', '@group(ignored)']
+    deps: ['root:install']
     tags: [check-fast]
   # The bundle weir-schema carries is a fresh bundle of the emitter, by
   # esbuild at its pinned version (check-bundle.sh; design 8).
   bundle:
     command: 'sh check-bundle.sh'
     inputs: ['@group(sources)', '@group(pins)', '/crates/weir-schema/emitter/**/*', '@group(ignored)']
+    deps: ['root:install']
     tags: [check-fast]
