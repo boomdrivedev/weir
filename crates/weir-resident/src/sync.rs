@@ -17,7 +17,7 @@ use livestore_sync_cf::transport::{upgrade_headers, ClientOptions, UpgradeHeader
 use time::OffsetDateTime;
 use url::Url;
 use weir_attach::{read_attachment, sync_token, CallError, KeyStore, Origin, SyncToken, Words};
-use weir_bounded::Halt;
+use weir_bounded::{Halt, TRY_FOR};
 
 use crate::store::{DriveId, OpenError};
 
@@ -193,7 +193,12 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// open and is tried again on LiveStore's backoff, and an object whose log
 /// is not the one the store synced with stops the leader rather than drop
 /// the host's events (store-sync, "An opening waits on no network" and "A
-/// store whose token cannot be had stays on the host").
+/// store whose token cannot be had stays on the host"). Each connection's
+/// open, its TCP connection, TLS and upgrade, stops at the family's limit,
+/// `TRY_FOR`, and fails as a socket that cannot open, so a server that
+/// takes the connection and never answers holds the sync no longer
+/// (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit; store-sync,
+/// "A server that never answers the upgrade").
 pub(crate) fn leader_sync(
     backend: &Backend,
     store_id: &str,
@@ -206,6 +211,7 @@ pub(crate) fn leader_sync(
                 url_of(origin)?.as_str(),
                 ClientOptions {
                     upgrade_headers: Some(headers(store_id, tokens, halt)),
+                    connect_timeout: Some(TRY_FOR),
                     ..ClientOptions::default()
                 },
             )),

@@ -1,9 +1,12 @@
 //! A store syncs at the cloud's sync route, each upgrade carries the
 //! store's sync token, a store whose token cannot be had stays on the
-//! host, a refused ask ends the asks, and an opening waits on no network
-//! (store-sync; a-host-has-no-runner). The sync is served on 127.0.0.1 by a
-//! fake sync server, which records each upgrade and closes the socket as
-//! its test says.
+//! host, a refused ask ends the asks, an opening waits on no network, and
+//! a connection's open stops at the family's limit (store-sync;
+//! a-host-has-no-runner;
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). The sync
+//! is served on 127.0.0.1 by a fake sync server, which records each
+//! upgrade and closes the socket as its test says, or by a silent server,
+//! which takes each connection and never answers.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,7 +22,7 @@ use tokio_tungstenite::WebSocketStream;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::{write_attachment, CallError, Failure, Origin, SyncToken};
-use weir_bounded::Halt;
+use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
 use super::{note, runtime, schema};
@@ -112,6 +115,102 @@ impl FakeSync {
         within(|| self.upgrades().len() >= count, "the upgrades").await;
         self.upgrades()
     }
+}
+
+/// One TCP connection that a silent server took: when it took it, and
+/// when the client ended it, each on tokio's clock.
+#[derive(Clone, Copy, Debug)]
+struct Held {
+    taken: tokio::time::Instant,
+    ended: Option<tokio::time::Instant>,
+}
+
+/// A silent server on 127.0.0.1: its origin, and each TCP connection it
+/// took. It reads each connection's upgrade, never answers it, and holds
+/// the connection until the client ends it.
+struct Silent {
+    origin: String,
+    held: Arc<Mutex<Vec<Held>>>,
+}
+
+impl Silent {
+    /// Serves on a free port of 127.0.0.1.
+    async fn serve() -> Silent {
+        use tokio::io::AsyncReadExt;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let held: Arc<Mutex<Vec<Held>>> = Arc::default();
+        let kept = held.clone();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let at = {
+                    let mut kept = kept.lock().unwrap();
+                    kept.push(Held {
+                        taken: tokio::time::Instant::now(),
+                        ended: None,
+                    });
+                    kept.len() - 1
+                };
+                let kept = kept.clone();
+                tokio::spawn(async move {
+                    let mut read = [0u8; 1024];
+                    while let Ok(1..) = stream.read(&mut read).await {}
+                    kept.lock().unwrap()[at].ended = Some(tokio::time::Instant::now());
+                });
+            }
+        });
+        Silent { origin, held }
+    }
+
+    /// The connections taken so far.
+    fn held(&self) -> Vec<Held> {
+        self.held.lock().unwrap().clone()
+    }
+}
+
+/// A source of tokens that gives `token-<n>` at its n-th ask, each for
+/// fifteen minutes, and records the time of each ask on tokio's clock.
+/// The sync asks just before each connection's open, on tokio's blocking
+/// pool, whose task keeps a paused clock where it is, so an ask's time is
+/// the time that connection's limit began.
+#[derive(Default)]
+struct Timed(Mutex<Vec<tokio::time::Instant>>);
+
+impl Timed {
+    fn asks(&self) -> Vec<tokio::time::Instant> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl Tokens for Timed {
+    fn token(
+        &self,
+        store_id: &str,
+        _: Option<SyncToken>,
+        _: &Halt,
+    ) -> Result<SyncToken, CallError> {
+        let mut asks = self.0.lock().unwrap();
+        asks.push(tokio::time::Instant::now());
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
+        Ok(SyncToken::new(
+            &format!("token-{}", asks.len()),
+            store_id,
+            ends,
+        ))
+    }
+}
+
+/// A runtime of one thread whose clock is paused. Where the runtime has
+/// nothing to do, its clock moves on to the next timer, so a test waits
+/// the family's limit in no real time. Only a test that waits on no real
+/// handshake runs on it.
+fn paused() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .expect("a runtime")
 }
 
 /// Waits until `done`, within ten seconds, else fails naming `what`.
@@ -421,6 +520,66 @@ fn an_object_that_cannot_be_reached() {
             .await
             .unwrap();
         within(|| !tokens.asks().is_empty(), "the first ask").await;
+        assert!(store.store().is_some(), "the store did not stay open");
+        store.shut().await;
+    });
+}
+
+#[test]
+fn a_server_that_never_answers_the_upgrade() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    paused().block_on(async {
+        let server = Silent::serve().await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Timed::default());
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        let tried_again = || {
+            let held = server.held();
+            held.len() >= 2 && held[0].ended.is_some() && tokens.asks().len() >= 2
+        };
+        tokio::time::timeout(TRY_FOR * 3, async {
+            while !tried_again() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the sync did not end its first connection and try again within three limits");
+        let (asks, first) = (tokens.asks(), server.held()[0]);
+        assert!(
+            first.taken < asks[0] + TRY_FOR,
+            "the first connection did not reach the server within its limit"
+        );
+        let ended = first.ended.unwrap() - asks[0];
+        assert!(
+            ended >= TRY_FOR,
+            "the sync ended its first connection after {ended:?}, within the limit"
+        );
+        assert!(
+            ended < TRY_FOR + Duration::from_secs(1),
+            "the sync ended its first connection after {ended:?}, past the limit"
+        );
+        // LiveStore tries again at once, or on its backoff, whose first
+        // delay is about one second.
+        let again = asks[1] - asks[0];
+        assert!(
+            again >= TRY_FOR,
+            "the sync tried again after {again:?}, within the limit"
+        );
+        assert!(
+            again < TRY_FOR + Duration::from_secs(5),
+            "the sync tried again after {again:?}, not on its backoff"
+        );
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
         assert!(store.store().is_some(), "the store did not stay open");
         store.shut().await;
     });

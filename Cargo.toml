@@ -121,17 +121,18 @@ url = "2"
 # Wipes the text of a host's key read from the credential store.
 zeroize = "1"
 # LiveStore's Rust client and its sync backend, livestore-sync-cf, from
-# the person's fork until upstream merges both of its fixes: each
-# upgrade's headers (the branch `sync-cf-connection-headers`) and a sync
-# URL that keeps its path (the branch `sync-cf-url-keeps-its-path`), which
-# the branch `sync-cf-headers-and-url-path` merges. No crate of it is on
-# crates.io. Cargo takes another URL or revision as another crate, so
+# the person's fork until upstream merges its three fixes: each upgrade's
+# headers (the branch `sync-cf-connection-headers`), a sync URL that keeps
+# its path (the branch `sync-cf-url-keeps-its-path`), and a limit on a
+# socket's open, `ClientOptions::connect_timeout` (the branch
+# `sync-cf-connect-timeout`), which the branch
+# `sync-cf-headers-and-url-path` merges. No crate of it is on crates.io. Cargo takes another URL or revision as another crate, so
 # every crate of weir, and every tool that takes weir-resident, takes
 # this one revision, and a build holds one copy of each crate.
-livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
-livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
-livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
-livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "cf7fd4cb121b046e8785303ec9d06faf3b9b75e5" }
+livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 # The runtime that LiveStore's store runs on, and the resident's edge.
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 # TaskTracker and CancellationToken, the resident's tasks and their stop,
