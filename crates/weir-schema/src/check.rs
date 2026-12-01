@@ -193,11 +193,192 @@ fn version(tree: &Tree, folder: &str, number: u32, refusals: &mut Vec<Refusal>) 
     if events.is_empty() {
         refusals.push(Refusal::new(folder, "", "holds no event"));
     }
+    references(folder, &events, shared.as_ref(), refusals);
     Version {
         number,
         events,
         shared,
     }
+}
+
+/// Holds each reference of a version in it: an event's file refers only to
+/// a definition of its version's `shared.schema.json`, which refers only to
+/// its own, each definition is there, and each is named apart from the
+/// version's events and from the others, and refers to itself through
+/// none.
+fn references(folder: &str, events: &[Event], shared: Option<&Value>, refusals: &mut Vec<Refusal>) {
+    let shared_file = format!("{folder}/{SHARED}");
+    let definitions = shared
+        .and_then(|shared| shared.get("$defs"))
+        .and_then(Value::as_object);
+    if let Some(shared) = shared.filter(|shared| shared.is_object()) {
+        if definitions.is_none() {
+            refusals.push(Refusal::new(
+                &shared_file,
+                "/$defs",
+                "holds no definitions: shared.schema.json holds them in `$defs` at its root",
+            ));
+        }
+        let mut names: Vec<&String> = definitions.map(|d| d.keys().collect()).unwrap_or_default();
+        names.sort();
+        let mut code_names: std::collections::BTreeMap<String, &str> = Default::default();
+        for name in names {
+            let at = format!("/$defs/{}", escape(name));
+            if !is_definition_name(name) {
+                refusals.push(Refusal::new(
+                    &shared_file,
+                    &at,
+                    format!("`{name}` is no definition's name: lowercase letters, digits and underscores, starting with a letter"),
+                ));
+                continue;
+            }
+            let code = type_name(name);
+            if let Some(event) = events.iter().find(|event| event.name == code) {
+                refusals.push(Refusal::new(
+                    &shared_file,
+                    &at,
+                    format!(
+                        "`{name}` is named `{code}` in the code, the name of the event {}",
+                        event.event_name()
+                    ),
+                ));
+            } else if let Some(other) = code_names.insert(code.clone(), name) {
+                refusals.push(Refusal::new(
+                    &shared_file,
+                    &at,
+                    format!("`{name}` is named `{code}` in the code, as `{other}` is"),
+                ));
+            }
+        }
+        let mut found = Vec::new();
+        refs(shared, "", &mut found);
+        for (at, reference) in &found {
+            match reference.strip_prefix("#/$defs/") {
+                Some(name) => there(&shared_file, at, name, definitions, refusals),
+                None => refusals.push(Refusal::new(
+                    &shared_file,
+                    at,
+                    format!("refers to `{reference}`: shared.schema.json refers only to its own definitions, as `#/$defs/<name>`"),
+                )),
+            }
+        }
+        if let Some(definitions) = definitions {
+            recursion(&shared_file, definitions, refusals);
+        }
+    }
+    for event in events {
+        let file = format!("{folder}/{}{EVENT_FILE}", event.name);
+        if event.schema.get("$defs").is_some() {
+            refusals.push(Refusal::new(
+                &file,
+                "/$defs",
+                "holds definitions: an event's file refers to its version's shared.schema.json for them",
+            ));
+        }
+        let mut found = Vec::new();
+        refs(&event.schema, "", &mut found);
+        for (at, reference) in &found {
+            match reference.strip_prefix("shared.schema.json#/$defs/") {
+                Some(name) => there(&file, at, name, definitions, refusals),
+                None => refusals.push(Refusal::new(
+                    &file,
+                    at,
+                    format!("refers to `{reference}`: an event's file refers only to its version's shared definitions, as `shared.schema.json#/$defs/<name>`"),
+                )),
+            }
+        }
+    }
+}
+
+/// Refuses a reference to `name` where the version's shared definitions
+/// define no such name.
+fn there(
+    file: &str,
+    at: &str,
+    name: &str,
+    definitions: Option<&serde_json::Map<String, Value>>,
+    refusals: &mut Vec<Refusal>,
+) {
+    if !definitions.is_some_and(|definitions| definitions.contains_key(name)) {
+        refusals.push(Refusal::new(
+            file,
+            at,
+            format!("refers to `{name}`, which the version's shared.schema.json does not define"),
+        ));
+    }
+}
+
+/// Each `$ref` of a schema and beneath it, by the JSON Pointer of the
+/// keyword.
+fn refs(schema: &Value, pointer: &str, found: &mut Vec<(String, String)>) {
+    let Some(object) = schema.as_object() else {
+        return;
+    };
+    if let Some(Value::String(reference)) = object.get("$ref") {
+        found.push((format!("{pointer}/$ref"), reference.clone()));
+    }
+    for (at, subschema) in subschemas(object) {
+        refs(subschema, &format!("{pointer}{at}"), found);
+    }
+}
+
+/// Refuses each shared definition that refers to itself, directly or
+/// through others: no generated type is recursive.
+fn recursion(
+    file: &str,
+    definitions: &serde_json::Map<String, Value>,
+    refusals: &mut Vec<Refusal>,
+) {
+    let mut names: Vec<&String> = definitions.keys().collect();
+    names.sort();
+    let edges = |name: &str| -> Vec<String> {
+        let mut found = Vec::new();
+        refs(&definitions[name], "", &mut found);
+        found
+            .into_iter()
+            .filter_map(|(_, reference)| Some(reference.strip_prefix("#/$defs/")?.to_string()))
+            .filter(|target| definitions.contains_key(target))
+            .collect()
+    };
+    for name in names {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut next = edges(name);
+        while let Some(target) = next.pop() {
+            if target == *name {
+                refusals.push(Refusal::new(
+                    file,
+                    &format!("/$defs/{}", escape(name)),
+                    format!("`{name}` refers to itself: no definition is a recursive type"),
+                ));
+                break;
+            }
+            if seen.insert(target.clone()) {
+                next.extend(edges(&target));
+            }
+        }
+    }
+}
+
+/// Whether `name` is a definition's name: lowercase letters, digits and
+/// underscores, starting with a letter.
+fn is_definition_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// A definition's name in the generated code: each word between its
+/// underscores, its first letter capital, as typify names it.
+pub(crate) fn type_name(name: &str) -> String {
+    name.split('_')
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect()
 }
 
 /// Which file a root is: an event's, or the shared definitions'.

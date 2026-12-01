@@ -6,6 +6,7 @@ mod closed;
 mod events;
 mod keywords;
 mod permission;
+mod references;
 mod versions;
 
 use serde_json::json;
