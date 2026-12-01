@@ -4,3 +4,4 @@
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod names;
+mod schema;

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A call refused, naming its check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["refused", "words"],
+  "properties": {
+    "refused": {
+      "description": "The check that refused the call.",
+      "type": "string",
+      "enum": [
+        "body",
+        "code",
+        "signature",
+        "key",
+        "lapsed",
+        "taken",
+        "another-account",
+        "statement",
+        "store",
+        "unregistered",
+        "not-installed",
+        "forge-failed"
+      ]
+    },
+    "words": { "description": "One sentence a person reads.", "type": "string" }
+  },
+  "examples": [
+    { "refused": "statement", "words": "The statement was not taken." },
+    {
+      "refused": "unregistered",
+      "words": "No drive of the host's account registers the repository."
+    }
+  ]
+}
