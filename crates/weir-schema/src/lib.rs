@@ -17,6 +17,7 @@ mod document;
 mod json;
 mod rust;
 mod tree;
+mod typescript;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -24,6 +25,7 @@ use std::fmt;
 pub use check::{check_schema, Event, Refusal, Schema, Version};
 pub use document::documents;
 pub use rust::rust;
+pub use typescript::typescript;
 
 /// The files the generator writes into one folder: each file's contents by
 /// its name.
