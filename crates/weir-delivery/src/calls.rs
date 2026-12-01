@@ -57,11 +57,14 @@ pub(crate) fn delivery_under<'a>(records: &'a [Record], key: &Key) -> Option<&'a
 
 /// `record` (108): the delivery of `message` to `readers` under `key`,
 /// recorded `at` and expiring `span` seconds after it (100, 104); or, where
-/// `records` hold a delivery under `key`, that delivery, adding nothing
-/// (101). A call is refused at the first field that fails, in the order of
-/// its arguments: a key, a message or a reader out of its shape, no reader
-/// or one named twice (`readers`), a time out of its shape (`at`), and a
-/// span of 0 seconds (`span`) (core.47).
+/// `records` hold a delivery under `key`, that delivery, adding nothing,
+/// whatever the rest of the call carries (101). The held key is looked
+/// for once the key is read, before any other field. A call under a key
+/// not held is refused at the first field that fails, in the order of its
+/// arguments: a key, a message or a reader out of its shape, no reader or
+/// one named twice (`readers`), a time out of its shape (`at`), and a span
+/// of 0 seconds (`span`) (core.47;
+/// a-second-record-under-a-held-key-returns-the-delivery-that-stands).
 pub fn record(
     records: &[Record],
     key: &str,
@@ -71,6 +74,9 @@ pub fn record(
     span: u64,
 ) -> Result<Recorded, Refusal> {
     let key = Key::parse(key)?;
+    if let Some(held) = delivery_under(records, &key) {
+        return Ok(Recorded::Held(held.clone()));
+    }
     let message = Message::parse(message)?;
     let readers = readers
         .iter()
@@ -80,10 +86,7 @@ pub fn record(
     let at = Time::parse(at, "at")?;
     let span = Span::seconds(span)?;
     let delivery = Delivery::new(key, message, readers, at, span)?;
-    Ok(match delivery_under(records, delivery.key()) {
-        Some(held) => Recorded::Held(held.clone()),
-        None => Recorded::Add(vec![delivery.into()]),
-    })
+    Ok(Recorded::Add(vec![delivery.into()]))
 }
 
 /// What `confirm` gives (110): the records to add, or that the reader has

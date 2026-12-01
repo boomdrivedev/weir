@@ -69,6 +69,24 @@ fn one_key_recorded_twice() {
 }
 
 #[test]
+fn a_held_key_recorded_again_out_of_shape() {
+    let first = added(record(&[], KEY, "the first message", &["planner"], AT, WEEK).unwrap());
+    for (message, readers, at, span) in [
+        ("", &["planner"][..], AT, WEEK),
+        ("m", &[][..], AT, WEEK),
+        ("m", &["planner", "planner"][..], AT, WEEK),
+        ("m", &["planner"][..], "2026-11-08", WEEK),
+        ("m", &["planner"][..], AT, 0),
+    ] {
+        let again = record(&first, KEY, message, readers, at, span);
+        let Ok(Recorded::Held(held)) = again else {
+            panic!("{again:?}");
+        };
+        assert_eq!(&held, the_delivery(&first));
+    }
+}
+
+#[test]
 fn a_delivery_with_no_reader() {
     let refused = record(&[], KEY, "m", &[], AT, WEEK).unwrap_err();
     assert_eq!(refused.field, "readers");

@@ -127,6 +127,17 @@ const JOINED: [&str; 5] = ["name", "role", "teams", "org", "client"];
 /// `facts` (117; record 0011).
 const OWN_FIELDS: [&str; 3] = ["source", "title", "event_at"];
 
+/// The facts whose every value is a text: an offer's own `source` and
+/// `title`, which a host reads as texts whatever they spell
+/// (a-policys-value-for-a-title-or-a-source-is-read-as-text).
+const TEXTS: [&str; 2] = ["source", "title"];
+
+/// Whether every value of the fact `name` is a text, so that a policy's
+/// value for it is read as a text too, a full-date among them.
+pub(crate) fn is_text(name: &str) -> bool {
+    TEXTS.contains(&name)
+}
+
 /// The sort C.9 gives the name `name`, or none where it spells none.
 pub fn sort(name: &str) -> Option<Sort> {
     if READ.contains(&name) {

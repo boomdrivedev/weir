@@ -14,13 +14,14 @@ use crate::keeper::{self, check_path, Branch, Failure, Files, Moved, Step, Tip};
 use crate::lock::{self, Broken};
 use crate::recfix;
 
-/// How many times a write is formed again on a moved branch when its writer
-/// sets no bound: tried at most once more than that (44; record 0002,
-/// ruling 4).
+/// The bound when a writer sets none: how many replays a write is given,
+/// each a forming again on a moved branch. So a write is tried at most six
+/// times, and reported after its sixth refusal (44;
+/// the-replay-bound-counts-replays-so-a-write-is-tried-six-times-by-default).
 pub const BOUND: u32 = 5;
 
-/// A write asked for: what it does and who asked, each one line (50), how
-/// many times it may be formed again on a moved branch, `None` for
+/// A write asked for: what it does and who asked, each one line (50), its
+/// bound, how many times it may be replayed on a moved branch, `None` for
 /// [`BOUND`], the age past which a lock is stale (49), and the clock the
 /// lock's times and the commit's date are read from (core.1).
 pub struct Ask<'a> {
@@ -96,7 +97,9 @@ pub enum WriteError {
         tries: u32,
         broke: Option<Broken>,
     },
-    /// The branch moved on every try, past the bound (44).
+    /// The branch moved on every try, and the write's replays reached its
+    /// bound: it was tried `tries` times, the first try and `bound`
+    /// replays (44).
     KeptMoving {
         tries: u32,
         bound: u32,
@@ -193,7 +196,7 @@ impl WriteError {
             WriteError::KeptMoving { tries, bound, .. } => write!(
                 f,
                 "the write was refused: the branch kept moving, and it was tried {tries} times, \
-                 its bound {bound}"
+                 the first try and {bound} replays, its bound"
             ),
             WriteError::Failed { step, said, .. } => write!(f, "the {step} failed: {said}"),
         }

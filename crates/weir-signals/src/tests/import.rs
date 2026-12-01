@@ -10,7 +10,7 @@ use crate::{
 };
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take, Taken};
+use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take, Taken, Wrote};
 use weir_capture::{CameIn, Key};
 
 use super::common::{after, empty, key, signal};
@@ -136,10 +136,10 @@ impl Inbox for Tip {
         self.0.holds(key)
     }
 
-    fn write(&mut self, taken: &Taken) -> Result<(), Refusal> {
+    fn write(&mut self, taken: &Taken) -> Result<Wrote, Refusal> {
         let write = self.0.take(taken).map_err(|r| Refusal(r.to_string()))?;
         self.0 = after(&self.0, &write);
-        Ok(())
+        Ok(Wrote::Taken)
     }
 }
 

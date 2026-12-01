@@ -40,8 +40,21 @@ pub trait Inbox {
     fn holds(&self, key: &Key) -> bool;
 
     /// Writes the capture and its own signal, when it has one, in one
-    /// write (19; core.13), or refuses naming why.
-    fn write(&mut self, taken: &Taken) -> Result<(), Refusal>;
+    /// write (19; core.13); or answers that the tip the write would land on
+    /// holds its key, which another writer landed first, and writes nothing
+    /// (14); or refuses naming why.
+    fn write(&mut self, taken: &Taken) -> Result<Wrote, Refusal>;
+}
+
+/// What the inbox's write did with a capture: wrote it, or found its key
+/// held at the tip the write would land on (14;
+/// a-key-held-at-the-tip-is-counted-held-and-its-bank-let-go).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrote {
+    /// The capture is written.
+    Taken,
+    /// Another writer landed the key first, and nothing is written.
+    Held,
 }
 
 /// The host's raw bank on this machine.
@@ -519,7 +532,8 @@ pub fn take<L: AsRef<str>>(
 ) -> Report {
     let mut report = Report::default();
     // The inbox may answer `holds` from a tip read before the take; a key
-    // taken here is held from here on all the same.
+    // taken here, or found held at the tip its write would land on, is held
+    // from here on all the same.
     let mut taken_here: HashSet<Key> = HashSet::new();
     for (number, line) in (1..).zip(lines) {
         match read_line(line.as_ref()) {
@@ -544,9 +558,13 @@ pub fn take<L: AsRef<str>>(
                 }
                 let key = offer.key.clone();
                 match take_offer(offer, raw_place, how, inbox, bank) {
-                    Ok(()) => {
+                    Ok(Wrote::Taken) => {
                         taken_here.insert(key.clone());
                         report.taken.push(key);
+                    }
+                    Ok(Wrote::Held) => {
+                        taken_here.insert(key);
+                        report.held += 1;
                     }
                     Err(reason) => report.refused.push(Refused {
                         line: number,
@@ -568,14 +586,15 @@ pub fn take<L: AsRef<str>>(
 /// signal or, where there is none, for the capture as it lands; a capture
 /// a rule matches as it lands is its own signal, and the rule's move is
 /// handed over in the same write (125 to 128; core.13, core.60). When the
-/// inbox refuses the write, what was banked for it is discarded (18).
+/// inbox refuses the write, or finds the key held at the tip it would land
+/// on, what was banked for it is discarded (14, 18).
 fn take_offer(
     offer: Offer,
     raw_place: Option<&Path>,
     how: &Take,
     inbox: &mut impl Inbox,
     bank: &mut impl Bank,
-) -> Result<(), String> {
+) -> Result<Wrote, String> {
     let files = read_raw(&offer.raw, raw_place)?;
     let excerpt = offer.excerpt.map(|excerpt| {
         let cut = cut(&excerpt.text, how.limit);
@@ -659,12 +678,11 @@ fn take_offer(
         own_signal,
         rule_move: rule,
     };
-    inbox.write(&taken).map_err(|refusal| {
-        if taken.capture.pointer.is_some() {
-            bank.discard(&taken.capture.key);
-        }
-        format!("the inbox refused the capture: {refusal}")
-    })
+    let wrote = inbox.write(&taken);
+    if taken.capture.pointer.is_some() && wrote != Ok(Wrote::Taken) {
+        bank.discard(&taken.capture.key);
+    }
+    wrote.map_err(|refusal| format!("the inbox refused the capture: {refusal}"))
 }
 
 /// The move of `rule`, its item named for the taken-at time read in the

@@ -2,6 +2,7 @@
 //! git and no network (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod fakes;
+mod names;
 mod policy;
 mod report;
 mod take;

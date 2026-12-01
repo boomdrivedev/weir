@@ -480,7 +480,7 @@ mod tests {
 
     #[test]
     fn an_import_line_is_not_an_adapters_line() {
-        let import = r#"{"import": {"capture": {"key": "release/x", "source": "release", "event_at": "2026-10-10T14:02:11Z"}, "came_in": "import:crew-folders", "signals": [], "moves": []}}"#;
+        let import = r#"{"import": {"capture": {"key": "release/x", "source": "release", "event_at": "2026-10-10T14:02:11Z"}, "came_in": "import:old-folders", "signals": [], "moves": []}}"#;
         let with_offer = offer_line(
             r#""key": "release/x", "source": "release", "event_at": "2026-10-10T14:02:11Z""#,
         )
