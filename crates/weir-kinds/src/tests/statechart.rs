@@ -804,6 +804,16 @@ fn a_deliverable_in_params_not_of_the_forms() {
     assert_eq!(p.params["main.s1"].deliverables, Some(Vec::new()));
 }
 
+#[test]
+fn a_state_whose_params_deliver_a_plan() {
+    use crate::Deliverable;
+
+    let p = statechart(&with_params(&[r#"{ deliverables = ["plan"] }"#]), "p");
+    let deliverables = &p.params["main.s0"].deliverables;
+    assert_eq!(deliverables, &Some(vec![Deliverable::Plan]));
+    assert_eq!(deliverables.as_ref().unwrap()[0].to_string(), "plan");
+}
+
 // A send-back names a state of its region.
 
 #[test]
