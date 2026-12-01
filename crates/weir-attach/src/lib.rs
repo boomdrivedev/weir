@@ -17,6 +17,7 @@
 
 mod attachment;
 mod key;
+mod keychain;
 mod origin;
 
 pub use attachment::{
@@ -24,6 +25,7 @@ pub use attachment::{
     Refusal, ATTACH_LINE, FORMAT,
 };
 pub use key::{HostKey, KeyError, KeyName, SERVICE};
+pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
 
 // The calls' bodies, beside the folder `bodies` that weir's generator

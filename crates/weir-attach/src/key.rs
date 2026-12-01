@@ -167,6 +167,20 @@ pub enum KeyError {
     /// A key is named by the absolute path of its `host.toml`, and this
     /// path is not absolute.
     RelativePath(PathBuf),
+    /// The operating system, by its name, has no credential store weir
+    /// keeps a key in.
+    NoStore(String),
+    /// The keychain at the path is not there, or its path cannot be given
+    /// to `security`.
+    NoKeychain(PathBuf),
+    /// A run of the credential store failed: the run, and why, with no
+    /// byte of its input or output.
+    Store {
+        /// The run, as `security add-generic-password`.
+        run: String,
+        /// Why it failed: its exit, or what kept it from running.
+        why: String,
+    },
 }
 
 impl fmt::Display for KeyError {
@@ -181,6 +195,16 @@ impl fmt::Display for KeyError {
                 "{} is not an absolute path: a host's key is named by the absolute path of its host.toml",
                 path.display()
             ),
+            KeyError::NoStore(os) => write!(
+                f,
+                "{os} has no credential store that weir keeps a host's key in: weir keeps it in the macOS keychain alone"
+            ),
+            KeyError::NoKeychain(path) => write!(
+                f,
+                "{} is no keychain that weir can give to security",
+                path.display()
+            ),
+            KeyError::Store { run, why } => write!(f, "{run} {why}"),
         }
     }
 }
