@@ -23,12 +23,14 @@ the TypeScript must agree on each event's name and wire form alone.
 
 **LiveStore's TypeScript.** `@livestore/livestore` 0.5.1 defines an event
 with `Events.synced({ name, schema })`, where `schema` is an Effect
-Schema, and re-exports `Schema`. It needs `effect` `^4.1.4`.
+Schema, and re-exports `Schema`. It takes `effect` `^4.1.4` as a peer,
+so the project's own `effect` is the one it runs on.
 
 **Effect's own import of JSON Schema.** `effect` 4 holds
 `SchemaRepresentation.fromJsonSchemaMultiDocument`, which imports draft
-2020-12 roots that share definitions, and `toCodeDocument`, which prints
-an Effect Schema's TypeScript source. The cloud's spike of 2026-11
+2020-12 roots that share definitions, and, through 4.1.4,
+`toCodeDocument`, which prints an Effect Schema's TypeScript source. From
+4.1.5 its `Codegen` module prints that source in its place. The cloud's spike of 2026-11
 (`design/research/effect-spike` in boomdrive-cloud) imported the runner's
 protocol this way, and Effect's decoder agreed with Ajv on all 34 of its
 cases. The import takes only local references, `#/$defs/<name>`. It
@@ -214,7 +216,7 @@ input.
 | `jsonschema` 0.60, no default features | Rust | Holds each file to the draft 2020-12 meta-schema, and in tests checks each example instance against its event. weir already takes it, and fetches no reference with it. |
 | `tempfile` | Rust | The folder the emitter runs from, removed when the call ends. weir already takes it. |
 | `livestore-schema` at `a5346d4a`, a dev-dependency | Rust | weir's tests build the generated Rust against LiveStore's Rust client, and check each event's name. |
-| `effect` `4.1.7` | TypeScript | `SchemaRepresentation.fromJsonSchemaMultiDocument` and `toCodeDocument`: Effect's own import of JSON Schema, and its own printing of Schema source. The framework that the person accepted. It is the newest release, and `@livestore/livestore` 0.5.1 needs `^4.1.4`. |
+| `effect` `4.1.4` | TypeScript | `SchemaRepresentation.fromJsonSchemaMultiDocument` and `toCodeDocument`: Effect's own import of JSON Schema, and its own printing of Schema source. The framework that the person accepted. It is the newest release that holds `toCodeDocument`, and the least that `@livestore/livestore` 0.5.1 takes as its peer. |
 | `@livestore/livestore` `0.5.1`, a dev-dependency | TypeScript | The generated TypeScript imports `Events` and `Schema` from it, and the emitter's tests type-check and decode against it. |
 | `typescript` `7.0.2`, `@types/node` `26.6.6` | TypeScript | The type-check, at the cloud's pins. |
 | `esbuild` `0.28.2` | TypeScript | Bundles the emitter and the parts of `effect` it uses into one ES module for Node. |
@@ -439,9 +441,12 @@ TypeScript there resolves `@livestore/livestore` from the project's own
   formatter by name.
 - [A tool's generated Rust needs Rust 1.99.] → LiveStore's client needs
   it in any case. flume and sluice move their pins in F1 and S1.
-- [The cloud pins `effect` 4.1.2, and weir 4.1.7.] → The generated
+- [The cloud pins `effect` 4.1.2, and weir 4.1.4.] → The generated
   TypeScript runs on the cloud's `effect` once the cloud takes LiveStore
   0.5.1, which needs `^4.1.4` (C1). The bundle's own `effect` writes it.
+- [`effect` after 4.1.4 holds no `toCodeDocument`.] → weir's `effect`
+  moves past 4.1.4 in a change of its own, which prints with `Codegen`
+  and regenerates the expected TypeScript.
 
 ## Migration Plan
 
