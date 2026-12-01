@@ -114,3 +114,21 @@ fn an_upgrade_given_sends_nothing() {
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert_eq!(worker.connections(), 0, "a connection reached the server");
 }
+
+#[test]
+fn an_upgrade_of_a_host_not_attached() {
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    let error = socket_upgrade(
+        &example(),
+        &path,
+        &MemoryStore::default(),
+        OffsetDateTime::from_unix_timestamp(TIME).unwrap(),
+    )
+    .unwrap_err();
+    assert!(matches!(error, CallError::NotAttached(_)), "{error:?}");
+    assert!(
+        error.to_string().contains("the host is not attached"),
+        "{error}"
+    );
+}
