@@ -1,6 +1,7 @@
 //! A signal, one assertion read from a capture, as `weir-signal/1` records
-//! it in its capture's `signals.rec` (25, 27; C.2): the capture's own signal,
-//! or the reading a reader writes for it, numbered from 1.
+//! it in its capture's `signals.rec`: the capture's own signal, or the
+//! reading a reader writes for it, numbered from 1
+//! (a-signals-identity-is-its-key-and-its-number).
 
 use std::fmt;
 
@@ -12,11 +13,11 @@ use crate::moves::required_text;
 
 /// What a `signals.rec` holds for a reading of no signals: no record, and
 /// this one line, which names the format and which `recfix` takes. Its
-/// presence is what makes the capture read (28).
+/// presence is what makes the capture read.
 pub const EMPTY_READING: &str = "# weir-signal/1: read, no signals";
 
 /// A signal's identity, `<key>#<n>`: its capture's key and its number in
-/// reading order, from 1 (27).
+/// reading order, from 1 (a-signals-identity-is-its-key-and-its-number).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SignalId {
     pub key: Key,
@@ -61,24 +62,28 @@ pub(crate) fn count(text: &str) -> Option<u64> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Signal {
     pub signal: SignalId,
-    /// Its nature, in the field `kind` (25; record 0002), none for an own
-    /// signal a rule made (127).
+    /// Its nature, in the field `kind`
+    /// (the-eight-format-rulings-of-the-capture-contract), none for an own
+    /// signal a rule made.
     pub kind: Option<Nature>,
     pub asserted_by: String,
     pub assertion: String,
     pub subjects: Vec<String>,
     pub argues_with: Vec<String>,
     /// As it stands in the capture's raw material, or the own excerpt as
-    /// cut (26).
+    /// cut (a-signals-excerpt-stands-verbatim-in-its-raw-material).
     pub excerpt: String,
     /// Where the excerpt stands.
     pub position: String,
-    /// What the cut left out, on a cut own signal alone (20).
+    /// What the cut left out, on a cut own signal alone
+    /// (the-excerpt-cut-is-one-function).
     pub cut: Option<LeftOut>,
 }
 
 impl Signal {
-    /// The capture crate's own signal, numbered `<key>#1` (19, 27).
+    /// The capture crate's own signal, numbered `<key>#1`
+    /// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+    /// a-signals-identity-is-its-key-and-its-number).
     pub fn own(own: &OwnSignal) -> Result<Signal, String> {
         Ok(Signal {
             signal: SignalId::parse(&own.signal)?,
@@ -93,9 +98,9 @@ impl Signal {
         })
     }
 
-    /// The record, `format` first, then the fields in C.2's order: a list
-    /// as one field per entry and none for an empty one, `kind` only where
-    /// there is a nature, `cut` only where the excerpt was cut.
+    /// The record, `format` first, then the fields in the statement's order:
+    /// a list as one field per entry and none for an empty one, `kind` only
+    /// where there is a nature, `cut` only where the excerpt was cut.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Signal.as_str());
@@ -117,9 +122,9 @@ impl Signal {
 
     /// The signal of a `weir-signal/1` record, refused naming the field
     /// that is missing, given twice or not of its shape. A text field left
-    /// empty is lacking, as a reading's is (25); the lists may be empty. A
-    /// record with no `kind` reads as a signal of no nature, which only an
-    /// own signal a rule made may be, as the inbox's read checks (127).
+    /// empty is lacking, as a reading's is; the lists may be empty. A record
+    /// with no `kind` reads as a signal of no nature, which only an own
+    /// signal a rule made may be, as the inbox's read checks.
     pub fn from_record(record: &Record) -> Result<Signal, RecError> {
         Format::of_record(record, &[Format::Signal])?;
         let signal = record.required("signal")?;
@@ -161,8 +166,8 @@ pub(crate) fn not_a_nature(kind: &str) -> String {
     )
 }
 
-/// What a cut left out, as C.1's closing line spells it:
-/// `<n> lines and <b> bytes`.
+/// What a cut left out, as the closing line spells it:
+/// `<n> lines and <b> bytes` (the-excerpt-cut-is-one-function).
 pub fn spell_cut(left_out: LeftOut) -> String {
     format!("{} lines and {} bytes", left_out.lines, left_out.bytes)
 }
@@ -201,8 +206,8 @@ pub struct ReadSignal {
 
 impl ReadSignal {
     /// The signal `id` this reads as, or each field it lacks or holds out
-    /// of shape, with why. A text field left empty is lacking (25); the
-    /// lists may be empty.
+    /// of shape, with why. A text field left empty is lacking; the lists may
+    /// be empty.
     pub fn to_signal(&self, id: SignalId) -> Result<Signal, Vec<(String, String)>> {
         let mut failures = Vec::new();
         for (field, value) in [

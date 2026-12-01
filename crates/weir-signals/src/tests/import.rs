@@ -2,7 +2,7 @@
 //! read before their inbox existed, written as the body gave them, held by
 //! key like any other, taken whole or not at all, in one write with its
 //! report, each move keeping its note and the one word read as a join
-//! taken as one (37 to 39, 63, 75a; S8, S9; C.2).
+//! taken as one (an-import-is-written-by-the-import-operation-alone).
 
 use crate::{
     Imported, ImportedCapture, ImportedMove, ImportedSignal, InboxAt, ReadSignal, Word,
@@ -112,7 +112,7 @@ fn an_excerpt_found_in_nothing() {
 
 #[test]
 fn one_body_imported_twice() {
-    // S8: the second import, on the tip the first left, writes nothing.
+    // The second import, on the tip the first left, writes nothing.
     let mut body = vec![
         line("release/a", 2),
         line("meeting/file/ab12", 0),
@@ -143,7 +143,8 @@ impl Inbox for Tip {
     }
 }
 
-/// A bank no test here reaches: a held offer banks nothing (14).
+/// A bank no test here reaches: a held offer banks nothing
+/// (an-inbox-holds-one-capture-per-key).
 struct NoBank;
 
 impl Bank for NoBank {
@@ -312,7 +313,7 @@ fn not_moved(report: &crate::ImportReport) -> Vec<(String, String, Option<String
 
 #[test]
 fn a_word_not_of_the_six() {
-    // S9, with words of no meaning here that a body might carry.
+    // Words of no meaning here that a body might carry.
     let mut capture = line("release/x", 2);
     capture.moves = vec![
         a_move(1, "promote", "the roadmap"),

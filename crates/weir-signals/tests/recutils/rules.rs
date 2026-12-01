@@ -1,6 +1,11 @@
 //! A rule's move, and the item it makes, written in its capture's write,
-//! held to the scenarios of inbox-signals and inbox-items (19, 29 to 32,
-//! 35, 126 to 128; C.2; core.13, core.18, core.19, core.26, core.60).
+//! held to the scenarios of inbox-signals and inbox-items
+//! (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+//! a-signal-has-at-most-one-standing-move,
+//! a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted,
+//! an-items-signals-and-weight-are-read-from-standing-moves,
+//! a-write-lands-only-on-the-tip-it-was-checked-on,
+//! take-reads-the-policy-in-the-captures-write).
 
 use weir_capture::rec;
 use weir_capture::{Capture, Nature, OwnSignal, RuleMove, RuleOutcome, Taken};

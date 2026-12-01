@@ -1,6 +1,9 @@
 //! The check every write passes, held to the scenarios of inbox-layout: a
 //! write only adds, and is checked against the tip it is formed on, which
-//! a write formed elsewhere meets too (41, 46; core.21, core.24, core.26).
+//! a write formed elsewhere meets too
+//! (a-capture-a-signal-and-a-move-never-change,
+//! records-are-recutils-at-rest-and-json-in-flight,
+//! a-write-lands-only-on-the-tip-it-was-checked-on).
 
 use crate::{InboxAt, Refused, Write};
 use weir_capture::rec;

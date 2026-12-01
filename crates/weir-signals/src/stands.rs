@@ -1,14 +1,16 @@
 //! The one check of a reader's excerpt: it stands only as one unbroken run
 //! of one raw file's text, every `\r\n` evened to `\n` in the file and the
 //! excerpt both, beginning on the line of that file its position names as
-//! `<path>:<line>` (26; core.16; record 0010). [`InboxAt::read_capture`]
-//! calls it for each signal of a reading whose fields hold, and nothing
-//! else does: a capture's own signal and an imported signal are not looked
-//! for in raw material, and their positions stay free text.
+//! `<path>:<line>`
+//! (a-readers-excerpt-stands-as-millponds-statement-defines-it).
+//! [`InboxAt::read_capture`] calls it for each signal of a reading whose
+//! fields hold, and nothing else does: a capture's own signal and an
+//! imported signal are not looked for in raw material, and their positions
+//! stay free text.
 //!
-//! The check compares bytes and reads no meaning from them (core.4): no
-//! whitespace or letter's case is evened, a lone `\r` stays as it is, and
-//! nothing is decoded.
+//! The check compares bytes and reads no meaning from them
+//! (weir-judges-no-capture-and-starts-no-agent): no whitespace or letter's
+//! case is evened, a lone `\r` stays as it is, and nothing is decoded.
 //!
 //! [`InboxAt::read_capture`]: crate::InboxAt::read_capture
 

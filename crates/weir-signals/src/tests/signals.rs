@@ -1,6 +1,8 @@
 //! Signals and readings, held to the scenarios of inbox-signals: the
 //! record `weir-signal/1`, the own signal written with its capture, and a
-//! reader's one reading (19, 25 to 28).
+//! reader's one reading
+//! (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+//! a-signals-identity-is-its-key-and-its-number).
 
 use crate::signal::signals_rec;
 use crate::{InboxAt, NotTaken, ReadSignal, Signal, SignalId};
@@ -51,7 +53,7 @@ fn a_signal_lacking_a_field_is_refused_naming_it() {
         assert_eq!(error.field.as_deref(), Some(field), "{error}");
     }
     // A record with no `kind` reads as a signal of no nature, which the
-    // inbox's read takes of a rule's own signal alone (127).
+    // inbox's read takes of a rule's own signal alone.
     assert_eq!(
         Signal::from_record(&lacking("kind")).map(|signal| signal.kind),
         Ok(None)
@@ -200,7 +202,8 @@ fn transcript() -> RawFile {
 }
 
 /// A reader's signal of `excerpt`, at `position`, which names a raw file
-/// and the line the excerpt begins on as `<path>:<line>` (core.16).
+/// and the line the excerpt begins on as `<path>:<line>`
+/// (a-readers-excerpt-stands-as-millponds-statement-defines-it).
 fn read_signal(excerpt: &str, position: &str) -> ReadSignal {
     ReadSignal {
         kind: "constraint".into(),

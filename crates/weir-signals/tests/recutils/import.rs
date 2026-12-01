@@ -2,7 +2,7 @@
 //! read before their inbox existed, written as the body gave them, held by
 //! key like any other, taken whole or not at all, in one write with its
 //! report, each move keeping its note and the one word read as a join
-//! taken as one (37 to 39, 63, 75a; S8, S9; C.2).
+//! taken as one (an-import-is-written-by-the-import-operation-alone).
 
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;

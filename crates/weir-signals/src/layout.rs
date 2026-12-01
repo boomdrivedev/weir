@@ -1,18 +1,20 @@
-//! Where each record of an inbox lies (42; C.2): every capture at the one
-//! place its key fixes, with its signals beside it, and moves, batches and
-//! items under roots no key reaches (4). A path is read into what lies
-//! there, or refused (43; core.23).
+//! Where each record of an inbox lies (each-capture-lies-where-its-key-fixes):
+//! every capture at the one place its key fixes, with its signals beside
+//! it, and moves, batches and items under roots no key reaches
+//! (one-event-has-one-key-everywhere). A path is read into what lies there,
+//! or refused.
 
 use weir_capture::Key;
 
-/// The tree an inbox is, at the root of a tip (43; C.2).
+/// The tree an inbox is, at the root of a tip.
 pub const INBOX: &str = "inbox";
 
 pub const CAPTURES: &str = "captures";
 pub const MOVES: &str = "moves";
 pub const ITEMS: &str = "items";
 
-/// The roots under `inbox/`, none of which a key's first segment is (4).
+/// The roots under `inbox/`, none of which a key's first segment is
+/// (one-event-has-one-key-everywhere).
 pub const ROOTS: [&str; 3] = [CAPTURES, MOVES, ITEMS];
 
 /// The folder under `moves/` that holds a file per batch.
@@ -26,8 +28,9 @@ pub const BRIEF_FILE: &str = "brief.md";
 pub const SENDS_FILE: &str = "sends.rec";
 
 /// Every file name the layout places, none of which a key holds as a
-/// segment, since each segment of a key is a folder (4). A batch's file,
-/// `<batch>.rec` under `moves/batches/`, lies where no key reaches.
+/// segment, since each segment of a key is a folder
+/// (one-event-has-one-key-everywhere). A batch's file, `<batch>.rec` under
+/// `moves/batches/`, lies where no key reaches.
 pub const FILES: [&str; 6] = [
     CAPTURE_FILE,
     SIGNALS_FILE,
@@ -127,8 +130,9 @@ fn unplaced(rule: &str) -> String {
 }
 
 /// The rule every item's and every batch's name keeps: one folder or file
-/// of its own, so it nests under no other (35). Whether the inbox has had
-/// the name is the inbox's to say.
+/// of its own, so it nests under no other
+/// (an-items-signals-and-weight-are-read-from-standing-moves). Whether the
+/// inbox has had the name is the inbox's to say.
 pub fn check_name(name: &str) -> Result<(), String> {
     if name.is_empty() {
         return Err("is empty".to_string());

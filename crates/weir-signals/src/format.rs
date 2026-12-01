@@ -1,7 +1,7 @@
-//! A record's format, `weir-<record>/<major>`, read and written (40; C.2;
-//! core.22). A reader reads every major up to the latest it knows, and
-//! refuses a later one, so it never writes into an inbox it could not read.
-//! Every format is at its first major.
+//! A record's format, `weir-<record>/<major>`, read and written
+//! (every-record-names-its-format-and-major). A reader reads every major up
+//! to the latest it knows, and refuses a later one, so it never writes into
+//! an inbox it could not read. Every format is at its first major.
 
 use std::fmt;
 
@@ -108,7 +108,7 @@ impl Format {
     }
 
     /// The line a brief opens with, so it names its format without showing
-    /// it to the person who reads the rendered brief (40).
+    /// it to the person who reads the rendered brief.
     pub fn brief_line() -> String {
         format!("<!-- format: {} -->", Format::Brief.as_str())
     }

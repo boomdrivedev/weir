@@ -1,8 +1,9 @@
 //! Items, the units of work curation makes of signals, with their briefs
-//! and sends (34 to 36; C.2): `weir-item/1` in `item.rec`, the brief in
-//! `brief.md`, and `weir-send/1` in `sends.rec`, each send with what became
-//! of it added after it. An item holds no list of its signals and no
-//! weight: both are read from the standing moves (34; core.20).
+//! and sends: `weir-item/1` in `item.rec`, the brief in `brief.md`, and
+//! `weir-send/1` in `sends.rec`, each send with what became of it added
+//! after it. An item holds no list of its signals and no weight: both are
+//! read from the standing moves
+//! (an-items-signals-and-weight-are-read-from-standing-moves).
 
 use std::fmt;
 
@@ -13,7 +14,7 @@ use crate::format::Format;
 use crate::layout::check_name;
 use crate::moves::{check_time, required_text};
 
-/// What made an item (34).
+/// What made an item.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MadeBy {
     /// A join naming it, by the move's maker at the move's time.
@@ -30,19 +31,22 @@ pub struct Item {
     pub named_by: String,
     /// RFC 3339 with its offset, as the caller handed it.
     pub named_at: String,
-    /// The rule whose join made it, on a rule's item alone (128).
+    /// The rule whose join made it, on a rule's item alone
+    /// (take-reads-the-policy-in-the-captures-write).
     pub rule: Option<String>,
-    /// The rule's priority, on a rule's item alone (128).
+    /// The rule's priority, on a rule's item alone
+    /// (take-reads-the-policy-in-the-captures-write).
     pub priority: Option<Priority>,
     /// When its rule's window closed, after which it takes no more of its
-    /// rule's joins (128, 129); none while it is the rule's current item.
+    /// rule's joins (take-reads-the-policy-in-the-captures-write); none while
+    /// it is the rule's current item.
     pub closed_at: Option<String>,
 }
 
 impl Item {
-    /// The record, `format` first, then the fields in C.2's order, with
-    /// `conclusion` only where one made it, and `rule`, `priority` and
-    /// `closed_at` only where they have a value (128).
+    /// The record, `format` first, then the fields in the statement's order,
+    /// with `conclusion` only where one made it, and `rule`, `priority` and
+    /// `closed_at` only where they have a value.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Item.as_str());
@@ -65,7 +69,7 @@ impl Item {
     /// The item of a `weir-item/1` record, refused naming the field that is
     /// missing, given twice or not of its shape: a rule's item names its
     /// rule and its priority together, a join made it, and only it may say
-    /// when its window closed (128; C.2).
+    /// when its window closed (take-reads-the-policy-in-the-captures-write).
     pub fn from_record(record: &Record) -> Result<Item, RecError> {
         Format::of_record(record, &[Format::Item])?;
         let item = record.required("item")?;
@@ -163,7 +167,7 @@ impl Item {
 }
 
 /// Whether `name` is spelled as a rule's name: lowercase letters, digits
-/// and `-` (C.9).
+/// and `-`.
 fn is_a_rules_name(name: &str) -> bool {
     !name.is_empty()
         && name
@@ -171,7 +175,7 @@ fn is_a_rules_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// What became of a send (36; C.2).
+/// What became of a send.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// Nothing yet: every send is written so.
@@ -224,7 +228,8 @@ pub struct SendRecord {
     pub item: String,
     /// The caller's text: a repository and kind, a planner or an inquiry.
     pub target: String,
-    /// The brief as it stood when sent, on a send alone (36).
+    /// The brief as it stood when sent, on a send alone
+    /// (an-items-signals-and-weight-are-read-from-standing-moves).
     pub brief: Option<String>,
     /// RFC 3339 with its offset, as the caller handed it.
     pub sent_at: String,
@@ -237,7 +242,7 @@ impl SendRecord {
         self.brief.is_some()
     }
 
-    /// The record, `format` first, then the fields in C.2's order.
+    /// The record, `format` first, then the fields in the statement's order.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Send.as_str());

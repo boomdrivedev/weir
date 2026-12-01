@@ -1,6 +1,7 @@
 //! Every record of every kind, formed by its operation: each names its
 //! format first, every `.rec` file passes `recfix`, and each reads back as
-//! it was written (40; core.22, core.24).
+//! it was written (every-record-names-its-format-and-major,
+//! records-are-recutils-at-rest-and-json-in-flight).
 
 use weir_capture::rec;
 use weir_capture::{LeftOut, Nature, OwnSignal, RawFile, Taken};
@@ -43,7 +44,8 @@ fn formed(inbox: &InboxAt, write: Write) -> InboxAt {
 }
 
 /// A reader's signal of `excerpt` and `kind`, at `position`, which names
-/// a raw file and the line the excerpt begins on (core.16).
+/// a raw file and the line the excerpt begins on
+/// (a-readers-excerpt-stands-as-millponds-statement-defines-it).
 fn read_signal(excerpt: &str, kind: &str, position: &str) -> ReadSignal {
     ReadSignal {
         kind: kind.into(),

@@ -1,7 +1,8 @@
-//! The inbox read whole from the files of one tip (43; core.23): every
-//! record where the layout places it, in a format and major this crate
-//! reads, and agreeing with the records beside it. Every operation answers
-//! from one such read (46).
+//! The inbox read whole from the files of one tip
+//! (each-capture-lies-where-its-key-fixes): every record where the layout
+//! places it, in a format and major this crate reads, and agreeing with the
+//! records beside it. Every operation answers from one such read
+//! (a-write-lands-only-on-the-tip-it-was-checked-on).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -27,7 +28,7 @@ pub struct InboxAt {
     /// `moves.rec`'s moves, in order.
     pub(crate) moves: Vec<Move>,
     /// Each moved signal's moves, as places in `moves`, in order: the last
-    /// is its standing move (29).
+    /// is its standing move (a-signal-has-at-most-one-standing-move).
     pub(crate) by_signal: BTreeMap<SignalId, Vec<usize>>,
     pub(crate) items: BTreeMap<String, ItemAt>,
     pub(crate) batches: BTreeMap<String, Batch>,
@@ -38,11 +39,12 @@ pub struct InboxAt {
 pub(crate) struct Held {
     pub capture: Capture,
     /// Its own signal or its reading, from its `signals.rec`; none while
-    /// it is unread (19, 28).
+    /// it is unread
+    /// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write).
     pub signals: Option<Vec<Signal>>,
 }
 
-/// A signal with no standing move, and its capture's event time (33).
+/// A signal with no standing move, and its capture's event time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unmoved<'a> {
     pub signal: &'a Signal,
@@ -50,7 +52,8 @@ pub struct Unmoved<'a> {
 }
 
 /// An item's weight: how many signals it holds, from which sources, over
-/// what span of event times (34).
+/// what span of event times
+/// (an-items-signals-and-weight-are-read-from-standing-moves).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Weight {
     pub signals: usize,
@@ -74,15 +77,15 @@ pub struct ItemAt {
 }
 
 impl ItemAt {
-    /// Whether it is sent: proposed until its first send (36).
+    /// Whether it is sent: proposed until its first send.
     pub fn is_sent(&self) -> bool {
         self.sends.iter().any(SendRecord::is_send)
     }
 }
 
 /// Where a move is checked: as a record read from the tip, or as one an
-/// operation forms. A join formed for a sent item is refused (30), while a
-/// join read from the tip may name an item sent since it was made.
+/// operation forms. A join formed for a sent item is refused, while a join
+/// read from the tip may name an item sent since it was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Checked {
     Read,
@@ -93,7 +96,8 @@ pub(crate) enum Checked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Effect {
     Stands,
-    /// A join naming a name no item has had makes that item (34).
+    /// A join naming a name no item has had makes that item
+    /// (an-items-signals-and-weight-are-read-from-standing-moves).
     MakesItem,
 }
 
@@ -106,9 +110,11 @@ pub(crate) struct NotMoved {
 
 impl Held {
     /// Whether its signals are its own signal, written with it by `take`
-    /// (19), rather than a reading: a capture taken with its own signal is
-    /// never unread, while a reading leaves `unread` as the capture was
-    /// written (41), and an import's signals are a reading (37).
+    /// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write), rather
+    /// than a reading: a capture taken with its own signal is never unread,
+    /// while a reading leaves `unread` as the capture was written
+    /// (a-capture-a-signal-and-a-move-never-change), and an import's signals
+    /// are a reading (an-import-is-written-by-the-import-operation-alone).
     pub(crate) fn has_own_signal(&self) -> bool {
         self.signals.is_some()
             && !self.capture.unread
@@ -274,7 +280,8 @@ impl InboxAt {
         if let Some(path) = moves {
             self.read_moves(path)?;
         }
-        // A batch that stands has every move of it in `moves.rec` (32).
+        // A batch that stands has every move of it in `moves.rec`
+        // (a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted).
         for (name, batch) in &self.batches {
             if batch.stands() != Some(true) {
                 continue;
@@ -297,7 +304,8 @@ impl InboxAt {
 
     /// The batch file at `path`, of the batch `name`: its proposal, then
     /// its moves, each naming the batch and a signal the inbox holds, no
-    /// two for one signal, then at most one decision (32).
+    /// two for one signal, then at most one decision
+    /// (a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted).
     fn read_batch(&self, path: &str, text: &str, name: &str) -> Result<Batch, InboxError> {
         let records = records(path, text, &[Format::Batch, Format::Move])?;
         let field = |n: usize, error| InboxError::field(path, Some(n), error);
@@ -412,9 +420,9 @@ impl InboxAt {
 
     /// Whether `taken` may stand on this inbox, and what it does beside:
     /// its signal held; a signal's first move naming no `replaces`, and
-    /// every later one naming the standing move's number (29); a join's
-    /// item held or, where formed, made, and never sent when formed; an
-    /// attach's item sent (30).
+    /// every later one naming the standing move's number; a join's item held
+    /// or, where formed, made, and never sent when formed; an attach's item
+    /// sent (a-signal-has-at-most-one-standing-move).
     pub(crate) fn check_move(&self, taken: &Move, checked: Checked) -> Result<Effect, NotMoved> {
         let signal = &taken.signal;
         if self.signal(signal).is_none() {
@@ -491,7 +499,8 @@ impl InboxAt {
         self.moves.push(taken);
     }
 
-    /// Whether the inbox holds a capture under `key` (14).
+    /// Whether the inbox holds a capture under `key`
+    /// (an-inbox-holds-one-capture-per-key).
     pub fn holds(&self, key: &Key) -> bool {
         self.captures.contains_key(key)
     }
@@ -514,7 +523,8 @@ impl InboxAt {
     }
 
     /// Whether the capture under `key` is unread: held, with no own
-    /// signal and no reading (19, 28).
+    /// signal and no reading
+    /// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write).
     pub fn is_unread(&self, key: &Key) -> bool {
         self.captures
             .get(key)
@@ -522,7 +532,8 @@ impl InboxAt {
     }
 
     /// The standing move of the signal `id`, its last, with its number
-    /// among the signal's moves, from 1 (29).
+    /// among the signal's moves, from 1
+    /// (a-signal-has-at-most-one-standing-move).
     pub fn standing(&self, id: &SignalId) -> Option<(u64, &Move)> {
         let places = self.by_signal.get(id)?;
         let last = *places.last()?;
@@ -536,7 +547,9 @@ impl InboxAt {
 
     /// Every signal with no standing move, in key and reading order, each
     /// with its capture's event time, which its age is read from, however
-    /// old (33; core.8). A move in a proposed batch does not stand (32).
+    /// old (an-event-time-is-the-time-at-the-source). A move in a proposed
+    /// batch does not stand
+    /// (a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted).
     pub fn unmoved(&self) -> Vec<Unmoved<'_>> {
         self.captures
             .values()
@@ -552,7 +565,9 @@ impl InboxAt {
 
     /// The signals of the item `name`: exactly those whose standing move is
     /// a join or an attach naming it, read from the moves whenever asked
-    /// and recorded nowhere (34; core.20), in signal order.
+    /// and recorded nowhere
+    /// (an-items-signals-and-weight-are-read-from-standing-moves), in signal
+    /// order.
     pub fn item_signals(&self, name: &str) -> Vec<&SignalId> {
         self.by_signal
             .iter()
@@ -567,9 +582,10 @@ impl InboxAt {
     }
 
     /// The weight of the item `name`, computed from its signals and never
-    /// stored (34; core.20): how many, their captures' sources, and the
-    /// earliest and latest of their captures' event times, compared as
-    /// instants and given as written (core.8). None for an item not held.
+    /// stored (an-items-signals-and-weight-are-read-from-standing-moves): how
+    /// many, their captures' sources, and the earliest and latest of their
+    /// captures' event times, compared as instants and given as written
+    /// (an-event-time-is-the-time-at-the-source). None for an item not held.
     pub fn weight(&self, name: &str) -> Option<Weight> {
         self.items.get(name)?;
         let signals = self.item_signals(name);
@@ -609,7 +625,9 @@ impl InboxAt {
 
     /// The rule's current item: the item naming the rule `rule` with no
     /// `closed_at`, or, where a write formed elsewhere left several, the
-    /// earliest by `named_at`, then by name (128; record 0011).
+    /// earliest by `named_at`, then by name
+    /// (take-reads-the-policy-in-the-captures-write,
+    /// weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     pub fn rule_item(&self, rule: &str) -> Option<&ItemAt> {
         let named_at = |at: &ItemAt| OffsetDateTime::parse(&at.item.named_at, &Rfc3339).ok();
         self.items
@@ -644,7 +662,7 @@ impl InboxAt {
 }
 
 /// The one `weir-capture/1` record of the `capture.rec` at `path`, which
-/// names the key its folder is (42).
+/// names the key its folder is (each-capture-lies-where-its-key-fixes).
 fn read_capture(path: &str, text: &str, key: &Key) -> Result<Capture, InboxError> {
     let records = records(path, text, &[Format::Capture])?;
     let [record] = records.as_slice() else {
@@ -675,8 +693,9 @@ fn read_capture(path: &str, text: &str, key: &Key) -> Result<Capture, InboxError
 }
 
 /// The signals of the `signals.rec` at `path`, beside the capture of `key`:
-/// each naming that key, numbered from 1 in order (27), or none, for a
-/// reading of no signals, where the file names its format in its one line.
+/// each naming that key, numbered from 1 in order
+/// (a-signals-identity-is-its-key-and-its-number), or none, for a reading of
+/// no signals, where the file names its format in its one line.
 fn read_signals(path: &str, text: &str, key: &Key) -> Result<Vec<Signal>, InboxError> {
     let records = records(path, text, &[Format::Signal])?;
     if records.is_empty() {
@@ -724,11 +743,13 @@ fn read_signals(path: &str, text: &str, key: &Key) -> Result<Vec<Signal>, InboxE
 
 /// Refuses a signal of the `signals.rec` at `path` with no nature, naming
 /// `kind`, unless it is a rule's own signal: `<key>#1`, its capture's one
-/// signal, of a capture not unread and not imported (127). One that is,
+/// signal, of a capture not unread and not imported
+/// (take-reads-the-policy-in-the-captures-write). One that is,
 /// but whose excerpt or assertion is not its capture's title, or its key
 /// where it has none, whose asserter is not its capture's source, whose
 /// position is not `title`, or that holds subjects, an argument or a cut,
-/// is refused naming the field that differs (26, 127; core.16).
+/// is refused naming the field that differs
+/// (a-signals-excerpt-stands-verbatim-in-its-raw-material).
 fn no_nature(path: &str, capture: &Capture, signals: &[Signal]) -> Result<(), InboxError> {
     for (n, signal) in (1..).zip(signals) {
         if signal.kind.is_some() {

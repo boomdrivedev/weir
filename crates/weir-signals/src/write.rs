@@ -1,9 +1,9 @@
 //! A write, and the operations that form one: each a method of [`InboxAt`]
 //! taking what its caller hands, forming the full new text of every file
-//! it adds or replaces from the inbox read at one tip (47), and checking
-//! the write there (46). The write protocol forms it again on a new tip by
-//! calling the same operation on the inbox read there, so every check is
-//! made again (44; core.26).
+//! it adds or replaces from the inbox read at one tip, and checking the
+//! write there. The write protocol forms it again on a new tip by calling
+//! the same operation on the inbox read there, so every check is made again
+//! (a-write-lands-only-on-the-tip-it-was-checked-on).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -22,8 +22,8 @@ use crate::signal::{signals_rec, ReadSignal, Signal, SignalId};
 use crate::stands::stands;
 
 /// The full new text of each file a write adds or replaces, by path from
-/// the tip's root: an append is the tip's text with records added after it
-/// (47).
+/// the tip's root: an append is the tip's text with records added after
+/// it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Write {
     pub files: BTreeMap<String, String>,
@@ -143,7 +143,8 @@ impl NotMoved {
 }
 
 /// The item a join naming a name no item has had makes: proposed, named by
-/// the move's maker at the move's time (34).
+/// the move's maker at the move's time
+/// (an-items-signals-and-weight-are-read-from-standing-moves).
 pub(crate) fn joined_item(join: &Move) -> Item {
     Item {
         item: join.target.clone(),
@@ -158,7 +159,8 @@ pub(crate) fn joined_item(join: &Move) -> Item {
 
 impl InboxAt {
     /// The new text of the file at `path` with `records` appended after the
-    /// tip's: a blank line, then the records (41, 47).
+    /// tip's: a blank line, then the records
+    /// (a-capture-a-signal-and-a-move-never-change).
     pub(crate) fn appended(&self, path: &str, records: &[Record]) -> String {
         let added = rec::write(records);
         match self.files.get(path) {
@@ -181,12 +183,15 @@ impl InboxAt {
     /// naming the path. A write only adds: it refuses to replace a
     /// `capture.rec`, `signals.rec` or `item.rec` the tip holds, but for a
     /// rule's `item.rec` with `closed_at` added and nothing else changed,
-    /// the close of its window (128), or to give
-    /// `moves.rec`, a batch's file or `sends.rec` a text that does not begin
-    /// with the tip's and keep each record of it, so it appends after a
-    /// record's end; `brief.md` alone is rewritten (41; core.21). Every
-    /// operation ends here, and a caller may hand in a write formed
-    /// elsewhere (46; core.24, core.26).
+    /// the close of its window
+    /// (closing-a-rules-item-writes-its-item-record-again-with-its-close), or
+    /// to give `moves.rec`, a batch's file or `sends.rec` a text that does
+    /// not begin with the tip's and keep each record of it, so it appends
+    /// after a record's end; `brief.md` alone is rewritten
+    /// (a-capture-a-signal-and-a-move-never-change). Every operation ends
+    /// here, and a caller may hand in a write formed elsewhere
+    /// (records-are-recutils-at-rest-and-json-in-flight,
+    /// a-write-lands-only-on-the-tip-it-was-checked-on).
     pub fn check(&self, write: &Write) -> Result<InboxAt, Refused> {
         for (path, text) in &write.files {
             let Some(place) = Place::of(path) else {
@@ -228,8 +233,10 @@ impl InboxAt {
     /// The write of a capture the capture crate's `take` hands over:
     /// `capture.rec` and, with its own signal, a `signals.rec` holding
     /// `<key>#1`, and with a rule's move, the move appended to `moves.rec`
-    /// and the item it makes, in one write (19, 126 to 128; core.13,
-    /// core.60); refused when the key is held, writing nothing (14).
+    /// and the item it makes, in one write
+    /// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
+    /// take-reads-the-policy-in-the-captures-write); refused when the key is
+    /// held, writing nothing (an-inbox-holds-one-capture-per-key).
     pub fn take(&self, taken: &Taken) -> Result<Write, Refused> {
         let capture = &taken.capture;
         let key = &capture.key;
@@ -319,12 +326,16 @@ impl InboxAt {
 
     /// Adds to `write` a rule's move of `<key>#1`, formed on this inbox,
     /// the one the capture's write leaves: by `rule:<rule>`, at the
-    /// capture's taken-at time, in no batch and replacing nothing (31, 32);
-    /// a drop's reason its target and its note; a join into the rule's
-    /// current item here, or, where it has none, into the item it makes
-    /// under the name handed, which no item of the inbox may have had (35,
-    /// 128). The move is checked as [`InboxAt::make_move`] checks one, and
-    /// a replay on a new tip forms it again there (core.26; record 0011).
+    /// capture's taken-at time, in no batch and replacing nothing
+    /// (take-reads-the-policy-in-the-captures-write); a drop's reason its
+    /// target and its note; a join into the rule's current item here, or,
+    /// where it has none, into the item it makes under the name handed,
+    /// which no item of the inbox may have had
+    /// (an-items-signals-and-weight-are-read-from-standing-moves). The move
+    /// is checked as [`InboxAt::make_move`] checks one, and a replay on a new
+    /// tip forms it again there
+    /// (a-write-lands-only-on-the-tip-it-was-checked-on,
+    /// weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     fn rules_move(
         &self,
         write: &mut Write,
@@ -385,16 +396,17 @@ impl InboxAt {
     }
 
     /// The write of a reader's reading of the capture under `key`:
-    /// `signals.rec`, the signals numbered from 1 in the order handed (27),
-    /// or, for a reading of none, the one line that marks the capture read
-    /// (28). Refused when the capture is not held, or has its own signal or
-    /// a reading already (28; core.17); refused whole, naming each signal
-    /// not taken and why, when any lacks a field or names a nature not of
-    /// the five (25), when its position names, as `<path>:<line>`, no raw
-    /// file the caller hands in, read from the capture's bank, and line of
-    /// it, naming `position`, or when its excerpt does not stand there as
-    /// one unbroken run of that file's text beginning on that line, line
-    /// endings evened, naming `excerpt` (26; core.16; record 0010).
+    /// `signals.rec`, the signals numbered from 1 in the order handed, or, for
+    /// a reading of none, the one line that marks the capture read. Refused
+    /// when the capture is not held, or has its own signal or a reading already
+    /// (a-signals-identity-is-its-key-and-its-number); refused whole, naming
+    /// each signal not taken and why, when any lacks a field or names a nature
+    /// not of the five, when its position names, as `<path>:<line>`, no raw
+    /// file the caller hands in, read from the capture's bank, and line of it,
+    /// naming `position`, or when its excerpt does not stand there as one
+    /// unbroken run of that file's text beginning on that line, line endings
+    /// evened, naming `excerpt`
+    /// (a-readers-excerpt-stands-as-millponds-statement-defines-it).
     pub fn read_capture(
         &self,
         key: &Key,
@@ -437,13 +449,13 @@ impl InboxAt {
         Ok(write)
     }
 
-    /// The write of one move: a record appended to `moves.rec`, and, for a
-    /// join naming a name no item has had, that item's `item.rec` (29 to
-    /// 31; core.18). Refused naming the move's signal when its word is not
-    /// one of the six, its consequence is missing or no item's name where
-    /// it is one, its signal is not held, the signal has a standing move it
-    /// does not replace by number, or it joins a sent item or attaches to
-    /// one not sent.
+    /// The write of one move: a record appended to `moves.rec`, and, for a join
+    /// naming a name no item has had, that item's `item.rec`
+    /// (a-signal-has-at-most-one-standing-move). Refused naming the move's
+    /// signal when its word is not one of the six, its consequence is missing
+    /// or no item's name where it is one, its signal is not held, the signal
+    /// has a standing move it does not replace by number, or it joins a sent
+    /// item or attaches to one not sent.
     pub fn make_move(&self, new: &NewMove) -> Result<Write, Refused> {
         let taken = new
             .to_move(None)
@@ -466,7 +478,9 @@ impl InboxAt {
 
     /// The write of a proposed batch: its file alone, holding its proposal
     /// and its moves, each naming the batch, none of which stands while it
-    /// is proposed (31, 32; core.19). Refused naming the batch when its
+    /// is proposed
+    /// (a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted).
+    /// Refused naming the batch when its
     /// name is not a name or one a batch of the inbox has had, when it
     /// names no proposer or no time, or holds no move; refused whole,
     /// naming each move not taken and why, when any is invalid on this tip
@@ -539,7 +553,8 @@ impl InboxAt {
 
     /// The write of a batch's decision: the decision appended to its file
     /// and, when it stands, its moves appended to `moves.rec` with the item
-    /// each join naming a new name makes, in one write (32; core.19).
+    /// each join naming a new name makes, in one write
+    /// (a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted).
     /// Refused when the batch is not held or is decided already; refused
     /// whole, naming each move and why, when standing and any of its moves
     /// can no longer be taken on this tip.
@@ -607,9 +622,10 @@ impl InboxAt {
 
     /// The write of an item made from the work an accepted conclusion
     /// proposed: its `item.rec`, naming the conclusion, proposed and with no
-    /// signals (34; C.2). Refused naming the name when it is empty, `.`,
-    /// `..` or holds a `/`, or is one an item of the inbox has had (35;
-    /// core.20), and when it names no conclusion, no namer or no time.
+    /// signals. Refused naming the name when it is empty, `.`, `..` or holds
+    /// a `/`, or is one an item of the inbox has had
+    /// (an-items-signals-and-weight-are-read-from-standing-moves), and when
+    /// it names no conclusion, no namer or no time.
     pub fn propose_item(
         &self,
         name: &str,
@@ -656,11 +672,12 @@ impl InboxAt {
         Ok(write)
     }
 
-    /// The write of the brief of the item `item`: `brief.md`, its first
-    /// line naming `weir-brief/1` and the rest the text handed, unchanged,
-    /// rewriting that file alone (36, 41; core.21). The crate composes no
-    /// brief: it records the text curation or the operator hands (core.20).
-    /// Refused when the item is not held.
+    /// The write of the brief of the item `item`: `brief.md`, its first line
+    /// naming `weir-brief/1` and the rest the text handed, unchanged, rewriting
+    /// that file alone (a-capture-a-signal-and-a-move-never-change). The crate
+    /// composes no brief: it records the text curation or the operator hands
+    /// (an-items-signals-and-weight-are-read-from-standing-moves). Refused when
+    /// the item is not held.
     pub fn write_brief(&self, item: &str, text: &str) -> Result<Write, Refused> {
         if !self.items.contains_key(item) {
             return Err(NotTaken::new(item, "is no item the inbox holds").into());
@@ -675,15 +692,18 @@ impl InboxAt {
     }
 
     /// The write of the close of the rule's item `item` at `closed_at`
-    /// (36, 128, 129): its `item.rec` again, as it was with `closed_at`
-    /// added, the one change a tip's `item.rec` ever takes, and, where it
-    /// holds signals, its `brief.md`, their excerpts as they stand, in the
-    /// order of their captures' event times, compared as instants, then of
-    /// their names, each after a blank line from the one before, with no
-    /// word added. Once closed it takes no more of its rule's joins, so the
-    /// rule's next join makes its next item (128). Whether its window has
-    /// come is the caller's to read, by cadence (129). Refused when the item
-    /// is not held, no rule made it, it is closed already, or `closed_at`
+    /// (closing-a-rules-item-writes-its-item-record-again-with-its-close,
+    /// an-items-signals-and-weight-are-read-from-standing-moves): its
+    /// `item.rec` again, as it was with `closed_at` added, the one change a
+    /// tip's `item.rec` ever takes, and, where it holds signals, its
+    /// `brief.md`, their excerpts as they stand, in the order of their
+    /// captures' event times, compared as instants, then of their names, each
+    /// after a blank line from the one before, with no word added. Once closed
+    /// it takes no more of its rule's joins, so the rule's next join makes its
+    /// next item (take-reads-the-policy-in-the-captures-write). Whether its
+    /// window has come is the caller's to read, by cadence
+    /// (cadence-reads-a-schedule-the-last-run-and-now-alone). Refused when the
+    /// item is not held, no rule made it, it is closed already, or `closed_at`
     /// is not a time.
     pub fn close_rule_item(&self, item: &str, closed_at: &str) -> Result<Write, Refused> {
         let Some(held) = self.items.get(item) else {
@@ -743,12 +763,13 @@ impl InboxAt {
     }
 
     /// The write of one send of `items` to `target`: a `weir-send/1` record
-    /// appended to each item's `sends.rec`, with the brief as it stands now
-    /// and the outcome `open`, so the send keeps the brief whatever it
-    /// becomes (36; core.20). Refused whole, naming each item and why, when
-    /// an item is not held, has no brief, is named twice, or was sent to
-    /// the target at that time already, so a target and a time name one
-    /// send; refused when it hands no item, names no target or no time.
+    /// appended to each item's `sends.rec`, with the brief as it stands now and
+    /// the outcome `open`, so the send keeps the brief whatever it becomes
+    /// (an-items-signals-and-weight-are-read-from-standing-moves). Refused
+    /// whole, naming each item and why, when an item is not held, has no brief,
+    /// is named twice, or was sent to the target at that time already, so a
+    /// target and a time name one send; refused when it hands no item, names no
+    /// target or no time.
     pub fn send(&self, items: &[&str], target: &str, sent_at: &str) -> Result<Write, Refused> {
         let what = items.join(", ");
         if items.is_empty() {
@@ -810,12 +831,12 @@ impl InboxAt {
         Ok(write)
     }
 
-    /// The write of what became of the send of `item` to `target` at
-    /// `sent_at`: a record appended after it in `sends.rec`, naming the
-    /// send by its target and time and giving the outcome, the send staying
-    /// as written (36, 41; core.21). Refused when the item is not held,
-    /// has no such send or has it settled already, or when the outcome is
-    /// `open` or a landing or a conclusion naming nothing.
+    /// The write of what became of the send of `item` to `target` at `sent_at`:
+    /// a record appended after it in `sends.rec`, naming the send by its target
+    /// and time and giving the outcome, the send staying as written
+    /// (a-capture-a-signal-and-a-move-never-change). Refused when the item is
+    /// not held, has no such send or has it settled already, or when the
+    /// outcome is `open` or a landing or a conclusion naming nothing.
     pub fn settle_send(
         &self,
         item: &str,
@@ -890,7 +911,8 @@ fn send_named<'a>(
 
 /// Whether `text` is the item record `tip` with `closed_at` added and
 /// nothing else changed, of a rule's item not closed yet: the close of
-/// its window (128).
+/// its window
+/// (closing-a-rules-item-writes-its-item-record-again-with-its-close).
 fn closes(tip: &str, text: &str) -> bool {
     let item = |text: &str| -> Option<Item> {
         match rec::read(text).ok()?.as_slice() {
