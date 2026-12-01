@@ -88,3 +88,12 @@ fn the_upgrade_of_a_cloud_on_this_machine() {
     let upgrade = upgrade(&host).unwrap();
     assert_eq!(upgrade.address(), "ws://localhost:8787/host/v1/connect");
 }
+
+#[test]
+fn two_upgrades() {
+    let host = host("https://cloud.example");
+    let (one, two) = (upgrade(&host).unwrap(), upgrade(&host).unwrap());
+    let (one, two) = (parts(one.authorization()), parts(two.authorization()));
+    assert_eq!(one[1], two[1]);
+    assert_ne!(one[2], two[2]);
+}
