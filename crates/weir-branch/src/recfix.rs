@@ -1,7 +1,7 @@
 //! `recfix` on every record file a write adds or replaces, before the write
 //! is committed: the file's new text on its standard input, its refusal
-//! reported with the file's path in place of `stdin` (46; C.2, C.3 step 2;
-//! core.24).
+//! reported with the file's path in place of `stdin`
+//! (records-are-recutils-at-rest-and-json-in-flight).
 
 use std::process::Command;
 

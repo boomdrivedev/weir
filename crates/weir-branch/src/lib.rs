@@ -1,7 +1,6 @@
-//! The shared-branch write protocol of the statement in boomdrivedev/blueprints
-//! `design/weir/requirements.md`: how every writer of a shared branch reads
-//! it and writes it, so that no write is lost and no two writes move the
-//! branch from one tip (44 to 50, 78 to 80; C.3).
+//! The shared-branch write protocol: how every writer of a shared branch
+//! reads it and writes it, so that no write is lost and no two writes move
+//! the branch from one tip (a-write-lands-only-on-the-tip-it-was-checked-on).
 //!
 //! A write is formed by its caller against the tip read, checked there,
 //! made one commit through a temporary index touching no working copy, and
@@ -13,11 +12,12 @@
 //! The crate keeps nothing between calls: the branch, its cache, the bound,
 //! the lock's stale age and the clock are the caller's to hand in. It runs
 //! git and `recfix` for the write it was asked to make, each ended before
-//! the call returns (69; C.3). Each try of git's that reaches the remote,
-//! the fetch, the listing and the push, is ended at `weir-bounded`'s limit
-//! or at its caller's halt, whichever comes first, with everything it
-//! started; a try begun with its halt set runs no git (69, 78; C.3; record
-//! 0008 as amended 2026-11-12; core.53).
+//! the call returns (no-crate-keeps-state-or-outlives-its-call). Each try of
+//! git's that reaches the remote, the fetch, the listing and the push, is
+//! ended at `weir-bounded`'s limit or at its caller's halt, whichever comes
+//! first, with everything it started; a try begun with its halt set runs no
+//! git (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
 mod commit;
 mod git;

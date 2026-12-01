@@ -1,11 +1,12 @@
 //! The crate's own code names no tool of the family and no source: only
-//! the signals-folder import and the pack's cases may (core.2).
+//! the signals-folder import and the pack's cases may
+//! (weirs-code-names-no-tool-of-the-family-and-no-source).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The strings core.2 rules out of every module but those two, each read
-/// as a whole word in any case.
+/// The strings weir's rule on tool names rules out of every module but
+/// those two, each read as a whole word in any case.
 const RULED_OUT: [&str; 8] = [
     "millpond",
     "flume",

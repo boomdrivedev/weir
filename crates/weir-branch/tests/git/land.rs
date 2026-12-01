@@ -1,6 +1,7 @@
 //! Landing a write only while the branch stands at the tip read, and
 //! forming it again on a moved branch up to the writer's bound, held to
-//! the scenarios of shared-branch-write (44 to 46, 48, 79, 80; S5, S6, S7).
+//! the scenarios of shared-branch-write
+//! (a-write-lands-only-on-the-tip-it-was-checked-on).
 
 use std::cell::Cell;
 use std::fs;
@@ -84,7 +85,8 @@ fn the_first_write_makes_the_branch() {
 
 // Formed again on a moved branch
 
-/// Adds `path` unless the tip holds it: a held key (14).
+/// Adds `path` unless the tip holds it: a held key
+/// (an-inbox-holds-one-capture-per-key).
 fn add(tip: Option<&Tip>, path: &str, text: &str) -> Result<Files, String> {
     let held = match tip {
         Some(tip) => tip.file(path).map_err(|error| error.to_string())?,
@@ -97,7 +99,7 @@ fn add(tip: Option<&Tip>, path: &str, text: &str) -> Result<Files, String> {
 }
 
 /// Appends `text` to `path`, refused when the tip's text holds the line
-/// `refused_when`: a standing move (29).
+/// `refused_when`: a standing move (a-signal-has-at-most-one-standing-move).
 fn append(tip: Option<&Tip>, path: &str, text: &str, refused_when: &str) -> Result<Files, String> {
     let before = match tip {
         Some(tip) => tip

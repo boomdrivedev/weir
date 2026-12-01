@@ -1,13 +1,15 @@
 //! A write made one commit, on the tip read, through a temporary index in
 //! a folder removed when the commit is made, touching no working tree: its
 //! tree the tip's with the write's files added or replaced and nothing else
-//! changed, its message naming what it did and who asked (45, 47, 50; C.3
-//! step 3; core.27, core.29).
+//! changed, its message naming what it did and who asked
+//! (a-write-is-one-commit-pushed-with-its-expected-tip,
+//! every-writes-commit-names-what-it-did-and-who-asked).
 //!
 //! The author and committer are named by who asked, with an empty email,
 //! and dated by the caller's clock, and the commit is never signed: a
 //! commit needs no identity of the machine's, and two machines form it the
-//! same way (core.1, core.14).
+//! same way (no-crate-keeps-state-or-outlives-its-call,
+//! two-hosts-given-the-same-lines-write-the-same-records).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -34,7 +36,8 @@ impl From<Failure> for NotMade {
     }
 }
 
-/// The commit's message: what it did, a blank line, and who asked (50).
+/// The commit's message: what it did, a blank line, and who asked
+/// (every-writes-commit-names-what-it-did-and-who-asked).
 pub(crate) fn message(what: &str, who: &str) -> String {
     format!("{what}\n\nAsked-by: {who}\n")
 }
@@ -131,7 +134,7 @@ pub(crate) fn make(
 /// Refuses a path of the write that would take a folder's place, or a
 /// file's as its folder, among the tip's files and the write's own; git's
 /// index would drop the file it displaced, and a write never removes one
-/// (41).
+/// (a-capture-a-signal-and-a-move-never-change).
 fn check_places(held: &BTreeSet<String>, files: &Files) -> Result<(), NotMade> {
     let all: BTreeSet<&str> = held
         .iter()

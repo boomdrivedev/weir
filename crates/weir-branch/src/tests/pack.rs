@@ -1,7 +1,8 @@
 //! The pack's protocol cases, `pack/branch/<case>/case.toml`, read and
 //! checked whole, as units; tests/git/pack.rs runs them against the
-//! crate, held to the scenarios of shared-branch-cases (44 to 50, 65, 67,
-//! 68; C.3, C.7; core.35, core.36).
+//! crate, held to the scenarios of shared-branch-cases
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
+//! every-profile-host-and-adapter-passes-the-pack).
 //!
 //! A case is data alone, so any implementation of the protocol runs it the
 //! same way: a runner makes a bare repository standing for the remote, or
@@ -149,9 +150,10 @@ fn rule<'a>(
 
 impl Rule<'_> {
     /// The write formed from the files at a tip, `file` reading one: an add
-    /// writes nothing over a path the tip holds (a held key, 14); an append
-    /// is refused naming the line the tip's text holds (a standing move,
-    /// 29).
+    /// writes nothing over a path the tip holds, a held key
+    /// (an-inbox-holds-one-capture-per-key); an append is refused naming the
+    /// line the tip's text holds, a standing move
+    /// (a-signal-has-at-most-one-standing-move).
     fn form(&self, file: impl Fn(&str) -> Result<Option<String>, String>) -> Result<Files, String> {
         let mut files = Files::new();
         match self {
