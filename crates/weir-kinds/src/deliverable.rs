@@ -45,7 +45,7 @@ impl Deliverable {
                 } else {
                     Err(format!(
                         "`{spelling}` is not one of commits, change, tasks, archived, \
-                         report:<path> and committed:<path>"
+                         report:<path>, committed:<path> and plan"
                     ))
                 }
             }

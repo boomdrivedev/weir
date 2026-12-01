@@ -1,5 +1,5 @@
 //! A declaration is checked whole and refused naming every field that
-//! fails it, a deliverable not of the six spellings among them (51, 52,
+//! fails it, a deliverable not of the seven spellings among them (51, 52,
 //! 54, 57, 81; S12).
 
 use super::common::read;
@@ -11,7 +11,7 @@ fn fields(name: &str) -> Vec<String> {
     refusal.problems.into_iter().map(|p| p.field).collect()
 }
 
-// A deliverable is one of six spellings.
+// A deliverable is one of seven spellings.
 
 #[test]
 fn two_deliverables_are_refused() {
@@ -27,14 +27,24 @@ fn two_deliverables_are_refused() {
 }
 
 #[test]
-fn a_spelling_not_of_the_six_is_refused() {
-    for fixture in ["unknown-spelling.toml", "report-without-path.toml"] {
+fn a_spelling_not_of_the_seven_is_refused() {
+    for fixture in [
+        "unknown-spelling.toml",
+        "report-without-path.toml",
+        "plan-with-path.toml",
+    ] {
         assert_eq!(
             fields(fixture),
             ["kinds.bump.stages[0].deliverables"],
             "{fixture}"
         );
     }
+    let reason = &read("unknown-spelling.toml").unwrap_err().problems[0].reason;
+    assert_eq!(
+        reason,
+        "`commit` is not one of commits, change, tasks, archived, \
+         report:<path>, committed:<path> and plan"
+    );
     let reason = &read("report-without-path.toml").unwrap_err().problems[0].reason;
     assert_eq!(reason, "`report:` names no path");
 }

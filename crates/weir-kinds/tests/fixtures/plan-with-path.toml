@@ -1,0 +1,5 @@
+# A plan that names a path (54).
+[[kinds.bump.stages]]
+name = "code"
+prompt = "prompts/bump-code.md"
+deliverables = ["plan:docs/plan.md"]
