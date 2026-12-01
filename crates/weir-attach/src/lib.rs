@@ -1,0 +1,16 @@
+//! A host's attachment to the cloud, the one crate through which every
+//! tool reads and writes it, keeps the host's key and signs its calls
+//! (a-host-has-no-runner).
+//!
+//! It keeps `host.toml`, read and written at the path its caller gives: the
+//! host's id, its account, the cloud's origin and the drives the host
+//! serves, beside each tool's own keys, and no secret. It keeps the host's
+//! key, an Ed25519 key pair made on the host, whose private half lies only
+//! in the host's credential store. It calls the cloud's Worker by the
+//! calls of version 1, the attach, a sync token and a forge token, each
+//! signed by the key and each one try to the family's limit. A host in this
+//! crate is a machine attached to the cloud, as the family's claims use the
+//! word. The crate keeps no state past a call, reads no environment
+//! variable, setting, clock or machine's name, and calls the cloud only
+//! when its caller asks.
+#![deny(missing_docs)]
