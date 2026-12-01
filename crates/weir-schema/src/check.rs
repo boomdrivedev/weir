@@ -1,6 +1,6 @@
 //! A store's schema, or a schema of calls, checked whole: its version
 //! folders, its events or bodies, an event's permission and the JSON Schema
-//! each file holds (design 1, 2).
+//! each file holds.
 
 use std::fmt;
 

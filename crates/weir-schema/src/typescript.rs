@@ -1,5 +1,5 @@
 //! The TypeScript of a store's schema, written by the emitter weir carries
-//! and runs with Node (design 8).
+//! and runs with Node.
 //!
 //! The emitter is fixed bytes in the crate, the bundle of
 //! `packages/schema-effect` at weir's revision, so its output depends on

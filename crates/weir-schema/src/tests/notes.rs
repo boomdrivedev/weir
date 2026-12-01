@@ -1,5 +1,5 @@
 //! The test schema, a store of notes in two versions that uses each shape
-//! and limit of the set (design 11).
+//! and limit of the set.
 
 use std::path::PathBuf;
 

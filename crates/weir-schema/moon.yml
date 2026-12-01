@@ -3,7 +3,7 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # weir-schema: a store's schema read and checked, and the generator that
 # writes its Rust and its TypeScript
 # (each-stores-events-have-one-schema-and-one-generator). One task per
-# check (core.39), each declaring everything it reads (kit:testing.3):
+# check (one-task-per-check), each declaring everything it reads:
 # the test schema's documents and the test schema of calls', committed in
 # the emitter's project, among them.
 # moon walks the disk for each folder outside the crate's own, so each

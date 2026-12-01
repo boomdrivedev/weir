@@ -1,7 +1,6 @@
 //! Each version as one document: its events as roots by name, its shared
-//! definitions under `$defs`, and its permissions (design 3), or, for a
-//! schema of calls, its bodies as roots by name and its shared definitions
-//! (design 9).
+//! definitions under `$defs`, and its permissions, or, for a schema of
+//! calls, its bodies as roots by name and its shared definitions.
 
 use serde_json::{Map, Value};
 
