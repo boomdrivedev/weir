@@ -125,3 +125,35 @@ mod scripted {
         });
     }
 }
+
+mod past_limit {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+
+    #[test]
+    fn a_test_that_awaits_what_nothing_sends_fails_at_its_limit() {
+        let folder = Arc::new(Mutex::new(None));
+        let kept = folder.clone();
+        let setup = Setup {
+            limit: Duration::from_secs(1),
+            ..Setup::default()
+        };
+        let caught = catch_unwind(AssertUnwindSafe(|| {
+            kit::run(setup, |kit| async move {
+                *kept.lock().unwrap() = Some(kit.state().to_path_buf());
+                let (_unsent, never) = tokio::sync::oneshot::channel::<()>();
+                let _ = never.await;
+            })
+        }));
+        let payload = caught.expect_err("the test fails at its limit");
+        let words = payload
+            .downcast_ref::<String>()
+            .cloned()
+            .unwrap_or_default();
+        assert!(words.contains("its limit of 1s"), "{words}");
+        let folder = folder.lock().unwrap().take().unwrap();
+        assert!(!folder.exists(), "{} is still there", folder.display());
+    }
+}
