@@ -134,8 +134,8 @@ livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", 
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 # The runtime that LiveStore's store runs on, and the resident's edge: its
-# runtime of several threads that main builds, its children and the
-# signal that says one ended.
+# runtime of several threads that main builds, its children, their input
+# and output, and the signal that says one ended.
 tokio = { version = "1", features = [
   "rt",
   "rt-multi-thread",
@@ -144,6 +144,7 @@ tokio = { version = "1", features = [
   "macros",
   "process",
   "signal",
+  "io-util",
 ] }
 # A resident's children, each the leader of a process group of its own,
 # killed whole where it is dropped, on the edge's runtime and in a process

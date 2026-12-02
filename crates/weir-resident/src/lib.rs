@@ -14,9 +14,13 @@
 //! `host.toml` and the source of its sync tokens.
 #![deny(missing_docs)]
 
+pub mod children;
+#[cfg(feature = "kit")]
+pub mod kit;
 pub mod store;
 pub mod sync;
 pub mod tasks;
+pub mod wait;
 
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,303 @@
+//! The test kit: what a unit test of a tool takes from the resident's
+//! skeleton, so that the test starts no process unless it must, waits on
+//! no real time, and leaves nothing that runs
+//! (weir-residents-kit-makes-a-unit-test-the-easy-test,
+//! the-runtime-flavour-is-chosen-in-main-and-tests-pause-tokios-clock,
+//! a-leaked-child-fails-its-test, a-gate-test-asserts-no-real-time-bound).
+//!
+//! [`run`] runs a test on a runtime of one thread with tokio's clock
+//! paused, and gives it a [`Kit`]: a scratch state folder, the edge's
+//! clock, the tasks, a store that never syncs, the children, the scripted
+//! child call and the servers it starts. At the kit's end, and where the
+//! test panics or runs past its limit, the kit ends all that the test
+//! started.
+
+use std::future::Future;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use livestore_schema::Schema;
+use time::OffsetDateTime;
+use tokio::runtime::Runtime;
+use tokio::sync::{oneshot, OnceCell};
+use weir_bounded::span;
+
+use crate::children::{self, Call, Child, Children, Direct, Watcher};
+use crate::store::{open, OpenStore, Opening, LOCAL};
+use crate::tasks::{Clock, Tasks};
+
+mod scripted;
+mod watch;
+
+pub use scripted::{Answer, Called, Scripted};
+
+use watch::Watch;
+
+/// The limit of a test, and of each real child of a test, where its setup
+/// or its call gives none: 10 minutes on the system's clock.
+pub const LIMIT: Duration = Duration::from_secs(10 * 60);
+
+/// The kit's limit on its children at one time, where its setup gives
+/// none.
+pub const CHILDREN: usize = 16;
+
+/// The name of the kit's store.
+pub const STORE: &str = "kit";
+
+/// 2026-01-01T00:00:00Z, the start time of a test whose setup gives none.
+const NEW_YEAR: i64 = 1_767_225_600;
+
+/// What a test gives its kit: its start time, its limit, and the limit on
+/// its children at one time.
+#[derive(Clone, Copy, Debug)]
+pub struct Setup {
+    /// The wall time at which the edge's clock starts.
+    pub start: OffsetDateTime,
+    /// How long the test may run, on the system's clock.
+    pub limit: Duration,
+    /// How many of the kit's children may run at one time.
+    pub children: usize,
+}
+
+impl Default for Setup {
+    /// `2026-01-01T00:00:00Z`, [`LIMIT`] and [`CHILDREN`].
+    fn default() -> Setup {
+        Setup {
+            start: OffsetDateTime::from_unix_timestamp(NEW_YEAR).expect("a time"),
+            limit: LIMIT,
+            children: CHILDREN,
+        }
+    }
+}
+
+/// A test's kit. Its clones share one kit.
+#[derive(Clone)]
+pub struct Kit(Arc<Inner>);
+
+struct Inner {
+    state: PathBuf,
+    clock: Clock,
+    tasks: Tasks,
+    limit: usize,
+    children: OnceCell<Children>,
+    scripted: Scripted,
+    stops: Mutex<Vec<Call>>,
+    watch: Watch,
+}
+
+/// Runs `test` on a runtime of one thread with tokio's clock paused, with
+/// a new kit, then ends the kit: it runs each server's stop command, ends
+/// the kit's tasks and each group that its children hold, shuts its store
+/// and removes its folder. Fails the test where it ran past its limit, or
+/// where a real child ran past its own.
+pub fn run<F, Fut, T>(setup: Setup, test: F) -> T
+where
+    F: FnOnce(Kit) -> Fut,
+    Fut: Future<Output = T>,
+{
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .expect("the kit's runtime");
+    let state = tempfile::TempDir::new().expect("the kit's state folder");
+    let (past, past_limit) = oneshot::channel();
+    let watch = Watch::start(setup.limit, past);
+    let kit = {
+        let _entered = runtime.enter();
+        Kit(Arc::new(Inner {
+            state: state.path().to_path_buf(),
+            clock: Clock::starting(setup.start),
+            tasks: Tasks::new(),
+            limit: setup.children,
+            children: OnceCell::new(),
+            scripted: Scripted::default(),
+            stops: Mutex::default(),
+            watch,
+        }))
+    };
+    let ending = Ending {
+        runtime: Some(runtime),
+        state: Some(state),
+        kit: kit.clone(),
+    };
+    let runtime = ending.runtime.as_ref().expect("the kit's runtime");
+    let past_limit = async {
+        if past_limit.await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    let answer = runtime.block_on(async {
+        tokio::select! {
+            biased;
+            answer = test(kit.clone()) => Some(answer),
+            () = past_limit => None,
+        }
+    });
+    let Some(answer) = answer else {
+        panic!(
+            "the test was still running at its limit of {}",
+            span(setup.limit)
+        );
+    };
+    runtime.block_on(kit.end());
+    ending.close();
+    answer
+}
+
+impl Kit {
+    /// The kit's scratch state folder, which goes at the kit's end.
+    pub fn state(&self) -> &Path {
+        &self.0.state
+    }
+
+    /// The edge's clock, at the setup's start time, on the paused clock.
+    pub fn clock(&self) -> Clock {
+        self.0.clock
+    }
+
+    /// The kit's tasks, which end at the kit's end.
+    pub fn tasks(&self) -> &Tasks {
+        &self.0.tasks
+    }
+
+    /// The store of `schema`, opened in the kit's state folder for the
+    /// drive `local` through the opening a tool takes, so that it never
+    /// syncs. It shuts at the kit's end.
+    pub async fn store(&self, schema: Arc<Schema>) -> OpenStore {
+        open(
+            Opening::new(&self.0.state, STORE, LOCAL, schema),
+            self.0.tasks.tracker(),
+            self.0.tasks.token().child_token(),
+        )
+        .await
+        .unwrap_or_else(|error| panic!("the kit's store did not open: {error}"))
+    }
+
+    /// The kit's children, the tool's own child call, with their records
+    /// in the kit's state folder. While any of them runs, the paused clock
+    /// moves only when the test moves it. Each that is left ends at the
+    /// kit's end.
+    pub async fn children(&self) -> Children {
+        let watcher: Arc<dyn Watcher> = Arc::new(self.0.watch.clone());
+        self.0
+            .children
+            .get_or_init(|| async {
+                Children::own_watched(&self.0.state, &self.0.tasks, self.0.limit, Some(watcher))
+                    .await
+                    .unwrap_or_else(|error| panic!("the kit's children: {error}"))
+            })
+            .await
+            .clone()
+    }
+
+    /// The scripted child call, which starts no process. Each call gives the
+    /// kit's one script.
+    pub fn scripted(&self) -> Scripted {
+        self.0.scripted.clone()
+    }
+
+    /// Starts a server with `start` through the kit's children, and keeps
+    /// `stop`, the server's own command that stops it, which the kit runs
+    /// at its end.
+    pub async fn serve(&self, start: Call, stop: Call) -> io::Result<Child> {
+        let child = self.children().await.start(start).await?;
+        stops(&self.0).push(stop);
+        Ok(child)
+    }
+
+    /// The kit's end, on its runtime: each server's stop command, through
+    /// the kit's children; then its tasks cancelled, each group that its
+    /// children hold killed, and its tasks, its store's end among them,
+    /// waited on.
+    async fn end(&self) {
+        let stopping: Vec<Call> = std::mem::take(&mut *stops(&self.0));
+        if !stopping.is_empty() {
+            let children = self.children().await;
+            for stop in stopping {
+                let what = stop.what().to_string();
+                match children.output(stop).await {
+                    Ok(ended) if ended.status.is_some_and(|status| status.success()) => {}
+                    Ok(ended) => self.0.watch.fail(format!(
+                        "the stop command `{what}` ended with {:?}: {}",
+                        ended.status,
+                        String::from_utf8_lossy(&ended.stderr)
+                    )),
+                    Err(error) => self
+                        .0
+                        .watch
+                        .fail(format!("the stop command `{what}` did not run: {error}")),
+                }
+            }
+        }
+        self.0.tasks.token().cancel();
+        if let Some(children) = self.0.children.get() {
+            children.kill_all();
+        }
+        self.0.tasks.stop().await;
+    }
+}
+
+/// The stop commands kept, though a thread panicked holding them.
+fn stops(inner: &Inner) -> MutexGuard<'_, Vec<Call>> {
+    inner.stops.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What ends the kit where its test does not end: its runtime, its state
+/// folder and the kit.
+struct Ending {
+    runtime: Option<Runtime>,
+    state: Option<tempfile::TempDir>,
+    kit: Kit,
+}
+
+impl Ending {
+    /// The kit's end after its test ended and its runtime's end ran: the
+    /// watch stops, the runtime shuts, the folder goes, and the test fails
+    /// where the kit kept a failure.
+    fn close(mut self) {
+        self.kit.0.watch.stop();
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+        if let Some(state) = self.state.take() {
+            let folder = state.path().to_path_buf();
+            state.close().unwrap_or_else(|error| {
+                panic!(
+                    "the kit's state folder {} did not go: {error}",
+                    folder.display()
+                )
+            });
+        }
+        let failures = self.kit.0.watch.failures();
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+}
+
+impl Drop for Ending {
+    /// The kit's end where its test panicked or ran past its limit, with no
+    /// runtime: each server's stop command through [`Direct`], each to its
+    /// limit; the runtime shut with no wait; each recorded group killed;
+    /// and the folder removed.
+    fn drop(&mut self) {
+        let Some(runtime) = self.runtime.take() else {
+            return;
+        };
+        let stopping: Vec<Call> = std::mem::take(&mut *stops(&self.kit.0));
+        if let Ok(direct) = Direct::new(&self.kit.0.state) {
+            for stop in stopping {
+                let limit = stop.limit().unwrap_or(LIMIT);
+                let _ = direct.output(stop.with_limit(limit));
+            }
+        }
+        self.kit.0.watch.stop();
+        runtime.shutdown_background();
+        let folder = self.kit.0.state.join(children::record::FOLDER);
+        for (pid, _) in children::records(&folder) {
+            children::kill_recorded(pid);
+        }
+        drop(self.state.take());
+    }
+}

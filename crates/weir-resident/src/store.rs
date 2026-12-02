@@ -282,10 +282,10 @@ pub struct OpenStore {
 /// LiveStore's store and its leader, which the store's end takes, so that
 /// LiveStore lets the store's databases go though the tool still holds the
 /// open store.
-type Parts = Arc<Mutex<Option<(Store, Leader)>>>;
+pub(crate) type Parts = Arc<Mutex<Option<(Store, Leader)>>>;
 
 /// The parts, though a thread panicked holding them.
-fn parts(parts: &Parts) -> MutexGuard<'_, Option<(Store, Leader)>> {
+pub(crate) fn parts(parts: &Parts) -> MutexGuard<'_, Option<(Store, Leader)>> {
     parts.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -402,6 +402,18 @@ impl OpenStore {
         parts(&self.parts).as_ref().map(|(store, _)| store.clone())
     }
 
+    /// The store's parts, which a wait reads at its minute until the
+    /// store's end takes them.
+    pub(crate) fn parts(&self) -> Parts {
+        self.parts.clone()
+    }
+
+    /// The token cancelled once the store's end begins: by its shut, its
+    /// drop or its stop token.
+    pub(crate) fn ending(&self) -> CancellationToken {
+        self.shut.clone()
+    }
+
     /// LiveStore's leader of the store, until the store's end.
     pub fn leader(&self) -> Option<Leader> {
         parts(&self.parts)
@@ -483,7 +495,8 @@ impl Drop for OpenStore {
 }
 
 /// The task that owns the store's end: it waits on `stop` or on the tool's
-/// shut, whichever comes first, then halts the store's calls, takes the
+/// shut, whichever comes first, says the end has begun, then halts the
+/// store's calls, takes the
 /// store and its leader from the open store, drains the session, stops
 /// the leader, waits for LiveStore to let the store's databases go, and
 /// only then lets its lock go.
@@ -499,6 +512,7 @@ async fn end(
         () = stop.cancelled() => {}
         () = shut.cancelled() => {}
     }
+    shut.cancel();
     halt.halt();
     let taken = parts(&held).take();
     if let Some((store, leader)) = taken {
