@@ -12,6 +12,7 @@
 //! test panics or runs past its limit, the kit ends all that the test
 //! started. The kit's end runs under the test's limit too.
 
+use std::collections::VecDeque;
 use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -93,7 +94,7 @@ struct Inner {
     limit: usize,
     children: OnceCell<Children>,
     scripted: Scripted,
-    stops: Mutex<Vec<Call>>,
+    stops: Mutex<VecDeque<Call>>,
     watch: Watch,
 }
 
@@ -226,32 +227,31 @@ impl Kit {
     /// at its end.
     pub async fn serve(&self, start: Call, stop: Call) -> io::Result<Child> {
         let child = self.children().await.start(start).await?;
-        stops(&self.0).push(stop);
+        stops(&self.0).push_back(stop);
         Ok(child)
     }
 
     /// The kit's end, on its runtime: each server's stop command, through
-    /// the kit's children; then its tasks cancelled, each group that its
-    /// children hold killed, and its tasks, its store's end among them,
-    /// waited on.
+    /// the kit's children, each taken from the kit only as it runs, so
+    /// that where the end passes the test's limit, the kit's `Drop` runs
+    /// each one that the end did not start; then its tasks cancelled, each
+    /// group that its children hold killed, and its tasks, its store's end
+    /// among them, waited on.
     async fn end(&self) {
-        let stopping: Vec<Call> = std::mem::take(&mut *stops(&self.0));
-        if !stopping.is_empty() {
+        while let Some(stop) = next_stop(&self.0) {
             let children = self.children().await;
-            for stop in stopping {
-                let what = stop.what().to_string();
-                match children.output(stop).await {
-                    Ok(ended) if ended.status.is_some_and(|status| status.success()) => {}
-                    Ok(ended) => self.0.watch.fail(format!(
-                        "the stop command `{what}` ended with {:?}: {}",
-                        ended.status,
-                        String::from_utf8_lossy(&ended.stderr)
-                    )),
-                    Err(error) => self
-                        .0
-                        .watch
-                        .fail(format!("the stop command `{what}` did not run: {error}")),
-                }
+            let what = stop.what().to_string();
+            match children.output(stop).await {
+                Ok(ended) if ended.status.is_some_and(|status| status.success()) => {}
+                Ok(ended) => self.0.watch.fail(format!(
+                    "the stop command `{what}` ended with {:?}: {}",
+                    ended.status,
+                    String::from_utf8_lossy(&ended.stderr)
+                )),
+                Err(error) => self
+                    .0
+                    .watch
+                    .fail(format!("the stop command `{what}` did not run: {error}")),
             }
         }
         self.0.tasks.token().cancel();
@@ -263,8 +263,13 @@ impl Kit {
 }
 
 /// The stop commands kept, though a thread panicked holding them.
-fn stops(inner: &Inner) -> MutexGuard<'_, Vec<Call>> {
+fn stops(inner: &Inner) -> MutexGuard<'_, VecDeque<Call>> {
     inner.stops.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The first stop command that has not run, taken from the kit.
+fn next_stop(inner: &Inner) -> Option<Call> {
+    stops(inner).pop_front()
 }
 
 /// What ends the kit where its test does not end: its runtime, its state
@@ -309,7 +314,7 @@ impl Drop for Ending {
             return;
         };
         self.kit.0.watch.stop();
-        let stopping: Vec<Call> = std::mem::take(&mut *stops(&self.kit.0));
+        let stopping: VecDeque<Call> = std::mem::take(&mut *stops(&self.kit.0));
         if let Ok(direct) = Direct::new(&self.kit.0.state) {
             for stop in stopping {
                 let limit = stop.limit().unwrap_or(LIMIT);

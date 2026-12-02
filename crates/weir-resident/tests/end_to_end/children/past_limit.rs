@@ -1,7 +1,8 @@
 //! No real child of a test runs past its limit: the kit's watch ends its
-//! group on the system's clock, and the test fails. A test that blocks the
-//! kit's one thread ends at its limit too, with its process
-//! (resident-test-kit).
+//! group on the system's clock, and the test fails. A kit's end that
+//! passes the test's limit leaves each stop command that it did not start
+//! to the kit's drop. A test that blocks the kit's one thread ends at its
+//! limit too, with its process (resident-test-kit).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::process::Command;
@@ -34,6 +35,43 @@ fn a_child_that_never_ends_fails_its_test_at_its_limit() {
         .unwrap_or_default();
     assert!(words.contains("`sleeper`"), "{words}");
     assert!(words.contains("its limit of 1s"), "{words}");
+}
+
+#[test]
+fn each_stop_command_left_runs_after_one_that_hangs_at_the_limit() {
+    let marks = tempfile::TempDir::new().unwrap();
+    let mark = marks.path().join("stopped");
+    let marked = mark.clone();
+    let setup = Setup {
+        limit: Duration::from_secs(1),
+        ..Setup::default()
+    };
+    let caught = catch_unwind(AssertUnwindSafe(|| {
+        kit::run(setup, |kit| async move {
+            let mut hangs = Command::new("sleep");
+            hangs.arg("600");
+            let mut touch = Command::new("touch");
+            touch.arg(&marked);
+            for (what, stop) in [("first", hangs), ("second", touch)] {
+                let mut started = kit
+                    .serve(
+                        Call::new(what, Command::new("true")),
+                        Call::new(&format!("{what} stop"), stop),
+                    )
+                    .await
+                    .unwrap();
+                started.wait().await.unwrap();
+            }
+        })
+    }));
+    let payload = caught.expect_err("the kit's end fails at the test's limit");
+    let words = payload
+        .downcast_ref::<String>()
+        .cloned()
+        .unwrap_or_default();
+    assert!(words.contains("the kit's end"), "{words}");
+    assert!(words.contains("limit of 1s"), "{words}");
+    assert!(mark.exists(), "the second stop command did not run");
 }
 
 #[test]
