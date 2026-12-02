@@ -15,6 +15,7 @@ mod folder;
 mod ids;
 mod names;
 mod sync;
+mod tasks;
 
 /// The one event of the tests' store: a note was written.
 #[derive(livestore_schema::Event, Serialize, Deserialize, Clone, Debug)]

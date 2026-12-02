@@ -1,0 +1,228 @@
+//! A resident's tasks stop under one token and one tracker, its core's
+//! calls run on the bounded blocking pool, and its clock moves with
+//! tokio's (resident-tasks).
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use crate::tasks::Tasks;
+
+/// A runtime of one thread on tokio's paused clock.
+fn paused() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .expect("a runtime")
+}
+
+/// A task that runs until its stop token is cancelled.
+async fn until_stopped(stop: tokio_util::sync::CancellationToken) {
+    stop.cancelled().await;
+}
+
+mod stop {
+    use super::*;
+
+    #[test]
+    fn ends_every_task_and_waits_for_each() {
+        paused().block_on(async {
+            let tasks = Tasks::new();
+            let ended = Arc::new(AtomicUsize::new(0));
+            for _ in 0..3 {
+                let ended = ended.clone();
+                tasks.spawn(|stop| async move {
+                    stop.cancelled().await;
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    ended.fetch_add(1, Ordering::SeqCst);
+                });
+            }
+            tasks.stop().await;
+            assert_eq!(ended.load(Ordering::SeqCst), 3);
+        });
+    }
+
+    #[test]
+    fn of_one_scope_ends_its_tasks_alone() {
+        paused().block_on(async {
+            let tasks = Tasks::new();
+            let a = tasks.scope();
+            let b = tasks.scope();
+            let of_a = a.spawn(until_stopped);
+            let of_b = b.spawn(until_stopped);
+            a.stop().await;
+            assert!(of_a.is_finished(), "the task of `a` runs on");
+            assert!(!of_b.is_finished(), "the task of `b` ended");
+            assert!(!tasks.token().is_cancelled());
+            tasks.stop().await;
+        });
+    }
+
+    #[test]
+    fn of_the_resident_ends_every_scope() {
+        paused().block_on(async {
+            let tasks = Tasks::new();
+            let of_a = tasks.scope().spawn(until_stopped);
+            let of_b = tasks.scope().spawn(until_stopped);
+            tasks.stop().await;
+            assert!(of_a.is_finished(), "the task of `a` runs on");
+            assert!(of_b.is_finished(), "the task of `b` runs on");
+        });
+    }
+}
+
+mod core {
+    use super::*;
+
+    #[test]
+    fn holds_the_stop_until_it_answers() {
+        paused().block_on(async {
+            let tasks = Tasks::new();
+            let (answer, answered) = std::sync::mpsc::channel::<u32>();
+            let (started, starts) = tokio::sync::oneshot::channel();
+            let call = tokio::spawn({
+                let tasks = tasks.clone();
+                async move {
+                    tasks
+                        .core(move || {
+                            let _ = started.send(());
+                            answered.recv().expect("an answer")
+                        })
+                        .await
+                }
+            });
+            starts.await.expect("the call starts");
+            let stopping = tokio::spawn({
+                let tasks = tasks.clone();
+                async move { tasks.stop().await }
+            });
+            for _ in 0..16 {
+                tokio::task::yield_now().await;
+            }
+            assert!(
+                !stopping.is_finished(),
+                "the stop did not wait for the call"
+            );
+            answer.send(7).expect("the call waits");
+            stopping.await.expect("the stop");
+            assert_eq!(call.await.expect("the call"), 7);
+        });
+    }
+
+    #[test]
+    fn a_panic_reaches_the_caller() {
+        paused().block_on(async {
+            let tasks = Tasks::new();
+            let caught = tokio::spawn(async move {
+                tasks
+                    .core(|| -> u32 { panic!("the core's own words") })
+                    .await
+            })
+            .await
+            .expect_err("the caller panics");
+            let payload = caught.into_panic();
+            assert_eq!(
+                payload.downcast_ref::<&str>(),
+                Some(&"the core's own words")
+            );
+        });
+    }
+}
+
+mod runtime {
+    use std::sync::{Condvar, Mutex};
+
+    use super::*;
+
+    /// What the calls share: how many have started, how many run, the most
+    /// that ran at one time, and the words given to the calls that wait.
+    #[derive(Default)]
+    struct Calls {
+        state: Mutex<Counts>,
+        moved: Condvar,
+    }
+
+    #[derive(Default)]
+    struct Counts {
+        started: usize,
+        running: usize,
+        most: usize,
+        words: usize,
+    }
+
+    impl Calls {
+        /// One call: it runs, waits for a word, and ends.
+        fn call(&self) {
+            let mut counts = self.state.lock().unwrap();
+            counts.started += 1;
+            counts.running += 1;
+            counts.most = counts.most.max(counts.running);
+            self.moved.notify_all();
+            while counts.words == 0 {
+                counts = self.moved.wait(counts).unwrap();
+            }
+            counts.words -= 1;
+            counts.running -= 1;
+        }
+
+        /// Waits until `count` calls have started, then gives one word.
+        fn word_after(&self, count: usize) {
+            let mut counts = self.state.lock().unwrap();
+            while counts.started < count {
+                counts = self.moved.wait(counts).unwrap();
+            }
+            counts.words += 1;
+            self.moved.notify_all();
+        }
+    }
+
+    #[test]
+    fn runs_at_most_its_bound_of_core_calls() {
+        let calls = Arc::new(Calls::default());
+        let words = calls.clone();
+        let giving = std::thread::spawn(move || {
+            for count in [2, 3, 4, 4] {
+                words.word_after(count);
+            }
+        });
+        crate::tasks::runtime(2).unwrap().block_on(async {
+            let tasks = Tasks::new();
+            let running: Vec<_> = (0..4)
+                .map(|_| {
+                    let (tasks, calls) = (tasks.clone(), calls.clone());
+                    tokio::spawn(async move { tasks.core(move || calls.call()).await })
+                })
+                .collect();
+            for call in running {
+                call.await.expect("a call");
+            }
+            tasks.stop().await;
+        });
+        giving.join().expect("the words");
+        assert_eq!(calls.state.lock().unwrap().most, 2);
+    }
+}
+
+mod clock {
+    use time::OffsetDateTime;
+
+    use super::*;
+    use crate::tasks::Clock;
+
+    /// 2026-01-01T00:00:00Z.
+    const NEW_YEAR: i64 = 1_767_225_600;
+
+    #[test]
+    fn moves_with_tokios_clock() {
+        paused().block_on(async {
+            let start = OffsetDateTime::from_unix_timestamp(NEW_YEAR).unwrap();
+            let clock = Clock::starting(start);
+            tokio::time::advance(Duration::from_secs(90)).await;
+            assert_eq!(
+                clock.now(),
+                OffsetDateTime::from_unix_timestamp(NEW_YEAR + 90).unwrap()
+            );
+        });
+    }
+}
