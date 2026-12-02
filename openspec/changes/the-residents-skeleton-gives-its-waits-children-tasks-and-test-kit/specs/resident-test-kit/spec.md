@@ -48,7 +48,7 @@ A kit SHALL give its test the same child call that a resident takes, with its re
 
 #### Scenario: A test that forgets its child
 - **WHEN** a kit's test starts `sh`, which starts `sleep` in its group, and the test ends without ending the child
-- **THEN** at the kit's end `sh` and `sleep` have both ended, and `children/` holds no record
+- **THEN** at the kit's end `sh` and `sleep` are both killed, and `children/` holds no record
 
 #### Scenario: A test that panics
 - **WHEN** a kit's test starts a child and then panics
@@ -56,11 +56,15 @@ A kit SHALL give its test the same child call that a resident takes, with its re
 
 ### Requirement: A kit stops each server with the server's own command
 
-A kit SHALL take, with each server that a test starts, the command that stops the server. At the kit's end, weir SHALL run each such command through the child call, and then SHALL end each group that is left.
+A kit SHALL take, with each server that a test starts, the command that stops the server. At the kit's end, weir SHALL run each such command through the child call, and then SHALL end each group that is left. Where the kit's end runs past the test's limit, the kit SHALL run, as it does after a panic, each stop command that its end did not start.
 
 #### Scenario: A server that leaves its group
 - **WHEN** a kit's test starts a server that moves into a session of its own, and gives the kit the server's stop command
 - **THEN** at the kit's end the kit runs the stop command, and the server has ended
+
+#### Scenario: A stop command that hangs
+- **WHEN** a kit's test with a limit of 1 second gives the kit two stop commands, the first of which never ends, and returns
+- **THEN** the test fails at its limit, and the kit runs the second stop command
 
 ### Requirement: The paused clock stands still while a real child runs
 
@@ -92,8 +96,12 @@ A kit's test SHALL carry a limit: its setup's, else 10 minutes. The kit SHALL me
 
 ### Requirement: A test that blocks its thread ends at its limit
 
-Where the runtime of a kit's test does not answer the test's limit within 2 seconds, as where the test blocks the kit's one thread, the kit SHALL kill its children's groups, remove its state folder and end the test's process, failed, naming the limit.
+Where the runtime of a kit's test does not answer the test's limit within 2 seconds, as where the test blocks the kit's one thread, weir SHALL end each kit that is live in the test's process as a kit ends after a panic: it SHALL run each of the kit's stop commands that has not run, kill the kit's children's groups and remove the kit's state folder. weir SHALL then end the test's process, failed, naming the limit.
 
 #### Scenario: A test that blocks its thread
 - **WHEN** a kit's test with a limit of 1 second blocks the kit's one thread
 - **THEN** the test's process ends, failed, naming the limit
+
+#### Scenario: A test that blocks its thread beside another kit
+- **WHEN** a kit's test with a limit of 1 second blocks the kit's one thread, while another kit's test in the same process holds a server in a session of its own and a child `sh` that starts `sleep` in its group
+- **THEN** the other kit runs the server's stop command and the server ends, `sh` and `sleep` are killed, the state folders of both kits are gone, and the test's process ends, failed, naming the limit

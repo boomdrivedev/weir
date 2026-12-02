@@ -351,11 +351,21 @@ the scripted child call, the clock and the store with no sync.
 
 At the kit's end, in this order: the kit runs each server's stop command
 through its children, cancels its tasks, kills each group that its
-children still hold, shuts its store and removes its folder. Where the
+children still hold, shuts its store and removes its folder. The end
+takes each stop command from the kit only as it runs it. Where the
 test panics, the kit's `Drop` does the same with no runtime: it runs
-each stop command through `Direct`, each to its limit, kills each
-recorded group and removes the folder. The test fails with its own
-panic.
+each stop command that is left through `Direct`, each to its limit,
+kills each recorded group and removes the folder. The test fails with
+its own panic. So where the kit's end passes the test's limit while one
+stop command hangs, the `Drop` after it still runs each one that the end
+did not start: a server in a session of its own is out of reach of each
+group's kill, and only its own command ends it.
+
+The kit keeps a list of the kits that are live in the test's process,
+each with its folder and its stop commands, from the kit's start until
+its end has run. cargo's harness runs tests on several threads of one
+process, so a watch that ends the process ends each kit on the list
+first.
 
 No test waits forever. The kit's watch is a thread of the kit's own,
 outside the runtime, that measures limits on the system's clock. The
@@ -375,9 +385,11 @@ while a real child runs.
   ends after a panic, and fails the test, naming the limit.
 - Where the runtime does not answer the limit within weir-bounded's
   `GRACE`, as where the test blocks the kit's one thread, the watch
-  kills each recorded group of the kit's children, removes the kit's
-  folder, writes the limit on standard error past the test's capture,
-  and ends the test's process, failed.
+  ends each kit on the list, its own among them, as the kit's `Drop`
+  ends one: it runs each stop command that is left through `Direct`,
+  each to its limit, kills each recorded group of the kit's children
+  and removes the kit's folder. It then writes the limit on standard
+  error past the test's capture, and ends the test's process, failed.
 
 A limit is the call's own ceiling, as weir-bounded's limit is a try's.
 It holds how long a call that hangs may hold the gate, and asserts no
@@ -396,6 +408,9 @@ Options not taken:
 - A real clock for a test with a real child. A paused clock with the
   blocking task keeps such a test free of real time, as
   `a-gate-test-asserts-no-real-time-bound` asks.
+- A watch that ends only its own kit before it ends the process. Each
+  other kit of the process would get no end: its children would run on,
+  and its servers would run on in their own sessions.
 
 The claim `weir-residents-kit-makes-a-unit-test-the-easy-test` proposes
 this decision. It rests on
@@ -603,6 +618,11 @@ The tests:
   The kit's watch measures each real child's limit and the test's own on
   the system's clock. A test that hangs holds the gate for its limit,
   and then fails.
+- [Where a test's limit passes, each stop command that is left runs to
+  its own limit, with no watch.] → A stop command that hangs holds the
+  test's process for the command's limit, `kit::LIMIT` where it gives
+  none, and a test that needs less gives its stop command a limit of its
+  own.
 - [A record that an older image of a tool wrote in its own folder, such
   as sluice's `host/workers/`, is not read.] → The move lands through the
   hand-over or the stop, which end each worker before the new image owns

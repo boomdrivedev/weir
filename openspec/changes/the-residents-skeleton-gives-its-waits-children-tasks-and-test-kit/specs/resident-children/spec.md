@@ -44,7 +44,7 @@ Where a child's leader ends by itself, weir SHALL kill each process that is left
 
 #### Scenario: A leader that leaves a process behind
 - **WHEN** a child `sh` starts `sleep` in the background and exits 0
-- **THEN** weir gives exit 0, `sleep` has ended, and the child's record is gone
+- **THEN** weir gives exit 0, `sleep` is killed, and the child's record is gone
 
 ### Requirement: Each child is recorded before it does its work
 
