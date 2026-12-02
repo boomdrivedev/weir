@@ -72,6 +72,22 @@ pub fn output_kept(
     kept: u64,
     halt: &Halt,
 ) -> io::Result<Ended> {
+    output_given(command, None, limit, kept, halt, |_| {})
+}
+
+/// `command` run as [`output_kept`] runs it, with `input`, where given, on
+/// its standard input from an unnamed temporary file, so that no thread
+/// writes it, and with `started` given the pid of its leader once it has
+/// started, so that its caller can name the process it started. Where
+/// `input` is none, its standard input is the caller's to set.
+pub fn output_given(
+    command: &mut Command,
+    input: Option<&[u8]>,
+    limit: Duration,
+    kept: u64,
+    halt: &Halt,
+    started: impl FnOnce(u32),
+) -> io::Result<Ended> {
     if halt.halted() {
         return Ok(Ended {
             status: None,
@@ -82,6 +98,12 @@ pub fn output_kept(
             stderr_cut: false,
         });
     }
+    if let Some(input) = input {
+        let mut given = tempfile::tempfile()?;
+        io::Write::write_all(&mut given, input)?;
+        given.seek(SeekFrom::Start(0))?;
+        command.stdin(Stdio::from(given));
+    }
     let mut out = tempfile::tempfile()?;
     let mut err = tempfile::tempfile()?;
     let mut child = command
@@ -89,6 +111,7 @@ pub fn output_kept(
         .stderr(Stdio::from(err.try_clone()?))
         .process_group(0)
         .spawn()?;
+    started(child.id());
     let group = child.id() as libc::pid_t;
     let (status, stopped) = wait(&mut child, group, limit, halt)?;
     let (stdout, stdout_cut) = taken(&mut out, kept)?;
