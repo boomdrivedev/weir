@@ -2,7 +2,7 @@
 //! child's leader, waits on it, ends it, kills what is left of its group,
 //! removes its record and gives its exit
 //! (each-process-a-tool-starts-goes-through-weir-residents-child-call,
-//! workers-end-with-their-owner).
+//! workers-end-with-their-owner, nothing-detached).
 
 use std::io;
 use std::os::unix::process::ExitStatusExt;
@@ -17,9 +17,9 @@ use process_wrap::tokio::ChildWrapper;
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::{oneshot, OwnedSemaphorePermit};
 use tokio_util::sync::CancellationToken;
-use weir_bounded::{end_group, span, Stopped};
+use weir_bounded::{span, Stopped, KILLED_FOR};
 
-use super::{Children, Exit, KILLED_FOR};
+use super::{Children, Exit};
 
 /// A child's leader, as its owner waits on it.
 pub(super) enum Leader {
@@ -69,6 +69,31 @@ impl Leader {
                 }
             },
         }
+    }
+}
+
+/// A child's leader with the guard of its group. Dropped, it sends
+/// `SIGKILL` to the whole group, on the edge with no wait, before the
+/// leader itself drops: what is left of the group once the leader is
+/// waited on, or the whole group where its owner task drops before that,
+/// as where a runtime drops its tasks with no stop. process-wrap's tokio
+/// form of `KillOnDrop` sets tokio's own kill on drop, which reaches the
+/// leader alone (each-worker-starts-through-process-wrap).
+pub(super) struct Held {
+    leader: Leader,
+    pid: u32,
+}
+
+impl Held {
+    /// The leader of the group `pid`, held.
+    pub(super) fn new(leader: Leader, pid: u32) -> Held {
+        Held { leader, pid }
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        signal_group(self.pid, Signal::SIGKILL);
     }
 }
 
@@ -122,13 +147,15 @@ async fn until(limit: Option<Duration>) {
 
 /// The owner task of one child: waits on its leader until it ends, its
 /// owner ends or drops it, the resident stops, or its limit passes; ends
-/// the group as each asks; then kills what is left of the group, removes
-/// the record, lets the child's permit go and gives the exit.
-pub(super) async fn own(mut leader: Leader, owned: Owned, stop: CancellationToken) {
+/// the group as each asks; then kills what is left of the group at once,
+/// with no pass through the blocking pool, so that a core call that waits
+/// on the child's answer there never waits on the pool itself; removes the
+/// record, lets the child's permit go and gives the exit.
+pub(super) async fn own(mut held: Held, owned: Owned, stop: CancellationToken) {
     let pid = owned.pid;
     let why = tokio::select! {
         biased;
-        status = leader.wait() => Why::Itself(status),
+        status = held.leader.wait() => Why::Itself(status),
         () = owned.dropped.cancelled() => Why::Kill(None),
         () = owned.at_limit.cancelled() => Why::Kill(Some(Stopped::AtLimit)),
         () = owned.end.cancelled() => Why::End(None),
@@ -139,26 +166,23 @@ pub(super) async fn own(mut leader: Leader, owned: Owned, stop: CancellationToke
         Why::Itself(status) => (status, None),
         Why::Kill(stopped) => {
             signal_group(pid, Signal::SIGKILL);
-            (killed(&mut leader).await, stopped)
+            (killed(&mut held.leader).await, stopped)
         }
         Why::End(stopped) => {
             signal_group(pid, Signal::SIGTERM);
-            let status = match tokio::time::timeout(owned.grace, leader.wait()).await {
+            let status = match tokio::time::timeout(owned.grace, held.leader.wait()).await {
                 Ok(status) => status,
                 Err(_) => {
                     signal_group(pid, Signal::SIGKILL);
-                    killed(&mut leader).await
+                    killed(&mut held.leader).await
                 }
             };
             (status, stopped)
         }
     };
-    drop(leader);
+    drop(held);
     let children = owned.children;
     children.ended(pid);
-    let group = pid as i32;
-    let _ =
-        tokio::task::spawn_blocking(move || end_group(group, Duration::ZERO, &mut || true)).await;
     children.forget(pid);
     drop(owned.permit);
     if let Some(exit) = owned.exit {

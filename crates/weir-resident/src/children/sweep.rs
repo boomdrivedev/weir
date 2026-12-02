@@ -77,12 +77,34 @@ pub fn fate(pid: u32, record: &Record, me: Owner, processes: &dyn Processes) -> 
     if processes.started(record.owner.pid) == Some(record.owner.start) {
         return Fate::Leave;
     }
+    if runs_as_recorded(pid, record, processes) {
+        Fate::Kill
+    } else {
+        Fate::Remove
+    }
+}
+
+/// The end of the record of the child `pid` that names this owner but is
+/// no child of this process, as a child that a process with no runtime
+/// started on the owner's behalf: where its leader runs as recorded, that
+/// process owns it, and the sweep leaves it; else the sweep removes the
+/// record and sends no signal.
+pub fn of_another_parent(pid: u32, record: &Record, processes: &dyn Processes) -> Fate {
+    if runs_as_recorded(pid, record, processes) {
+        Fate::Leave
+    } else {
+        Fate::Remove
+    }
+}
+
+/// Whether the process `pid` runs and started within [`WRITTEN_WITHIN`] of
+/// its record's write, so that it is the process that wrote the record.
+fn runs_as_recorded(pid: u32, record: &Record, processes: &dyn Processes) -> bool {
     let written = record
         .written
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
-    match processes.started(pid) {
-        Some(start) if start.abs_diff(written) <= WRITTEN_WITHIN.as_secs() => Fate::Kill,
-        _ => Fate::Remove,
-    }
+    processes
+        .started(pid)
+        .is_some_and(|start| start.abs_diff(written) <= WRITTEN_WITHIN.as_secs())
 }

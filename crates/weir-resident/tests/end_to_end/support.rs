@@ -1,12 +1,14 @@
-//! What the contract tests share: a child of `sh`, its first lines, and
-//! whether a process still runs.
+//! What the contract tests share: a child of `sh`, its first lines,
+//! whether a process still runs, and the wait for its end.
 
 use std::process::{Command, Stdio};
+use std::time::Instant;
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
 use tokio::io::{AsyncBufReadExt, BufReader, Lines};
 use tokio::process::ChildStdout;
 use weir_resident::children::{Call, Child, Owner};
+use weir_resident::kit;
 
 /// The call of `sh -c script`, a child that the tool calls `what`, its
 /// output piped.
@@ -43,6 +45,28 @@ pub fn runs(pid: u32) -> bool {
     system
         .process(pid)
         .is_some_and(|process| process.status() != ProcessStatus::Zombie)
+}
+
+/// Waits, in a kit's test, until the process `pid` no longer runs: a
+/// group killed with `SIGKILL` ends once the system has run the kill. The
+/// test's limit bounds the wait.
+pub async fn ends(pid: u32) {
+    while runs(pid) {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// Whether the process `pid` ends, waited for outside a kit, no longer than
+/// a kit's [`kit::LIMIT`] on the system's clock.
+pub fn ended(pid: u32) -> bool {
+    let until = Instant::now() + kit::LIMIT;
+    while runs(pid) {
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::yield_now();
+    }
+    true
 }
 
 /// This process, as a child's record names its owner.

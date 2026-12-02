@@ -156,4 +156,29 @@ mod past_limit {
         let folder = folder.lock().unwrap().take().unwrap();
         assert!(!folder.exists(), "{} is still there", folder.display());
     }
+
+    #[test]
+    fn a_kits_end_that_waits_on_a_task_that_ignores_its_stop_fails_at_its_limit() {
+        let folder = Arc::new(Mutex::new(None));
+        let kept = folder.clone();
+        let setup = Setup {
+            limit: Duration::from_secs(1),
+            ..Setup::default()
+        };
+        let caught = catch_unwind(AssertUnwindSafe(|| {
+            kit::run(setup, |kit| async move {
+                *kept.lock().unwrap() = Some(kit.state().to_path_buf());
+                kit.tasks().spawn(|_stop| std::future::pending::<()>());
+            })
+        }));
+        let payload = caught.expect_err("the kit's end fails at the test's limit");
+        let words = payload
+            .downcast_ref::<String>()
+            .cloned()
+            .unwrap_or_default();
+        assert!(words.contains("the kit's end"), "{words}");
+        assert!(words.contains("limit of 1s"), "{words}");
+        let folder = folder.lock().unwrap().take().unwrap();
+        assert!(!folder.exists(), "{} is still there", folder.display());
+    }
 }

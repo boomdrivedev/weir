@@ -1,7 +1,7 @@
 //! The child call of a process with no runtime, such as a client, a run's
 //! supervisor or a hook: the same group, the same kill on drop and the same
-//! record, under the owner that the process names, and a call with a limit
-//! run through weir-bounded
+//! record, under the owner that the process names, and a call run to its
+//! end through weir-bounded, with the call's own limit and grace
 //! (a-try-waits-a-bounded-time-for-its-group-after-the-kill).
 
 use std::ffi::OsStr;
@@ -10,16 +10,16 @@ use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::process::{ChildStderr, ChildStdin, ChildStdout, ExitStatus, Stdio};
+use std::process::{ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
 use process_wrap::std::{ChildWrapper, CommandWrap, KillOnDrop, ProcessGroup};
-use weir_bounded::{end_group, output_given, Ended, Halt, TRY_FOR};
+use weir_bounded::{end_group, output_given, Ended, Halt};
 
 use super::record::{self, Owner, Recorder};
 use super::sweep::{self, Running};
-use super::{open_folder, Call, Run, OWNER};
+use super::{given, open_folder, unstarted, Call, Run, OWNER};
 
 /// The child call of a process with no runtime: the folder of the
 /// records, open, and the owner that they name.
@@ -39,6 +39,15 @@ impl fmt::Debug for Direct {
     }
 }
 
+/// Takes the variable [`OWNER`] out of the environment that `command`
+/// inherits, so that a child does not take its parent's owner for its own;
+/// a command that sets the variable itself keeps it.
+pub(crate) fn inherits_no_owner(command: &mut Command) {
+    if !command.get_envs().any(|(name, _)| name == OWNER) {
+        command.env_remove(OWNER);
+    }
+}
+
 /// The owner and the folder that the variable [`OWNER`] names, where it
 /// reads: `<pid>:<start>:<folder>`.
 fn named(value: &OsStr) -> Option<(Owner, PathBuf)> {
@@ -53,13 +62,10 @@ impl Direct {
     /// The child call of this process, whose state folder is `state`. Its
     /// records name the owner that the variable [`OWNER`] names, in that
     /// owner's folder, else this process, in `state`'s `children/`. The
-    /// variable is taken out of the environment, so the process's own
-    /// children do not inherit it.
+    /// variable stays in this process's environment, which no thread
+    /// changes, and is taken out of each child's.
     pub fn new(state: &Path) -> io::Result<Direct> {
         let value = std::env::var_os(OWNER);
-        if value.is_some() {
-            std::env::remove_var(OWNER);
-        }
         let (owner, folder) = match value.as_deref().and_then(named) {
             Some(named) => named,
             None => (sweep::this(&Running)?, state.join(record::FOLDER)),
@@ -89,19 +95,23 @@ impl Direct {
 
     /// The words of a child that did not start.
     fn unstarted(&self, what: &str, error: io::Error) -> io::Error {
-        io::Error::new(
-            error.kind(),
-            format!(
-                "the child `{what}` did not start, with its record in {}: {error}",
-                self.folder.display()
-            ),
-        )
+        unstarted(what, &self.folder, error)
     }
 
-    /// Starts `call` as the leader of a new process group, killed whole
-    /// where the child drops, with its record written before its exec.
+    /// Starts `call` as the leader of a new process group, with its input
+    /// where it has one, killed whole where the child drops, with its
+    /// record written before its exec.
     pub fn start(&self, call: Call) -> io::Result<DirectChild> {
-        let Call { command, what, .. } = call;
+        let Call {
+            mut command,
+            what,
+            input,
+            ..
+        } = call;
+        if let Some(input) = input {
+            given(&mut command, &input).map_err(|error| self.unstarted(&what, error))?;
+        }
+        inherits_no_owner(&mut command);
         let mut wrapped = CommandWrap::from(command);
         wrapped
             .wrap(ProcessGroup::leader())
@@ -119,21 +129,24 @@ impl Direct {
         })
     }
 
-    /// Runs `call` to its limit, else to weir-bounded's [`TRY_FOR`], through
-    /// weir-bounded, with its input and its record, and removes its record
-    /// once its group has ended.
+    /// Runs `call` through weir-bounded, as [`super::Children::output`]
+    /// runs it: to its own limit where it has one, else to its end, with
+    /// its own grace, its input, the part of its output it keeps and its
+    /// record, and removes its record once its group has ended.
     pub fn output(&self, mut call: Call) -> io::Result<Ended> {
-        let limit = call.limit.unwrap_or(TRY_FOR);
         if call.input.is_none() {
             call.command.stdin(Stdio::null());
         }
+        inherits_no_owner(&mut call.command);
         record::hook(&mut call.command, self.recorder(&call.what));
+        let (grace, kept) = (call.grace(), call.kept());
         let mut leader = None;
         let ended = output_given(
             &mut call.command,
             call.input.as_deref(),
-            limit,
-            u64::MAX,
+            call.limit,
+            grace,
+            kept,
             &Halt::default(),
             |pid| leader = Some(pid),
         );

@@ -2,19 +2,23 @@
 //! measures the test's limit and each real child's on the system's clock,
 //! since the test's clock is paused and stands still while a real child
 //! runs. It also holds the blocking task that keeps the paused clock still
-//! while any real child runs.
+//! while any real child runs. Where the test's runtime does not answer its
+//! limit within weir-bounded's grace, as where the test blocks the kit's
+//! one thread, the watch ends the kit's children and the test's process.
 
 use std::collections::BTreeMap;
+use std::io::Write as _;
+use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
-use weir_bounded::span;
+use weir_bounded::{span, GRACE};
 
 use super::LIMIT;
-use crate::children::Watcher;
+use crate::children::{self, Watcher};
 
 /// The kit's watch, shared by the kit, its children and its thread.
 #[derive(Clone)]
@@ -24,6 +28,8 @@ struct Shared {
     state: Mutex<State>,
     moved: Condvar,
     thread: Mutex<Option<JoinHandle<()>>>,
+    limit: Duration,
+    folder: PathBuf,
 }
 
 /// A real child's limit, as the watch measures it.
@@ -37,6 +43,7 @@ struct Limited {
 #[derive(Default)]
 struct State {
     test: Option<(Instant, oneshot::Sender<()>)>,
+    answer_by: Option<Instant>,
     children: BTreeMap<u32, Limited>,
     failures: Vec<String>,
     running: usize,
@@ -45,9 +52,10 @@ struct State {
 }
 
 impl Watch {
-    /// Starts the watch of a test whose limit is `limit`: at it, `past` is
-    /// sent, which wakes the runtime.
-    pub(crate) fn start(limit: Duration, past: oneshot::Sender<()>) -> Watch {
+    /// Starts the watch of a test whose limit is `limit` and whose state
+    /// folder is `folder`: at the limit, `past` is sent, which wakes the
+    /// runtime.
+    pub(crate) fn start(limit: Duration, past: oneshot::Sender<()>, folder: PathBuf) -> Watch {
         let watch = Watch(Arc::new(Shared {
             state: Mutex::new(State {
                 test: Some((Instant::now() + limit, past)),
@@ -55,6 +63,8 @@ impl Watch {
             }),
             moved: Condvar::new(),
             thread: Mutex::default(),
+            limit,
+            folder,
         }));
         let watching = watch.clone();
         let thread = std::thread::Builder::new()
@@ -86,7 +96,12 @@ impl Watch {
             if state.test.as_ref().is_some_and(|(at, _)| *at <= now) {
                 if let Some((_, past)) = state.test.take() {
                     let _ = past.send(());
+                    state.answer_by = Some(now + GRACE);
                 }
+            }
+            if state.answer_by.is_some_and(|by| by <= now) {
+                drop(state);
+                self.abandon();
             }
             let due: Vec<u32> = state
                 .children
@@ -109,6 +124,7 @@ impl Watch {
                 .values()
                 .map(|child| child.at)
                 .chain(state.test.as_ref().map(|(at, _)| *at))
+                .chain(state.answer_by)
                 .min();
             state = match next {
                 Some(at) => {
@@ -126,6 +142,25 @@ impl Watch {
                     .unwrap_or_else(PoisonError::into_inner),
             };
         }
+    }
+
+    /// The end of a test whose runtime did not answer its limit within
+    /// weir-bounded's grace: each recorded group of the kit's children is
+    /// killed, the kit's folder goes, the words go to standard error past
+    /// the test's capture, and the test's process ends, failed.
+    fn abandon(&self) -> ! {
+        let records = self.0.folder.join(children::record::FOLDER);
+        for (pid, _) in children::records(&records) {
+            children::kill_recorded(pid);
+        }
+        let _ = std::fs::remove_dir_all(&self.0.folder);
+        let _ = writeln!(
+            std::io::stderr(),
+            "the test was still running at its limit of {}, and its runtime did not answer within {}: its thread is blocked, so the kit ended its children and the test's process",
+            span(self.0.limit),
+            span(GRACE)
+        );
+        std::process::exit(101);
     }
 
     /// Keeps `failure`, which fails the test at the kit's end.

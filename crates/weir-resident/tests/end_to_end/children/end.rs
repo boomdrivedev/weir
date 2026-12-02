@@ -31,15 +31,17 @@ fn a_child_that_ignores_sigterm_is_killed_after_its_grace() {
     kit::run(Setup::default(), |kit| async move {
         let children = kit.children().await;
         let mut child = children
-            .start(sh("sh", "trap '' TERM; echo ready; exec sleep 600"))
+            .start(sh(
+                "sh",
+                "trap 'echo term' TERM; echo ready; while :; do sleep 1 & wait $!; done",
+            ))
             .await
             .unwrap();
-        assert_eq!(line(&mut lines(&mut child)).await, "ready");
+        let mut said = lines(&mut child);
+        assert_eq!(line(&mut said).await, "ready");
         let leader = child.pid();
         let ending = tokio::spawn(async move { child.end().await });
-        for _ in 0..64 {
-            tokio::task::yield_now().await;
-        }
+        assert_eq!(line(&mut said).await, "term");
         assert!(runs(leader), "the child was killed in its grace");
         tokio::time::advance(Duration::from_secs(2)).await;
         let exit = ending.await.unwrap().unwrap();

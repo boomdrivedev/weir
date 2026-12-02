@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use weir_resident::kit::{self, Setup};
 
-use crate::support::{line, lines, runs, sh};
+use crate::support::{ended, line, lines, runs, sh};
 
 #[test]
 fn a_forgotten_child_ends_with_the_kit() {
@@ -22,7 +22,7 @@ fn a_forgotten_child_ends_with_the_kit() {
         (leader, sleep)
     });
     assert!(!runs(leader), "the leader runs on after the kit");
-    assert!(!runs(sleep), "the leader's sleep runs on after the kit");
+    assert!(ended(sleep), "the leader's sleep runs on after the kit");
 }
 
 #[test]

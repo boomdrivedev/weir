@@ -7,7 +7,6 @@
 //! tokio-streams-before-rxrust).
 
 use std::fmt;
-use std::sync::Arc;
 use std::time::Duration;
 
 use livestore::{Queryable, SubscribeOptions, Subscription};
@@ -16,8 +15,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::store::{parts, OpenStore, Parts};
 
-/// How long a wait sleeps where no commit wakes it, before it reads the
-/// thing's rows once and wakes, so that the tool asks again.
+/// How long a wait sleeps where no commit wakes it, before it wakes, so
+/// that the tool reads the thing's rows again.
 pub const BACKSTOP: Duration = Duration::from_secs(60);
 
 /// Why a wait ended with no answer.
@@ -45,7 +44,6 @@ impl std::error::Error for Ended {}
 pub struct Watch<Q: Queryable> {
     thing: Q,
     last: watch::Receiver<Q::Result>,
-    keep: Arc<watch::Sender<Q::Result>>,
     parts: Parts,
     ending: CancellationToken,
     _subscription: Subscription,
@@ -83,18 +81,15 @@ impl OpenStore {
         let Some(store) = store else {
             return Err(Ended::Shut);
         };
-        let (keep_tx, last) = watch::channel(store.query(&thing));
-        let kept = Arc::new(keep_tx);
-        let moved = kept.clone();
+        let (kept, last) = watch::channel(store.query(&thing));
         let subscription = store.subscribe(
             &thing,
-            move |result| keep(&moved, result),
+            move |result| keep(&kept, result),
             &SubscribeOptions::default(),
         );
         Ok(Watch {
             thing,
             last,
-            keep: kept,
             parts: held,
             ending: self.ending(),
             _subscription: subscription,
@@ -114,43 +109,62 @@ where
     }
 
     /// Returns at the first of three: a commit changed the thing's rows
-    /// since the result was last seen, [`BACKSTOP`] passed and the wait read
-    /// the rows once, or `stop` was cancelled. Ends, saying why, at the
-    /// stop or where the store shuts.
+    /// since the result was last seen, [`BACKSTOP`] passed, or `stop` was
+    /// cancelled. Ends, saying why, at the stop or where the store shuts.
     pub async fn changed(&mut self, stop: &CancellationToken) -> Result<(), Ended> {
-        tokio::select! {
-            biased;
-            () = stop.cancelled() => Err(Ended::Stopped),
-            () = self.ending.cancelled() => Err(Ended::Shut),
-            moved = self.last.changed() => moved.map_err(|_| Ended::Shut),
-            () = tokio::time::sleep(BACKSTOP) => self.read(),
-        }
+        self.woken(stop).await.map(|_| ())
     }
 
     /// Runs `fact`, the tool's test of the thing's rows, at the start and at
-    /// each wake, and returns its first answer. Ends, saying why, at the
-    /// stop or where the store shuts.
+    /// each wake, and returns its first answer: on the result that the
+    /// commits kept, and at the minute on the rows read then. Ends, saying
+    /// why, at the stop or where the store shuts.
     pub async fn until<A>(
         &mut self,
         stop: &CancellationToken,
         mut fact: impl FnMut(&Q::Result) -> Option<A>,
     ) -> Result<A, Ended> {
+        let mut rows = self.seen();
         loop {
-            if let Some(answer) = fact(&self.seen()) {
+            if let Some(answer) = fact(&rows) {
                 return Ok(answer);
             }
-            self.changed(stop).await?;
+            rows = match self.woken(stop).await? {
+                Woke::Moved => self.seen(),
+                Woke::Minute => self.read()?,
+            };
         }
     }
 
-    /// Reads the thing's rows once, at the minute, and keeps the result, so
-    /// that only this wait's own watch moves, and only where it differs.
-    fn read(&self) -> Result<(), Ended> {
+    /// What woke the wait, at the first of a move, the minute, the stop
+    /// and the store's end.
+    async fn woken(&mut self, stop: &CancellationToken) -> Result<Woke, Ended> {
+        tokio::select! {
+            biased;
+            () = stop.cancelled() => Err(Ended::Stopped),
+            () = self.ending.cancelled() => Err(Ended::Shut),
+            moved = self.last.changed() => moved.map(|()| Woke::Moved).map_err(|_| Ended::Shut),
+            () = tokio::time::sleep(BACKSTOP) => Ok(Woke::Minute),
+        }
+    }
+
+    /// The thing's rows, read once at the minute and kept nowhere: only a
+    /// commit's own result moves the watch, so that a read that crosses a
+    /// commit on another thread never puts an older result after a newer
+    /// one.
+    fn read(&self) -> Result<Q::Result, Ended> {
         let store = parts(&self.parts).as_ref().map(|(store, _)| store.clone());
         let Some(store) = store else {
             return Err(Ended::Shut);
         };
-        keep(&self.keep, store.query(&self.thing));
-        Ok(())
+        Ok(store.query(&self.thing))
     }
+}
+
+/// What woke a wait.
+enum Woke {
+    /// A commit moved the thing's rows.
+    Moved,
+    /// The minute passed.
+    Minute,
 }

@@ -10,11 +10,12 @@
 //! clock, the tasks, a store that never syncs, the children, the scripted
 //! child call and the servers it starts. At the kit's end, and where the
 //! test panics or runs past its limit, the kit ends all that the test
-//! started.
+//! started. The kit's end runs under the test's limit too.
 
 use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -43,14 +44,18 @@ pub const LIMIT: Duration = Duration::from_secs(10 * 60);
 /// none.
 pub const CHILDREN: usize = 16;
 
+/// The most threads of the kit's blocking pool, where its setup gives
+/// none: tokio's own bound.
+pub const BLOCKING: usize = 512;
+
 /// The name of the kit's store.
 pub const STORE: &str = "kit";
 
 /// 2026-01-01T00:00:00Z, the start time of a test whose setup gives none.
 const NEW_YEAR: i64 = 1_767_225_600;
 
-/// What a test gives its kit: its start time, its limit, and the limit on
-/// its children at one time.
+/// What a test gives its kit: its start time, its limit, the limit on its
+/// children at one time, and the bound of its blocking pool.
 #[derive(Clone, Copy, Debug)]
 pub struct Setup {
     /// The wall time at which the edge's clock starts.
@@ -59,15 +64,20 @@ pub struct Setup {
     pub limit: Duration,
     /// How many of the kit's children may run at one time.
     pub children: usize,
+    /// The most threads of the kit's blocking pool, as a tool's `main`
+    /// bounds its own, so that a test holds the tool's core calls to the
+    /// tool's bound.
+    pub blocking: usize,
 }
 
 impl Default for Setup {
-    /// `2026-01-01T00:00:00Z`, [`LIMIT`] and [`CHILDREN`].
+    /// `2026-01-01T00:00:00Z`, [`LIMIT`], [`CHILDREN`] and [`BLOCKING`].
     fn default() -> Setup {
         Setup {
             start: OffsetDateTime::from_unix_timestamp(NEW_YEAR).expect("a time"),
             limit: LIMIT,
             children: CHILDREN,
+            blocking: BLOCKING,
         }
     }
 }
@@ -90,8 +100,8 @@ struct Inner {
 /// Runs `test` on a runtime of one thread with tokio's clock paused, with
 /// a new kit, then ends the kit: it runs each server's stop command, ends
 /// the kit's tasks and each group that its children hold, shuts its store
-/// and removes its folder. Fails the test where it ran past its limit, or
-/// where a real child ran past its own.
+/// and removes its folder. Fails the test where it, or the kit's end after
+/// it, ran past its limit, or where a real child ran past its own.
 pub fn run<F, Fut, T>(setup: Setup, test: F) -> T
 where
     F: FnOnce(Kit) -> Fut,
@@ -100,11 +110,12 @@ where
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .start_paused(true)
+        .max_blocking_threads(setup.blocking)
         .build()
         .expect("the kit's runtime");
     let state = tempfile::TempDir::new().expect("the kit's state folder");
     let (past, past_limit) = oneshot::channel();
-    let watch = Watch::start(setup.limit, past);
+    let watch = Watch::start(setup.limit, past, state.path().to_path_buf());
     let kit = {
         let _entered = runtime.enter();
         Kit(Arc::new(Inner {
@@ -124,16 +135,16 @@ where
         kit: kit.clone(),
     };
     let runtime = ending.runtime.as_ref().expect("the kit's runtime");
-    let past_limit = async {
+    let mut past_limit = pin!(async {
         if past_limit.await.is_err() {
             std::future::pending::<()>().await;
         }
-    };
+    });
     let answer = runtime.block_on(async {
         tokio::select! {
             biased;
             answer = test(kit.clone()) => Some(answer),
-            () = past_limit => None,
+            () = &mut past_limit => None,
         }
     });
     let Some(answer) = answer else {
@@ -142,7 +153,18 @@ where
             span(setup.limit)
         );
     };
-    runtime.block_on(kit.end());
+    let ended = runtime.block_on(async {
+        tokio::select! {
+            biased;
+            () = kit.end() => true,
+            () = &mut past_limit => false,
+        }
+    });
+    assert!(
+        ended,
+        "the kit's end, which waits for each task on the kit's tasks, was still running at the test's limit of {}",
+        span(setup.limit)
+    );
     ending.close();
     answer
 }
@@ -278,13 +300,15 @@ impl Ending {
 
 impl Drop for Ending {
     /// The kit's end where its test panicked or ran past its limit, with no
-    /// runtime: each server's stop command through [`Direct`], each to its
-    /// limit; the runtime shut with no wait; each recorded group killed;
-    /// and the folder removed.
+    /// runtime: the watch stops, as the kit has answered; each server's
+    /// stop command runs through [`Direct`], each to its limit; the runtime
+    /// shuts with no wait; each recorded group is killed; and the folder
+    /// goes.
     fn drop(&mut self) {
         let Some(runtime) = self.runtime.take() else {
             return;
         };
+        self.kit.0.watch.stop();
         let stopping: Vec<Call> = std::mem::take(&mut *stops(&self.kit.0));
         if let Ok(direct) = Direct::new(&self.kit.0.state) {
             for stop in stopping {
@@ -292,7 +316,6 @@ impl Drop for Ending {
                 let _ = direct.output(stop.with_limit(limit));
             }
         }
-        self.kit.0.watch.stop();
         runtime.shutdown_background();
         let folder = self.kit.0.state.join(children::record::FOLDER);
         for (pid, _) in children::records(&folder) {

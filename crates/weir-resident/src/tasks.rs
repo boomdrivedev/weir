@@ -121,6 +121,15 @@ impl Tasks {
     fn held(&self) -> Vec<TaskTrackerToken> {
         self.scopes.iter().map(TaskTracker::token).collect()
     }
+
+    /// A token of the resident's tracker and of each scope's own, held
+    /// while a task is made ready to start, such as a child's owner while
+    /// its process forks: a stop that comes meanwhile waits for the task.
+    pub(crate) fn hold(&self) -> Vec<TaskTrackerToken> {
+        let mut held = self.held();
+        held.push(self.resident.token());
+        held
+    }
 }
 
 /// A resident's one runtime, for its `main`: several threads, every driver

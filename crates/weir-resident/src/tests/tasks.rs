@@ -1,21 +1,15 @@
 //! A resident's tasks stop under one token and one tracker, its core's
 //! calls run on the bounded blocking pool, and its clock moves with
-//! tokio's (resident-tasks).
+//! tokio's (resident-tasks). Each test runs in the kit, on its paused clock
+//! and under its limit, but the test of the runtime of several threads,
+//! which holds a limit of its own on the system's clock.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::kit::{self, Setup};
 use crate::tasks::Tasks;
-
-/// A runtime of one thread on tokio's paused clock.
-fn paused() -> tokio::runtime::Runtime {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .start_paused(true)
-        .build()
-        .expect("a runtime")
-}
 
 /// A task that runs until its stop token is cancelled.
 async fn until_stopped(stop: tokio_util::sync::CancellationToken) {
@@ -27,7 +21,7 @@ mod stop {
 
     #[test]
     fn ends_every_task_and_waits_for_each() {
-        paused().block_on(async {
+        kit::run(Setup::default(), |_| async {
             let tasks = Tasks::new();
             let ended = Arc::new(AtomicUsize::new(0));
             for _ in 0..3 {
@@ -45,7 +39,7 @@ mod stop {
 
     #[test]
     fn of_one_scope_ends_its_tasks_alone() {
-        paused().block_on(async {
+        kit::run(Setup::default(), |_| async {
             let tasks = Tasks::new();
             let a = tasks.scope();
             let b = tasks.scope();
@@ -61,7 +55,7 @@ mod stop {
 
     #[test]
     fn of_the_resident_ends_every_scope() {
-        paused().block_on(async {
+        kit::run(Setup::default(), |_| async {
             let tasks = Tasks::new();
             let of_a = tasks.scope().spawn(until_stopped);
             let of_b = tasks.scope().spawn(until_stopped);
@@ -77,7 +71,7 @@ mod core {
 
     #[test]
     fn holds_the_stop_until_it_answers() {
-        paused().block_on(async {
+        kit::run(Setup::default(), |_| async {
             let tasks = Tasks::new();
             let (answer, answered) = std::sync::mpsc::channel::<u32>();
             let (started, starts) = tokio::sync::oneshot::channel();
@@ -112,7 +106,7 @@ mod core {
 
     #[test]
     fn a_panic_reaches_the_caller() {
-        paused().block_on(async {
+        kit::run(Setup::default(), |_| async {
             let tasks = Tasks::new();
             let caught = tokio::spawn(async move {
                 tasks
@@ -131,6 +125,7 @@ mod core {
 }
 
 mod runtime {
+    use std::sync::mpsc::RecvTimeoutError;
     use std::sync::{Condvar, Mutex};
 
     use super::*;
@@ -177,30 +172,56 @@ mod runtime {
         }
     }
 
+    /// Runs `test` on a thread of its own, and fails at the kit's
+    /// [`kit::LIMIT`] on the system's clock where it still runs then.
+    fn within_the_limit(test: impl FnOnce() + Send + 'static) {
+        let (done, ended) = std::sync::mpsc::channel();
+        let running = std::thread::spawn(move || {
+            test();
+            let _ = done.send(());
+        });
+        match ended.recv_timeout(kit::LIMIT) {
+            Ok(()) => running.join().expect("the test"),
+            Err(RecvTimeoutError::Disconnected) => {
+                if let Err(panic) = running.join() {
+                    std::panic::resume_unwind(panic);
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => panic!(
+                "the test was still running at its limit of {}",
+                weir_bounded::span(kit::LIMIT)
+            ),
+        }
+    }
+
     #[test]
     fn runs_at_most_its_bound_of_core_calls() {
-        let calls = Arc::new(Calls::default());
-        let words = calls.clone();
-        let giving = std::thread::spawn(move || {
-            for count in [2, 3, 4, 4] {
-                words.word_after(count);
-            }
+        within_the_limit(|| {
+            let calls = Arc::new(Calls::default());
+            let words = calls.clone();
+            let giving = std::thread::spawn(move || {
+                for count in [2, 3, 4, 4] {
+                    words.word_after(count);
+                }
+            });
+            let runtime = crate::tasks::runtime(2).unwrap();
+            runtime.block_on(async {
+                let tasks = Tasks::new();
+                let running: Vec<_> = (0..4)
+                    .map(|_| {
+                        let (tasks, calls) = (tasks.clone(), calls.clone());
+                        tokio::spawn(async move { tasks.core(move || calls.call()).await })
+                    })
+                    .collect();
+                for call in running {
+                    call.await.expect("a call");
+                }
+                tasks.stop().await;
+            });
+            runtime.shutdown_background();
+            giving.join().expect("the words");
+            assert_eq!(calls.state.lock().unwrap().most, 2);
         });
-        crate::tasks::runtime(2).unwrap().block_on(async {
-            let tasks = Tasks::new();
-            let running: Vec<_> = (0..4)
-                .map(|_| {
-                    let (tasks, calls) = (tasks.clone(), calls.clone());
-                    tokio::spawn(async move { tasks.core(move || calls.call()).await })
-                })
-                .collect();
-            for call in running {
-                call.await.expect("a call");
-            }
-            tasks.stop().await;
-        });
-        giving.join().expect("the words");
-        assert_eq!(calls.state.lock().unwrap().most, 2);
     }
 }
 
@@ -215,7 +236,7 @@ mod clock {
 
     #[test]
     fn moves_with_tokios_clock() {
-        paused().block_on(async {
+        kit::run(Setup::default(), |_| async {
             let start = OffsetDateTime::from_unix_timestamp(NEW_YEAR).unwrap();
             let clock = Clock::starting(start);
             tokio::time::advance(Duration::from_secs(90)).await;

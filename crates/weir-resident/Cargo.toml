@@ -7,8 +7,8 @@ license.workspace = true
 
 [features]
 # The test kit, which a tool takes in its dev-dependencies alone: a test's
-# runtime on tokio's paused clock and its scratch state folder.
-kit = ["tokio/test-util", "dep:tempfile"]
+# runtime on tokio's paused clock.
+kit = ["tokio/test-util"]
 
 [dependencies]
 livestore.workspace = true
@@ -27,7 +27,9 @@ url.workspace = true
 process-wrap.workspace = true
 nix.workspace = true
 sysinfo.workspace = true
-tempfile = { workspace = true, optional = true }
+# A child's input and its output in unnamed temporary files, as
+# weir-bounded keeps them, and the kit's scratch state folder.
+tempfile.workspace = true
 
 [dev-dependencies]
 # The tests' runtime of several threads, the paused clock of the test of a
@@ -42,7 +44,6 @@ tokio = { workspace = true, features = [
 # The test of the test store's committed Rust compares it with what weir's
 # generator writes from the store's schema.
 weir-schema = { path = "../weir-schema" }
-tempfile.workspace = true
 # The tests' events, and the stand-in member's routes of the cloud's stage.
 serde.workspace = true
 serde_json.workspace = true

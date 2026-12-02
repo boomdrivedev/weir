@@ -14,7 +14,7 @@
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fmt;
-use std::io;
+use std::io::{self, Seek as _, SeekFrom, Write as _};
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
@@ -28,12 +28,11 @@ use nix::sys::stat::Mode;
 use nix::sys::wait::{waitpid, WaitPidFlag, WaitStatus};
 use nix::unistd::Pid;
 use process_wrap::tokio::{CommandWrap, KillOnDrop, ProcessGroup};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
 use tokio::runtime::Handle;
-use tokio::sync::{oneshot, Semaphore};
+use tokio::sync::{oneshot, OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::{CancellationToken, DropGuard};
-use weir_bounded::{end_group, GRACE};
+use weir_bounded::{end_group, taken, GRACE};
 
 use crate::tasks::Tasks;
 
@@ -42,11 +41,13 @@ mod owner;
 pub mod record;
 pub(crate) mod sweep;
 
+#[cfg(test)]
+pub(crate) use direct::inherits_no_owner;
 pub use direct::{Direct, DirectChild};
 pub use record::{Owner, Record};
 pub use weir_bounded::{Ended, Stopped};
 
-use owner::{Leader, Owned};
+use owner::{Held, Leader, Owned};
 use record::Recorder;
 use sweep::{Fate, Running};
 
@@ -55,17 +56,16 @@ use sweep::{Fate, Running};
 /// pid, its start time and the folder of its children's records.
 pub const OWNER: &str = "WEIR_RESIDENT_OWNER";
 
-/// How long an owner waits for a leader after it kills the leader's group.
-pub const KILLED_FOR: Duration = Duration::from_secs(5);
-
 /// A call that starts one process: its command, the word for what the
-/// child is, its input, its limit and its grace.
+/// child is, its input, its limit, its grace, and how much of its output
+/// a run to its end keeps.
 pub struct Call {
     command: Command,
     what: String,
     input: Option<Vec<u8>>,
     limit: Option<Duration>,
     grace: Option<Duration>,
+    kept: Option<u64>,
 }
 
 impl fmt::Debug for Call {
@@ -75,6 +75,7 @@ impl fmt::Debug for Call {
             .field("command", &self.command)
             .field("limit", &self.limit)
             .field("grace", &self.grace)
+            .field("kept", &self.kept)
             .finish_non_exhaustive()
     }
 }
@@ -88,10 +89,12 @@ impl Call {
             input: None,
             limit: None,
             grace: None,
+            kept: None,
         }
     }
 
-    /// The call with `input` written on the child's standard input.
+    /// The call with `input` on the child's standard input, from an
+    /// unnamed temporary file, so that no task writes it.
     pub fn with_input(mut self, input: impl Into<Vec<u8>>) -> Call {
         self.input = Some(input.into());
         self
@@ -106,6 +109,13 @@ impl Call {
     /// The call with its own grace between `SIGTERM` and `SIGKILL`.
     pub fn with_grace(mut self, grace: Duration) -> Call {
         self.grace = Some(grace);
+        self
+    }
+
+    /// The call with the most of each of its output and its errors that a
+    /// run to its end keeps: past it, the rest is said cut.
+    pub fn with_kept(mut self, kept: u64) -> Call {
+        self.kept = Some(kept);
         self
     }
 
@@ -138,6 +148,34 @@ impl Call {
     pub fn grace(&self) -> Duration {
         self.grace.unwrap_or(GRACE)
     }
+
+    /// How much of each of its output and its errors a run to its end
+    /// keeps: its own, else all.
+    pub fn kept(&self) -> u64 {
+        self.kept.unwrap_or(u64::MAX)
+    }
+}
+
+/// Sets `input` on the standard input of `command` from an unnamed
+/// temporary file, so that no task or thread writes it.
+fn given(command: &mut Command, input: &[u8]) -> io::Result<()> {
+    let mut file = tempfile::tempfile()?;
+    file.write_all(input)?;
+    file.seek(SeekFrom::Start(0))?;
+    command.stdin(Stdio::from(file));
+    Ok(())
+}
+
+/// The words of a call whose child did not start, naming its folder of
+/// records.
+fn unstarted(what: &str, folder: &Path, error: io::Error) -> io::Error {
+    io::Error::new(
+        error.kind(),
+        format!(
+            "the child `{what}` did not start, with its record in {}: {error}",
+            folder.display()
+        ),
+    )
 }
 
 /// How a child ended: its leader's exit, and what stopped it, where
@@ -244,7 +282,12 @@ pub(crate) fn records(folder: &Path) -> Vec<(u32, Result<Record, record::Unread>
 /// owner that ended and removes its record, removes with no signal each
 /// record of a pid given to another, leaves each record of an owner that
 /// runs, and gives each child of this owner that still runs. Reaps and
-/// removes each child of this owner that has ended.
+/// removes each child of this owner that has ended. A record of this owner
+/// whose pid is no child of this process, such as a child that a process
+/// with no runtime started on the owner's behalf, is left where its leader
+/// runs as recorded, since that process owns it, and removed with no
+/// signal where it does not. A record that does not read is left as it
+/// is: it may be of another major, which this sweep cannot judge.
 fn sweep(folder: &Path, me: Owner) -> Vec<u32> {
     let mut again = Vec::new();
     for (pid, record) in records(folder) {
@@ -267,7 +310,11 @@ fn sweep(folder: &Path, me: Owner) -> Vec<u32> {
                     end_group(pid as i32, Duration::ZERO, &mut || true);
                     let _ = std::fs::remove_file(&file);
                 }
-                Err(_) => {}
+                Err(_) => {
+                    if sweep::of_another_parent(pid, &record, &Running) == Fate::Remove {
+                        let _ = std::fs::remove_file(&file);
+                    }
+                }
             },
         }
     }
@@ -313,16 +360,7 @@ impl Children {
         }));
         for pid in again {
             let leader = Leader::earlier(pid)?;
-            children.own_leader(
-                leader,
-                pid,
-                "a child of an earlier image",
-                None,
-                GRACE,
-                None,
-                None,
-                None,
-            );
+            children.own_leader(leader, pid, "a child of an earlier image", Given::default());
         }
         Ok(children)
     }
@@ -345,11 +383,14 @@ impl Children {
         (OWNER, OsString::from_vec(value))
     }
 
-    /// Starts `call` as the leader of a new process group, killed whole
-    /// where the child drops, with its record written before its exec, and
-    /// held by an owner task on the resident's tracker. Waits for a place
-    /// under the tool's limit. Fails, saying the resident stops, after the
-    /// stop, and naming the folder where the child did not start.
+    /// Starts `call` as the leader of a new process group, with its input
+    /// where it has one, killed whole where the child drops, with its
+    /// record written before its exec, and held by an owner task on the
+    /// resident's tracker. Waits for a place under the tool's limit. Fails,
+    /// saying the resident stops, after the stop, and naming the folder
+    /// where the child did not start. The start holds the resident's
+    /// tracker from before it reads the stop, so that a stop that finds no
+    /// task waits for the child that starts meanwhile.
     pub async fn start(&self, call: Call) -> io::Result<Child> {
         let inner = &self.0;
         let what = call.what.clone();
@@ -358,6 +399,7 @@ impl Children {
                 "the child `{what}` did not start: its resident stops"
             ))
         };
+        let holding = inner.tasks.hold();
         let token = inner.tasks.token();
         if token.is_cancelled() {
             return Err(stops());
@@ -368,22 +410,24 @@ impl Children {
             permit = inner.permits.clone().acquire_owned() => permit.map_err(|_| stops())?,
         };
         let grace = call.grace();
-        let Call { command, limit, .. } = call;
+        let Call {
+            mut command,
+            limit,
+            input,
+            ..
+        } = call;
+        if let Some(input) = input {
+            given(&mut command, &input).map_err(|error| unstarted(&what, &inner.folder, error))?;
+        }
         let recorder = Recorder::new(inner.open.clone(), record::bytes(inner.owner, &what));
         let mut wrapped = CommandWrap::from(tokio::process::Command::from(command));
         wrapped
             .wrap(ProcessGroup::leader())
             .wrap(KillOnDrop)
             .wrap(recorder);
-        let mut child = wrapped.spawn().map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!(
-                    "the child `{what}` did not start, with its record in {}: {error}",
-                    inner.folder.display()
-                ),
-            )
-        })?;
+        let mut child = wrapped
+            .spawn()
+            .map_err(|error| unstarted(&what, &inner.folder, error))?;
         let pid = child
             .id()
             .ok_or_else(|| io::Error::other(format!("the child `{what}` ended unseen")))?;
@@ -399,12 +443,16 @@ impl Children {
             Leader::Started(child),
             pid,
             &what,
-            limit,
-            grace,
-            Some((end.clone(), dropped.clone())),
-            Some(permit),
-            Some(exit),
+            Given {
+                limit,
+                grace,
+                end: end.clone(),
+                dropped: dropped.clone(),
+                permit: Some(permit),
+                exit: Some(exit),
+            },
         );
+        drop(holding);
         Ok(Child {
             pid,
             what,
@@ -418,41 +466,32 @@ impl Children {
         })
     }
 
-    /// Holds `leader` with an owner task on the resident's tracker.
-    #[allow(clippy::too_many_arguments)]
-    fn own_leader(
-        &self,
-        leader: Leader,
-        pid: u32,
-        what: &str,
-        limit: Option<Duration>,
-        grace: Duration,
-        handles: Option<(CancellationToken, CancellationToken)>,
-        permit: Option<tokio::sync::OwnedSemaphorePermit>,
-        exit: Option<oneshot::Sender<io::Result<Exit>>>,
-    ) {
+    /// Holds `leader`, the leader of the group `pid`, with an owner task on
+    /// the resident's tracker. The guard of its group is held from here, so
+    /// that a task that drops, even before its first poll, kills the group.
+    fn own_leader(&self, leader: Leader, pid: u32, what: &str, given: Given) {
+        let held = Held::new(leader, pid);
         live(&self.0).insert(pid);
         let at_limit = self
             .0
             .watcher
             .as_ref()
-            .map(|watcher| watcher.started(pid, what, limit))
+            .map(|watcher| watcher.started(pid, what, given.limit))
             .unwrap_or_default();
-        let (end, dropped) = handles.unwrap_or_default();
         let owned = Owned {
             children: self.clone(),
             pid,
-            grace,
-            limit,
+            grace: given.grace,
+            limit: given.limit,
             at_limit,
-            end,
-            dropped,
-            permit,
-            exit,
+            end: given.end,
+            dropped: given.dropped,
+            permit: given.permit,
+            exit: given.exit,
         };
         self.0
             .tasks
-            .spawn(move |stop| owner::own(leader, owned, stop));
+            .spawn(move |stop| owner::own(held, owned, stop));
     }
 
     /// Tells the kit, where there is one, that the leader `pid` ended.
@@ -475,47 +514,68 @@ impl Children {
         }
     }
 
-    /// Runs `call` to its end: its input written, its output and its
-    /// errors read beside the wait, to its limit, where it has one.
+    /// Runs `call` to its end, to its limit where it has one: its input
+    /// from an unnamed temporary file, and its output and its errors
+    /// written to two more, as weir-bounded writes them, and read once its
+    /// group has ended. A process that left the group and keeps a copy of
+    /// either holds a file, never the call.
     pub async fn output(&self, mut call: Call) -> io::Result<Ended> {
-        let input = call.input.take();
-        let stdin = if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        };
+        let what = call.what.clone();
+        let unmade = |error| unstarted(&what, &self.0.folder, error);
+        let (mut out, mut err) = (
+            tempfile::tempfile().map_err(unmade)?,
+            tempfile::tempfile().map_err(unmade)?,
+        );
+        let (out_given, err_given) = (
+            out.try_clone().map_err(unmade)?,
+            err.try_clone().map_err(unmade)?,
+        );
+        if call.input.is_none() {
+            call.command.stdin(Stdio::null());
+        }
         call.command
-            .stdin(stdin)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stdout(Stdio::from(out_given))
+            .stderr(Stdio::from(err_given));
+        let kept = call.kept();
         let mut child = self.start(call).await?;
-        let (stdin, stdout, stderr) = (child.stdin(), child.stdout(), child.stderr());
-        let writing = async move {
-            if let (Some(mut stdin), Some(input)) = (stdin, input) {
-                let _ = stdin.write_all(&input).await;
-            }
-        };
-        let (_, stdout, stderr, exit) =
-            tokio::join!(writing, read_all(stdout), read_all(stderr), child.wait());
-        let exit = exit?;
+        let exit = child.wait().await?;
+        let (stdout, stdout_cut) = taken(&mut out, kept)?;
+        let (stderr, stderr_cut) = taken(&mut err, kept)?;
         Ok(Ended {
             status: Some(exit.status),
             stopped: exit.stopped,
-            stdout: stdout?,
-            stderr: stderr?,
-            stdout_cut: false,
-            stderr_cut: false,
+            stdout,
+            stderr,
+            stdout_cut,
+            stderr_cut,
         })
     }
 }
 
-/// All that `pipe` gives until its end, where there is one.
-async fn read_all(pipe: Option<impl AsyncRead + Unpin>) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    if let Some(mut pipe) = pipe {
-        pipe.read_to_end(&mut bytes).await?;
+/// What an owner task is given beside its leader: the call's limit and
+/// grace, the handles of its [`Child`], its permit, and where its exit
+/// goes. A child of an earlier image has none of the handles and no
+/// permit.
+struct Given {
+    limit: Option<Duration>,
+    grace: Duration,
+    end: CancellationToken,
+    dropped: CancellationToken,
+    permit: Option<OwnedSemaphorePermit>,
+    exit: Option<oneshot::Sender<io::Result<Exit>>>,
+}
+
+impl Default for Given {
+    fn default() -> Given {
+        Given {
+            limit: None,
+            grace: GRACE,
+            end: CancellationToken::new(),
+            dropped: CancellationToken::new(),
+            permit: None,
+            exit: None,
+        }
     }
-    Ok(bytes)
 }
 
 impl Run for Children {
@@ -599,7 +659,8 @@ impl Child {
     }
 
     /// Ends the child: `SIGTERM` to its group, its grace on tokio's clock,
-    /// then `SIGKILL` and at most [`KILLED_FOR`] more, and gives its exit.
+    /// then `SIGKILL` and at most weir-bounded's `KILLED_FOR` more, and
+    /// gives its exit.
     pub async fn end(&mut self) -> io::Result<Exit> {
         self.end.cancel();
         self.wait().await

@@ -1,15 +1,17 @@
 //! A child starts as the leader of its own group, recorded before its
-//! work, and its group ends whole (resident-children).
+//! work, and its group ends whole, though its owner task drops with no
+//! stop (resident-children).
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use nix::unistd::{getpgid, Pid};
-use weir_resident::children::{record, Call};
+use weir_resident::children::{record, Call, Children};
 use weir_resident::kit::{self, Setup};
+use weir_resident::tasks::Tasks;
 
-use crate::support::{line, lines, runs, sh, this};
+use crate::support::{ends, line, lines, sh, this};
 
 /// The process group of `pid`.
 fn group(pid: u32) -> i32 {
@@ -45,10 +47,43 @@ fn a_dropped_child_ends_with_its_whole_group() {
         let (leader, file) = (child.pid(), children.folder().join(child.pid().to_string()));
         drop(child);
         while file.exists() {
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            tokio::task::yield_now().await;
         }
-        assert!(!runs(leader), "the leader runs on");
-        assert!(!runs(sleep), "the leader's sleep runs on");
+        ends(leader).await;
+        ends(sleep).await;
+    });
+}
+
+#[test]
+fn a_child_whose_owner_task_drops_ends_with_its_whole_group() {
+    kit::run(Setup::default(), |kit| async move {
+        let state = kit.state().join("dropped");
+        let (leader, sleep) = kit
+            .tasks()
+            .core(move || {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                let pids = runtime.block_on(async {
+                    let children = Children::own(&state, &Tasks::new(), 1).await.unwrap();
+                    let mut child = children
+                        .start(sh("sh", "sleep 600 & echo $!; wait"))
+                        .await
+                        .unwrap();
+                    let sleep: u32 = line(&mut lines(&mut child)).await.parse().unwrap();
+                    let leader = child.pid();
+                    // Kept from its drop, so that only the runtime's end
+                    // drops its owner task, with no stop.
+                    std::mem::forget(child);
+                    (leader, sleep)
+                });
+                drop(runtime);
+                pids
+            })
+            .await;
+        ends(leader).await;
+        ends(sleep).await;
     });
 }
 
@@ -64,7 +99,7 @@ fn what_is_left_of_a_group_ends_with_its_leader() {
         let exit = child.wait().await.unwrap();
         assert_eq!(exit.status.code(), Some(0));
         assert_eq!(exit.stopped, None);
-        assert!(!runs(sleep), "the leader's sleep runs on");
+        ends(sleep).await;
         assert!(!children.folder().join(child.pid().to_string()).exists());
     });
 }

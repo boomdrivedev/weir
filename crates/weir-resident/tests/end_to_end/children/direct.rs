@@ -1,12 +1,14 @@
 //! A process with no runtime starts its children the same way: in a
-//! group of their own, recorded under the owner that the process names, and
-//! killed whole where it drops them (resident-children).
+//! group of their own, recorded under the owner that the process names,
+//! killed whole where it drops them, and each run with its own limit and
+//! grace (resident-children).
 
 use std::io::{BufRead, BufReader};
-use std::os::unix::ffi::OsStrExt;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
-use weir_resident::children::{record, Call, Direct, OWNER};
+use weir_bounded::GRACE;
+use weir_resident::children::{record, Call, Direct, Stopped};
 use weir_resident::kit::{self, Setup};
 
 use crate::support::{runs, this};
@@ -71,14 +73,29 @@ fn a_call_runs_with_its_input_through_weir_bounded() {
 }
 
 #[test]
-fn the_owner_variable_names_the_owner_and_its_folder() {
+fn a_call_is_given_its_own_grace() {
     kit::run(Setup::default(), |kit| async move {
-        let children = kit.children().await;
-        let (name, value) = children.owner();
-        assert_eq!(name, OWNER);
-        let me = this();
-        let mut named = format!("{}:{}:", me.pid, me.start).into_bytes();
-        named.extend_from_slice(children.folder().as_os_str().as_bytes());
-        assert_eq!(value.as_bytes(), named.as_slice());
+        let state = kit.state().to_path_buf();
+        let ended = kit
+            .tasks()
+            .core(move || {
+                let direct = Direct::new(&state).unwrap();
+                let mut sh = Command::new("sh");
+                sh.args([
+                    "-c",
+                    "trap 'sleep 2.5; echo graced; exit 0' TERM; sleep 600 & wait",
+                ]);
+                direct
+                    .output(
+                        Call::new("sh", sh)
+                            .with_limit(Duration::from_millis(300))
+                            .with_grace(GRACE * 5),
+                    )
+                    .unwrap()
+            })
+            .await;
+        assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
+        assert_eq!(String::from_utf8(ended.stdout).unwrap(), "graced\n");
+        assert_eq!(ended.status.and_then(|status| status.code()), Some(0));
     });
 }

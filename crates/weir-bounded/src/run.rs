@@ -72,18 +72,21 @@ pub fn output_kept(
     kept: u64,
     halt: &Halt,
 ) -> io::Result<Ended> {
-    output_given(command, None, limit, kept, halt, |_| {})
+    output_given(command, None, Some(limit), GRACE, kept, halt, |_| {})
 }
 
-/// `command` run as [`output_kept`] runs it, with `input`, where given, on
-/// its standard input from an unnamed temporary file, so that no thread
-/// writes it, and with `started` given the pid of its leader once it has
-/// started, so that its caller can name the process it started. Where
-/// `input` is none, its standard input is the caller's to set.
+/// `command` run as [`output_kept`] runs it, with what its caller gives:
+/// `input`, where given, on its standard input from an unnamed temporary
+/// file, so that no thread writes it; its `limit`, where it has one, else
+/// none but `halt`; and its own `grace` between the ask and the kill. Its
+/// leader's pid is given to `started` once it has started, so that its
+/// caller can name the process it started. Where `input` is none, its
+/// standard input is the caller's to set.
 pub fn output_given(
     command: &mut Command,
     input: Option<&[u8]>,
-    limit: Duration,
+    limit: Option<Duration>,
+    grace: Duration,
     kept: u64,
     halt: &Halt,
     started: impl FnOnce(u32),
@@ -113,7 +116,7 @@ pub fn output_given(
         .spawn()?;
     started(child.id());
     let group = child.id() as libc::pid_t;
-    let (status, stopped) = wait(&mut child, group, limit, halt)?;
+    let (status, stopped) = wait(&mut child, group, limit, grace, halt)?;
     let (stdout, stdout_cut) = taken(&mut out, kept)?;
     let (stderr, stderr_cut) = taken(&mut err, kept)?;
     Ok(Ended {
@@ -127,8 +130,8 @@ pub fn output_given(
 }
 
 /// Waits for `child`, the leader of `group`, until it is reaped and its
-/// group is gone, or to `limit` or `halt`, whichever comes first, when the
-/// group is ended. Gives the leader's exit and what stopped the command,
+/// group is gone, or to `limit`, where there is one, or `halt`, whichever
+/// comes first, when the group is ended with `grace`. Gives the leader's exit and what stopped the command,
 /// if anything did. The wait is the caller's thread
 /// (no-crate-keeps-state-or-outlives-its-call). No wait of
 /// it runs with no limit: once the group is killed, the leader is waited
@@ -136,17 +139,18 @@ pub fn output_given(
 fn wait(
     child: &mut Child,
     group: libc::pid_t,
-    limit: Duration,
+    limit: Option<Duration>,
+    grace: Duration,
     halt: &Halt,
 ) -> io::Result<(ExitStatus, Option<Stopped>)> {
-    let until = Instant::now() + limit;
+    let until = limit.and_then(|limit| Instant::now().checked_add(limit));
     let mut status = None;
     let stopped = loop {
         if status.is_none() {
             status = match child.try_wait() {
                 Ok(status) => status,
                 Err(error) => {
-                    end(child, group, &mut status);
+                    end(child, group, grace, &mut status);
                     return Err(error);
                 }
             };
@@ -156,7 +160,7 @@ fn wait(
                 return Ok((status, None));
             }
         }
-        if Instant::now() >= until {
+        if until.is_some_and(|until| Instant::now() >= until) {
             break Stopped::AtLimit;
         }
         if halt.halted() {
@@ -164,7 +168,7 @@ fn wait(
         }
         std::thread::sleep(LOOK);
     };
-    end(child, group, &mut status);
+    end(child, group, grace, &mut status);
     let status = reaped(status, || child.try_wait())?;
     Ok((status, Some(stopped)))
 }
@@ -190,9 +194,10 @@ pub(crate) fn reaped(
     }
 }
 
-/// Ends `group`, reaping its leader `child` into `status` as it goes.
-fn end(child: &mut Child, group: libc::pid_t, status: &mut Option<ExitStatus>) {
-    end_group(group, GRACE, &mut || {
+/// Ends `group` with `grace`, reaping its leader `child` into `status` as
+/// it goes.
+fn end(child: &mut Child, group: libc::pid_t, grace: Duration, status: &mut Option<ExitStatus>) {
+    end_group(group, grace, &mut || {
         if status.is_none() {
             *status = child.try_wait().ok().flatten();
         }
@@ -201,8 +206,9 @@ fn end(child: &mut Child, group: libc::pid_t, status: &mut Option<ExitStatus>) {
 }
 
 /// The first `kept` bytes of `file` from its start, and whether it holds
-/// more.
-fn taken(file: &mut File, kept: u64) -> io::Result<(Vec<u8>, bool)> {
+/// more: what a command printed in an unnamed temporary file, read once
+/// the command has ended.
+pub fn taken(file: &mut File, kept: u64) -> io::Result<(Vec<u8>, bool)> {
     file.seek(SeekFrom::Start(0))?;
     let mut bytes = Vec::new();
     file.by_ref().take(kept).read_to_end(&mut bytes)?;

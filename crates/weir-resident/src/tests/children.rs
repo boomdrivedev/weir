@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::children::record::{bytes, read, Owner, Record, FORMAT};
-use crate::children::sweep::{fate, Fate, Processes};
+use crate::children::sweep::{fate, of_another_parent, Fate, Processes};
 
 /// 2026-01-01T00:00:00Z, in seconds since the epoch.
 const NEW_YEAR: u64 = 1_767_225_600;
@@ -132,6 +132,29 @@ mod sweep {
     }
 
     #[test]
+    fn leaves_a_running_child_that_another_process_started_for_this_owner() {
+        let running = facts(&[(ME.pid, ME.start), (CHILD, WRITTEN)]);
+        assert_eq!(
+            of_another_parent(CHILD, &record_of(ME), &running),
+            Fate::Leave
+        );
+    }
+
+    #[test]
+    fn removes_a_child_that_another_process_started_for_this_owner_once_it_is_gone() {
+        let gone = facts(&[(ME.pid, ME.start)]);
+        assert_eq!(
+            of_another_parent(CHILD, &record_of(ME), &gone),
+            Fate::Remove
+        );
+        let given = facts(&[(ME.pid, ME.start), (CHILD, WRITTEN + 60)]);
+        assert_eq!(
+            of_another_parent(CHILD, &record_of(ME), &given),
+            Fate::Remove
+        );
+    }
+
+    #[test]
     fn a_record_written_now_is_taken_for_its_leader() {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -145,5 +168,51 @@ mod sweep {
         assert_eq!(fate(CHILD, &record, ME, &running), Fate::Kill);
         let later = facts(&[(CHILD, now - 3)]);
         assert_eq!(fate(CHILD, &record, ME, &later), Fate::Remove);
+    }
+}
+
+mod owner {
+    use std::ffi::OsStr;
+    use std::process::Command;
+
+    use crate::children::{inherits_no_owner, OWNER};
+
+    #[test]
+    fn a_child_inherits_no_owner() {
+        let mut command = Command::new("sh");
+        inherits_no_owner(&mut command);
+        let envs: Vec<_> = command.get_envs().collect();
+        assert_eq!(envs, vec![(OsStr::new(OWNER), None)]);
+    }
+
+    #[test]
+    fn a_child_keeps_the_owner_that_its_command_sets() {
+        let mut command = Command::new("sh");
+        command.env(OWNER, "1:2:/state/children");
+        inherits_no_owner(&mut command);
+        let envs: Vec<_> = command.get_envs().collect();
+        assert_eq!(
+            envs,
+            vec![(OsStr::new(OWNER), Some(OsStr::new("1:2:/state/children")))]
+        );
+    }
+
+    #[cfg(feature = "kit")]
+    #[test]
+    fn the_owner_variable_names_the_owner_and_its_folder() {
+        use std::os::unix::ffi::OsStrExt;
+
+        use crate::children::sweep::{this, Running};
+        use crate::kit::{self, Setup};
+
+        kit::run(Setup::default(), |kit| async move {
+            let children = kit.children().await;
+            let (name, value) = children.owner();
+            assert_eq!(name, OWNER);
+            let me = this(&Running).unwrap();
+            let mut named = format!("{}:{}:", me.pid, me.start).into_bytes();
+            named.extend_from_slice(children.folder().as_os_str().as_bytes());
+            assert_eq!(value.as_bytes(), named.as_slice());
+        });
     }
 }

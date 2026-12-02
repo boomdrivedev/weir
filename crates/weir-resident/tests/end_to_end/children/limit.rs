@@ -1,7 +1,10 @@
 //! The tool's limit holds its children: a start beyond it waits for a
 //! child to end (resident-children).
 
+use std::future::{poll_fn, Future};
+use std::pin::pin;
 use std::process::Stdio;
+use std::task::Poll;
 
 use tokio::io::AsyncWriteExt;
 use weir_resident::kit::{self, Setup};
@@ -23,22 +26,14 @@ fn a_third_child_waits_for_one_of_two_to_end() {
         };
         let mut first = children.start(reader()).await.unwrap();
         let mut second = children.start(reader()).await.unwrap();
-        let third = tokio::spawn({
-            let children = children.clone();
-            async move { children.start(reader()).await }
-        });
-        for _ in 0..64 {
-            tokio::task::yield_now().await;
-        }
-        assert!(
-            !third.is_finished(),
-            "a third child started under a limit of two"
-        );
+        let mut third = pin!(children.start(reader()));
+        let waits = poll_fn(|cx| Poll::Ready(third.as_mut().poll(cx).is_pending())).await;
+        assert!(waits, "a third child started under a limit of two");
         let mut word = first.stdin().unwrap();
         word.write_all(b"milk\n").await.unwrap();
         drop(word);
         assert_eq!(first.wait().await.unwrap().status.code(), Some(0));
-        let mut third = third.await.unwrap().unwrap();
+        let mut third = third.await.unwrap();
         for child in [&mut second, &mut third] {
             let mut word = child.stdin().unwrap();
             word.write_all(b"bread\n").await.unwrap();

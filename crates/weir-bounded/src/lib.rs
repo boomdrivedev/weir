@@ -22,9 +22,9 @@ mod group;
 mod halt;
 mod run;
 
-pub use group::end_group;
+pub use group::{end_group, KILLED_FOR};
 pub use halt::Halt;
-pub use run::{output, output_given, output_kept, Ended, Stopped};
+pub use run::{output, output_given, output_kept, taken, Ended, Stopped};
 
 /// The most a try of a call to a remote may take: the family's limit, one
 /// value no setting changes
