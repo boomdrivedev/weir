@@ -8,7 +8,7 @@ What a unit test of a tool takes from the resident's skeleton, so that the test 
 
 ### Requirement: A kit runs a test on a paused clock
 
-A kit SHALL run its test on a tokio runtime of one thread, with tokio's clock paused, and with the edge's clock at the start time that the test gives, else `2026-01-01T00:00:00Z`.
+A kit SHALL run its test on a tokio runtime of one thread, with tokio's clock paused, and with the edge's clock at the start time that the test's setup gives, else `2026-01-01T00:00:00Z`.
 
 #### Scenario: An hour that passes at once
 - **WHEN** a kit's test sleeps for one hour
@@ -64,8 +64,24 @@ A kit SHALL take, with each server that a test starts, the command that stops th
 
 ### Requirement: The paused clock stands still while a real child runs
 
-While a kit's real child runs, the kit's clock SHALL move only when the test moves it. A limit or a grace that weir gives a real child SHALL pass only when the test moves the clock past it.
+While a kit's real child runs, the kit's clock SHALL move only when the test moves it. A grace that weir gives a real child SHALL pass only when the test moves the clock past it.
 
 #### Scenario: A grace moved by the test
 - **WHEN** a kit's test ends a real child that ignores `SIGTERM`
 - **THEN** weir sends no `SIGKILL` until the test moves the clock past the child's grace, and then the child's group ends
+
+### Requirement: No real child of a test runs past its limit
+
+Each real child that a kit starts SHALL carry a limit: its call's own, else the kit's limit of 10 minutes. The kit SHALL measure the limit on the system's clock, not on the test's paused clock. At the limit, the kit SHALL kill the child's group, the call SHALL answer that the child was stopped at its limit, and the test SHALL fail, naming the child's word and its limit. No test SHALL assert a speed from the limit.
+
+#### Scenario: A real child that never ends
+- **WHEN** a kit's test starts a real child `sleep 600` with a limit of 1 second, and awaits its end
+- **THEN** the child's group ends at the limit, the await returns, and the test fails, naming the child's word and its limit
+
+### Requirement: No test runs past its limit
+
+A kit's test SHALL carry a limit: its setup's, else 10 minutes. The kit SHALL measure the limit on the system's clock. Where the test still runs at its limit, the kit SHALL end as it ends after a panic, and the test SHALL fail, naming the limit. No test SHALL assert a speed from the limit.
+
+#### Scenario: A test that awaits what nothing sends
+- **WHEN** a kit's test with a limit of 1 second awaits a channel that nothing sends on, and starts no child
+- **THEN** the test fails at its limit, naming the limit, and the kit's state folder is gone

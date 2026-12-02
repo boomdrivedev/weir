@@ -49,15 +49,19 @@ a pattern. It adds the code that a tool calls.
   current-thread runtime on a paused clock, a scratch state folder, a
   store for the test, a fake of each seam of the skeleton with a real
   tool, the wait and the same child call. Nothing that a test starts
-  outlives its kit.
+  outlives its kit. No test waits forever: each real child and the test
+  itself carry a limit on the system's clock, which ends what the test
+  started and fails the test.
 - weir-resident takes process-wrap, nix and sysinfo, and tokio's
   `process`, `signal` and `rt-multi-thread` features. The feature `kit`
   takes tokio's `test-util` and tempfile.
 
 Each tool then moves onto the skeleton in one change of its own, in this
-order: sluice, boomdrive, then flume after its change
+order: sluice, then flume after its change
 `each-place-is-a-state-machine-built-from-its-events` lands. The design
-names the files and lines that each move deletes.
+names the files and lines that each move deletes. boomdrive needs no
+move. Its crates are the runner's, and the accepted decision
+`a-host-has-no-runner` takes the runner away.
 
 ## Capabilities
 
@@ -85,8 +89,8 @@ None. The store's opening in `tool-stores` stays as it is.
 - Dependencies: process-wrap, nix and sysinfo join the workspace. tokio
   gains `process`, `signal`, `rt-multi-thread` and, for the kit,
   `test-util`.
-- Tools: sluice, boomdrive and flume each delete their own copies in a
-  change of their own, which the design lays out.
+- Tools: sluice and flume each delete their own copies in a change of
+  their own, which the design lays out. boomdrive needs no move.
 - Boom: a new version of
   `one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership`
   that says what the skeleton holds, and a decision for each part that

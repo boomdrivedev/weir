@@ -41,9 +41,17 @@ boomdrive's main `f947de93` and flume's change
 - sluice owns its workers in `crates/sluice/src/workers.rs`, 1,511
   lines, through process-wrap, with five statics. Its store is written
   and never read, so no wait of sluice's reads it.
-- boomdrive keeps no store. It starts its programs with std's
-  `Command`, stops by an `AtomicBool`, runs its parts on threads, and builds two
-  runtimes.
+- boomdrive's four crates are the runner's: `boomdrive run`, its
+  enrollment, its setup, its forge token, its clones, its control plane
+  and its connection to the cloud. The accepted decision
+  `a-host-has-no-runner@d655f73900fe` takes away `boomdrive run`, its
+  service and the runner's protocol: `flume host attach` attaches the
+  host, the cloud mints a forge token for each call, `flume host` keeps
+  the host's clones and holds the host's socket. By
+  `boomdrive-is-the-familys-distribution@5620bc5d4d8f`, the repository
+  keeps the flake set, the host modules, the marketplace, `install.sh`
+  and the launcher, and no crate of boomdrive runs on a host as a
+  resident (`one-resident-per-tool@4f20fbe1ea78`).
 - flume keeps the commit watches of its places by hand, opens its store
   in its own LiveStore profile, starts 15 programs with std's `Command`,
   and waits in 5 `host.sleep` loops of its core.
@@ -262,22 +270,22 @@ The feature `kit` of weir-resident holds the kit. A tool takes it in its
 `dev-dependencies` alone, so no build of a tool's binary holds it. It
 takes tokio's `test-util` and tempfile.
 
-`kit::run(start, test)` builds a tokio runtime of one thread with its
+`kit::run(setup, test)` builds a tokio runtime of one thread with its
 clock paused, makes a `Kit`, runs `test(kit)` on it, then ends the kit.
+`kit::Setup` gives the test's start time and its limit.
+`Setup::default()` gives `2026-01-01T00:00:00Z` and `kit::LIMIT`.
 
 A `Kit` gives:
 - `state()`: a scratch state folder, a tempfile `TempDir`, which goes
   with the kit.
-- `clock()`: the edge's `Clock`, at the test's start time, else
-  `2026-01-01T00:00:00Z`.
+- `clock()`: the edge's `Clock`, at the setup's start time.
 - `tasks()`: the kit's `Tasks`.
 - `store(schema)`: a store opened through `store::open` in the kit's
   state folder for the drive `local`, so it never syncs.
 - `children()`: the kit's `Children`, with its records in the kit's
   state folder. While any of its children runs, the kit holds one task on
   the blocking pool, so the paused clock moves only when the test moves
-  it. A limit or a grace of a real child then passes only at the test's
-  `advance`.
+  it. A grace of a real child then passes only at the test's `advance`.
 - `scripted()`: the fake `Run`. The test scripts a program, its
   arguments and the answer. The fake starts no process, keeps each call,
   and fails a call that the test did not script, naming its program and
@@ -292,10 +300,36 @@ At the kit's end, in this order: the kit runs each server's stop command
 through its children, cancels its tasks, kills each group that its
 children still hold, shuts its store and removes its folder. Where the
 test panics, the kit's `Drop` does the same with no runtime: it runs
-each stop command through `Direct`, kills each recorded group and removes
-the folder. The test fails with its own panic.
+each stop command through `Direct`, each to its limit, kills each
+recorded group and removes the folder. The test fails with its own
+panic.
+
+No test waits forever. The kit's watch is a thread of the kit's own,
+outside the runtime, that measures limits on the system's clock. The
+kit's own clock cannot measure them: it is paused, and it stands still
+while a real child runs.
+- Each real child that the kit starts carries a limit: its call's own,
+  else `kit::LIMIT`, 10 minutes. A server that `serve` starts and each
+  stop command carry one too. At the limit, the watch kills the child's
+  group, and the call answers that the child was stopped at its limit.
+  The kit fails the test at its end, naming the child's word and the
+  limit, though the test took the answer.
+- The test itself carries the setup's limit. Where the test still runs
+  at it, such as a test that awaits what nothing sends, the watch wakes
+  the runtime. The kit drops the test and shuts its runtime with no
+  wait, ends as it ends after a panic, and fails the test, naming the
+  limit.
+
+A limit is the call's own ceiling, as weir-bounded's limit is a try's.
+It holds how long a call that hangs may hold the gate, and asserts no
+speed, so `a-gate-test-asserts-no-real-time-bound` holds. A test that
+needs a call to take longer gives the call its own limit.
 
 Options not taken:
+- A limit on tokio's clock. The clock stands still while a real child
+  runs, so such a limit never passes.
+- A limit on each test in the gate's settings. The gate has no such
+  limit, and the person refuses settings that check patterns.
 - A crate of its own for the kit. It would be a moon project with the
   same inputs, for one module.
 - `#[tokio::test(start_paused = true)]` with no kit. The test then
@@ -324,7 +358,7 @@ the kit.
 
 Each tool moves in one change of its own, once this change lands. Each
 move pins weir at the revision that lands this change, and LiveStore at
-weir's revision. The order is sluice, boomdrive, then flume after its
+weir's revision. The order is sluice, then flume after its
 change `each-place-is-a-state-machine-built-from-its-events` lands. Paths
 are each tool's own. Line ranges are as the tool's tree stands at the
 revision named in the context.
@@ -385,58 +419,32 @@ leaves the kit:
 - The store harnesses of sluice-store (in `drive.rs`, `recorded.rs`,
   `tables.rs`, `tests/lives.rs` and `tests/cloud.rs`) take `Kit::store`.
 
-### boomdrive: `boomdrive-runs-on-the-residents-skeleton`
+### boomdrive: no move
 
-boomdrive pins weir at `5e3f128` now, in `Cargo.toml:44-47`. The move
-takes weir-resident.
+boomdrive needs no move, and the order holds no change of boomdrive's.
+Each file of boomdrive's that starts a process, runs a task or builds a
+runtime is the runner's: `run.rs`, `terminal.rs`, `hands.rs`,
+`carry.rs`, `flume_host.rs`, `git.rs`, `sluice.rs`, `flume.rs`,
+`millpond.rs`, `hello.rs`, `setup.rs`, boomdrive-crew's `read.rs` and
+`setup.rs`, and the key crate's `key.rs`, `plane.rs` and
+`connection.rs`. `a-host-has-no-runner@d655f73900fe` takes `boomdrive
+run`, its service and the runner's protocol away, with the work of each
+of these files:
+- `flume host attach` attaches the host, in place of `boomdrive enroll`
+  and the key crate's enrollment.
+- `install.sh` and `flume host attach` set a host up, in place of
+  `boomdrive setup`.
+- The cloud mints a forge token for each call of the tool that asks, in
+  place of `boomdrive forge-token`.
+- `flume host` keeps the host's clones and holds the host's socket, in
+  place of the runner's pass and its connection to the cloud.
+- Each tool syncs its own store, so the runner carries no launch, end,
+  inbox or move into flume.
 
-The children, each through `Children` in `boomdrive run`:
-- `crates/boomdrive/src/git.rs` 286-321, 323-364 and 366-371, and
-  `crates/boomdrive-crew/src/read.rs:307-345`. A remote call keeps
-  weir-bounded's limit as its call's limit.
-- `crates/boomdrive/src/flume.rs:218-246`, `millpond.rs:43-51` and
-  `hello.rs:54-89`.
-- `crates/boomdrive/src/sluice.rs:127-187`: the preview's 25 ms poll and
-  its `SIGINT` at 153-170, and the pipe threads at 214-223, go to the
-  call's limit and its end.
-- In boomdrive's crate of the host's key and its connection to the
-  cloud: `src/key.rs` 150-176, 331-345 and 376-405.
-- The clients take `Direct`: `crates/boomdrive/src/setup.rs:1229-1247`,
-  `crates/boomdrive-crew/src/setup.rs:581-589` and the key crate's
-  `src/key.rs:181-223`.
-
-The tasks:
-- `crates/boomdrive/src/run.rs`: the runtime at 1296-1311 goes to `main`
-  through `tasks::runtime`. `Edge` at 98-145, `Bell` at 147-244,
-  `Stopper` at 284-310 and the signal thread at 730-742 go to `Tasks`
-  and its stop. The `thread::scope` parts at 839, 924-936 and 974
-  become tasks.
-- `crates/boomdrive/src/terminal.rs` 93-145 and 252-297, `hands.rs`
-  106-129, 376-388 and 452-476, and `carry.rs:585-593` become tasks on
-  the tracker, each command a core call.
-- `crates/boomdrive/src/flume_host.rs:457-531`: the stop flag and its
-  200 ms reads go to the stop token.
-- In the key and connection crate: the second runtime at `src/plane.rs`
-  97-116 and 593-601 and its `Drop` at 572-591, and the spawn and close
-  in `src/connection.rs` 268-304 and 443-455, go to the resident's
-  `Tasks`.
-
-The waits: none of the skeleton's. boomdrive keeps no store. Its waits
-on memory, `flume_host.rs:397-417` and the connection's at
-`connection.rs:369-441`, become tokio's `watch` on the edge as their
-threads become tasks.
-
-The tests:
-- The runtimes and runners of `tests/held/mod.rs` (55-72, 437-750),
-  `tests/local_layer.rs:24-99`, `tests/loop.rs:26-113` and
-  `tests/control.rs:543-672` go to `kit::run`.
-- `Resident` in `tests/common/mod.rs:552-625` goes to the kit's children
-  and `serve`.
-- The key crate's `tests/common/waits.rs`, 131 lines, and its copies in
-  `tests/connection.rs`, go to the paused clock.
-- The shell stand-ins of flume, sluice and the credential tool in
-  `tests/fakes/mod.rs:1083-1690` go with each test that the scripted
-  child call turns into a unit test.
+What boomdrive's repository keeps, by
+`boomdrive-is-the-familys-distribution@5620bc5d4d8f`, is Nix, shell and
+the launcher: no Rust that the skeleton serves. The runner's removal is a
+change of boomdrive's own, and moves nothing onto the skeleton.
 
 ### flume: `flume-runs-on-the-residents-skeleton`
 
@@ -533,11 +541,9 @@ The tests:
   its other processes.] → The sweep cannot tell that group's number from
   another's, and sends it no signal.
 - [The kit's blocking task holds the clock while a real child runs.] →
-  A test that awaits a real child with no end hangs until the gate's own
-  limit, and fails there.
-- [weir-resident takes LiveStore, so a tool with no store builds it.] →
-  boomdrive builds it with no store. Each tool keeps a store for each
-  drive by `each-tool-keeps-its-own-store-for-each-drive`.
+  The kit's watch measures each real child's limit and the test's own on
+  the system's clock. A test that hangs holds the gate for its limit,
+  and then fails.
 - [A record that an older image of a tool wrote in its own folder, such
   as sluice's `host/workers/`, is not read.] → The move lands through the
   hand-over or the stop, which end each worker before the new image owns
@@ -571,6 +577,9 @@ This design relies on these accepted claims:
 - `weirs-code-names-no-tool-of-the-family-and-no-source@d9d350fb40da`
   and `weirs-test-code-names-no-tool-either@eefaa714b65f`
 - `each-part-is-a-moon-project@561ca40fb85c` and `one-task-per-check@1c550fb50c1d`
+- `a-host-has-no-runner@d655f73900fe`,
+  `boomdrive-is-the-familys-distribution@5620bc5d4d8f` and
+  `one-resident-per-tool@4f20fbe1ea78`
 
 It relies on these proposed claims, which wait on the person:
 `a-tool-opens-its-store-for-a-drive-through-weir-resident` and
