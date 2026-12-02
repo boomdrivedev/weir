@@ -143,7 +143,8 @@ fake as a third.
 
 - **`Children`, on a resident's edge.** `Children::own(state, tasks,
   limit)` reads the resident's pid and its start time through sysinfo,
-  makes `children/` in the tool's state folder, holds a tokio
+  makes `children/` in the tool's state folder, which must stand,
+  since weir never makes the state folder itself, holds a tokio
   `Semaphore` of the tool's limit, and ends leftover groups (below).
   `Children::start(call)` takes a permit, then starts the call's command
   through process-wrap's tokio form with `ProcessGroup::leader()`,
@@ -365,7 +366,8 @@ The kit keeps a list of the kits that are live in the test's process,
 each with its folder and its stop commands, from the kit's start until
 its end has run. cargo's harness runs tests on several threads of one
 process, so a watch that ends the process ends each kit on the list
-first.
+first. It closes the list as it begins, and a kit that starts then waits
+for the process's end and starts nothing.
 
 No test waits forever. The kit's watch is a thread of the kit's own,
 outside the runtime, that measures limits on the system's clock. The
@@ -388,8 +390,12 @@ while a real child runs.
   ends each kit on the list, its own among them, as the kit's `Drop`
   ends one: it runs each stop command that is left through `Direct`,
   each to its limit, kills each recorded group of the kit's children
-  and removes the kit's folder. It then writes the limit on standard
-  error past the test's capture, and ends the test's process, failed.
+  and removes the kit's folder. It runs every kit's stop commands
+  before it kills any kit's groups, so that a child that a kit starts
+  while a stop command runs is recorded in a folder that still stands,
+  and is killed just before the process ends. It then writes the limit
+  on standard error past the test's capture, and ends the test's
+  process, failed.
 
 A limit is the call's own ceiling, as weir-bounded's limit is a try's.
 It holds how long a call that hangs may hold the gate, and asserts no

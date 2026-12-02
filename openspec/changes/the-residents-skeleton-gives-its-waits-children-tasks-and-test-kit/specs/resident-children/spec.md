@@ -48,7 +48,7 @@ Where a child's leader ends by itself, weir SHALL kill each process that is left
 
 ### Requirement: Each child is recorded before it does its work
 
-The child SHALL write its record `children/<pid>` in the tool's state folder between its fork and its exec. The record SHALL hold `format: weir-child/1`, the owner's pid, the owner's start time and the word that the tool gave for the child. A child whose record cannot be written SHALL NOT start, and its start SHALL fail, naming the folder.
+The child SHALL write its record `children/<pid>` in the tool's state folder between its fork and its exec. The record SHALL hold `format: weir-child/1`, the owner's pid, the owner's start time and the word that the tool gave for the child. A child whose record cannot be written SHALL NOT start, and its start SHALL fail, naming the folder. weir SHALL make `children/` in a state folder that stands, and SHALL never make the state folder itself.
 
 #### Scenario: The record of a child that runs
 - **WHEN** a tool starts a child `git` that runs
@@ -57,6 +57,10 @@ The child SHALL write its record `children/<pid>` in the tool's state folder bet
 #### Scenario: A folder that takes no record
 - **WHEN** a tool starts a child and its `children/` folder cannot be written
 - **THEN** the start fails, naming the folder, and no process runs the child's program
+
+#### Scenario: A state folder that is gone
+- **WHEN** a tool takes its children, or a process with no runtime takes its child call, in a state folder that is not there
+- **THEN** the call fails, and no folder is made
 
 ### Requirement: Each child ends when its owner stops
 
