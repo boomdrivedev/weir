@@ -16,11 +16,15 @@ weir SHALL start each process that a tool gives it as the leader of a new proces
 
 ### Requirement: A child dropped ends with its whole group
 
-Where a tool drops a child that runs, weir SHALL kill the child's whole process group at once.
+Where a tool drops a child that runs, weir SHALL kill the child's whole process group at once. Where the task that owns a child drops before the child's leader is waited on, as where a resident's runtime drops its tasks with no stop, weir SHALL kill the child's whole process group.
 
 #### Scenario: A dropped child with a grandchild
 - **WHEN** a tool drops a child `sh` that runs, whose `sleep` runs in its group
 - **THEN** `sh` and `sleep` both end, and the child's record goes
+
+#### Scenario: An owner task dropped with no stop
+- **WHEN** a resident's runtime drops the task that owns a child `sh`, whose `sleep` runs in its group, with no stop
+- **THEN** `sh` and `sleep` both end
 
 ### Requirement: A child that its owner ends is given its grace
 
@@ -100,16 +104,28 @@ Where a resident replaces its own image in place and owns its children again, we
 
 ### Requirement: A synchronous call runs its child on the resident's edge
 
-A call of a tool's core on the resident's blocking pool SHALL run a child to its end through the same call, and get its exit, its output and its errors. The child SHALL run on the resident's edge, as a child of the resident, with its group, its record, its limit and its end at the stop.
+A call of a tool's core on the resident's blocking pool SHALL run a child to its end through the same call, and get its exit, its output and its errors. The child SHALL run on the resident's edge, as a child of the resident, with its group, its record, its limit and its end at the stop. The call SHALL get its answer though core calls that wait fill the blocking pool, and SHALL answer once the child's group has ended, though a process that left the group keeps a copy of the child's output.
 
 #### Scenario: A core call that runs a child
 - **WHEN** a call on the blocking pool runs `git --version` through the resident's children
 - **THEN** the call gets the exit 0 and the output of `git`, and `children/` held its record while it ran
 
+#### Scenario: A core call on a blocking pool of one thread
+- **WHEN** a resident's blocking pool holds one thread, and a core call on it runs `sh` through the resident's children
+- **THEN** the call gets the exit 0 and the output of `sh`
+
+#### Scenario: A process that left the group keeps the output
+- **WHEN** a call runs a child that starts a process in a session of its own, which keeps the child's output, and the child exits 0
+- **THEN** the call answers with the exit 0 once the child's group has ended
+
 ### Requirement: A process with no runtime starts its children the same way
 
-A process of a tool that has no tokio runtime SHALL start each child through the same call, in a process group of its own, with its record under the owner that the process names, and with its group killed where the process drops it.
+A process of a tool that has no tokio runtime SHALL start each child through the same call, in a process group of its own, with its record under the owner that the process names, and with its group killed where the process drops it. A call that it runs to its end SHALL run to its own limit where it has one, else to its end, and SHALL be given its own grace.
 
 #### Scenario: A child of a process with no runtime
 - **WHEN** a process with no runtime starts `sh`, which starts `sleep`, and then drops the child
 - **THEN** the child's record named its owner while it ran, and `sh` and `sleep` both end when it is dropped
+
+#### Scenario: A call with a grace of its own
+- **WHEN** a process with no runtime runs a call with a limit of 300 milliseconds and a grace of 10 seconds, whose `sh` prints `graced` and exits 0 2.5 seconds after `SIGTERM`
+- **THEN** the call answers that the child was stopped at its limit, with the exit 0 and the output `graced`

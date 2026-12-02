@@ -80,8 +80,20 @@ Each real child that a kit starts SHALL carry a limit: its call's own, else the 
 
 ### Requirement: No test runs past its limit
 
-A kit's test SHALL carry a limit: its setup's, else 10 minutes. The kit SHALL measure the limit on the system's clock. Where the test still runs at its limit, the kit SHALL end as it ends after a panic, and the test SHALL fail, naming the limit. No test SHALL assert a speed from the limit.
+A kit's test SHALL carry a limit: its setup's, else 10 minutes. The kit SHALL measure the limit on the system's clock. The kit's end after the test SHALL run under the same limit. Where the test, or the kit's end, still runs at its limit, the kit SHALL end as it ends after a panic, and the test SHALL fail, naming the limit. No test SHALL assert a speed from the limit.
 
 #### Scenario: A test that awaits what nothing sends
 - **WHEN** a kit's test with a limit of 1 second awaits a channel that nothing sends on, and starts no child
 - **THEN** the test fails at its limit, naming the limit, and the kit's state folder is gone
+
+#### Scenario: A kit's end that waits on a task that ignores its stop
+- **WHEN** a kit's test with a limit of 1 second starts a task on the kit's tasks that ignores its stop, and returns
+- **THEN** the test fails at its limit, naming the limit, and the kit's state folder is gone
+
+### Requirement: A test that blocks its thread ends at its limit
+
+Where the runtime of a kit's test does not answer the test's limit within 2 seconds, as where the test blocks the kit's one thread, the kit SHALL kill its children's groups, remove its state folder and end the test's process, failed, naming the limit.
+
+#### Scenario: A test that blocks its thread
+- **WHEN** a kit's test with a limit of 1 second blocks the kit's one thread
+- **THEN** the test's process ends, failed, naming the limit

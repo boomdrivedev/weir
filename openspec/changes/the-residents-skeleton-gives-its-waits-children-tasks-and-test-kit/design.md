@@ -26,10 +26,13 @@ and the tools take:
   on the blocking pool holds the clock still while it runs, as tokio's
   own documents of `pause` say.
 - **process-wrap 11.** `ProcessGroup::leader()` starts the child as the
-  leader of a new group. `KillOnDrop` kills the whole group when the
-  child drops before it is waited on. Its wait on a group reaps only the
-  group's processes whose parent is the caller, so a process that the
-  leader started can outlive the leader in the group.
+  leader of a new group. The std form of `KillOnDrop` kills the whole
+  group when the child drops before it is waited on. The tokio form only
+  sets tokio's `kill_on_drop`, and tokio's `Child` kills the leader's pid
+  alone when it drops; the tokio `ProcessGroupChild` has no `Drop` of its
+  own. Its wait on a group reaps only the group's processes whose parent
+  is the caller, so a process that the leader started can outlive the
+  leader in the group.
 - **sysinfo 0.37** reads a process's start time and its parent, as
   sluice's `workers.rs` does now. **nix 0.31** gives `killpg`, `waitpid`
   and the calls that are safe between a fork and an exec.
@@ -99,14 +102,15 @@ not. A read runs no callback, so a read never wakes a wait.
 
 `Watch::changed(stop)` returns at the first of three: the watch moves, a
 minute passes with no move, or the stop token is cancelled. At the
-minute, the wait reads the query once with `Store::query` and sends that
-result the same way, then returns, so that the tool asks again. That
-read moves only this wait's own watch, and only where the result
-differs. `Watch::seen()` marks the result seen and gives it. A tool marks
-it seen before it reads what it needs, so a commit during that read
-still wakes the next `changed`. `Watch::until(stop, fact)` runs the
+minute, the wait returns so that the tool asks again, and moves no
+watch: only a commit's callback moves it, so a read at the minute that
+crosses a commit on another thread never puts an older result after the
+newer one. `Watch::seen()` marks the result seen and gives it. A tool
+marks it seen before it reads what it needs, so a commit during that
+read still wakes the next `changed`. `Watch::until(stop, fact)` runs the
 tool's test of the rows at the start and at each wake, and returns the
-first answer. The wait holds the store's end, and ends with the store.
+first answer: on the result that the commits kept, and at the minute on
+the rows that it reads then with `Store::query`. The wait holds the store's end, and ends with the store.
 The minute is `wait::BACKSTOP`, 60 seconds.
 
 A wait on any thing of a kind takes a query over the whole table. Its
@@ -146,15 +150,21 @@ fake as a third.
   `KillOnDrop` and weir's own wrapper of the record. An owner task on the
   resident's tracker holds the child, waits on it and ends it. The
   `Child` handle gives the pid, the wait, the end and the output.
-  `Children::output(call)` runs a call to its end, with its input
-  written and its output and errors read beside the wait.
+  `Children::output(call)` runs a call to its end as weir-bounded runs
+  it: its input from an unnamed temporary file, its output and its
+  errors written to two more and read once its group has ended. A
+  process that leaves the group and keeps a copy of either holds a file,
+  never the call.
 - **`Direct`, in a process with no runtime.** A client, a run's
   supervisor or a hook starts its children through process-wrap's std
-  form with the same group, `KillOnDrop` and record. A call with a limit
-  runs through weir-bounded, which already ends a group with no runtime
-  (`a-try-waits-a-bounded-time-for-its-group-after-the-kill`). The
-  record names the owner that the process names: the resident whose
-  owner variable the process inherited, else the process itself.
+  form with the same group, `KillOnDrop` and record. `Direct::output`
+  runs a call to its end through weir-bounded, which already ends a
+  group with no runtime
+  (`a-try-waits-a-bounded-time-for-its-group-after-the-kill`), with the
+  call's own limit where it has one and its own grace, as `Children`
+  runs it. The record names the owner that the process names: the
+  resident whose owner variable the process inherited, else the process
+  itself.
 - **The seam `Run`.** `Run::output(call)` is synchronous. `Children`
   serves it from the blocking pool: it gives the call to an owner task
   on the edge and waits on a `oneshot` with `blocking_recv`. `Direct`
@@ -162,8 +172,12 @@ fake as a third.
   the test's script. A tool's seam to a real program takes a `Run`.
 
 A `Call` holds a std `Command`, a word for what the child is, its input,
-its limit and its grace. The grace is the call's, else weir-bounded's
-`GRACE`, 2 seconds.
+its limit, its grace, and how much of its output a run to its end keeps.
+The grace is the call's, else weir-bounded's `GRACE`, 2 seconds. A call
+with no limit of its own runs to its end, in either form. A call's input
+reaches the child from an unnamed temporary file, through `start` as
+through `output`. A run to its end keeps the call's part of each of its
+output and its errors, else all, and says where it cut one.
 
 The record. The child writes `children/<pid>` between its fork and its
 exec, with nix's calls alone: `getpid`, `openat` on the folder's open
@@ -185,12 +199,23 @@ ended.
 
 The end. To end a child, its owner sends `SIGTERM` to the group, waits
 for the leader for the call's grace on tokio's clock, then sends
-`SIGKILL` to the group, and waits at most 5 seconds more. Where the
-leader ends by itself, the owner kills what is left in its group before
-it gives the exit: a child's own processes have no reason to outlive it.
-A dropped `Child` cancels its owner task, which kills the group at once,
-as `KillOnDrop` does. A stop of the resident cancels each owner task,
-and each ends its child with its grace. After the stop, `start` refuses.
+`SIGKILL` to the group, and waits at most weir-bounded's `KILLED_FOR`,
+5 seconds, more. Where the leader ends by itself, the owner kills what
+is left in its group at once, with nix's `killpg` and `SIGKILL` on the
+edge, before it gives the exit: a child's own processes have no reason
+to outlive it. That kill passes through no blocking pool, so a core
+call that waits on the child's answer there never waits on the pool,
+and no timer lies between the leader's reaping and the kill. A dropped
+`Child` cancels its owner task, which kills the group at once. The
+owner task holds the leader with a guard of its group, made before the
+task is spawned: where the task itself drops before the leader is
+waited on, as where a runtime drops its tasks with no stop because
+`main` returned early or panicked, the guard sends `SIGKILL` to the
+whole group. A stop of the resident cancels each owner task, and each
+ends its child with its grace. After the stop, `start` refuses. `start`
+holds a token of the resident's tracker from before it reads the stop
+until its owner task is spawned, so a stop that comes while the child
+forks waits for that child.
 
 The sweep at a resident's start, in `Children::own`, before its first
 child:
@@ -204,6 +229,14 @@ child:
   within 2 seconds of the record's write, the sweep kills its group and
   removes the record. Otherwise the sweep removes the record and sends no
   signal, as the pid may be another process's now.
+- A record whose owner is this process but whose pid is no child of this
+  process is a child that a process with no runtime, such as a run's
+  supervisor, started on the owner's behalf. Where its leader runs and
+  started within 2 seconds of the record's write, that process owns it,
+  and the sweep leaves it. Otherwise the sweep removes the record and
+  sends no signal.
+- A record that does not read is left as it is. It may be another
+  major's, which this sweep cannot judge.
 
 The sweep kills a leftover group with no grace. The owner that would
 have given the grace is gone, and the work of its children is void.
@@ -212,7 +245,9 @@ The owner's variable. `Children::owner()` gives the variable
 `WEIR_RESIDENT_OWNER`, with the owner's pid, its start time and its
 folder, for a tool to set on a child that starts children of its own on
 the resident's behalf, such as a run's supervisor. `Direct` reads the
-variable and takes it out of its environment.
+variable and takes it out of each child's environment, unless the call
+sets it itself. It leaves the process's own environment as it is, since
+a change to it is safe only where no other thread runs.
 
 The limit. One tokio `Semaphore` holds the tool's limit
 (`each-worker-starts-through-process-wrap`). Each child holds an owned
@@ -220,7 +255,16 @@ permit until its group has ended. A child of an earlier image holds no
 permit.
 
 Options not taken:
-- tokio's `kill_on_drop` alone. It reaches the leader alone.
+- tokio's `kill_on_drop` alone, or process-wrap's tokio `KillOnDrop`,
+  which sets it. It reaches the leader alone.
+- weir-bounded's `end_group` after the leader's end, through the
+  blocking pool. A core call that waits in `Run::output` holds a thread
+  of the bounded pool, so where such calls fill it, each owner waits on
+  the pool and no call gets its answer.
+- Reading a child's output from pipes beside the wait. A process that
+  leaves the group and keeps a pipe, such as the master connection that
+  ssh keeps for `git fetch`, holds the read, and the call, past the
+  group's end and past the call's limit.
 - A signal on the parent's end, or a subreaper. The accepted decisions
   turned both down.
 - Writing the record before the fork, under a name that the parent
@@ -242,7 +286,10 @@ proposes this decision. It rests on `each-worker-starts-through-process-wrap`,
 (`a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate`).
 
 - `Tasks::scope()` gives a part of the resident, such as a place or a
-  repository, the same tracker under a child token.
+  repository, the resident's one tracker under a child token. Each task
+  of the scope runs on the resident's tracker. The scope keeps a tracker
+  of its own that holds a token of each of its tasks and runs none, so
+  that its stop waits for its own tasks alone.
 - `Tasks::spawn(task)` runs a task on the tracker and gives it its token.
 - `Tasks::core(call)` runs a synchronous call of the core with the
   tracker's `spawn_blocking`, and gives its answer. A panic in the call
@@ -268,20 +315,26 @@ says that the skeleton holds it.
 
 The feature `kit` of weir-resident holds the kit. A tool takes it in its
 `dev-dependencies` alone, so no build of a tool's binary holds it. It
-takes tokio's `test-util` and tempfile.
+takes tokio's `test-util`. The kit's scratch folder is tempfile's, which
+the crate takes for its children's temporary files.
 
 `kit::run(setup, test)` builds a tokio runtime of one thread with its
 clock paused, makes a `Kit`, runs `test(kit)` on it, then ends the kit.
-`kit::Setup` gives the test's start time and its limit.
-`Setup::default()` gives `2026-01-01T00:00:00Z` and `kit::LIMIT`.
+`kit::Setup` gives the test's start time, its limit, the limit on the
+kit's children at one time, and the bound of the kit's blocking pool, so
+that a test holds the tool's core calls to the bound that the tool's
+`main` gives. `Setup::default()` gives `2026-01-01T00:00:00Z`,
+`kit::LIMIT`, `kit::CHILDREN`, 16, and `kit::BLOCKING`, tokio's own
+bound of 512.
 
 A `Kit` gives:
 - `state()`: a scratch state folder, a tempfile `TempDir`, which goes
   with the kit.
 - `clock()`: the edge's `Clock`, at the setup's start time.
 - `tasks()`: the kit's `Tasks`.
-- `store(schema)`: a store opened through `store::open` in the kit's
-  state folder for the drive `local`, so it never syncs.
+- `store(schema)`: a store named `kit::STORE`, opened through
+  `store::open` in the kit's state folder for the drive `local`, so it
+  never syncs.
 - `children()`: the kit's `Children`, with its records in the kit's
   state folder. While any of its children runs, the kit holds one task on
   the blocking pool, so the paused clock moves only when the test moves
@@ -314,11 +367,17 @@ while a real child runs.
   group, and the call answers that the child was stopped at its limit.
   The kit fails the test at its end, naming the child's word and the
   limit, though the test took the answer.
-- The test itself carries the setup's limit. Where the test still runs
-  at it, such as a test that awaits what nothing sends, the watch wakes
-  the runtime. The kit drops the test and shuts its runtime with no
-  wait, ends as it ends after a panic, and fails the test, naming the
-  limit.
+- The test itself carries the setup's limit, and the kit's end after it
+  runs under the same limit. Where the test, or the kit's end, still
+  runs at it, such as a test that awaits what nothing sends, or a task
+  on the kit's tasks that ignores its stop, the watch wakes the runtime.
+  The kit drops the test and shuts its runtime with no wait, ends as it
+  ends after a panic, and fails the test, naming the limit.
+- Where the runtime does not answer the limit within weir-bounded's
+  `GRACE`, as where the test blocks the kit's one thread, the watch
+  kills each recorded group of the kit's children, removes the kit's
+  folder, writes the limit on standard error past the test's capture,
+  and ends the test's process, failed.
 
 A limit is the call's own ceiling, as weir-bounded's limit is a try's.
 It holds how long a call that hangs may hold the gate, and asserts no
@@ -548,6 +607,16 @@ The tests:
   as sluice's `host/workers/`, is not read.] → The move lands through the
   hand-over or the stop, which end each worker before the new image owns
   its children.
+- [A child that a process with no runtime starts is the leader of its
+  own group, so where that process is killed with `SIGKILL`, as a run's
+  supervisor can be, the child runs on.] → The process's own drop of the
+  child kills its group on every other end. The resident's next start
+  sweeps the record, which names the resident that ended, and kills the
+  group.
+- [`Children::output` reads its temporary files on the edge's thread,
+  with no pass through the blocking pool.] → Each read is of a file that
+  the call wrote, and a call that may print much keeps a part of its
+  own.
 
 ## Migration Plan
 

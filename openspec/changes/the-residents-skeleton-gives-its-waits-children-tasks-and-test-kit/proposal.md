@@ -86,6 +86,11 @@ None. The store's opening in `tool-stores` stays as it is.
 
 - Code: `crates/weir-resident` gains the modules `wait`, `children`,
   `tasks` and `kit`, and its moon tasks check the feature `kit`.
+  `crates/weir-bounded` gains `output_given`, a run with its caller's
+  input, its limit where it has one, its own grace and a word of its
+  leader's pid, and gives `taken` and `KILLED_FOR` to the skeleton, so
+  that both forms of the child call end a group and read its output as
+  weir-bounded does.
 - Dependencies: process-wrap, nix and sysinfo join the workspace. tokio
   gains `process`, `signal`, `rt-multi-thread` and, for the kit,
   `test-util`.
