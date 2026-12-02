@@ -203,7 +203,7 @@ fn open(
 }
 
 #[test]
-#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+#[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn a_socket_opened_on_the_upgrade() {
     let host = attached_host();
     let upgrade =
@@ -234,7 +234,7 @@ fn a_socket_opened_on_the_upgrade() {
 }
 
 #[test]
-#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+#[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn attached_given_and_renewed() {
     let host = attached_host();
     assert_eq!(host.attachment.host_id, host.key.id());
@@ -266,7 +266,7 @@ fn attached_given_and_renewed() {
 }
 
 #[test]
-#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+#[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn an_attach_resent() {
     let host = attached_host();
     let again = attach(
@@ -282,7 +282,7 @@ fn an_attach_resent() {
 }
 
 #[test]
-#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+#[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn a_store_of_no_drive_of_the_account() {
     let host = attached_host();
     let error = token(&host, &format!("test_{}", uuid()), None).unwrap_err();
@@ -290,7 +290,7 @@ fn a_store_of_no_drive_of_the_account() {
 }
 
 #[test]
-#[ignore = "needs the cloud's Worker in its local stage: cloud.sh runs it"]
+#[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn a_forge_tokens_statement_taken() {
     let host = attached_host();
     let error = forge_token(
