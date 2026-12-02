@@ -216,10 +216,12 @@ impl DirectChild {
 
 impl Drop for DirectChild {
     /// A child dropped before it is waited on: its whole group is killed,
-    /// then its record goes.
+    /// its leader reaped, what is left of the group waited for, then its
+    /// record goes.
     fn drop(&mut self) {
         if let Some(child) = self.child.take() {
             drop(child);
+            end_group(self.pid as i32, Duration::ZERO, &mut || true);
             let _ = std::fs::remove_file(&self.record);
         }
     }

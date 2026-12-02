@@ -52,5 +52,12 @@ uuid.workspace = true
 [lib]
 doctest = false
 
+# The contract tests of the seams with a real program: each starts real
+# children through the kit.
+[[test]]
+name = "end_to_end"
+path = "tests/end_to_end/main.rs"
+required-features = ["kit"]
+
 [lints]
 workspace = true
