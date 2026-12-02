@@ -67,3 +67,61 @@ mod store {
         });
     }
 }
+
+mod scripted {
+    use std::process::Command;
+
+    use super::*;
+    use crate::children::{record, Call, Run};
+    use crate::kit::{Answer, Called};
+
+    /// The call of `program` with `arguments`.
+    fn call(program: &str, arguments: &[&str]) -> Call {
+        let mut command = Command::new(program);
+        command.args(arguments);
+        Call::new(program, command)
+    }
+
+    #[test]
+    fn answers_a_scripted_call_and_keeps_it() {
+        kit::run(Setup::default(), |kit| async move {
+            let scripted = kit.scripted();
+            scripted.script(
+                "git",
+                &["rev-parse", "HEAD"],
+                Answer::code(0).stdout("abc\n"),
+            );
+            let ended = scripted
+                .output(call("git", &["rev-parse", "HEAD"]))
+                .unwrap();
+            assert!(ended.status.is_some_and(|status| status.success()));
+            assert_eq!(ended.stdout, b"abc\n");
+            assert_eq!(
+                kit.scripted().calls(),
+                vec![Called {
+                    what: "git".to_string(),
+                    program: "git".to_string(),
+                    arguments: vec!["rev-parse".to_string(), "HEAD".to_string()],
+                    input: None,
+                }]
+            );
+            assert!(
+                !kit.state().join(record::FOLDER).exists(),
+                "a process started"
+            );
+        });
+    }
+
+    #[test]
+    fn fails_a_call_the_test_did_not_script() {
+        kit::run(Setup::default(), |kit| async move {
+            let scripted = kit.scripted();
+            scripted.script("git", &["rev-parse", "HEAD"], Answer::code(0));
+            let refused = scripted
+                .output(call("git", &["fetch"]))
+                .expect_err("an unscripted call fails");
+            assert!(refused.to_string().contains("git fetch"), "{refused}");
+            assert_eq!(scripted.calls().len(), 1);
+        });
+    }
+}
