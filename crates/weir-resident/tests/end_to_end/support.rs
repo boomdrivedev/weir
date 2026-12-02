@@ -1,7 +1,8 @@
 //! What the contract tests share: a child of `sh`, its first lines,
 //! whether a process still runs, the pause between two looks, and the
-//! wait for a process's end.
+//! wait for a process's end and for a file.
 
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -73,6 +74,19 @@ pub async fn ends(pid: u32) {
 pub fn ended(pid: u32) -> bool {
     let until = Instant::now() + kit::LIMIT;
     while runs(pid) {
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(LOOK);
+    }
+    true
+}
+
+/// Whether the file `file` is there, waited for outside a kit, no longer
+/// than a kit's [`kit::LIMIT`] on the system's clock.
+pub fn appears(file: &Path) -> bool {
+    let until = Instant::now() + kit::LIMIT;
+    while !file.exists() {
         if Instant::now() >= until {
             return false;
         }

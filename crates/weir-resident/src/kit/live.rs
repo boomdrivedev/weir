@@ -1,8 +1,9 @@
 //! The kits that are live in the test's process, each with its state
 //! folder and its stop commands, from the kit's start until its end has
 //! run. cargo's harness runs tests on several threads of one process, so a
-//! watch that ends the process ends each kit on the list first, as the
-//! kit's `Drop` ends one.
+//! watch that ends the process closes the list, so that a kit that starts
+//! then waits for the process's end, and ends each kit on the list first,
+//! as the kit's `Drop` ends one.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -12,14 +13,24 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use super::LIMIT;
 use crate::children::{self, Call, Direct};
 
-/// The live kits of the process, by the number each was listed under.
-static LIST: Mutex<BTreeMap<u64, Arc<Live>>> = Mutex::new(BTreeMap::new());
+/// The live kits of the process.
+static LIST: Mutex<List> = Mutex::new(List {
+    closed: false,
+    kits: BTreeMap::new(),
+});
 
 /// The number of the next kit listed.
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+/// The live kits, by the number each was listed under, and whether the
+/// list is closed, as it is once the process ends.
+struct List {
+    closed: bool,
+    kits: BTreeMap<u64, Arc<Live>>,
+}
+
 /// The list, though a thread panicked holding it.
-fn list() -> MutexGuard<'static, BTreeMap<u64, Arc<Live>>> {
+fn list() -> MutexGuard<'static, List> {
     LIST.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -80,14 +91,24 @@ pub(crate) struct Listed {
 }
 
 impl Listed {
-    /// Lists the kit whose state folder is `folder`.
+    /// Lists the kit whose state folder is `folder`. Where the list is
+    /// closed, as the process ends, the kit removes its folder and waits
+    /// for the process's end, so that it starts nothing.
     pub(crate) fn list(folder: PathBuf) -> Listed {
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let live = Arc::new(Live {
             folder,
             stops: Mutex::default(),
         });
-        list().insert(number, live.clone());
+        let mut list = list();
+        if list.closed {
+            drop(list);
+            let _ = std::fs::remove_dir_all(&live.folder);
+            loop {
+                std::thread::park();
+            }
+        }
+        list.kits.insert(number, live.clone());
         Listed { number, live }
     }
 
@@ -99,17 +120,25 @@ impl Listed {
 
 impl Drop for Listed {
     fn drop(&mut self) {
-        list().remove(&self.number);
+        list().kits.remove(&self.number);
     }
 }
 
-/// Ends each kit on the list as the kit's `Drop` ends one, with no
-/// runtime: each stop command that has not run runs, each recorded group
-/// is killed, and the kit's folder goes.
+/// Closes the list, so that a kit that starts now waits for the process's
+/// end, and ends each kit on it as the kit's `Drop` ends one, with no
+/// runtime: each stop command that has not run runs, kit after kit; then,
+/// once every stop command has run, each recorded group is killed and the
+/// kit's folder goes, kit after kit, just before the process ends.
 pub(crate) fn end_each() {
-    let live: Vec<Arc<Live>> = list().values().cloned().collect();
-    for kit in live {
+    let live: Vec<Arc<Live>> = {
+        let mut list = list();
+        list.closed = true;
+        list.kits.values().cloned().collect()
+    };
+    for kit in &live {
         kit.stop_each();
+    }
+    for kit in &live {
         kit.kill_each();
         let _ = std::fs::remove_dir_all(&kit.folder);
     }

@@ -237,9 +237,15 @@ fn live(inner: &Inner) -> MutexGuard<'_, BTreeSet<u32>> {
     inner.live.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The folder `folder`, made where it is not, and open.
+/// The folder `folder`, the `children/` of a state folder, made where it
+/// is not, and open. The state folder is never made: where it is gone, as
+/// a kit's is at its end, no child starts.
 fn open_folder(folder: &Path) -> io::Result<Arc<OwnedFd>> {
-    std::fs::create_dir_all(folder)?;
+    match std::fs::create_dir(folder) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error),
+    }
     let open = open(
         folder,
         OFlag::O_RDONLY | OFlag::O_DIRECTORY | OFlag::O_CLOEXEC,

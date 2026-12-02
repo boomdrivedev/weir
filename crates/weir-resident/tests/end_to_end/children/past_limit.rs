@@ -2,17 +2,20 @@
 //! group on the system's clock, and the test fails. A kit's end that
 //! passes the test's limit leaves each stop command that it did not start
 //! to the kit's drop. A test that blocks the kit's one thread ends at its
-//! limit too, with its process, and ends each kit of its process first
-//! (resident-test-kit).
+//! limit too, with its process, and ends each kit of its process first: a
+//! child that such a kit starts as the process ends is killed, and a kit
+//! that starts then starts nothing (resident-test-kit).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::process::Command;
 use std::time::Duration;
 
+use nix::sys::signal::{killpg, Signal};
+use nix::unistd::Pid;
 use weir_resident::children::{Call, Stopped};
 use weir_resident::kit::{self, Setup};
 
-use crate::helper::{BESIDE, BLOCKING, BLOCKS};
+use crate::helper::{BESIDE, BLOCKING, BLOCKS, ENDING};
 use crate::support::{ends, runs};
 
 #[test]
@@ -132,6 +135,54 @@ fn a_test_that_blocks_its_thread_ends_each_kit_of_its_process() {
             assert!(
                 !std::path::Path::new(folder).exists(),
                 "{folder} is still there"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_process_ends() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("ending");
+        std::fs::create_dir(&folder).unwrap();
+        let children = kit.children().await;
+        let mut blocked = Command::new(std::env::current_exe().unwrap());
+        blocked
+            .args(["--exact", BLOCKING, "--ignored", "--test-threads=1"])
+            .env(BLOCKS, "1")
+            .env(ENDING, &folder);
+        let ended = children
+            .output(Call::new("a blocked test as kits start", blocked))
+            .await
+            .unwrap();
+        assert!(
+            !ended.status.is_some_and(|status| status.success()),
+            "{ended:?}"
+        );
+        let words = String::from_utf8_lossy(&ended.stderr);
+        assert!(words.contains("its limit of 1s"), "{words}");
+        let read = |name: &str| std::fs::read_to_string(folder.join(name));
+        if let Ok(late) = read("late") {
+            let started = read("started").unwrap_or_default();
+            for pid in late.lines().chain(started.lines()) {
+                let _ = killpg(Pid::from_raw(pid.parse().unwrap()), Signal::SIGKILL);
+            }
+            panic!("a kit that started as the process ended started a child: {late:?}");
+        }
+        let serving = read("serving").unwrap();
+        let [server, served] = serving.lines().collect::<Vec<_>>()[..] else {
+            panic!("the kit of the server wrote {serving:?}");
+        };
+        assert!(!runs(server.parse().unwrap()), "the server runs on");
+        let started = read("started").unwrap();
+        for pid in started.lines() {
+            ends(pid.parse().unwrap()).await;
+        }
+        let waiting = read("waiting").unwrap();
+        for state in [waiting.as_str(), served] {
+            assert!(
+                !std::path::Path::new(state).exists(),
+                "{state} is still there"
             );
         }
     });

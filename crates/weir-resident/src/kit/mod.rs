@@ -12,7 +12,10 @@
 //! test panics or runs past its limit, the kit ends all that the test
 //! started. The kit's end runs under the test's limit too. Each kit is on
 //! the list of the process's live kits until its end has run, so that a
-//! watch that ends the test's process ends each kit of the process first.
+//! watch that ends the test's process closes the list and ends each kit
+//! of the process first: every stop command runs, then every group is
+//! killed, and a kit that starts once the list is closed waits for the
+//! process's end.
 
 use std::future::Future;
 use std::io;

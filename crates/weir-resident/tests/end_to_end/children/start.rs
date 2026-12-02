@@ -1,13 +1,14 @@
 //! A child starts as the leader of its own group, recorded before its
 //! work, and its group ends whole, though its owner task drops with no
-//! stop (resident-children).
+//! stop; no child is taken in a state folder that is gone
+//! (resident-children).
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
 use nix::unistd::{getpgid, Pid};
-use weir_resident::children::{record, Call, Children};
+use weir_resident::children::{record, Call, Children, Direct};
 use weir_resident::kit::{self, Setup};
 use weir_resident::tasks::Tasks;
 
@@ -58,6 +59,7 @@ fn a_dropped_child_ends_with_its_whole_group() {
 fn a_child_whose_owner_task_drops_ends_with_its_whole_group() {
     kit::run(Setup::default(), |kit| async move {
         let state = kit.state().join("dropped");
+        std::fs::create_dir(&state).unwrap();
         let (leader, sleep) = kit
             .tasks()
             .core(move || {
@@ -135,5 +137,18 @@ fn a_folder_that_takes_no_record_refuses_the_start() {
         let words = refused.expect_err("the start is refused").to_string();
         assert!(words.contains(&folder.display().to_string()), "{words}");
         assert!(!ran.exists(), "the child's program ran");
+    });
+}
+
+#[test]
+fn a_state_folder_that_is_gone_takes_no_children() {
+    kit::run(Setup::default(), |kit| async move {
+        let gone = kit.state().join("gone");
+        let taken = Children::own(&gone, &Tasks::new(), 1).await;
+        assert!(taken.is_err(), "children were taken in {}", gone.display());
+        let direct = gone.clone();
+        let taken = kit.tasks().core(move || Direct::new(&direct).is_ok()).await;
+        assert!(!taken, "a direct call was taken in {}", gone.display());
+        assert!(!gone.exists(), "{} was made", gone.display());
     });
 }
