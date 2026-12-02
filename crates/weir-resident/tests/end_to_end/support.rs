@@ -1,14 +1,18 @@
 //! What the contract tests share: a child of `sh`, its first lines,
-//! whether a process still runs, and the wait for its end.
+//! whether a process still runs, the pause between two looks, and the
+//! wait for a process's end.
 
 use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
 use tokio::io::{AsyncBufReadExt, BufReader, Lines};
 use tokio::process::ChildStdout;
 use weir_resident::children::{Call, Child, Owner};
 use weir_resident::kit;
+
+/// The pause between two looks at what a test waits for.
+const LOOK: Duration = Duration::from_millis(10);
 
 /// The call of `sh -c script`, a child that the tool calls `what`, its
 /// output piped.
@@ -47,12 +51,20 @@ pub fn runs(pid: u32) -> bool {
         .is_some_and(|process| process.status() != ProcessStatus::Zombie)
 }
 
+/// Pauses, in a kit's test, between two looks: on the blocking pool, so
+/// that the kit's runtime runs on and its paused clock stands still.
+pub async fn pause() {
+    tokio::task::spawn_blocking(|| std::thread::sleep(LOOK))
+        .await
+        .expect("the pause");
+}
+
 /// Waits, in a kit's test, until the process `pid` no longer runs: a
 /// group killed with `SIGKILL` ends once the system has run the kill. The
 /// test's limit bounds the wait.
 pub async fn ends(pid: u32) {
     while runs(pid) {
-        tokio::task::yield_now().await;
+        pause().await;
     }
 }
 
@@ -64,7 +76,7 @@ pub fn ended(pid: u32) -> bool {
         if Instant::now() >= until {
             return false;
         }
-        std::thread::yield_now();
+        std::thread::sleep(LOOK);
     }
     true
 }

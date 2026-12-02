@@ -11,7 +11,7 @@ use weir_resident::children::{record, Call, Children};
 use weir_resident::kit::{self, Setup};
 use weir_resident::tasks::Tasks;
 
-use crate::support::{ends, line, lines, sh, this};
+use crate::support::{ends, line, lines, pause, sh, this};
 
 /// The process group of `pid`.
 fn group(pid: u32) -> i32 {
@@ -47,7 +47,7 @@ fn a_dropped_child_ends_with_its_whole_group() {
         let (leader, file) = (child.pid(), children.folder().join(child.pid().to_string()));
         drop(child);
         while file.exists() {
-            tokio::task::yield_now().await;
+            pause().await;
         }
         ends(leader).await;
         ends(sleep).await;

@@ -18,11 +18,19 @@ use weir_resident::kit::{self, Setup};
 use crate::support::{ends, runs, this};
 
 /// A group that a resident started before this one, `sh` and its `sleep`,
-/// `sh` started by this process. Where the test fails before the sweep
-/// ends the group, its drop kills the group.
+/// `sh` started by this process. Where the test fails before it sees the
+/// group end, its drop kills the group.
 struct Left {
     leader: u32,
     sleep: u32,
+}
+
+impl Left {
+    /// The group, seen to end: no drop kills it then, as its leader is
+    /// reaped and its pid may be another group's.
+    fn ended(self) {
+        std::mem::forget(self);
+    }
 }
 
 impl Drop for Left {
@@ -99,6 +107,7 @@ fn a_leftover_group_of_an_ended_owner_is_killed() {
         assert!(!file.exists(), "the record is still there");
         ends(leader).await;
         ends(sleep).await;
+        left.ended();
     });
 }
 
@@ -115,5 +124,6 @@ fn a_child_of_an_earlier_image_is_waited_on_again() {
         assert!(!file.exists(), "the record is still there");
         ends(leader).await;
         ends(sleep).await;
+        left.ended();
     });
 }
