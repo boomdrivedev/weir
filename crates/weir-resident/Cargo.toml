@@ -1,6 +1,6 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive opened in its own folder of the tool's state, led by one process, committed to and shut once, and synced with the store's object in the cloud while host.toml names its drive"
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, and the test kit on a paused clock"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

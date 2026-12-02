@@ -42,4 +42,4 @@
 
 ## 7. The crate's words
 
-- [ ] 7.1 weir-resident's crate document in `src/lib.rs` and its `description` in `Cargo.toml` name its parts, the store, the wait, the children, the tasks and the kit, each with the claim that binds it, and each new module's document says what it holds and names no tool. Proved by `devenv shell -- moon run weir-resident:lint`.
+- [x] 7.1 weir-resident's crate document in `src/lib.rs` and its `description` in `Cargo.toml` name its parts, the store, the wait, the children, the tasks and the kit, each with the claim that binds it, and each new module's document says what it holds and names no tool. Proved by `devenv shell -- moon run weir-resident:lint`.

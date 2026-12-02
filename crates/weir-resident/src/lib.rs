@@ -1,17 +1,35 @@
 //! The resident's skeleton, the one weir crate that keeps state and owns
-//! tasks past a call
-//! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state).
+//! tasks and processes past a call
+//! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state,
+//! one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership).
+//! Its parts, each bound by its claim:
 //!
-//! It holds the one way that a tool opens its store for a drive on its
-//! host. An open store keeps a lock on its folder, LiveStore's leader and
-//! session on the tool's tokio runtime, a task on the tool's tracker that
-//! owns the store's end, and, while `host.toml` names the store's drive,
-//! the sync with the store's object in the cloud and the store's last sync
-//! token in memory between its connections. It keeps nothing else: the
-//! store's events and its client id lie in the store's folder, and no
-//! secret lies in a file, a line or a log. The crate names no tool: the
-//! tool gives its store's name, its state folder, its schema, the path of
-//! `host.toml` and the source of its sync tokens.
+//! - **The store** ([`store`], [`sync`]): the one way that a tool opens its
+//!   store for a drive on its host, led by one process, and its sync with
+//!   the store's object in the cloud while `host.toml` names its drive
+//!   (a-tool-opens-its-store-for-a-drive-through-weir-resident). The
+//!   store's events and its client id lie in its folder, and no secret
+//!   lies in a file, a line or a log.
+//! - **The wait** ([`wait`]): a wait on a fact about one thing in the
+//!   store, woken by a commit that changes the thing's rows and once a
+//!   minute, never by a read
+//!   (a-wait-follows-one-things-rows-and-wakes-on-its-commits-and-each-minute).
+//! - **The children** ([`children`]): the one call through which a tool
+//!   starts each process, in a group of its own, recorded before its work,
+//!   ended with its owner, held to the tool's limit, and swept when a
+//!   resident starts
+//!   (each-process-a-tool-starts-goes-through-weir-residents-child-call).
+//! - **The tasks** ([`tasks`]): a resident's tasks on one tracker under one
+//!   tree of stop tokens, its core's calls on the bounded blocking pool,
+//!   the one runtime that its `main` builds, and its edge's clock
+//!   (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
+//! - **The kit** (`kit`, the feature `kit`): what a unit test of a tool
+//!   takes from the skeleton, on a paused clock, ending all that the test
+//!   started (weir-residents-kit-makes-a-unit-test-the-easy-test).
+//!
+//! The crate names no tool: the tool gives its store's name, its state
+//! folder, its schema, its queries, its commands, its limits and the path
+//! of `host.toml`.
 #![deny(missing_docs)]
 
 pub mod children;

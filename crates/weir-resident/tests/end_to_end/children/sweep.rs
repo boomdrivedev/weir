@@ -25,7 +25,11 @@ fn group_left() -> (u32, u32) {
     BufReader::new(leader.stdout.take().unwrap())
         .read_line(&mut said)
         .unwrap();
-    (leader.id(), said.trim().parse().unwrap())
+    let pids = (leader.id(), said.trim().parse().unwrap());
+    // Left as a resident that ended leaves its child: the sweep, or the
+    // children that wait on it again, reap it.
+    std::mem::forget(leader);
+    pids
 }
 
 /// Writes the record of the child `pid`, owned by `owner`, in `state`.
