@@ -1,0 +1,583 @@
+# Design
+
+## Context
+
+See proposal.md for why. weir-resident holds a tool's store for a drive:
+its opening, its one leader, its commit and its end (`tool-stores`), and
+its sync (`store-sync`). It takes tokio with `rt`, `sync`, `time` and
+`macros`, and tokio-util with `rt`. The tool gives it a `TaskTracker` and
+a stop token.
+
+What the libraries do, read in their source at the versions that weir
+and the tools take:
+
+- **LiveStore's Rust client**, at weir's revision `fc59cee`.
+  `Store::subscribe` makes an effect on the store's reactive graph. A
+  commit marks each table that it writes, and runs each effect whose
+  query reads such a table, whether the query's result changed or not. A
+  read with `Store::query` runs no effect. A subscription ends when its
+  `Subscription` drops.
+- **tokio's `watch`.** It keeps a version. `changed()` returns at once
+  where the version moved after the last `borrow_and_update`.
+  `send_if_modified` moves the version only where the sender's test says
+  so.
+- **tokio's paused clock.** With no work to do, the runtime moves the
+  clock to its next timer, even while a task waits on a process. A task
+  on the blocking pool holds the clock still while it runs, as tokio's
+  own documents of `pause` say.
+- **process-wrap 11.** `ProcessGroup::leader()` starts the child as the
+  leader of a new group. `KillOnDrop` kills the whole group when the
+  child drops before it is waited on. Its wait on a group reaps only the
+  group's processes whose parent is the caller, so a process that the
+  leader started can outlive the leader in the group.
+- **sysinfo 0.37** reads a process's start time and its parent, as
+  sluice's `workers.rs` does now. **nix 0.31** gives `killpg`, `waitpid`
+  and the calls that are safe between a fork and an exec.
+
+What each tool holds now, read from sluice's main `f0d019d7c`,
+boomdrive's main `f947de93` and flume's change
+`each-place-is-a-state-machine-built-from-its-events` at `68d3065f`:
+
+- sluice owns its workers in `crates/sluice/src/workers.rs`, 1,511
+  lines, through process-wrap, with five statics. Its store is written
+  and never read, so no wait of sluice's reads it.
+- boomdrive keeps no store. It starts its programs with std's
+  `Command`, stops by an `AtomicBool`, runs its parts on threads, and builds two
+  runtimes.
+- flume keeps the commit watches of its places by hand, opens its store
+  in its own LiveStore profile, starts 15 programs with std's `Command`,
+  and waits in 5 `host.sleep` loops of its core.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Each of the four parts is written once, in weir-resident, on its
+  library, and a tool calls it.
+- Each tool deletes its own copy of each part in one change of its own.
+- A unit test of a tool takes the kit, and the kit makes the unit test
+  the easy test.
+
+**Non-Goals:**
+
+- The skeleton's socket, its `hello`, the start or reach of a resident,
+  its hand-over and its end when idle. They stay the skeleton's, by the
+  accepted decision, and a change of their own designs them.
+- Any check of a pattern: no lint list, no clippy setting, no crate ban,
+  no count of tests and no leak guard. The person ruled this out. The
+  proposed versions `a-leaked-child-fails-its-test@ca837ece1755`,
+  `a-gate-test-asserts-no-real-time-bound@4e1cdd753d3f` and
+  `logic-is-tested-as-units-and-few-tests-run-the-binary@5e348d2c7798`
+  name such checks. This design adds none of them.
+- A tool's fakes of its own seams, such as git, the forge, herdr or rex.
+  weir's code names no tool of the family
+  (`weirs-code-names-no-tool-of-the-family-and-no-source`). Each tool
+  keeps those fakes, built on the kit.
+- A tool's file watch. It stays in the tool, by the accepted decision.
+- Transition code. Nothing migrates.
+
+## Decisions
+
+### The wait follows one thing's rows through LiveStore and tokio's watch
+
+`OpenStore::watch(thing)` takes a LiveStore query of the tool's that
+reads one thing's rows, such as one place's row of a table that each
+event about the place changes. It subscribes to the query and holds a
+`watch::Sender` of its last result. The subscription's callback sends the
+new result with `send_if_modified`, which moves the watch only where the
+result differs from the last. So a commit that changes the thing's rows
+wakes the wait. A commit that writes the table but not those rows does
+not. A read runs no callback, so a read never wakes a wait.
+
+`Watch::changed(stop)` returns at the first of three: the watch moves, a
+minute passes with no move, or the stop token is cancelled. At the
+minute, the wait reads the query once with `Store::query` and sends that
+result the same way, then returns, so that the tool asks again. That
+read moves only this wait's own watch, and only where the result
+differs. `Watch::seen()` marks the result seen and gives it. A tool marks
+it seen before it reads what it needs, so a commit during that read
+still wakes the next `changed`. `Watch::until(stop, fact)` runs the
+tool's test of the rows at the start and at each wake, and returns the
+first answer. The wait holds the store's end, and ends with the store.
+The minute is `wait::BACKSTOP`, 60 seconds.
+
+A wait on any thing of a kind takes a query over the whole table. Its
+result changes at each commit about any of them.
+
+The core never waits. A core call that needs a fact answers that it
+waits on a thing. The edge awaits the wait, then asks the core again
+(`a-residents-core-stays-synchronous-behind-a-tokio-edge`). So the wait
+has no form for a call on the blocking pool.
+
+Options not taken:
+- One subscription to a table and a map of watches by key, as flume's
+  `Lanes` and sluice's `tasks.rs` hold now. That map is the code that
+  each tool writes by hand, and the fault of flume's fourth round was in
+  such a map.
+- tokio's `Notify` or `broadcast`. `Notify` loses a wake between a read
+  and its wait. `broadcast` carries each event, and a slow waiter loses
+  some. The library check found the same.
+- LiveStore's `events_stream`. It filters by an event's name only.
+
+The claim `a-wait-follows-one-things-rows-and-wakes-on-its-commits-and-each-minute`
+proposes this decision. It rests on
+`residents-learn-of-change-from-events-and-poll-once-a-minute-as-a-backstop`
+and `tokio-streams-before-rxrust`.
+
+### Each process starts through one call, in a group of its own
+
+The children part has one seam, `Run`, and two forms, with the kit's
+fake as a third.
+
+- **`Children`, on a resident's edge.** `Children::own(state, tasks,
+  limit)` reads the resident's pid and its start time through sysinfo,
+  makes `children/` in the tool's state folder, holds a tokio
+  `Semaphore` of the tool's limit, and ends leftover groups (below).
+  `Children::start(call)` takes a permit, then starts the call's command
+  through process-wrap's tokio form with `ProcessGroup::leader()`,
+  `KillOnDrop` and weir's own wrapper of the record. An owner task on the
+  resident's tracker holds the child, waits on it and ends it. The
+  `Child` handle gives the pid, the wait, the end and the output.
+  `Children::output(call)` runs a call to its end, with its input
+  written and its output and errors read beside the wait.
+- **`Direct`, in a process with no runtime.** A client, a run's
+  supervisor or a hook starts its children through process-wrap's std
+  form with the same group, `KillOnDrop` and record. A call with a limit
+  runs through weir-bounded, which already ends a group with no runtime
+  (`a-try-waits-a-bounded-time-for-its-group-after-the-kill`). The
+  record names the owner that the process names: the resident whose
+  owner variable the process inherited, else the process itself.
+- **The seam `Run`.** `Run::output(call)` is synchronous. `Children`
+  serves it from the blocking pool: it gives the call to an owner task
+  on the edge and waits on a `oneshot` with `blocking_recv`. `Direct`
+  serves it in its own process. The kit's `Scripted` fake serves it from
+  the test's script. A tool's seam to a real program takes a `Run`.
+
+A `Call` holds a std `Command`, a word for what the child is, its input,
+its limit and its grace. The grace is the call's, else weir-bounded's
+`GRACE`, 2 seconds.
+
+The record. The child writes `children/<pid>` between its fork and its
+exec, with nix's calls alone: `getpid`, `openat` on the folder's open
+descriptor, `write` and `close`. The parent builds the record's bytes
+before the fork. The record is recutils:
+
+```text
+format: weir-child/1
+owner: <pid>
+owner-start: <seconds since the epoch>
+what: <word>
+```
+
+The child's pid names the file, and the file's time of change is the
+record's write (`every-record-names-its-format-and-major`). A child whose
+record does not write ends before its exec, and its start fails, naming
+the folder. The owner removes the record once the child's group has
+ended.
+
+The end. To end a child, its owner sends `SIGTERM` to the group, waits
+for the leader for the call's grace on tokio's clock, then sends
+`SIGKILL` to the group, and waits at most 5 seconds more. Where the
+leader ends by itself, the owner kills what is left in its group before
+it gives the exit: a child's own processes have no reason to outlive it.
+A dropped `Child` cancels its owner task, which kills the group at once,
+as `KillOnDrop` does. A stop of the resident cancels each owner task,
+and each ends its child with its grace. After the stop, `start` refuses.
+
+The sweep at a resident's start, in `Children::own`, before its first
+child:
+- A record whose owner is this process, by its pid and start time, is a
+  child of an earlier image after a hand-over that replaced the image in
+  place. Where nix's `waitpid` finds it running, an owner task waits on it
+  again at each `SIGCHLD`, through tokio's signal stream. Where it ended,
+  the sweep reaps it and removes the record.
+- A record whose owner runs and is another process stays.
+- A record whose owner no longer runs: where its leader runs and started
+  within 2 seconds of the record's write, the sweep kills its group and
+  removes the record. Otherwise the sweep removes the record and sends no
+  signal, as the pid may be another process's now.
+
+The sweep kills a leftover group with no grace. The owner that would
+have given the grace is gone, and the work of its children is void.
+
+The owner's variable. `Children::owner()` gives the variable
+`WEIR_RESIDENT_OWNER`, with the owner's pid, its start time and its
+folder, for a tool to set on a child that starts children of its own on
+the resident's behalf, such as a run's supervisor. `Direct` reads the
+variable and takes it out of its environment.
+
+The limit. One tokio `Semaphore` holds the tool's limit
+(`each-worker-starts-through-process-wrap`). Each child holds an owned
+permit until its group has ended. A child of an earlier image holds no
+permit.
+
+Options not taken:
+- tokio's `kill_on_drop` alone. It reaches the leader alone.
+- A signal on the parent's end, or a subreaper. The accepted decisions
+  turned both down.
+- Writing the record before the fork, under a name that the parent
+  renames after the start. A resident killed between the start and the
+  rename leaves a child that runs with no record of its pid.
+- A grace for what is left of a group after its leader ends. A timer
+  between the leader's end and the kill lets the system give the group's
+  number to another group.
+
+The claim `each-process-a-tool-starts-goes-through-weir-residents-child-call`
+proposes this decision. It rests on `each-worker-starts-through-process-wrap`,
+`a-resident-ends-its-leftover-worker-groups-when-it-starts`,
+`workers-end-with-their-owner`, `nothing-detached` and
+`an-agent-ends-only-the-processes-it-started`.
+
+### A resident's tasks run on one tracker, and main builds the runtime
+
+`Tasks` holds one `TaskTracker` and one root `CancellationToken`
+(`a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate`).
+
+- `Tasks::scope()` gives a part of the resident, such as a place or a
+  repository, the same tracker under a child token.
+- `Tasks::spawn(task)` runs a task on the tracker and gives it its token.
+- `Tasks::core(call)` runs a synchronous call of the core with the
+  tracker's `spawn_blocking`, and gives its answer. A panic in the call
+  reaches the caller.
+- `Tasks::stop()` cancels the token, closes the tracker and waits on it.
+
+`tasks::runtime(blocking)` builds a resident's one runtime for its `main`:
+a runtime of several threads, every driver on, with at most `blocking`
+threads in its blocking pool
+(`the-runtime-flavour-is-chosen-in-main-and-tests-pause-tokios-clock`).
+
+`Clock` gives the core its wall time from a start time and tokio's
+clock: `start + (tokio::time::Instant::now() - started)`. A resident
+takes the system's time as its start. A kit takes the test's. Each
+core's own clock seam reads it, so the core's time moves only as tokio's
+clock moves.
+
+The accepted claims decide this part. The new version of
+`one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership`
+says that the skeleton holds it.
+
+### The kit is a feature of weir-resident
+
+The feature `kit` of weir-resident holds the kit. A tool takes it in its
+`dev-dependencies` alone, so no build of a tool's binary holds it. It
+takes tokio's `test-util` and tempfile.
+
+`kit::run(start, test)` builds a tokio runtime of one thread with its
+clock paused, makes a `Kit`, runs `test(kit)` on it, then ends the kit.
+
+A `Kit` gives:
+- `state()`: a scratch state folder, a tempfile `TempDir`, which goes
+  with the kit.
+- `clock()`: the edge's `Clock`, at the test's start time, else
+  `2026-01-01T00:00:00Z`.
+- `tasks()`: the kit's `Tasks`.
+- `store(schema)`: a store opened through `store::open` in the kit's
+  state folder for the drive `local`, so it never syncs.
+- `children()`: the kit's `Children`, with its records in the kit's
+  state folder. While any of its children runs, the kit holds one task on
+  the blocking pool, so the paused clock moves only when the test moves
+  it. A limit or a grace of a real child then passes only at the test's
+  `advance`.
+- `scripted()`: the fake `Run`. The test scripts a program, its
+  arguments and the answer. The fake starts no process, keeps each call,
+  and fails a call that the test did not script, naming its program and
+  its arguments.
+- `serve(start, stop)`: a server that the test starts, such as one that
+  moves into a session of its own. The kit keeps its stop command.
+
+The fakes of the skeleton's seams with a real program are these three:
+the scripted child call, the clock and the store with no sync.
+
+At the kit's end, in this order: the kit runs each server's stop command
+through its children, cancels its tasks, kills each group that its
+children still hold, shuts its store and removes its folder. Where the
+test panics, the kit's `Drop` does the same with no runtime: it runs
+each stop command through `Direct`, kills each recorded group and removes
+the folder. The test fails with its own panic.
+
+Options not taken:
+- A crate of its own for the kit. It would be a moon project with the
+  same inputs, for one module.
+- `#[tokio::test(start_paused = true)]` with no kit. The test then
+  makes its own folder and store, and nothing ends what it started.
+- A real clock for a test with a real child. A paused clock with the
+  blocking task keeps such a test free of real time, as
+  `a-gate-test-asserts-no-real-time-bound` asks.
+
+The claim `weir-residents-kit-makes-a-unit-test-the-easy-test` proposes
+this decision. It rests on
+`the-runtime-flavour-is-chosen-in-main-and-tests-pause-tokios-clock`,
+`logic-is-tested-as-units-and-few-tests-run-the-binary`,
+`a-leaked-child-fails-its-test` and `a-gate-test-asserts-no-real-time-bound`.
+
+### The tests of weir-resident
+
+The tests of the wait, the tasks and the kit's fakes are unit tests in
+`src/tests/`, on the kit's paused clock, with the test store of
+`tests/fixtures/test-store`. They start no process. The tests that start
+a real child are the seam's contract tests. They run in one test binary,
+`tests/end_to_end/`, each through the kit. weir-resident's moon tasks
+`lint`, `typecheck` and `test` run with `--all-features`, so they check
+the kit.
+
+## The moves
+
+Each tool moves in one change of its own, once this change lands. Each
+move pins weir at the revision that lands this change, and LiveStore at
+weir's revision. The order is sluice, boomdrive, then flume after its
+change `each-place-is-a-state-machine-built-from-its-events` lands. Paths
+are each tool's own. Line ranges are as the tool's tree stands at the
+revision named in the context.
+
+### sluice: `sluice-runs-on-the-residents-skeleton`
+
+The children:
+- `crates/sluice/src/workers.rs` goes, about 1,430 lines with its tests
+  at 1133-1511. Its sweep, stop, adoption, records, owner task, bridge,
+  `Worker` and its no-runtime arms go to `Children`, `Direct` and `Run`.
+- What stays sluice's moves next to its use: the git hook's variable in
+  `take` at 193-204 goes to the call sites that build a git command;
+  `STOP_GRACE` at 73-75 becomes the supervisor's call's grace; `parent`
+  and `arguments` at 1089-1106 move to `protect.rs`, which reads them
+  through sysinfo.
+- `VAR`, `own_from_env` and `var` at 69-71 and 158-182 go:
+  `Children::owner()` and `Direct` carry the owner.
+- The supervisor's starts and polls in `crates/sluice/src/runs.rs`
+  (798-865, 944-997; the polls at 834-853, 877-883 and 969-996) go to
+  `Direct`.
+- The 23 call sites of sluice's `Run` take the skeleton's `Run`.
+- `crates/sluice/src/profiles/mod.rs:594-599` and
+  `crates/sluice/src/init.rs:133-136`, which start `gh` and git with
+  std's `Command` in a client, take `Direct`.
+
+The tasks:
+- `crates/sluice/src/host_process/mod.rs`: `runtime()` at 659-668 goes
+  to `tasks::runtime`. The stop's plumbing at 410-417, 778-790, 813-826,
+  1169-1183, 1284-1285 and 1913-1917 goes to `Tasks`.
+- `crates/sluice/src/host_process/commands.rs:241-271` and 446-465, the
+  stop flag and its 20 ms sleep loop, go to the stop token.
+- `crates/sluice/src/host_process/tasks.rs`: the schedulers' trackers
+  and tokens at 331-335, 395-401, 466-504, 725-746 and 1266-1282 go to
+  `Tasks::scope`. The thread for each repository at 1357-1392 becomes a
+  task whose core calls run through `Tasks::core`.
+- `crates/sluice-store/src/drive.rs:125-150` and 342-359, the store's
+  own tracker and token, take the resident's `Tasks`.
+
+The waits: none. No wait of sluice's reads its store. Its watches on
+memory stay tokio's `watch`. `IDLE_ASK` in `host_process/mod.rs` takes
+`wait::BACKSTOP`.
+
+The tests: the chore `chore--sluices-gate-holds-each-code-rule` rewrites
+sluice's tests now. After it lands, the move gives each test that it
+leaves the kit:
+- Each unit test runs in `kit::run`, with the kit's state folder, store,
+  clock and scripted child call. `Scratch` and its helpers in
+  `crates/sluice/tests/support/mod.rs` (34-39, 76-83, 149-213, 718-740)
+  go.
+- `crates/sluice/tests/support/guard.rs`, 413 lines, goes: the kit ends
+  what a test starts.
+- Each test that starts `sluice host` gives the kit the host's stop
+  command through `serve`. The helpers of
+  `crates/sluice/tests/host_process.rs` at 28-104, 2040-2120, 3270-3279
+  and 4717-4738 go.
+- The fake workers of `host_process/tasks.rs` at 2101-2223 wait on the
+  paused clock, and their `thread::sleep` goes.
+- The store harnesses of sluice-store (in `drive.rs`, `recorded.rs`,
+  `tables.rs`, `tests/lives.rs` and `tests/cloud.rs`) take `Kit::store`.
+
+### boomdrive: `boomdrive-runs-on-the-residents-skeleton`
+
+boomdrive pins weir at `5e3f128` now, in `Cargo.toml:44-47`. The move
+takes weir-resident.
+
+The children, each through `Children` in `boomdrive run`:
+- `crates/boomdrive/src/git.rs` 286-321, 323-364 and 366-371, and
+  `crates/boomdrive-crew/src/read.rs:307-345`. A remote call keeps
+  weir-bounded's limit as its call's limit.
+- `crates/boomdrive/src/flume.rs:218-246`, `millpond.rs:43-51` and
+  `hello.rs:54-89`.
+- `crates/boomdrive/src/sluice.rs:127-187`: the preview's 25 ms poll and
+  its `SIGINT` at 153-170, and the pipe threads at 214-223, go to the
+  call's limit and its end.
+- In boomdrive's crate of the host's key and its connection to the
+  cloud: `src/key.rs` 150-176, 331-345 and 376-405.
+- The clients take `Direct`: `crates/boomdrive/src/setup.rs:1229-1247`,
+  `crates/boomdrive-crew/src/setup.rs:581-589` and the key crate's
+  `src/key.rs:181-223`.
+
+The tasks:
+- `crates/boomdrive/src/run.rs`: the runtime at 1296-1311 goes to `main`
+  through `tasks::runtime`. `Edge` at 98-145, `Bell` at 147-244,
+  `Stopper` at 284-310 and the signal thread at 730-742 go to `Tasks`
+  and its stop. The `thread::scope` parts at 839, 924-936 and 974
+  become tasks.
+- `crates/boomdrive/src/terminal.rs` 93-145 and 252-297, `hands.rs`
+  106-129, 376-388 and 452-476, and `carry.rs:585-593` become tasks on
+  the tracker, each command a core call.
+- `crates/boomdrive/src/flume_host.rs:457-531`: the stop flag and its
+  200 ms reads go to the stop token.
+- In the key and connection crate: the second runtime at `src/plane.rs`
+  97-116 and 593-601 and its `Drop` at 572-591, and the spawn and close
+  in `src/connection.rs` 268-304 and 443-455, go to the resident's
+  `Tasks`.
+
+The waits: none of the skeleton's. boomdrive keeps no store. Its waits
+on memory, `flume_host.rs:397-417` and the connection's at
+`connection.rs:369-441`, become tokio's `watch` on the edge as their
+threads become tasks.
+
+The tests:
+- The runtimes and runners of `tests/held/mod.rs` (55-72, 437-750),
+  `tests/local_layer.rs:24-99`, `tests/loop.rs:26-113` and
+  `tests/control.rs:543-672` go to `kit::run`.
+- `Resident` in `tests/common/mod.rs:552-625` goes to the kit's children
+  and `serve`.
+- The key crate's `tests/common/waits.rs`, 131 lines, and its copies in
+  `tests/connection.rs`, go to the paused clock.
+- The shell stand-ins of flume, sluice and the credential tool in
+  `tests/fakes/mod.rs:1083-1690` go with each test that the scripted
+  child call turns into a unit test.
+
+### flume: `flume-runs-on-the-residents-skeleton`
+
+flume pins weir at `def4ff5` and LiveStore at `a5346d4` now, in
+`Cargo.toml:35-50`. The move takes weir-resident at the skeleton's
+revision and LiveStore at weir's.
+
+The store, in `crates/flume/src/profiles/drive/livestore.rs`:
+- Its opening, lock, client id, commit, end and constants go to
+  `store::open`, `OpenStore::commit` and `OpenStore::shut`: 35-50,
+  74-132, 197-319, about 184 lines.
+- `watch` at 1342-1380, with its untracked spawn, goes to the waits.
+- The ask bridge at 52-158 calls the open store from the blocking pool.
+- Its tables, materializers and reads, about 1,055 lines, stay.
+
+The waits:
+- In `crates/flume/src/resident.rs`: `Lanes`' watches at 537-592,
+  `next_commit` at 861-871, `BACKSTOP` at 335-338, and `follow` at
+  902-929 with its doc at 885-888 go. Each place's task holds a `Watch` on its place's row of the
+  changes table, which wakes the task. The tidy of every place holds a
+  `Watch` on the whole table.
+- In `crates/flume/src/served.rs`: the loops of `ended` at 599-628 and
+  `awaited` at 630-733 become `Watch::until`. Their tests of the place,
+  `awaited_in` and `awaited_tidy` stay flume's.
+- `InTask::make_ended` at `resident.rs:412-447` goes. The launch answers
+  that it waits on the made place, and the edge waits.
+- The started ack's `resolved_record` and its 100 ms sleep, at
+  `crates/flume/src/profiles/agent/claude/hook.rs:296-319`, go. The ack
+  answers that it waits on its place, and the edge waits until the
+  start's outcome holds its digests.
+- `Engine::wait` at `crates/flume-core/src/wait.rs:70-100`, and the wait
+  for a message's take at `crates/flume-core/src/hand.rs:266-314`, go:
+  each act answers that it waits on its place.
+- The three other `host.sleep` loops of `hand.rs`, at 197-224, 230-243
+  and 281-289, read the terminal, not the store. Each act answers when
+  to ask again, and the edge asks again on tokio's timer. `Host::sleep`
+  goes from the seam, the real host and the fake. `Host::now` reads
+  `Clock`.
+
+The children, through `Children`:
+- `crates/flume/src/git.rs:79-93`, `host/mod.rs:147-180`, and
+  `host/process.rs:28-66` with its thread and its 10 ms poll.
+- The window profiles' starts at `window/terminal/mod.rs:107-112` and
+  `window/ghostty/mod.rs` 102-110 and 134-160. A window opens through `open`, whose
+  child ends once it has asked the system to open the window.
+- `change/openspec/mod.rs` 169-205 and 216-226,
+  `merge_queue/sluice/mod.rs:217-249`, and `place/git_worktree/mod.rs`
+  149-172 and 271-289.
+- herdr's client calls at `terminal/herdr/mod.rs:2704-2760`, and rex's at
+  `terminal/rex/mod.rs:2667-2729`, with their pipe threads and polls.
+- herdr's server at `terminal/herdr/mod.rs:991-1046` is a child that
+  flume host leaves running now, which breaks `nothing-detached`. The
+  move starts it the way rex's `server start` runs its server: through
+  herdr's own command, as a short child of flume host. Where herdr has
+  no such command, the move stops and asks.
+- The client's start of flume host in `crates/flume/src/reach.rs:182-269`
+  stays, until the skeleton's start or reach.
+
+The tasks:
+- `host()` at `resident.rs:964-993` builds a runtime of one thread now.
+  It takes `tasks::runtime`.
+- `hosting()` at 1000-1103, the second tracker of `run` at 98-149, the
+  `JoinSet`s at 219 and 274, and the tracker of `serve` at
+  `served.rs:968-989` go to `Tasks` and its scopes.
+- Each `spawn_blocking` of a core call takes `Tasks::core`, the untracked
+  one at `served.rs:1095` among them.
+
+The tests:
+- `Scratch` in `tests/common/mod.rs:62-91` goes to the kit's state
+  folder.
+- `with_core` in `tests/commands.rs:673-721` goes to `kit::run`.
+- The store harness of `tests/profiles/drive_livestore.rs:20-142` goes to
+  `Kit::store`.
+- The runner of `tests/common/resident.rs:40-284` goes to the kit's
+  children and `serve`.
+- Each test's start and stop of a herdr server, a rex server or a sluice
+  host gives the kit the server's stop command through `serve`: `walk.rs`,
+  `terminal_herdr.rs:308-350`, `terminal_rex.rs:95-271` and
+  `merge_queue_sluice.rs`.
+- The two tests of `profiles/merge_queue/sluice/subscription.rs` that run
+  on tokio's real clock take the kit.
+
+## Risks / Trade-offs
+
+- [Each commit to a table runs the query of each wait on that table.] →
+  A place's row is read by its key, so one commit costs one indexed read
+  for each wait on the table. A tool with thousands of waits on one table
+  would see it.
+- [A process that leaves its group, such as a server in a session of
+  its own, is out of the group's reach.] → The kit stops such a server
+  with its own command. A resident starts none: such a start breaks
+  `nothing-detached`.
+- [A group whose leader ended, and whose owner was then killed, leaves
+  its other processes.] → The sweep cannot tell that group's number from
+  another's, and sends it no signal.
+- [The kit's blocking task holds the clock while a real child runs.] →
+  A test that awaits a real child with no end hangs until the gate's own
+  limit, and fails there.
+- [weir-resident takes LiveStore, so a tool with no store builds it.] →
+  boomdrive builds it with no store. Each tool keeps a store for each
+  drive by `each-tool-keeps-its-own-store-for-each-drive`.
+- [A record that an older image of a tool wrote in its own folder, such
+  as sluice's `host/workers/`, is not read.] → The move lands through the
+  hand-over or the stop, which end each worker before the new image owns
+  its children.
+
+## Migration Plan
+
+None. Nothing migrates. Each tool's move replaces its own copy in one
+change, and no code reads a form from before it.
+
+## The claims
+
+This design relies on these accepted claims:
+- `one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership@fd35205765db`
+- `the-residents-skeleton-is-the-one-weir-crate-that-keeps-state@378624c881e2`
+- `each-worker-starts-through-process-wrap@025fae162990`
+- `a-resident-ends-its-leftover-worker-groups-when-it-starts@245f577cf927`
+- `a-residents-core-stays-synchronous-behind-a-tokio-edge@914dd32ed8dd`
+- `a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate@c8571790c0d3`
+- `tokio-streams-before-rxrust@86ac2604755d`
+- `residents-learn-of-change-from-events-and-poll-once-a-minute-as-a-backstop@93e1b76a8138`
+- `the-runtime-flavour-is-chosen-in-main-and-tests-pause-tokios-clock@aed40c61e3b7`
+- `logic-is-tested-as-units-and-few-tests-run-the-binary@aaa03cb1719c`
+- `a-leaked-child-fails-its-test@9a82a5147ba6`
+- `nothing-detached@f807c7f5fcea`
+- `a-gate-test-asserts-no-real-time-bound@9698ec61dc28`
+- `workers-end-with-their-owner@292e869158d6`
+- `an-agent-ends-only-the-processes-it-started@0512a79835ee`
+- `a-try-waits-a-bounded-time-for-its-group-after-the-kill@78a0bf05d002`
+- `every-record-names-its-format-and-major@3f35f0f82cd3`
+- `weirs-code-names-no-tool-of-the-family-and-no-source@d9d350fb40da`
+  and `weirs-test-code-names-no-tool-either@eefaa714b65f`
+- `each-part-is-a-moon-project@561ca40fb85c` and `one-task-per-check@1c550fb50c1d`
+
+It relies on these proposed claims, which wait on the person:
+`a-tool-opens-its-store-for-a-drive-through-weir-resident` and
+`weir-resident-builds-on-livestore-tokio-and-tokio-tungstenite`.
+
+It proposes, as one batch whose cause is the new version of
+`one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership`:
+- `a-wait-follows-one-things-rows-and-wakes-on-its-commits-and-each-minute`
+- `each-process-a-tool-starts-goes-through-weir-residents-child-call`
+- `weir-residents-kit-makes-a-unit-test-the-easy-test`
