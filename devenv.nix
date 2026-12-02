@@ -263,6 +263,16 @@ in
       export MOON_HOME
     fi
     unset _moon_root _moon_common _moon_cache
+    # sluice hands each run its share of the host's cores in SLUICE_JOBS.
+    # cargo builds and runs the tests with that many cores. So the runs that
+    # the host's bound lets go at once share the cores, and no run takes
+    # them all (each-run-gets-the-cores-sluice-may-use-divided-by-the-bound).
+    # A session's own shell has no SLUICE_JOBS and keeps every core.
+    if [ -n "''${SLUICE_JOBS:-}" ]; then
+      CARGO_BUILD_JOBS="$SLUICE_JOBS"
+      RUST_TEST_THREADS="$SLUICE_JOBS"
+      export CARGO_BUILD_JOBS RUST_TEST_THREADS
+    fi
     ${activate}
   '';
 
