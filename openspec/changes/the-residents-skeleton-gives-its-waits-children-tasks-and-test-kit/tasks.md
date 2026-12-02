@@ -2,7 +2,7 @@
 
 ## 1. The crate's libraries and its feature
 
-- [ ] 1.1 weir's workspace takes process-wrap 11 with `tokio1`, `std`, `process-group` and `kill-on-drop`, nix 0.31 with `signal`, `process` and `fs`, and sysinfo 0.37 with `system`, and tokio gains `process`, `signal` and `rt-multi-thread`. weir-resident takes them. Its feature `kit` takes tokio's `test-util` and tempfile, and its moon tasks `lint`, `typecheck` and `test` run with `--all-features`. Proved by `devenv shell -- moon run weir-resident:typecheck`.
+- [x] 1.1 weir's workspace takes process-wrap 11 with `tokio1`, `std`, `process-group` and `kill-on-drop`, nix 0.31 with `signal`, `process` and `fs`, and sysinfo 0.37 with `system`, and tokio gains `process`, `signal` and `rt-multi-thread`. weir-resident takes them. Its feature `kit` takes tokio's `test-util` and tempfile, and its moon tasks `lint`, `typecheck` and `test` run with `--all-features`. Proved by `devenv shell -- moon run weir-resident:typecheck`.
 
 ## 2. The tasks and the clock
 

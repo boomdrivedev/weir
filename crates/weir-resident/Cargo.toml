@@ -5,6 +5,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# The test kit, which a tool takes in its dev-dependencies alone: a test's
+# runtime on tokio's paused clock and its scratch state folder.
+kit = ["tokio/test-util", "dep:tempfile"]
+
 [dependencies]
 livestore.workspace = true
 livestore-schema.workspace = true
@@ -19,6 +24,10 @@ weir-bounded = { path = "../weir-bounded" }
 time.workspace = true
 getrandom.workspace = true
 url.workspace = true
+process-wrap.workspace = true
+nix.workspace = true
+sysinfo.workspace = true
+tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The tests' runtime of several threads, the paused clock of the test of a
