@@ -2,39 +2,21 @@
 //! children's groups where its test panics (resident-test-kit).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
 use nix::unistd::{getsid, Pid};
-use weir_resident::children::Call;
 use weir_resident::kit::{self, Setup};
 
-use crate::helper::{SERVE, SERVER};
+use crate::helper::{served, server};
 use crate::support::{line, lines, runs, sh};
 
 #[test]
 fn a_server_is_stopped_with_its_own_command() {
     let server = kit::run(Setup::default(), |kit| async move {
-        let pid_file = kit.state().join("server.pid");
-        let mut serve = Command::new(std::env::current_exe().unwrap());
-        serve
-            .args(["--exact", SERVE, "--ignored", "--test-threads=1", "-q"])
-            .env(SERVER, &pid_file)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let mut stop = Command::new("sh");
-        stop.args([
-            "-c",
-            "server=$(cat \"$0\"); kill \"$server\"; while kill -0 \"$server\" 2>/dev/null; do sleep 0.05; done",
-            &pid_file.display().to_string(),
-        ]);
-        let mut started = kit
-            .serve(Call::new("server", serve), Call::new("server stop", stop))
-            .await
-            .unwrap();
+        let (serve, stop) = server(kit.state());
+        let mut started = kit.serve(serve, stop).await.unwrap();
         assert_eq!(started.wait().await.unwrap().status.code(), Some(0));
-        let server: u32 = std::fs::read_to_string(&pid_file).unwrap().parse().unwrap();
+        let server = served(kit.state());
         assert!(runs(server), "the server did not stay");
         assert_ne!(
             getsid(Some(Pid::from_raw(server as i32))).unwrap(),

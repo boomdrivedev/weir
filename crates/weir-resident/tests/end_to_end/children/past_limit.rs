@@ -2,7 +2,8 @@
 //! group on the system's clock, and the test fails. A kit's end that
 //! passes the test's limit leaves each stop command that it did not start
 //! to the kit's drop. A test that blocks the kit's one thread ends at its
-//! limit too, with its process (resident-test-kit).
+//! limit too, with its process, and ends each kit of its process first
+//! (resident-test-kit).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::process::Command;
@@ -11,7 +12,8 @@ use std::time::Duration;
 use weir_resident::children::{Call, Stopped};
 use weir_resident::kit::{self, Setup};
 
-use crate::helper::{BLOCKING, BLOCKS};
+use crate::helper::{BESIDE, BLOCKING, BLOCKS};
+use crate::support::{ends, runs};
 
 #[test]
 fn a_child_that_never_ends_fails_its_test_at_its_limit() {
@@ -93,5 +95,44 @@ fn a_test_that_blocks_its_thread_fails_at_its_limit() {
         );
         let words = String::from_utf8_lossy(&ended.stderr);
         assert!(words.contains("its limit of 1s"), "{words}");
+    });
+}
+
+#[test]
+fn a_test_that_blocks_its_thread_ends_each_kit_of_its_process() {
+    kit::run(Setup::default(), |kit| async move {
+        let report = kit.state().join("beside");
+        let children = kit.children().await;
+        let mut blocked = Command::new(std::env::current_exe().unwrap());
+        blocked
+            .args(["--exact", BLOCKING, "--ignored", "--test-threads=1"])
+            .env(BLOCKS, "1")
+            .env(BESIDE, &report);
+        let ended = children
+            .output(Call::new("a blocked test beside another kit", blocked))
+            .await
+            .unwrap();
+        assert!(
+            !ended.status.is_some_and(|status| status.success()),
+            "{ended:?}"
+        );
+        let words = String::from_utf8_lossy(&ended.stderr);
+        assert!(words.contains("its limit of 1s"), "{words}");
+        let held = std::fs::read_to_string(&report).unwrap();
+        let held: Vec<&str> = held.lines().collect();
+        let [server, leader, sleep, other, own] = held[..] else {
+            panic!("the helper wrote {held:?}");
+        };
+        let [server, leader, sleep]: [u32; 3] =
+            [server, leader, sleep].map(|pid| pid.parse().unwrap());
+        assert!(!runs(server), "the other kit's server runs on");
+        ends(leader).await;
+        ends(sleep).await;
+        for folder in [other, own] {
+            assert!(
+                !std::path::Path::new(folder).exists(),
+                "{folder} is still there"
+            );
+        }
     });
 }

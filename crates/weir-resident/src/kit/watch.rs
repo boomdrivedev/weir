@@ -4,11 +4,11 @@
 //! runs. It also holds the blocking task that keeps the paused clock still
 //! while any real child runs. Where the test's runtime does not answer its
 //! limit within weir-bounded's grace, as where the test blocks the kit's
-//! one thread, the watch ends the kit's children and the test's process.
+//! one thread, the watch ends each live kit of the test's process, its own
+//! among them, and then the process.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
-use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -17,8 +17,8 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use weir_bounded::{span, GRACE};
 
-use super::LIMIT;
-use crate::children::{self, Watcher};
+use super::{live, LIMIT};
+use crate::children::Watcher;
 
 /// The kit's watch, shared by the kit, its children and its thread.
 #[derive(Clone)]
@@ -29,7 +29,6 @@ struct Shared {
     moved: Condvar,
     thread: Mutex<Option<JoinHandle<()>>>,
     limit: Duration,
-    folder: PathBuf,
 }
 
 /// A real child's limit, as the watch measures it.
@@ -52,10 +51,9 @@ struct State {
 }
 
 impl Watch {
-    /// Starts the watch of a test whose limit is `limit` and whose state
-    /// folder is `folder`: at the limit, `past` is sent, which wakes the
-    /// runtime.
-    pub(crate) fn start(limit: Duration, past: oneshot::Sender<()>, folder: PathBuf) -> Watch {
+    /// Starts the watch of a test whose limit is `limit`: at the limit,
+    /// `past` is sent, which wakes the runtime.
+    pub(crate) fn start(limit: Duration, past: oneshot::Sender<()>) -> Watch {
         let watch = Watch(Arc::new(Shared {
             state: Mutex::new(State {
                 test: Some((Instant::now() + limit, past)),
@@ -64,7 +62,6 @@ impl Watch {
             moved: Condvar::new(),
             thread: Mutex::default(),
             limit,
-            folder,
         }));
         let watching = watch.clone();
         let thread = std::thread::Builder::new()
@@ -145,21 +142,18 @@ impl Watch {
     }
 
     /// The end of a test whose runtime did not answer its limit within
-    /// weir-bounded's grace: each recorded group of the kit's children is
-    /// killed, the kit's folder goes, the words go to standard error past
-    /// the test's capture, and the test's process ends, failed.
+    /// weir-bounded's grace: the words go to standard error past the
+    /// test's capture; each live kit of the process, this one among them,
+    /// ends as the kit's `Drop` ends one, its stop commands that have not
+    /// run among it; and the test's process ends, failed.
     fn abandon(&self) -> ! {
-        let records = self.0.folder.join(children::record::FOLDER);
-        for (pid, _) in children::records(&records) {
-            children::kill_recorded(pid);
-        }
-        let _ = std::fs::remove_dir_all(&self.0.folder);
         let _ = writeln!(
             std::io::stderr(),
-            "the test was still running at its limit of {}, and its runtime did not answer within {}: its thread is blocked, so the kit ended its children and the test's process",
+            "the test was still running at its limit of {}, and its runtime did not answer within {}: its thread is blocked, so the kit ends each kit of the test's process, and the process",
             span(self.0.limit),
             span(GRACE)
         );
+        live::end_each();
         std::process::exit(101);
     }
 
