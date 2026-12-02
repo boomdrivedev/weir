@@ -101,33 +101,29 @@ pub(crate) fn field(what: &str, value: &str) -> Result<(), CallError> {
     Ok(())
 }
 
-/// The `Authorization` header of a sync token's or a forge token's ask for
-/// `ask` at `origin`: `<scheme> <key>.<time>.<nonce>.<signature>`, each
+/// The name of the connect's context, the upgrade of the host's socket,
+/// which weir signs and never tries, so no [`Call`] names it.
+pub(crate) const CONNECT: &str = "connect";
+
+/// The `Authorization` header of a statement at `origin` under the
+/// context named `name`: `<scheme> <key>.<time>.<nonce>.<signature>`, each
 /// byte field in base64url with no padding, the signature the key's over
-/// the call's context.
+/// the context of the origin, the key, the time, the nonce and the fields
+/// `after` the nonce: an ask's one field, and none for the connect.
 pub(crate) fn header(
     words: &Words,
     key: &HostKey,
     origin: &str,
     time: i64,
     nonce: &[u8; 16],
-    call: Call,
-    ask: &str,
+    name: &str,
+    after: &[&[u8]],
 ) -> String {
     let public = key.public();
     let time = time.to_string();
-    let context = context(
-        words,
-        call.context_name(),
-        &[
-            origin.as_bytes(),
-            &public,
-            time.as_bytes(),
-            nonce,
-            ask.as_bytes(),
-        ],
-    );
-    let signature = key.sign(&context);
+    let mut fields: Vec<&[u8]> = vec![origin.as_bytes(), &public, time.as_bytes(), nonce];
+    fields.extend_from_slice(after);
+    let signature = key.sign(&context(words, name, &fields));
     format!(
         "{} {}.{time}.{}.{}",
         words.scheme,
@@ -150,7 +146,27 @@ pub(crate) fn statement(
 ) -> Result<String, CallError> {
     field(what, ask)?;
     let nonce = fresh_nonce()?;
-    Ok(header(words, key, origin, time, &nonce, call, ask))
+    Ok(header(
+        words,
+        key,
+        origin,
+        time,
+        &nonce,
+        call.context_name(),
+        &[ask.as_bytes()],
+    ))
+}
+
+/// The header of the connect at `origin` at `time`, under a fresh nonce,
+/// with no field after the nonce.
+pub(crate) fn connect(
+    words: &Words,
+    key: &HostKey,
+    origin: &str,
+    time: i64,
+) -> Result<String, CallError> {
+    let nonce = fresh_nonce()?;
+    Ok(header(words, key, origin, time, &nonce, CONNECT, &[]))
 }
 
 /// `sha256:` and the lowercase hex of the SHA-256 digest of the code's

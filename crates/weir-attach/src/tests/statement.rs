@@ -7,7 +7,7 @@ use ed25519_dalek::{Signature, VerifyingKey};
 
 use super::key::rfc_8032_key;
 use crate::error::{Call, CallError};
-use crate::statement::{context, header, statement};
+use crate::statement::{context, header, statement, CONNECT};
 use crate::Words;
 
 /// The words of the tests, which name no tool.
@@ -55,8 +55,8 @@ fn a_sync_tokens_statement() {
         origin,
         1_796_000_000,
         &[0; 16],
-        Call::SyncToken,
-        "test_atlas",
+        Call::SyncToken.context_name(),
+        &[b"test_atlas"],
     );
     let prefix = "ExampleHost 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo.1796000000.AAAAAAAAAAAAAAAAAAAAAA.";
     assert!(header.starts_with(prefix), "{header}");
@@ -93,8 +93,8 @@ fn a_forge_tokens_context() {
         "https://cloud.example",
         1_796_000_000,
         &[0; 16],
-        Call::ForgeToken,
-        "example/app",
+        Call::ForgeToken.context_name(),
+        &[b"example/app"],
     );
     let signature = header.rsplit('.').next().unwrap();
     let mut message = b"example.v1 forge token".to_vec();
@@ -109,6 +109,56 @@ fn a_forge_tokens_context() {
         message.extend_from_slice(field);
     }
     assert!(verifies(signature, &message));
+}
+
+/// The context of `name` at `https://cloud.example`, RFC 8032's first test
+/// key, the time 1796000000 and 16 zero bytes, then each field of `after`.
+fn example_context(name: &str, after: &[&[u8]]) -> Vec<u8> {
+    let mut message = format!("example.v1 {name}").into_bytes();
+    for field in [
+        "https://cloud.example".as_bytes(),
+        &rfc_8032_key().public(),
+        b"1796000000",
+        &[0; 16],
+    ]
+    .into_iter()
+    .chain(after.iter().copied())
+    {
+        message.push(0);
+        message.extend_from_slice(field);
+    }
+    message
+}
+
+#[test]
+fn a_connects_statement() {
+    let header = header(
+        &example(),
+        &rfc_8032_key(),
+        "https://cloud.example",
+        1_796_000_000,
+        &[0; 16],
+        CONNECT,
+        &[],
+    );
+    let prefix = "ExampleHost 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo.1796000000.AAAAAAAAAAAAAAAAAAAAAA.";
+    assert!(header.starts_with(prefix), "{header}");
+    let signature = &header[prefix.len()..];
+    let context = example_context("connect", &[]);
+    assert!(
+        verifies(signature, &context),
+        "the signature does not verify over the connect's context"
+    );
+    let mut with_nul = context.clone();
+    with_nul.push(0);
+    assert!(
+        !verifies(signature, &with_nul),
+        "the signature verifies over a context with a NUL byte after the nonce"
+    );
+    assert!(
+        !verifies(signature, &example_context("sync", &[b""])),
+        "the signature verifies over the sync context of an empty store"
+    );
 }
 
 #[test]

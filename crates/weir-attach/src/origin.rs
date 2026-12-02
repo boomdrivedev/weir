@@ -86,6 +86,20 @@ impl Origin {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The address of a socket at `route`, a path from `/`, of the origin:
+    /// `wss` for an `https` origin and `ws` for an `http` one, then the
+    /// origin's host and port, then the route. An origin holds only `https`
+    /// or `http`, so the address always forms. Each socket that weir's
+    /// crates open at the cloud takes its address from here
+    /// (weir-attach-forms-the-address-of-each-socket-at-the-clouds-origin).
+    pub fn socket_address(&self, route: &str) -> String {
+        let (socket, rest) = match self.0.strip_prefix("https") {
+            Some(rest) => ("wss", rest),
+            None => ("ws", self.0.strip_prefix("http").unwrap_or(&self.0)),
+        };
+        format!("{socket}{rest}{route}")
+    }
 }
 
 impl fmt::Display for Origin {

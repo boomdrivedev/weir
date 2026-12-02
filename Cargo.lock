@@ -2937,6 +2937,7 @@ dependencies = [
  "tempfile",
  "time",
  "toml",
+ "tungstenite",
  "ureq",
  "url",
  "weir-bounded",
