@@ -69,7 +69,7 @@ and of `children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_of_its
 
 ## The specs against the work
 
-Each of the 27 requirements of the four delta specs has code that does
+Each of the 32 requirements of the four delta specs has code that does
 what it says, and each of its 52 scenarios has a test that passed in
 this run:
 
