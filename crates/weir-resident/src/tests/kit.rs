@@ -128,12 +128,9 @@ mod scripted {
 
 mod past_limit {
     use std::panic::{catch_unwind, AssertUnwindSafe};
-    use std::process::Command;
     use std::sync::{Arc, Mutex};
 
     use super::*;
-    use crate::children::{Call, Children};
-    use crate::kit::live::Listed;
 
     #[test]
     fn a_test_that_awaits_what_nothing_sends_fails_at_its_limit() {
@@ -183,30 +180,5 @@ mod past_limit {
         assert!(words.contains("limit of 1s"), "{words}");
         let folder = folder.lock().unwrap().take().unwrap();
         assert!(!folder.exists(), "{} is still there", folder.display());
-    }
-
-    #[test]
-    fn a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process() {
-        kit::run(Setup::default(), |kit| async move {
-            let folder = kit.state().join("listed");
-            std::fs::create_dir(&folder).unwrap();
-            let listed = Listed::list(folder.clone());
-            let children = Children::own(&folder, kit.tasks(), 1).await.unwrap();
-            let closed = listed.live().close();
-            let ran = kit.state().join("ran");
-            let mut touch = Command::new("touch");
-            touch.arg(&ran);
-            let refused = children.start(Call::new("touch", touch)).await;
-            assert!(refused.is_err(), "the start was taken");
-            assert!(!ran.exists(), "the child's program ran");
-            kit.tasks().core(move || closed.end()).await;
-            let left: Vec<_> = std::fs::read_dir(kit.state())
-                .unwrap()
-                .filter_map(Result::ok)
-                .map(|entry| entry.file_name())
-                .collect();
-            assert!(left.is_empty(), "the kit's folder holds {left:?}");
-            drop(listed);
-        });
     }
 }

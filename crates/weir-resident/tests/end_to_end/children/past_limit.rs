@@ -3,10 +3,12 @@
 //! passes the test's limit leaves each stop command that it did not start
 //! to the kit's drop. A test that blocks the kit's one thread ends at its
 //! limit too, with its process, and ends each kit of its process first: a
-//! child that such a kit starts as the process ends is killed, and a kit
-//! that starts then starts nothing (resident-test-kit).
+//! child that such a kit starts as the process ends is killed, a kit
+//! that starts then starts nothing, and a start once a kit's children
+//! close fails at its record and runs no process (resident-test-kit).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
@@ -15,7 +17,7 @@ use nix::unistd::Pid;
 use weir_resident::children::{Call, Stopped};
 use weir_resident::kit::{self, Setup};
 
-use crate::helper::{BESIDE, BLOCKING, BLOCKS, ENDING};
+use crate::helper::{BESIDE, BLOCKING, BLOCKS, CLOSING, ENDING};
 use crate::support::{ends, runs};
 
 #[test]
@@ -185,5 +187,52 @@ fn a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_proces
                 "{state} is still there"
             );
         }
+    });
+}
+
+#[test]
+fn a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process() {
+    kit::run(Setup::default(), |kit| async move {
+        let folder = kit.state().join("closing");
+        std::fs::create_dir(&folder).unwrap();
+        let children = kit.children().await;
+        let mut blocked = Command::new(std::env::current_exe().unwrap());
+        blocked
+            .args(["--exact", BLOCKING, "--ignored", "--test-threads=1"])
+            .env(BLOCKS, "1")
+            .env(CLOSING, &folder);
+        let ended = children
+            .output(Call::new(
+                "a blocked test beside a kit whose children close",
+                blocked,
+            ))
+            .await
+            .unwrap();
+        assert!(
+            !ended.status.is_some_and(|status| status.success()),
+            "{ended:?}"
+        );
+        let words = String::from_utf8_lossy(&ended.stderr);
+        assert!(words.contains("its limit of 1s"), "{words}");
+        let closed = std::fs::read_to_string(folder.join("closed")).unwrap();
+        let (start, said) = closed.split_once('\n').unwrap_or((&closed, ""));
+        if start == "taken" {
+            let _ = killpg(Pid::from_raw(said.parse().unwrap()), Signal::SIGKILL);
+            panic!("the start once the kit's children closed was taken: {said}");
+        }
+        assert_eq!(start, "refused", "{closed}");
+        assert!(!folder.join("ran").exists(), "the child's program ran");
+        let state = PathBuf::from(std::fs::read_to_string(folder.join("state")).unwrap());
+        let name = state.file_name().unwrap().to_string_lossy().into_owned();
+        let left: Vec<_> = std::fs::read_dir(state.parent().unwrap())
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name())
+            .filter(|entry| entry.to_string_lossy().starts_with(&name))
+            .collect();
+        assert!(
+            left.is_empty(),
+            "the kit's state folder is still there: {left:?}"
+        );
     });
 }

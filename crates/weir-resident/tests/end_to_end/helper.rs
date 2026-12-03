@@ -1,21 +1,23 @@
 //! The test binary run again as a helper of a test: a server that moves
 //! into a session of its own, with the variable [`SERVER`], and a kit's
 //! test that blocks its one thread, with the variable [`BLOCKS`], beside
-//! another kit's test where the variable [`BESIDE`] is set, and beside
+//! another kit's test where the variable [`BESIDE`] is set, beside
 //! kits that start as the process ends where the variable [`ENDING`] is
-//! set.
+//! set, and beside a kit that starts a child once its children close
+//! where the variable [`CLOSING`] is set.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
-use std::time::Duration;
+use std::sync::{mpsc, OnceLock};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use nix::unistd::{alarm, fork, pause, setsid, ForkResult};
 use weir_resident::children::{Call, Child};
 use weir_resident::kit::{self, Kit, Setup};
 
-use crate::support::{appears, line, lines, sh};
+use crate::support::{appears, goes, line, lines, sh, LOOK};
 
 /// The variable that names the file of the server's pid.
 pub const SERVER: &str = "WEIR_RESIDENT_TEST_SERVER";
@@ -44,6 +46,18 @@ pub const BESIDE: &str = "WEIR_RESIDENT_TEST_BESIDE";
 /// the pids of the child `sh` and its `sleep` that the waiting kit starts
 /// then; and `late`, the same of a kit that starts then.
 pub const ENDING: &str = "WEIR_RESIDENT_TEST_ENDING";
+
+/// The variable that names the folder where a kit beside a kit's test that
+/// blocks its thread writes what it holds as its children close: `state`,
+/// its state folder; and `closed`, `refused` and the start's words where
+/// its start of `touch` once its children close fails, else `taken` and
+/// the child's pid. That `touch` makes `ran` where it runs. The process's
+/// exit waits for `closed`.
+pub const CLOSING: &str = "WEIR_RESIDENT_TEST_CLOSING";
+
+/// The folder of [`CLOSING`] and the thread of its kit, for which the
+/// process's exit waits.
+static CLOSE: OnceLock<(PathBuf, JoinHandle<()>)> = OnceLock::new();
 
 /// What the server's stop command runs, with the server's pid file as
 /// `$0`: it kills the server and waits for its end.
@@ -116,6 +130,9 @@ fn a_kits_test_that_blocks_its_thread() {
     }
     if let Some(folder) = std::env::var_os(ENDING).map(PathBuf::from) {
         kits_as_the_process_ends(&folder);
+    }
+    if let Some(folder) = std::env::var_os(CLOSING).map(PathBuf::from) {
+        a_kit_whose_children_close(&folder);
     }
     let beside = std::env::var_os(BESIDE).map(PathBuf::from);
     if let Some(report) = beside.clone() {
@@ -244,6 +261,62 @@ fn a_kit_that_starts_as_the_process_ends(folder: &Path) {
     kit::run(Setup::default(), |kit: Kit| async move {
         let (_child, held) = start_a_child(&kit).await;
         publish(&folder.join("late"), &held);
+        std::future::pending::<()>().await;
+    });
+}
+
+/// Starts the kit of [`CLOSING`] in `folder` on a thread of its own, once
+/// it holds its children, and holds the process's exit, which the watch
+/// makes once it has ended each kit, until that kit has written `closed`.
+fn a_kit_whose_children_close(folder: &Path) {
+    let (ready, readied) = mpsc::channel();
+    let closing = folder.to_path_buf();
+    let thread =
+        std::thread::spawn(move || a_kit_that_starts_once_its_children_close(&closing, &ready));
+    readied
+        .recv_timeout(kit::LIMIT)
+        .expect("the kit holds its children");
+    if CLOSE.set((folder.to_path_buf(), thread)).is_ok() {
+        // SAFETY: atexit keeps the address of `hold`, a function of no
+        // arguments that never unwinds, for the process's exit.
+        let held = unsafe { nix::libc::atexit(hold) };
+        assert_eq!(held, 0, "the process's exit holds for the kit");
+    }
+}
+
+/// Holds the process's exit until the kit of [`CLOSING`] has written
+/// `closed`, its thread has ended, or a kit's [`kit::LIMIT`] has passed on
+/// the system's clock.
+extern "C" fn hold() {
+    let Some((folder, thread)) = CLOSE.get() else {
+        return;
+    };
+    let closed = folder.join("closed");
+    let until = Instant::now() + kit::LIMIT;
+    while !closed.exists() && !thread.is_finished() && Instant::now() < until {
+        std::thread::sleep(LOOK);
+    }
+}
+
+/// A kit's test that takes its children, writes its state folder in
+/// `state`, says so on `ready`, and waits for its state folder to go, as
+/// the watch closes its children to new records; then, through the
+/// children that it took before, starts a child `touch` that makes `ran`,
+/// writes in `closed` how the start went, and awaits what nothing sends.
+fn a_kit_that_starts_once_its_children_close(folder: &Path, ready: &mpsc::Sender<()>) {
+    kit::run(Setup::default(), |kit: Kit| async move {
+        let children = kit.children().await;
+        publish(&folder.join("state"), &kit.state().display().to_string());
+        ready.send(()).unwrap();
+        let state = kit.state().to_path_buf();
+        assert!(kit.tasks().core(move || goes(&state)).await);
+        let mut touch = Command::new("touch");
+        touch.arg(folder.join("ran"));
+        let (closed, _child) = match children.start(Call::new("touch", touch)).await {
+            Ok(child) => (format!("taken\n{}", child.pid()), Some(child)),
+            Err(error) => (format!("refused\n{error}"), None),
+        };
+        publish(&folder.join("closed"), &closed);
         std::future::pending::<()>().await;
     });
 }

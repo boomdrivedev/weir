@@ -1,6 +1,6 @@
 //! What the contract tests share: a child of `sh`, its first lines,
 //! whether a process still runs, the pause between two looks, and the
-//! wait for a process's end and for a file.
+//! wait for a process's end and for a file to come and to go.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -13,7 +13,7 @@ use weir_resident::children::{Call, Child, Owner};
 use weir_resident::kit;
 
 /// The pause between two looks at what a test waits for.
-const LOOK: Duration = Duration::from_millis(10);
+pub const LOOK: Duration = Duration::from_millis(10);
 
 /// The call of `sh -c script`, a child that the tool calls `what`, its
 /// output piped.
@@ -87,6 +87,19 @@ pub fn ended(pid: u32) -> bool {
 pub fn appears(file: &Path) -> bool {
     let until = Instant::now() + kit::LIMIT;
     while !file.exists() {
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(LOOK);
+    }
+    true
+}
+
+/// Whether the file `file` is gone, waited for outside a kit, no longer
+/// than a kit's [`kit::LIMIT`] on the system's clock.
+pub fn goes(file: &Path) -> bool {
+    let until = Instant::now() + kit::LIMIT;
+    while file.exists() {
         if Instant::now() >= until {
             return false;
         }
