@@ -2,14 +2,14 @@
 
 The verify stage's report on
 `change/the-residents-skeleton-gives-its-waits-children-tasks-and-test-kit`
-at `b6a318b`, against this change. The whole checks pass, OpenSpec
+at `5629d9f`, against this change. The whole checks pass, OpenSpec
 finds every task done and the change valid, and the work meets every
 requirement and scenario of the change's specs. The change archives.
 
 ## The whole checks
 
 `devenv shell -- check-fast` (`moon run :#check-fast`) ran once, on the
-branch as it stood, and exited 0: 77 tasks completed in 16.0 s.
+branch as it stood, and exited 0: 77 tasks completed in 11.2 s.
 
 - 70 tasks were replayed from `.moon/cache/outputs`, because a run that
   passed on this host had the same inputs: among them each task of
@@ -18,10 +18,11 @@ branch as it stood, and exited 0: 77 tasks completed in 16.0 s.
 - 7 tasks ran: `resident:format`, `resident:typecheck`,
   `resident:test`, `root:install`, `root:toolchain`, `root:format` and
   `root:changes`.
-- `resident:test` ran with `--all-features`. The unit tests: 73 passed,
-  `tests::kit::past_limit::a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process`
-  among them. The contract tests of `end_to_end`: 29 passed, and 2 were
-  ignored, the helpers `helper::a_server_in_a_session_of_its_own` and
+- `resident:test` ran with `--all-features`. The unit tests: 72 passed.
+  The contract tests of `end_to_end`: 30 passed,
+  `children::past_limit::a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process`
+  among them, and 2 were ignored, the helpers
+  `helper::a_server_in_a_session_of_its_own` and
   `helper::a_kits_test_that_blocks_its_thread`, which the tests of the
   run, the teardown and the limit run as their children. The test
   binary `cloud`: 1 was ignored, the proof against the cloud that no
@@ -38,14 +39,14 @@ branch as it stood, and exited 0: 77 tasks completed in 16.0 s.
 
 - `devenv shell -- openspec instructions apply --change
   the-residents-skeleton-gives-its-waits-children-tasks-and-test-kit
-  --json` gives the state `all_done`: 41 tasks, each done.
+  --json` gives the state `all_done`: 42 tasks, each done.
 - `devenv shell -- openspec validate
   the-residents-skeleton-gives-its-waits-children-tasks-and-test-kit
   --strict` gives "Change ... is valid".
 
 Each test that a task names passed in this run, or in the replayed run
 of `bounded:test`, but the helper `helper::a_kits_test_that_blocks_its_thread`,
-which is ignored and runs as the child of the three tests of
+which is ignored and runs as the child of the four tests of
 `children::past_limit` that block a kit's thread.
 
 ## The tasks against the work
@@ -68,8 +69,9 @@ which is ignored and runs as the child of the three tests of
 | 6.6 | `Kit::end` takes each stop command with `Live::next`, one `pop_front` as it runs it; `Ending::drop` runs each one left through `Live::stop_each`. `children::past_limit::each_stop_command_left_runs_after_one_that_hangs_at_the_limit`. |
 | 6.7 | `src/kit/live.rs`: `Listed::list` puts each kit on the process's list at its start, and the kit's `Ending` leaves it once its end has run. `Watch::abandon` writes the limit on standard error, runs `live::end_each`, then exits 101. `children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_of_its_process`. |
 | 6.8 | `live::end_each` closes the list before it reads it, runs every kit's `stop_each`, then, kit after kit, `Live::close` and `Closed::end`; `Listed::list` on a closed list removes the kit's folder and parks its thread. `open_folder` makes `children/` with `create_dir`, never the state folder. `children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_process_ends` and `children::start::a_state_folder_that_is_gone_takes_no_children`. |
-| 6.9 | `Live::close` moves the kit's folder aside to `<folder>.ending` and makes its `children/` mode `0500`, so a child's `openat` with `O_CREAT` in the folder that `Children` or `Direct` holds open fails in the child before its exec. `Closed::end` reads `children/`, kills each named group with `kill_recorded`, opens `children/` again, removes the records it read, and removes `children/`; where a record landed meanwhile, `remove_dir` fails, and it shuts `children/` again and goes round, until `children/` goes, after which an `openat` in it fails. No record goes before its group is killed. `tests::kit::past_limit::a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process`. |
-| 7.1–7.3 | `src/lib.rs` and the `description` name the five parts with their claims; no module of the change names a tool; the owner task takes `Owned`, with no `allow` of clippy; the one `KILLED_FOR` is weir-bounded's; the documents of `Children::own` and `Direct::new` say that the state folder must already stand. |
+| 6.9 | `Live::close` moves the kit's folder aside to `<folder>.ending` and makes its `children/` mode `0500`, so a child's `openat` with `O_CREAT` in the folder that `Children` or `Direct` holds open fails in the child before its exec. `Closed::end` reads `children/`, kills each named group with `kill_recorded`, opens `children/` again, removes the records it read, and removes `children/`; where a record landed meanwhile, `remove_dir` fails, and it shuts `children/` again and goes round, until `children/` goes, after which an `openat` in it fails. No record goes before its group is killed. |
+| 6.10 | The test of a start once a kit's children close is `end_to_end`'s `children::past_limit::a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process`, and `src/tests/kit.rs` no longer holds it. It runs the helper `helper::a_kits_test_that_blocks_its_thread` with `CLOSING` set: `a_kit_whose_children_close` starts a kit on a thread of its own that takes its children, writes its state folder, waits with `support::goes` for that folder to go as `Live::close` moves it aside, then starts `touch` through the children it took and writes `refused` or `taken` in `closed`. An `atexit` hook, `hold`, keeps the process's exit until `closed` is written, the kit's thread ends or `kit::LIMIT` passes. The test sees the process fail naming its limit of 1 s, the start `refused`, no `ran`, and no entry of the kit's state folder's name, `.ending` included, in its parent; where the start was taken, it kills the child's group before it fails. No unit test of `src/tests/` starts a process: the `Command`s of `tests::children::owner` and `tests::kit::scripted` are built and read, or answered by the script, never spawned, and `tests::children::owner::the_owner_variable_names_the_owner_and_its_folder` takes the kit's children and starts none. |
+| 7.1–7.3 | `src/lib.rs` and the `description` name the five parts with their claims; no module of the change names a tool; the owner task takes `Owned`, with no `allow` of clippy; the one `KILLED_FOR` is weir-bounded's; the documents of `Children::own` and `Direct::new` say that the state folder must already stand. `resident:lint` replayed a pass with the inputs of `5629d9f`. |
 
 ## The specs against the work
 
@@ -108,7 +110,11 @@ code that does what it says.
   of 1 s, a test's limit of 1 s and a kit's end held by a task that
   ignores its stop, a test that blocks its thread, the same test beside
   another kit, the same test while a listed kit starts a child as a
-  server's stop command runs and a kit starts then, and a start of
-  `touch` in a listed kit once its children close, which fails at its
-  record, runs no `touch`, and leaves no folder once `Closed::end` has
-  run.
+  server's stop command runs and a kit starts then, and, in a process
+  whose test blocks its thread, a start of `touch` in a listed kit once
+  the watch has closed its children, which fails at its record, runs no
+  `touch`, and leaves no state folder once the watch has ended the kits.
+
+The design's "The tests of weir-resident" holds: the unit tests in
+`src/tests/` start no process, and each test that starts a real child
+is a contract test of `end_to_end`, through the kit.
