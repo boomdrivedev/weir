@@ -1,6 +1,7 @@
-//! A child's record, and the sweep's end for each record, as units: the
-//! sweep reads the facts of each process through a fake of its seam
-//! (resident-children).
+//! A child's record, the sweep's end for each record, and the count of
+//! the groups held, as units: the sweep reads the facts of each process
+//! through a fake of its seam, and the count follows pids that no process
+//! holds (resident-children).
 
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -213,6 +214,45 @@ mod owner {
             let mut named = format!("{}:{}:", me.pid, me.start).into_bytes();
             named.extend_from_slice(children.folder().as_os_str().as_bytes());
             assert_eq!(value.as_bytes(), named.as_slice());
+        });
+    }
+}
+
+#[cfg(feature = "kit")]
+mod count {
+    use crate::children::Groups;
+    use crate::kit::{self, Setup};
+
+    /// A pid that the groups hold, which names no process: the groups
+    /// signal none.
+    const HELD: u32 = 4243;
+
+    #[test]
+    fn a_count_that_moves_only_when_the_number_changes() {
+        kit::run(Setup::default(), |_kit| async move {
+            let groups = Groups::default();
+            let mut count = groups.count();
+            assert_eq!(*count.borrow_and_update(), 0);
+            groups.hold(HELD);
+            assert!(count.has_changed().unwrap(), "the count stood at a start");
+            assert_eq!(*count.borrow_and_update(), 1);
+            groups.hold(HELD);
+            assert!(!count.has_changed().unwrap(), "the count moved again");
+            groups.let_go(HELD + 1);
+            assert!(
+                !count.has_changed().unwrap(),
+                "the count moved for no group"
+            );
+            let idle = tokio::spawn({
+                let mut count = groups.count();
+                async move { *count.wait_for(|count| *count == 0).await.unwrap() }
+            });
+            tokio::task::yield_now().await;
+            assert!(!idle.is_finished(), "the wait for no child returned");
+            groups.let_go(HELD);
+            assert!(count.has_changed().unwrap(), "the count stood at an end");
+            assert_eq!(*count.borrow_and_update(), 0);
+            assert_eq!(idle.await.unwrap(), 0);
         });
     }
 }
