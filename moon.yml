@@ -1,7 +1,8 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# The workspace as a whole: a candidate is held to what the commit hooks
-# hold a commit to, and to the linter of each language of the tree.
+# The workspace as a whole: what the commit hooks hold a commit to, and
+# the linter of each language of the tree. The gate holds a candidate to
+# the format and the linters alone (check-static).
 tasks:
   # No layer: it checks nothing. It installs the workspace's packages, as
   # pnpm-lock.yaml locks them, with the pnpm .prototools pins, for the
@@ -20,7 +21,7 @@ tasks:
   format:
     command: 'treefmt --ci'
     inputs: ['/**/*', '@group(ignored)']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # Each language of the tree that has a linter is linted in a task of its
   # own (each-language-with-a-linter-has-a-lint-task-of-its-own,
@@ -35,20 +36,20 @@ tasks:
   lint-shell:
     script: "git ls-files -z -- '*.sh' '*.bash' '*.envrc' '*.envrc.*' | xargs -0 shellcheck"
     inputs: ['/**/*.sh', '/**/*.bash', '/**/*.envrc', '/**/*.envrc.*', '@group(ignored)', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The Nix files, by deadnix, which fails on a binding no code uses.
   lint-nix:
     script: "git ls-files -z -- '*.nix' | xargs -0 deadnix --fail"
     inputs: ['/**/*.nix', '@group(ignored)', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The YAML, .versionrc among it, by yamllint, which fails on a warning
   # too, with the rules .yamllint.yaml gives.
   lint-yaml:
     script: "git ls-files -z -- '*.yaml' '*.yml' '.versionrc' | xargs -0 yamllint --strict -c .yamllint.yaml"
     inputs: ['/**/*.yaml', '/**/*.yml', '/.versionrc', '@group(ignored)', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The TOML, .prototools among it, by taplo lint, which takes the files
   # .taplo.toml includes: their syntax and their keys, against no schema,
@@ -57,7 +58,7 @@ tasks:
     script: "git ls-files -z -- '*.toml' '.prototools' | xargs -0 taplo lint --no-schema -c .taplo.toml"
     env: {RUST_LOG: 'warn'}
     inputs: ['/**/*.toml', '/.prototools', '@group(ignored)', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The JSON, by Biome's lint, with the rules biome.json gives: each file
   # git tracks that biome.json's files include, the pack's data left out
@@ -66,7 +67,7 @@ tasks:
   lint-json:
     script: "git ls-files -z -- '*.json' | xargs -0 biome lint --error-on-warnings --no-errors-on-unmatched"
     inputs: ['/**/*.json', '@group(ignored)', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
   # and node and pnpm the releases it pins, on whichever host runs the gate

@@ -19,17 +19,17 @@ tasks:
   format:
     command: 'biome format .'
     inputs: ['@group(sources)', '@group(pins)', '/biome.json', '@group(ignored)']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
   # Biome's recommended rules, by the root biome.json.
   lint:
     command: 'biome lint --error-on-warnings .'
     inputs: ['@group(sources)', '@group(pins)', '/biome.json', '@group(ignored)']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
   typecheck:
     command: 'pnpm exec tsc --noEmit'
     inputs: ['@group(sources)', '@group(pins)', '@group(ignored)']
     deps: ['root:install']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
   # Node's own test runner, from the project's folder, over the test
   # files: the TypeScript under test/notes/ is the emitter's expected output,
   # which the tests read, and no test file.

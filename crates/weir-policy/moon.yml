@@ -14,17 +14,17 @@ tasks:
   format:
     command: 'cargo fmt -p weir-policy --check'
     inputs: &inputs ['/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-policy --all-targets -- -D warnings'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-policy --all-targets'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   test:
     command: 'cargo test -p weir-policy'

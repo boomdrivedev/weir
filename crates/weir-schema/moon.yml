@@ -15,17 +15,17 @@ tasks:
   format:
     command: 'cargo fmt -p weir-schema --check'
     inputs: &inputs ['/crates/weir-schema/**/*', '/packages/schema-effect/test/notes/**/*', '/packages/schema-effect/test/greetings/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-schema --all-targets -- -D warnings'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-schema --all-targets'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   test:
     command: 'cargo test -p weir-schema'

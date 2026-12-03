@@ -16,17 +16,17 @@ tasks:
   format:
     command: 'cargo fmt -p weir-resident --check'
     inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-resident --all-targets --all-features -- -D warnings'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-resident --all-targets --all-features'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests open their stores in scratch folders and serve the sync on
   # 127.0.0.1 in the test; they reach no other network.

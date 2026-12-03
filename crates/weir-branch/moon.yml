@@ -14,17 +14,17 @@ tasks:
   format:
     command: 'cargo fmt -p weir-branch --check'
     inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-branch --all-targets -- -D warnings'
     inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-branch --all-targets'
     inputs: ['/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/pack/branch/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests run git and recfix, both from devenv.nix, against repositories
   # they make in temporary folders.
