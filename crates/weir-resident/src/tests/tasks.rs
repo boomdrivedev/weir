@@ -1,6 +1,7 @@
 //! A resident's tasks stop under one token and one tracker, its core's
-//! calls run on the bounded blocking pool, and its clock moves with
-//! tokio's (resident-tasks). Each test runs in the kit, on its paused clock
+//! calls run on the bounded blocking pool, a caught core call gives its
+//! panic back as words, and its clock moves with tokio's
+//! (resident-tasks). Each test runs in the kit, on its paused clock
 //! and under its limit, but the test of the runtime of several threads,
 //! which holds a limit of its own on the system's clock.
 
@@ -120,6 +121,83 @@ mod core {
                 payload.downcast_ref::<&str>(),
                 Some(&"the core's own words")
             );
+        });
+    }
+}
+
+mod core_caught {
+    use super::*;
+
+    #[test]
+    fn gives_a_panic_back_as_its_words_and_the_next_call_runs() {
+        kit::run(Setup::default(), |_| async {
+            let tasks = Tasks::new();
+            let panicked = tasks
+                .core_caught(|| -> u32 { panic!("the core's own words") })
+                .await
+                .expect_err("the call panics");
+            assert_eq!(panicked.words(), Some("the core's own words"));
+            assert_eq!(
+                panicked.to_string(),
+                "the core call panicked: the core's own words"
+            );
+            let words = String::from("a string's words");
+            let panicked = tasks
+                .core_caught(move || -> u32 { std::panic::panic_any(words) })
+                .await
+                .expect_err("the call panics");
+            assert_eq!(panicked.words(), Some("a string's words"));
+            assert_eq!(tasks.core_caught(|| 7_u32).await, Ok(7));
+            tasks.stop().await;
+        });
+    }
+
+    #[test]
+    fn says_where_a_panic_had_no_words() {
+        kit::run(Setup::default(), |_| async {
+            let tasks = Tasks::new();
+            let panicked = tasks
+                .core_caught(|| -> u32 { std::panic::panic_any(7_u32) })
+                .await
+                .expect_err("the call panics");
+            assert_eq!(panicked.words(), None);
+            assert_eq!(panicked.to_string(), "the core call panicked with no words");
+            tasks.stop().await;
+        });
+    }
+
+    #[test]
+    fn holds_the_stop_until_it_answers() {
+        kit::run(Setup::default(), |_| async {
+            let tasks = Tasks::new();
+            let (answer, answered) = std::sync::mpsc::channel::<u32>();
+            let (started, starts) = tokio::sync::oneshot::channel();
+            let call = tokio::spawn({
+                let tasks = tasks.clone();
+                async move {
+                    tasks
+                        .core_caught(move || {
+                            let _ = started.send(());
+                            answered.recv().expect("an answer")
+                        })
+                        .await
+                }
+            });
+            starts.await.expect("the call starts");
+            let stopping = tokio::spawn({
+                let tasks = tasks.clone();
+                async move { tasks.stop().await }
+            });
+            for _ in 0..16 {
+                tokio::task::yield_now().await;
+            }
+            assert!(
+                !stopping.is_finished(),
+                "the stop did not wait for the call"
+            );
+            answer.send(7).expect("the call waits");
+            stopping.await.expect("the stop");
+            assert_eq!(call.await.expect("the call"), Ok(7));
         });
     }
 }

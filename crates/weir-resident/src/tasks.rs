@@ -4,7 +4,13 @@
 //! (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate,
 //! a-residents-core-stays-synchronous-behind-a-tokio-edge,
 //! the-runtime-flavour-is-chosen-in-main-and-tests-pause-tokios-clock).
+//! A core call's panic either reaches the task that awaits it
+//! ([`Tasks::core`]) or comes back to it as the panic's words
+//! ([`Tasks::core_caught`]), so that a resident that serves clients ends
+//! the one request that panicked and serves on.
 
+use std::any::Any;
+use std::fmt;
 use std::future::Future;
 use std::io;
 use std::time::Duration;
@@ -94,6 +100,34 @@ impl Tasks {
         F: FnOnce() -> T + Send + 'static,
         T: Send + 'static,
     {
+        match self.blocking(call).await {
+            Ok(answer) => answer,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
+    /// Runs `call` as [`Tasks::core`] does, on the blocking pool as a task
+    /// of the resident's tracker, and gives its answer. A panic in the
+    /// call ends that call alone: the caller gets [`Panicked`], which
+    /// holds the panic's words, and goes on, so that a resident that
+    /// serves clients answers the request a refusal and serves on. A stop
+    /// waits for the call to answer.
+    pub async fn core_caught<T, F>(&self, call: F) -> Result<T, Panicked>
+    where
+        F: FnOnce() -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        self.blocking(call).await.map_err(Panicked::of)
+    }
+
+    /// Runs `call` on the blocking pool as a task of the resident's
+    /// tracker, held by each scope until it ends: its answer, or the
+    /// payload of its panic.
+    async fn blocking<T, F>(&self, call: F) -> Result<T, Box<dyn Any + Send>>
+    where
+        F: FnOnce() -> T + Send + 'static,
+        T: Send + 'static,
+    {
         let held = self.held();
         let answered = self.resident.spawn_blocking(move || {
             let answer = call();
@@ -101,8 +135,8 @@ impl Tasks {
             answer
         });
         match answered.await {
-            Ok(answer) => answer,
-            Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+            Ok(answer) => Ok(answer),
+            Err(error) if error.is_panic() => Err(error.into_panic()),
             Err(error) => panic!("the core call did not run: {error}"),
         }
     }
@@ -131,6 +165,44 @@ impl Tasks {
         held
     }
 }
+
+/// A core call's panic, as [`Tasks::core_caught`] gives it: the words of
+/// its payload where the payload is a `String` or a `&str`, and no words
+/// where it is anything else.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Panicked {
+    words: Option<String>,
+}
+
+impl Panicked {
+    /// The panic of the payload `payload`, with its words where it holds
+    /// some.
+    fn of(payload: Box<dyn Any + Send>) -> Panicked {
+        let words = match payload.downcast::<String>() {
+            Ok(words) => Some(*words),
+            Err(payload) => payload
+                .downcast_ref::<&str>()
+                .map(|words| words.to_string()),
+        };
+        Panicked { words }
+    }
+
+    /// The panic's words, or none where its payload held none.
+    pub fn words(&self) -> Option<&str> {
+        self.words.as_deref()
+    }
+}
+
+impl fmt::Display for Panicked {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.words {
+            Some(words) => write!(f, "the core call panicked: {words}"),
+            None => f.write_str("the core call panicked with no words"),
+        }
+    }
+}
+
+impl std::error::Error for Panicked {}
 
 /// A resident's one runtime, for its `main`: several threads, every driver
 /// on, and at most `blocking` threads in its blocking pool.
