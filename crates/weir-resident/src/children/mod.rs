@@ -9,7 +9,8 @@
 //!
 //! The seam [`Run`] runs a call to its end, synchronously, and has three
 //! forms: [`Children`] on a resident's edge, [`Direct`] in a process with
-//! no runtime, and the kit's scripted fake.
+//! no runtime, and the kit's scripted fake. [`Children::count`] gives the
+//! count of a resident's live children, which its idle check reads.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
@@ -30,7 +31,7 @@ use nix::unistd::Pid;
 use process_wrap::tokio::{CommandWrap, KillOnDrop, ProcessGroup};
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
 use tokio::runtime::Handle;
-use tokio::sync::{oneshot, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{oneshot, watch, OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::{CancellationToken, DropGuard};
 use weir_bounded::{end_group, taken, GRACE};
 
@@ -207,6 +208,58 @@ pub(crate) trait Watcher: Send + Sync {
     fn ended(&self, pid: u32);
 }
 
+/// The groups that a resident's children hold now, and their count as a
+/// watch beside them. Each change of the groups sends their count under
+/// the same lock, and only where the count changes, so that the watch
+/// moves in the order of the changes, at each start and at each group's
+/// end.
+pub(crate) struct Groups {
+    held: Mutex<BTreeSet<u32>>,
+    count: watch::Sender<usize>,
+}
+
+impl Default for Groups {
+    fn default() -> Groups {
+        Groups {
+            held: Mutex::default(),
+            count: watch::Sender::new(0),
+        }
+    }
+}
+
+impl Groups {
+    /// The groups held now, though a thread panicked holding them.
+    fn held(&self) -> MutexGuard<'_, BTreeSet<u32>> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Sends the count of `held`, where it changed.
+    fn counted(&self, held: &BTreeSet<u32>) {
+        let count = held.len();
+        self.count
+            .send_if_modified(|was| std::mem::replace(was, count) != count);
+    }
+
+    /// Holds the group `pid`, as its child starts or is owned again.
+    pub(crate) fn hold(&self, pid: u32) {
+        let mut held = self.held();
+        held.insert(pid);
+        self.counted(&held);
+    }
+
+    /// Lets the group `pid` go, once it has ended.
+    pub(crate) fn let_go(&self, pid: u32) {
+        let mut held = self.held();
+        held.remove(&pid);
+        self.counted(&held);
+    }
+
+    /// The count of the groups held, as a watch.
+    pub(crate) fn count(&self) -> watch::Receiver<usize> {
+        self.count.subscribe()
+    }
+}
+
 /// A resident's children: the folder of their records, its owner, the
 /// tool's limit on them, the tasks that own them, and the groups held now.
 #[derive(Clone)]
@@ -219,7 +272,7 @@ struct Inner {
     tasks: Tasks,
     permits: Arc<Semaphore>,
     handle: Handle,
-    live: Mutex<BTreeSet<u32>>,
+    groups: Groups,
     watcher: Option<Arc<dyn Watcher>>,
 }
 
@@ -230,11 +283,6 @@ impl fmt::Debug for Children {
             .field("owner", &self.0.owner)
             .finish_non_exhaustive()
     }
-}
-
-/// The groups held now, though a thread panicked holding them.
-fn live(inner: &Inner) -> MutexGuard<'_, BTreeSet<u32>> {
-    inner.live.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The folder `folder`, the `children/` of a state folder, made where it
@@ -362,7 +410,7 @@ impl Children {
             tasks: tasks.clone(),
             permits: Arc::new(Semaphore::new(limit)),
             handle: Handle::current(),
-            live: Mutex::default(),
+            groups: Groups::default(),
             watcher,
         }));
         for pid in again {
@@ -380,6 +428,15 @@ impl Children {
     /// The process that owns the children.
     pub fn owner_of(&self) -> Owner {
         self.0.owner
+    }
+
+    /// The count of the live children, as a watch: it moves when a child
+    /// starts, and when a child's group has ended and its record is gone. A
+    /// child of an earlier image that the children own again counts. A
+    /// resident's idle check waits on it, such as for no child with
+    /// `wait_for`.
+    pub fn count(&self) -> watch::Receiver<usize> {
+        self.0.groups.count()
     }
 
     /// The variable [`OWNER`] and its value, for a tool to set on a child
@@ -478,7 +535,7 @@ impl Children {
     /// that a task that drops, even before its first poll, kills the group.
     fn own_leader(&self, leader: Leader, pid: u32, what: &str, given: Given) {
         let held = Held::new(leader, pid);
-        live(&self.0).insert(pid);
+        self.0.groups.hold(pid);
         let at_limit = self
             .0
             .watcher
@@ -511,12 +568,12 @@ impl Children {
     /// Removes the record of `pid`, whose group has ended.
     fn forget(&self, pid: u32) {
         let _ = std::fs::remove_file(self.0.folder.join(pid.to_string()));
-        live(&self.0).remove(&pid);
+        self.0.groups.let_go(pid);
     }
 
     /// Kills each group that the children hold now, with no grace.
     pub(crate) fn kill_all(&self) {
-        for pid in live(&self.0).iter() {
+        for pid in self.0.groups.held().iter() {
             let _ = killpg(Pid::from_raw(*pid as i32), Signal::SIGKILL);
         }
     }

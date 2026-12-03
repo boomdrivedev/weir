@@ -1,6 +1,6 @@
 //! A resident's children, owned, end the groups left over by an owner that
 //! ended, and wait again on the children of an earlier image of their own
-//! owner (resident-children).
+//! owner, which count among its live children (resident-children).
 
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -122,6 +122,22 @@ fn a_child_of_an_earlier_image_is_waited_on_again() {
         assert!(runs(leader), "the child of the earlier image was ended");
         kit.tasks().stop().await;
         assert!(!file.exists(), "the record is still there");
+        ends(leader).await;
+        ends(sleep).await;
+        left.ended();
+    });
+}
+
+#[test]
+fn a_child_of_an_earlier_image_counts() {
+    kit::run(Setup::default(), |kit| async move {
+        let left = group_left();
+        let (leader, sleep) = (left.leader, left.sleep);
+        recorded(kit.state(), leader, this());
+        let count = kit.children().await.count();
+        assert_eq!(*count.borrow(), 1);
+        kit.tasks().stop().await;
+        assert_eq!(*count.borrow(), 0);
         ends(leader).await;
         ends(sleep).await;
         left.ended();

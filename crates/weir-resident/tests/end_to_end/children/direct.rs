@@ -1,17 +1,28 @@
 //! A process with no runtime starts its children the same way: in a
 //! group of their own, recorded under the owner that the process names,
-//! killed whole where it drops them, and each run with its own limit and
-//! grace (resident-children).
+//! killed whole where it drops them, looked at with no wait, ended with
+//! their grace, and each run with its own limit and grace
+//! (resident-children).
 
 use std::io::{BufRead, BufReader};
+use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use weir_bounded::GRACE;
-use weir_resident::children::{record, Call, Direct, Stopped};
+use weir_resident::children::{record, Call, Direct, DirectChild, Stopped};
 use weir_resident::kit::{self, Setup};
 
-use crate::support::{runs, this};
+use crate::support::{ends, runs, this, LOOK};
+
+/// The first line that `child` prints, trimmed.
+fn first_line(child: &mut DirectChild) -> String {
+    let mut said = String::new();
+    BufReader::new(child.stdout().expect("the child's output is piped"))
+        .read_line(&mut said)
+        .expect("the child's output reads");
+    said.trim().to_string()
+}
 
 #[test]
 fn a_dropped_child_ends_with_its_group() {
@@ -97,5 +108,100 @@ fn a_call_is_given_its_own_grace() {
         assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
         assert_eq!(String::from_utf8(ended.stdout).unwrap(), "graced\n");
         assert_eq!(ended.status.and_then(|status| status.code()), Some(0));
+    });
+}
+
+#[test]
+fn a_look_before_and_after_the_leader_ends() {
+    kit::run(Setup::default(), |kit| async move {
+        let state = kit.state().to_path_buf();
+        let (sleep, first, held, looked, gone, waited) = kit
+            .tasks()
+            .core(move || {
+                let direct = Direct::new(&state).unwrap();
+                let mut sh = Command::new("sh");
+                sh.args(["-c", "sleep 600 & echo $!; read line; exit 3"])
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped());
+                let mut child = direct.start(Call::new("sh", sh)).unwrap();
+                let sleep: u32 = first_line(&mut child).parse().unwrap();
+                let file = direct.folder().join(child.pid().to_string());
+                let first = child.try_wait().unwrap();
+                let held = file.exists();
+                drop(child.stdin());
+                let looked = loop {
+                    if let Some(exit) = child.try_wait().unwrap() {
+                        break exit;
+                    }
+                    std::thread::sleep(LOOK);
+                };
+                (
+                    sleep,
+                    first,
+                    held,
+                    looked,
+                    !file.exists(),
+                    child.wait().unwrap(),
+                )
+            })
+            .await;
+        assert_eq!(first, None, "the first look found the leader ended");
+        assert!(held, "the record of a child that runs was gone");
+        assert_eq!(looked.code(), Some(3), "{looked:?}");
+        assert!(gone, "the record is still there");
+        assert_eq!(waited, looked);
+        ends(sleep).await;
+    });
+}
+
+#[test]
+fn a_child_of_a_process_with_no_runtime_that_ends_on_sigterm() {
+    kit::run(Setup::default(), |kit| async move {
+        let state = kit.state().to_path_buf();
+        let (ended, gone) = kit
+            .tasks()
+            .core(move || {
+                let direct = Direct::new(&state).unwrap();
+                let mut sh = Command::new("sh");
+                sh.args([
+                    "-c",
+                    "trap 'sleep 0.5; exit 7' TERM; echo ready; sleep 600 & wait",
+                ])
+                .stdout(Stdio::piped());
+                let mut child = direct
+                    .start(Call::new("sh", sh).with_grace(GRACE * 5))
+                    .unwrap();
+                assert_eq!(first_line(&mut child), "ready");
+                let file = direct.folder().join(child.pid().to_string());
+                (child.end().unwrap(), !file.exists())
+            })
+            .await;
+        assert_eq!(ended.code(), Some(7), "{ended:?}");
+        assert!(gone, "the record is still there");
+    });
+}
+
+#[test]
+fn a_child_of_a_process_with_no_runtime_that_ignores_sigterm() {
+    kit::run(Setup::default(), |kit| async move {
+        let state = kit.state().to_path_buf();
+        let (sleep, ended, gone) = kit
+            .tasks()
+            .core(move || {
+                let direct = Direct::new(&state).unwrap();
+                let mut sh = Command::new("sh");
+                sh.args(["-c", "trap '' TERM; sleep 600 & echo $!; wait"])
+                    .stdout(Stdio::piped());
+                let mut child = direct
+                    .start(Call::new("sh", sh).with_grace(Duration::from_millis(200)))
+                    .unwrap();
+                let sleep: u32 = first_line(&mut child).parse().unwrap();
+                let file = direct.folder().join(child.pid().to_string());
+                (sleep, child.end().unwrap(), !file.exists())
+            })
+            .await;
+        assert_eq!(ended.signal(), Some(nix::libc::SIGKILL), "{ended:?}");
+        assert!(gone, "the record is still there");
+        ends(sleep).await;
     });
 }

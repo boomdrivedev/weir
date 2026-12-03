@@ -132,8 +132,10 @@ enum Why {
 }
 
 /// Sends `signal` to the group of the leader `pid`, whatever it answers: a
-/// group gone meanwhile is what was asked for.
-fn signal_group(pid: u32, signal: Signal) {
+/// group gone meanwhile is what was asked for. A child of a process with no
+/// runtime takes it too, so that both forms kill what is left of a group
+/// the same way.
+pub(super) fn signal_group(pid: u32, signal: Signal) {
     let _ = killpg(Pid::from_raw(pid as i32), signal);
 }
 
