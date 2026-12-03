@@ -61,7 +61,9 @@ fn named(value: &OsStr) -> Option<(Owner, PathBuf)> {
 impl Direct {
     /// The child call of this process, whose state folder is `state`. Its
     /// records name the owner that the variable [`OWNER`] names, in that
-    /// owner's folder, else this process, in `state`'s `children/`. The
+    /// owner's folder, else this process, in `state`'s `children/`, which
+    /// it makes. The state folder, or the owner's, must already stand: it
+    /// is never made, and where it is not there, the call fails. The
     /// variable stays in this process's environment, which no thread
     /// changes, and is taken out of each child's.
     pub fn new(state: &Path) -> io::Result<Direct> {

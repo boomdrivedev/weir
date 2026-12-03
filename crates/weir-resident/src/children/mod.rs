@@ -332,7 +332,8 @@ impl Children {
     /// the stop of `tasks`, at most `limit` at one time. Reads this
     /// process's pid and start time, makes `children/` in the folder, and
     /// runs the sweep before its first child. Runs on the resident's
-    /// runtime.
+    /// runtime. The state folder must already stand: it is never made, and
+    /// where it is not there, the call fails.
     pub async fn own(state: &Path, tasks: &Tasks, limit: usize) -> io::Result<Children> {
         Children::own_watched(state, tasks, limit, None).await
     }

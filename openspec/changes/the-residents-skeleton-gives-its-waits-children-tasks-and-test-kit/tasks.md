@@ -60,4 +60,4 @@
 
 - [x] 7.1 weir-resident's crate document in `src/lib.rs` and its `description` in `Cargo.toml` name its parts, the store, the wait, the children, the tasks and the kit, each with the claim that binds it, and each new module's document says what it holds and names no tool. Proved by `devenv shell -- moon run weir-resident:lint`.
 - [x] 7.2 Each module's document says what its part does now: the owner's guard and its kill on the edge, the output in temporary files, `Direct`'s own limit and grace, the minute that keeps nothing, the kit's end under its limit; the owner task is given what it holds as one value, with no `allow` of clippy; and the one `KILLED_FOR` is weir-bounded's. Proved by `devenv shell -- moon run weir-resident:lint`.
-- [ ] 7.3 The documents of `Children::own` and `Direct::new` say that the state folder must already stand, since neither makes it. Proved by `devenv shell -- moon run weir-resident:lint`.
+- [x] 7.3 The documents of `Children::own` and `Direct::new` say that the state folder must already stand, since neither makes it. Proved by `devenv shell -- moon run weir-resident:lint`.
