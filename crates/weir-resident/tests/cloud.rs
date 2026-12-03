@@ -269,8 +269,8 @@ fn a_note_reaches_a_second_host() {
             notes(&reader)
         );
         let folders = [writer.folder().to_path_buf(), reader.folder().to_path_buf()];
-        writer.shut().await;
-        reader.shut().await;
+        writer.shut().await.unwrap();
+        reader.shut().await.unwrap();
         folders
     });
     let tokens: Vec<String> = [&first, &second]

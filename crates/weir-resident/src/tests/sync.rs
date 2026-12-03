@@ -400,7 +400,7 @@ fn a_cloud_served_on_this_machine() {
             upgrade.query.as_deref(),
             Some(format!("storeId={STORE}&transport=ws").as_str())
         );
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -423,7 +423,7 @@ fn the_first_connection() {
         assert_eq!(tokens.asks()[0], (STORE.to_string(), None));
         assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
         assert!(!format!("{store:?}").contains("token-1"), "{store:?}");
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -448,7 +448,7 @@ fn a_reconnection_after_the_cloud_ends_the_socket() {
         assert_eq!(asks[1], (STORE.to_string(), Some("token-1".to_string())));
         assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
         assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-2"));
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -487,7 +487,7 @@ fn a_worker_that_refuses_the_ask() {
             "a connection reached the server"
         );
         assert_eq!(server.upgrades(), vec![]);
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -521,7 +521,7 @@ fn an_object_that_cannot_be_reached() {
             .unwrap();
         within(|| !tokens.asks().is_empty(), "the first ask").await;
         assert!(store.store().is_some(), "the store did not stay open");
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -581,7 +581,7 @@ fn a_server_that_never_answers_the_upgrade() {
             .await
             .unwrap();
         assert!(store.store().is_some(), "the store did not stay open");
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 

@@ -9,6 +9,8 @@
 //! as tasks on the tool's tokio runtime, and one task on the tool's
 //! tracker owns its end
 //! (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
+//! The end returns once the folder's locks are free, so that the store
+//! opens again at once.
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
@@ -36,6 +38,10 @@ pub const STORES: &str = "stores";
 /// open.
 pub const LEADER_LOCK: &str = "leader.lock";
 
+/// The lock that LiveStore's leader holds on the event log in a store's
+/// folder while it leads it: the event log's name with `.lock` added.
+pub const EVENT_LOG_LOCK: &str = "eventlog.db.lock";
+
 /// The file of a store's folder that keeps its client id.
 pub const CLIENT_ID: &str = "client-id";
 
@@ -51,9 +57,16 @@ pub const LOCAL: &str = "local";
 pub const HELD_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long the store's end waits for LiveStore to let the store's
-/// databases go, which a clone of the store that the tool still holds
-/// keeps open, before it lets the store's lock go all the same.
+/// databases and its lock on the event log go, before it lets the store's
+/// lock go all the same and says so. A clone of the store that the tool
+/// still holds keeps them, and a child that the process forked keeps a
+/// copy of the lock until it runs its program.
 pub const RELEASED_WITHIN: Duration = Duration::from_secs(5);
+
+/// How often the store's end looks again at what it waits for: on tokio's
+/// clock for the store's databases, and on the system's clock for
+/// LiveStore's lock, which another process can hold.
+const LOOKS_EVERY: Duration = Duration::from_millis(10);
 
 /// The most letters of a store's name, as the cloud takes it.
 const NAME_MOST: usize = 32;
@@ -236,6 +249,37 @@ impl fmt::Display for CommitError {
 
 impl std::error::Error for CommitError {}
 
+/// Why a store's end returned with a lock of its folder still held,
+/// naming the folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EndError {
+    /// LiveStore's lock on the event log was still held at the end's
+    /// bound: a clone of the store that the tool keeps holds it, or a child
+    /// that the process forked holds a copy of it and has not yet run its
+    /// program. The end let the store's lock go all the same.
+    Held {
+        /// The store's folder.
+        folder: PathBuf,
+        /// The bound.
+        within: Duration,
+    },
+}
+
+impl fmt::Display for EndError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            EndError::Held { folder, within } => write!(
+                f,
+                "LiveStore's lock {EVENT_LOG_LOCK} in the store at {} was still held after {} seconds, so the store's end let {LEADER_LOCK} go all the same",
+                folder.display(),
+                within.as_secs()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for EndError {}
+
 /// What a tool gives to open its store for a drive.
 pub struct Opening {
     /// The tool's state folder, which holds `stores/`.
@@ -276,8 +320,12 @@ pub struct OpenStore {
     backend: Backend,
     parts: Parts,
     shut: CancellationToken,
-    ended: watch::Receiver<bool>,
+    ended: watch::Receiver<Ended>,
 }
+
+/// The store's end, once it is done: its locks let go, or why one was
+/// still held.
+type Ended = Option<Result<(), EndError>>;
 
 /// LiveStore's store and its leader, which the store's end takes, so that
 /// LiveStore lets the store's databases go though the tool still holds the
@@ -361,8 +409,17 @@ pub async fn open(
 
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
-    let (ended_tx, ended) = watch::channel(false);
-    tasks.spawn(end(parts.clone(), lock, halt, stop, shut.clone(), ended_tx));
+    let (ended_tx, ended) = watch::channel(None);
+    tasks.spawn(end(
+        parts.clone(),
+        tasks.clone(),
+        folder.clone(),
+        lock,
+        halt,
+        stop,
+        shut.clone(),
+        ended_tx,
+    ));
     Ok(OpenStore {
         id,
         folder,
@@ -478,12 +535,21 @@ impl OpenStore {
     }
 
     /// Shuts the store, once: its session drains, its leader stops, and
-    /// then its lock goes. Returns once the store's end is done, whether
-    /// this call, an earlier one or the stop token ended it.
-    pub async fn shut(&self) {
+    /// then its locks go. Returns once the store's end is done, whether
+    /// this call, an earlier one or the stop token ended it, so that the
+    /// store opens again at once. Fails where LiveStore's lock on the event
+    /// log was still held at [`RELEASED_WITHIN`], naming the folder.
+    pub async fn shut(&self) -> Result<(), EndError> {
         self.shut.cancel();
         let mut ended = self.ended.clone();
-        let _ = ended.wait_for(|ended| *ended).await;
+        let done = ended
+            .wait_for(Option::is_some)
+            .await
+            .map(|done| done.clone());
+        // The end's task sends before it returns, so the channel closes
+        // with no end only where the runtime dropped the task, and no shut
+        // runs then.
+        done.ok().flatten().unwrap_or(Ok(()))
     }
 }
 
@@ -494,19 +560,29 @@ impl Drop for OpenStore {
     }
 }
 
-/// The task that owns the store's end: it waits on `stop` or on the tool's
-/// shut, whichever comes first, says the end has begun, then halts the
-/// store's calls, takes the
-/// store and its leader from the open store, drains the session, stops
-/// the leader, waits for LiveStore to let the store's databases go, and
-/// only then lets its lock go.
+/// The task that owns the store's end, led in `folder`: it waits on
+/// `stop` or on the tool's shut, whichever comes first, says the end has
+/// begun, then halts the store's calls, takes the store and its leader
+/// from the open store, drains the session, stops the leader, waits for
+/// LiveStore to let the store's databases and its lock on the event log
+/// go, and only then lets `lock` go.
+///
+/// A child that the process forks holds a copy of each of its descriptors
+/// until it runs its program, and a lock taken with `flock` holds while
+/// any copy of its descriptor is open. So the end waits until LiveStore's
+/// lock is free, while `lock` keeps a second leader out, and then unlocks
+/// `lock` for each of its copies before it closes it. Each look at
+/// LiveStore's lock runs on the blocking pool, as a task of `tasks`. The
+/// wait stops at [`RELEASED_WITHIN`] on tokio's clock.
 async fn end(
     held: Parts,
+    tasks: TaskTracker,
+    folder: PathBuf,
     lock: File,
     halt: Halt,
     stop: CancellationToken,
     shut: CancellationToken,
-    ended: watch::Sender<bool>,
+    ended: watch::Sender<Ended>,
 ) {
     tokio::select! {
         () = stop.cancelled() => {}
@@ -515,20 +591,73 @@ async fn end(
     shut.cancel();
     halt.halt();
     let taken = parts(&held).take();
+    let mut done = Ok(());
     if let Some((store, leader)) = taken {
         store.shutdown(None).await;
         leader.shutdown().await;
         let databases = Arc::downgrade(leader.db());
         drop((store, leader));
-        let _ = tokio::time::timeout(RELEASED_WITHIN, async {
+        let released = tokio::time::timeout(RELEASED_WITHIN, async {
             while databases.strong_count() > 0 {
-                tokio::time::sleep(Duration::from_millis(10)).await;
+                tokio::time::sleep(LOOKS_EVERY).await;
             }
+            free(&tasks, folder.join(EVENT_LOG_LOCK)).await;
         })
         .await;
+        if released.is_err() {
+            done = Err(EndError::Held {
+                folder,
+                within: RELEASED_WITHIN,
+            });
+        }
     }
+    // An unlock that fails leaves the lock to go as its last copy closes,
+    // as it went before the end unlocked it.
+    let _ = lock.unlock();
     drop(lock);
-    ended.send_replace(true);
+    ended.send_replace(Some(done));
+}
+
+/// Returns once no one holds the lock at `path`, which another process
+/// can hold, looking at it again and again on the blocking pool as tasks
+/// of `tasks`.
+///
+/// A look on the blocking pool keeps a paused clock still, as a test's
+/// clock stands still while a real child runs, so a test's clock does not
+/// run on to the end's bound while a child holds a copy of the lock for a
+/// moment of the system's time. Each look returns within
+/// [`LOOKS_EVERY`], so none runs on for long past the end's bound.
+async fn free(tasks: &TaskTracker, path: PathBuf) {
+    loop {
+        let path = path.clone();
+        match tasks.spawn_blocking(move || look(&path)).await {
+            Ok(false) => {}
+            Ok(true) | Err(_) => return,
+        }
+    }
+}
+
+/// Looks once at the lock at `path`. Where no one holds it, it takes the
+/// lock with no wait, unlocks it for each copy of its descriptor, so that
+/// a child forked meanwhile keeps no hold, and answers true. Where someone
+/// holds it, it pauses for [`LOOKS_EVERY`] and answers false. It answers
+/// true where the lock cannot be opened or taken.
+fn look(path: &Path) -> bool {
+    let Ok(file) = File::open(path) else {
+        return true;
+    };
+    match file.try_lock() {
+        Ok(()) => {
+            let _ = file.unlock();
+            true
+        }
+        Err(TryLockError::WouldBlock) => {
+            drop(file);
+            std::thread::sleep(LOOKS_EVERY);
+            false
+        }
+        Err(TryLockError::Error(_)) => true,
+    }
 }
 
 /// The lock of the store's folder, taken with no wait.
