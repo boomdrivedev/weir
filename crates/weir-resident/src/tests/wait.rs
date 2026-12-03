@@ -232,7 +232,7 @@ mod until {
             let mut watch = store.watch(note(N1)).unwrap();
             let (answer, ()) = tokio::join!(watch.until(&stop, archived_text), async {
                 tokio::time::sleep(Duration::from_secs(5)).await;
-                store.shut().await;
+                store.shut().await.unwrap();
             });
             assert_eq!(answer, Err(Ended::Shut));
             assert!(answer.unwrap_err().to_string().contains("shut"));

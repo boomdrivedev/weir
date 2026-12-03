@@ -57,13 +57,13 @@ fn events_held_across_an_end() {
             ])
             .await
             .unwrap();
-        first.shut().await;
+        first.shut().await.unwrap();
         let again = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
         assert_eq!(
             notes_of(&again.store().unwrap()),
             vec![pair("note-1", "Milk."), pair("note-2", "Bread.")]
         );
-        again.shut().await;
+        again.shut().await.unwrap();
     });
 }
 
@@ -124,7 +124,7 @@ fn a_commit_to_a_stopped_leader() {
             assert!(words.contains("notes_local"), "{words}");
             assert!(words.contains("the leader's materializer fails"), "{words}");
         }
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -153,7 +153,7 @@ fn a_stop_token_cancelled() {
             .commit(vec![note("note-1", "Milk.").into()])
             .await
             .unwrap();
-        again.shut().await;
+        again.shut().await.unwrap();
     });
 }
 
@@ -164,10 +164,10 @@ fn a_store_shut_then_its_stop_token_cancelled() {
         let tasks = TaskTracker::new();
         let stop = CancellationToken::new();
         let first = notes_with(state.path(), schema(), &tasks, stop.clone()).await;
-        first.shut().await;
+        first.shut().await.unwrap();
         let again = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
         stop.cancel();
-        first.shut().await;
+        first.shut().await.unwrap();
         tokio::task::yield_now().await;
         again
             .commit(vec![note("note-1", "Milk.").into()])
@@ -181,7 +181,7 @@ fn a_store_shut_then_its_stop_token_cancelled() {
         .await
         .expect_err("the second store still holds its lock");
         assert!(matches!(held, crate::store::OpenError::Held(_)), "{held:?}");
-        again.shut().await;
+        again.shut().await.unwrap();
     });
 }
 
@@ -195,13 +195,13 @@ fn a_store_opened_again_after_its_end() {
             .commit(vec![note("note-1", "Milk.").into()])
             .await
             .unwrap();
-        first.shut().await;
+        first.shut().await.unwrap();
         let again = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
         assert_eq!(
             notes_of(&again.store().unwrap()),
             vec![pair("note-1", "Milk.")]
         );
-        again.shut().await;
+        again.shut().await.unwrap();
         drop(first);
     });
 }

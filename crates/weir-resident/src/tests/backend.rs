@@ -110,7 +110,7 @@ fn backend(drive: &str, write: impl FnOnce(&Path) -> PathBuf) -> (Backend, usize
             .await
             .unwrap();
         let backend = store.backend().clone();
-        store.shut().await;
+        store.shut().await.unwrap();
         (backend, tokens.0.load(Ordering::SeqCst))
     })
 }
@@ -232,7 +232,7 @@ fn a_store_of_local_open_and_committed() {
             .commit(vec![note("note-1", "Milk.").into()])
             .await
             .unwrap();
-        store.shut().await;
+        store.shut().await.unwrap();
     });
     assert_eq!(
         tokens.0.load(Ordering::SeqCst),

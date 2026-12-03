@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 mod backend;
 mod children;
 mod commit;
+#[cfg(feature = "kit")]
+mod end;
 mod fixtures;
 mod folder;
 mod ids;

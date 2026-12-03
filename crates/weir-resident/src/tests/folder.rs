@@ -49,7 +49,7 @@ fn the_folder_of_a_store() {
             folder.join("eventlog.db").is_file(),
             "no event log in {folder:?}"
         );
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -76,7 +76,7 @@ fn a_second_opening_of_a_store() {
             .expect("the first stays open")
             .commit(super::note("note-1", "the first stays open"))
             .unwrap();
-        first.shut().await;
+        first.shut().await.unwrap();
     });
 }
 
@@ -95,7 +95,7 @@ fn a_client_id_made_at_the_first_opening() {
         );
         assert_eq!(store.client_id(), made);
         assert_eq!(store.store().unwrap().client_id(), made);
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
 
@@ -106,11 +106,11 @@ fn a_client_id_kept() {
         let tasks = TaskTracker::new();
         let first = notes(state.path(), &tasks).await.unwrap();
         let made = first.client_id().to_string();
-        first.shut().await;
+        first.shut().await.unwrap();
         let again = notes(state.path(), &tasks).await.unwrap();
         assert_eq!(again.client_id(), made);
         assert_eq!(kept(again.folder()), made);
-        again.shut().await;
+        again.shut().await.unwrap();
     });
 }
 
@@ -126,6 +126,6 @@ fn a_client_id_that_the_folder_holds_before_the_first_opening() {
         assert_eq!(store.client_id(), "atlas");
         assert_eq!(store.store().unwrap().client_id(), "atlas");
         assert_eq!(kept(&folder), "atlas");
-        store.shut().await;
+        store.shut().await.unwrap();
     });
 }
