@@ -1,9 +1,14 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive opened in its own folder of the tool's state, led by one process, committed to and shut once, and synced with the store's object in the cloud while host.toml names its drive"
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, and the test kit on a paused clock"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
+[features]
+# The test kit, which a tool takes in its dev-dependencies alone: a test's
+# runtime on tokio's paused clock.
+kit = ["tokio/test-util"]
 
 [dependencies]
 livestore.workspace = true
@@ -19,6 +24,12 @@ weir-bounded = { path = "../weir-bounded" }
 time.workspace = true
 getrandom.workspace = true
 url.workspace = true
+process-wrap.workspace = true
+nix.workspace = true
+sysinfo.workspace = true
+# A child's input and its output in unnamed temporary files, as
+# weir-bounded keeps them, and the kit's scratch state folder.
+tempfile.workspace = true
 
 [dev-dependencies]
 # The tests' runtime of several threads, the paused clock of the test of a
@@ -33,7 +44,6 @@ tokio = { workspace = true, features = [
 # The test of the test store's committed Rust compares it with what weir's
 # generator writes from the store's schema.
 weir-schema = { path = "../weir-schema" }
-tempfile.workspace = true
 # The tests' events, and the stand-in member's routes of the cloud's stage.
 serde.workspace = true
 serde_json.workspace = true
@@ -42,6 +52,13 @@ uuid.workspace = true
 
 [lib]
 doctest = false
+
+# The contract tests of the seams with a real program: each starts real
+# children through the kit.
+[[test]]
+name = "end_to_end"
+path = "tests/end_to_end/main.rs"
+required-features = ["kit"]
 
 [lints]
 workspace = true

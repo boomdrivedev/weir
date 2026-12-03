@@ -1,0 +1,119 @@
+# Spec Delta
+
+## Purpose
+
+What a unit test of a tool takes from the resident's skeleton, so that the test starts no process unless it must, waits on no real time, and leaves nothing that runs.
+
+## ADDED Requirements
+
+### Requirement: A kit runs a test on a paused clock
+
+A kit SHALL run its test on a tokio runtime of one thread, with tokio's clock paused, and with the edge's clock at the start time that the test's setup gives, else `2026-01-01T00:00:00Z`.
+
+#### Scenario: An hour that passes at once
+- **WHEN** a kit's test sleeps for one hour
+- **THEN** the sleep returns with no hour of real time, and the kit's clock reads one hour after its start
+
+### Requirement: A kit gives a scratch state folder that goes with it
+
+A kit SHALL give its test a state folder of its own, made new for the test, and SHALL remove the folder at the kit's end.
+
+#### Scenario: The state folder of a kit
+- **WHEN** a kit's test writes a file in the kit's state folder
+- **THEN** the file is there for the test, and the folder is gone after the kit's end
+
+### Requirement: A kit opens a store for its test
+
+A kit SHALL open a store of the schema that the test gives, in the kit's state folder, for the drive `local`, through the same opening that a tool takes. The store SHALL never sync, and SHALL shut at the kit's end.
+
+#### Scenario: A test store and a wait on it
+- **WHEN** a kit's test opens a store, waits until the note `n1` is written, and commits the event that writes it
+- **THEN** the wait returns, and no network is reached
+
+### Requirement: A kit fakes the child call with a script
+
+A kit SHALL give a fake of the child call that answers each call by the program, the arguments and the answer that the test scripts. The fake SHALL start no process, and SHALL keep each call for the test to read. A call that the test did not script SHALL fail, naming the program and its arguments.
+
+#### Scenario: A scripted call
+- **WHEN** a test scripts `git rev-parse HEAD` to exit 0 with `abc` on its output, and the code under test calls `git rev-parse HEAD`
+- **THEN** the call gets exit 0 and `abc`, no process starts, and the kit holds the one call
+
+#### Scenario: A call the test did not script
+- **WHEN** the code under test calls `git fetch`, which the test did not script
+- **THEN** the call fails, naming `git` and `fetch`
+
+### Requirement: A kit's real child is the tool's child, and ends with the kit
+
+A kit SHALL give its test the same child call that a resident takes, with its records in the kit's state folder. At the kit's end, weir SHALL end each group that the kit's children still hold, whether the test passed, failed or panicked.
+
+#### Scenario: A test that forgets its child
+- **WHEN** a kit's test starts `sh`, which starts `sleep` in its group, and the test ends without ending the child
+- **THEN** at the kit's end `sh` and `sleep` are both killed, and `children/` holds no record
+
+#### Scenario: A test that panics
+- **WHEN** a kit's test starts a child and then panics
+- **THEN** the child's group ends, and the test fails with its own panic
+
+### Requirement: A kit stops each server with the server's own command
+
+A kit SHALL take, with each server that a test starts, the command that stops the server. At the kit's end, weir SHALL run each such command through the child call, and then SHALL end each group that is left. Where the kit's end runs past the test's limit, the kit SHALL run, as it does after a panic, each stop command that its end did not start.
+
+#### Scenario: A server that leaves its group
+- **WHEN** a kit's test starts a server that moves into a session of its own, and gives the kit the server's stop command
+- **THEN** at the kit's end the kit runs the stop command, and the server has ended
+
+#### Scenario: A stop command that hangs
+- **WHEN** a kit's test with a limit of 1 second gives the kit two stop commands, the first of which never ends, and returns
+- **THEN** the test fails at its limit, and the kit runs the second stop command
+
+### Requirement: The paused clock stands still while a real child runs
+
+While a kit's real child runs, the kit's clock SHALL move only when the test moves it. A grace that weir gives a real child SHALL pass only when the test moves the clock past it.
+
+#### Scenario: A grace moved by the test
+- **WHEN** a kit's test ends a real child that ignores `SIGTERM`
+- **THEN** weir sends no `SIGKILL` until the test moves the clock past the child's grace, and then the child's group ends
+
+### Requirement: No real child of a test runs past its limit
+
+Each real child that a kit starts SHALL carry a limit: its call's own, else the kit's limit of 10 minutes. The kit SHALL measure the limit on the system's clock, not on the test's paused clock. At the limit, the kit SHALL kill the child's group, the call SHALL answer that the child was stopped at its limit, and the test SHALL fail, naming the child's word and its limit. No test SHALL assert a speed from the limit.
+
+#### Scenario: A real child that never ends
+- **WHEN** a kit's test starts a real child `sleep 600` with a limit of 1 second, and awaits its end
+- **THEN** the child's group ends at the limit, the await returns, and the test fails, naming the child's word and its limit
+
+### Requirement: No test runs past its limit
+
+A kit's test SHALL carry a limit: its setup's, else 10 minutes. The kit SHALL measure the limit on the system's clock. The kit's end after the test SHALL run under the same limit. Where the test, or the kit's end, still runs at its limit, the kit SHALL end as it ends after a panic, and the test SHALL fail, naming the limit. No test SHALL assert a speed from the limit.
+
+#### Scenario: A test that awaits what nothing sends
+- **WHEN** a kit's test with a limit of 1 second awaits a channel that nothing sends on, and starts no child
+- **THEN** the test fails at its limit, naming the limit, and the kit's state folder is gone
+
+#### Scenario: A kit's end that waits on a task that ignores its stop
+- **WHEN** a kit's test with a limit of 1 second starts a task on the kit's tasks that ignores its stop, and returns
+- **THEN** the test fails at its limit, naming the limit, and the kit's state folder is gone
+
+### Requirement: A test that blocks its thread ends at its limit
+
+Where the runtime of a kit's test does not answer the test's limit within 2 seconds, as where the test blocks the kit's one thread, weir SHALL end each kit that is live in the test's process as a kit ends after a panic: it SHALL run each of the kit's stop commands that has not run, kill the kit's children's groups and remove the kit's state folder. weir SHALL then end the test's process, failed, naming the limit.
+
+#### Scenario: A test that blocks its thread
+- **WHEN** a kit's test with a limit of 1 second blocks the kit's one thread
+- **THEN** the test's process ends, failed, naming the limit
+
+#### Scenario: A test that blocks its thread beside another kit
+- **WHEN** a kit's test with a limit of 1 second blocks the kit's one thread, while another kit's test in the same process holds a server in a session of its own and a child `sh` that starts `sleep` in its group
+- **THEN** the other kit runs the server's stop command and the server ends, `sh` and `sleep` are killed, the state folders of both kits are gone, and the test's process ends, failed, naming the limit
+
+### Requirement: No kit starts a child that outlives a blocked test's process
+
+Where weir ends the kits of a test's process whose test blocks its thread, weir SHALL run every kit's stop commands before it kills any kit's groups, and a kit that starts once weir begins to end the kits SHALL wait for the process's end and start nothing. weir SHALL close each kit's children to new records before it reads the kit's records, so that a child started while they are closed fails at its record and runs no process, and SHALL remove no record before it kills its group.
+
+#### Scenario: Kits that start as a blocked test's process ends
+- **WHEN** a kit's test with a limit of 1 second blocks the kit's one thread, while a kit listed before it in the same process starts a child `sh` that starts `sleep` in its group as another kit's server's stop command runs, and a kit starts then
+- **THEN** `sh` and `sleep` are killed, the server ends, the kit that started then starts no child, the state folders of the kits listed are gone, and the test's process ends, failed, naming the limit
+
+#### Scenario: A start once a kit's children close
+- **WHEN** weir closes a listed kit's children to new records as it ends the kits of a blocked test's process, and the kit's test then starts a child `touch`
+- **THEN** the start fails at its record, `touch` does not run, and once weir has killed the kit's groups, the kit's state folder is gone

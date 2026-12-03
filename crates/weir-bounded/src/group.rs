@@ -7,10 +7,11 @@ use std::time::{Duration, Instant};
 /// How often a group asked to end is looked at within its grace.
 const ASKED_LOOK: Duration = Duration::from_millis(50);
 
-/// How often a killed group is looked at, and for how long at most: the
-/// most a try waits for its leader after the kill.
+/// How often a killed group is looked at.
 const KILLED_LOOK: Duration = Duration::from_millis(20);
-pub(crate) const KILLED_FOR: Duration = Duration::from_secs(5);
+
+/// The most a call waits for a group's leader after the group is killed.
+pub const KILLED_FOR: Duration = Duration::from_secs(5);
 
 /// Ends the process group `group`: asks it to end, waits up to `grace`
 /// for it to go, then kills what is left and waits up to five seconds for

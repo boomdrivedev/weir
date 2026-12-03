@@ -133,8 +133,33 @@ livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "
 livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
-# The runtime that LiveStore's store runs on, and the resident's edge.
-tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+# The runtime that LiveStore's store runs on, and the resident's edge: its
+# runtime of several threads that main builds, its children, their input
+# and output, and the signal that says one ended.
+tokio = { version = "1", features = [
+  "rt",
+  "rt-multi-thread",
+  "sync",
+  "time",
+  "macros",
+  "process",
+  "signal",
+  "io-util",
+] }
+# A resident's children, each the leader of a process group of its own,
+# killed whole where it is dropped, on the edge's runtime and in a process
+# with no runtime (each-worker-starts-through-process-wrap).
+process-wrap = { version = "11", default-features = false, features = [
+  "tokio1",
+  "std",
+  "process-group",
+  "kill-on-drop",
+] }
+# A child's record written between its fork and its exec, a group's
+# signal, and the wait on a child of an earlier image.
+nix = { version = "0.31", features = ["signal", "process", "fs"] }
+# A process's start time, read by the sweep of leftover groups.
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 # TaskTracker and CancellationToken, the resident's tasks and their stop,
 # and no actor crate.
 tokio-util = { version = "0.7", features = ["rt"] }

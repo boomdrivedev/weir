@@ -2,7 +2,9 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # weir-resident: the resident's skeleton, the one weir crate that keeps
 # state (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state):
-# a tool's store for a drive and its sync. One task per check
+# a tool's store for a drive and its sync, its waits, its children, its
+# tasks, and the test kit of its feature `kit`, which the lint, the
+# typecheck and the tests check with every feature on. One task per check
 # (one-task-per-check), each declaring everything it reads: weir-attach
 # and weir-bounded, which the crate takes, and weir-schema, which the test
 # of the test store's committed Rust reads, among them. moon walks the disk
@@ -17,19 +19,19 @@ tasks:
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   lint:
-    command: 'cargo clippy -p weir-resident --all-targets -- -D warnings'
+    command: 'cargo clippy -p weir-resident --all-targets --all-features -- -D warnings'
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   typecheck:
-    command: 'cargo check -p weir-resident --all-targets'
+    command: 'cargo check -p weir-resident --all-targets --all-features'
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # The tests open their stores in scratch folders and serve the sync on
   # 127.0.0.1 in the test; they reach no other network.
   test:
-    command: 'cargo test -p weir-resident'
+    command: 'cargo test -p weir-resident --all-features'
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}

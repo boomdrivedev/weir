@@ -9,12 +9,28 @@ use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue,
 use serde::{Deserialize, Serialize};
 
 mod backend;
+mod children;
 mod commit;
 mod fixtures;
 mod folder;
 mod ids;
+#[cfg(feature = "kit")]
+mod kit;
 mod names;
 mod sync;
+#[cfg(feature = "kit")]
+mod tasks;
+#[cfg(feature = "kit")]
+mod wait;
+
+// The test store's Rust as weir-schema wrote it, which a test of the crate
+// holds byte for byte, so the crate's format task leaves it as prettyplease
+// laid it out.
+#[cfg(feature = "kit")]
+#[rustfmt::skip]
+#[allow(dead_code)]
+#[path = "../../tests/fixtures/test-store/rust/mod.rs"]
+mod test_store;
 
 /// The one event of the tests' store: a note was written.
 #[derive(livestore_schema::Event, Serialize, Deserialize, Clone, Debug)]
@@ -57,4 +73,51 @@ pub(crate) fn runtime() -> tokio::runtime::Runtime {
         .enable_all()
         .build()
         .expect("a runtime")
+}
+
+/// The test store's schema: its two events, and the table `notes` whose
+/// row of each note they write.
+#[cfg(feature = "kit")]
+pub(crate) fn test_store() -> Arc<Schema> {
+    use test_store::v1::{NoteArchived, NoteWritten};
+    Schema::builder()
+        .table(
+            Table::new("notes")
+                .column(Column::text("id").primary_key())
+                .column(Column::text("text"))
+                .column(Column::integer("archived")),
+        )
+        .materialize::<NoteWritten, _>(|note, _| {
+            Ok::<_, MaterializeError>(SqlStatement::new(
+                r#"insert into "notes" ("id", "text", "archived") values (?, ?, 0)
+                   on conflict ("id") do update set "text" = excluded."text""#,
+                vec![SqlValue::Text(note.id.0), SqlValue::Text(note.text)],
+            ))
+        })
+        .materialize::<NoteArchived, _>(|note, _| {
+            Ok::<_, MaterializeError>(SqlStatement::new(
+                r#"update "notes" set "archived" = 1 where "id" = ?"#,
+                vec![SqlValue::Text(note.id.0)],
+            ))
+        })
+        .build()
+}
+
+/// The test store's event that writes the note `id` with `text`.
+#[cfg(feature = "kit")]
+pub(crate) fn written(id: &str, text: &str) -> livestore_schema::EventInput {
+    test_store::v1::NoteWritten {
+        id: id.to_string().into(),
+        text: text.to_string(),
+    }
+    .into()
+}
+
+/// The test store's event that archives the note `id`.
+#[cfg(feature = "kit")]
+pub(crate) fn archived(id: &str) -> livestore_schema::EventInput {
+    test_store::v1::NoteArchived {
+        id: id.to_string().into(),
+    }
+    .into()
 }

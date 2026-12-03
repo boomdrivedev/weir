@@ -9,7 +9,7 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use weir_bounded::{end_group, output, output_kept, Halt, Stopped, GRACE};
+use weir_bounded::{end_group, output, output_given, output_kept, Halt, Stopped, GRACE};
 
 #[test]
 fn a_group_already_gone_is_left_alone() {
@@ -172,4 +172,41 @@ fn what_passes_the_kept_part_is_said_cut() {
     assert!(ended.stderr_cut);
     assert_eq!(ended.stdout, b"out");
     assert!(!ended.stdout_cut);
+}
+
+#[test]
+fn a_given_input_is_read_and_the_leader_is_named() {
+    let mut leader = None;
+    let ended = output_given(
+        &mut Command::new("cat"),
+        Some(b"given"),
+        None,
+        GRACE,
+        u64::MAX,
+        &Halt::default(),
+        |pid| leader = Some(pid),
+    )
+    .expect("cat runs");
+    assert_eq!(ended.stopped, None, "{ended:?}");
+    assert_eq!(ended.stdout, b"given");
+    let leader = leader.expect("the leader is named") as libc::pid_t;
+    assert!(gone_within_a_second(leader), "the leader {leader} is left");
+}
+
+#[test]
+fn a_group_is_given_the_grace_its_caller_gives() {
+    let grace = GRACE * 5;
+    let ended = output_given(
+        &mut sh("trap 'sleep 2.5; echo graced; exit 0' TERM; sleep 60 & wait"),
+        None,
+        Some(Duration::from_millis(300)),
+        grace,
+        u64::MAX,
+        &Halt::default(),
+        |_| {},
+    )
+    .expect("sh runs");
+    assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
+    assert_eq!(ended.stdout, b"graced\n");
+    assert_eq!(ended.status.and_then(|status| status.code()), Some(0));
 }
