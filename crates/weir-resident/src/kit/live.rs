@@ -3,9 +3,15 @@
 //! run. cargo's harness runs tests on several threads of one process, so a
 //! watch that ends the process closes the list, so that a kit that starts
 //! then waits for the process's end, and ends each kit on the list first,
-//! as the kit's `Drop` ends one.
+//! as the kit's `Drop` ends one. It closes each kit's children to new
+//! records before it reads them, so that a child that the kit's test
+//! starts while its records are read and its folder goes runs no process.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::ffi::OsString;
+use std::fs::Permissions;
+use std::io;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -82,6 +88,95 @@ impl Live {
             children::kill_recorded(pid);
         }
     }
+
+    /// Closes the kit's children to new records, as the process ends. The
+    /// kit's state folder moves aside, so that no call opens its
+    /// `children/` again by its path, and `children/` takes no record, so
+    /// that a start from a folder opened before fails at its record and
+    /// runs no process.
+    pub(crate) fn close(&self) -> Closed {
+        let mut aside = self.folder.clone().into_os_string();
+        aside.push(".ending");
+        let folder = match std::fs::rename(&self.folder, &aside) {
+            Ok(()) => PathBuf::from(aside),
+            Err(_) => self.folder.clone(),
+        };
+        let closed = Closed {
+            records: folder.join(children::record::FOLDER),
+            folder,
+        };
+        closed.shut();
+        closed
+    }
+}
+
+/// A kit whose children are closed to new records: its state folder, moved
+/// aside, and that folder's `children/`.
+pub(crate) struct Closed {
+    folder: PathBuf,
+    records: PathBuf,
+}
+
+impl Closed {
+    /// `children/` takes no record: a child's write of its record fails.
+    fn shut(&self) {
+        let _ = std::fs::set_permissions(&self.records, Permissions::from_mode(0o500));
+    }
+
+    /// `children/` takes records again, so that its records can go.
+    fn open(&self) {
+        let _ = std::fs::set_permissions(&self.records, Permissions::from_mode(0o700));
+    }
+
+    /// Kills each group that the records name, then removes the records,
+    /// `children/` and the folder. A record goes only while `children/`
+    /// takes records, so it takes them again for the removal. A record
+    /// that lands meanwhile keeps `children/` there: the kit shuts it
+    /// again, kills the group that the record names and removes it, until
+    /// `children/` goes, after which no record lands. Where a name in
+    /// `children/` does not go, `children/` stays shut, and the folder with
+    /// it.
+    pub(crate) fn end(self) {
+        loop {
+            let names = names(&self.records);
+            for name in &names {
+                if let Some(pid) = name.to_str().and_then(|name| name.parse::<u32>().ok()) {
+                    children::kill_recorded(pid);
+                }
+            }
+            self.open();
+            let removed =
+                names
+                    .iter()
+                    .all(|name| match std::fs::remove_file(self.records.join(name)) {
+                        Ok(()) => true,
+                        Err(error) => error.kind() == io::ErrorKind::NotFound,
+                    });
+            match std::fs::remove_dir(&self.records) {
+                Ok(()) => break,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => break,
+                Err(_) => {
+                    self.shut();
+                    if !removed {
+                        return;
+                    }
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+/// The names in `folder`, each that reads.
+fn names(folder: &Path) -> Vec<OsString> {
+    std::fs::read_dir(folder)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.file_name())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// A kit's place on the list, which it leaves at its drop.
@@ -127,8 +222,9 @@ impl Drop for Listed {
 /// Closes the list, so that a kit that starts now waits for the process's
 /// end, and ends each kit on it as the kit's `Drop` ends one, with no
 /// runtime: each stop command that has not run runs, kit after kit; then,
-/// once every stop command has run, each recorded group is killed and the
-/// kit's folder goes, kit after kit, just before the process ends.
+/// once every stop command has run, kit after kit, the kit's children are
+/// closed to new records, each recorded group is killed and the kit's
+/// folder goes, just before the process ends.
 pub(crate) fn end_each() {
     let live: Vec<Arc<Live>> = {
         let mut list = list();
@@ -139,7 +235,6 @@ pub(crate) fn end_each() {
         kit.stop_each();
     }
     for kit in &live {
-        kit.kill_each();
-        let _ = std::fs::remove_dir_all(&kit.folder);
+        kit.close().end();
     }
 }

@@ -393,9 +393,17 @@ while a real child runs.
   and removes the kit's folder. It runs every kit's stop commands
   before it kills any kit's groups, so that a child that a kit starts
   while a stop command runs is recorded in a folder that still stands,
-  and is killed just before the process ends. It then writes the limit
-  on standard error past the test's capture, and ends the test's
-  process, failed.
+  and is killed just before the process ends. Before it reads a kit's
+  records, it closes the kit's children to new records: it moves the
+  kit's folder aside, so that no call opens its `children/` again by
+  its path, and makes `children/` read-only, so that a start from a
+  folder opened before fails at its record and runs no process. A
+  record goes only while `children/` takes records, so the watch opens
+  `children/` again to remove the records that it read and killed. A
+  record that lands meanwhile keeps `children/` there, and the watch
+  shuts it again and kills that group too, until `children/` goes,
+  after which no record lands. It then writes the limit on standard
+  error past the test's capture, and ends the test's process, failed.
 
 A limit is the call's own ceiling, as weir-bounded's limit is a try's.
 It holds how long a call that hangs may hold the gate, and asserts no

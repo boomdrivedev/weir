@@ -13,9 +13,9 @@
 //! started. The kit's end runs under the test's limit too. Each kit is on
 //! the list of the process's live kits until its end has run, so that a
 //! watch that ends the test's process closes the list and ends each kit
-//! of the process first: every stop command runs, then every group is
-//! killed, and a kit that starts once the list is closed waits for the
-//! process's end.
+//! of the process first: every stop command runs, then each kit's
+//! children are closed to new records and every group is killed, and a
+//! kit that starts once the list is closed waits for the process's end.
 
 use std::future::Future;
 use std::io;
@@ -34,7 +34,7 @@ use crate::children::{Call, Child, Children, Watcher};
 use crate::store::{open, OpenStore, Opening, LOCAL};
 use crate::tasks::{Clock, Tasks};
 
-mod live;
+pub(crate) mod live;
 mod scripted;
 mod watch;
 

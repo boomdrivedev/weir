@@ -108,8 +108,12 @@ Where the runtime of a kit's test does not answer the test's limit within 2 seco
 
 ### Requirement: No kit starts a child that outlives a blocked test's process
 
-Where weir ends the kits of a test's process whose test blocks its thread, weir SHALL run every kit's stop commands before it kills any kit's groups, and a kit that starts once weir begins to end the kits SHALL wait for the process's end and start nothing.
+Where weir ends the kits of a test's process whose test blocks its thread, weir SHALL run every kit's stop commands before it kills any kit's groups, and a kit that starts once weir begins to end the kits SHALL wait for the process's end and start nothing. weir SHALL close each kit's children to new records before it reads the kit's records, so that a child started while they are closed fails at its record and runs no process, and SHALL remove no record before it kills its group.
 
 #### Scenario: Kits that start as a blocked test's process ends
 - **WHEN** a kit's test with a limit of 1 second blocks the kit's one thread, while a kit listed before it in the same process starts a child `sh` that starts `sleep` in its group as another kit's server's stop command runs, and a kit starts then
 - **THEN** `sh` and `sleep` are killed, the server ends, the kit that started then starts no child, the state folders of the kits listed are gone, and the test's process ends, failed, naming the limit
+
+#### Scenario: A start once a kit's children close
+- **WHEN** weir closes a listed kit's children to new records as it ends the kits of a blocked test's process, and the kit's test then starts a child `touch`
+- **THEN** the start fails at its record, `touch` does not run, and once weir has killed the kit's groups, the kit's state folder is gone
