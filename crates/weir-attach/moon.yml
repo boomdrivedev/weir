@@ -13,17 +13,17 @@ tasks:
   format:
     command: 'cargo fmt -p weir-attach --check'
     inputs: &inputs ['/crates/weir-attach/**/*', '/crates/weir-schema/**/*', '/crates/weir-bounded/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-attach --all-targets -- -D warnings'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-attach --all-targets'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests serve the Worker's calls on 127.0.0.1 in the test, and on
   # macOS make a keychain of their own in a scratch folder; they reach no

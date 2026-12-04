@@ -10,17 +10,17 @@ tasks:
   format:
     command: 'cargo fmt -p weir-bounded --check'
     inputs: ['/crates/weir-bounded/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-bounded --all-targets -- -D warnings'
     inputs: ['/crates/weir-bounded/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir-bounded --all-targets'
     inputs: ['/crates/weir-bounded/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests run sh, sleep and cat, each to a limit of its own, and reach
   # no network.

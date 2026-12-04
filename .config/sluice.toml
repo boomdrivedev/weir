@@ -15,8 +15,14 @@ toolchain = ["devenv", "print-dev-env"]
 [signers.sessions]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 
+# Every branch requires the tasks tagged check-static alone, each
+# project's format, lint and typecheck, for the projects a candidate
+# affects: no test, and no cargo, nix or site build, runs in any gate of a
+# boomdrive kit. The user, 2026-12-03, through afterthought-design and
+# boomdrive-design. check-fast stays on its tasks for agents and people to
+# run by hand.
 [branches."bolt/*"]
-required = ["#check-fast"]
+required = ["#check-static"]
 trust = ["sessions"]
 parallel = 4
 batch = false
@@ -25,7 +31,7 @@ timeout = "10m"
 remote = "origin"
 
 [branches.main]
-required = ["#check-fast"]
+required = ["#check-static"]
 trust = ["sessions"]
 parallel = 2
 batch = false

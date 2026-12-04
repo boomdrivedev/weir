@@ -47,11 +47,16 @@ Boom. Where Boom and the narrative docs disagree, Boom wins.
 Every tool runs through the shell, one command at a time:
 `devenv shell -- <command>`. moon runs the checks, tagged by layer:
 
-| layer | what | how long |
+| tag | what | how long |
 |---|---|---|
+| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome and `tsc`. It runs no test and builds no binary, and it is the one tag every branch requires (`.config/sluice.toml`) | seconds |
 | `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), a new place's first commit through the hooks, the toolchain's pins, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
 
-`devenv shell -- check-fast` runs them (`moon run :#check-fast`);
+The gate runs `check-static` alone, over the projects a candidate
+affects (the user, 2026-12-03); `check-fast`, the tests among it, is for
+agents and people to run by hand. `devenv shell -- moon run :#check-static`
+runs the gate's checks; `devenv shell -- check-fast` runs the layer
+(`moon run :#check-fast`);
 `devenv shell -- moon run root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `hooks`, `toolchain`, `specs`, `changes` and
 `changes-cases` run one each. Each crate brings its cargo

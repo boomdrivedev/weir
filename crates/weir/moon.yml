@@ -20,17 +20,17 @@ tasks:
   format:
     command: 'cargo fmt -p weir --check'
     inputs: &inputs ['/crates/weir/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/crates/weir-signals/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/crates/weir-delivery/**/*', '/crates/weir-schema/**/*', '/packages/schema-effect/test/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir --all-targets -- -D warnings'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'cargo check -p weir --all-targets'
     inputs: *inputs
-    tags: [check-fast]
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   test:
     command: 'cargo test -p weir'
