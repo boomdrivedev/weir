@@ -11,3 +11,4 @@ mod past;
 mod rec;
 mod record;
 mod text;
+mod upgrade;
