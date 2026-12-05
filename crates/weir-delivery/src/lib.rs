@@ -14,12 +14,17 @@
 //! the calls `record`, `hand`, `confirm` and `owed`; `past`, the read past
 //! a position of a reader with storage of its own
 //! (a-reader-with-storage-reads-a-feed-past-its-position-through-past);
-//! and the store seam a deliverer implements over its own store.
+//! `let_go`, the records that stay once a deliverer lets go of done
+//! deliveries (a-let-go-keeps-each-readers-position-and-the-feeds-last-number);
+//! `upgrade`, the records in the current majors
+//! (an-earlier-feeds-positions-end-each-readers-unbroken-run); and the
+//! store seam a deliverer implements over its own store.
 //!
 //! Every call answers from the records, the arguments and the times its
-//! caller passes, and returns the records to add without writing them. The
-//! crate reads no clock, holds no store, hands no delivery over and reads
-//! no message's words (no-crate-keeps-state-or-outlives-its-call,
+//! caller passes, and returns the records to add, or those that stay,
+//! without writing them. The crate reads no clock, holds no store, hands
+//! no delivery over and reads no message's words
+//! (no-crate-keeps-state-or-outlives-its-call,
 //! weir-judges-no-capture-and-starts-no-agent,
 //! the-delivery-calls-are-functions-over-records-and-times).
 #![deny(missing_docs)]
@@ -27,6 +32,7 @@
 mod calls;
 mod feed;
 pub mod json;
+mod kept;
 mod owed;
 pub mod rec;
 mod record;
@@ -34,6 +40,7 @@ mod store;
 mod text;
 
 pub use calls::{confirm, hand, record, Confirmed, Handed, Recorded, Refusal};
+pub use kept::{let_go, upgrade};
 pub use owed::{owed, past, Owed, OwedDelivery, Past, ReaderOwed};
 pub use record::{
     Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,

@@ -5,6 +5,7 @@ mod confirm;
 mod delivery;
 mod hand;
 mod json;
+mod let_go;
 mod owed;
 mod past;
 mod rec;
