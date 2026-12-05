@@ -1,5 +1,8 @@
 # Three deliveries for one reader, recorded in the order end/3, end/1,
-# end/2: what the reader is owed is in the order recorded.
+# end/2 and so numbered 1, 2 and 3
+# (a-deliverys-number-and-its-readers-position-are-written-in-its-records): what
+# the reader is owed is in number order, the order recorded
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [105]
 done = []
 

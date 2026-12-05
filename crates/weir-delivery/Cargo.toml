@@ -1,6 +1,6 @@
 [package]
 name = "weir-delivery"
-description = "A delivery, one message a deliverer owes its readers, owed to each until that reader confirms it by its key: its four records spelled in recutils and JSON, and record, hand, confirm and owed as functions over a deliverer's records (statement 100 to 113; C.8)"
+description = "A delivery, one message a deliverer owes its readers, numbered in the deliverer's feed and owed to each reader while it lies past that reader's position: its four records spelled in recutils and JSON, and record, hand, confirm and owed as functions over a deliverer's records (statement 100 to 113; C.8)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,9 @@ weir-capture = { path = "../weir-capture" }
 serde.workspace = true
 serde_json.workspace = true
 time.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lib]
 doctest = false

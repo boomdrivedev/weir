@@ -9,7 +9,7 @@ store seam a deliverer implements (100 to 113).
 
 ### Requirement: The calls are functions over the records their caller passes
 
-`record`, `hand`, `confirm` and `owed` SHALL each answer from the records, the arguments and the times their caller passes, and from nothing else: no clock, file, store or environment. A call that adds SHALL return the records to add and write none. The same records, arguments and times SHALL always give the same answer (69, 108 to 113; core.1, core.51).
+`record`, `hand`, `confirm`, `owed`, `past`, `let_go` and `upgrade` SHALL each answer from the records, the arguments and the times their caller passes, and from nothing else: no clock, file, store or environment. A call SHALL write no record: it returns the records to add, or those that stay. The same records, arguments and times SHALL always give the same answer (`the-delivery-calls-are-functions-over-records-and-times`).
 
 #### Scenario: A call made twice
 - **WHEN** `owed` is called twice with the same records and the same time
@@ -17,11 +17,15 @@ store seam a deliverer implements (100 to 113).
 
 ### Requirement: record returns the delivery to add
 
-`record` SHALL take the records, a key, a message, the readers, a time and a span in seconds, and SHALL return the one `weir-delivery/1` record to add, `recorded_at` the time given and `expires_at` that time and the span (100, 104, 108; core.47).
+`record` SHALL take the records, a key, a message, the readers, a time and a span in seconds, and SHALL return the one `weir-delivery/2` record to add, numbered one past the feed's last number, `recorded_at` the time given and `expires_at` that time and the span.
 
 #### Scenario: A delivery recorded for two readers
 - **WHEN** `record` is called with no records, the key `place/7f3a/end/2`, readers `planner` and `reviewer`, the time `2026-11-08T10:02:00-05:00` and a span of 604800
-- **THEN** it returns one `weir-delivery/1` record naming both readers in that order, recorded at that time and expiring at `2026-11-15T10:02:00-05:00`
+- **THEN** it returns one `weir-delivery/2` record numbered 1, naming both readers in that order, recorded at that time and expiring at `2026-11-15T10:02:00-05:00`
+
+#### Scenario: Deliveries numbered in order
+- **WHEN** `record` is called with records holding deliveries numbered 1 and 2, under a key neither holds
+- **THEN** it returns one `weir-delivery/2` record numbered 3
 
 ### Requirement: record holds a key once
 
@@ -49,15 +53,19 @@ Where the records hold a delivery under the key, `record` SHALL add nothing and 
 
 ### Requirement: owed gives every delivery a reader has not confirmed
 
-`owed` SHALL take the records and a time, and SHALL give each reader with something unconfirmed every delivery naming it that it has not confirmed, in the order recorded, with each hand-over of it to that reader. It SHALL leave out nothing a reader has not confirmed (105, 111; I9; core.49).
+`owed` SHALL take the records and a time, and SHALL give each reader every delivery naming it whose number lies past that reader's position, in number order, with each hand-over of it to that reader. A reader with no position SHALL be owed every delivery naming it. It SHALL leave out nothing past a reader's position (`a-reader-keeps-its-own-position`).
 
 #### Scenario: Deliveries in the order recorded
-- **WHEN** the records hold three deliveries for `planner`, recorded in the order `c`, `a`, `b`
+- **WHEN** the records hold three deliveries for `planner`, recorded in the order `c`, `a`, `b` and so numbered 1, 2 and 3
 - **THEN** `owed` gives them to `planner` in the order `c`, `a`, `b`
 
 #### Scenario: A delivery one reader has confirmed
-- **WHEN** the records hold a delivery for `planner` and `reviewer` and a confirmation by `planner` alone
+- **WHEN** the records hold a delivery numbered 1 for `planner` and `reviewer`, and a confirmation of it by `planner` alone, so `planner`'s position is at 1
 - **THEN** `owed` gives the delivery owed to `reviewer`, not to `planner`, and does not list it done
+
+#### Scenario: A later key passes the earlier
+- **WHEN** the records hold deliveries numbered 3 and 5 for `planner`, and `planner`'s confirmation of 5's key
+- **THEN** `owed` gives `planner` neither delivery, and lists both done
 
 ### Requirement: owed marks a delivery past its expiry expired
 
@@ -77,31 +85,23 @@ Where the records hold a delivery under the key, `record` SHALL add nothing and 
 
 ### Requirement: owed lists the deliveries done
 
-`owed` SHALL list every delivery every one of whose readers has confirmed it, in the order recorded, and SHALL give it to no reader (107, 111).
+`owed` SHALL list every delivery each of whose readers has its position at or past the delivery's number, in number order, and SHALL give it to no reader.
 
 #### Scenario: A delivery done when every reader confirms (S22)
-- **WHEN** the records hold a delivery for `planner` and `reviewer`, a hand-over to `planner`, and a confirmation by each
+- **WHEN** the records hold a delivery numbered 1 for `planner` and `reviewer`, a hand-over to `planner`, and a confirmation of it by each
 - **THEN** `owed` gives neither reader that delivery, and lists it done
 
 ### Requirement: confirm returns the confirmation to add
 
-`confirm` SHALL take the records, a key, a reader and a time, and SHALL return a `weir-confirmation/1` record to add. Where no `weir-known/1` record of the records names the reader, it SHALL return one beside it, `known_at` the time given. It SHALL confirm an expired delivery as an owed one (102, 104, 106, 110; core.48, core.50).
+`confirm` SHALL take the records, a key, a reader and a time, and SHALL return a `weir-confirmation/2` record to add, holding the key and the number of the delivery under it: the reader's position moves there. Where no `weir-known/1` record names the reader, it SHALL return one beside it, `known_at` the time given. It SHALL confirm an expired delivery as an owed one.
 
 #### Scenario: A reader confirms by its key
-- **WHEN** `confirm` is called for `planner` on a delivery naming it, the name not yet known
-- **THEN** it returns a `weir-confirmation/1` and a `weir-known/1` record for `planner`
+- **WHEN** `confirm` is called for `planner` on the delivery numbered 2, which names it, the name not yet known
+- **THEN** it returns a `weir-confirmation/2` holding that delivery's key and the number 2, and a `weir-known/1` record for `planner`
 
 #### Scenario: An expired delivery confirmed
 - **WHEN** `confirm` is called for `planner` past the delivery's expiry
 - **THEN** it returns the confirmation, and `owed` over the records with it added gives the delivery to `planner` no more
-
-### Requirement: confirm takes a reader's confirmation once
-
-Where the records hold the reader's confirmation of the key, `confirm` SHALL add nothing and say when the reader first confirmed (102; core.48).
-
-#### Scenario: A second confirmation (S24)
-- **WHEN** `confirm` is called for `planner` on a delivery whose confirmation by `planner` the records hold
-- **THEN** it adds nothing and says when `planner` first confirmed
 
 ### Requirement: confirm refuses a key or a reader the records do not hold
 
@@ -113,35 +113,23 @@ Where the records hold the reader's confirmation of the key, `confirm` SHALL add
 
 ### Requirement: hand returns a hand-over, which confirms nothing by itself
 
-`hand` SHALL take the records, a key, a reader, a way, a time and whether the reader confirms on receipt, and SHALL return a `weir-handover/1` record to add. A hand-over SHALL leave the delivery owed to its reader (102, 103, 109; core.48).
+`hand` SHALL take the records, a key, a reader, a way, a time and whether the reader confirms on receipt, and SHALL return a `weir-handover/1` record to add. A hand-over SHALL move no position, and SHALL leave the delivery owed to its reader.
 
 #### Scenario: A hand-over by a notice
 - **WHEN** `hand` is called for a delivery owed to `planner`, by `notice`, not confirming on receipt
-- **THEN** it returns one `weir-handover/1` record, and `owed` over the records with it added still gives the delivery owed to `planner`, with that hand-over
+- **THEN** it returns one `weir-handover/1` record, and `owed` over the records with it added still gives the delivery owed to `planner`, with that hand-over, and `planner`'s position where it was
 
 ### Requirement: A reader confirms on receipt in the call that hands it over
 
-Where the reader confirms on receipt, `hand` SHALL return, after the hand-over, what `confirm` returns for that reader in the same answer (103; core.48).
+Where the reader confirms on receipt, `hand` SHALL return, after the hand-over, what `confirm` returns for that reader in the same answer, so the reader's position moves to the delivery handed over.
 
 #### Scenario: A reader that confirms on receipt
-- **WHEN** `hand` is called for a delivery owed to `reviewer`, a name no reader has confirmed under, by `session-start`, confirming on receipt
-- **THEN** it returns a `weir-handover/1`, a `weir-confirmation/1` and a `weir-known/1` record, in that order
-
-### Requirement: hand hands nothing to a reader that confirmed or is not named
-
-Where the records hold the reader's confirmation of the key, `hand` SHALL add nothing and say when the reader first confirmed. It SHALL refuse a key no delivery is under (`key`), a reader the delivery does not name (`reader`) and a way out of C.8's shape (`by`) (103; core.48).
-
-#### Scenario: A hand-over to a reader that has confirmed
-- **WHEN** `hand` is called for a reader whose confirmation of the delivery the records hold
-- **THEN** it adds nothing and says when that reader confirmed
-
-#### Scenario: A hand-over to a reader the delivery does not name
-- **WHEN** `hand` is called for `stranger` on a delivery naming `planner` alone
-- **THEN** it is refused naming `reader` and `stranger`
+- **WHEN** `hand` is called for the delivery numbered 1, owed to `reviewer`, a name no reader has confirmed under, by `session-start`, confirming on receipt
+- **THEN** it returns a `weir-handover/1`, a `weir-confirmation/2` holding the number 1 and a `weir-known/1` record, in that order
 
 ### Requirement: A deliverer's store is a seam of two calls
 
-`weir-delivery` SHALL define the store a deliverer implements as two calls: `read`, giving every record the store holds in the order added, and `add`, holding the records given after the others, every one or none, each saying why where it failed. `weir-delivery` SHALL implement no store (112, 113; core.51, core.52).
+`weir-delivery` SHALL define the store a deliverer implements as two calls: `read`, giving every record the store holds in the order added, and `add`, holding the records given after the others, every one or none, each saying why where it failed. A store SHALL drop no record but those `let_go` leaves out. `weir-delivery` SHALL implement no store.
 
 #### Scenario: A store implemented outside the crate
 - **WHEN** a test implements the store over a list of its own
@@ -149,9 +137,105 @@ Where the records hold the reader's confirmation of the key, `hand` SHALL add no
 
 ### Requirement: owed reads each record once
 
-`owed` SHALL read each record its caller passes once, and SHALL find a delivery's confirmations and hand-overs by its key and reader, so its cost grows with the records and not with their square; and it SHALL give each delivery's hand-overs to a reader in the order added (103, 111; core.51).
+`owed` SHALL read each record its caller passes once, and SHALL find each reader's position by its reader and a delivery's hand-overs by its key and reader, so its cost grows with the records and not with their square; and it SHALL give each delivery's hand-overs to a reader in the order added.
 
 #### Scenario: Hand-overs of two deliveries interleaved
 
 - **WHEN** `owed` is called over two deliveries, `a` to `planner` and `reviewer` and `b` to `planner`, whose hand-overs by `notice` and then by `wake` interleave
 - **THEN** it gives `planner` `a` then `b`, each with its own two hand-overs, `notice` then `wake`, and `reviewer` `a` with its one
+
+### Requirement: The feed's last number is the highest its records hold
+
+A deliverer's records SHALL be one feed. Its last number SHALL be the highest number a delivery or a confirmation of the records holds, and 0 where they hold none. Every call SHALL refuse records holding two deliveries under one number and two keys, naming `number`.
+
+#### Scenario: A number after a let-go
+- **WHEN** `record` is called with records holding a delivery numbered 3 and `planner`'s position at 5, the deliveries numbered 4 and 5 let go of
+- **THEN** it returns a `weir-delivery/2` record numbered 6
+
+#### Scenario: A number held twice
+- **WHEN** `owed` is called with records holding the keys `a` and `b`, each numbered 2
+- **THEN** it is refused naming `number` and 2
+
+### Requirement: owed gives each reader's position and the feed's last number
+
+`owed` SHALL give each reader's position that the records hold, by its number, the key it was confirmed by and when, in the order its confirmation was added, and the feed's last number.
+
+#### Scenario: A position given
+- **WHEN** `owed` is called over deliveries numbered 1 to 3, and `planner`'s confirmations of 1 at `2026-11-08T10:40:12-05:00` and of 2 at `2026-11-08T11:00:00-05:00`
+- **THEN** it gives `planner`'s position at 2, by 2's key, at `2026-11-08T11:00:00-05:00`, and the last number 3
+
+### Requirement: A position moves forward only
+
+Where the delivery under the key lies at or before the reader's position, `confirm` SHALL add nothing and say where the position is: its number, its key and when it moved there (`a-reader-keeps-its-own-position`).
+
+#### Scenario: A confirmation at or before the position (S24)
+- **WHEN** `confirm` is called for `planner` on the delivery numbered 1, and `planner`'s position is at 2
+- **THEN** it adds nothing and says that `planner`'s position is at 2, with 2's key and when it moved there
+
+### Requirement: hand hands nothing at or before a position, or to a reader not named
+
+Where the delivery under the key lies at or before the reader's position, `hand` SHALL add nothing and say where the position is. It SHALL refuse a key no delivery is under (`key`), a reader the delivery does not name (`reader`) and a way out of its shape (`by`).
+
+#### Scenario: A hand-over at or before the position
+- **WHEN** `hand` is called for `planner` on the delivery numbered 1, and `planner`'s position is at 1
+- **THEN** it adds nothing and says that `planner`'s position is at 1
+
+#### Scenario: A hand-over to a reader the delivery does not name
+- **WHEN** `hand` is called for `stranger` on a delivery naming `planner` alone
+- **THEN** it is refused naming `reader` and `stranger`
+
+### Requirement: past gives a reader with storage the deliveries past its position
+
+`past` SHALL take the records, a number, and a reader or none, and SHALL give every delivery numbered past that number, in number order, naming the reader where one is given, and the feed's last number. It SHALL add nothing and hold no position. It SHALL refuse a reader out of its shape (`reader`).
+
+#### Scenario: A read past a position
+- **WHEN** `past` is called after 1 for `planner`, over deliveries numbered 1 and 3 for `planner` and 2 for `reviewer`
+- **THEN** it gives the delivery numbered 3 alone, and the last number 3
+
+#### Scenario: A read past a position for every reader
+- **WHEN** `past` is called after 1 with no reader, over the same deliveries
+- **THEN** it gives the deliveries numbered 2 and 3, in that order, and the last number 3
+
+### Requirement: let_go keeps each position and the feed's last number
+
+`let_go` SHALL take the records and the keys of done deliveries, and SHALL give the records that stay, in the current majors and the order given: every record but each delivery under a key given with its hand-overs, and each confirmation that a later one of its reader passed. Each reader's position and the feed's last number SHALL stay.
+
+#### Scenario: A let-go of the feed's last delivery
+- **WHEN** `let_go` is called for the key of the delivery numbered 5, done, to `planner` alone, whose confirmations of 4 and then 5 the records hold
+- **THEN** it gives every record but that delivery, its hand-overs and the confirmation of 4, and `record` over what it gives numbers the next delivery 6
+
+### Requirement: let_go refuses a delivery not done
+
+`let_go` SHALL refuse a key out of its shape or one no delivery is under, naming `keys` and the key, and a key whose delivery is not done, naming `keys`, the key and a reader whose position lies before it.
+
+#### Scenario: A let-go of a delivery a reader has not passed
+- **WHEN** `let_go` is called for the key of a delivery numbered 2 to `planner` and `reviewer`, and `reviewer`'s position is at 1
+- **THEN** it is refused naming `keys`, the key and `reviewer`
+
+### Requirement: Every call reads the earlier majors numbered in their order
+
+Every call SHALL read the first `weir-delivery/1` record under each key as numbered one past the highest number of the deliveries before it in the records, and a later one under a held key as passed over (`every-record-names-its-format-and-major`).
+
+#### Scenario: An earlier feed numbered
+- **WHEN** `owed` is called over three `weir-delivery/1` records for `ops`, under the keys `a`, `b` and `c`, and no confirmation
+- **THEN** it gives `ops` the three, numbered 1, 2 and 3, and the last number 3
+
+#### Scenario: A delivery recorded after an earlier feed
+- **WHEN** `record` is called over two `weir-delivery/1` records and a `weir-delivery/2` numbered 3
+- **THEN** it returns a `weir-delivery/2` record numbered 4
+
+### Requirement: An earlier reader's position is the end of its unbroken run
+
+Every call SHALL read a reader's `weir-confirmation/1` records as a position at the last delivery of the unbroken run, from the first delivery naming it in number order, that it confirmed, by that delivery's key and the time of its confirmation. A later position from its `weir-confirmation/2` records SHALL stand over it.
+
+#### Scenario: An earlier feed loses nothing owed
+- **WHEN** `owed` is called over three `weir-delivery/1` records for `ops`, the first and the third confirmed by `weir-confirmation/1` records and the second handed over by `notice`
+- **THEN** it gives `ops`'s position at 1, and the second and the third owed to `ops`, the second with its hand-over by `notice`
+
+### Requirement: upgrade gives the records in the current majors
+
+`upgrade` SHALL give the records in the current majors, in the order given: each `weir-delivery/1` as a `weir-delivery/2` with the number every call reads it with, and each reader's `weir-confirmation/1` records as one `weir-confirmation/2` of the position they give, in the place of the one it is read from. A record every call passes over SHALL be left out.
+
+#### Scenario: An earlier feed upgraded
+- **WHEN** `upgrade` is called over the three `weir-delivery/1` records for `ops`, the first and the third confirmed by `weir-confirmation/1` records, and the second handed over by `notice`
+- **THEN** it gives the three as `weir-delivery/2` numbered 1 to 3, the hand-over as given, and one `weir-confirmation/2` for `ops` at 1 in the place of the first's confirmation, and `owed` over what it gives answers as over the records given

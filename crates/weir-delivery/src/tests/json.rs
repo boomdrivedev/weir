@@ -1,9 +1,12 @@
 //! A delivery's records in JSON, held to delivery-records' "The records are
-//! spelled in JSON" (weir-delivery-alone-spells-a-deliverys-records).
+//! spelled in JSON" and "A number is a whole number from one"
+//! (weir-delivery-alone-spells-a-deliverys-records,
+//! a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 
-use crate::{json, Reader, Record};
+use crate::{json, Earlier, Reader, Record};
 
-/// The statement's example of the four records, its four lines as written.
+/// The statement's example of the four records, its four lines as written
+/// in the earlier majors of a delivery and a confirmation.
 const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
 {"format": "weir-handover/1", "key": "place/7f3a/end/2", "reader": "planner", "by": "notice", "at": "2026-11-08T10:02:05-05:00"}
 {"format": "weir-confirmation/1", "key": "place/7f3a/end/2", "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}
@@ -13,11 +16,22 @@ const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "re
 #[test]
 fn the_statements_example_read() {
     let records = json::read_lines(C8).unwrap();
-    let [Record::Delivery(delivery), Record::Handover(handover), Record::Confirmation(confirmation), Record::Known(known)] =
+    let [Record::Earlier(Earlier::Delivery(delivery)), Record::Handover(handover), Record::Earlier(Earlier::Confirmation(confirmation)), Record::Known(known)] =
         records.as_slice()
     else {
         panic!("{records:?}");
     };
+    let formats: Vec<&str> = records.iter().map(Record::format).collect();
+    assert_eq!(
+        formats,
+        [
+            "weir-delivery/1",
+            "weir-handover/1",
+            "weir-confirmation/1",
+            "weir-known/1"
+        ],
+        "each in the major it names"
+    );
     assert_eq!(delivery.key().as_str(), "place/7f3a/end/2");
     assert_eq!(delivery.readers(), [Reader::parse("planner").unwrap()]);
     assert_eq!(
@@ -29,7 +43,14 @@ fn the_statements_example_read() {
         (handover.reader.as_str(), handover.by.as_str()),
         ("planner", "notice")
     );
-    assert_eq!(confirmation.at.as_str(), "2026-11-08T10:40:12-05:00");
+    assert_eq!(
+        (
+            confirmation.key.as_str(),
+            confirmation.reader.as_str(),
+            confirmation.at.as_str()
+        ),
+        ("place/7f3a/end/2", "planner", "2026-11-08T10:40:12-05:00")
+    );
     assert_eq!(
         (known.reader.as_str(), known.known_at.as_str()),
         ("planner", "2026-11-08T10:40:12-05:00")
@@ -45,9 +66,50 @@ fn the_statements_example_read() {
     }
 }
 
+/// A feed of the current majors: a delivery numbered 1, its hand-over, the
+/// confirmation of it holding its number, and the name known.
+const FEED: &str = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "number": 1, "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
+{"format": "weir-handover/1", "key": "place/7f3a/end/2", "reader": "planner", "by": "notice", "at": "2026-11-08T10:02:05-05:00"}
+{"format": "weir-confirmation/2", "key": "place/7f3a/end/2", "number": 1, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}
+{"format": "weir-known/1", "reader": "planner", "known_at": "2026-11-08T10:40:12-05:00"}
+"#;
+
+#[test]
+fn a_feed_of_the_current_majors_read() {
+    let records = json::read_lines(FEED).unwrap();
+    let [Record::Delivery(delivery), Record::Handover(handover), Record::Confirmation(confirmation), Record::Known(known)] =
+        records.as_slice()
+    else {
+        panic!("{records:?}");
+    };
+    assert_eq!(
+        (delivery.key().as_str(), delivery.number().get()),
+        ("place/7f3a/end/2", 1)
+    );
+    assert_eq!(delivery.readers(), [Reader::parse("planner").unwrap()]);
+    assert_eq!(
+        (handover.reader.as_str(), handover.by.as_str()),
+        ("planner", "notice")
+    );
+    assert_eq!(
+        (
+            confirmation.key.as_str(),
+            confirmation.number.get(),
+            confirmation.reader.as_str()
+        ),
+        ("place/7f3a/end/2", 1, "planner")
+    );
+    assert_eq!(known.reader.as_str(), "planner");
+    assert_eq!(
+        json::write_lines(&records),
+        FEED,
+        "spelled back byte for byte"
+    );
+}
+
 #[test]
 fn a_delivery_with_its_readers_left_out() {
-    let line = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "message": "m", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}"#;
+    let line = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "number": 1, "message": "m", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}"#;
     let refused = json::read(line).unwrap_err();
     assert_eq!(refused.field, "readers");
     let none = line.replace(r#""message""#, r#""readers": [], "message""#);
@@ -56,7 +118,7 @@ fn a_delivery_with_its_readers_left_out() {
 
 #[test]
 fn a_line_out_of_its_format() {
-    let confirmation = r#"{"format": "weir-confirmation/1", "key": "k", "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}"#;
+    let confirmation = r#"{"format": "weir-confirmation/2", "key": "k", "number": 4, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}"#;
     for (line, field) in [
         (
             confirmation.replace(r#""at""#, r#""note": "x", "at""#),
@@ -75,8 +137,21 @@ fn a_line_out_of_its_format() {
             "reader",
         ),
         (
-            confirmation.replace("confirmation/1", "confirmation/2"),
+            confirmation.replace("confirmation/2", "confirmation/3"),
             "format",
+        ),
+        (confirmation.replace(r#""number": 4, "#, ""), "number"),
+        (
+            confirmation.replace(r#""number": 4"#, r#""number": "4""#),
+            "number",
+        ),
+        (
+            confirmation.replace(r#""number": 4"#, r#""number": 0"#),
+            "number",
+        ),
+        (
+            confirmation.replace(r#""number": 4"#, r#""number": 4.5"#),
+            "number",
         ),
         (confirmation.replace("10:40:12-05:00", "10:40:12"), "at"),
         ("[]".to_string(), "line"),

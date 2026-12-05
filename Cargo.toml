@@ -185,6 +185,10 @@ rustls = { version = "0.23", default-features = false, features = [
 ] }
 # A random UUID of version 4, for the ids of a test's messages and notes.
 uuid = { version = "1", features = ["v4"] }
+# A rule over every input as one property test, its inputs generated and
+# shrunk (a-rule-over-every-input-is-one-property-test,
+# a-pattern-lives-in-code-that-agents-call).
+proptest = "1"
 
 # The lints every crate takes with `[lints] workspace = true`: clippy's own,
 # which each crate's lint task holds at -D warnings.

@@ -1,6 +1,7 @@
 //! The values a delivery's records hold: a key, a reader and a way, each
 //! one line; a message of one or more lines; a time, RFC 3339 with its
-//! offset and kept as written; and a span, a whole number of seconds. Each
+//! offset and kept as written; a span, a whole number of seconds; and a
+//! number in a deliverer's feed, a whole number from one. Each
 //! is built only by parsing, which refuses any other text naming the field
 //! it was read for
 //! (a-delivery-is-recorded-once-per-key-and-never-changes), so every value
@@ -10,6 +11,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
+use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
@@ -228,5 +230,68 @@ impl Span {
     /// Its seconds.
     pub fn as_seconds(self) -> u64 {
         self.0
+    }
+}
+
+/// A delivery's number in its deliverer's feed, and so a reader's position
+/// in it: a whole number from one
+/// (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Number(u64);
+
+impl Number {
+    /// The number `number`, or a refusal naming `number` when it is 0.
+    pub fn new(number: u64) -> Result<Number, Refusal> {
+        if number == 0 {
+            return Err(Refusal::new("number", "is 0, and a number is from 1"));
+        }
+        Ok(Number(number))
+    }
+
+    /// The number recutils text writes: decimal digits from 1, with no
+    /// sign and no leading zero; or a refusal naming `number`.
+    pub fn parse(text: &str) -> Result<Number, Refusal> {
+        let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        if !digits || text.starts_with('0') {
+            return Err(Refusal::new(
+                "number",
+                format!("`{text}` is not decimal digits from 1, with no sign and no leading zero"),
+            ));
+        }
+        let number = text
+            .parse::<u64>()
+            .map_err(|_| Refusal::new("number", format!("`{text}` is past the largest number")))?;
+        Number::new(number)
+    }
+
+    /// The number a JSON value holds, an integer from 1; or a refusal
+    /// naming `number`.
+    pub(crate) fn from_json(value: &Value) -> Result<Number, Refusal> {
+        match value.as_u64() {
+            Some(number) => Number::new(number),
+            None => Err(Refusal::new(
+                "number",
+                format!("`{value}` is not an integer from 1"),
+            )),
+        }
+    }
+
+    /// The number one past `last`, a feed's last number, 0 where it holds
+    /// none; or a refusal naming `number` when `last` is the largest.
+    pub(crate) fn after(last: u64) -> Result<Number, Refusal> {
+        last.checked_add(1)
+            .ok_or_else(|| Refusal::new("number", "the feed's last number is the largest"))
+            .and_then(Number::new)
+    }
+
+    /// Its value.
+    pub fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl fmt::Display for Number {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
     }
 }

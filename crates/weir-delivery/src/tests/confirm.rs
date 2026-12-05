@@ -1,7 +1,8 @@
 //! `confirm`, held to delivery-calls' "confirm returns the confirmation to
-//! add", "confirm takes a reader's confirmation once" and "confirm refuses
-//! a key or a reader the records do not hold"
-//! (a-delivery-is-owed-until-its-reader-confirms-it,
+//! add", "A position moves forward only" and "confirm refuses a key or a
+//! reader the records do not hold"
+//! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
+//! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
 //! an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
 
@@ -11,48 +12,58 @@ const KEY: &str = "place/7f3a/end/2";
 const AT: &str = "2026-11-08T10:02:00-05:00";
 const CONFIRMED_AT: &str = "2026-11-08T10:40:12-05:00";
 
-/// A delivery for `readers` under `KEY`, recorded at `AT` and expiring a
-/// day on.
-fn recorded(readers: &[&str]) -> Vec<Record> {
-    match record(&[], KEY, "construct ended.", readers, AT, 86400).unwrap() {
-        Recorded::Add(records) => records,
+/// `records` with a delivery for `readers` under `key` added, recorded at
+/// `AT` and expiring a day on.
+fn with(mut records: Vec<Record>, key: &str, readers: &[&str]) -> Vec<Record> {
+    match record(&records, key, "construct ended.", readers, AT, 86400).unwrap() {
+        Recorded::Add(add) => records.extend(add),
         held => panic!("{held:?}"),
     }
+    records
+}
+
+/// A delivery for `readers` under `KEY`, numbered 1.
+fn recorded(readers: &[&str]) -> Vec<Record> {
+    with(Vec::new(), KEY, readers)
 }
 
 fn added(confirmed: Confirmed) -> Vec<Record> {
     match confirmed {
         Confirmed::Add(records) => records,
-        already => panic!("{already:?}"),
+        passed => panic!("{passed:?}"),
     }
 }
 
 #[test]
 fn a_reader_confirms_by_its_key() {
-    let records = recorded(&["planner", "reviewer"]);
-    let add = added(confirm(&records, KEY, "planner", CONFIRMED_AT).unwrap());
+    let records = with(
+        recorded(&["reviewer"]),
+        "place/7f3a/end/3",
+        &["planner", "reviewer"],
+    );
+    let add = added(confirm(&records, "place/7f3a/end/3", "planner", CONFIRMED_AT).unwrap());
     let [Record::Confirmation(confirmation), Record::Known(known)] = add.as_slice() else {
         panic!("{add:?}");
     };
+    assert_eq!(add[0].format(), "weir-confirmation/2");
     assert_eq!(
         (
             confirmation.key.as_str(),
+            confirmation.number.get(),
             confirmation.reader.as_str(),
             confirmation.at.as_str()
         ),
-        (KEY, "planner", CONFIRMED_AT)
+        ("place/7f3a/end/3", 2, "planner", CONFIRMED_AT)
     );
     assert_eq!(
         (known.reader.as_str(), known.known_at.as_str()),
         ("planner", CONFIRMED_AT)
     );
-    let mut with = records.clone();
-    with.extend(add);
-    let add = added(confirm(&with, KEY, "reviewer", CONFIRMED_AT).unwrap());
-    assert_eq!(add.len(), 2, "`reviewer` is not yet known");
-    let mut known_before = records;
-    known_before.push(with[2].clone());
-    let add = added(confirm(&known_before, KEY, "planner", CONFIRMED_AT).unwrap());
+    let mut known_before = records.clone();
+    known_before.push(add[1].clone());
+    let again = added(confirm(&known_before, KEY, "reviewer", CONFIRMED_AT).unwrap());
+    assert_eq!(again.len(), 2, "`reviewer` is not yet known");
+    let add = added(confirm(&known_before, "place/7f3a/end/3", "planner", CONFIRMED_AT).unwrap());
     assert!(
         matches!(add.as_slice(), [Record::Confirmation(_)]),
         "a name known adds no weir-known/1: {add:?}"
@@ -60,16 +71,28 @@ fn a_reader_confirms_by_its_key() {
 }
 
 #[test]
-fn a_second_confirmation() {
-    let mut records = recorded(&["planner"]);
+fn a_confirmation_at_or_before_the_position() {
+    let mut records = with(recorded(&["planner"]), "place/7f3a/end/3", &["planner"]);
+    let moved_at = "2026-11-08T11:00:00-05:00";
     records.extend(added(
-        confirm(&records, KEY, "planner", CONFIRMED_AT).unwrap(),
+        confirm(&records, "place/7f3a/end/3", "planner", moved_at).unwrap(),
     ));
-    let again = confirm(&records, KEY, "planner", "2026-11-09T08:00:00-05:00").unwrap();
-    assert_eq!(
-        again,
-        Confirmed::Already(crate::Time::parse(CONFIRMED_AT, "at").unwrap())
-    );
+    for key in [KEY, "place/7f3a/end/3"] {
+        let Confirmed::Passed(position) =
+            confirm(&records, key, "planner", "2026-11-09T08:00:00-05:00").unwrap()
+        else {
+            panic!("the position lies at or past `{key}`");
+        };
+        assert_eq!(
+            (
+                position.number.get(),
+                position.key.as_str(),
+                position.at.as_str()
+            ),
+            (2, "place/7f3a/end/3", moved_at),
+            "where the position is, by `{key}`"
+        );
+    }
 }
 
 #[test]

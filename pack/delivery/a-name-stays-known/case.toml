@@ -1,7 +1,10 @@
 # A name stays known after the deliveries confirmed under it are let go of:
-# its weir-known/1 stands with no delivery of its own left, and the reader
-# owed a new one is shown with its name known. A store that loses known
-# names fails this case.
+# its weir-known/1 stands with no delivery of its own left, beside the
+# reader's position at the delivery let go of
+# (a-let-go-keeps-each-readers-position-and-the-feeds-last-number), and
+# the reader owed a new one past its position
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position) is shown with its name
+# known. A store that loses known names fails this case.
 satisfies = [106]
 done = []
 

@@ -1,5 +1,7 @@
-# A reader confirms a delivery past its expiry as it confirms an owed one:
-# the confirmation, and the weir-known/1 for its name.
+# A reader confirms a delivery past its expiry as it confirms an owed one,
+# its position moving there
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position): the
+# weir-confirmation/2, and the weir-known/1 for its name.
 satisfies = [102, 104]
 
 [call.confirm]
