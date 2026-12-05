@@ -17,7 +17,7 @@ claims it rests on by name.
 
 ## 1. proptest for the rules over every input
 
-- [ ] 1.1 `proptest` (major 1) is in the workspace's `[workspace.dependencies]` in `Cargo.toml` and a dev-dependency of `crates/weir-delivery/Cargo.toml` taken from the workspace, and `Cargo.lock` holds it (design D7, `a-pattern-lives-in-code-that-agents-call`). True when `devenv shell -- moon run delivery:typecheck` passes.
+- [x] 1.1 `proptest` (major 1) is in the workspace's `[workspace.dependencies]` in `Cargo.toml` and a dev-dependency of `crates/weir-delivery/Cargo.toml` taken from the workspace, and `Cargo.lock` holds it (design D7, `a-pattern-lives-in-code-that-agents-call`). True when `devenv shell -- moon run delivery:typecheck` passes.
 
 ## 2. A delivery's number and its reader's position in the records
 
