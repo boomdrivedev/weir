@@ -1,14 +1,16 @@
 //! Deliveries: one message a deliverer owes one or more readers, recorded
-//! once under its key and owed to each reader until that reader confirms
-//! it by its key (a-delivery-is-recorded-once-per-key-and-never-changes,
-//! a-delivery-is-owed-until-its-reader-confirms-it).
+//! once under its key with the next number of the deliverer's feed, and
+//! owed to each reader it names while it lies past that reader's position
+//! (a-delivery-is-recorded-once-per-key-and-never-changes,
+//! a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 //!
-//! The crate holds the four records, `weir-delivery/1`,
-//! `weir-handover/1`, `weir-confirmation/1` and `weir-known/1`
-//! (a-deliverys-records-name-four-formats); their two spellings, recutils on a
-//! shared branch and JSON on a machine; the calls `record`, `hand`,
-//! `confirm` and `owed`; and the store seam a deliverer implements over its
-//! own store.
+//! The crate holds the four records, `weir-delivery/2`,
+//! `weir-handover/1`, `weir-confirmation/2` and `weir-known/1`
+//! (a-deliverys-records-name-four-formats,
+//! a-deliverys-number-and-its-readers-position-are-written-in-its-records);
+//! their two spellings, recutils on a shared branch and JSON on a machine;
+//! the calls `record`, `hand`, `confirm` and `owed`; and the store seam a
+//! deliverer implements over its own store.
 //!
 //! Every call answers from the records, the arguments and the times its
 //! caller passes, and returns the records to add without writing them. The
@@ -32,7 +34,7 @@ pub use record::{
     Confirmation, Delivery, Handover, Known, Record, CONFIRMATION, DELIVERY, HANDOVER, KNOWN,
 };
 pub use store::Store;
-pub use text::{Key, Message, Reader, Span, Time, Way};
+pub use text::{Key, Message, Number, Reader, Span, Time, Way};
 
 #[cfg(test)]
 mod tests;

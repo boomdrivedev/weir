@@ -1,7 +1,8 @@
 //! A delivery's records in JSON, in flight and in a store on a machine
 //! (weir-delivery-alone-spells-a-deliverys-records): each one object on one
-//! line, `format` first and then its fields, a delivery's readers a list,
-//! `readers`, with `": "` after a name and `", "` between fields.
+//! line, `format` first and then its fields, a `number` a JSON integer
+//! directly after its `key`, a delivery's readers a list, `readers`, with
+//! `": "` after a name and `", "` between fields.
 
 use std::io;
 
@@ -12,13 +13,14 @@ use crate::calls::Refusal;
 use crate::record::{
     Confirmation, Delivery, Handover, Known, Record, CONFIRMATION, DELIVERY, HANDOVER, KNOWN,
 };
-use crate::text::{Key, Message, Reader, Time, Way};
+use crate::text::{Key, Message, Number, Reader, Time, Way};
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DeliveryLine {
     format: String,
     key: String,
+    number: u64,
     readers: Vec<String>,
     message: String,
     recorded_at: String,
@@ -40,6 +42,7 @@ struct HandoverLine {
 struct ConfirmationLine {
     format: String,
     key: String,
+    number: u64,
     reader: String,
     at: String,
 }
@@ -58,13 +61,14 @@ fn fields_of(format: &str) -> Option<&'static [&'static str]> {
         DELIVERY => Some(&[
             "format",
             "key",
+            "number",
             "readers",
             "message",
             "recorded_at",
             "expires_at",
         ]),
         HANDOVER => Some(&["format", "key", "reader", "by", "at"]),
-        CONFIRMATION => Some(&["format", "key", "reader", "at"]),
+        CONFIRMATION => Some(&["format", "key", "number", "reader", "at"]),
         KNOWN => Some(&["format", "reader", "known_at"]),
         _ => None,
     }
@@ -108,7 +112,7 @@ fn spelled(line: &impl Serialize) -> String {
     let mut bytes = Vec::new();
     let mut serializer = serde_json::Serializer::with_formatter(&mut bytes, Spaced);
     line.serialize(&mut serializer)
-        .expect("a record of strings is always JSON");
+        .expect("a record of strings, lists and numbers is always JSON");
     String::from_utf8(bytes).expect("JSON is UTF-8")
 }
 
@@ -119,6 +123,7 @@ pub fn write(record: &Record) -> String {
         Record::Delivery(delivery) => spelled(&DeliveryLine {
             format,
             key: delivery.key().to_string(),
+            number: delivery.number().get(),
             readers: delivery.readers().iter().map(Reader::to_string).collect(),
             message: delivery.message().to_string(),
             recorded_at: delivery.recorded_at().to_string(),
@@ -134,6 +139,7 @@ pub fn write(record: &Record) -> String {
         Record::Confirmation(confirmation) => spelled(&ConfirmationLine {
             format,
             key: confirmation.key.to_string(),
+            number: confirmation.number.get(),
             reader: confirmation.reader.to_string(),
             at: confirmation.at.to_string(),
         }),
@@ -171,6 +177,9 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
     for name in fields {
         match (object.get(*name), *name) {
             (None, _) => return Err(Refusal::new(*name, "is missing")),
+            (Some(number), "number") => {
+                Number::from_json(number)?;
+            }
             (Some(Value::Array(list)), "readers") if list.iter().all(Value::is_string) => {}
             (Some(_), "readers") => return Err(Refusal::new(*name, "is not a list of strings")),
             (Some(Value::String(_)), _) => {}
@@ -187,6 +196,7 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
                 .collect::<Result<Vec<_>, _>>()?;
             Delivery::read(
                 Key::parse(&line.key)?,
+                Number::new(line.number)?,
                 readers,
                 Message::parse(&line.message)?,
                 Time::parse(&line.recorded_at, "recorded_at")?,
@@ -209,6 +219,7 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
             let line: ConfirmationLine = structured(line)?;
             Confirmation {
                 key: Key::parse(&line.key)?,
+                number: Number::new(line.number)?,
                 reader: Reader::parse(&line.reader)?,
                 at: Time::parse(&line.at, "at")?,
             }

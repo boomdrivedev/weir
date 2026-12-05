@@ -8,8 +8,8 @@
 //! the-delivery-calls-are-functions-over-records-and-times).
 
 use crate::{
-    owed, Confirmation, Delivery, Handover, Key, Known, Message, Owed, Reader, Record, Span, Time,
-    Way,
+    owed, Confirmation, Delivery, Handover, Key, Known, Message, Number, Owed, Reader, Record,
+    Span, Time, Way,
 };
 
 const AT: &str = "2026-11-08T10:02:00-05:00";
@@ -26,9 +26,10 @@ fn at(text: &str) -> Time {
     Time::parse(text, "at").unwrap()
 }
 
-fn delivery(under: &str, readers: &[&str], span: u64) -> Record {
+fn delivery(under: &str, number: u64, readers: &[&str], span: u64) -> Record {
     Delivery::new(
         key(under),
+        Number::new(number).unwrap(),
         Message::parse("construct ended: the change is written.").unwrap(),
         readers.iter().map(|name| reader(name)).collect(),
         at(AT),
@@ -48,9 +49,10 @@ fn handover(under: &str, to: &str, by: &str, when: &str) -> Record {
     .into()
 }
 
-fn confirmation(under: &str, by: &str, when: &str) -> Record {
+fn confirmation(under: &str, number: u64, by: &str, when: &str) -> Record {
     Confirmation {
         key: key(under),
+        number: Number::new(number).unwrap(),
         reader: reader(by),
         at: at(when),
     }
@@ -83,7 +85,7 @@ fn keys(owed: &Owed) -> Vec<(&str, Vec<&str>)> {
 
 #[test]
 fn an_expired_delivery_for_a_misspelt_reader() {
-    let records = [delivery("place/7f3a/end/2", &["planer"], 86400)];
+    let records = [delivery("place/7f3a/end/2", 1, &["planer"], 86400)];
     let owed = owed(&records, "2026-11-12T09:00:00-05:00").unwrap();
     let [planer] = owed.readers.as_slice() else {
         panic!("{owed:?}");
@@ -105,7 +107,7 @@ fn an_expired_delivery_for_a_misspelt_reader() {
 fn a_name_stays_known_after_its_deliveries_are_let_go_of() {
     let records = [
         known("planner", "2026-11-01T09:00:00-05:00"),
-        delivery("place/7f3a/end/2", &["planner"], 604800),
+        delivery("place/7f3a/end/2", 1, &["planner"], 604800),
     ];
     let owed = owed(&records, "2026-11-08T11:00:00-05:00").unwrap();
     assert_eq!(keys(&owed), [("planner", vec!["place/7f3a/end/2"])]);
@@ -115,14 +117,19 @@ fn a_name_stays_known_after_its_deliveries_are_let_go_of() {
 #[test]
 fn a_delivery_done_when_every_reader_confirms() {
     let records = [
-        delivery("place/7f3a/end/2", &["planner", "reviewer"], 604800),
+        delivery("place/7f3a/end/2", 1, &["planner", "reviewer"], 604800),
         handover(
             "place/7f3a/end/2",
             "planner",
             "notice",
             "2026-11-08T10:02:05-05:00",
         ),
-        confirmation("place/7f3a/end/2", "planner", "2026-11-08T10:40:12-05:00"),
+        confirmation(
+            "place/7f3a/end/2",
+            1,
+            "planner",
+            "2026-11-08T10:40:12-05:00",
+        ),
         known("planner", "2026-11-08T10:40:12-05:00"),
         handover(
             "place/7f3a/end/2",
@@ -130,7 +137,12 @@ fn a_delivery_done_when_every_reader_confirms() {
             "session-start",
             "2026-11-08T11:00:00-05:00",
         ),
-        confirmation("place/7f3a/end/2", "reviewer", "2026-11-08T11:00:00-05:00"),
+        confirmation(
+            "place/7f3a/end/2",
+            1,
+            "reviewer",
+            "2026-11-08T11:00:00-05:00",
+        ),
         known("reviewer", "2026-11-08T11:00:00-05:00"),
     ];
     let owed = owed(&records, "2026-11-08T12:00:00-05:00").unwrap();
@@ -141,7 +153,7 @@ fn a_delivery_done_when_every_reader_confirms() {
 #[test]
 fn a_delivery_one_reader_has_confirmed() {
     let records = [
-        delivery("place/7f3a/end/2", &["planner", "reviewer"], 604800),
+        delivery("place/7f3a/end/2", 1, &["planner", "reviewer"], 604800),
         handover(
             "place/7f3a/end/2",
             "reviewer",
@@ -154,7 +166,12 @@ fn a_delivery_one_reader_has_confirmed() {
             "notice",
             "2026-11-08T10:02:06-05:00",
         ),
-        confirmation("place/7f3a/end/2", "planner", "2026-11-08T10:40:12-05:00"),
+        confirmation(
+            "place/7f3a/end/2",
+            1,
+            "planner",
+            "2026-11-08T10:40:12-05:00",
+        ),
     ];
     let owed = owed(&records, "2026-11-08T12:00:00-05:00").unwrap();
     assert_eq!(keys(&owed), [("reviewer", vec!["place/7f3a/end/2"])]);
@@ -170,12 +187,12 @@ fn a_delivery_one_reader_has_confirmed() {
 #[test]
 fn deliveries_in_the_order_recorded() {
     let records = [
-        delivery("c", &["planner"], 604800),
-        delivery("a", &["planner", "reviewer"], 604800),
-        delivery("b", &["planner"], 604800),
-        delivery("a", &["stranger"], 60),
+        delivery("c", 1, &["planner"], 604800),
+        delivery("a", 2, &["planner", "reviewer"], 604800),
+        delivery("b", 3, &["planner"], 604800),
+        delivery("a", 4, &["stranger"], 60),
         handover("place/0000/end/1", "planner", "notice", AT),
-        confirmation("place/0000/end/1", "planner", AT),
+        confirmation("place/0000/end/1", 4, "planner", AT),
     ];
     let owed = owed(&records, "2026-11-08T12:00:00-05:00").unwrap();
     assert_eq!(
@@ -189,14 +206,19 @@ fn deliveries_in_the_order_recorded() {
 #[test]
 fn a_call_made_twice() {
     let records = vec![
-        delivery("place/7f3a/end/2", &["planner", "reviewer"], 86400),
+        delivery("place/7f3a/end/2", 1, &["planner", "reviewer"], 86400),
         handover(
             "place/7f3a/end/2",
             "planner",
             "notice",
             "2026-11-08T10:02:05-05:00",
         ),
-        confirmation("place/7f3a/end/2", "reviewer", "2026-11-08T10:40:12-05:00"),
+        confirmation(
+            "place/7f3a/end/2",
+            1,
+            "reviewer",
+            "2026-11-08T10:40:12-05:00",
+        ),
         known("reviewer", "2026-11-08T10:40:12-05:00"),
     ];
     let kept = records.clone();
@@ -211,9 +233,9 @@ fn a_call_made_twice() {
 #[test]
 fn each_deliverys_hand_overs_in_the_order_added() {
     let records = [
-        delivery("a", &["planner", "reviewer"], 604800),
+        delivery("a", 1, &["planner", "reviewer"], 604800),
         handover("a", "planner", "notice", "2026-11-08T10:02:01-05:00"),
-        delivery("b", &["planner"], 604800),
+        delivery("b", 2, &["planner"], 604800),
         handover("b", "planner", "notice", "2026-11-08T10:02:02-05:00"),
         handover("a", "reviewer", "notice", "2026-11-08T10:02:03-05:00"),
         handover("a", "planner", "wake", "2026-11-08T10:02:04-05:00"),

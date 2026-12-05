@@ -4,7 +4,7 @@
 use std::fmt;
 
 use crate::record::{self, Confirmation, Delivery, Handover, Known, Record};
-use crate::text::{Key, Message, Reader, Span, Time, Way};
+use crate::text::{Key, Message, Number, Reader, Span, Time, Way};
 
 /// A call, or a read of a record, refused: the field that failed and why
 /// (a-delivery-is-recorded-once-per-key-and-never-changes).
@@ -40,7 +40,7 @@ impl std::error::Error for Refusal {}
 /// (a-second-record-under-a-held-key-returns-the-delivery-that-stands).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Recorded {
-    /// The one `weir-delivery/1` record to add.
+    /// The one `weir-delivery/2` record to add.
     Add(Vec<Record>),
     /// The key is held: the first delivery the records hold under it,
     /// whatever this call carried. Nothing is to be added.
@@ -88,7 +88,16 @@ pub fn record(
     let readers = record::readers(readers, "readers")?;
     let at = Time::parse(at, "at")?;
     let span = Span::seconds(span)?;
-    let delivery = Delivery::new(key, message, readers, at, span)?;
+    let last = records
+        .iter()
+        .filter_map(|record| match record {
+            Record::Delivery(delivery) => Some(delivery.number().get()),
+            Record::Confirmation(confirmation) => Some(confirmation.number.get()),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    let delivery = Delivery::new(key, Number::after(last)?, message, readers, at, span)?;
     Ok(Recorded::Add(vec![delivery.into()]))
 }
 
@@ -97,7 +106,7 @@ pub fn record(
 /// (a-delivery-is-owed-until-its-reader-confirms-it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Confirmed {
-    /// The `weir-confirmation/1` record and, where no `weir-known/1` record
+    /// The `weir-confirmation/2` record and, where no `weir-known/1` record
     /// names the reader, one making its name known, in that order.
     Add(Vec<Record>),
     /// The reader has confirmed the delivery: when it first did. Nothing is
@@ -138,16 +147,18 @@ fn first_confirmed<'a>(records: &'a [Record], key: &Key, reader: &Reader) -> Opt
     })
 }
 
-/// The records `reader`'s confirmation of `key` at `at` adds: the
-/// confirmation, and its name made known where no `weir-known/1` record of
-/// `records` names it
-/// (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
-fn confirming(records: &[Record], key: Key, reader: Reader, at: Time) -> Vec<Record> {
+/// The records `reader`'s confirmation of `delivery` at `at` adds: the
+/// confirmation, holding the delivery's key and number, and its name made
+/// known where no `weir-known/1` record of `records` names it
+/// (a-deliverys-number-and-its-readers-position-are-written-in-its-records,
+/// an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
+fn confirming(records: &[Record], delivery: &Delivery, reader: Reader, at: Time) -> Vec<Record> {
     let known = records
         .iter()
         .any(|record| matches!(record, Record::Known(known) if known.reader == reader));
     let mut add = vec![Confirmation {
-        key,
+        key: delivery.key().clone(),
+        number: delivery.number(),
         reader: reader.clone(),
         at: at.clone(),
     }
@@ -184,11 +195,11 @@ pub fn confirm(
     let key = Key::parse(key)?;
     let reader = Reader::parse(reader)?;
     let at = Time::parse(at, "at")?;
-    delivery_to(records, &key, &reader)?;
+    let delivery = delivery_to(records, &key, &reader)?;
     if let Some(first) = first_confirmed(records, &key, &reader) {
         return Ok(Confirmed::Already(first.clone()));
     }
-    Ok(Confirmed::Add(confirming(records, key, reader, at)))
+    Ok(Confirmed::Add(confirming(records, delivery, reader, at)))
 }
 
 /// What `hand` gives: the records to add, or that the reader has
@@ -225,19 +236,19 @@ pub fn hand(
     let reader = Reader::parse(reader)?;
     let by = Way::parse(by)?;
     let at = Time::parse(at, "at")?;
-    delivery_to(records, &key, &reader)?;
+    let delivery = delivery_to(records, &key, &reader)?;
     if let Some(first) = first_confirmed(records, &key, &reader) {
         return Ok(Handed::Confirmed(first.clone()));
     }
     let mut add = vec![Handover {
-        key: key.clone(),
+        key,
         reader: reader.clone(),
         by,
         at: at.clone(),
     }
     .into()];
     if confirms {
-        add.extend(confirming(records, key, reader, at));
+        add.extend(confirming(records, delivery, reader, at));
     }
     Ok(Handed::Add(add))
 }

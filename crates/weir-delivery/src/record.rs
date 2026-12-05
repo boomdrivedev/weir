@@ -1,18 +1,24 @@
 //! A delivery's four records (a-deliverys-records-name-four-formats), each
 //! written once and never changed: what happens to a delivery is added
 //! beside it (a-delivery-is-recorded-once-per-key-and-never-changes). Each
-//! names its format (every-record-names-its-format-and-major).
+//! names its format (every-record-names-its-format-and-major). A delivery
+//! holds its number in its deliverer's feed, and a confirmation the number
+//! of its reader's position
+//! (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 
 use crate::calls::Refusal;
-use crate::text::{Key, Message, Reader, Span, Time, Way};
+use crate::text::{Key, Message, Number, Reader, Span, Time, Way};
 
-/// `weir-delivery/1`: one message a deliverer owes its readers, under its
-/// key, with when it was recorded and when it expires
+/// `weir-delivery/2`: one message a deliverer owes its readers, under its
+/// key and its number in the deliverer's feed, with when it was recorded
+/// and when it expires
 /// (a-delivery-is-recorded-once-per-key-and-never-changes,
+/// a-deliverys-number-and-its-readers-position-are-written-in-its-records,
 /// a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Delivery {
     key: Key,
+    number: Number,
     readers: Vec<Reader>,
     message: Message,
     recorded_at: Time,
@@ -20,8 +26,8 @@ pub struct Delivery {
 }
 
 /// `weir-handover/1`: a delivery handed to one of its readers, the way its
-/// deliverer names, and when; it confirms nothing
-/// (a-delivery-is-owed-until-its-reader-confirms-it).
+/// deliverer names, and when; it moves no position
+/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Handover {
     /// The delivery's key.
@@ -34,12 +40,17 @@ pub struct Handover {
     pub at: Time,
 }
 
-/// `weir-confirmation/1`: a reader's confirmation of a delivery, naming its
-/// key (a-delivery-is-owed-until-its-reader-confirms-it).
+/// `weir-confirmation/2`: a reader's confirmation of the last delivery it
+/// took, naming its key and holding its number, which is the reader's
+/// position once no confirmation of the reader holds a higher one
+/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
+/// a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Confirmation {
     /// The delivery's key.
     pub key: Key,
+    /// The delivery's number: the reader's position.
+    pub number: Number,
     /// The reader that confirmed it.
     pub reader: Reader,
     /// When.
@@ -59,22 +70,22 @@ pub struct Known {
 /// One of a delivery's records (a-deliverys-records-name-four-formats).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Record {
-    /// `weir-delivery/1`.
+    /// `weir-delivery/2`.
     Delivery(Delivery),
     /// `weir-handover/1`.
     Handover(Handover),
-    /// `weir-confirmation/1`.
+    /// `weir-confirmation/2`.
     Confirmation(Confirmation),
     /// `weir-known/1`.
     Known(Known),
 }
 
 /// The format of a delivery.
-pub const DELIVERY: &str = "weir-delivery/1";
+pub const DELIVERY: &str = "weir-delivery/2";
 /// The format of a hand-over.
 pub const HANDOVER: &str = "weir-handover/1";
 /// The format of a confirmation.
-pub const CONFIRMATION: &str = "weir-confirmation/1";
+pub const CONFIRMATION: &str = "weir-confirmation/2";
 /// The format of a known name.
 pub const KNOWN: &str = "weir-known/1";
 
@@ -94,14 +105,17 @@ pub(crate) fn readers(readers: Vec<Reader>, field: &str) -> Result<Vec<Reader>, 
 }
 
 impl Delivery {
-    /// The delivery of `message` to `readers` under `key`, recorded at
-    /// `recorded_at` and expiring `span` after it, at its offset
+    /// The delivery of `message` to `readers` under `key`, numbered
+    /// `number` in its deliverer's feed, recorded at `recorded_at` and
+    /// expiring `span` after it, at its offset
     /// (a-delivery-is-recorded-once-per-key-and-never-changes,
+    /// a-deliverys-number-and-its-readers-position-are-written-in-its-records,
     /// a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown);
     /// or a refusal naming `readers` when it names no reader or one twice,
     /// or `span` when the expiry lies past every time RFC 3339 writes.
     pub fn new(
         key: Key,
+        number: Number,
         message: Message,
         readers: Vec<Reader>,
         recorded_at: Time,
@@ -111,6 +125,7 @@ impl Delivery {
         let expires_at = recorded_at.after(span)?;
         Ok(Delivery {
             key,
+            number,
             readers,
             message,
             recorded_at,
@@ -123,6 +138,7 @@ impl Delivery {
     /// no reader or one twice.
     pub(crate) fn read(
         key: Key,
+        number: Number,
         readers: Vec<Reader>,
         message: Message,
         recorded_at: Time,
@@ -131,6 +147,7 @@ impl Delivery {
     ) -> Result<Delivery, Refusal> {
         Ok(Delivery {
             key,
+            number,
             readers: self::readers(readers, readers_field)?,
             message,
             recorded_at,
@@ -141,6 +158,12 @@ impl Delivery {
     /// Its key.
     pub fn key(&self) -> &Key {
         &self.key
+    }
+
+    /// Its number in its deliverer's feed
+    /// (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
+    pub fn number(&self) -> Number {
+        self.number
     }
 
     /// Its readers, in the order given.
@@ -166,8 +189,8 @@ impl Delivery {
 }
 
 impl Record {
-    /// The format it names: `weir-delivery/1`, `weir-handover/1`,
-    /// `weir-confirmation/1` or `weir-known/1`
+    /// The format it names: `weir-delivery/2`, `weir-handover/1`,
+    /// `weir-confirmation/2` or `weir-known/1`
     /// (every-record-names-its-format-and-major, a-deliverys-records-name-four-formats).
     pub fn format(&self) -> &'static str {
         match self {
