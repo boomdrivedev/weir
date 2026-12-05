@@ -38,8 +38,9 @@ fn a_delivery_recorded_for_two_readers() {
         .unwrap(),
     );
     let delivery = the_delivery(&records);
-    assert_eq!(records[0].format(), "weir-delivery/1");
+    assert_eq!(records[0].format(), "weir-delivery/2");
     assert_eq!(delivery.key().as_str(), KEY);
+    assert_eq!(delivery.number().get(), 1);
     let readers: Vec<&str> = delivery.readers().iter().map(Reader::as_str).collect();
     assert_eq!(readers, ["planner", "reviewer"]);
     assert_eq!(delivery.recorded_at().as_str(), AT);
