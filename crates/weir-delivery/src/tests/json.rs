@@ -1,7 +1,7 @@
 //! A delivery's records in JSON, held to delivery-records' "The records are
-//! spelled in JSON" and "A number is a whole number from one"
+//! spelled in JSON lines" and "A sequence number is a whole number from one"
 //! (weir-delivery-alone-spells-a-deliverys-records,
-//! a-deliverys-number-and-its-readers-position-are-written-in-its-records).
+//! a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records).
 
 use crate::{json, Earlier, Reader, Record};
 
@@ -16,7 +16,7 @@ const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "re
 #[test]
 fn the_statements_example_read() {
     let records = json::read_lines(C8).unwrap();
-    let [Record::Earlier(Earlier::Delivery(delivery)), Record::Handover(handover), Record::Earlier(Earlier::Confirmation(confirmation)), Record::Known(known)] =
+    let [Record::Earlier(Earlier::Delivery(delivery)), Record::Dispatch(dispatch), Record::Earlier(Earlier::Confirmation(confirmation)), Record::Known(known)] =
         records.as_slice()
     else {
         panic!("{records:?}");
@@ -40,7 +40,7 @@ fn the_statements_example_read() {
     );
     assert_eq!(delivery.expires_at().as_str(), "2026-11-15T10:02:00-05:00");
     assert_eq!(
-        (handover.reader.as_str(), handover.by.as_str()),
+        (dispatch.reader.as_str(), dispatch.by.as_str()),
         ("planner", "notice")
     );
     assert_eq!(
@@ -66,35 +66,35 @@ fn the_statements_example_read() {
     }
 }
 
-/// A feed of the current majors: a delivery numbered 1, its hand-over, the
-/// confirmation of it holding its number, and the name known.
-const FEED: &str = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "number": 1, "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
+/// A log of the current majors: a delivery numbered 1, its dispatch, the
+/// confirmation of it holding its sequence number, and the name known.
+const FEED: &str = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "sequence": 1, "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
 {"format": "weir-handover/1", "key": "place/7f3a/end/2", "reader": "planner", "by": "notice", "at": "2026-11-08T10:02:05-05:00"}
-{"format": "weir-confirmation/2", "key": "place/7f3a/end/2", "number": 1, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}
+{"format": "weir-confirmation/2", "key": "place/7f3a/end/2", "sequence": 1, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}
 {"format": "weir-known/1", "reader": "planner", "known_at": "2026-11-08T10:40:12-05:00"}
 "#;
 
 #[test]
-fn a_feed_of_the_current_majors_read() {
+fn a_log_of_the_current_majors_read() {
     let records = json::read_lines(FEED).unwrap();
-    let [Record::Delivery(delivery), Record::Handover(handover), Record::Confirmation(confirmation), Record::Known(known)] =
+    let [Record::Delivery(delivery), Record::Dispatch(dispatch), Record::Confirmation(confirmation), Record::Known(known)] =
         records.as_slice()
     else {
         panic!("{records:?}");
     };
     assert_eq!(
-        (delivery.key().as_str(), delivery.number().get()),
+        (delivery.key().as_str(), delivery.sequence().get()),
         ("place/7f3a/end/2", 1)
     );
     assert_eq!(delivery.readers(), [Reader::parse("planner").unwrap()]);
     assert_eq!(
-        (handover.reader.as_str(), handover.by.as_str()),
+        (dispatch.reader.as_str(), dispatch.by.as_str()),
         ("planner", "notice")
     );
     assert_eq!(
         (
             confirmation.key.as_str(),
-            confirmation.number.get(),
+            confirmation.sequence.get(),
             confirmation.reader.as_str()
         ),
         ("place/7f3a/end/2", 1, "planner")
@@ -109,7 +109,7 @@ fn a_feed_of_the_current_majors_read() {
 
 #[test]
 fn a_delivery_with_its_readers_left_out() {
-    let line = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "number": 1, "message": "m", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}"#;
+    let line = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "sequence": 1, "message": "m", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}"#;
     let refused = json::read(line).unwrap_err();
     assert_eq!(refused.field, "readers");
     let none = line.replace(r#""message""#, r#""readers": [], "message""#);
@@ -118,7 +118,7 @@ fn a_delivery_with_its_readers_left_out() {
 
 #[test]
 fn a_line_out_of_its_format() {
-    let confirmation = r#"{"format": "weir-confirmation/2", "key": "k", "number": 4, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}"#;
+    let confirmation = r#"{"format": "weir-confirmation/2", "key": "k", "sequence": 4, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}"#;
     for (line, field) in [
         (
             confirmation.replace(r#""at""#, r#""note": "x", "at""#),
@@ -140,18 +140,18 @@ fn a_line_out_of_its_format() {
             confirmation.replace("confirmation/2", "confirmation/3"),
             "format",
         ),
-        (confirmation.replace(r#""number": 4, "#, ""), "number"),
+        (confirmation.replace(r#""sequence": 4, "#, ""), "sequence"),
         (
-            confirmation.replace(r#""number": 4"#, r#""number": "4""#),
-            "number",
+            confirmation.replace(r#""sequence": 4"#, r#""sequence": "4""#),
+            "sequence",
         ),
         (
-            confirmation.replace(r#""number": 4"#, r#""number": 0"#),
-            "number",
+            confirmation.replace(r#""sequence": 4"#, r#""sequence": 0"#),
+            "sequence",
         ),
         (
-            confirmation.replace(r#""number": 4"#, r#""number": 4.5"#),
-            "number",
+            confirmation.replace(r#""sequence": 4"#, r#""sequence": 4.5"#),
+            "sequence",
         ),
         (confirmation.replace("10:40:12-05:00", "10:40:12"), "at"),
         ("[]".to_string(), "line"),

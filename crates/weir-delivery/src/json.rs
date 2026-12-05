@@ -1,6 +1,6 @@
 //! A delivery's records in JSON, in flight and in a store on a machine
 //! (weir-delivery-alone-spells-a-deliverys-records): each one object on one
-//! line, `format` first and then its fields, a `number` a JSON integer
+//! line, `format` first and then its fields, a `sequence` a JSON integer
 //! directly after its `key`, a delivery's readers a list, `readers`, with
 //! `": "` after a name and `", "` between fields. A record of an earlier
 //! major is read and spelled back as written
@@ -13,10 +13,10 @@ use serde_json::{Map, Value};
 
 use crate::calls::Refusal;
 use crate::record::{
-    Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,
-    CONFIRMATION, DELIVERY, EARLIER_CONFIRMATION, EARLIER_DELIVERY, HANDOVER, KNOWN,
+    Confirmation, Delivery, Dispatch, Earlier, EarlierConfirmation, EarlierDelivery, Known, Record,
+    CONFIRMATION, DELIVERY, DISPATCH, EARLIER_CONFIRMATION, EARLIER_DELIVERY, KNOWN,
 };
-use crate::text::{Key, Message, Number, Reader, Time, Way};
+use crate::text::{Key, Message, Reader, Sequence, Time, Way};
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,7 +24,7 @@ struct DeliveryLine {
     format: String,
     key: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    number: Option<u64>,
+    sequence: Option<u64>,
     readers: Vec<String>,
     message: String,
     recorded_at: String,
@@ -47,7 +47,7 @@ struct ConfirmationLine {
     format: String,
     key: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    number: Option<u64>,
+    sequence: Option<u64>,
     reader: String,
     at: String,
 }
@@ -66,14 +66,14 @@ fn fields_of(format: &str) -> Option<&'static [&'static str]> {
         DELIVERY => Some(&[
             "format",
             "key",
-            "number",
+            "sequence",
             "readers",
             "message",
             "recorded_at",
             "expires_at",
         ]),
-        HANDOVER => Some(&["format", "key", "reader", "by", "at"]),
-        CONFIRMATION => Some(&["format", "key", "number", "reader", "at"]),
+        DISPATCH => Some(&["format", "key", "reader", "by", "at"]),
+        CONFIRMATION => Some(&["format", "key", "sequence", "reader", "at"]),
         KNOWN => Some(&["format", "reader", "known_at"]),
         EARLIER_DELIVERY => Some(&[
             "format",
@@ -137,23 +137,23 @@ pub fn write(record: &Record) -> String {
         Record::Delivery(delivery) => spelled(&DeliveryLine {
             format,
             key: delivery.key().to_string(),
-            number: Some(delivery.number().get()),
+            sequence: Some(delivery.sequence().get()),
             readers: delivery.readers().iter().map(Reader::to_string).collect(),
             message: delivery.message().to_string(),
             recorded_at: delivery.recorded_at().to_string(),
             expires_at: delivery.expires_at().to_string(),
         }),
-        Record::Handover(handover) => spelled(&HandoverLine {
+        Record::Dispatch(dispatch) => spelled(&HandoverLine {
             format,
-            key: handover.key.to_string(),
-            reader: handover.reader.to_string(),
-            by: handover.by.to_string(),
-            at: handover.at.to_string(),
+            key: dispatch.key.to_string(),
+            reader: dispatch.reader.to_string(),
+            by: dispatch.by.to_string(),
+            at: dispatch.at.to_string(),
         }),
         Record::Confirmation(confirmation) => spelled(&ConfirmationLine {
             format,
             key: confirmation.key.to_string(),
-            number: Some(confirmation.number.get()),
+            sequence: Some(confirmation.sequence.get()),
             reader: confirmation.reader.to_string(),
             at: confirmation.at.to_string(),
         }),
@@ -165,7 +165,7 @@ pub fn write(record: &Record) -> String {
         Record::Earlier(Earlier::Delivery(delivery)) => spelled(&DeliveryLine {
             format,
             key: delivery.key().to_string(),
-            number: None,
+            sequence: None,
             readers: delivery.readers().iter().map(Reader::to_string).collect(),
             message: delivery.message().to_string(),
             recorded_at: delivery.recorded_at().to_string(),
@@ -174,7 +174,7 @@ pub fn write(record: &Record) -> String {
         Record::Earlier(Earlier::Confirmation(confirmation)) => spelled(&ConfirmationLine {
             format,
             key: confirmation.key.to_string(),
-            number: None,
+            sequence: None,
             reader: confirmation.reader.to_string(),
             at: confirmation.at.to_string(),
         }),
@@ -207,8 +207,8 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
     for name in fields {
         match (object.get(*name), *name) {
             (None, _) => return Err(Refusal::new(*name, "is missing")),
-            (Some(number), "number") => {
-                Number::from_json(number)?;
+            (Some(sequence), "sequence") => {
+                Sequence::from_json(sequence)?;
             }
             (Some(Value::Array(list)), "readers") if list.iter().all(Value::is_string) => {}
             (Some(_), "readers") => return Err(Refusal::new(*name, "is not a list of strings")),
@@ -220,7 +220,7 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
         DELIVERY | EARLIER_DELIVERY => {
             let line: DeliveryLine = structured(line)?;
             let key = Key::parse(&line.key)?;
-            let number = line.number.map(Number::new).transpose()?;
+            let sequence = line.sequence.map(Sequence::new).transpose()?;
             let readers = line
                 .readers
                 .iter()
@@ -229,10 +229,10 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
             let message = Message::parse(&line.message)?;
             let recorded_at = Time::parse(&line.recorded_at, "recorded_at")?;
             let expires_at = Time::parse(&line.expires_at, "expires_at")?;
-            match number {
-                Some(number) => Delivery::read(
+            match sequence {
+                Some(sequence) => Delivery::read(
                     key,
-                    number,
+                    sequence,
                     readers,
                     message,
                     recorded_at,
@@ -251,9 +251,9 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
                 .into(),
             }
         }
-        HANDOVER => {
+        DISPATCH => {
             let line: HandoverLine = structured(line)?;
-            Handover {
+            Dispatch {
                 key: Key::parse(&line.key)?,
                 reader: Reader::parse(&line.reader)?,
                 by: Way::parse(&line.by)?,
@@ -264,13 +264,13 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
         CONFIRMATION | EARLIER_CONFIRMATION => {
             let line: ConfirmationLine = structured(line)?;
             let key = Key::parse(&line.key)?;
-            let number = line.number.map(Number::new).transpose()?;
+            let sequence = line.sequence.map(Sequence::new).transpose()?;
             let reader = Reader::parse(&line.reader)?;
             let at = Time::parse(&line.at, "at")?;
-            match number {
-                Some(number) => Confirmation {
+            match sequence {
+                Some(sequence) => Confirmation {
                     key,
-                    number,
+                    sequence,
                     reader,
                     at,
                 }

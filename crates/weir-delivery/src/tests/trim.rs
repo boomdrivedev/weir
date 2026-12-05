@@ -1,9 +1,9 @@
-//! `prune`, held to delivery-calls' "prune keeps each position and the
-//! feed's last number" and "prune refuses a delivery not done"
-//! (a-prune-keeps-each-readers-position-and-the-feeds-last-number,
-//! a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+//! `trim`, held to delivery-calls' "trim keeps each position and the
+//! log's last sequence number" and "trim refuses a delivery not complete"
+//! (a-trim-keeps-each-readers-position-and-the-logs-last-sequence-number,
+//! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
-use crate::{confirm, deliver, pending, prune, record, Confirmed, Delivered, Record, Recorded};
+use crate::{confirm, dispatch, pending, record, trim, Confirmed, Dispatched, Record, Recorded};
 
 const AT: &str = "2026-11-08T10:02:00-05:00";
 const LATER: &str = "2026-11-08T12:00:00-05:00";
@@ -25,13 +25,13 @@ fn confirmed(records: &mut Vec<Record>, key: &str, reader: &str, at: &str) {
 }
 
 #[test]
-fn a_prune_of_the_feeds_last_delivery() {
+fn a_trim_of_the_logs_last_delivery() {
     let mut records = Vec::new();
     for key in ["d1", "d2", "d3", "d4", "d5"] {
         recorded(&mut records, key, &["planner"]);
     }
     confirmed(&mut records, "d4", "planner", "2026-11-08T10:40:12-05:00");
-    match deliver(
+    match dispatch(
         &records,
         "d5",
         "planner",
@@ -41,12 +41,12 @@ fn a_prune_of_the_feeds_last_delivery() {
     )
     .unwrap()
     {
-        Delivered::Add(add) => records.extend(add),
+        Dispatched::Add(add) => records.extend(add),
         passed => panic!("{passed:?}"),
     }
     confirmed(&mut records, "d5", "planner", "2026-11-08T11:00:00-05:00");
     let before = pending(&records, LATER).unwrap();
-    let kept = prune(&records, &["d5"]).unwrap();
+    let kept = trim(&records, &["d5"]).unwrap();
     let left_out: Vec<String> = records
         .iter()
         .filter(|record| !kept.contains(record))
@@ -71,18 +71,18 @@ fn a_prune_of_the_feeds_last_delivery() {
     );
     let after = pending(&kept, LATER).unwrap();
     assert_eq!(after.positions, before.positions, "each position stays");
-    assert_eq!(after.last, 5, "the last number stays");
+    assert_eq!(after.last, 5, "the last sequence number stays");
     let Recorded::Add(next) = record(&kept, "d6", "m", &["planner"], AT, 60).unwrap() else {
         panic!("a delivery to add");
     };
     let [Record::Delivery(next)] = next.as_slice() else {
         panic!("{next:?}");
     };
-    assert_eq!(next.number().get(), 6);
+    assert_eq!(next.sequence().get(), 6);
 }
 
 #[test]
-fn a_prune_of_a_delivery_a_reader_has_not_confirmed() {
+fn a_trim_of_a_delivery_a_reader_has_not_confirmed() {
     let mut records = Vec::new();
     recorded(&mut records, "place/7f3a/end/1", &["planner", "reviewer"]);
     recorded(&mut records, "place/7f3a/end/2", &["planner", "reviewer"]);
@@ -98,7 +98,7 @@ fn a_prune_of_a_delivery_a_reader_has_not_confirmed() {
         "planner",
         "2026-11-08T10:41:00-05:00",
     );
-    let refused = prune(&records, &["place/7f3a/end/2"]).unwrap_err();
+    let refused = trim(&records, &["place/7f3a/end/2"]).unwrap_err();
     assert_eq!(refused.field, "keys", "{refused}");
     assert!(refused.reason.contains("place/7f3a/end/2"), "{refused}");
     assert!(refused.reason.contains("`reviewer`"), "{refused}");
@@ -106,9 +106,9 @@ fn a_prune_of_a_delivery_a_reader_has_not_confirmed() {
         ("place/0000/end/1", "place/0000/end/1"),
         ("place/7f3a/end/1 ", "place/7f3a/end/1 "),
     ] {
-        let refused = prune(&records, &[key]).unwrap_err();
+        let refused = trim(&records, &[key]).unwrap_err();
         assert_eq!(refused.field, "keys", "{refused}");
         assert!(refused.reason.contains(says), "{refused}");
     }
-    assert!(prune(&records, &["place/7f3a/end/1"]).is_ok(), "done");
+    assert!(trim(&records, &["place/7f3a/end/1"]).is_ok(), "complete");
 }

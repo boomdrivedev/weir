@@ -11,7 +11,7 @@ use std::io::Write as _;
 use std::process::{Command, Stdio};
 
 use weir_delivery::{
-    rec, Confirmation, Delivery, Earlier, Handover, Key, Known, Message, Number, Reader, Record,
+    rec, Confirmation, Delivery, Dispatch, Earlier, Key, Known, Message, Reader, Record, Sequence,
     Span, Time, Way,
 };
 
@@ -45,7 +45,7 @@ fn four() -> Vec<Record> {
     vec![
         Delivery::new(
             key.clone(),
-            Number::new(3).unwrap(),
+            Sequence::new(3).unwrap(),
             Message::parse("construct ended: the change is written.\n\nRead its tasks next.")
                 .unwrap(),
             vec![planner.clone(), Reader::parse("reviewer").unwrap()],
@@ -54,7 +54,7 @@ fn four() -> Vec<Record> {
         )
         .unwrap()
         .into(),
-        Handover {
+        Dispatch {
             key: key.clone(),
             reader: planner.clone(),
             by: Way::parse("notice").unwrap(),
@@ -63,7 +63,7 @@ fn four() -> Vec<Record> {
         .into(),
         Confirmation {
             key,
-            number: Number::new(3).unwrap(),
+            sequence: Sequence::new(3).unwrap(),
             reader: planner.clone(),
             at: at("2026-11-08T10:40:12-05:00"),
         }
@@ -84,7 +84,7 @@ fn four_records_spelled_and_read_back() {
         text,
         "format: weir-delivery/2\n\
          key: place/7f3a/end/2\n\
-         number: 3\n\
+         sequence: 3\n\
          reader: planner\n\
          reader: reviewer\n\
          message: construct ended: the change is written.\n\
@@ -101,7 +101,7 @@ fn four_records_spelled_and_read_back() {
          \n\
          format: weir-confirmation/2\n\
          key: place/7f3a/end/2\n\
-         number: 3\n\
+         sequence: 3\n\
          reader: planner\n\
          at: 2026-11-08T10:40:12-05:00\n\
          \n\

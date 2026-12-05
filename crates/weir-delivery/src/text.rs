@@ -1,7 +1,7 @@
 //! The values a delivery's records hold: a key, a reader and a way, each
 //! one line; a message of one or more lines; a time, RFC 3339 with its
 //! offset and kept as written; a span, a whole number of seconds; and a
-//! number in a deliverer's feed, a whole number from one. Each
+//! sequence number in a deliverer's log, a whole number from one. Each
 //! is built only by parsing, which refuses any other text naming the field
 //! it was read for
 //! (a-delivery-is-recorded-once-per-key-and-never-changes), so every value
@@ -82,7 +82,7 @@ one_line!(
 one_line!(
     /// A reader, named as its deliverer names it, never folded in case or
     /// matched loosely
-    /// (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
+    /// (an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
     Reader,
     "reader",
     "a reader"
@@ -233,55 +233,63 @@ impl Span {
     }
 }
 
-/// A delivery's number in its deliverer's feed, and so a reader's position
+/// A delivery's sequence number in its deliverer's log, and so a reader's position
 /// in it: a whole number from one
-/// (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
+/// (a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Number(u64);
+pub struct Sequence(u64);
 
-impl Number {
-    /// The number `number`, or a refusal naming `number` when it is 0.
-    pub fn new(number: u64) -> Result<Number, Refusal> {
-        if number == 0 {
-            return Err(Refusal::new("number", "is 0, and a number is from 1"));
+impl Sequence {
+    /// The sequence number `sequence`, or a refusal naming `sequence` when it is 0.
+    pub fn new(sequence: u64) -> Result<Sequence, Refusal> {
+        if sequence == 0 {
+            return Err(Refusal::new(
+                "sequence",
+                "is 0, and a sequence number is from 1",
+            ));
         }
-        Ok(Number(number))
+        Ok(Sequence(sequence))
     }
 
-    /// The number recutils text writes: decimal digits from 1, with no
-    /// sign and no leading zero; or a refusal naming `number`.
-    pub fn parse(text: &str) -> Result<Number, Refusal> {
+    /// The sequence number recutils text writes: decimal digits from 1, with no
+    /// sign and no leading zero; or a refusal naming `sequence`.
+    pub fn parse(text: &str) -> Result<Sequence, Refusal> {
         let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
         if !digits || text.starts_with('0') {
             return Err(Refusal::new(
-                "number",
+                "sequence",
                 format!("`{text}` is not decimal digits from 1, with no sign and no leading zero"),
             ));
         }
-        let number = text
-            .parse::<u64>()
-            .map_err(|_| Refusal::new("number", format!("`{text}` is past the largest number")))?;
-        Number::new(number)
+        let sequence = text.parse::<u64>().map_err(|_| {
+            Refusal::new(
+                "sequence",
+                format!("`{text}` is past the largest sequence number"),
+            )
+        })?;
+        Sequence::new(sequence)
     }
 
-    /// The number a JSON value holds, an integer from 1; or a refusal
-    /// naming `number`.
-    pub(crate) fn from_json(value: &Value) -> Result<Number, Refusal> {
+    /// The sequence number a JSON value holds, an integer from 1; or a refusal
+    /// naming `sequence`.
+    pub(crate) fn from_json(value: &Value) -> Result<Sequence, Refusal> {
         match value.as_u64() {
-            Some(number) => Number::new(number),
+            Some(sequence) => Sequence::new(sequence),
             None => Err(Refusal::new(
-                "number",
+                "sequence",
                 format!("`{value}` is not an integer from 1"),
             )),
         }
     }
 
-    /// The number one past `last`, a feed's last number, 0 where it holds
-    /// none; or a refusal naming `number` when `last` is the largest.
-    pub(crate) fn after(last: u64) -> Result<Number, Refusal> {
+    /// The sequence number one past `last`, a log's last sequence number, 0 where it holds
+    /// none; or a refusal naming `sequence` when `last` is the largest.
+    pub(crate) fn after(last: u64) -> Result<Sequence, Refusal> {
         last.checked_add(1)
-            .ok_or_else(|| Refusal::new("number", "the feed's last number is the largest"))
-            .and_then(Number::new)
+            .ok_or_else(|| {
+                Refusal::new("sequence", "the log's last sequence number is the largest")
+            })
+            .and_then(Sequence::new)
     }
 
     /// Its value.
@@ -290,7 +298,7 @@ impl Number {
     }
 }
 
-impl fmt::Display for Number {
+impl fmt::Display for Sequence {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.0)
     }

@@ -1,10 +1,10 @@
 //! `confirm`, held to delivery-calls' "confirm returns the confirmation to
 //! add", "A position moves forward only" and "confirm refuses a key or a
 //! reader the records do not hold"
-//! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
-//! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
+//! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
+//! a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
-//! an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
+//! an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
 
 use crate::{confirm, pending, record, Confirmed, Record, Recorded};
 
@@ -49,7 +49,7 @@ fn a_reader_confirms_by_its_key() {
     assert_eq!(
         (
             confirmation.key.as_str(),
-            confirmation.number.get(),
+            confirmation.sequence.get(),
             confirmation.reader.as_str(),
             confirmation.at.as_str()
         ),
@@ -85,7 +85,7 @@ fn a_confirmation_at_or_before_the_position() {
         };
         assert_eq!(
             (
-                position.number.get(),
+                position.sequence.get(),
                 position.key.as_str(),
                 position.at.as_str()
             ),
@@ -121,5 +121,5 @@ fn an_expired_delivery_confirmed() {
     records.extend(added(confirm(&records, KEY, "planner", late).unwrap()));
     let pending = pending(&records, late).unwrap();
     assert!(pending.readers.is_empty(), "{pending:?}");
-    assert_eq!(pending.done.len(), 1);
+    assert_eq!(pending.complete.len(), 1);
 }

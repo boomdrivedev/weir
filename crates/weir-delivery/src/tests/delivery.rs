@@ -6,7 +6,8 @@
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 
 use crate::{
-    Confirmation, Delivery, Handover, Key, Known, Message, Number, Reader, Record, Span, Time, Way,
+    Confirmation, Delivery, Dispatch, Key, Known, Message, Reader, Record, Sequence, Span, Time,
+    Way,
 };
 
 fn key() -> Key {
@@ -24,7 +25,7 @@ fn at(text: &str) -> Time {
 fn delivery(message: &str, readers: &[&str], recorded_at: &str, span: u64) -> Delivery {
     Delivery::new(
         key(),
-        Number::new(1).unwrap(),
+        Sequence::new(1).unwrap(),
         Message::parse(message).unwrap(),
         readers.iter().map(|name| reader(name)).collect(),
         at(recorded_at),
@@ -43,7 +44,7 @@ fn each_record_names_its_format() {
             604800,
         )
         .into(),
-        Handover {
+        Dispatch {
             key: key(),
             reader: reader("planner"),
             by: Way::parse("notice").unwrap(),
@@ -52,7 +53,7 @@ fn each_record_names_its_format() {
         .into(),
         Confirmation {
             key: key(),
-            number: Number::new(1).unwrap(),
+            sequence: Sequence::new(1).unwrap(),
             reader: reader("planner"),
             at: at("2026-11-08T10:40:12-05:00"),
         }
@@ -103,7 +104,7 @@ fn a_delivery_out_of_its_shape() {
     let refused = |readers: Vec<Reader>| {
         Delivery::new(
             key(),
-            Number::new(1).unwrap(),
+            Sequence::new(1).unwrap(),
             Message::parse("x").unwrap(),
             readers,
             at("2026-11-08T10:02:00-05:00"),
@@ -121,7 +122,7 @@ fn a_delivery_out_of_its_shape() {
     assert!(twice.reason.contains("`planner` twice"), "{twice}");
     let past = Delivery::new(
         key(),
-        Number::new(1).unwrap(),
+        Sequence::new(1).unwrap(),
         Message::parse("x").unwrap(),
         vec![reader("planner")],
         at("9999-12-31T23:59:59Z"),
