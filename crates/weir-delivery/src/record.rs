@@ -25,14 +25,14 @@ pub struct Delivery {
     expires_at: Time,
 }
 
-/// `weir-handover/1`: a delivery handed to one of its readers, the way its
+/// `weir-handover/1`: a delivery delivered to one of its readers, the way its
 /// deliverer names, and when; it moves no position
 /// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Handover {
     /// The delivery's key.
     pub key: Key,
-    /// The reader it was handed to.
+    /// The reader it was delivered to.
     pub reader: Reader,
     /// The way, as its deliverer names it.
     pub by: Way,

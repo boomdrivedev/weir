@@ -1,14 +1,14 @@
-//! `hand`, held to delivery-calls' "hand returns a hand-over, which
+//! `deliver`, held to delivery-calls' "deliver returns a hand-over, which
 //! confirms nothing by itself", "A reader confirms on receipt in the call
-//! that hands it over" and "hand hands nothing at or before a position, or
-//! to a reader not named"
+//! that delivers to it" and "deliver adds nothing at or before a position,
+//! and refuses a reader not named"
 //! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 
-use crate::{confirm, hand, owed, record, Confirmed, Handed, Record, Recorded};
+use crate::{confirm, deliver, pending, record, Confirmed, Delivered, Record, Recorded};
 
 const KEY: &str = "place/7f3a/end/2";
 const AT: &str = "2026-11-08T10:02:00-05:00";
-const HANDED_AT: &str = "2026-11-08T10:02:05-05:00";
+const DELIVERED_AT: &str = "2026-11-08T10:02:05-05:00";
 
 /// A delivery for `readers` under `KEY`, numbered 1.
 fn recorded(readers: &[&str]) -> Vec<Record> {
@@ -18,17 +18,17 @@ fn recorded(readers: &[&str]) -> Vec<Record> {
     }
 }
 
-fn added(handed: Handed) -> Vec<Record> {
-    match handed {
-        Handed::Add(records) => records,
+fn added(delivered: Delivered) -> Vec<Record> {
+    match delivered {
+        Delivered::Add(records) => records,
         passed => panic!("{passed:?}"),
     }
 }
 
 #[test]
-fn a_hand_over_by_a_notice() {
+fn a_delivery_by_a_notice() {
     let mut records = recorded(&["planner"]);
-    let add = added(hand(&records, KEY, "planner", "notice", HANDED_AT, false).unwrap());
+    let add = added(deliver(&records, KEY, "planner", "notice", DELIVERED_AT, false).unwrap());
     let [Record::Handover(handover)] = add.as_slice() else {
         panic!("{add:?}");
     };
@@ -39,27 +39,40 @@ fn a_hand_over_by_a_notice() {
             handover.by.as_str(),
             handover.at.as_str()
         ),
-        (KEY, "planner", "notice", HANDED_AT)
+        (KEY, "planner", "notice", DELIVERED_AT)
     );
     records.extend(add.clone());
-    let owed = owed(&records, "2026-11-08T11:00:00-05:00").unwrap();
-    let [planner] = owed.readers.as_slice() else {
-        panic!("{owed:?}");
+    let pending = pending(&records, "2026-11-08T11:00:00-05:00").unwrap();
+    let [planner] = pending.readers.as_slice() else {
+        panic!("{pending:?}");
     };
     assert_eq!(planner.reader.as_str(), "planner");
     assert_eq!(
         planner.deliveries[0].handovers,
         std::slice::from_ref(handover),
-        "still owed, with that hand-over"
+        "still pending, with that hand-over"
     );
-    assert!(owed.done.is_empty());
-    assert!(owed.positions.is_empty(), "the hand-over moves no position");
+    assert!(pending.done.is_empty());
+    assert!(
+        pending.positions.is_empty(),
+        "the hand-over moves no position"
+    );
 }
 
 #[test]
 fn a_reader_that_confirms_on_receipt() {
     let records = recorded(&["planner", "reviewer"]);
-    let add = added(hand(&records, KEY, "reviewer", "session-start", HANDED_AT, true).unwrap());
+    let add = added(
+        deliver(
+            &records,
+            KEY,
+            "reviewer",
+            "session-start",
+            DELIVERED_AT,
+            true,
+        )
+        .unwrap(),
+    );
     let formats: Vec<&str> = add.iter().map(Record::format).collect();
     assert_eq!(
         formats,
@@ -69,7 +82,8 @@ fn a_reader_that_confirms_on_receipt() {
         panic!("{add:?}");
     };
     assert_eq!(confirmation.number.get(), 1);
-    let Confirmed::Add(confirmed) = confirm(&records, KEY, "reviewer", HANDED_AT).unwrap() else {
+    let Confirmed::Add(confirmed) = confirm(&records, KEY, "reviewer", DELIVERED_AT).unwrap()
+    else {
         panic!("a confirmation to add");
     };
     assert_eq!(
@@ -80,7 +94,7 @@ fn a_reader_that_confirms_on_receipt() {
 }
 
 #[test]
-fn a_hand_over_at_or_before_the_position() {
+fn a_delivery_at_or_before_the_position() {
     let mut records = recorded(&["planner"]);
     let confirmed_at = "2026-11-08T10:40:12-05:00";
     let Confirmed::Add(add) = confirm(&records, KEY, "planner", confirmed_at).unwrap() else {
@@ -88,7 +102,7 @@ fn a_hand_over_at_or_before_the_position() {
     };
     records.extend(add);
     for confirms in [false, true] {
-        let handed = hand(
+        let delivered = deliver(
             &records,
             KEY,
             "planner",
@@ -97,8 +111,8 @@ fn a_hand_over_at_or_before_the_position() {
             confirms,
         )
         .unwrap();
-        let Handed::Passed(position) = handed else {
-            panic!("{handed:?}");
+        let Delivered::AlreadyConfirmed(position) = delivered else {
+            panic!("{delivered:?}");
         };
         assert_eq!(
             (
@@ -113,21 +127,21 @@ fn a_hand_over_at_or_before_the_position() {
 }
 
 #[test]
-fn a_hand_over_to_a_reader_the_delivery_does_not_name() {
+fn a_delivery_to_a_reader_it_does_not_name() {
     let records = recorded(&["planner"]);
-    let refused = hand(&records, KEY, "stranger", "notice", HANDED_AT, false).unwrap_err();
+    let refused = deliver(&records, KEY, "stranger", "notice", DELIVERED_AT, false).unwrap_err();
     assert_eq!(refused.field, "reader");
     assert!(refused.reason.contains("stranger"), "{refused}");
-    let no_key = hand(
+    let no_key = deliver(
         &records,
         "place/0000/end/1",
         "planner",
         "notice",
-        HANDED_AT,
+        DELIVERED_AT,
         false,
     )
     .unwrap_err();
     assert_eq!(no_key.field, "key");
-    let no_way = hand(&records, KEY, "planner", " notice", HANDED_AT, false).unwrap_err();
+    let no_way = deliver(&records, KEY, "planner", " notice", DELIVERED_AT, false).unwrap_err();
     assert_eq!(no_way.field, "by");
 }

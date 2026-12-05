@@ -2,15 +2,15 @@
 //! (a-rule-over-every-input-is-one-property-test,
 //! a-pattern-lives-in-code-that-agents-call): an earlier feed and its
 //! upgrade answer alike
-//! (an-earlier-feeds-positions-end-each-readers-unbroken-run), and a let-go
+//! (an-earlier-feeds-positions-end-each-readers-unbroken-run), and a prune
 //! of every done delivery keeps each reader's position and the feed's last
-//! number (a-let-go-keeps-each-readers-position-and-the-feeds-last-number).
+//! number (a-prune-keeps-each-readers-position-and-the-feeds-last-number).
 
 use proptest::prelude::*;
 
 use crate::{
-    confirm, hand, let_go, owed, record, upgrade, Confirmed, EarlierConfirmation, EarlierDelivery,
-    Handed, Handover, Key, Known, Message, Reader, Record, Recorded, Time, Way,
+    confirm, deliver, pending, prune, record, upgrade, Confirmed, Delivered, EarlierConfirmation,
+    EarlierDelivery, Handover, Key, Known, Message, Reader, Record, Recorded, Time, Way,
 };
 
 const READERS: [&str; 3] = ["ops", "planner", "reviewer"];
@@ -154,7 +154,7 @@ fn called(calls: &[Call]) -> Vec<Record> {
                 key,
                 reader,
                 confirms,
-            } => match hand(
+            } => match deliver(
                 &records,
                 &format!("place/7f3a/end/{key}"),
                 READERS[reader],
@@ -162,7 +162,7 @@ fn called(calls: &[Call]) -> Vec<Record> {
                 &at,
                 confirms,
             ) {
-                Ok(Handed::Add(add)) => add,
+                Ok(Delivered::Add(add)) => add,
                 _ => Vec::new(),
             },
             Call::Confirm { key, reader } => match confirm(
@@ -188,7 +188,7 @@ proptest! {
         let records = earlier_feed(&items);
         let upgraded = upgrade(&records).unwrap();
         prop_assert!(upgraded.iter().all(|record| !matches!(record, Record::Earlier(_))));
-        prop_assert_eq!(owed(&upgraded, NOW).unwrap(), owed(&records, NOW).unwrap());
+        prop_assert_eq!(pending(&upgraded, NOW).unwrap(), pending(&records, NOW).unwrap());
     }
 
     #[test]
@@ -196,14 +196,14 @@ proptest! {
         calls in prop::collection::vec(call(), 0..32)
     ) {
         let records = called(&calls);
-        let before = owed(&records, NOW).unwrap();
+        let before = pending(&records, NOW).unwrap();
         let done: Vec<&str> = before.done.iter().map(Key::as_str).collect();
-        let kept = let_go(&records, &done).unwrap();
-        let after = owed(&kept, NOW).unwrap();
+        let kept = prune(&records, &done).unwrap();
+        let after = pending(&kept, NOW).unwrap();
         prop_assert_eq!(&after.positions, &before.positions);
         prop_assert_eq!(after.last, before.last);
-        prop_assert!(after.done.is_empty(), "every done delivery let go of: {:?}", after.done);
-        prop_assert_eq!(&after.readers, &before.readers, "nothing owed is let go of");
+        prop_assert!(after.done.is_empty(), "every done delivery pruned: {:?}", after.done);
+        prop_assert_eq!(&after.readers, &before.readers, "nothing pending is pruned");
         let Ok(Recorded::Add(next)) = record(&kept, "place/7f3a/next", "m", &["ops"], NOW, 60)
         else {
             return Err(TestCaseError::fail("a delivery to add"));

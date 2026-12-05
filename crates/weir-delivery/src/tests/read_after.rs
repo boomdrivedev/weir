@@ -1,9 +1,9 @@
-//! `past`, held to delivery-calls' "past gives a reader with storage the
-//! deliveries past its position"
-//! (a-reader-with-storage-reads-a-feed-past-its-position-through-past,
+//! `read_after`, held to delivery-calls' "read_after gives a reader with
+//! storage the deliveries after its position"
+//! (a-reader-with-storage-reads-its-feed-through-read-after,
 //! a-reader-keeps-its-own-position).
 
-use crate::{past, record, Past, Record, Recorded};
+use crate::{read_after, record, ReadAfter, Record, Recorded};
 
 const AT: &str = "2026-11-08T10:02:00-05:00";
 
@@ -19,36 +19,36 @@ fn feed() -> Vec<Record> {
     records
 }
 
-/// Each delivery `past` gave, by its key and number.
-fn given(past: &Past) -> Vec<(&str, u64)> {
-    past.deliveries
+/// Each delivery `read_after` gave, by its key and number.
+fn given(read: &ReadAfter) -> Vec<(&str, u64)> {
+    read.deliveries
         .iter()
         .map(|delivery| (delivery.key().as_str(), delivery.number().get()))
         .collect()
 }
 
 #[test]
-fn a_read_past_a_position() {
+fn a_read_after_a_position() {
     let records = feed();
     let kept = records.clone();
-    let read = past(&records, 1, Some("planner")).unwrap();
+    let read = read_after(&records, 1, Some("planner")).unwrap();
     assert_eq!(given(&read), [("c", 3)]);
     assert_eq!(read.last, 3);
     assert_eq!(records, kept, "it adds nothing");
-    let refused = past(&records, 1, Some("planner ")).unwrap_err();
+    let refused = read_after(&records, 1, Some("planner ")).unwrap_err();
     assert_eq!(refused.field, "reader");
 }
 
 #[test]
-fn a_read_past_a_position_for_every_reader() {
+fn a_read_after_a_position_for_every_reader() {
     let records = feed();
-    let read = past(&records, 1, None).unwrap();
+    let read = read_after(&records, 1, None).unwrap();
     assert_eq!(given(&read), [("b", 2), ("c", 3)]);
     assert_eq!(read.last, 3);
-    assert_eq!(given(&past(&records, 0, None).unwrap()).len(), 3);
-    let none = past(&records, 3, None).unwrap();
+    assert_eq!(given(&read_after(&records, 0, None).unwrap()).len(), 3);
+    let none = read_after(&records, 3, None).unwrap();
     assert!(none.deliveries.is_empty());
     assert_eq!(none.last, 3);
-    let empty = past(&[], 0, Some("planner")).unwrap();
+    let empty = read_after(&[], 0, Some("planner")).unwrap();
     assert_eq!((empty.deliveries.len(), empty.last), (0, 0));
 }

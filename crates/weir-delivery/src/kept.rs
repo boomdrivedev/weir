@@ -1,6 +1,6 @@
 //! The calls that give the records that stay, in the current majors:
-//! `let_go`, of a deliverer's done deliveries
-//! (a-let-go-keeps-each-readers-position-and-the-feeds-last-number), and
+//! `prune`, of a deliverer's done deliveries
+//! (a-prune-keeps-each-readers-position-and-the-feeds-last-number), and
 //! `upgrade`, of a feed of the earlier majors
 //! (an-earlier-feeds-positions-end-each-readers-unbroken-run). Each
 //! answers from the records alone, and writes none
@@ -13,9 +13,9 @@ use crate::feed::Feed;
 use crate::record::Record;
 use crate::text::Key;
 
-/// `let_go`: the records that stay once the deliverer lets go of the done
+/// `prune`: the records that stay once the deliverer prunes the done
 /// deliveries under `keys`, in the current majors and in the order given
-/// (a-let-go-keeps-each-readers-position-and-the-feeds-last-number): every
+/// (a-prune-keeps-each-readers-position-and-the-feeds-last-number): every
 /// record but each delivery under a key given with its hand-overs, and
 /// each confirmation that a later one of its reader passed. Each reader's
 /// position and the feed's last number stay, so `record` never gives a
@@ -24,7 +24,7 @@ use crate::text::Key;
 /// out of its shape, no delivery is under it, or its delivery is not done,
 /// naming then a reader whose position lies before it; and naming `number`
 /// where the records hold two deliveries under one number and two keys.
-pub fn let_go(records: &[Record], keys: &[&str]) -> Result<Vec<Record>, Refusal> {
+pub fn prune(records: &[Record], keys: &[&str]) -> Result<Vec<Record>, Refusal> {
     let keys = keys
         .iter()
         .map(|text| {
@@ -44,7 +44,7 @@ pub fn let_go(records: &[Record], keys: &[&str]) -> Result<Vec<Record>, Refusal>
         let before = delivery
             .readers()
             .iter()
-            .find(|reader| feed.passed(delivery, reader).is_none());
+            .find(|reader| feed.confirmed(delivery, reader).is_none());
         if let Some(reader) = before {
             return Err(Refusal::new(
                 "keys",

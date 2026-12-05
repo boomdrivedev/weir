@@ -272,8 +272,8 @@ impl<'a> Feed<'a> {
         self.deliveries.iter().map(|delivery| &**delivery)
     }
 
-    /// Every delivery numbered past `after`, in number order.
-    pub(crate) fn past(&self, after: u64) -> impl Iterator<Item = &Delivery> {
+    /// Every delivery numbered after `after`, in number order.
+    pub(crate) fn after(&self, after: u64) -> impl Iterator<Item = &Delivery> {
         let from = self
             .deliveries
             .partition_point(|delivery| delivery.number().get() <= after);
@@ -287,8 +287,9 @@ impl<'a> Feed<'a> {
             .map(|&place| &*self.positions[place].1)
     }
 
-    /// `reader`'s position where it lies at or past `delivery`.
-    pub(crate) fn passed(&self, delivery: &Delivery, reader: &Reader) -> Option<&Confirmation> {
+    /// `reader`'s position where it lies at or after `delivery`: the reader
+    /// has confirmed the delivery, or a later one.
+    pub(crate) fn confirmed(&self, delivery: &Delivery, reader: &Reader) -> Option<&Confirmation> {
         self.position(reader)
             .filter(|position| position.number >= delivery.number())
     }
@@ -304,7 +305,7 @@ impl<'a> Feed<'a> {
         let handovers: &'s HashMap<(&'s Key, &'s Reader), Vec<&'a Handover>> = &self.handovers;
         handovers
             .get(&(key, reader))
-            .map_or(&[], |handed| handed.as_slice())
+            .map_or(&[], |found| found.as_slice())
     }
 
     /// Whether a `weir-known/1` record names `reader`.

@@ -2,10 +2,10 @@
 //! current majors" (an-earlier-feeds-positions-end-each-readers-unbroken-run,
 //! every-record-names-its-format-and-major).
 
-use crate::{json, owed, rec, upgrade, Record};
+use crate::{json, pending, rec, upgrade, Record};
 
 /// Three deliveries of the earlier major for `ops`, the first and the third
-/// confirmed and the second handed over by a notice.
+/// confirmed and the second delivered by a notice.
 const EARLIER: &str = "format: weir-delivery/1\nkey: a\nreader: ops\nmessage: m\n\
                        recorded_at: 2026-11-08T10:02:00-05:00\nexpires_at: 2026-11-15T10:02:00-05:00\n\n\
                        format: weir-delivery/1\nkey: b\nreader: ops\nmessage: m\n\
@@ -35,7 +35,10 @@ fn an_earlier_feed_upgraded() {
         "the position in the place of the first's confirmation, the third's left out"
     );
     let now = "2026-11-08T12:00:00-05:00";
-    assert_eq!(owed(&upgraded, now).unwrap(), owed(&records, now).unwrap());
+    assert_eq!(
+        pending(&upgraded, now).unwrap(),
+        pending(&records, now).unwrap()
+    );
     assert_eq!(
         upgrade(&upgraded).unwrap(),
         upgraded,
