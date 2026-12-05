@@ -51,7 +51,7 @@ claims it rests on by name.
 
 ## 5. The change as it would archive
 
-- [ ] 5.1 The change archives into `openspec/specs/` with each spec it writes passing `openspec validate --strict` (`open-changes-archive-cleanly`). True when `devenv shell -- moon run root:changes` passes.
+- [x] 5.1 The change archives into `openspec/specs/` with each spec it writes passing `openspec validate --strict` (`open-changes-archive-cleanly`). True when `devenv shell -- moon run root:changes` passes.
 
 ## Workflow follow-up
 
