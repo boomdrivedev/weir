@@ -8,6 +8,7 @@ mod json;
 mod let_go;
 mod owed;
 mod past;
+mod properties;
 mod rec;
 mod record;
 mod text;
