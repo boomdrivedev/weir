@@ -277,6 +277,20 @@ impl EarlierDelivery {
     pub fn expires_at(&self) -> &Time {
         &self.expires_at
     }
+
+    /// It in the current major, numbered `number`, its key, readers,
+    /// message and times as written
+    /// (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+    pub(crate) fn numbered(&self, number: Number) -> Delivery {
+        Delivery {
+            key: self.key.clone(),
+            number,
+            readers: self.readers.clone(),
+            message: self.message.clone(),
+            recorded_at: self.recorded_at.clone(),
+            expires_at: self.expires_at.clone(),
+        }
+    }
 }
 
 impl Record {

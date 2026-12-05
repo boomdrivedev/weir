@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use crate::feed::Feed;
 use crate::record::{self, Confirmation, Delivery, Handover, Known, Record};
 use crate::text::{Key, Message, Number, Reader, Span, Time, Way};
 
@@ -56,16 +57,20 @@ pub(crate) fn delivery_under<'a>(records: &'a [Record], key: &Key) -> Option<&'a
     })
 }
 
-/// `record`: the delivery of `message` to `readers` under `key`, recorded
-/// `at` and expiring `span` seconds after it
-/// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown);
-/// or, where `records` hold a delivery under `key`, that delivery, adding
-/// nothing, whatever the rest of the call carries. The held key is looked
-/// for once the key is read, before any other field. A call under a key
-/// not held is refused at the first field that fails, in the order of its
-/// arguments: a key, a message or a reader out of its shape, no reader or
-/// one named twice (`readers`), a time out of its shape (`at`), and a span
-/// of 0 seconds (`span`)
+/// `record`: the delivery of `message` to `readers` under `key`, numbered
+/// one past the feed's last number, recorded `at` and expiring `span`
+/// seconds after it
+/// (a-deliverys-number-and-its-readers-position-are-written-in-its-records,
+/// a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown);
+/// or, where `records` hold a delivery under `key`, the first under it,
+/// adding nothing, whatever the rest of the call carries. The held key is
+/// looked for once the key and the records are read, before any other
+/// field. A call is refused naming `number` where the records hold two
+/// deliveries under one number and two keys; and a call under a key not
+/// held at the first field that fails, in the order of its arguments: a
+/// key, a message or a reader out of its shape, no reader or one named
+/// twice (`readers`), a time out of its shape (`at`), and a span of 0
+/// seconds (`span`)
 /// (a-delivery-is-recorded-once-per-key-and-never-changes,
 /// a-second-record-under-a-held-key-returns-the-delivery-that-stands).
 pub fn record(
@@ -77,7 +82,8 @@ pub fn record(
     span: u64,
 ) -> Result<Recorded, Refusal> {
     let key = Key::parse(key)?;
-    if let Some(held) = delivery_under(records, &key) {
+    let feed = Feed::read(records)?;
+    if let Some(held) = feed.delivery(&key) {
         return Ok(Recorded::Held(held.clone()));
     }
     let message = Message::parse(message)?;
@@ -88,16 +94,7 @@ pub fn record(
     let readers = record::readers(readers, "readers")?;
     let at = Time::parse(at, "at")?;
     let span = Span::seconds(span)?;
-    let last = records
-        .iter()
-        .filter_map(|record| match record {
-            Record::Delivery(delivery) => Some(delivery.number().get()),
-            Record::Confirmation(confirmation) => Some(confirmation.number.get()),
-            _ => None,
-        })
-        .max()
-        .unwrap_or(0);
-    let delivery = Delivery::new(key, Number::after(last)?, message, readers, at, span)?;
+    let delivery = Delivery::new(key, Number::after(feed.last())?, message, readers, at, span)?;
     Ok(Recorded::Add(vec![delivery.into()]))
 }
 

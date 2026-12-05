@@ -23,6 +23,7 @@
 #![deny(missing_docs)]
 
 mod calls;
+mod feed;
 pub mod json;
 mod owed;
 pub mod rec;
