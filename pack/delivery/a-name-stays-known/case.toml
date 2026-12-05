@@ -1,12 +1,12 @@
-# A name stays known after the deliveries confirmed under it are pruned:
+# A name stays known after the deliveries confirmed under it are trimmed:
 # its weir-known/1 stands with no delivery of its own left, beside the
-# reader's position at the delivery pruned
-# (a-prune-keeps-each-readers-position-and-the-feeds-last-number), and
+# reader's position at the delivery trimmed
+# (a-trim-keeps-each-readers-position-and-the-logs-last-sequence-number), and
 # the reader with a new one pending after its position
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position) is shown with its name
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position) is shown with its name
 # known. A store that loses known names fails this case.
 satisfies = [106]
-done = []
+complete = []
 
 [call.pending]
 now = "2026-11-08T11:00:00-05:00"

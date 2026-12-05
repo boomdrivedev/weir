@@ -1,10 +1,10 @@
 # Three deliveries for one reader, recorded in the order end/3, end/1,
 # end/2 and so numbered 1, 2 and 3
-# (a-deliverys-number-and-its-readers-position-are-written-in-its-records): what is
-# pending for the reader is in number order, the order recorded
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# (a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records): what is
+# pending for the reader is in sequence order, the order recorded
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [105]
-done = []
+complete = []
 
 [call.pending]
 now = "2026-11-08T12:00:00-05:00"

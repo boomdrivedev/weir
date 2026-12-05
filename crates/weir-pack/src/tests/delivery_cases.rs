@@ -2,7 +2,7 @@
 //! call and a store's starting records", "A delivery case names one
 //! thing that must come of its call" and "The delivery cases hold A.14"
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
-//! a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+//! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
 use crate::{read_delivery_case, Pack, Shape};
 
@@ -19,7 +19,7 @@ fn case_of(name: &str, files: &[(&str, &str)]) -> crate::Case {
 
 const START: &str = "format: weir-delivery/2\n\
                      key: place/7f3a/end/2\n\
-                     number: 1\n\
+                     sequence: 1\n\
                      reader: planner\n\
                      message: construct ended.\n\
                      recorded_at: 2026-11-08T10:02:00-05:00\n\
@@ -27,7 +27,7 @@ const START: &str = "format: weir-delivery/2\n\
 
 const ADDED: &str = "format: weir-confirmation/2\n\
                      key: place/7f3a/end/2\n\
-                     number: 1\n\
+                     sequence: 1\n\
                      reader: planner\n\
                      at: 2026-11-08T10:40:12-05:00\n";
 
@@ -48,18 +48,20 @@ fn a_misspelt_call() {
         "a-field-under-the-call",
         &[(
             "case.toml",
-            "satisfies = [105]\n\n[call.pending]\nnow = \"2026-11-08T10:40:12-05:00\"\ndone = []\n",
+            "satisfies = [105]\n\n[call.pending]\nnow = \"2026-11-08T10:40:12-05:00\"\ncomplete = []\n",
         )],
     );
-    assert!(read_delivery_case(&misplaced).unwrap_err().contains("done"));
+    assert!(read_delivery_case(&misplaced)
+        .unwrap_err()
+        .contains("complete"));
 }
 
 /// Deliveries numbered 1 and 3 for `planner`, and 2 for `reviewer`.
-const THREE: &str = "format: weir-delivery/2\nkey: a\nnumber: 1\nreader: planner\nmessage: m\n\
+const THREE: &str = "format: weir-delivery/2\nkey: a\nsequence: 1\nreader: planner\nmessage: m\n\
                      recorded_at: 2026-11-08T10:02:00-05:00\nexpires_at: 2026-11-15T10:02:00-05:00\n\n\
-                     format: weir-delivery/2\nkey: b\nnumber: 2\nreader: reviewer\nmessage: m\n\
+                     format: weir-delivery/2\nkey: b\nsequence: 2\nreader: reviewer\nmessage: m\n\
                      recorded_at: 2026-11-08T10:03:00-05:00\nexpires_at: 2026-11-15T10:03:00-05:00\n\n\
-                     format: weir-delivery/2\nkey: c\nnumber: 3\nreader: planner\nmessage: m\n\
+                     format: weir-delivery/2\nkey: c\nsequence: 3\nreader: planner\nmessage: m\n\
                      recorded_at: 2026-11-08T10:04:00-05:00\nexpires_at: 2026-11-15T10:04:00-05:00\n";
 
 #[test]
@@ -109,7 +111,7 @@ fn a_case_that_calls_read_after() {
         said,
         [
             "`read_after` gave [b, c], and the case expects [c]",
-            "`read_after` gave the last number 3, and the case expects 2"
+            "`read_after` gave the last sequence number 3, and the case expects 2"
         ]
     );
 }
@@ -130,23 +132,23 @@ fn a_case_that_expects_what_its_call_never_gives() {
     .unwrap_err();
     assert!(why.starts_with("delivery/pending-and-kept: "), "{why}");
     assert!(why.contains("`pending`"), "{why}");
-    let prune = "satisfies = [107]\n\n[call.prune]\nkeys = [\"place/7f3a/end/2\"]\n";
+    let trim = "satisfies = [107]\n\n[call.trim]\nkeys = [\"place/7f3a/end/2\"]\n";
     let position = case_of(
-        "prune-and-a-position",
+        "trim-and-a-position",
         &[(
             "case.toml",
-            &format!("{prune}\n[position]\nnumber = 1\nkey = \"place/7f3a/end/2\"\n"),
+            &format!("{trim}\n[position]\nsequence = 1\nkey = \"place/7f3a/end/2\"\n"),
         )],
     );
     assert!(read_delivery_case(&position)
         .unwrap_err()
-        .contains("`prune`"));
+        .contains("`trim`"));
     let both = format!("{START}\n{ADDED}");
     let kept = |kept: &str| {
         read_delivery_case(&case_of(
-            "prune-kept",
+            "trim-kept",
             &[
-                ("case.toml", prune),
+                ("case.toml", trim),
                 ("start.rec", &both),
                 ("kept.rec", kept),
             ],
@@ -159,7 +161,7 @@ fn a_case_that_expects_what_its_call_never_gives() {
     let said = crate::run_delivery_case(&kept(&both), &mut stores::List::default()).unwrap_err();
     assert_eq!(said.len(), 1, "{said:#?}");
     assert!(
-        said[0].starts_with("`prune` left out: {\"format\": \"weir-delivery/2\""),
+        said[0].starts_with("`trim` left out: {\"format\": \"weir-delivery/2\""),
         "{said:#?}"
     );
 }
@@ -224,7 +226,7 @@ fn a_case_out_of_its_shape() {
             "two-calls",
             vec![(
                 "case.toml",
-                "satisfies = [105]\ndone = []\n\n[call.pending]\nnow = \"x\"\n\n[call.confirm]\n\
+                "satisfies = [105]\ncomplete = []\n\n[call.pending]\nnow = \"x\"\n\n[call.confirm]\n\
                  key = \"k\"\nreader = \"r\"\nat = \"x\"\n",
             )],
             "exactly one of `call.record`",
@@ -274,23 +276,23 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
         "refused",
         &[102],
     ),
-    ("deliver-confirms-nothing", "deliver", "added", &[103]),
+    ("dispatch-confirms-nothing", "dispatch", "added", &[103]),
     (
-        "delivered-and-still-pending",
+        "dispatched-and-still-pending",
         "pending",
         "pending",
         &[102, 103, 105],
     ),
     (
         "a-reader-confirms-on-receipt",
-        "deliver",
+        "dispatch",
         "added",
         &[103, 106],
     ),
-    ("deliver-at-the-position", "deliver", "position", &[103]),
+    ("dispatch-at-the-position", "dispatch", "position", &[103]),
     (
-        "deliver-to-a-reader-not-named",
-        "deliver",
+        "dispatch-to-a-reader-not-named",
+        "dispatch",
         "refused",
         &[103],
     ),
@@ -314,19 +316,24 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
     ),
     ("a-name-stays-known", "pending", "pending", &[106]),
     (
-        "a-delivery-done-when-every-reader-confirms",
+        "a-delivery-complete-when-every-reader-confirms",
         "pending",
         "pending",
         &[107],
     ),
     (
-        "a-delivery-not-done-while-a-reader-has-not-confirmed",
+        "a-delivery-not-complete-while-a-reader-has-not-confirmed",
         "pending",
         "pending",
         &[107],
     ),
     ("deliveries-numbered-in-order", "record", "added", &[100]),
-    ("a-number-after-a-prune", "record", "added", &[100, 107]),
+    (
+        "a-sequence-number-after-a-trim",
+        "record",
+        "added",
+        &[100, 107],
+    ),
     (
         "a-later-key-passes-the-earlier",
         "pending",
@@ -334,10 +341,15 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
         &[102, 105, 107],
     ),
     ("read-after-a-position", "read_after", "read_after", &[105]),
-    ("a-prune-keeps-each-position", "prune", "kept", &[107]),
-    ("a-prune-of-a-delivery-not-done", "prune", "refused", &[107]),
+    ("a-trim-keeps-each-position", "trim", "kept", &[107]),
     (
-        "an-earlier-feed-loses-nothing-pending",
+        "a-trim-of-a-delivery-not-complete",
+        "trim",
+        "refused",
+        &[107],
+    ),
+    (
+        "an-earlier-log-loses-nothing-pending",
         "pending",
         "pending",
         &[100, 102, 105],
@@ -362,7 +374,10 @@ const THE_THINGS: [(&str, &str); 23] = [
     ("a delivery recorded", "a-delivery-recorded-for-two-readers"),
     ("a delivery numbered", "deliveries-numbered-in-order"),
     ("a delivery refused", "a-delivery-with-no-reader"),
-    ("a number after a prune", "a-number-after-a-prune"),
+    (
+        "a sequence number after a trim",
+        "a-sequence-number-after-a-trim",
+    ),
     ("a key held", "one-key-recorded-twice"),
     ("a confirmation taken", "a-reader-confirms-by-its-key"),
     (
@@ -383,29 +398,29 @@ const THE_THINGS: [(&str, &str); 23] = [
     ),
     (
         "a delivery without a confirmation",
-        "deliver-confirms-nothing",
+        "dispatch-confirms-nothing",
     ),
-    ("a delivery at the position", "deliver-at-the-position"),
+    ("a delivery at the position", "dispatch-at-the-position"),
     ("an expired delivery shown", "an-expired-delivery-is-shown"),
     (
         "an expired delivery confirmed",
         "an-expired-delivery-confirmed",
     ),
-    ("the number order", "pending-in-the-order-recorded"),
+    ("the sequence order", "pending-in-the-order-recorded"),
     ("a name known", "a-name-stays-known"),
     ("a name not known", "an-expired-delivery-is-shown"),
     (
-        "a delivery done",
-        "a-delivery-done-when-every-reader-confirms",
+        "a delivery complete",
+        "a-delivery-complete-when-every-reader-confirms",
     ),
     (
-        "a delivery not done",
-        "a-delivery-not-done-while-a-reader-has-not-confirmed",
+        "a delivery not complete",
+        "a-delivery-not-complete-while-a-reader-has-not-confirmed",
     ),
     ("a read after a position", "read-after-a-position"),
-    ("a prune", "a-prune-keeps-each-position"),
-    ("a prune refused", "a-prune-of-a-delivery-not-done"),
-    ("an earlier feed", "an-earlier-feed-loses-nothing-pending"),
+    ("a trim", "a-trim-keeps-each-position"),
+    ("a trim refused", "a-trim-of-a-delivery-not-complete"),
+    ("an earlier log", "an-earlier-log-loses-nothing-pending"),
 ];
 
 #[test]
@@ -710,7 +725,7 @@ fn a_store_implemented_outside_the_crate() {
 #[test]
 fn a_case_whose_answer_differs() {
     let built_in = Pack::embedded()
-        .case(Shape::Delivery, "delivered-and-still-pending")
+        .case(Shape::Delivery, "dispatched-and-still-pending")
         .unwrap();
     let mut files: Vec<(&str, String)> = built_in
         .files
@@ -719,19 +734,19 @@ fn a_case_whose_answer_differs() {
         .collect();
     for (path, text) in &mut files {
         if *path == "case.toml" {
-            *text = text.replace("delivered = [\"notice\"]", "delivered = [\"wait\"]");
+            *text = text.replace("dispatched = [\"notice\"]", "dispatched = [\"wait\"]");
         }
     }
     let files: Vec<(&str, &str)> = files
         .iter()
         .map(|(path, text)| (*path, text.as_str()))
         .collect();
-    let case = read_delivery_case(&case_of("delivered-and-still-pending", &files)).unwrap();
+    let case = read_delivery_case(&case_of("dispatched-and-still-pending", &files)).unwrap();
     let said = crate::run_delivery_case(&case, &mut stores::List::default()).unwrap_err();
     assert_eq!(said.len(), 1, "{said:#?}");
     assert!(
         said[0].starts_with(
-            "`pending` gave `planner`, not known: `place/7f3a/end/2` pending, delivered by notice"
+            "`pending` gave `planner`, not known: `place/7f3a/end/2` pending, dispatched by notice"
         ),
         "{said:#?}"
     );

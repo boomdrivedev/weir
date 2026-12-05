@@ -2,10 +2,10 @@
 # Past its expiry it is shown expired, with its reader
 # (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown),
 # and the name as one no reader has confirmed under
-# (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known). A
+# (an-answer-of-what-is-pending-says-whether-the-readers-name-is-known). A
 # store that drops expired deliveries fails this case.
 satisfies = [104, 105, 106]
-done = []
+complete = []
 
 [call.pending]
 now = "2026-11-12T09:00:00-05:00"

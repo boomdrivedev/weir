@@ -1,9 +1,9 @@
 # A reader with storage of its own reads after its saved position, 1: the
-# delivery numbered 3 alone names it, and the feed's last number is 3,
+# delivery numbered 3 alone names it, and the log's last sequence number is 3,
 # which it saves with its act on what it read. The read adds nothing and
 # holds no position
-# (a-reader-with-storage-reads-its-feed-through-read-after,
-# a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# (a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
+# a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [105]
 
 [call.read_after]

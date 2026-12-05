@@ -1,0 +1,11 @@
+# A delivery dispatched to its reader by a notice: the dispatch alone, which
+# moves no position
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+satisfies = [103]
+
+[call.dispatch]
+key = "place/7f3a/end/2"
+reader = "planner"
+by = "notice"
+at = "2026-11-08T10:02:05-05:00"
+confirms = false

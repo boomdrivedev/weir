@@ -1,6 +1,6 @@
 format: weir-delivery/2
 key: place/7f3a/end/2
-number: 1
+sequence: 1
 reader: planner
 reader: reviewer
 message: construct ended: the change is written.
@@ -15,7 +15,7 @@ at: 2026-11-08T10:02:05-05:00
 
 format: weir-confirmation/2
 key: place/7f3a/end/2
-number: 1
+sequence: 1
 reader: planner
 at: 2026-11-08T10:40:12-05:00
 
@@ -31,7 +31,7 @@ at: 2026-11-08T11:00:00-05:00
 
 format: weir-confirmation/2
 key: place/7f3a/end/2
-number: 1
+sequence: 1
 reader: reviewer
 at: 2026-11-08T11:00:00-05:00
 

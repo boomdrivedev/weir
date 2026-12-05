@@ -1,6 +1,6 @@
 format: weir-delivery/2
 key: place/7f3a/end/3
-number: 3
+sequence: 3
 reader: planner
 message: construct ended: the change is written.
 recorded_at: 2026-11-08T10:09:00-05:00

@@ -1,7 +1,7 @@
 # A delivery recorded after two numbered 1 and 2, under a key neither
-# holds: the one weir-delivery/2 to add takes the next number of its feed,
-# 3 (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
-# a-deliverys-number-and-its-readers-position-are-written-in-its-records).
+# holds: the one weir-delivery/2 to add takes the next sequence number of its log,
+# 3 (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
+# a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records).
 satisfies = [100]
 
 [call.record]

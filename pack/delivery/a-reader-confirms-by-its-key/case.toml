@@ -1,8 +1,8 @@
 # A reader confirms a delivery by its key, its name not yet known: the
-# weir-confirmation/2 holding the delivery's key and number, where the
+# weir-confirmation/2 holding the delivery's key and sequence number, where the
 # reader's position moves
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
-# a-deliverys-number-and-its-readers-position-are-written-in-its-records), and the
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
+# a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records), and the
 # weir-known/1 that makes its name known.
 satisfies = [102, 106]
 

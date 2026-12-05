@@ -1,0 +1,26 @@
+# A delivery for two readers, dispatched to the first by a notice: the
+# dispatch moves no position, so both still have it pending, the first with
+# its dispatch, and it is not complete
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+satisfies = [102, 103, 105]
+complete = []
+
+[call.pending]
+now = "2026-11-08T11:00:00-05:00"
+
+[[pending]]
+reader = "planner"
+known = false
+
+[[pending.delivery]]
+key = "place/7f3a/end/2"
+expired = false
+dispatched = ["notice"]
+
+[[pending]]
+reader = "reviewer"
+known = false
+
+[[pending.delivery]]
+key = "place/7f3a/end/2"
+expired = false

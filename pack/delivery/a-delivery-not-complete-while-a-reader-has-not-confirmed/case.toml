@@ -1,8 +1,8 @@
 # A delivery one of whose two readers has its position at it is pending for the
-# other alone, whose position lies before it, and is not done
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# other alone, whose position lies before it, and is not complete
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [107]
-done = []
+complete = []
 
 [call.pending]
 now = "2026-11-08T12:00:00-05:00"
