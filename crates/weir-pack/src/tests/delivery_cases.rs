@@ -691,6 +691,10 @@ fn a_store_implemented_outside_the_crate() {
         formats[case.start.len()..],
         ["weir-handover/1", "weir-confirmation/2", "weir-known/1"]
     );
+    let verdicts = crate::conform_deliveries(&Pack::embedded(), stores::List::default);
+    assert_eq!(verdicts.len(), THE_CASES.len());
+    let failed = failed(&verdicts);
+    assert!(failed.is_empty(), "every case:\n{}", failed.join("\n"));
 }
 
 #[test]
