@@ -40,14 +40,14 @@ enum Upgraded<'a> {
 }
 
 /// A reader's run of confirmed deliveries in an earlier feed, from the
-/// first delivery naming it in number order.
-enum Run {
-    /// Unbroken so far, at its last confirmed delivery's place among the
-    /// deliveries and its confirmation's place among the records, where
-    /// one is.
-    Going(Option<(usize, usize)>),
-    /// A delivery naming the reader came that it had not confirmed.
-    Broken,
+/// first delivery naming it in number order: its last confirmed delivery's
+/// place among the deliveries and its confirmation's place among the
+/// records, where one is, and whether a delivery naming the reader came
+/// that it had not confirmed, which ends the run.
+#[derive(Default)]
+struct Run {
+    last: Option<(usize, usize)>,
+    ended: bool,
 }
 
 /// A deliverer's records, read once.
@@ -216,21 +216,18 @@ impl<'a> Feed<'a> {
                 if !confirming.contains(reader) {
                     continue;
                 }
-                let run = runs.entry(reader).or_insert(Run::Going(None));
-                if let Run::Going(_) = run {
-                    *run = match earlier.get(&(*key, reader)) {
-                        Some(&at) => Run::Going(Some((place, at))),
-                        None => Run::Broken,
-                    };
+                let run = runs.entry(reader).or_default();
+                if !run.ended {
+                    match earlier.get(&(*key, reader)) {
+                        Some(&at) => run.last = Some((place, at)),
+                        None => run.ended = true,
+                    }
                 }
             }
         }
         let mut positions: Vec<(&'a Reader, usize, Confirmation)> = runs
             .into_values()
-            .filter_map(|run| match run {
-                Run::Going(Some((place, at))) => Some((place, at)),
-                _ => None,
-            })
+            .filter_map(|run| run.last)
             .map(|(place, at)| {
                 let Record::Earlier(Earlier::Confirmation(confirmation)) = &records[at] else {
                     unreachable!("an earlier confirmation's place holds it")
