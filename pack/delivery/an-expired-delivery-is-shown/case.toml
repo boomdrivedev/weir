@@ -7,13 +7,13 @@
 satisfies = [104, 105, 106]
 done = []
 
-[call.owed]
+[call.pending]
 now = "2026-11-12T09:00:00-05:00"
 
-[[owed]]
+[[pending]]
 reader = "planer"
 known = false
 
-[[owed.delivery]]
+[[pending.delivery]]
 key = "place/7f3a/end/2"
 expired = true

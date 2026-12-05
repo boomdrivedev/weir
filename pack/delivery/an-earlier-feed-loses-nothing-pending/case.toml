@@ -1,26 +1,26 @@
 # A feed written in the earlier majors, weir-delivery/1 and
 # weir-confirmation/1: three deliveries for one reader, numbered 1, 2 and 3
-# in their order, the first and the third confirmed and the second handed
-# over by a notice. The reader's position is the end of its unbroken run,
-# 1, so the first is done and the second and the third are owed to it,
-# the second with its hand-over: nothing owed is lost
+# in their order, the first and the third confirmed and the second delivered
+# by a notice. The reader's position is the end of its unbroken run,
+# 1, so the first is done and the second and the third are pending for it,
+# the second with its hand-over: nothing pending is lost
 # (an-earlier-feeds-positions-end-each-readers-unbroken-run,
 # a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [100, 102, 105]
 done = ["place/7f3a/end/1"]
 
-[call.owed]
+[call.pending]
 now = "2026-11-08T12:00:00-05:00"
 
-[[owed]]
+[[pending]]
 reader = "ops"
 known = true
 
-[[owed.delivery]]
+[[pending.delivery]]
 key = "place/7f3a/end/2"
 expired = false
-handed = ["notice"]
+delivered = ["notice"]
 
-[[owed.delivery]]
+[[pending.delivery]]
 key = "place/7f3a/end/3"
 expired = false

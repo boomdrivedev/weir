@@ -16,8 +16,8 @@ by name, and no doc, test or case names a tool of the family
 
 ## 2. The pack's delivery cases
 
-- [ ] 2.1 In `crates/weir-pack/src/delivery.rs`, a case calls `[call.pending]`, `[call.deliver]`, `[call.read_after]` or `[call.prune]` in place of the old names, expects `[[pending]]` with `[[pending.delivery]]` and its `delivered` ways, and `[read_after]`, and a field of an old name fails the read, naming it. `src/tests/delivery_cases.rs` holds "A case that calls read_after" in `a_case_that_calls_read_after` and "A case that expects what its call never gives" over `pending`. True when `devenv shell -- moon run pack:test -- tests::delivery_cases` passes.
-- [ ] 2.2 Every case under `pack/delivery/` takes the new names, and the cases named for an old word take the names design D1 gives, `THE_CASES` following them. `the_cases_named` holds "The cases named", and `the_cases_through_a_store_of_each_spelling` holds "Every case through weir's crate". True when `devenv shell -- moon run pack:test pack:lint` passes.
+- [x] 2.1 In `crates/weir-pack/src/delivery.rs`, a case calls `[call.pending]`, `[call.deliver]`, `[call.read_after]` or `[call.prune]` in place of the old names, expects `[[pending]]` with `[[pending.delivery]]` and its `delivered` ways, and `[read_after]`, and a field of an old name fails the read, naming it. `src/tests/delivery_cases.rs` holds "A case that calls read_after" in `a_case_that_calls_read_after` and "A case that expects what its call never gives" over `pending`. True when `devenv shell -- moon run pack:test -- tests::delivery_cases` passes.
+- [x] 2.2 Every case under `pack/delivery/` takes the new names, and the cases named for an old word take the names design D1 gives, `THE_CASES` following them. `the_cases_named` holds "The cases named", and `the_cases_through_a_store_of_each_spelling` holds "Every case through weir's crate". True when `devenv shell -- moon run pack:test pack:lint` passes.
 
 ## 3. The change as it would archive
 

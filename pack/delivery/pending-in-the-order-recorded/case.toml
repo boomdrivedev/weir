@@ -1,26 +1,26 @@
 # Three deliveries for one reader, recorded in the order end/3, end/1,
 # end/2 and so numbered 1, 2 and 3
-# (a-deliverys-number-and-its-readers-position-are-written-in-its-records): what
-# the reader is owed is in number order, the order recorded
+# (a-deliverys-number-and-its-readers-position-are-written-in-its-records): what is
+# pending for the reader is in number order, the order recorded
 # (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [105]
 done = []
 
-[call.owed]
+[call.pending]
 now = "2026-11-08T12:00:00-05:00"
 
-[[owed]]
+[[pending]]
 reader = "planner"
 known = false
 
-[[owed.delivery]]
+[[pending.delivery]]
 key = "place/7f3a/end/3"
 expired = false
 
-[[owed.delivery]]
+[[pending.delivery]]
 key = "place/7f3a/end/1"
 expired = false
 
-[[owed.delivery]]
+[[pending.delivery]]
 key = "place/7f3a/end/2"
 expired = false

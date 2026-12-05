@@ -1,9 +1,9 @@
-# A delivery is never handed to a reader it does not name: refused, naming
+# A delivery is never delivered to a reader it does not name: refused, naming
 # `reader` and the reader
 # (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [103]
 
-[call.hand]
+[call.deliver]
 key = "place/7f3a/end/2"
 reader = "stranger"
 by = "notice"

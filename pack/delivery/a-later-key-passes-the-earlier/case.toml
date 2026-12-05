@@ -1,9 +1,9 @@
 # Deliveries numbered 3 and 5 for one reader, which confirms the key of 5:
-# its position moves to 5 and passes 3 as well, so neither is owed to it
+# its position moves to 5 and passes 3 as well, so neither is pending for it
 # and both are done
 # (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [102, 105, 107]
 done = ["place/7f3a/end/3", "place/7f3a/end/5"]
 
-[call.owed]
+[call.pending]
 now = "2026-11-08T12:00:00-05:00"
