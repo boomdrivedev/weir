@@ -90,7 +90,7 @@ fn a_feed_of_the_current_majors_read() {
 
 #[test]
 fn a_delivery_with_its_readers_left_out() {
-    let line = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "message": "m", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}"#;
+    let line = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "number": 1, "message": "m", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}"#;
     let refused = json::read(line).unwrap_err();
     assert_eq!(refused.field, "readers");
     let none = line.replace(r#""message""#, r#""readers": [], "message""#);
@@ -99,7 +99,7 @@ fn a_delivery_with_its_readers_left_out() {
 
 #[test]
 fn a_line_out_of_its_format() {
-    let confirmation = r#"{"format": "weir-confirmation/1", "key": "k", "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}"#;
+    let confirmation = r#"{"format": "weir-confirmation/2", "key": "k", "number": 4, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}"#;
     for (line, field) in [
         (
             confirmation.replace(r#""at""#, r#""note": "x", "at""#),
@@ -118,8 +118,21 @@ fn a_line_out_of_its_format() {
             "reader",
         ),
         (
-            confirmation.replace("confirmation/1", "confirmation/2"),
+            confirmation.replace("confirmation/2", "confirmation/3"),
             "format",
+        ),
+        (confirmation.replace(r#""number": 4, "#, ""), "number"),
+        (
+            confirmation.replace(r#""number": 4"#, r#""number": "4""#),
+            "number",
+        ),
+        (
+            confirmation.replace(r#""number": 4"#, r#""number": 0"#),
+            "number",
+        ),
+        (
+            confirmation.replace(r#""number": 4"#, r#""number": 4.5"#),
+            "number",
         ),
         (confirmation.replace("10:40:12-05:00", "10:40:12"), "at"),
         ("[]".to_string(), "line"),
