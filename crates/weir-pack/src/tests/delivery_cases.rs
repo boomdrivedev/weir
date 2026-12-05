@@ -346,6 +346,58 @@ fn outcome(outcome: &crate::Outcome) -> &'static str {
     }
 }
 
+/// Each thing delivery-cases' "The delivery cases hold A.14" names, and the
+/// case that holds it.
+const THE_THINGS: [(&str, &str); 23] = [
+    ("a delivery recorded", "a-delivery-recorded-for-two-readers"),
+    ("a delivery numbered", "deliveries-numbered-in-order"),
+    ("a delivery refused", "a-delivery-with-no-reader"),
+    ("a number after a let-go", "a-number-after-a-let-go"),
+    ("a key held", "one-key-recorded-twice"),
+    ("a confirmation taken", "a-reader-confirms-by-its-key"),
+    (
+        "a confirmation at the position",
+        "a-confirmation-at-the-position",
+    ),
+    (
+        "a confirmation refused",
+        "a-confirmation-of-a-key-no-delivery-is-under",
+    ),
+    (
+        "a later key passing the earlier",
+        "a-later-key-passes-the-earlier",
+    ),
+    (
+        "a hand-over with a confirmation",
+        "a-reader-confirms-on-receipt",
+    ),
+    (
+        "a hand-over without a confirmation",
+        "a-hand-over-confirms-nothing",
+    ),
+    ("a hand-over at the position", "a-hand-over-at-the-position"),
+    ("an expired delivery shown", "an-expired-delivery-is-shown"),
+    (
+        "an expired delivery confirmed",
+        "an-expired-delivery-confirmed",
+    ),
+    ("the number order", "owed-in-the-order-recorded"),
+    ("a name known", "a-name-stays-known"),
+    ("a name not known", "an-expired-delivery-is-shown"),
+    (
+        "a delivery done",
+        "a-delivery-done-when-every-reader-confirms",
+    ),
+    (
+        "a delivery not done",
+        "a-delivery-not-done-while-a-reader-has-not-confirmed",
+    ),
+    ("a read past a position", "past-a-position"),
+    ("a let-go", "a-let-go-keeps-each-position"),
+    ("a let-go refused", "a-let-go-of-a-delivery-not-done"),
+    ("an earlier feed", "an-earlier-feed-loses-nothing-owed"),
+];
+
 #[test]
 fn the_cases_named() {
     use crate::Clause;
@@ -362,6 +414,9 @@ fn the_cases_named() {
         .map(|(name, ..)| name.to_string())
         .collect();
     assert_eq!(names, named, "the pack's delivery cases are design 13's");
+    for (thing, name) in THE_THINGS {
+        assert!(names.contains(name), "no case of {thing}: `{name}`");
+    }
     let mut cited = BTreeSet::new();
     for (name, call, expects, cites) in THE_CASES {
         let case = pack.case(Shape::Delivery, name).expect("the case");
