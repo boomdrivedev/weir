@@ -84,6 +84,7 @@ pub fn owed(records: &[Record], now: &str) -> Result<Owed, Refusal> {
             Record::Known(name) => {
                 known.insert(&name.reader);
             }
+            Record::Earlier(_) => {}
         }
     }
     let mut readers: Vec<ReaderOwed> = Vec::new();

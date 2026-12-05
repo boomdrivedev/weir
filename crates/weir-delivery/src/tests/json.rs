@@ -3,9 +3,10 @@
 //! (weir-delivery-alone-spells-a-deliverys-records,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 
-use crate::{json, Reader, Record};
+use crate::{json, Earlier, Reader, Record};
 
-/// The statement's example of the four records, its four lines as written.
+/// The statement's example of the four records, its four lines as written
+/// in the earlier majors of a delivery and a confirmation.
 const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
 {"format": "weir-handover/1", "key": "place/7f3a/end/2", "reader": "planner", "by": "notice", "at": "2026-11-08T10:02:05-05:00"}
 {"format": "weir-confirmation/1", "key": "place/7f3a/end/2", "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}
@@ -15,11 +16,22 @@ const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "re
 #[test]
 fn the_statements_example_read() {
     let records = json::read_lines(C8).unwrap();
-    let [Record::Delivery(delivery), Record::Handover(handover), Record::Confirmation(confirmation), Record::Known(known)] =
+    let [Record::Earlier(Earlier::Delivery(delivery)), Record::Handover(handover), Record::Earlier(Earlier::Confirmation(confirmation)), Record::Known(known)] =
         records.as_slice()
     else {
         panic!("{records:?}");
     };
+    let formats: Vec<&str> = records.iter().map(Record::format).collect();
+    assert_eq!(
+        formats,
+        [
+            "weir-delivery/1",
+            "weir-handover/1",
+            "weir-confirmation/1",
+            "weir-known/1"
+        ],
+        "each in the major it names"
+    );
     assert_eq!(delivery.key().as_str(), "place/7f3a/end/2");
     assert_eq!(delivery.readers(), [Reader::parse("planner").unwrap()]);
     assert_eq!(
@@ -31,7 +43,14 @@ fn the_statements_example_read() {
         (handover.reader.as_str(), handover.by.as_str()),
         ("planner", "notice")
     );
-    assert_eq!(confirmation.at.as_str(), "2026-11-08T10:40:12-05:00");
+    assert_eq!(
+        (
+            confirmation.key.as_str(),
+            confirmation.reader.as_str(),
+            confirmation.at.as_str()
+        ),
+        ("place/7f3a/end/2", "planner", "2026-11-08T10:40:12-05:00")
+    );
     assert_eq!(
         (known.reader.as_str(), known.known_at.as_str()),
         ("planner", "2026-11-08T10:40:12-05:00")

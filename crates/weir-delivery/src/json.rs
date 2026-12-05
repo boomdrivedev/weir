@@ -2,7 +2,9 @@
 //! (weir-delivery-alone-spells-a-deliverys-records): each one object on one
 //! line, `format` first and then its fields, a `number` a JSON integer
 //! directly after its `key`, a delivery's readers a list, `readers`, with
-//! `": "` after a name and `", "` between fields.
+//! `": "` after a name and `", "` between fields. A record of an earlier
+//! major is read and spelled back as written
+//! (every-record-names-its-format-and-major).
 
 use std::io;
 
@@ -11,7 +13,8 @@ use serde_json::{Map, Value};
 
 use crate::calls::Refusal;
 use crate::record::{
-    Confirmation, Delivery, Handover, Known, Record, CONFIRMATION, DELIVERY, HANDOVER, KNOWN,
+    Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,
+    CONFIRMATION, DELIVERY, EARLIER_CONFIRMATION, EARLIER_DELIVERY, HANDOVER, KNOWN,
 };
 use crate::text::{Key, Message, Number, Reader, Time, Way};
 
@@ -20,7 +23,8 @@ use crate::text::{Key, Message, Number, Reader, Time, Way};
 struct DeliveryLine {
     format: String,
     key: String,
-    number: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    number: Option<u64>,
     readers: Vec<String>,
     message: String,
     recorded_at: String,
@@ -42,7 +46,8 @@ struct HandoverLine {
 struct ConfirmationLine {
     format: String,
     key: String,
-    number: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    number: Option<u64>,
     reader: String,
     at: String,
 }
@@ -70,6 +75,15 @@ fn fields_of(format: &str) -> Option<&'static [&'static str]> {
         HANDOVER => Some(&["format", "key", "reader", "by", "at"]),
         CONFIRMATION => Some(&["format", "key", "number", "reader", "at"]),
         KNOWN => Some(&["format", "reader", "known_at"]),
+        EARLIER_DELIVERY => Some(&[
+            "format",
+            "key",
+            "readers",
+            "message",
+            "recorded_at",
+            "expires_at",
+        ]),
+        EARLIER_CONFIRMATION => Some(&["format", "key", "reader", "at"]),
         _ => None,
     }
 }
@@ -123,7 +137,7 @@ pub fn write(record: &Record) -> String {
         Record::Delivery(delivery) => spelled(&DeliveryLine {
             format,
             key: delivery.key().to_string(),
-            number: delivery.number().get(),
+            number: Some(delivery.number().get()),
             readers: delivery.readers().iter().map(Reader::to_string).collect(),
             message: delivery.message().to_string(),
             recorded_at: delivery.recorded_at().to_string(),
@@ -139,7 +153,7 @@ pub fn write(record: &Record) -> String {
         Record::Confirmation(confirmation) => spelled(&ConfirmationLine {
             format,
             key: confirmation.key.to_string(),
-            number: confirmation.number.get(),
+            number: Some(confirmation.number.get()),
             reader: confirmation.reader.to_string(),
             at: confirmation.at.to_string(),
         }),
@@ -147,6 +161,22 @@ pub fn write(record: &Record) -> String {
             format,
             reader: known.reader.to_string(),
             known_at: known.known_at.to_string(),
+        }),
+        Record::Earlier(Earlier::Delivery(delivery)) => spelled(&DeliveryLine {
+            format,
+            key: delivery.key().to_string(),
+            number: None,
+            readers: delivery.readers().iter().map(Reader::to_string).collect(),
+            message: delivery.message().to_string(),
+            recorded_at: delivery.recorded_at().to_string(),
+            expires_at: delivery.expires_at().to_string(),
+        }),
+        Record::Earlier(Earlier::Confirmation(confirmation)) => spelled(&ConfirmationLine {
+            format,
+            key: confirmation.key.to_string(),
+            number: None,
+            reader: confirmation.reader.to_string(),
+            at: confirmation.at.to_string(),
         }),
     }
 }
@@ -187,23 +217,39 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
         }
     }
     Ok(match format {
-        DELIVERY => {
+        DELIVERY | EARLIER_DELIVERY => {
             let line: DeliveryLine = structured(line)?;
+            let key = Key::parse(&line.key)?;
+            let number = line.number.map(Number::new).transpose()?;
             let readers = line
                 .readers
                 .iter()
                 .map(|reader| Reader::parse_as(reader, "readers"))
                 .collect::<Result<Vec<_>, _>>()?;
-            Delivery::read(
-                Key::parse(&line.key)?,
-                Number::new(line.number)?,
-                readers,
-                Message::parse(&line.message)?,
-                Time::parse(&line.recorded_at, "recorded_at")?,
-                Time::parse(&line.expires_at, "expires_at")?,
-                "readers",
-            )?
-            .into()
+            let message = Message::parse(&line.message)?;
+            let recorded_at = Time::parse(&line.recorded_at, "recorded_at")?;
+            let expires_at = Time::parse(&line.expires_at, "expires_at")?;
+            match number {
+                Some(number) => Delivery::read(
+                    key,
+                    number,
+                    readers,
+                    message,
+                    recorded_at,
+                    expires_at,
+                    "readers",
+                )?
+                .into(),
+                None => EarlierDelivery::read(
+                    key,
+                    readers,
+                    message,
+                    recorded_at,
+                    expires_at,
+                    "readers",
+                )?
+                .into(),
+            }
         }
         HANDOVER => {
             let line: HandoverLine = structured(line)?;
@@ -215,15 +261,22 @@ pub fn read(line: &str) -> Result<Record, Refusal> {
             }
             .into()
         }
-        CONFIRMATION => {
+        CONFIRMATION | EARLIER_CONFIRMATION => {
             let line: ConfirmationLine = structured(line)?;
-            Confirmation {
-                key: Key::parse(&line.key)?,
-                number: Number::new(line.number)?,
-                reader: Reader::parse(&line.reader)?,
-                at: Time::parse(&line.at, "at")?,
+            let key = Key::parse(&line.key)?;
+            let number = line.number.map(Number::new).transpose()?;
+            let reader = Reader::parse(&line.reader)?;
+            let at = Time::parse(&line.at, "at")?;
+            match number {
+                Some(number) => Confirmation {
+                    key,
+                    number,
+                    reader,
+                    at,
+                }
+                .into(),
+                None => EarlierConfirmation { key, reader, at }.into(),
             }
-            .into()
         }
         _ => {
             let line: KnownLine = structured(line)?;

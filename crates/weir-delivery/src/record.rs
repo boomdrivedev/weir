@@ -67,6 +67,44 @@ pub struct Known {
     pub known_at: Time,
 }
 
+/// `weir-delivery/1`: a delivery of the earlier major, with no number,
+/// read and spelled back as written
+/// (every-record-names-its-format-and-major). Every call reads the first
+/// under its key numbered by its place
+/// (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct EarlierDelivery {
+    key: Key,
+    readers: Vec<Reader>,
+    message: Message,
+    recorded_at: Time,
+    expires_at: Time,
+}
+
+/// `weir-confirmation/1`: a reader's confirmation of the earlier major,
+/// naming a delivery's key alone, read and spelled back as written
+/// (every-record-names-its-format-and-major). Every call reads a reader's
+/// confirmations of it as one position
+/// (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct EarlierConfirmation {
+    /// The delivery's key.
+    pub key: Key,
+    /// The reader that confirmed it.
+    pub reader: Reader,
+    /// When.
+    pub at: Time,
+}
+
+/// A record of an earlier major (every-record-names-its-format-and-major).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Earlier {
+    /// `weir-delivery/1`.
+    Delivery(EarlierDelivery),
+    /// `weir-confirmation/1`.
+    Confirmation(EarlierConfirmation),
+}
+
 /// One of a delivery's records (a-deliverys-records-name-four-formats).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Record {
@@ -78,6 +116,8 @@ pub enum Record {
     Confirmation(Confirmation),
     /// `weir-known/1`.
     Known(Known),
+    /// A record of an earlier major, as written.
+    Earlier(Earlier),
 }
 
 /// The format of a delivery.
@@ -88,6 +128,10 @@ pub const HANDOVER: &str = "weir-handover/1";
 pub const CONFIRMATION: &str = "weir-confirmation/2";
 /// The format of a known name.
 pub const KNOWN: &str = "weir-known/1";
+/// The format of a delivery of the earlier major.
+pub const EARLIER_DELIVERY: &str = "weir-delivery/1";
+/// The format of a confirmation of the earlier major.
+pub const EARLIER_CONFIRMATION: &str = "weir-confirmation/1";
 
 /// `readers` as a delivery holds them: at least one, none named twice, or a
 /// refusal naming `field`
@@ -188,9 +232,57 @@ impl Delivery {
     }
 }
 
+impl EarlierDelivery {
+    /// A delivery of the earlier major as a spelling read it; or a refusal
+    /// naming `readers_field` (`reader` or `readers`) when it names no
+    /// reader or one twice.
+    pub(crate) fn read(
+        key: Key,
+        readers: Vec<Reader>,
+        message: Message,
+        recorded_at: Time,
+        expires_at: Time,
+        readers_field: &str,
+    ) -> Result<EarlierDelivery, Refusal> {
+        Ok(EarlierDelivery {
+            key,
+            readers: self::readers(readers, readers_field)?,
+            message,
+            recorded_at,
+            expires_at,
+        })
+    }
+
+    /// Its key.
+    pub fn key(&self) -> &Key {
+        &self.key
+    }
+
+    /// Its readers, in the order given.
+    pub fn readers(&self) -> &[Reader] {
+        &self.readers
+    }
+
+    /// Its message, as given.
+    pub fn message(&self) -> &Message {
+        &self.message
+    }
+
+    /// When it was recorded.
+    pub fn recorded_at(&self) -> &Time {
+        &self.recorded_at
+    }
+
+    /// When it expires, as written.
+    pub fn expires_at(&self) -> &Time {
+        &self.expires_at
+    }
+}
+
 impl Record {
     /// The format it names: `weir-delivery/2`, `weir-handover/1`,
-    /// `weir-confirmation/2` or `weir-known/1`
+    /// `weir-confirmation/2` or `weir-known/1`, or the earlier major it was
+    /// written in, `weir-delivery/1` or `weir-confirmation/1`
     /// (every-record-names-its-format-and-major, a-deliverys-records-name-four-formats).
     pub fn format(&self) -> &'static str {
         match self {
@@ -198,6 +290,8 @@ impl Record {
             Record::Handover(_) => HANDOVER,
             Record::Confirmation(_) => CONFIRMATION,
             Record::Known(_) => KNOWN,
+            Record::Earlier(Earlier::Delivery(_)) => EARLIER_DELIVERY,
+            Record::Earlier(Earlier::Confirmation(_)) => EARLIER_CONFIRMATION,
         }
     }
 }
@@ -223,5 +317,17 @@ impl From<Confirmation> for Record {
 impl From<Known> for Record {
     fn from(known: Known) -> Record {
         Record::Known(known)
+    }
+}
+
+impl From<EarlierDelivery> for Record {
+    fn from(delivery: EarlierDelivery) -> Record {
+        Record::Earlier(Earlier::Delivery(delivery))
+    }
+}
+
+impl From<EarlierConfirmation> for Record {
+    fn from(confirmation: EarlierConfirmation) -> Record {
+        Record::Earlier(Earlier::Confirmation(confirmation))
     }
 }

@@ -7,7 +7,9 @@
 //! The crate holds the four records, `weir-delivery/2`,
 //! `weir-handover/1`, `weir-confirmation/2` and `weir-known/1`
 //! (a-deliverys-records-name-four-formats,
-//! a-deliverys-number-and-its-readers-position-are-written-in-its-records);
+//! a-deliverys-number-and-its-readers-position-are-written-in-its-records),
+//! with `weir-delivery/1` and `weir-confirmation/1` of the earlier majors
+//! read and spelled back as written (every-record-names-its-format-and-major);
 //! their two spellings, recutils on a shared branch and JSON on a machine;
 //! the calls `record`, `hand`, `confirm` and `owed`; and the store seam a
 //! deliverer implements over its own store.
@@ -31,7 +33,8 @@ mod text;
 pub use calls::{confirm, hand, record, Confirmed, Handed, Recorded, Refusal};
 pub use owed::{owed, Owed, OwedDelivery, ReaderOwed};
 pub use record::{
-    Confirmation, Delivery, Handover, Known, Record, CONFIRMATION, DELIVERY, HANDOVER, KNOWN,
+    Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,
+    CONFIRMATION, DELIVERY, EARLIER_CONFIRMATION, EARLIER_DELIVERY, HANDOVER, KNOWN,
 };
 pub use store::Store;
 pub use text::{Key, Message, Number, Reader, Span, Time, Way};

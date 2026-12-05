@@ -3,7 +3,9 @@
 //! records are written, through `weir_capture::rec`: in the order given,
 //! `format` first and then each field in its order, a `number` directly
 //! after its `key`, one `reader` field per reader of a delivery, a
-//! message's later lines as `+` lines. What it
+//! message's later lines as `+` lines. A record of an earlier major is
+//! read and spelled back as written
+//! (every-record-names-its-format-and-major). What it
 //! writes passes `recfix` (records-are-recutils-at-rest-and-json-in-flight),
 //! which the crate's tests hold it to.
 
@@ -11,7 +13,8 @@ use weir_capture::rec;
 
 use crate::calls::Refusal;
 use crate::record::{
-    Confirmation, Delivery, Handover, Known, Record, CONFIRMATION, DELIVERY, HANDOVER, KNOWN,
+    Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,
+    CONFIRMATION, DELIVERY, EARLIER_CONFIRMATION, EARLIER_DELIVERY, HANDOVER, KNOWN,
 };
 use crate::text::{Key, Message, Number, Reader, Time, Way};
 
@@ -30,6 +33,15 @@ pub(crate) fn fields_of(format: &str) -> Option<&'static [&'static str]> {
         HANDOVER => Some(&["format", "key", "reader", "by", "at"]),
         CONFIRMATION => Some(&["format", "key", "number", "reader", "at"]),
         KNOWN => Some(&["format", "reader", "known_at"]),
+        EARLIER_DELIVERY => Some(&[
+            "format",
+            "key",
+            "reader",
+            "message",
+            "recorded_at",
+            "expires_at",
+        ]),
+        EARLIER_CONFIRMATION => Some(&["format", "key", "reader", "at"]),
         _ => None,
     }
 }
@@ -69,6 +81,20 @@ fn spelled(record: &Record) -> rec::Record {
         Record::Known(known) => {
             spelled.push("reader", known.reader.as_str());
             spelled.push("known_at", known.known_at.as_str());
+        }
+        Record::Earlier(Earlier::Delivery(delivery)) => {
+            spelled.push("key", delivery.key().as_str());
+            for reader in delivery.readers() {
+                spelled.push("reader", reader.as_str());
+            }
+            spelled.push("message", delivery.message().as_str());
+            spelled.push("recorded_at", delivery.recorded_at().as_str());
+            spelled.push("expires_at", delivery.expires_at().as_str());
+        }
+        Record::Earlier(Earlier::Confirmation(confirmation)) => {
+            spelled.push("key", confirmation.key.as_str());
+            spelled.push("reader", confirmation.reader.as_str());
+            spelled.push("at", confirmation.at.as_str());
         }
     }
     spelled
@@ -135,9 +161,12 @@ impl Fields<'_> {
             }
         }
         Ok(match format {
-            DELIVERY => {
+            DELIVERY | EARLIER_DELIVERY => {
                 let key = self.key()?;
-                let number = self.number()?;
+                let number = match format {
+                    DELIVERY => Some(self.number()?),
+                    _ => None,
+                };
                 let readers = self.record.get_all("reader");
                 if readers.is_empty() {
                     return Err(self.refused("reader", "is missing"));
@@ -151,17 +180,30 @@ impl Fields<'_> {
                     .collect::<Result<Vec<_>, _>>()?;
                 let message = Message::parse(self.one("message")?)
                     .map_err(|refused| self.refused("message", refused.reason))?;
-                Delivery::read(
-                    key,
-                    number,
-                    readers,
-                    message,
-                    self.time("recorded_at")?,
-                    self.time("expires_at")?,
-                    "reader",
-                )
-                .map_err(|refused| self.refused(&refused.field, refused.reason))?
-                .into()
+                let recorded_at = self.time("recorded_at")?;
+                let expires_at = self.time("expires_at")?;
+                let read = match number {
+                    Some(number) => Delivery::read(
+                        key,
+                        number,
+                        readers,
+                        message,
+                        recorded_at,
+                        expires_at,
+                        "reader",
+                    )
+                    .map(Record::from),
+                    None => EarlierDelivery::read(
+                        key,
+                        readers,
+                        message,
+                        recorded_at,
+                        expires_at,
+                        "reader",
+                    )
+                    .map(Record::from),
+                };
+                read.map_err(|refused| self.refused(&refused.field, refused.reason))?
             }
             HANDOVER => Handover {
                 key: self.key()?,
@@ -174,6 +216,12 @@ impl Fields<'_> {
             CONFIRMATION => Confirmation {
                 key: self.key()?,
                 number: self.number()?,
+                reader: self.reader()?,
+                at: self.time("at")?,
+            }
+            .into(),
+            EARLIER_CONFIRMATION => EarlierConfirmation {
+                key: self.key()?,
                 reader: self.reader()?,
                 at: self.time("at")?,
             }
