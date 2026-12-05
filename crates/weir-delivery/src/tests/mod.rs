@@ -6,6 +6,7 @@ mod delivery;
 mod hand;
 mod json;
 mod owed;
+mod past;
 mod rec;
 mod record;
 mod text;

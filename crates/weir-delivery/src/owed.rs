@@ -118,3 +118,47 @@ pub fn owed(records: &[Record], now: &str) -> Result<Owed, Refusal> {
         last: feed.last(),
     })
 }
+
+/// What `past` gives: each delivery past a position, and the feed's last
+/// number, which a reader with storage of its own saves as its position
+/// with its act on them
+/// (a-reader-with-storage-reads-a-feed-past-its-position-through-past).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Past {
+    /// Each delivery numbered past the position given, naming the reader
+    /// where one was given, in number order, numbered as every call reads
+    /// it.
+    pub deliveries: Vec<Delivery>,
+    /// The feed's last number: the highest number a delivery or a
+    /// confirmation of the records holds, 0 where none does.
+    pub last: u64,
+}
+
+/// `past`: every delivery numbered past `after`, in number order, naming
+/// `reader` where one is given, and the feed's last number, for a reader
+/// with storage of its own, which keeps its position in its own store
+/// (a-reader-with-storage-reads-a-feed-past-its-position-through-past,
+/// a-reader-keeps-its-own-position). It adds nothing and holds no
+/// position. It reads the first delivery under each key alone, and the
+/// earlier majors numbered in their order
+/// (an-earlier-feeds-positions-end-each-readers-unbroken-run). It is
+/// refused naming `reader` when the reader is out of its shape, and
+/// `number` where the records hold two deliveries under one number and
+/// two keys.
+pub fn past(records: &[Record], after: u64, reader: Option<&str>) -> Result<Past, Refusal> {
+    let reader = reader.map(Reader::parse).transpose()?;
+    let feed = Feed::read(records)?;
+    let deliveries = feed
+        .past(after)
+        .filter(|delivery| {
+            reader
+                .as_ref()
+                .is_none_or(|reader| delivery.readers().contains(reader))
+        })
+        .cloned()
+        .collect();
+    Ok(Past {
+        deliveries,
+        last: feed.last(),
+    })
+}

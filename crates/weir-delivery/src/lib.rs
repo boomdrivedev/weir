@@ -11,8 +11,10 @@
 //! with `weir-delivery/1` and `weir-confirmation/1` of the earlier majors
 //! read and spelled back as written (every-record-names-its-format-and-major);
 //! their two spellings, recutils on a shared branch and JSON on a machine;
-//! the calls `record`, `hand`, `confirm` and `owed`; and the store seam a
-//! deliverer implements over its own store.
+//! the calls `record`, `hand`, `confirm` and `owed`; `past`, the read past
+//! a position of a reader with storage of its own
+//! (a-reader-with-storage-reads-a-feed-past-its-position-through-past);
+//! and the store seam a deliverer implements over its own store.
 //!
 //! Every call answers from the records, the arguments and the times its
 //! caller passes, and returns the records to add without writing them. The
@@ -32,7 +34,7 @@ mod store;
 mod text;
 
 pub use calls::{confirm, hand, record, Confirmed, Handed, Recorded, Refusal};
-pub use owed::{owed, Owed, OwedDelivery, ReaderOwed};
+pub use owed::{owed, past, Owed, OwedDelivery, Past, ReaderOwed};
 pub use record::{
     Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,
     CONFIRMATION, DELIVERY, EARLIER_CONFIRMATION, EARLIER_DELIVERY, HANDOVER, KNOWN,
