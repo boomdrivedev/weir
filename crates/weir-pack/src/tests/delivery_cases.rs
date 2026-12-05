@@ -238,7 +238,7 @@ fn a_case_out_of_its_shape() {
 
 /// The delivery cases: each case's name, its call, the outcome it names
 /// and the clauses it cites.
-const THE_CASES: [(&str, &str, &str, &[u32]); 21] = [
+const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
     (
         "a-delivery-recorded-for-two-readers",
         "record",
@@ -309,6 +309,28 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 21] = [
         "owed",
         "owed",
         &[107],
+    ),
+    ("deliveries-numbered-in-order", "record", "added", &[100]),
+    ("a-number-after-a-let-go", "record", "added", &[100, 107]),
+    (
+        "a-later-key-passes-the-earlier",
+        "owed",
+        "owed",
+        &[102, 105, 107],
+    ),
+    ("past-a-position", "past", "past", &[105]),
+    ("a-let-go-keeps-each-position", "let_go", "kept", &[107]),
+    (
+        "a-let-go-of-a-delivery-not-done",
+        "let_go",
+        "refused",
+        &[107],
+    ),
+    (
+        "an-earlier-feed-loses-nothing-owed",
+        "owed",
+        "owed",
+        &[100, 102, 105],
     ),
 ];
 
