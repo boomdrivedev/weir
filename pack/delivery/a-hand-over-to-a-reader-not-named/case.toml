@@ -1,5 +1,6 @@
 # A delivery is never handed to a reader it does not name: refused, naming
-# `reader` and the reader.
+# `reader` and the reader
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [103]
 
 [call.hand]

@@ -1,6 +1,9 @@
-# A delivery each of whose readers has confirmed it
-# (a-delivery-is-owed-until-its-reader-confirms-it) is owed to no reader
-# and is done: its deliverer may let go of it.
+# A delivery each of whose readers has its position at it, by its
+# confirmation of the delivery's key and number
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
+# a-deliverys-number-and-its-readers-position-are-written-in-its-records), is owed
+# to no reader and is done: its deliverer may let go of it
+# (a-let-go-keeps-each-readers-position-and-the-feeds-last-number).
 satisfies = [107]
 done = ["place/7f3a/end/2"]
 

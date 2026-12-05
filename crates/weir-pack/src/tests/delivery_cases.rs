@@ -256,7 +256,12 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 21] = [
         "added",
         &[102, 106],
     ),
-    ("a-second-confirmation", "confirm", "already", &[102]),
+    (
+        "a-confirmation-at-the-position",
+        "confirm",
+        "position",
+        &[102],
+    ),
     (
         "a-confirmation-of-a-key-no-delivery-is-under",
         "confirm",
@@ -272,12 +277,7 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 21] = [
     ("a-hand-over-confirms-nothing", "hand", "added", &[103]),
     ("handed-and-still-owed", "owed", "owed", &[102, 103, 105]),
     ("a-reader-confirms-on-receipt", "hand", "added", &[103, 106]),
-    (
-        "a-hand-over-to-a-reader-that-confirmed",
-        "hand",
-        "already",
-        &[103],
-    ),
+    ("a-hand-over-at-the-position", "hand", "position", &[103]),
     (
         "a-hand-over-to-a-reader-not-named",
         "hand",

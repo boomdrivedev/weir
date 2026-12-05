@@ -1,5 +1,6 @@
-# A delivery one of whose two readers has confirmed it is owed to the other
-# alone, and is not done.
+# A delivery one of whose two readers has its position at it is owed to the
+# other alone, whose position lies before it, and is not done
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [107]
 done = []
 

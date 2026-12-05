@@ -1,5 +1,6 @@
 # A delivery handed to its reader by a notice: the hand-over alone, which
-# confirms nothing.
+# moves no position
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 satisfies = [103]
 
 [call.hand]
