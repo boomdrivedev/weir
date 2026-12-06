@@ -1,5 +1,5 @@
-//! The cloud's origin is an origin, and plain HTTP is for this machine
-//! alone (host-attachment).
+//! The cloud's origin is stored as an origin only, and plain HTTP is
+//! allowed only for this machine.
 
 use super::attachment::{host_toml, ATTACHED};
 use crate::{read_attachment, AttachmentError, Origin};

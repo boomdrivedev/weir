@@ -1,5 +1,5 @@
-//! The statement a host's key signs, and the words its caller gives
-//! (host-calls).
+//! The statement that a host's key signs, and the call labels that the
+//! caller supplies.
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -10,13 +10,13 @@ use crate::error::{Call, CallError};
 use crate::statement::{context, header, statement, CONNECT};
 use crate::CallLabels;
 
-/// The words of the tests, which name no tool.
+/// The call labels the tests use, which name no tool.
 pub(crate) fn example() -> CallLabels {
     CallLabels::new("example", "ExampleHost").unwrap()
 }
 
-/// Verifies `signature`, in base64url, under RFC 8032's first test key
-/// over `message`, strictly.
+/// Whether `signature`, in base64url, is a valid signature of `message` by
+/// RFC 8032's first test key, checked strictly.
 pub(crate) fn verifies(signature: &str, message: &[u8]) -> bool {
     let key = VerifyingKey::from_bytes(&rfc_8032_key().public()).unwrap();
     let bytes: [u8; 64] = URL_SAFE_NO_PAD
@@ -29,11 +29,11 @@ pub(crate) fn verifies(signature: &str, message: &[u8]) -> bool {
 }
 
 #[test]
-fn a_word_with_a_space() {
+fn labels_of_the_wrong_form_are_refused() {
     let error = CallLabels::new("ex ample", "ExampleHost").unwrap_err();
     assert!(matches!(error, CallError::Given(_)), "{error:?}");
     assert!(error.to_string().contains("ex ample"), "{error}");
-    for (word, scheme) in [
+    for (prefix, scheme) in [
         ("Example", "ExampleHost"),
         ("1example", "ExampleHost"),
         ("", "ExampleHost"),
@@ -41,7 +41,10 @@ fn a_word_with_a_space() {
         ("example", "Example-Host"),
         ("example", ""),
     ] {
-        assert!(CallLabels::new(word, scheme).is_err(), "{word} {scheme}");
+        assert!(
+            CallLabels::new(prefix, scheme).is_err(),
+            "{prefix} {scheme}"
+        );
     }
     assert!(CallLabels::new("example2", "Example2Host").is_ok());
 }
@@ -111,8 +114,9 @@ fn a_forge_tokens_context() {
     assert!(verifies(signature, &message));
 }
 
-/// The context of `name` at `https://cloud.example`, RFC 8032's first test
-/// key, the time 1796000000 and 16 zero bytes, then each field of `after`.
+/// The context for `name` with the origin `https://cloud.example`, RFC
+/// 8032's first test key, the time 1796000000 and a nonce of 16 zero
+/// bytes, followed by each field in `after`.
 fn example_context(name: &str, after: &[&[u8]]) -> Vec<u8> {
     let mut message = format!("example.v1 {name}").into_bytes();
     for field in [

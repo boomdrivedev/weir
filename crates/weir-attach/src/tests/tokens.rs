@@ -1,5 +1,5 @@
-//! A sync token, given, held by its caller and renewed before its end
-//! (host-sync-tokens).
+//! A sync token is issued, held by its caller, and renewed before it
+//! expires (a-sync-token-is-renewed-five-minutes-before-its-end).
 
 use std::path::PathBuf;
 
@@ -16,12 +16,13 @@ use super::worker::{Answer, Worker};
 use crate::tokens::sync_token_within;
 use crate::{write_attachment, CallError, Failure, KeyName, KeyStore, Origin, SyncToken};
 
-/// A time of 2026-12-01, in UTC, at `clock`, `hh:mm:ss`.
+/// The time `clock`, written `hh:mm:ss`, on 2026-12-01 in UTC.
 fn at(clock: &str) -> OffsetDateTime {
     OffsetDateTime::parse(&format!("2026-12-01T{clock}Z"), &Rfc3339).unwrap()
 }
 
-/// The Worker's answer of a token `token` for `store`, ending at `ends`.
+/// The Worker's answer giving the token `token` for `store`, expiring at
+/// `ends`.
 fn given(token: &str, store: &str, ends: &str) -> Answer {
     Answer::Json(
         200,
@@ -29,8 +30,9 @@ fn given(token: &str, store: &str, ends: &str) -> Answer {
     )
 }
 
-/// A host attached to the cloud at `worker`'s origin, its `host.toml` in a
-/// scratch folder, and RFC 8032's first test key kept for it in memory.
+/// A host attached to the cloud at `worker`'s origin, with its `host.toml`
+/// in a scratch folder and RFC 8032's first test key stored for it in
+/// memory.
 struct Host {
     _scratch: tempfile::TempDir,
     path: PathBuf,
@@ -54,7 +56,8 @@ fn host(worker: &Worker) -> Host {
     }
 }
 
-/// Asks for a sync token of `store_id` at `now`, holding `held`.
+/// Asks for a sync token for `store_id` at `now`, passing `held` as the
+/// token already held.
 fn ask(
     host: &Host,
     store_id: &str,

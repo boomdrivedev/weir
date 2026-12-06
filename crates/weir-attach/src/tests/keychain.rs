@@ -1,6 +1,7 @@
-//! The host's key kept and read through `/usr/bin/security` alone, on its
-//! standard input and never on a command line, and no key kept on another
-//! operating system (host-key).
+//! The host's key is stored and read only through `/usr/bin/security`,
+//! passed on its standard input and never on a command line, and no key is
+//! stored on any other operating system
+//! (the-hosts-key-is-read-through-macos-own-security).
 
 use std::path::Path;
 

@@ -1,6 +1,6 @@
-//! The sync token's and the forge token's asks send their one field under
-//! a fresh statement, and each body sent passes its schema
-//! (host-calls, host-calls-schema).
+//! A sync token request and a forge token request each send their one
+//! field under a fresh statement, and every body sent passes its schema
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use std::time::Duration;
 
@@ -17,10 +17,10 @@ use crate::{attach, Origin};
 /// The time of the tests' statements, in whole Unix seconds.
 pub(crate) const TIME: i64 = 1_796_000_000;
 
-/// The limit of the tests' tries.
+/// The timeout of the tests' requests.
 pub(crate) const LIMIT: Duration = Duration::from_secs(5);
 
-/// The Worker's answer to a forge token's ask for `example/app`.
+/// The Worker's answer to a forge token request for `example/app`.
 fn forge_answer() -> Answer {
     Answer::Json(
         200,

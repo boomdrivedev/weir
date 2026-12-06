@@ -1,10 +1,11 @@
-//! The calls' bodies: the Rust that weir's generator writes from the
-//! crate's `schema` folder, a schema of calls (host-calls-schema).
+//! The calls' request and answer bodies: Rust types that weir's generator
+//! writes from the JSON Schemas in the crate's `schema` folder
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 //!
 //! `weir schema gen crates/weir-attach/schema --calls --rust
-//! crates/weir-attach/src/bodies` writes the folder `bodies`, and a test
-//! holds it byte for byte to what the generator writes, so the crate's
-//! format task leaves it as prettyplease laid it out.
+//! crates/weir-attach/src/bodies` writes the folder `bodies`. A test checks
+//! that the folder matches the generator's output byte for byte, so the
+//! crate's format task leaves the files as prettyplease laid them out.
 
 #[rustfmt::skip]
 #[path = "bodies/mod.rs"]
@@ -14,7 +15,8 @@ pub(crate) use written::v1;
 
 use serde_json::Value;
 
-/// A body of version 1 of the calls, each a file of the crate's schema.
+/// A version 1 request or answer body. Each has its own file in the
+/// crate's schema.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Body {
     AttachRequest,
@@ -26,11 +28,11 @@ pub(crate) enum Body {
     Refusal,
 }
 
-/// The definitions version 1's bodies share, `shared.schema.json`.
+/// The definitions that all version 1 bodies share, `shared.schema.json`.
 const SHARED: &str = include_str!("../schema/v1/shared.schema.json");
 
 impl Body {
-    /// Each body of version 1.
+    /// Every version 1 body.
     #[cfg(test)]
     pub(crate) const ALL: [Body; 7] = [
         Body::AttachRequest,
@@ -42,7 +44,7 @@ impl Body {
         Body::Refusal,
     ];
 
-    /// The body's name, its file's `<Name>`.
+    /// The body's name, the `<Name>` in its file's name.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Body::AttachRequest => "AttachRequest",
@@ -55,7 +57,8 @@ impl Body {
         }
     }
 
-    /// The body's file, `v1/<Name>.schema.json`, as the crate carries it.
+    /// The text of the body's schema, `v1/<Name>.schema.json`, built into
+    /// the crate.
     pub(crate) fn schema(self) -> &'static str {
         match self {
             Body::AttachRequest => include_str!("../schema/v1/AttachRequest.schema.json"),
@@ -69,11 +72,12 @@ impl Body {
     }
 }
 
-/// Holds `value` to the JSON Schema of `body` in version 1, with the
-/// version's shared definitions given as a resource, so nothing is fetched
-/// (each-stores-schema-is-closed-json-schema-one-folder-per-version). A
-/// value the schema refuses gives each place it fails and the keyword that
-/// refused it, and no part of the value: a body may hold a code or a token.
+/// Checks `value` against the version 1 JSON Schema of `body`. The
+/// version's shared definitions are registered locally, so nothing is
+/// fetched (each-stores-schema-is-closed-json-schema-one-folder-per-version).
+/// When the check fails, the error lists each failing location and the
+/// keyword that failed there, and none of the value itself, since a body
+/// may contain a code or a token.
 pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
     let fault = |what: &str, error: &dyn std::fmt::Display| {
         format!("{}'s schema of version 1 {what}: {error}", body.name())

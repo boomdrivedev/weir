@@ -1,5 +1,5 @@
-//! The host's key, its id, the name it is kept under, and the key an
-//! attach and a call take (host-key).
+//! The host's key, its id, the name it is stored under, and which key an
+//! attach and a call use.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -8,8 +8,8 @@ use std::path::Path;
 use super::attachment::attached;
 use crate::{key_for_attach, key_of, HostKey, KeyError, KeyName, KeyStore};
 
-/// The private half of RFC 8032's first test key, its published test
-/// vector, which attaches no host.
+/// The private half of RFC 8032's first test key: a published test vector
+/// that belongs to no real host.
 pub(crate) const RFC_8032_SECRET: [u8; 32] = [
     0x9d, 0x61, 0xb1, 0x9d, 0xef, 0xfd, 0x5a, 0x60, 0xba, 0x84, 0x4a, 0xf4, 0x92, 0xec, 0x2c, 0xc4,
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
@@ -83,7 +83,7 @@ fn a_relative_path() {
     assert!(error.to_string().contains("host.toml"), "{error}");
 }
 
-/// A store in memory: each key by its name's account.
+/// An in-memory key store, keyed by each name's account.
 #[derive(Default)]
 pub(crate) struct MemoryStore(RefCell<BTreeMap<String, HostKey>>);
 
@@ -100,8 +100,8 @@ impl KeyStore for MemoryStore {
     }
 }
 
-/// A store that keeps a key without error, and then gives what it was made
-/// to give.
+/// A store that accepts a key without error but then returns whatever it
+/// was set up to return.
 struct LyingStore(Option<HostKey>);
 
 impl KeyStore for LyingStore {

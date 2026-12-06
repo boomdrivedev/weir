@@ -1,11 +1,12 @@
-//! `host.toml`, a host's attachment to the cloud, read and written at the
-//! path its caller gives (host-attachment).
+//! `host.toml`, the record of a host's attachment to the cloud, read and
+//! written at the path the caller gives.
 //!
-//! The file names its format, the host's id, its account, the cloud's
-//! origin and the drives it serves, and holds no secret
-//! (each-key-of-host-toml-names-what-it-holds). weir owns those keys, and a
-//! drive is closed. Every other top-level key is a tool's own, which the
-//! reader gives as written and the writer writes after weir's keys.
+//! The file records its format, the host's id, its account, the cloud's
+//! origin and the drives the host serves, and holds no secret
+//! (each-key-of-host-toml-names-what-it-holds). Those top-level keys are
+//! weir's, and a drive's table allows no keys beyond `id` and `name`. Any
+//! other top-level key belongs to a tool: reading returns it unchanged, and
+//! writing puts it after weir's keys.
 
 use std::fmt;
 use std::io;
@@ -13,30 +14,31 @@ use std::path::{Path, PathBuf};
 
 use crate::origin::Origin;
 
-/// The format and major `host.toml` names (every-record-names-its-format-and-major).
+/// The format and major version that `host.toml` records
+/// (every-record-names-its-format-and-major).
 pub const FORMAT: &str = "weir-attachment/1";
 
-/// The line a file the attach writes begins with. A file that does not
-/// begin with it is a person's or a host configuration's, which weir never
-/// writes over: the host's attach writes `host.toml` alone, and only its
-/// own.
+/// The first line of every file that the attach writes. A file that does
+/// not start with this line was written by a person or by a host's
+/// configuration, and weir never overwrites it: the attach writes only
+/// `host.toml`, and only a `host.toml` that it wrote itself.
 pub const ATTACH_LINE: &str = "# Written by the host's attach: attach again to change it.";
 
-/// The keys weir owns at the top of `host.toml`.
+/// weir's own top-level keys in `host.toml`.
 const OWN_KEYS: [&str; 5] = ["format", "host_id", "account_id", "cloud_origin", "drives"];
 
-/// A host's attachment, as `host.toml` holds it.
+/// A host's attachment, as recorded in `host.toml`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Attachment {
-    /// The host's id, `hst-` and 32 lowercase hex digits.
+    /// The host's id: `hst-` followed by 32 lowercase hex digits.
     pub host_id: String,
     /// The id of the account the host is attached to.
     pub account_id: String,
     /// The cloud's origin.
     pub cloud_origin: Origin,
-    /// Each drive the host serves, in the order the cloud gave them.
+    /// The drives the host serves, in the order the cloud listed them.
     pub drives: Vec<Drive>,
-    /// Each top-level key of a tool's own, with its value, as written.
+    /// The tools' own top-level keys and their values, unchanged.
     pub tools: toml::Table,
 }
 
@@ -45,17 +47,17 @@ pub struct Attachment {
 pub struct Drive {
     /// The drive's id.
     pub id: String,
-    /// The drive's name, where the cloud gave one.
+    /// The drive's name, if the cloud gave one.
     pub name: Option<String>,
 }
 
-/// One way a `host.toml` breaks its form: the key, and why.
+/// One problem with a `host.toml`: the key at fault, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
-    /// The key, as `drives[0].id` for a key of a drive, or empty for the
-    /// whole file.
+    /// The key, written as `drives[0].id` for a key inside a drive. Empty
+    /// when the problem is with the whole file.
     pub key: String,
-    /// Why it is refused.
+    /// Why the key is refused.
     pub reason: String,
 }
 
@@ -68,26 +70,27 @@ impl Refusal {
     }
 }
 
-/// Why weir could not read or write `host.toml`, naming the file.
+/// Why weir could not read or write a `host.toml`. Each variant names the
+/// file.
 #[derive(Debug)]
 pub enum AttachmentError {
     /// The file, or its folder, could not be read or written.
     Io {
         /// The file.
         path: PathBuf,
-        /// Why.
+        /// The I/O error.
         error: io::Error,
     },
-    /// The file holds no attachment weir reads, or the attachment given is
-    /// none weir writes: every refusal at once.
+    /// The file is not a valid attachment, or the attachment to write is
+    /// not valid. Every problem is reported at once.
     Refused {
         /// The file.
         path: PathBuf,
-        /// Each refusal, in the order of weir's keys.
+        /// Each problem, in the order of weir's keys.
         refusals: Vec<Refusal>,
     },
-    /// The file at the path does not begin with the attach's line, so weir
-    /// leaves it as it is.
+    /// The file at the path does not start with [`ATTACH_LINE`], so weir
+    /// leaves it alone.
     NotTheAttachs {
         /// The file.
         path: PathBuf,
@@ -124,10 +127,9 @@ impl fmt::Display for AttachmentError {
 
 impl std::error::Error for AttachmentError {}
 
-/// Reads the attachment at `path`. No file at the path is the answer that
-/// the host is not attached, `None`, and no error. A file is read whole,
-/// and one weir cannot read gives every refusal at once, each naming the
-/// file and the key.
+/// Reads the attachment at `path`. When no file is there, the host is not
+/// attached: the result is `Ok(None)`, not an error. An invalid file is
+/// refused with every problem at once, each naming the file and the key.
 pub fn read_attachment(path: &Path) -> Result<Option<Attachment>, AttachmentError> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
@@ -147,7 +149,7 @@ pub fn read_attachment(path: &Path) -> Result<Option<Attachment>, AttachmentErro
         })
 }
 
-/// The attachment `text` holds, or every refusal of it.
+/// Parses `text` as an attachment, or returns every problem with it.
 pub(crate) fn parse(text: &str) -> Result<Attachment, Vec<Refusal>> {
     let mut table: toml::Table = match toml::from_str(text) {
         Ok(table) => table,
@@ -223,7 +225,8 @@ pub(crate) fn parse(text: &str) -> Result<Attachment, Vec<Refusal>> {
     }
 }
 
-/// The drives `host.toml` names, each a table of `id` and at most `name`.
+/// Parses the `drives` array. Each drive is a table with an `id` and an
+/// optional `name`, and nothing else.
 fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec<Drive>> {
     let tables = match value {
         None => {
@@ -292,7 +295,8 @@ fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec
     (refusals.len() == before).then_some(drives)
 }
 
-/// Whether `text` is a host's id: `hst-` and 32 lowercase hex digits.
+/// Whether `text` is a host's id: `hst-` followed by 32 lowercase hex
+/// digits.
 pub(crate) fn is_host_id(text: &str) -> bool {
     text.strip_prefix("hst-").is_some_and(|digits| {
         digits.len() == 32
@@ -302,7 +306,7 @@ pub(crate) fn is_host_id(text: &str) -> bool {
     })
 }
 
-/// The kind of a TOML value, in words.
+/// The type of a TOML value, as an error message describes it.
 fn kind(value: &toml::Value) -> &'static str {
     match value {
         toml::Value::String(_) => "text",
@@ -315,15 +319,15 @@ fn kind(value: &toml::Value) -> &'static str {
     }
 }
 
-/// Whether `key` is one of weir's own keys at the top of `host.toml`.
+/// Whether `key` is one of weir's own top-level keys in `host.toml`.
 pub(crate) fn is_own_key(key: &str) -> bool {
     OWN_KEYS.contains(&key)
 }
 
-/// Answers whether weir could write the attachment at `path`, and writes
-/// nothing: it could where no file is at the path, or where the file
-/// begins with the attach's line. Any other file is named, for the check
-/// before an attach sends its code
+/// Checks, without writing anything, whether weir may write an attachment
+/// at `path`: it may when no file is there, or when the file starts with
+/// [`ATTACH_LINE`]. Any other file is refused by name. An attach runs this
+/// check before it sends its code
 /// (an-enrollment-checks-the-host-before-it-sends-the-token).
 pub fn can_write_attachment(path: &Path) -> Result<(), AttachmentError> {
     let bytes = match std::fs::read(path) {
@@ -349,12 +353,12 @@ pub fn can_write_attachment(path: &Path) -> Result<(), AttachmentError> {
     }
 }
 
-/// Writes `attachment` to `path`, where [`can_write_attachment`] answers
-/// that weir could, and leaves any other file as it was. The file is
-/// written whole: a temporary file in the same folder, written, synced and
-/// moved onto the path, so a reader finds the file before the write or the
-/// file after it, and no temporary file is left behind. The file holds no
-/// secret, and its mode is the user's default.
+/// Writes `attachment` to `path` if [`can_write_attachment`] allows it,
+/// and otherwise leaves the existing file alone. The write is atomic: the
+/// text goes to a temporary file in the same folder, which is synced and
+/// then renamed onto the path. A reader sees either the old file or the
+/// new one, and no temporary file is left behind. The file holds no
+/// secret, so it gets the user's default mode.
 pub fn write_attachment(path: &Path, attachment: &Attachment) -> Result<(), AttachmentError> {
     let text = text(attachment).map_err(|refusals| AttachmentError::Refused {
         path: path.to_path_buf(),
@@ -374,7 +378,8 @@ pub fn write_attachment(path: &Path, attachment: &Attachment) -> Result<(), Atta
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // The user's umask narrows it, as for any file the user writes.
+        // The user's umask narrows this, as it does for any file the user
+        // writes.
         builder.permissions(std::fs::Permissions::from_mode(0o666));
     }
     let mut file = builder.tempfile_in(folder).map_err(failed)?;
@@ -384,9 +389,9 @@ pub fn write_attachment(path: &Path, attachment: &Attachment) -> Result<(), Atta
     Ok(())
 }
 
-/// The text of `attachment` as `host.toml`: the attach's line, weir's keys
-/// in their order, the drives, then each tool's own key. An attachment weir
-/// would not read back gives every refusal.
+/// The text of `host.toml` for `attachment`: [`ATTACH_LINE`], weir's keys
+/// in order, the drives, then the tools' own keys. An attachment that weir
+/// could not read back is refused with every problem.
 pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
     let mut refusals = Vec::new();
     if !is_host_id(&attachment.host_id) {

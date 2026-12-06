@@ -1,6 +1,7 @@
-//! The host's key: an Ed25519 key pair made on the host, the host's id
-//! that its public half gives, the name it is kept under, and the store
-//! that keeps its private half (host-key).
+//! The host's key: an Ed25519 key pair made on the host
+//! (a-hosts-identity-is-a-key-pair-made-on-the-host), the host id derived
+//! from its public half, and the name under which the credential store
+//! keeps its private half.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -12,14 +13,15 @@ use zeroize::Zeroizing;
 use crate::attachment::Attachment;
 use crate::keychain::KeyStore;
 
-/// A host's key. Its private half is wiped when it drops, and its debug
-/// form shows its host's id alone
+/// A host's key. Its private half is wiped from memory when it is dropped,
+/// and its debug output shows only the host's id
 /// (a-hosts-identity-is-a-key-pair-made-on-the-host).
 #[derive(Clone)]
 pub struct HostKey(SigningKey);
 
 impl HostKey {
-    /// Makes a key from 32 bytes of the operating system's random source.
+    /// Makes a new key from 32 bytes of the operating system's random
+    /// source.
     pub fn make() -> Result<HostKey, KeyError> {
         let mut bytes = Zeroizing::new([0u8; 32]);
         getrandom::fill(bytes.as_mut()).map_err(|error| KeyError::Random(error.to_string()))?;
@@ -31,14 +33,14 @@ impl HostKey {
         HostKey(SigningKey::from_bytes(bytes))
     }
 
-    /// The key's public half, 32 bytes.
+    /// The key's 32-byte public half.
     pub fn public(&self) -> [u8; 32] {
         self.0.verifying_key().to_bytes()
     }
 
-    /// The host's id: `hst-` and the first 32 lowercase hex digits of the
-    /// SHA-256 digest of the public half's 32 bytes, as the Worker derives
-    /// it, so weir knows the id before it attaches.
+    /// The host's id: `hst-` followed by the first 32 lowercase hex digits
+    /// of the SHA-256 digest of the public half. The Worker derives the id
+    /// the same way, so weir knows it before the host attaches.
     pub fn id(&self) -> String {
         host_id_of(&self.public())
     }
@@ -48,8 +50,8 @@ impl HostKey {
         self.0.sign(message).to_bytes()
     }
 
-    /// The private half as 64 lowercase hex digits, as the credential store
-    /// keeps it, in memory that is wiped when it drops.
+    /// The private half as 64 lowercase hex digits, the form the credential
+    /// store keeps, in memory that is wiped when dropped.
     pub(crate) fn secret_hex(&self) -> Zeroizing<String> {
         let bytes = Zeroizing::new(self.0.to_bytes());
         let mut text = Zeroizing::new(String::with_capacity(64));
@@ -60,8 +62,8 @@ impl HostKey {
         text
     }
 
-    /// The key whose private half is the 64 hex digits `text`, or none
-    /// where `text` is not 64 hex digits.
+    /// The key whose private half is the 64 hex digits in `text`, or
+    /// `None` if `text` is not 64 hex digits.
     pub(crate) fn from_hex(text: &str) -> Option<HostKey> {
         let text = text.trim_end_matches(['\n', '\r']);
         if text.len() != 64 {
@@ -78,7 +80,7 @@ impl HostKey {
 }
 
 impl PartialEq for HostKey {
-    /// Whether the two keys are one key.
+    /// Whether the two are the same key.
     fn eq(&self, other: &HostKey) -> bool {
         self.public() == other.public()
     }
@@ -92,15 +94,15 @@ impl fmt::Debug for HostKey {
     }
 }
 
-/// The service each host's key is kept under in the credential store.
+/// The credential store's service name for every host's key.
 pub const SERVICE: &str = "weir-attach";
 
-/// The name a host's key is kept under: the service `weir-attach`, and the
-/// account that is the lowercase hex SHA-256 digest of the bytes of the
-/// absolute path of its `host.toml`. So every tool that reads one
-/// `host.toml` reads one key, with nothing more than the path, and a host
-/// whose `host.toml` was lost finds its key again at the same path
-/// (a-hosts-key-is-kept-under-the-path-of-its-host-toml).
+/// The name under which the credential store keeps a host's key: the
+/// service `weir-attach`, and as the account, the lowercase hex SHA-256
+/// digest of the absolute path of its `host.toml`. Every tool that reads
+/// the same `host.toml` therefore finds the same key from the path alone,
+/// and a host that lost its `host.toml` finds its key again at the same
+/// path (a-hosts-key-is-kept-under-the-path-of-its-host-toml).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyName {
     path: PathBuf,
@@ -108,7 +110,7 @@ pub struct KeyName {
 }
 
 impl KeyName {
-    /// The name of the key of the `host.toml` at `path`, which must be
+    /// The name of the key for the `host.toml` at `path`. The path must be
     /// absolute.
     pub fn of(path: &Path) -> Result<KeyName, KeyError> {
         if !path.is_absolute() {
@@ -127,7 +129,7 @@ impl KeyName {
         SERVICE
     }
 
-    /// The account: the hex digest of the path's bytes.
+    /// The account: the hex digest of the path.
     pub fn account(&self) -> &str {
         &self.account
     }
@@ -138,7 +140,7 @@ impl KeyName {
     }
 }
 
-/// The bytes of a path, as the operating system holds them.
+/// The raw bytes of a path, as the operating system stores them.
 fn path_bytes(path: &Path) -> Vec<u8> {
     #[cfg(unix)]
     {
@@ -151,12 +153,13 @@ fn path_bytes(path: &Path) -> Vec<u8> {
     }
 }
 
-/// The key for an attach at the `host.toml` of `path`: the key the store
-/// keeps for the path, or a new key made and kept where none is kept or
-/// where the caller asks for a new one, as the Worker's words ask after
-/// `another-account`. A key made is read back from the store, and refused
-/// where the store gives another key or none, so a store that does not
-/// work is found before the attach spends its code
+/// The key to attach with, for the `host.toml` at `path`. This is the key
+/// the store already keeps for the path, or a new key, made and stored,
+/// when none is kept or when `new` is set. A caller sets `new` after the
+/// Worker refuses an attach as `another-account`, as that refusal's
+/// message tells it to. A new key is read back from the store and refused if the
+/// store returns a different key or none, so a broken store is found
+/// before the attach uses up its code
 /// (an-enrollment-checks-the-host-before-it-sends-the-token).
 pub fn key_for_attach(path: &Path, store: &dyn KeyStore, new: bool) -> Result<HostKey, KeyError> {
     let name = KeyName::of(path)?;
@@ -173,9 +176,9 @@ pub fn key_for_attach(path: &Path, store: &dyn KeyStore, new: bool) -> Result<Ho
     }
 }
 
-/// The key for a call under the attachment of the `host.toml` at `path`:
-/// the key the store keeps for the path, refused where none is kept or
-/// where its id is not the attachment's `host_id`.
+/// The key for a call made under the attachment in the `host.toml` at
+/// `path`: the key the store keeps for the path. It is refused when no key
+/// is kept, or when the key's id is not the attachment's `host_id`.
 pub fn key_of(
     path: &Path,
     attachment: &Attachment,
@@ -193,7 +196,7 @@ pub fn key_of(
     }
 }
 
-/// The host's id of the public key `public`.
+/// The host id for the public key `public`.
 pub(crate) fn host_id_of(public: &[u8; 32]) -> String {
     let digest = Sha256::digest(public);
     let mut id = String::from("hst-");
@@ -203,42 +206,42 @@ pub(crate) fn host_id_of(public: &[u8; 32]) -> String {
     id
 }
 
-/// Why weir could not make, keep or read a host's key. No error holds a
-/// byte of a key.
+/// Why weir could not make, store or read a host's key. No error contains
+/// any byte of a key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyError {
-    /// The operating system's random source gave no bytes.
+    /// The operating system's random source returned no bytes.
     Random(String),
     /// A key is named by the absolute path of its `host.toml`, and this
-    /// path is not absolute.
+    /// path is relative.
     RelativePath(PathBuf),
-    /// The operating system, by its name, has no credential store weir
-    /// keeps a key in.
+    /// The named operating system has no credential store that weir keeps
+    /// keys in.
     NoStore(String),
-    /// The keychain at the path is not there, or its path cannot be given
-    /// to `security`.
+    /// No keychain exists at the path, or the path cannot be passed to
+    /// `security`.
     NoKeychain(PathBuf),
-    /// The credential store kept a key without error, and then gave
-    /// another key, or none, under the name of the `host.toml` at the path.
+    /// The credential store accepted a key without error but then returned
+    /// a different key, or none, for the `host.toml` at the path.
     NotGivenBack(PathBuf),
     /// The credential store keeps no key for the `host.toml` at the path.
     NoneKept(PathBuf),
-    /// The key kept for the `host.toml` at the path is of another host than
-    /// the one it names.
+    /// The key kept for the `host.toml` at the path belongs to a different
+    /// host than the one the file names.
     AnotherHost {
         /// The `host.toml`.
         path: PathBuf,
-        /// The id of the key the store keeps.
+        /// The id of the key in the store.
         found: String,
-        /// The `host_id` the `host.toml` names.
+        /// The `host_id` that the `host.toml` names.
         host_id: String,
     },
-    /// A run of the credential store failed: the run, and why, with no
-    /// byte of its input or output.
+    /// A run of the credential store's program failed. The error names the
+    /// run and the reason, and contains none of its input or output.
     Store {
-        /// The run, as `security add-generic-password`.
+        /// The run, such as `security add-generic-password`.
         run: String,
-        /// Why it failed: its exit, or what kept it from running.
+        /// Why it failed: its exit status, or what stopped it from running.
         why: String,
     },
 }
