@@ -45,11 +45,13 @@ context: |
 rules:
   specs:
     - "A spec changes only through a delta in the change that builds it, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
+    - "Before you commit a change's specs, run the repository's check of each open change as it would archive (`moon run root:changes` in the shell) and fix each requirement it refuses. A requirement, as the archive writes it, holds 500 characters or less."
   design:
     - "Name each claim in Boom that this design relies on, as `boom query --path weir:<file>` gives the claims of each file the change touches. Where the design departs from a claim, name the claim and say why."
     - "The design holds no proof list of any name, no *Proof in dev*, no *Proof on real work*: a change is proved by weir's checks, named task by task."
   tasks:
     - "Each task says what must be true and names the moon task that proves it, run as `devenv shell -- moon run <project>:<task>`. No task is a step done by hand, a deploy or work after the landing."
+    - "A task that edits a spec names `moon run root:changes` as its check."
     - "A task that adds a crate adds it to the workspace's `members` and as a moon project of its own in .moon/workspace.yml, with a task per check, format, lint, typecheck and test, each tagged with its layer and declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (each-part-is-a-moon-project, one-task-per-check)."
     - "A task that adds a file type has treefmt.nix claim it with a formatter or name it in an exclude, with its reason, in the same task."
     - "The last task runs the checks of the moon projects the change touches, never the whole workspace, which sluice runs at the merge."
