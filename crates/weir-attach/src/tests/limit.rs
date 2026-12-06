@@ -1,7 +1,9 @@
-//! Each request stops at its timeout, a halted call sends nothing, and no
-//! call is sent twice
+//! Each request stops at its timeout, a halted call sends nothing, a halt
+//! ends a try in flight, and no call is sent twice
 //! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
-//! an-in-process-call-to-a-remote-reads-its-halt-before-its-try).
+//! an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
+//! a-halt-can-be-awaited-on-tokios-notify). A halt set mid-call is set
+//! from a thread of the test's own.
 
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
@@ -65,6 +67,33 @@ async fn a_halted_call() {
     );
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+#[tokio::test]
+async fn a_halt_during_a_try() {
+    let worker = Worker::start(vec![Answer::Silent]);
+    let halt = Halt::default();
+    let setter = halt.clone();
+    let thread = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        setter.halt();
+        Instant::now()
+    });
+    let error = ask(&worker.origin, &halt, Duration::from_secs(30)).await;
+    let ended = Instant::now();
+    let set = thread.join().unwrap();
+    assert!(
+        ended.saturating_duration_since(set) < Duration::from_secs(1),
+        "the call ended {:?} after the halt",
+        ended.saturating_duration_since(set)
+    );
+    assert_eq!(error.failure(), Some(&Failure::Halted), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        weir_bounded::halted("the sync token call", &worker.origin)
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(worker.connections(), 1, "a second connection was made");
 }
 
 #[tokio::test]
