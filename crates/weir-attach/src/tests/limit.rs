@@ -1,5 +1,7 @@
-//! Each try runs to the family's limit, a halted call sends nothing, and
-//! no call is tried twice (host-calls).
+//! Each request stops at its timeout, a halted call sends nothing, and no
+//! call is sent twice
+//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! an-in-process-call-to-a-remote-reads-its-halt-before-its-try).
 
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
@@ -13,7 +15,8 @@ use super::worker::{Answer, Worker};
 use crate::calls::ask_sync_token;
 use crate::{CallError, Failure, Origin};
 
-/// Asks for a sync token at `origin`, its try held to `limit`.
+/// Asks for a sync token at `origin`, with the request's timeout set to
+/// `limit`.
 fn ask(origin: &str, halt: &Halt, limit: Duration) -> CallError {
     let origin = Origin::read(origin).unwrap();
     ask_sync_token(

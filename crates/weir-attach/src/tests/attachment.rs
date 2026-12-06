@@ -1,5 +1,4 @@
-//! `host.toml`, read and written at the path its caller gives
-//! (host-attachment).
+//! Reading and writing `host.toml` at the path the caller gives.
 
 use std::path::Path;
 
@@ -8,7 +7,7 @@ use crate::{
     Origin, Refusal,
 };
 
-/// The file of an attached host, as the attach writes it.
+/// The `host.toml` of an attached host, as the attach writes it.
 pub(crate) const ATTACHED: &str = "\
 # Written by the host's attach: attach again to change it.
 format = \"weir-attachment/1\"
@@ -28,8 +27,8 @@ pub(crate) fn host_toml(dir: &Path, text: &str) -> std::path::PathBuf {
     path
 }
 
-/// The refusals of the file `text`, which must be refused, each naming
-/// the file.
+/// The problems reported for the file `text`, which must be refused. Each
+/// problem must name the file.
 fn refusals(text: &str) -> Vec<Refusal> {
     let scratch = tempfile::tempdir().unwrap();
     let path = host_toml(scratch.path(), text);
@@ -47,7 +46,7 @@ fn refusals(text: &str) -> Vec<Refusal> {
     }
 }
 
-/// The attachment of the file `text`, which must be read.
+/// The attachment parsed from the file `text`, which must parse.
 fn read(text: &str) -> Attachment {
     let scratch = tempfile::tempdir().unwrap();
     let path = host_toml(scratch.path(), text);

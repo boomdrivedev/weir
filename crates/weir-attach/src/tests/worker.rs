@@ -1,7 +1,8 @@
-//! The tests' Worker: an HTTP server on 127.0.0.1 in the test, which
-//! records each request and gives the answers the test sets, in order. A
-//! test's server may run on a thread: the rule on threads binds the crate's
-//! code, and this is the test's stand-in for the cloud.
+//! A stand-in for the cloud's Worker: an HTTP server on 127.0.0.1 inside
+//! the test, which records each request and returns the answers the test
+//! sets, in order. It runs on a thread. The crate's own code starts no
+//! thread (no-crate-keeps-state-or-outlives-its-call), but that rule is
+//! about the crate, not this test double.
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -41,7 +42,7 @@ pub(crate) enum Answer {
     Json(u16, Value),
     /// A status, headers and a body as given.
     Raw(u16, Vec<(String, String)>, Vec<u8>),
-    /// The connection is taken and never answered.
+    /// The connection is accepted and never answered.
     Silent,
 }
 
@@ -53,8 +54,8 @@ pub(crate) struct Worker {
 }
 
 impl Worker {
-    /// A Worker that gives `answers`, one to each request, in order, and
-    /// 500 once they are spent.
+    /// A Worker that returns `answers`, one per request in order, and 500
+    /// once they run out.
     pub fn start(answers: Vec<Answer>) -> Worker {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -91,8 +92,9 @@ impl Worker {
     }
 }
 
-/// Reads one request from `stream`, records it, and gives `answer`. A
-/// silent answer gives the stream back, to hold open.
+/// Reads one request from `stream`, records it, and sends `answer`. For a
+/// silent answer, it returns the stream so that the caller can hold it
+/// open.
 fn serve(
     stream: TcpStream,
     answer: Option<Answer>,

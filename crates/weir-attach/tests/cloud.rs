@@ -1,13 +1,14 @@
-//! The crate against the cloud's Worker, served in its local stage from a
-//! checkout of the cloud by `cloud.sh`, which `attach:cloud` runs: its
-//! calls, and the host's socket, opened on weir's upgrade by the test's
-//! own WebSocket client, since weir opens none. Each
-//! test is ignored unless named, and reads the Worker's origin
-//! from `WEIR_ATTACH_ORIGIN` and the calls' word and scheme from
-//! `WEIR_ATTACH_WORD` and `WEIR_ATTACH_SCHEME`, so the test names no tool.
-//! The stage's stand-in member makes a drive and takes an attach code
-//! through the Worker's own routes, and the host's key is kept in a store
-//! in memory, so the run needs no credential and touches no keychain.
+//! The crate against the real Worker, run in the cloud's local stage from
+//! a checkout of the cloud by `cloud.sh`, which the task `attach:cloud`
+//! runs. It covers the calls, and the host's socket, which the test opens
+//! with its own WebSocket client using weir's upgrade, since weir opens
+//! no socket. Every test is ignored unless run by name. Each reads the
+//! Worker's origin from `WEIR_ATTACH_ORIGIN`, and the statement prefix and
+//! auth scheme from `WEIR_ATTACH_WORD` and `WEIR_ATTACH_SCHEME`, so the
+//! test names no tool. The local stage's stand-in member creates a drive
+//! and an attach code through the Worker's own routes, and the host's key
+//! is kept in an in-memory store, so the run needs no credential and
+//! touches no keychain.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -24,11 +25,11 @@ use tungstenite::http::HeaderValue;
 use tungstenite::{HandshakeError, WebSocket};
 use weir_attach::{
     attach, forge_token, key_for_attach, socket_upgrade, sync_token, write_attachment, Attachment,
-    CallError, Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken, Words,
+    CallError, CallLabels, Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken,
 };
 use weir_bounded::{Halt, TRY_FOR};
 
-/// A store in memory: each key by its name's account.
+/// An in-memory key store, keyed by each name's account.
 #[derive(Default)]
 struct MemoryStore(RefCell<BTreeMap<String, HostKey>>);
 
@@ -45,7 +46,7 @@ impl KeyStore for MemoryStore {
     }
 }
 
-/// The value of the environment's `name`, which `cloud.sh` sets.
+/// The value of the environment variable `name`, which `cloud.sh` sets.
 fn given(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set: cloud.sh sets it"))
 }
@@ -55,13 +56,13 @@ fn origin() -> String {
     given("WEIR_ATTACH_ORIGIN")
 }
 
-/// The calls' word and scheme.
-fn words() -> Words {
-    Words::new(&given("WEIR_ATTACH_WORD"), &given("WEIR_ATTACH_SCHEME")).unwrap()
+/// The call labels: the statement prefix and the auth scheme.
+fn labels() -> CallLabels {
+    CallLabels::new(&given("WEIR_ATTACH_WORD"), &given("WEIR_ATTACH_SCHEME")).unwrap()
 }
 
-/// A random UUID of version 4, for a message's id and a drive no account
-/// holds.
+/// A random version 4 UUID, used as a message id and as a drive that no
+/// account has.
 fn uuid() -> String {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).unwrap();
@@ -78,8 +79,8 @@ fn uuid() -> String {
     )
 }
 
-/// A request of the stand-in member's page to the Worker's own route
-/// `path`, from its origin, which must answer 201.
+/// Posts `body` to the Worker's own route `path` as the stand-in member's
+/// page would, from the Worker's origin. The route must answer 201.
 fn as_member(path: &str, body: Value) -> Value {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
@@ -99,8 +100,8 @@ fn as_member(path: &str, body: Value) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
-/// A drive the member makes, by its id, and an attach code the member
-/// takes.
+/// Has the member create a drive and an attach code, and returns the
+/// drive's id and the code.
 fn drive_and_code() -> (String, String) {
     let made = as_member(
         "/api/account/drives",
@@ -112,8 +113,8 @@ fn drive_and_code() -> (String, String) {
     (drive, code)
 }
 
-/// A host attached by a code the member took, its `host.toml` written in
-/// a scratch folder and its key kept in memory.
+/// A host attached with a code from the member, with its `host.toml`
+/// written in a scratch folder and its key stored in memory.
 struct Host {
     _scratch: tempfile::TempDir,
     path: PathBuf,
@@ -130,7 +131,15 @@ fn attached_host() -> Host {
     let path = scratch.path().join("host.toml");
     let store = MemoryStore::default();
     let key = key_for_attach(&path, &store, false).unwrap();
-    let attachment = attach(&words(), &origin(), &code, &key, "studio", &Halt::default()).unwrap();
+    let attachment = attach(
+        &labels(),
+        &origin(),
+        &code,
+        &key,
+        "studio",
+        &Halt::default(),
+    )
+    .unwrap();
     write_attachment(&path, &attachment).unwrap();
     Host {
         _scratch: scratch,
@@ -143,10 +152,11 @@ fn attached_host() -> Host {
     }
 }
 
-/// Asks for a sync token of `store_id` for `host`, holding `held`.
+/// Asks for a sync token for `store_id` for `host`, passing `held` as the
+/// token already held.
 fn token(host: &Host, store_id: &str, held: Option<SyncToken>) -> Result<SyncToken, CallError> {
     sync_token(
-        &words(),
+        &labels(),
         &host.path,
         &host.store,
         store_id,
@@ -156,7 +166,8 @@ fn token(host: &Host, store_id: &str, held: Option<SyncToken>) -> Result<SyncTok
     )
 }
 
-/// The check that refused a call, which must have been refused.
+/// The name of the check that refused the call. The call must have been
+/// refused.
 fn refused(error: &CallError) -> &str {
     match error.failure() {
         Some(Failure::Refused { refused, .. }) => refused,
@@ -164,9 +175,9 @@ fn refused(error: &CallError) -> &str {
     }
 }
 
-/// Opens a socket at `address` with the header `authorization`, by the
-/// test's WebSocket client, over a TCP stream whose connect, reads and
-/// writes each stop at the family's limit, `TRY_FOR`.
+/// Opens a socket at `address` with the header `authorization`, using the
+/// test's WebSocket client over a TCP stream whose connect, reads and
+/// writes each time out at `TRY_FOR`.
 fn open(
     address: &str,
     authorization: &str,
@@ -206,8 +217,13 @@ fn open(
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn a_socket_opened_on_the_upgrade() {
     let host = attached_host();
-    let upgrade =
-        socket_upgrade(&words(), &host.path, &host.store, OffsetDateTime::now_utc()).unwrap();
+    let upgrade = socket_upgrade(
+        &labels(),
+        &host.path,
+        &host.store,
+        OffsetDateTime::now_utc(),
+    )
+    .unwrap();
     assert_eq!(
         upgrade.address(),
         format!("{}/host/v1/connect", origin().replacen("http", "ws", 1))
@@ -270,7 +286,7 @@ fn attached_given_and_renewed() {
 fn an_attach_resent() {
     let host = attached_host();
     let again = attach(
-        &words(),
+        &labels(),
         &origin(),
         &host.code,
         &host.key,
@@ -294,7 +310,7 @@ fn a_store_of_no_drive_of_the_account() {
 fn a_forge_tokens_statement_taken() {
     let host = attached_host();
     let error = forge_token(
-        &words(),
+        &labels(),
         &host.path,
         &host.store,
         "example/app",

@@ -7,16 +7,18 @@
 # the server by the command that WEIR_RESIDENT_STOP holds and removes its
 # scratch folder.
 #
-#   WEIR_RESIDENT_CLOUD_TREE=<checkout> WEIR_RESIDENT_WORD=<word> \
-#     WEIR_RESIDENT_SCHEME=<scheme> WEIR_RESIDENT_SERVE=<command> \
-#     WEIR_RESIDENT_STOP=<command> sh crates/weir-resident/cloud.sh
+#   WEIR_RESIDENT_CLOUD_TREE=<checkout> \
+#     WEIR_RESIDENT_WORD=<statement-prefix> \
+#     WEIR_RESIDENT_SCHEME=<auth-scheme> \
+#     WEIR_RESIDENT_SERVE=<command> WEIR_RESIDENT_STOP=<command> \
+#     sh crates/weir-resident/cloud.sh
 #
 # Each command runs in the checkout, with WEIR_RESIDENT_PORT, a port free
 # on this machine that the stage serves on, and WEIR_RESIDENT_SCRATCH, a
 # folder the command may write in. The serve command returns once the
-# stage answers. The checkout's tools, and the calls' word and scheme, come
-# from the environment, so the script names neither. `resident:cloud` runs
-# it.
+# stage answers. The checkout's tools and the call labels (the statement
+# prefix and the auth scheme) come from the environment, so the script
+# names neither. The task `resident:cloud` runs this script.
 set -eu
 
 say() {

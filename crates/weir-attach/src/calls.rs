@@ -1,28 +1,28 @@
-//! The calls of version 1 to the cloud's Worker: the attach, a sync token
-//! and a forge token, each one try over HTTP (host-calls;
-//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+//! The version 1 calls to the cloud's Worker: attach, sync token and forge
+//! token. Each is a single HTTP request.
 //!
-//! Each call posts its body as JSON to `<origin>/host/v1/<call>` through a
-//! `ureq` agent made for the call, whose whole timeout is the family's
-//! limit, `weir_bounded::TRY_FOR`
-//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). The
-//! agent follows no redirect, reads a status other than 200 as an answer,
-//! reads at most 64 KiB of it, and takes no proxy from the environment, as
-//! the crate reads none. A call makes one try and never repeats it: a tool
-//! tries again on its own backoff.
+//! Each call posts a JSON body to `<origin>/host/v1/<call>` through a
+//! `ureq` agent built for that call. The agent's overall timeout is
+//! `weir_bounded::TRY_FOR`
+//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). It
+//! follows no redirect, treats a status other than 200 as an answer to
+//! read rather than an error, reads at most 64 KiB, and ignores proxy
+//! settings in the environment, since the crate reads no environment. A
+//! call is attempted once and never retried here; a tool that wants a retry
+//! uses its own backoff.
 //!
-//! The halt is read before the try, and a halted call sends nothing. A try
-//! in flight ends at its limit, not at the halt: an HTTP call in the
-//! crate's own process runs no process, so no group is ended, and watching
-//! the halt during a blocking read would need a thread or a runtime of the
-//! crate's own (an-in-process-call-to-a-remote-reads-its-halt-before-its-try).
-//! `ureq` looks up a name within the try's limit on a thread of its own,
-//! which ends with the lookup and holds nothing, so a lookup that hangs
-//! stops the try at its limit too.
+//! The halt is checked before the request, and a halted call sends
+//! nothing. A request already in flight runs until its timeout, not until
+//! the halt: the call starts no process, so there is no process group to
+//! end, and watching the halt during a blocking read would need a thread or
+//! a runtime of the crate's own
+//! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try). `ureq`
+//! resolves the host name on a short-lived thread within the same timeout,
+//! so a name lookup that hangs is also stopped at the limit.
 //!
-//! Each body is held to its version's schema before it is sent, and each
-//! answer before it is read. No error holds a code, a statement, a
-//! signature or a token, and the crate writes no line.
+//! Each request body is checked against its version 1 schema before it is
+//! sent, and each answer before it is read. No error contains a code, a
+//! statement, a signature or a token, and the crate prints nothing.
 
 use std::fmt;
 use std::time::Duration;
@@ -41,29 +41,31 @@ use crate::bodies::{check, v1, Body};
 use crate::error::{Call, CallError, Failure};
 use crate::key::HostKey;
 use crate::origin::Origin;
-use crate::statement::{attach_signature, sendable_code, statement, Words};
+use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
 
-/// The most of an answer weir reads.
+/// The largest answer weir reads, in bytes.
 const ANSWER_LIMIT: u64 = 64 * 1024;
 
-/// Attaches the host by `code`, an attach code the account's member took,
-/// to the cloud at `address`, with its key and its machine's name, and
-/// gives the attachment the Worker answers, at the cloud's origin. The
-/// caller writes it to `host.toml`, once it has checked that it can.
+/// Attaches the host to the cloud at `address`, using `code`, an attach
+/// code that a member of the account obtained, the host's key and the
+/// machine's name. Returns the attachment that the Worker answers, with
+/// the cloud's origin. The caller writes it to `host.toml` after checking
+/// that it may.
 pub fn attach(
-    words: &Words,
+    labels: &CallLabels,
     address: &str,
     code: &str,
     key: &HostKey,
     machine: &str,
     halt: &Halt,
 ) -> Result<Attachment, CallError> {
-    attach_within(words, address, code, key, machine, halt, TRY_FOR)
+    attach_within(labels, address, code, key, machine, halt, TRY_FOR)
 }
 
-/// [`attach`], its try held to `limit`, which a test gives shorter.
+/// [`attach`] with the request's timeout set to `limit`, so a test can
+/// use a shorter one.
 pub(crate) fn attach_within(
-    words: &Words,
+    labels: &CallLabels,
     address: &str,
     code: &str,
     key: &HostKey,
@@ -77,7 +79,7 @@ pub(crate) fn attach_within(
     let request = v1::AttachRequest {
         key: URL_SAFE_NO_PAD.encode(key.public()),
         machine: machine.to_string(),
-        signature: attach_signature(words, key, origin.as_str(), code),
+        signature: attach_signature(labels, key, origin.as_str(), code),
     };
     let answer: v1::AttachAnswer = post(
         Call::Attach,
@@ -115,9 +117,10 @@ pub(crate) fn attach_within(
     })
 }
 
-/// Posts `request`, held to its body's schema, as `call` to `origin` under
-/// `authorization`, in one try held to `limit`, and reads the answer, held
-/// to the schema of `answer`.
+/// Checks `request` against its body's schema, posts it as `call` to
+/// `origin` with the header `authorization` in a single request that times
+/// out at `limit`, and reads the answer after checking it against the
+/// schema of `answer`.
 pub(crate) fn post<T: Serialize, A: DeserializeOwned>(
     call: Call,
     origin: &Origin,
@@ -147,7 +150,8 @@ pub(crate) fn post<T: Serialize, A: DeserializeOwned>(
     read_answer(status, &bytes, answer).map_err(failed)
 }
 
-/// One try of `call`: its status and at most 64 KiB of its answer.
+/// Sends `call` once and returns the status and at most 64 KiB of the
+/// answer.
 fn try_once(
     call: Call,
     origin: &Origin,
@@ -183,7 +187,8 @@ fn try_once(
     Ok((status, bytes))
 }
 
-/// How a try that `ureq` failed failed, in words that hold no header.
+/// Converts a `ureq` error into a [`Failure`] whose message contains no
+/// header.
 fn failure_of(error: ureq::Error, limit: Duration) -> Failure {
     match error {
         ureq::Error::Timeout(_) => Failure::Stopped { limit },
@@ -200,8 +205,8 @@ fn failure_of(error: ureq::Error, limit: Duration) -> Failure {
     }
 }
 
-/// The answer of `status` and `bytes`: a 200 answer held to `answer`'s
-/// schema and read, or a refusal.
+/// Reads the answer: a 200 answer is checked against the schema of
+/// `answer` and parsed; any other status is read as the Worker's refusal.
 fn read_answer<A: DeserializeOwned>(status: u16, bytes: &[u8], answer: Body) -> Result<A, Failure> {
     let value: Option<Value> = serde_json::from_slice(bytes).ok();
     if status != 200 {
@@ -227,7 +232,7 @@ fn read_answer<A: DeserializeOwned>(status: u16, bytes: &[u8], answer: Body) -> 
     })
 }
 
-/// The name of a refusal's check, as the Worker writes it.
+/// The name of the check that refused the call, as the Worker spells it.
 fn refused_name(refused: &v1::RefusalRefused) -> String {
     serde_json::to_value(refused)
         .ok()
@@ -235,10 +240,10 @@ fn refused_name(refused: &v1::RefusalRefused) -> String {
         .unwrap_or_default()
 }
 
-/// Asks the Worker at `origin` for a sync token of the store `store_id`,
-/// under a fresh statement of `key` at `time`, in whole Unix seconds.
+/// Asks the Worker at `origin` for a sync token for the store `store_id`,
+/// signing a fresh statement with `key` at `time`, in whole Unix seconds.
 pub(crate) fn ask_sync_token(
-    words: &Words,
+    labels: &CallLabels,
     origin: &Origin,
     key: &HostKey,
     store_id: &str,
@@ -248,7 +253,7 @@ pub(crate) fn ask_sync_token(
 ) -> Result<v1::SyncTokenAnswer, CallError> {
     let call = Call::SyncToken;
     let header = statement(
-        words,
+        labels,
         key,
         origin.as_str(),
         time,
@@ -270,9 +275,9 @@ pub(crate) fn ask_sync_token(
     )
 }
 
-/// A forge token for one repository, which its caller keeps for that call
-/// alone and weir keeps nowhere. Its debug form shows its repository and
-/// its end, and no part of the token.
+/// A forge token for one repository. The caller uses it for one call to
+/// the forge, and weir never stores it. Its debug output shows the
+/// repository and the expiry, never the token.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ForgeToken {
     repository: String,
@@ -281,17 +286,17 @@ pub struct ForgeToken {
 }
 
 impl ForgeToken {
-    /// The repository, `owner/name`, as the Worker named it.
+    /// The repository, `owner/name`, as the Worker spelled it.
     pub fn repository(&self) -> &str {
         &self.repository
     }
 
-    /// The token, a secret.
+    /// The token itself, which is a secret.
     pub fn token(&self) -> &str {
         &self.token
     }
 
-    /// When it ends, as the forge gave it.
+    /// When the token expires, as the forge reported it.
     pub fn ends(&self) -> OffsetDateTime {
         self.ends
     }
@@ -306,10 +311,10 @@ impl fmt::Debug for ForgeToken {
     }
 }
 
-/// Asks the Worker at `origin` for a forge token of `repository`, an
-/// `owner/name`, under a fresh statement of `key` at `time`.
+/// Asks the Worker at `origin` for a forge token for `repository`, an
+/// `owner/name`, signing a fresh statement with `key` at `time`.
 pub(crate) fn ask_forge_token(
-    words: &Words,
+    labels: &CallLabels,
     origin: &Origin,
     key: &HostKey,
     repository: &str,
@@ -319,7 +324,7 @@ pub(crate) fn ask_forge_token(
 ) -> Result<ForgeToken, CallError> {
     let call = Call::ForgeToken;
     let header = statement(
-        words,
+        labels,
         key,
         origin.as_str(),
         time,

@@ -1,21 +1,21 @@
 #!/bin/sh
-# The proof of weir-attach against the cloud, run locally. It serves the
-# cloud's local stage from a checkout of the cloud by the command that
-# WEIR_ATTACH_SERVE holds, runs the crate's ignored tests of
-# tests/cloud.rs against it, and on exit, whether they passed or not, ends
-# the server by the command that WEIR_ATTACH_STOP holds and removes its
-# scratch folder.
+# Tests weir-attach against the real cloud, run on this machine. It starts
+# the cloud's local stage from a checkout of the cloud with the command in
+# WEIR_ATTACH_SERVE, runs the crate's ignored tests in tests/cloud.rs
+# against it, and on exit, pass or fail, stops the server with the command
+# in WEIR_ATTACH_STOP and removes its scratch folder.
 #
-#   WEIR_ATTACH_CLOUD_TREE=<checkout> WEIR_ATTACH_WORD=<word> \
-#     WEIR_ATTACH_SCHEME=<scheme> WEIR_ATTACH_SERVE=<command> \
+#   WEIR_ATTACH_CLOUD_TREE=<checkout> WEIR_ATTACH_WORD=<statement-prefix> \
+#     WEIR_ATTACH_SCHEME=<auth-scheme> WEIR_ATTACH_SERVE=<command> \
 #     WEIR_ATTACH_STOP=<command> sh crates/weir-attach/cloud.sh
 #
-# Each command runs in the checkout, with WEIR_ATTACH_PORT, a port free
-# on this machine that the stage serves on, and WEIR_ATTACH_SCRATCH, a
-# folder the command may write in. The serve command returns once the
-# stage answers. The checkout's tools, and the calls' word and scheme, come
-# from the environment, so the script names neither. `attach:cloud` runs
-# it.
+# Each command runs in the checkout with two variables set:
+# WEIR_ATTACH_PORT, a free port on this machine for the stage to serve on,
+# and WEIR_ATTACH_SCRATCH, a folder the command may write in. The serve
+# command returns once the stage answers. The checkout's tools and the
+# call labels (the statement prefix and the auth scheme) come from the
+# environment, so the script names neither. The task `attach:cloud` runs
+# this script.
 set -eu
 
 say() {
@@ -35,7 +35,7 @@ fi
 tree=$(cd "$WEIR_ATTACH_CLOUD_TREE" && pwd -P)
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 
-# A port free on this machine, which the stage holds strictly.
+# A free port on this machine. The stage must serve on exactly this port.
 port=$(node -e '
 const server = require("node:net").createServer();
 server.listen(0, "127.0.0.1", () => {
@@ -49,9 +49,9 @@ WEIR_ATTACH_PORT=$port
 WEIR_ATTACH_SCRATCH=$scratch
 export WEIR_ATTACH_PORT WEIR_ATTACH_SCRATCH
 
-# Runs the command `$1` in the checkout. The task that runs this script
-# sets moon's variables of weir's workspace, which the checkout's own moon
-# would read as its own.
+# Runs the command `$1` in the checkout, with moon's variables unset: the
+# task that runs this script sets them for weir's workspace, and the
+# checkout's own moon would otherwise take them as its own.
 in_tree() {
   (
     cd "$tree"

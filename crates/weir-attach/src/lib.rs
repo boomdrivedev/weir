@@ -1,20 +1,21 @@
-//! A host's attachment to the cloud, the one crate through which every
-//! tool reads and writes it, keeps the host's key and signs its calls
-//! (a-host-has-no-runner).
+//! A host's attachment to the cloud. Every tool reads and writes the
+//! attachment through this crate, which also keeps the host's key and
+//! signs the host's calls (a-host-has-no-runner).
 //!
-//! It keeps `host.toml`, read and written at the path its caller gives: the
-//! host's id, its account, the cloud's origin and the drives the host
-//! serves, beside each tool's own keys, and no secret. It keeps the host's
-//! key, an Ed25519 key pair made on the host, whose private half lies only
-//! in the host's credential store. It calls the cloud's Worker by the
-//! calls of version 1, the attach, a sync token and a forge token, each
-//! signed by the key and each one try to the family's limit. It gives the
-//! upgrade of the host's socket, version 1, signed by the key, which its
-//! caller opens: weir sends nothing for it. A host in this
-//! crate is a machine attached to the cloud, as the family's claims use the
-//! word. The crate keeps no state past a call, reads no environment
-//! variable, setting, clock or machine's name, and calls the cloud only
-//! when its caller asks.
+//! - `host.toml`, at the path the caller gives, records the host's id, its
+//!   account, the cloud's origin and the drives the host serves. Tools may
+//!   add their own keys beside these. The file holds no secret.
+//! - The host's key is an Ed25519 key pair made on the host. Its private
+//!   half is kept only in the host's credential store.
+//! - The crate makes the three version 1 calls to the cloud's Worker:
+//!   attach, sync token and forge token. Each is signed by the host's key
+//!   and makes a single attempt within the limit in `weir_bounded`.
+//! - The crate builds the signed upgrade for the host's version 1 socket.
+//!   The caller opens the socket; weir sends nothing for it.
+//!
+//! Here a host is a machine attached to the cloud. The crate keeps no
+//! state between calls, reads no environment variable, setting, clock or
+//! machine name, and calls the cloud only when its caller asks.
 #![deny(missing_docs)]
 
 mod attachment;
@@ -37,12 +38,12 @@ pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
 pub use socket::{socket_upgrade, SocketUpgrade};
-pub use statement::Words;
+pub use statement::CallLabels;
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 
-// The calls' bodies, beside the folder `bodies` that weir's generator
-// writes: its `mod.rs` is the generator's, so the module's own file is
-// named by its path.
+// The request and answer bodies. weir's generator writes the folder
+// `bodies`, including its `mod.rs`, so this module's own file is named
+// with `#[path]`.
 #[path = "bodies.rs"]
 mod bodies;
 

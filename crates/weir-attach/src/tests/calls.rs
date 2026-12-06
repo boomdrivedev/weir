@@ -1,6 +1,6 @@
-//! The sync token's and the forge token's asks send their one field under
-//! a fresh statement, and each body sent passes its schema
-//! (host-calls, host-calls-schema).
+//! A sync token request and a forge token request each send their one
+//! field under a fresh statement, and every body sent passes its schema
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use std::time::Duration;
 
@@ -17,10 +17,10 @@ use crate::{attach, Origin};
 /// The time of the tests' statements, in whole Unix seconds.
 pub(crate) const TIME: i64 = 1_796_000_000;
 
-/// The limit of the tests' tries.
+/// The timeout of the tests' requests.
 pub(crate) const LIMIT: Duration = Duration::from_secs(5);
 
-/// The Worker's answer to a forge token's ask for `example/app`.
+/// The Worker's answer to a forge token request for `example/app`.
 fn forge_answer() -> Answer {
     Answer::Json(
         200,
@@ -133,10 +133,10 @@ fn the_bodies_of_the_three_calls() {
         ),
         forge_answer(),
     ]);
-    let (words, key, halt) = (example(), rfc_8032_key(), Halt::default());
+    let (labels, key, halt) = (example(), rfc_8032_key(), Halt::default());
     let origin = Origin::read(&worker.origin).unwrap();
     attach(
-        &words,
+        &labels,
         &worker.origin,
         "bda1.acct.code.secret",
         &key,
@@ -144,8 +144,8 @@ fn the_bodies_of_the_three_calls() {
         &halt,
     )
     .unwrap();
-    ask_sync_token(&words, &origin, &key, "test_atlas", TIME, &halt, LIMIT).unwrap();
-    ask_forge_token(&words, &origin, &key, "example/app", TIME, &halt, LIMIT).unwrap();
+    ask_sync_token(&labels, &origin, &key, "test_atlas", TIME, &halt, LIMIT).unwrap();
+    ask_forge_token(&labels, &origin, &key, "example/app", TIME, &halt, LIMIT).unwrap();
     let requests = worker.requests();
     assert_eq!(requests.len(), 3);
     for (request, body) in requests.iter().zip([

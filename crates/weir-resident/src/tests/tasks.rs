@@ -1,9 +1,11 @@
-//! A resident's tasks stop under one token and one tracker, its core's
-//! calls run on the bounded blocking pool, a caught core call gives its
-//! panic back as words, and its clock moves with tokio's
-//! (resident-tasks). Each test runs in the kit, on its paused clock
-//! and under its limit, but the test of the runtime of several threads,
-//! which holds a limit of its own on the system's clock.
+//! A resident's tasks stop under one token and one tracker; the core's
+//! calls run on the bounded blocking pool; a caught core call returns its
+//! panic as a message; and the resident's clock advances with tokio's
+//! (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate,
+//! a-core-call-can-answer-its-panic-as-words). Every test runs in the kit,
+//! on its paused clock and within its time limit, except the test of the
+//! multi-threaded runtime, which enforces its own limit on the system
+//! clock.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -208,8 +210,9 @@ mod runtime {
 
     use super::*;
 
-    /// What the calls share: how many have started, how many run, the most
-    /// that ran at one time, and the words given to the calls that wait.
+    /// State shared by the calls: how many have started, how many are
+    /// running, the most that ran at once, and the releases given to
+    /// waiting calls.
     #[derive(Default)]
     struct Calls {
         state: Mutex<Counts>,
@@ -221,37 +224,37 @@ mod runtime {
         started: usize,
         running: usize,
         most: usize,
-        words: usize,
+        releases: usize,
     }
 
     impl Calls {
-        /// One call: it runs, waits for a word, and ends.
+        /// One call: it starts, waits for a release, and ends.
         fn call(&self) {
             let mut counts = self.state.lock().unwrap();
             counts.started += 1;
             counts.running += 1;
             counts.most = counts.most.max(counts.running);
             self.moved.notify_all();
-            while counts.words == 0 {
+            while counts.releases == 0 {
                 counts = self.moved.wait(counts).unwrap();
             }
-            counts.words -= 1;
+            counts.releases -= 1;
             counts.running -= 1;
         }
 
-        /// Waits until `count` calls have started, then gives one word.
-        fn word_after(&self, count: usize) {
+        /// Waits until `count` calls have started, then releases one.
+        fn release_after(&self, count: usize) {
             let mut counts = self.state.lock().unwrap();
             while counts.started < count {
                 counts = self.moved.wait(counts).unwrap();
             }
-            counts.words += 1;
+            counts.releases += 1;
             self.moved.notify_all();
         }
     }
 
-    /// Runs `test` on a thread of its own, and fails at the kit's
-    /// [`kit::LIMIT`] on the system's clock where it still runs then.
+    /// Runs `test` on its own thread, and fails if it is still running
+    /// after the kit's [`kit::LIMIT`] on the system clock.
     fn within_the_limit(test: impl FnOnce() + Send + 'static) {
         let (done, ended) = std::sync::mpsc::channel();
         let running = std::thread::spawn(move || {
@@ -276,10 +279,10 @@ mod runtime {
     fn runs_at_most_its_bound_of_core_calls() {
         within_the_limit(|| {
             let calls = Arc::new(Calls::default());
-            let words = calls.clone();
-            let giving = std::thread::spawn(move || {
+            let releaser = calls.clone();
+            let releasing = std::thread::spawn(move || {
                 for count in [2, 3, 4, 4] {
-                    words.word_after(count);
+                    releaser.release_after(count);
                 }
             });
             let runtime = crate::tasks::runtime(2).unwrap();
@@ -297,7 +300,7 @@ mod runtime {
                 tasks.stop().await;
             });
             runtime.shutdown_background();
-            giving.join().expect("the words");
+            releasing.join().expect("the releases");
             assert_eq!(calls.state.lock().unwrap().most, 2);
         });
     }

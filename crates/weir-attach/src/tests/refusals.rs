@@ -1,6 +1,7 @@
-//! A refused call names the Worker's check, an answer of another form
-//! fails its call, no word of a call holds a credential, and only a call
-//! that did not reach the Worker is tried again (host-calls).
+//! A refused call names the Worker's check, an answer of the wrong shape
+//! fails the call, no error message contains a credential, and only a
+//! call that did not reach the Worker is retried
+//! (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
 
 use serde_json::json;
 use weir_bounded::Halt;
@@ -12,7 +13,7 @@ use super::worker::{Answer, Worker};
 use crate::calls::ask_sync_token;
 use crate::{attach, Call, CallError, Failure, KeyError, Origin};
 
-/// Asks the Worker for a sync token of `test_atlas`.
+/// Asks the Worker for a sync token for `test_atlas`.
 fn ask(worker: &Worker) -> CallError {
     let origin = Origin::read(&worker.origin).unwrap();
     ask_sync_token(

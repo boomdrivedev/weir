@@ -1,5 +1,5 @@
-//! An attach sends the code, the key, the machine and the key's signature,
-//! and its answer is the host's attachment (host-calls).
+//! An attach sends the code, the public key, the machine's name and the
+//! key's signature, and returns the host's attachment.
 
 use serde_json::json;
 use weir_bounded::Halt;
@@ -9,10 +9,11 @@ use super::statement::{example, verifies};
 use super::worker::{Answer, Worker};
 use crate::{attach, CallError, Drive, Failure};
 
-/// The code of the tests, of the form the Worker reads, and no credential.
+/// The attach code the tests use: in the form the Worker accepts, and not
+/// a real credential.
 const CODE: &str = "bda1.acct.code.secret";
 
-/// The Worker's answer to an attach of RFC 8032's first test key.
+/// The Worker's answer to an attach with RFC 8032's first test key.
 fn answered(host: &str) -> Answer {
     Answer::Json(
         200,

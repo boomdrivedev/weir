@@ -1,5 +1,5 @@
-//! The upgrade of a host's socket: its address at the cloud's origin, and
-//! the connect's statement, which weir gives and never sends (host-calls).
+//! The upgrade for a host's socket: its address at the cloud's origin, and
+//! the signed statement, which weir builds but never sends.
 
 use std::path::PathBuf;
 
@@ -14,8 +14,8 @@ use super::statement::{example, verifies};
 use super::worker::Worker;
 use crate::{socket_upgrade, CallError, HostKey, KeyName, KeyStore, SocketUpgrade};
 
-/// A host attached to the cloud at `origin`, its `host.toml` in a scratch
-/// folder, and RFC 8032's first test key kept for it in memory.
+/// A host attached to the cloud at `origin`, with its `host.toml` in a
+/// scratch folder and RFC 8032's first test key stored for it in memory.
 struct Host {
     _scratch: tempfile::TempDir,
     path: PathBuf,
@@ -39,7 +39,7 @@ fn host(origin: &str) -> Host {
     }
 }
 
-/// The upgrade of `host` at the tests' time.
+/// The upgrade for `host` at the tests' fixed time.
 fn upgrade(host: &Host) -> Result<SocketUpgrade, CallError> {
     socket_upgrade(
         &example(),
@@ -49,7 +49,8 @@ fn upgrade(host: &Host) -> Result<SocketUpgrade, CallError> {
     )
 }
 
-/// The four parts of a header's statement, after the scheme `ExampleHost`.
+/// The four dot-separated parts of a header's statement, after the auth
+/// scheme `ExampleHost`.
 fn parts(authorization: &str) -> Vec<String> {
     let statement = authorization.strip_prefix("ExampleHost ").unwrap();
     let parts: Vec<String> = statement.split('.').map(str::to_string).collect();
