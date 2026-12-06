@@ -288,6 +288,19 @@ fn failure_of(error: &reqwest::Error, limit: Duration) -> Failure {
     })
 }
 
+/// The wait an answer's `Retry-After` names: a value in whole seconds,
+/// once the spaces around it are trimmed, gives that wait. Any other value
+/// gives none, as no header does: an HTTP date, which would compare the
+/// cloud's clock with the host's, a fraction, a sign, or a number past
+/// `u64`. The cloud's Worker and its edge send seconds.
+pub(crate) fn retry_after(value: Option<&str>) -> Option<Duration> {
+    let value = value?.trim();
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    value.parse::<u64>().ok().map(Duration::from_secs)
+}
+
 /// Reads the answer: a 200 answer is checked against the schema of
 /// `answer` and parsed; any other status is read as the Worker's refusal.
 fn read_answer<A: DeserializeOwned>(status: u16, bytes: &[u8], answer: Body) -> Result<A, Failure> {
