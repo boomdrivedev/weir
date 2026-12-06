@@ -1,12 +1,14 @@
-//! The crate against the cloud, served in its local stage from a checkout
-//! of the cloud by `cloud.sh`, which `resident:cloud` runs (store-sync, "A
-//! note reaches a second host through the store's object"). The test is
-//! ignored unless named, and reads the cloud's origin from
-//! `WEIR_RESIDENT_ORIGIN` and the calls' word and scheme from
+//! The crate against the real cloud, run in the cloud's local stage from
+//! a checkout of the cloud by `cloud.sh`, which the task `resident:cloud`
+//! runs. It checks that a note written on one host reaches a second host
+//! through the store's object
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive). The
+//! test is ignored unless run by name. It reads the cloud's origin from
+//! `WEIR_RESIDENT_ORIGIN`, and the statement prefix and auth scheme from
 //! `WEIR_RESIDENT_WORD` and `WEIR_RESIDENT_SCHEME`, so the test names no
-//! tool. The stage's stand-in member makes a drive and takes two attach
-//! codes through the cloud's own routes, and each host's key is kept in a
-//! store in memory, so the run needs no credential and touches no
+//! tool. The local stage's stand-in member creates a drive and two attach
+//! codes through the cloud's own routes, and each host's key is kept in an
+//! in-memory store, so the run needs no credential and touches no
 //! keychain.
 
 // The test store's Rust as weir-schema wrote it, which a test of the crate
@@ -85,7 +87,7 @@ fn origin() -> String {
     given("WEIR_RESIDENT_ORIGIN")
 }
 
-/// The calls' word and scheme.
+/// The call labels: the statement prefix and the auth scheme.
 fn labels() -> CallLabels {
     CallLabels::new(&given("WEIR_RESIDENT_WORD"), &given("WEIR_RESIDENT_SCHEME")).unwrap()
 }
