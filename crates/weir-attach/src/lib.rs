@@ -29,6 +29,7 @@ mod error;
 mod key;
 mod keychain;
 mod origin;
+mod policy;
 mod socket;
 mod statement;
 mod tokens;
