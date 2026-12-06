@@ -12,11 +12,8 @@
 - FROM: `### Requirement: A reader confirms on receipt in the call that hands it over`
 - TO: `### Requirement: A reader confirms on receipt in the call that delivers to it`
 
-- FROM: `### Requirement: owed reads each record once`
-- TO: `### Requirement: pending reads each record once`
-
 - FROM: `### Requirement: owed gives each reader's position and the feed's last number`
-- TO: `### Requirement: pending gives each reader's position and the feed's last number`
+- TO: `### Requirement: pending gives each reader's position and the log's last number`
 
 ## MODIFIED Requirements
 
@@ -28,9 +25,21 @@
 - **WHEN** `pending` is called twice with the same records and the same time
 - **THEN** both answers are equal, and the records passed are unchanged
 
+### Requirement: record returns the delivery to add
+
+`record` SHALL take the records, a key, a message, the readers, a time and a span in seconds, and SHALL return the one `weir-delivery/2` record to add, numbered one past the log's last number, `recorded_at` the time given and `expires_at` that time and the span.
+
+#### Scenario: A delivery recorded for two readers
+- **WHEN** `record` is called with no records, the key `place/7f3a/end/2`, readers `planner` and `reviewer`, the time `2026-11-08T10:02:00-05:00` and a span of 604800
+- **THEN** it returns one `weir-delivery/2` record numbered 1, naming both readers in that order, recorded at that time and expiring at `2026-11-15T10:02:00-05:00`
+
+#### Scenario: Deliveries numbered in order
+- **WHEN** `record` is called with records holding deliveries numbered 1 and 2, under a key neither holds
+- **THEN** it returns one `weir-delivery/2` record numbered 3
+
 ### Requirement: pending gives every delivery a reader has not confirmed
 
-`pending` SHALL take the records and a time, and SHALL give each reader every delivery naming it whose number lies after that reader's position, in number order, with each hand-over of it to that reader. Every delivery naming a reader with no position SHALL be pending for it. It SHALL leave out nothing after a reader's position (`a-reader-keeps-its-own-position`).
+`pending` SHALL take the records and a time, and SHALL give each reader every delivery naming it whose number lies after that reader's position, in number order, with each handover record of it to that reader. Every delivery naming a reader with no position SHALL be pending for it. It SHALL leave out nothing after a reader's position (`a-reader-keeps-its-own-position`).
 
 #### Scenario: Deliveries in the order recorded
 - **WHEN** the records hold three deliveries for `planner`, recorded in the order `c`, `a`, `b` and so numbered 1, 2 and 3
@@ -57,7 +66,7 @@
 `pending` SHALL list every delivery each of whose readers has its position at or after the delivery's number, in number order, and SHALL give it to no reader.
 
 #### Scenario: A delivery done when every reader confirms (S22)
-- **WHEN** the records hold a delivery numbered 1 for `planner` and `reviewer`, a hand-over to `planner`, and a confirmation of it by each
+- **WHEN** the records hold a delivery numbered 1 for `planner` and `reviewer`, a handover record to `planner`, and a confirmation of it by each
 - **THEN** `pending` gives neither reader that delivery, and lists it done
 
 ### Requirement: confirm returns the confirmation to add
@@ -74,7 +83,7 @@
 
 ### Requirement: A reader confirms on receipt in the call that delivers to it
 
-Where the reader confirms on receipt, `deliver` SHALL return, after the hand-over, what `confirm` returns for that reader in the same answer, so the reader's position moves to the delivery delivered.
+Where the reader confirms on receipt, `deliver` SHALL return, after the handover record, what `confirm` returns for that reader in the same answer, so the reader's position moves to that delivery.
 
 #### Scenario: A reader that confirms on receipt
 - **WHEN** `deliver` is called for the delivery numbered 1, pending for `reviewer`, a name no reader has confirmed under, by `session-start`, confirming on receipt
@@ -88,90 +97,79 @@ Where the reader confirms on receipt, `deliver` SHALL return, after the hand-ove
 - **WHEN** a test implements the store over a list of its own
 - **THEN** the pack's run takes it as a store, adding to it and reading it back
 
-### Requirement: pending reads each record once
+### Requirement: pending gives each reader's position and the log's last number
 
-`pending` SHALL read each record its caller passes once, and SHALL find each reader's position by its reader and a delivery's hand-overs by its key and reader, so its cost grows with the records and not with their square; and it SHALL give each delivery's hand-overs to a reader in the order added.
-
-#### Scenario: Hand-overs of two deliveries interleaved
-
-- **WHEN** `pending` is called over two deliveries, `a` to `planner` and `reviewer` and `b` to `planner`, whose hand-overs by `notice` and then by `wake` interleave
-- **THEN** it gives `planner` `a` then `b`, each with its own two hand-overs, `notice` then `wake`, and `reviewer` `a` with its one
-
-### Requirement: pending gives each reader's position and the feed's last number
-
-`pending` SHALL give each reader's position that the records hold, by its number, the key it was confirmed by and when, in the order its confirmation was added, and the feed's last number.
+`pending` SHALL give each reader's position that the records hold, by its number, the key it was confirmed by and when, in the order its confirmation was added, and the log's last number.
 
 #### Scenario: A position given
 - **WHEN** `pending` is called over deliveries numbered 1 to 3, and `planner`'s confirmations of 1 at `2026-11-08T10:40:12-05:00` and of 2 at `2026-11-08T11:00:00-05:00`
 - **THEN** it gives `planner`'s position at 2, by 2's key, at `2026-11-08T11:00:00-05:00`, and the last number 3
 
-### Requirement: Every call reads the earlier majors numbered in their order
-
-Every call SHALL read the first `weir-delivery/1` record under each key as numbered one past the highest number of the deliveries before it in the records, and a later one under a held key as passed over (`every-record-names-its-format-and-major`).
-
-#### Scenario: An earlier feed numbered
-- **WHEN** `pending` is called over three `weir-delivery/1` records for `ops`, under the keys `a`, `b` and `c`, and no confirmation
-- **THEN** it gives `ops` the three, numbered 1, 2 and 3, and the last number 3
-
-#### Scenario: A delivery recorded after an earlier feed
-- **WHEN** `record` is called over two `weir-delivery/1` records and a `weir-delivery/2` numbered 3
-- **THEN** it returns a `weir-delivery/2` record numbered 4
-
-### Requirement: upgrade gives the records in the current majors
-
-`upgrade` SHALL give the records in the current majors, in the order given: each `weir-delivery/1` as a `weir-delivery/2` with the number every call reads it with, and each reader's `weir-confirmation/1` records as one `weir-confirmation/2` of the position they give, in the place of the one it is read from. A record every call passes over SHALL be left out.
-
-#### Scenario: An earlier feed upgraded
-- **WHEN** `upgrade` is called over the three `weir-delivery/1` records for `ops`, the first and the third confirmed by `weir-confirmation/1` records, and the second delivered by `notice`
-- **THEN** it gives the three as `weir-delivery/2` numbered 1 to 3, the hand-over as given, and one `weir-confirmation/2` for `ops` at 1 in the place of the first's confirmation, and `pending` over what it gives answers as over the records given
-
 ## REMOVED Requirements
 
 ### Requirement: owed says whether a reader's name is known
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "pending says whether a reader's name is known" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "pending says whether a reader's name is known" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
 ### Requirement: hand returns a hand-over, which confirms nothing by itself
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "deliver returns a hand-over, which confirms nothing by itself" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "deliver returns a handover record, which confirms nothing by itself" does, which takes its place.
+
+**Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
+
+### Requirement: owed reads each record once
+
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "pending reads each record once" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
 ### Requirement: The feed's last number is the highest its records hold
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "A feed's last number is the highest number its records hold" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "The log's last number is the highest its records hold" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
 ### Requirement: hand hands nothing at or before a position, or to a reader not named
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "deliver adds nothing at or before a position, and refuses a reader not named" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "deliver adds nothing at or before a position, and refuses a reader not named" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
 ### Requirement: past gives a reader with storage the deliveries past its position
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "read_after gives a reader with storage the deliveries after its position" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "read_after gives a reader with storage the deliveries after its position" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
 ### Requirement: let_go keeps each position and the feed's last number
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "prune keeps each position and the feed's last number" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "prune keeps each position and the log's last number" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
 ### Requirement: let_go refuses a delivery not done
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "prune refuses a delivery not done" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "prune refuses a delivery not done" does, which takes its place.
+
+**Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
+
+### Requirement: Every call reads the earlier majors numbered in their order
+
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "Every call reads an earlier log numbered in its order" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
 ### Requirement: An earlier reader's position is the end of its unbroken run
 
-**Reason**: The requirement and its scenarios name the call by the words of the domain (`names-use-the-domains-terms`), as "A reader's position in an earlier feed is the end of its unbroken run" does, which takes its place.
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "A reader's position in an earlier log is the end of its unbroken run" does, which takes its place.
+
+**Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
+
+### Requirement: upgrade gives the records in the current majors
+
+**Reason**: Its words and its scenarios' names take the words of `weirs-delivery-form-uses-the-terms-of-message-logs`, as "upgrade gives an earlier log in the current majors" does, which takes its place.
 
 **Migration**: A caller of `owed`, `hand`, `past` or `let_go` calls `pending`, `deliver`, `read_after` or `prune`.
 
@@ -185,17 +183,26 @@ Every call SHALL read the first `weir-delivery/1` record under each key as numbe
 - **WHEN** the records hold a `weir-known/1` record for `planner` and one delivery pending for it, and no confirmation by it
 - **THEN** `pending` gives `planner` with its name known
 
-### Requirement: deliver returns a hand-over, which confirms nothing by itself
+### Requirement: deliver returns a handover record, which confirms nothing by itself
 
-`deliver` SHALL take the records, a key, a reader, a way, a time and whether the reader confirms on receipt, and SHALL return a `weir-handover/1` record to add. A hand-over SHALL move no position, and SHALL leave the delivery pending for its reader.
+`deliver` SHALL take the records, a key, a reader, a way, a time and whether the reader confirms on receipt, and SHALL return a `weir-handover/1` record to add. A handover record SHALL move no position, and SHALL leave the delivery pending for its reader.
 
 #### Scenario: A delivery by a notice
 - **WHEN** `deliver` is called for a delivery pending for `planner`, by `notice`, not confirming on receipt
-- **THEN** it returns one `weir-handover/1` record, and `pending` over the records with it added still gives the delivery pending for `planner`, with that hand-over, and `planner`'s position where it was
+- **THEN** it returns one `weir-handover/1` record, and `pending` over the records with it added still gives the delivery pending for `planner`, with that handover record, and `planner`'s position where it was
 
-### Requirement: A feed's last number is the highest number its records hold
+### Requirement: pending reads each record once
 
-A deliverer's records SHALL be one feed. Its last number SHALL be the highest number a delivery or a confirmation of the records holds, and 0 where they hold none. Every call SHALL refuse records holding two deliveries under one number and two keys, naming `number`.
+`pending` SHALL read each record its caller passes once, and SHALL find each reader's position by its reader and a delivery's handover records by its key and reader, so its cost grows with the records and not with their square; and it SHALL give each delivery's handover records to a reader in the order added.
+
+#### Scenario: Handover records of two deliveries interleaved
+
+- **WHEN** `pending` is called over two deliveries, `a` to `planner` and `reviewer` and `b` to `planner`, whose handover records by `notice` and then by `wake` interleave
+- **THEN** it gives `planner` `a` then `b`, each with its own two handover records, `notice` then `wake`, and `reviewer` `a` with its one
+
+### Requirement: The log's last number is the highest its records hold
+
+A deliverer's records SHALL be one log. Its last number SHALL be the highest number a delivery or a confirmation of the records holds, and 0 where they hold none. Every call SHALL refuse records holding two deliveries under one number and two keys, naming `number`.
 
 #### Scenario: A number after a prune
 - **WHEN** `record` is called with records holding a delivery numbered 3 and `planner`'s position at 5, the deliveries numbered 4 and 5 pruned
@@ -219,7 +226,7 @@ Where the delivery under the key lies at or before the reader's position, `deliv
 
 ### Requirement: read_after gives a reader with storage the deliveries after its position
 
-`read_after` SHALL take the records, a number, and a reader or none, and SHALL give every delivery numbered after that number, in number order, naming the reader where one is given, and the feed's last number. It SHALL add nothing and hold no position. It SHALL refuse a reader out of its shape (`reader`).
+`read_after` SHALL take the records, a number, and a reader or none, and SHALL give every delivery numbered after that number, in number order, naming the reader where one is given, and the log's last number. It SHALL add nothing and hold no position. It SHALL refuse a reader out of its shape (`reader`).
 
 #### Scenario: A read after a position
 - **WHEN** `read_after` is called after 1 for `planner`, over deliveries numbered 1 and 3 for `planner` and 2 for `reviewer`
@@ -229,13 +236,13 @@ Where the delivery under the key lies at or before the reader's position, `deliv
 - **WHEN** `read_after` is called after 1 with no reader, over the same deliveries
 - **THEN** it gives the deliveries numbered 2 and 3, in that order, and the last number 3
 
-### Requirement: prune keeps each position and the feed's last number
+### Requirement: prune keeps each position and the log's last number
 
-`prune` SHALL take the records and the keys of done deliveries, and SHALL give the records that stay, in the current majors and the order given: every record but each delivery under a key given with its hand-overs, and each confirmation that a later one of its reader passed. Each reader's position and the feed's last number SHALL stay.
+`prune` SHALL take the records and the keys of done deliveries, and SHALL give the records that stay, in the current majors and the order given: every record but each delivery under a key given with its handover records, and each confirmation that a later one of its reader passed. Each reader's position and the log's last number SHALL stay.
 
-#### Scenario: A prune of the feed's last delivery
+#### Scenario: A prune of the log's last delivery
 - **WHEN** `prune` is called for the key of the delivery numbered 5, done, to `planner` alone, whose confirmations of 4 and then 5 the records hold
-- **THEN** it gives every record but that delivery, its hand-overs and the confirmation of 4, and `record` over what it gives numbers the next delivery 6
+- **THEN** it gives every record but that delivery, its handover records and the confirmation of 4, and `record` over what it gives numbers the next delivery 6
 
 ### Requirement: prune refuses a delivery not done
 
@@ -245,10 +252,30 @@ Where the delivery under the key lies at or before the reader's position, `deliv
 - **WHEN** `prune` is called for the key of a delivery numbered 2 to `planner` and `reviewer`, and `reviewer`'s position is at 1
 - **THEN** it is refused naming `keys`, the key and `reviewer`
 
-### Requirement: A reader's position in an earlier feed is the end of its unbroken run
+### Requirement: Every call reads an earlier log numbered in its order
+
+Every call SHALL read the first `weir-delivery/1` record under each key as numbered one past the highest number of the deliveries before it in the records, and a later one under a held key as passed over (`every-record-names-its-format-and-major`).
+
+#### Scenario: An earlier log numbered
+- **WHEN** `pending` is called over three `weir-delivery/1` records for `ops`, under the keys `a`, `b` and `c`, and no confirmation
+- **THEN** it gives `ops` the three, numbered 1, 2 and 3, and the last number 3
+
+#### Scenario: A delivery recorded after an earlier log
+- **WHEN** `record` is called over two `weir-delivery/1` records and a `weir-delivery/2` numbered 3
+- **THEN** it returns a `weir-delivery/2` record numbered 4
+
+### Requirement: A reader's position in an earlier log is the end of its unbroken run
 
 Every call SHALL read a reader's `weir-confirmation/1` records as a position at the last delivery of the unbroken run, from the first delivery naming it in number order, that it confirmed, by that delivery's key and the time of its confirmation. A later position from its `weir-confirmation/2` records SHALL stand over it.
 
-#### Scenario: An earlier feed loses nothing pending
+#### Scenario: An earlier log loses nothing pending
 - **WHEN** `pending` is called over three `weir-delivery/1` records for `ops`, the first and the third confirmed by `weir-confirmation/1` records and the second delivered by `notice`
-- **THEN** it gives `ops`'s position at 1, and the second and the third pending for `ops`, the second with its hand-over by `notice`
+- **THEN** it gives `ops`'s position at 1, and the second and the third pending for `ops`, the second with its handover record by `notice`
+
+### Requirement: upgrade gives an earlier log in the current majors
+
+`upgrade` SHALL give the records in the current majors, in the order given: each `weir-delivery/1` as a `weir-delivery/2` with the number every call reads it with, and each reader's `weir-confirmation/1` records as one `weir-confirmation/2` of the position they give, in the place of the one it is read from. A record every call passes over SHALL be left out.
+
+#### Scenario: An earlier log upgraded
+- **WHEN** `upgrade` is called over the three `weir-delivery/1` records for `ops`, the first and the third confirmed by `weir-confirmation/1` records, and the second delivered by `notice`
+- **THEN** it gives the three as `weir-delivery/2` numbered 1 to 3, the handover record as given, and one `weir-confirmation/2` for `ops` at 1 in the place of the first's confirmation, and `pending` over what it gives answers as over the records given

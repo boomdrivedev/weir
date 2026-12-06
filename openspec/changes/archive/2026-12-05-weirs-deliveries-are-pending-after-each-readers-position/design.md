@@ -14,10 +14,12 @@ The claims this design rests on:
 
 - `a-reader-keeps-its-own-position@d51065348f25`, accepted, for the
   whole system: the rule this change builds.
+- `weirs-delivery-form-uses-the-terms-of-message-logs@9e1cb30197de`,
+  proposed: the words of the form's calls and of its claims.
 - `flumes-and-sluices-inboxes-share-one-delivery-form-and-one-crate-in-weir@4a7559e71597`,
   accepted: one form, one crate, each tool's own store. Its new version
   `c0504f1551bb`, proposed, moves the form's rules to positions.
-- `a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position@3e1f6cbd223e`,
+- `a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position@5bed5cf38a25`,
   proposed, superseding `a-delivery-is-owed-until-its-reader-confirms-it@8a27b26c5834`:
   one numbered feed for each deliverer, a reader owed each delivery
   naming it past its position, a position that moves forward only, a
@@ -25,7 +27,7 @@ The claims this design rests on:
 - `a-delivery-is-recorded-once-per-key-and-never-changes@4a1b43c5fcd9`,
   `a-second-record-under-a-held-key-returns-the-delivery-that-stands@61c22dee15af`,
   `a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown@5b9a772734a2`,
-  `an-answer-of-what-is-owed-says-whether-the-readers-name-is-known@a52d8d9b7428`,
+  `an-answer-of-what-is-pending-says-whether-the-readers-name-is-known@4608b88358c9`,
   `the-delivery-calls-are-functions-over-records-and-times@87367cbeafee`,
   `weir-delivery-alone-spells-a-deliverys-records@1bedb1a5bbc4` and
   `a-deliverys-records-name-four-formats@be3acbb769d7`: the form's
@@ -91,7 +93,7 @@ delivery under the key, and the reader's position is the highest
 number of its confirmations. `weir-handover/1` and `weir-known/1` stay.
 A `number` is decimal digits from 1 in recutils and an integer in JSON.
 The claim is
-`a-deliverys-number-and-its-readers-position-are-written-in-its-records@5ea73a6c3f1a`,
+`a-deliverys-number-and-its-readers-position-are-written-in-its-records@b9ed9c8f8fdc`,
 proposed.
 
 - *A fifth record, `weir-position`, for a reader's position.* Not
@@ -139,7 +141,7 @@ naming `number`: no call can say which one a position passed.
 `sluice outcomes --after` read one rule. A tool with a reader of its
 own store calls it with that reader's saved position, and the reader
 saves `last` with its act. The claim is
-`a-reader-with-storage-reads-a-feed-past-its-position-through-past@f2871c894174`,
+`a-reader-with-storage-reads-the-log-after-its-position-through-read-after@c00886b004e7`,
 proposed.
 
 - *Each tool reads past a position by its own code.* Not taken: two
@@ -155,7 +157,7 @@ delivery, and a key whose delivery is not done, naming `keys`, the key
 and, for one not done, a reader whose position lies before it. The
 store seam's words change with it: a store drops no record but those
 `let_go` leaves out. The claim is
-`a-let-go-keeps-each-readers-position-and-the-feeds-last-number@8cc9f344e476`,
+`a-prune-keeps-each-readers-position-and-the-logs-last-number@1ab72cbf8830`,
 proposed.
 
 - *A tool drops every record under a done key, as flume's let-go does
@@ -180,7 +182,7 @@ in the place of the confirmation it is read from, and leaves out each
 record every call passes over: a later `weir-delivery/1` under a held
 key, and each `weir-confirmation/1` that gives no position.
 `let_go`'s answer is in the current majors too. The claim is
-`an-earlier-feeds-positions-end-each-readers-unbroken-run@3d53c8a6373c`,
+`an-earlier-logs-positions-end-each-readers-unbroken-run@373004218577`,
 proposed.
 
 An earlier delivery's number comes from its place, so a deliverer that
@@ -247,7 +249,7 @@ hand-over, 105 what is owed and 107 the done and the let-go.
   accepted: a delivery stops being owed when a position passes it, not
   on a confirmation of its key. The accepted
   `a-reader-keeps-its-own-position` asks it, and the proposed
-  `a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position@3e1f6cbd223e`
+  `a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position@5bed5cf38a25`
   supersedes it.
 - `a-delivery-is-recorded-once-per-key-and-never-changes@4a1b43c5fcd9`,
   accepted: `upgrade` and `let_go` give a delivery of an earlier major
@@ -260,7 +262,7 @@ hand-over, 105 what is owed and 107 the done and the let-go.
   `3b985f956d3b`, proposed, says so.
 
 Each claim this change proposes names
-`a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position@3e1f6cbd223e`
+`a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position@5bed5cf38a25`
 as its cause, so one accept of that rule accepts them all.
 
 ## Risks / Trade-offs
