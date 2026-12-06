@@ -12,7 +12,7 @@ rests on a claim names it. No doc or test names a tool
 ## 1. A halt that can be awaited
 
 - [x] 1.1 In `crates/weir-bounded`, `Halt` holds its flag and a `tokio::sync::Notify` in its one `Arc`. `halt` sets the flag and wakes every waiter. A new `pub async fn wait(&self)` enables its waiter before it reads the flag, and returns at once where the flag is set. Two halts stay equal where they share the `Arc`. `Cargo.toml` takes `tokio` at `1` with no default features and `sync` alone, its comment saying why (design, "`Halt::wait`, on tokio's `Notify`"), and the module doc of `src/halt.rs` names the wait and the claims it rests on. True when `devenv shell -- moon run bounded:lint` passes.
-- [ ] 1.2 Add `a_wait_on_a_halt_set_later` and `a_wait_on_a_halt_already_set` to `crates/weir-bounded/tests/processes/halt.rs`, each a `#[tokio::test]` on a runtime of one thread, with `tokio` from the workspace as a dev-dependency of the crate. The first sets a clone of the halt from a thread of the test's own 200 ms after the wait begins, and asserts that the wait returns within a second of the set. True when `devenv shell -- moon run bounded:test-files -- --test processes wait_on_a_halt` passes.
+- [x] 1.2 Add `a_wait_on_a_halt_set_later` and `a_wait_on_a_halt_already_set` to `crates/weir-bounded/tests/processes/halt.rs`, each a `#[tokio::test]` on a runtime of one thread, with `tokio` from the workspace as a dev-dependency of the crate. The first sets a clone of the halt from a thread of the test's own 200 ms after the wait begins, and asserts that the wait returns within a second of the set. True when `devenv shell -- moon run bounded:test-files -- --test processes wait_on_a_halt` passes.
 
 ## 2. weir-attach's calls on reqwest, async
 
