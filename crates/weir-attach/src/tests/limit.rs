@@ -17,7 +17,7 @@ use crate::{CallError, Failure, Origin};
 
 /// Asks for a sync token at `origin`, with the request's timeout set to
 /// `limit`.
-fn ask(origin: &str, halt: &Halt, limit: Duration) -> CallError {
+async fn ask(origin: &str, halt: &Halt, limit: Duration) -> CallError {
     let origin = Origin::read(origin).unwrap();
     ask_sync_token(
         &example(),
@@ -28,15 +28,16 @@ fn ask(origin: &str, halt: &Halt, limit: Duration) -> CallError {
         halt,
         limit,
     )
+    .await
     .unwrap_err()
 }
 
-#[test]
-fn a_worker_that_never_answers() {
+#[tokio::test]
+async fn a_worker_that_never_answers() {
     let worker = Worker::start(vec![Answer::Silent]);
     let limit = Duration::from_millis(300);
     let began = Instant::now();
-    let error = ask(&worker.origin, &Halt::default(), limit);
+    let error = ask(&worker.origin, &Halt::default(), limit).await;
     assert!(
         began.elapsed() < Duration::from_secs(5),
         "{:?}",
@@ -51,12 +52,12 @@ fn a_worker_that_never_answers() {
     assert_eq!(worker.connections(), 1, "the call was tried again");
 }
 
-#[test]
-fn a_halted_call() {
+#[tokio::test]
+async fn a_halted_call() {
     let worker = Worker::start(vec![Answer::Silent]);
     let halt = Halt::default();
     halt.halt();
-    let error = ask(&worker.origin, &halt, Duration::from_secs(5));
+    let error = ask(&worker.origin, &halt, Duration::from_secs(5)).await;
     assert_eq!(error.failure(), Some(&Failure::Halted));
     assert_eq!(
         error.to_string(),
@@ -66,13 +67,13 @@ fn a_halted_call() {
     assert_eq!(worker.connections(), 0, "a connection reached the Worker");
 }
 
-#[test]
-fn no_worker_at_the_origin() {
+#[tokio::test]
+async fn no_worker_at_the_origin() {
     let origin = {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         format!("http://{}", listener.local_addr().unwrap())
     };
-    let error = ask(&origin, &Halt::default(), Duration::from_secs(5));
+    let error = ask(&origin, &Halt::default(), Duration::from_secs(5)).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreached(_))),
         "{error:?}"

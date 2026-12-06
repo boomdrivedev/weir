@@ -8,8 +8,13 @@
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store.
 //! - The crate makes the three version 1 calls to the cloud's Worker:
-//!   attach, sync token and forge token. Each is signed by the host's key
-//!   and makes a single attempt within the limit in `weir_bounded`.
+//!   attach, sync token and forge token. Each is signed by the host's key,
+//!   and is async, on its caller's tokio runtime: the crate starts no
+//!   runtime and no thread
+//!   (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
+//!   Each try runs within the limit in `weir_bounded` and ends at its
+//!   caller's halt
+//!   (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 //! - The crate builds the signed upgrade for the host's version 1 socket.
 //!   The caller opens the socket; weir sends nothing for it.
 //!

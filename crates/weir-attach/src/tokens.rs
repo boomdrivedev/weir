@@ -2,6 +2,15 @@
 //! host's drive sync; the caller holds it, and weir renews it before it
 //! expires. A forge token is used for one call to the forge.
 //!
+//! Each call is async, on its caller's tokio runtime
+//! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
+//! `host.toml` and the host's key are read once, before the first try, on
+//! that runtime: one small file, and on macOS one run of
+//! `/usr/bin/security`. Each try runs to the family's limit and to its
+//! caller's halt, as the calls of `calls` do
+//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! an-in-process-call-to-a-remote-reads-its-halt-before-its-try).
+//!
 //! `weir-attach` keeps no token after a call returns
 //! (a-sync-token-is-renewed-five-minutes-before-its-end). A caller that
 //! syncs holds its own token and asks again before each connection,
@@ -116,7 +125,7 @@ impl fmt::Debug for SyncToken {
 /// asks the Worker at the file's `cloud_origin`, signing with the key that
 /// `store` keeps for the file, and returns the new token. If no `host.toml`
 /// is at the path, the host is not attached and nothing is sent.
-pub fn sync_token(
+pub async fn sync_token(
     labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
@@ -125,12 +134,12 @@ pub fn sync_token(
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<SyncToken, CallError> {
-    sync_token_within(labels, path, store, store_id, held, now, halt, TRY_FOR)
+    sync_token_within(labels, path, store, store_id, held, now, halt, TRY_FOR).await
 }
 
 /// [`sync_token`] with the request's timeout set to `limit`, so a test can
 /// use a shorter one.
-pub(crate) fn sync_token_within(
+pub(crate) async fn sync_token_within(
     labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
@@ -154,7 +163,8 @@ pub(crate) fn sync_token_within(
         now.unix_timestamp(),
         halt,
         limit,
-    )?;
+    )
+    .await?;
     SyncToken::of_answer(answer, store_id).map_err(|why| {
         CallError::failed(Call::SyncToken, origin.as_str(), Failure::Unreadable(why))
     })
@@ -165,7 +175,7 @@ pub(crate) fn sync_token_within(
 /// `cloud_origin`, signing a statement at `now` with the key that `store`
 /// keeps for the file. The token goes to the caller, and weir never stores
 /// it.
-pub fn forge_token(
+pub async fn forge_token(
     labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
@@ -173,11 +183,11 @@ pub fn forge_token(
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<ForgeToken, CallError> {
-    forge_token_within(labels, path, store, repository, now, halt, TRY_FOR)
+    forge_token_within(labels, path, store, repository, now, halt, TRY_FOR).await
 }
 
 /// [`forge_token`] with the request's timeout set to `limit`.
-pub(crate) fn forge_token_within(
+pub(crate) async fn forge_token_within(
     labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
@@ -198,6 +208,7 @@ pub(crate) fn forge_token_within(
         halt,
         limit,
     )
+    .await
 }
 
 /// The attachment in the `host.toml` at `path`, or

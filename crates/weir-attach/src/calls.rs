@@ -1,34 +1,43 @@
 //! The version 1 calls to the cloud's Worker: attach, sync token and forge
-//! token. Each is a single HTTP request.
+//! token. Each is an async call on its caller's tokio runtime, of one
+//! thread or of several. The crate starts no runtime and no thread, and runs
+//! no part of a call as a blocking task of its own
+//! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
+//! no-crate-keeps-state-or-outlives-its-call).
 //!
-//! Each call posts a JSON body to `<origin>/host/v1/<call>` through a
-//! `ureq` agent built for that call. The agent's overall timeout is
-//! `weir_bounded::TRY_FOR`
-//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). It
-//! follows no redirect, treats a status other than 200 as an answer to
-//! read rather than an error, reads at most 64 KiB, and ignores proxy
-//! settings in the environment, since the crate reads no environment. A
-//! call is attempted once and never retried here; a tool that wants a retry
-//! uses its own backoff.
+//! Each call posts a JSON body to `<origin>/host/v1/<call>` through one
+//! `reqwest` client built for that call and dropped with it. The client
+//! follows no redirect, so a 3xx answer is read as any other status. It
+//! takes no proxy, from the environment or the system, since the crate
+//! reads no environment. It keeps no idle connection, so the task that
+//! drives a connection on the caller's runtime ends with the call's last
+//! answer and no connection outlives the call. Its TLS is rustls on ring
+//! with webpki's roots, the provider and the roots of the store's socket
+//! (weir-resident-builds-on-livestore-tokio-and-tokio-tungstenite), given
+//! to the client whole for the call: the crate installs no process-wide
+//! provider. A name is looked up by the client's resolver on the runtime's
+//! blocking pool, which the try's limit and the halt abandon.
 //!
-//! The halt is checked before the request, and a halted call sends
-//! nothing. A request already in flight runs until its timeout, not until
-//! the halt: the call starts no process, so there is no process group to
-//! end, and watching the halt during a blocking read would need a thread or
-//! a runtime of the crate's own
-//! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try). `ureq`
-//! resolves the host name on a short-lived thread within the same timeout,
-//! so a name lookup that hangs is also stopped at the limit.
+//! Each try's request times out at `weir_bounded::TRY_FOR`
+//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit), and its
+//! answer is read chunk by chunk to 64 KiB. The halt is read before each
+//! try, and a halted call sends nothing; the try then runs against
+//! [`Halt::wait`], so a halt set while the try is in flight ends it at once
+//! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
+//! a-halt-can-be-awaited-on-tokios-notify).
 //!
 //! Each request body is checked against its version 1 schema before it is
 //! sent, and each answer before it is read. No error contains a code, a
-//! statement, a signature or a token, and the crate prints nothing.
+//! statement, a signature, a token or a header, and the crate prints
+//! nothing.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
+use reqwest::header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
@@ -44,14 +53,14 @@ use crate::origin::Origin;
 use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
 
 /// The largest answer weir reads, in bytes.
-const ANSWER_LIMIT: u64 = 64 * 1024;
+const ANSWER_LIMIT: usize = 64 * 1024;
 
 /// Attaches the host to the cloud at `address`, using `code`, an attach
 /// code that a member of the account obtained, the host's key and the
 /// machine's name. Returns the attachment that the Worker answers, with
 /// the cloud's origin. The caller writes it to `host.toml` after checking
 /// that it may.
-pub fn attach(
+pub async fn attach(
     labels: &CallLabels,
     address: &str,
     code: &str,
@@ -59,12 +68,12 @@ pub fn attach(
     machine: &str,
     halt: &Halt,
 ) -> Result<Attachment, CallError> {
-    attach_within(labels, address, code, key, machine, halt, TRY_FOR)
+    attach_within(labels, address, code, key, machine, halt, TRY_FOR).await
 }
 
 /// [`attach`] with the request's timeout set to `limit`, so a test can
 /// use a shorter one.
-pub(crate) fn attach_within(
+pub(crate) async fn attach_within(
     labels: &CallLabels,
     address: &str,
     code: &str,
@@ -89,7 +98,8 @@ pub(crate) fn attach_within(
         Body::AttachAnswer,
         halt,
         limit,
-    )?;
+    )
+    .await?;
     let id = key.id();
     if answer.host != id {
         return Err(CallError::failed(
@@ -118,10 +128,10 @@ pub(crate) fn attach_within(
 }
 
 /// Checks `request` against its body's schema, posts it as `call` to
-/// `origin` with the header `authorization` in a single request that times
-/// out at `limit`, and reads the answer after checking it against the
-/// schema of `answer`.
-pub(crate) fn post<T: Serialize, A: DeserializeOwned>(
+/// `origin` with the header `authorization` in one try that times out at
+/// `limit` and ends at `halt`, and reads the answer after checking it
+/// against the schema of `answer`.
+pub(crate) async fn post<T: Serialize, A: DeserializeOwned>(
     call: Call,
     origin: &Origin,
     authorization: &str,
@@ -143,66 +153,139 @@ pub(crate) fn post<T: Serialize, A: DeserializeOwned>(
             call.words()
         ))
     })?;
-    if halt.halted() {
-        return Err(failed(Failure::Halted));
-    }
-    let (status, bytes) = try_once(call, origin, authorization, &request, limit).map_err(failed)?;
-    read_answer(status, &bytes, answer).map_err(failed)
+    let mut authorization = HeaderValue::from_str(authorization).map_err(|_| {
+        CallError::Given(format!(
+            "{}'s authorization cannot be sent in a header",
+            call.words()
+        ))
+    })?;
+    authorization.set_sensitive(true);
+    let body = serde_json::to_vec(&request).map_err(|error| {
+        CallError::Given(format!(
+            "{}'s body cannot be written: {error}",
+            call.words()
+        ))
+    })?;
+    let client = client().map_err(failed)?;
+    let sent = Sent {
+        client: &client,
+        call,
+        origin,
+        authorization: &authorization,
+        body: &body,
+        limit,
+    };
+    let answered = sent.try_once(halt).await.map_err(failed)?;
+    read_answer(answered.status, &answered.bytes, answer).map_err(failed)
 }
 
-/// Sends `call` once and returns the status and at most 64 KiB of the
-/// answer.
-fn try_once(
-    call: Call,
-    origin: &Origin,
-    authorization: &str,
-    request: &Value,
-    limit: Duration,
-) -> Result<(u16, Vec<u8>), Failure> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(limit))
-        .max_redirects(0)
-        .max_redirects_will_error(false)
-        .http_status_as_error(false)
-        .proxy(None)
+/// The one `reqwest` client of a call: no redirect, no proxy, no idle
+/// connection, and rustls on ring with webpki's roots, given whole.
+fn client() -> Result<reqwest::Client, Failure> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let roots = webpki_roots::TLS_SERVER_ROOTS
+        .iter()
+        .cloned()
+        .collect::<rustls::RootCertStore>();
+    let tls = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|_| Failure::Unreached("no TLS could be set up for the call".into()))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .pool_max_idle_per_host(0)
+        .tls_backend_preconfigured(tls)
         .build()
-        .into();
-    let url = format!("{}/host/v1/{}", origin.as_str(), call.path());
-    let body =
-        serde_json::to_vec(request).map_err(|error| Failure::Unreadable(error.to_string()))?;
-    let failure = |error: ureq::Error| failure_of(error, limit);
-    let mut response = agent
-        .post(&url)
-        .header("authorization", authorization)
-        .header("content-type", "application/json")
-        .send(&body[..])
-        .map_err(failure)?;
-    let status = response.status().as_u16();
-    let bytes = response
-        .body_mut()
-        .with_config()
-        .limit(ANSWER_LIMIT)
-        .read_to_vec()
-        .map_err(failure)?;
-    Ok((status, bytes))
+        .map_err(|_| Failure::Unreached("no HTTP client could be made for the call".into()))
 }
 
-/// Converts a `ureq` error into a [`Failure`] whose message contains no
-/// header.
-fn failure_of(error: ureq::Error, limit: Duration) -> Failure {
-    match error {
-        ureq::Error::Timeout(_) => Failure::Stopped { limit },
-        ureq::Error::BodyExceedsLimit(_) => Failure::Unreadable(format!(
-            "its answer is longer than {} KiB",
-            ANSWER_LIMIT / 1024
-        )),
-        ureq::Error::ConnectionFailed => Failure::Unreached("no connection was made".into()),
-        ureq::Error::HostNotFound => Failure::Unreached("the host's name was not found".into()),
-        ureq::Error::Io(error) => {
-            Failure::Unreached(format!("the connection failed: {}", error.kind()))
+/// One request of a call, as each of its tries sends it.
+pub(crate) struct Sent<'a> {
+    pub client: &'a reqwest::Client,
+    pub call: Call,
+    pub origin: &'a Origin,
+    pub authorization: &'a HeaderValue,
+    pub body: &'a [u8],
+    pub limit: Duration,
+}
+
+/// What a try was answered: the status and at most 64 KiB of the body.
+pub(crate) struct Answered {
+    pub status: u16,
+    pub bytes: Vec<u8>,
+}
+
+impl Sent<'_> {
+    /// Sends the request once, unless `halt` is set, and runs the try
+    /// against `halt`'s wait, so a halt in flight fails it `Halted`.
+    pub(crate) async fn try_once(&self, halt: &Halt) -> Result<Answered, Failure> {
+        if halt.halted() {
+            return Err(Failure::Halted);
         }
-        other => Failure::Unreached(other.to_string()),
+        tokio::select! {
+            biased;
+            () = halt.wait() => Err(Failure::Halted),
+            answered = self.send() => answered,
+        }
     }
+
+    /// Sends the request, its timeout `limit`, and reads the answer chunk
+    /// by chunk, failing past 64 KiB.
+    async fn send(&self) -> Result<Answered, Failure> {
+        let url = format!("{}/host/v1/{}", self.origin.as_str(), self.call.path());
+        let failure = |error: reqwest::Error| failure_of(&error, self.limit);
+        let mut response = self
+            .client
+            .post(url)
+            .header(AUTHORIZATION, self.authorization.clone())
+            .header(CONTENT_TYPE, "application/json")
+            .timeout(self.limit)
+            .body(self.body.to_vec())
+            .send()
+            .await
+            .map_err(failure)?;
+        let status = response.status().as_u16();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(failure)? {
+            if bytes.len() + chunk.len() > ANSWER_LIMIT {
+                return Err(Failure::Unreadable(format!(
+                    "its answer is longer than {} KiB",
+                    ANSWER_LIMIT / 1024
+                )));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(Answered { status, bytes })
+    }
+}
+
+/// A `reqwest` error as a [`Failure`], in words of weir's own that hold
+/// no header and no URL: the kind of the I/O error under it, where one is.
+fn failure_of(error: &reqwest::Error, limit: Duration) -> Failure {
+    if error.is_timeout() {
+        return Failure::Stopped { limit };
+    }
+    let mut io = None;
+    let mut source = std::error::Error::source(error);
+    while let Some(under) = source {
+        if let Some(found) = under.downcast_ref::<std::io::Error>() {
+            io = Some(found.kind());
+            break;
+        }
+        source = under.source();
+    }
+    if error.is_connect() {
+        return Failure::Unreached(match io {
+            Some(kind) => format!("no connection was made: {kind}"),
+            None => "no connection was made".into(),
+        });
+    }
+    Failure::Unreached(match io {
+        Some(kind) => format!("the connection failed: {kind}"),
+        None => "the connection failed before an answer".into(),
+    })
 }
 
 /// Reads the answer: a 200 answer is checked against the schema of
@@ -242,7 +325,7 @@ fn refused_name(refused: &v1::RefusalRefused) -> String {
 
 /// Asks the Worker at `origin` for a sync token for the store `store_id`,
 /// signing a fresh statement with `key` at `time`, in whole Unix seconds.
-pub(crate) fn ask_sync_token(
+pub(crate) async fn ask_sync_token(
     labels: &CallLabels,
     origin: &Origin,
     key: &HostKey,
@@ -273,6 +356,7 @@ pub(crate) fn ask_sync_token(
         halt,
         limit,
     )
+    .await
 }
 
 /// A forge token for one repository. The caller uses it for one call to
@@ -313,7 +397,7 @@ impl fmt::Debug for ForgeToken {
 
 /// Asks the Worker at `origin` for a forge token for `repository`, an
 /// `owner/name`, signing a fresh statement with `key` at `time`.
-pub(crate) fn ask_forge_token(
+pub(crate) async fn ask_forge_token(
     labels: &CallLabels,
     origin: &Origin,
     key: &HostKey,
@@ -343,7 +427,8 @@ pub(crate) fn ask_forge_token(
         Body::ForgeTokenAnswer,
         halt,
         limit,
-    )?;
+    )
+    .await?;
     let failed = |why: String| CallError::failed(call, origin.as_str(), Failure::Unreadable(why));
     if !answer.repository.eq_ignore_ascii_case(repository) {
         return Err(failed(format!(

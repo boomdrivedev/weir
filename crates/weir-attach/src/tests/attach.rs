@@ -30,8 +30,8 @@ fn answered(host: &str) -> Answer {
 
 const HOST: &str = "hst-21fe31dfa154a261626bf854046fd227";
 
-#[test]
-fn the_attachs_body_and_signature() {
+#[tokio::test]
+async fn the_attachs_body_and_signature() {
     let worker = Worker::start(vec![answered(HOST)]);
     attach(
         &example(),
@@ -41,6 +41,7 @@ fn the_attachs_body_and_signature() {
         "studio",
         &Halt::default(),
     )
+    .await
     .unwrap();
     let requests = worker.requests();
     assert_eq!(requests.len(), 1);
@@ -69,8 +70,8 @@ fn the_attachs_body_and_signature() {
     assert!(verifies(body["signature"].as_str().unwrap(), &message));
 }
 
-#[test]
-fn a_code_that_cannot_be_sent() {
+#[tokio::test]
+async fn a_code_that_cannot_be_sent() {
     let worker = Worker::start(vec![answered(HOST)]);
     for code in [
         "",
@@ -87,6 +88,7 @@ fn a_code_that_cannot_be_sent() {
             "studio",
             &Halt::default(),
         )
+        .await
         .unwrap_err();
         assert!(matches!(error, CallError::Given(_)), "{error:?}");
         let words = format!("{error} {error:?}");
@@ -96,8 +98,8 @@ fn a_code_that_cannot_be_sent() {
     assert!(worker.requests().is_empty(), "a code was sent");
 }
 
-#[test]
-fn an_attach_answered() {
+#[tokio::test]
+async fn an_attach_answered() {
     let worker = Worker::start(vec![answered(HOST)]);
     let attachment = attach(
         &example(),
@@ -107,6 +109,7 @@ fn an_attach_answered() {
         "studio",
         &Halt::default(),
     )
+    .await
     .unwrap();
     assert_eq!(attachment.host_id, HOST);
     assert_eq!(attachment.account_id, "acct-1");
@@ -127,8 +130,8 @@ fn an_attach_answered() {
     assert!(attachment.tools.is_empty());
 }
 
-#[test]
-fn another_host_named() {
+#[tokio::test]
+async fn another_host_named() {
     let other = "hst-00000000000000000000000000000000";
     let worker = Worker::start(vec![answered(other)]);
     let error = attach(
@@ -139,6 +142,7 @@ fn another_host_named() {
         "studio",
         &Halt::default(),
     )
+    .await
     .unwrap_err();
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),

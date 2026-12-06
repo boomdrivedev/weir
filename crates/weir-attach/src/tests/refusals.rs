@@ -14,7 +14,7 @@ use crate::calls::ask_sync_token;
 use crate::{attach, Call, CallError, Failure, KeyError, Origin};
 
 /// Asks the Worker for a sync token for `test_atlas`.
-fn ask(worker: &Worker) -> CallError {
+async fn ask(worker: &Worker) -> CallError {
     let origin = Origin::read(&worker.origin).unwrap();
     ask_sync_token(
         &example(),
@@ -25,16 +25,17 @@ fn ask(worker: &Worker) -> CallError {
         &Halt::default(),
         LIMIT,
     )
+    .await
     .unwrap_err()
 }
 
-#[test]
-fn a_statement_refused() {
+#[tokio::test]
+async fn a_statement_refused() {
     let worker = Worker::start(vec![Answer::Json(
         401,
         json!({"refused": "statement", "words": "The statement was not taken."}),
     )]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert_eq!(
         error.failure(),
         Some(&Failure::Refused {
@@ -55,13 +56,13 @@ fn a_statement_refused() {
     }
 }
 
-#[test]
-fn an_answer_of_another_form() {
+#[tokio::test]
+async fn an_answer_of_another_form() {
     let worker = Worker::start(vec![Answer::Json(
         200,
         json!({"token": "bds1.abc", "store": "test_atlas"}),
     )]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -71,10 +72,10 @@ fn an_answer_of_another_form() {
     assert!(!words.contains("abc"), "{words}");
 }
 
-#[test]
-fn another_status_with_no_refusal() {
+#[tokio::test]
+async fn another_status_with_no_refusal() {
     let worker = Worker::start(vec![Answer::Raw(502, Vec::new(), b"<html>".to_vec())]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -82,14 +83,14 @@ fn another_status_with_no_refusal() {
     assert!(error.to_string().contains("502"), "{error}");
 }
 
-#[test]
-fn a_redirect_is_not_followed() {
+#[tokio::test]
+async fn a_redirect_is_not_followed() {
     let worker = Worker::start(vec![Answer::Raw(
         302,
         vec![("location".into(), "/host/v1/elsewhere".into())],
         Vec::new(),
     )]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -97,15 +98,15 @@ fn a_redirect_is_not_followed() {
     assert_eq!(worker.requests().len(), 1, "the redirect was followed");
 }
 
-#[test]
-fn an_answer_past_64_kib() {
+#[tokio::test]
+async fn an_answer_past_64_kib() {
     let long = "x".repeat(70 * 1024);
     let body = serde_json::to_vec(&json!({
         "token": long, "store": "test_atlas", "expires_at": "2026-12-01T10:15:00Z"
     }))
     .unwrap();
     let worker = Worker::start(vec![Answer::Raw(200, Vec::new(), body)]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -113,8 +114,8 @@ fn an_answer_past_64_kib() {
     assert!(error.to_string().contains("64 KiB"), "{error}");
 }
 
-#[test]
-fn a_refused_attachs_error() {
+#[tokio::test]
+async fn a_refused_attachs_error() {
     let worker = Worker::start(vec![Answer::Json(
         401,
         json!({"refused": "code", "words": "The code was not taken: take a new one from the account's page."}),
@@ -127,6 +128,7 @@ fn a_refused_attachs_error() {
         "studio",
         &Halt::default(),
     )
+    .await
     .unwrap_err();
     let request = &worker.requests()[0];
     let signature = request.json()["signature"].as_str().unwrap().to_string();
