@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-readers-keep-their-own-positions",
+  "log": "sluice/log@1",
+  "base": "15c369260b9b9db47492c4b42829f7ba5f262912",
+  "verified": true,
+  "covered_by": {
+    "at": "15c369260b9b9db47492c4b42829f7ba5f262912",
+    "result": "passed",
+    "ran": 15,
+    "replayed": 0
+  },
+  "window": 4,
+  "next_place": 4,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "15c369260b9b9db47492c4b42829f7ba5f262912",
+  "kept": "2026-12-06T00:12:03Z"
+}

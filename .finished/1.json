@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 1,
+  "branch": "bolt/weirs-readers-keep-their-own-positions",
+  "head": "be39c4e77ec921a13fe5521c0edbaec16143d2a8",
+  "from": {
+    "agent": "change/weirs-deliveries-are-owed-past-each-readers-position",
+    "worktree": "change/weirs-deliveries-are-owed-past-each-readers-position",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-deliveries-are-owed-past-each-readers-position",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-05T22:59:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "a7611246e4038575488aace4666b8a5985bf83e3",
+    "on": "d6e409427050c76268624ef53e15f395e9ca3345",
+    "submissions": [
+      1
+    ]
+  },
+  "result": "passed",
+  "landed_as": "a5ddfaa9a8c1ad9941ac565117022bcbc36d403a",
+  "drive": "local",
+  "under_test_ms": 118000
+}
