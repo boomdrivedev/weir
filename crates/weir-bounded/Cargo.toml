@@ -8,6 +8,12 @@ license.workspace = true
 [dependencies]
 libc.workspace = true
 tempfile.workspace = true
+# The `Notify` a halt's wait awaits, so a call in its caller's process ends
+# at its halt during a try (a-halt-can-be-awaited-on-tokios-notify). tokio
+# at its own version with `sync` alone, not the workspace's: it builds no
+# runtime and starts no thread, so a tool that takes this crate alone
+# builds none of tokio's runtime (no-crate-keeps-state-or-outlives-its-call).
+tokio = { version = "1", default-features = false, features = ["sync"] }
 
 [lib]
 doctest = false
