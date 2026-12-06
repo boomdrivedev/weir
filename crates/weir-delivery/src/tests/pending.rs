@@ -2,16 +2,16 @@
 //! records their caller passes", "pending gives every delivery a reader has
 //! not confirmed", "pending marks a delivery expired at its expiry", "pending
 //! says whether a reader's name is known", "pending lists the deliveries
-//! done", "pending reads each record once", "A feed's last number is the
-//! highest number its records hold", "pending gives each reader's position and the
-//! feed's last number", "Every call reads the earlier majors numbered in
-//! their order" and "A reader's position in an earlier feed is
-//! the end of its unbroken run"
-//! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
+//! done", "pending reads each record once", "The log's last number is
+//! the highest its records hold", "pending gives each reader's position and
+//! the log's last number", "Every call reads an earlier log numbered in its
+//! order" and "A reader's position in an earlier log is the end of its
+//! unbroken run"
+//! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
-//! an-earlier-feeds-positions-end-each-readers-unbroken-run,
+//! an-earlier-logs-positions-end-each-readers-unbroken-run,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
-//! an-answer-of-what-is-owed-says-whether-the-readers-name-is-known,
+//! an-answer-of-what-is-pending-says-whether-the-readers-name-is-known,
 //! the-delivery-calls-are-functions-over-records-and-times).
 
 use crate::{
@@ -236,7 +236,7 @@ fn a_delivery_one_reader_has_confirmed() {
     assert_eq!(
         delivered,
         ["reviewer"],
-        "its hand-overs to that reader alone"
+        "its handover records to that reader alone"
     );
     assert!(pending.done.is_empty());
     assert_eq!(positions(&pending), [("planner", 1, "place/7f3a/end/2")]);
@@ -338,7 +338,7 @@ fn a_number_held_twice() {
 }
 
 #[test]
-fn an_earlier_feed_numbered() {
+fn an_earlier_log_numbered() {
     let records = [
         earlier("a", &["ops"]),
         earlier("b", &["ops"]),
@@ -362,7 +362,7 @@ fn an_earlier_feed_numbered() {
 }
 
 #[test]
-fn an_earlier_feed_loses_nothing_pending() {
+fn an_earlier_log_loses_nothing_pending() {
     let records = [
         earlier("a", &["ops"]),
         earlier("b", &["ops"]),
@@ -428,7 +428,7 @@ fn a_call_made_twice() {
 }
 
 #[test]
-fn hand_overs_of_two_deliveries_interleaved() {
+fn handover_records_of_two_deliveries_interleaved() {
     let records = [
         delivery("a", 1, &["planner", "reviewer"], 604800),
         handover("a", "planner", "notice", "2026-11-08T10:02:01-05:00"),

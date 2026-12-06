@@ -1,8 +1,10 @@
 //! Deliveries: one message a deliverer owes one or more readers, recorded
-//! once under its key with the next number of the deliverer's feed, and
+//! once under its key with the next number of the deliverer's log, and
 //! pending for each reader it names while it lies after that reader's position
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
-//! a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+//! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+//! Its calls, answers and fields take the terms of message logs
+//! (weirs-delivery-form-uses-the-terms-of-message-logs).
 //!
 //! The crate holds the four records, `weir-delivery/2`,
 //! `weir-handover/1`, `weir-confirmation/2` and `weir-known/1`
@@ -13,11 +15,11 @@
 //! their two spellings, recutils on a shared branch and JSON on a machine;
 //! the calls `record`, `deliver`, `confirm` and `pending`; `read_after`, the
 //! read after a position of a reader with storage of its own
-//! (a-reader-with-storage-reads-its-feed-through-read-after);
+//! (a-reader-with-storage-reads-the-log-after-its-position-through-read-after);
 //! `prune`, the records that stay once a deliverer prunes its done
-//! deliveries (a-prune-keeps-each-readers-position-and-the-feeds-last-number);
+//! deliveries (a-prune-keeps-each-readers-position-and-the-logs-last-number);
 //! `upgrade`, the records in the current majors
-//! (an-earlier-feeds-positions-end-each-readers-unbroken-run); and the
+//! (an-earlier-logs-positions-end-each-readers-unbroken-run); and the
 //! store seam a deliverer implements over its own store.
 //!
 //! Every call answers from the records, the arguments and the times its
@@ -30,9 +32,9 @@
 #![deny(missing_docs)]
 
 mod calls;
-mod feed;
 pub mod json;
 mod kept;
+mod log;
 mod pending;
 pub mod rec;
 mod record;

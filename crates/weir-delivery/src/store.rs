@@ -20,8 +20,8 @@ pub trait Store {
 
     /// Holds `records` after the others, in the order given: every one or
     /// none, saying why where it failed. A store drops no record but those
-    /// `prune` leaves out, so each reader's position and the feed's last
+    /// `prune` leaves out, so each reader's position and the log's last
     /// number stay
-    /// (a-prune-keeps-each-readers-position-and-the-feeds-last-number).
+    /// (a-prune-keeps-each-readers-position-and-the-logs-last-number).
     fn add(&mut self, records: &[Record]) -> Result<(), Self::Error>;
 }

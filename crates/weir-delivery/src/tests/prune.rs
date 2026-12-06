@@ -1,7 +1,7 @@
 //! `prune`, held to delivery-calls' "prune keeps each position and the
-//! feed's last number" and "prune refuses a delivery not done"
-//! (a-prune-keeps-each-readers-position-and-the-feeds-last-number,
-//! a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+//! log's last number" and "prune refuses a delivery not done"
+//! (a-prune-keeps-each-readers-position-and-the-logs-last-number,
+//! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
 use crate::{confirm, deliver, pending, prune, record, Confirmed, Delivered, Record, Recorded};
 
@@ -25,7 +25,7 @@ fn confirmed(records: &mut Vec<Record>, key: &str, reader: &str, at: &str) {
 }
 
 #[test]
-fn a_prune_of_the_feeds_last_delivery() {
+fn a_prune_of_the_logs_last_delivery() {
     let mut records = Vec::new();
     for key in ["d1", "d2", "d3", "d4", "d5"] {
         recorded(&mut records, key, &["planner"]);

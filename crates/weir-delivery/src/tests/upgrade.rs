@@ -1,5 +1,5 @@
-//! `upgrade`, held to delivery-calls' "upgrade gives the records in the
-//! current majors" (an-earlier-feeds-positions-end-each-readers-unbroken-run,
+//! `upgrade`, held to delivery-calls' "upgrade gives an earlier log in the
+//! current majors" (an-earlier-logs-positions-end-each-readers-unbroken-run,
 //! every-record-names-its-format-and-major).
 
 use crate::{json, pending, rec, upgrade, Record};
@@ -18,7 +18,7 @@ const EARLIER: &str = "format: weir-delivery/1\nkey: a\nreader: ops\nmessage: m\
                        format: weir-known/1\nreader: ops\nknown_at: 2026-11-08T10:40:12-05:00\n";
 
 #[test]
-fn an_earlier_feed_upgraded() {
+fn an_earlier_log_upgraded() {
     let records = rec::read(EARLIER).unwrap();
     let upgraded = upgrade(&records).unwrap();
     let lines: Vec<String> = upgraded.iter().map(json::write).collect();

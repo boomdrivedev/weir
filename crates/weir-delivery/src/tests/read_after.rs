@@ -1,6 +1,6 @@
 //! `read_after`, held to delivery-calls' "read_after gives a reader with
 //! storage the deliveries after its position"
-//! (a-reader-with-storage-reads-its-feed-through-read-after,
+//! (a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
 //! a-reader-keeps-its-own-position).
 
 use crate::{read_after, record, ReadAfter, Record, Recorded};
@@ -8,7 +8,7 @@ use crate::{read_after, record, ReadAfter, Record, Recorded};
 const AT: &str = "2026-11-08T10:02:00-05:00";
 
 /// Deliveries numbered 1 and 3 for `planner` and 2 for `reviewer`.
-fn feed() -> Vec<Record> {
+fn log() -> Vec<Record> {
     let mut records = Vec::new();
     for (key, reader) in [("a", "planner"), ("b", "reviewer"), ("c", "planner")] {
         match record(&records, key, "m", &[reader], AT, 604800).unwrap() {
@@ -29,7 +29,7 @@ fn given(read: &ReadAfter) -> Vec<(&str, u64)> {
 
 #[test]
 fn a_read_after_a_position() {
-    let records = feed();
+    let records = log();
     let kept = records.clone();
     let read = read_after(&records, 1, Some("planner")).unwrap();
     assert_eq!(given(&read), [("c", 3)]);
@@ -41,7 +41,7 @@ fn a_read_after_a_position() {
 
 #[test]
 fn a_read_after_a_position_for_every_reader() {
-    let records = feed();
+    let records = log();
     let read = read_after(&records, 1, None).unwrap();
     assert_eq!(given(&read), [("b", 2), ("c", 3)]);
     assert_eq!(read.last, 3);

@@ -1,8 +1,8 @@
-//! `deliver`, held to delivery-calls' "deliver returns a hand-over, which
+//! `deliver`, held to delivery-calls' "deliver returns a handover record, which
 //! confirms nothing by itself", "A reader confirms on receipt in the call
 //! that delivers to it" and "deliver adds nothing at or before a position,
 //! and refuses a reader not named"
-//! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+//! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
 use crate::{confirm, deliver, pending, record, Confirmed, Delivered, Record, Recorded};
 
@@ -50,12 +50,12 @@ fn a_delivery_by_a_notice() {
     assert_eq!(
         planner.deliveries[0].handovers,
         std::slice::from_ref(handover),
-        "still pending, with that hand-over"
+        "still pending, with that handover record"
     );
     assert!(pending.done.is_empty());
     assert!(
         pending.positions.is_empty(),
-        "the hand-over moves no position"
+        "the handover record moves no position"
     );
 }
 
@@ -89,7 +89,7 @@ fn a_reader_that_confirms_on_receipt() {
     assert_eq!(
         add[1..],
         confirmed[..],
-        "what confirm gives, after the hand-over"
+        "what confirm gives, after the handover record"
     );
 }
 

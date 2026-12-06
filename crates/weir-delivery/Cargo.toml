@@ -1,6 +1,6 @@
 [package]
 name = "weir-delivery"
-description = "A delivery, one message a deliverer owes its readers, numbered in the deliverer's feed and pending for each reader while it lies after that reader's position: its four records spelled in recutils and JSON, and record, deliver, confirm, pending, read_after, prune and upgrade as functions over a deliverer's records (statement 100 to 113; C.8)"
+description = "A delivery, one message a deliverer owes its readers, numbered in the deliverer's log and pending for each reader while it lies after that reader's position: its four records spelled in recutils and JSON, and record, deliver, confirm, pending, read_after, prune and upgrade as functions over a deliverer's records (statement 100 to 113; C.8)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

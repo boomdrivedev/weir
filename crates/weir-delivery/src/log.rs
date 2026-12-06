@@ -1,16 +1,16 @@
-//! The feed: a deliverer's records read once into what every call reads
-//! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
+//! The log: a deliverer's records read once into what every call reads
+//! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 //! It holds the first delivery under each key, in number order
 //! (a-second-record-under-a-held-key-returns-the-delivery-that-stands);
 //! each reader's position, the highest number of its confirmations; each
-//! hand-over by its key and reader; each known name; and the feed's last
+//! handover record by its key and reader; each known name; and the log's last
 //! number, the highest number a delivery or a confirmation holds, 0 where
-//! none does. A feed holding two deliveries under one number and two keys
+//! none does. A log holding two deliveries under one number and two keys
 //! is refused, naming `number`.
 //!
 //! The earlier majors are read numbered in their order
-//! (an-earlier-feeds-positions-end-each-readers-unbroken-run): the first
+//! (an-earlier-logs-positions-end-each-readers-unbroken-run): the first
 //! `weir-delivery/1` under each key one past the highest number of the
 //! deliveries before it, and each reader's `weir-confirmation/1` records as
 //! one position, at the last delivery of the unbroken run, from the first
@@ -26,7 +26,7 @@ use crate::record::{Confirmation, Delivery, Earlier, Handover, Record};
 use crate::text::{Key, Number, Reader};
 
 /// What the current majors make of a record that is not written in them,
-/// or that every call passes over (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+/// or that every call passes over (an-earlier-logs-positions-end-each-readers-unbroken-run).
 enum Upgraded<'a> {
     /// A `weir-delivery/1` first under its key: the delivery under it,
     /// numbered.
@@ -39,7 +39,7 @@ enum Upgraded<'a> {
     Left,
 }
 
-/// A reader's run of confirmed deliveries in an earlier feed, from the
+/// A reader's run of confirmed deliveries in an earlier log, from the
 /// first delivery naming it in number order: its last confirmed delivery's
 /// place among the deliveries and its confirmation's place among the
 /// records, where one is, and whether a delivery naming the reader came
@@ -51,7 +51,7 @@ struct Run {
 }
 
 /// A deliverer's records, read once.
-pub(crate) struct Feed<'a> {
+pub(crate) struct Log<'a> {
     records: &'a [Record],
     /// The first delivery under each key, in number order.
     deliveries: Vec<Cow<'a, Delivery>>,
@@ -62,7 +62,7 @@ pub(crate) struct Feed<'a> {
     positions: Vec<(usize, Cow<'a, Confirmation>)>,
     /// Each reader's place in `positions`.
     readers: HashMap<&'a Reader, usize>,
-    /// Each hand-over by its key and reader, in the order added.
+    /// Each handover record by its key and reader, in the order added.
     handovers: HashMap<(&'a Key, &'a Reader), Vec<&'a Handover>>,
     known: HashSet<&'a Reader>,
     last: u64,
@@ -71,11 +71,11 @@ pub(crate) struct Feed<'a> {
     upgraded: HashMap<usize, Upgraded<'a>>,
 }
 
-impl<'a> Feed<'a> {
-    /// The feed `records` hold; or a refusal naming `number` where two
+impl<'a> Log<'a> {
+    /// The log `records` hold; or a refusal naming `number` where two
     /// deliveries under two keys hold one number, or where an earlier
     /// delivery's number would pass the largest.
-    pub(crate) fn read(records: &'a [Record]) -> Result<Feed<'a>, Refusal> {
+    pub(crate) fn read(records: &'a [Record]) -> Result<Log<'a>, Refusal> {
         let mut firsts: Vec<(&'a Key, Cow<'a, Delivery>)> = Vec::new();
         let mut held: HashSet<&'a Key> = HashSet::new();
         let mut highest: u64 = 0;
@@ -152,7 +152,7 @@ impl<'a> Feed<'a> {
             .collect();
         let mut candidates: Vec<(usize, Cow<'a, Confirmation>)> = Vec::new();
         let mut from_earlier: HashMap<&'a Reader, (u64, usize)> = HashMap::new();
-        for (reader, at, position) in Feed::earlier_positions(records, &firsts, &earlier) {
+        for (reader, at, position) in Log::earlier_positions(records, &firsts, &earlier) {
             from_earlier.insert(reader, (position.number.get(), at));
             upgraded.insert(at, Upgraded::Position(position.clone()));
             candidates.push((at, Cow::Owned(position)));
@@ -183,7 +183,7 @@ impl<'a> Feed<'a> {
             .enumerate()
             .map(|(place, (at, _))| (reader_at(records, *at), place))
             .collect();
-        Ok(Feed {
+        Ok(Log {
             records,
             deliveries: firsts.into_iter().map(|(_, delivery)| delivery).collect(),
             keys,
@@ -200,7 +200,7 @@ impl<'a> Feed<'a> {
     /// the place of the confirmation it is read from: the last delivery of
     /// its unbroken run of confirmed deliveries, from the first delivery
     /// naming it in number order, at the time of its confirmation
-    /// (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+    /// (an-earlier-logs-positions-end-each-readers-unbroken-run).
     fn earlier_positions(
         records: &'a [Record],
         firsts: &[(&'a Key, Cow<'a, Delivery>)],
@@ -299,7 +299,7 @@ impl<'a> Feed<'a> {
         self.positions.iter().map(|(_, position)| &**position)
     }
 
-    /// Each hand-over of the delivery under `key` to `reader`, in the order
+    /// Each handover record of the delivery under `key` to `reader`, in the order
     /// added.
     pub(crate) fn handovers<'s>(&'s self, key: &'s Key, reader: &'s Reader) -> &'s [&'a Handover] {
         let handovers: &'s HashMap<(&'s Key, &'s Reader), Vec<&'a Handover>> = &self.handovers;
@@ -313,14 +313,14 @@ impl<'a> Feed<'a> {
         self.known.contains(reader)
     }
 
-    /// The feed's last number: the highest number a delivery or a
+    /// The log's last number: the highest number a delivery or a
     /// confirmation of the records holds, 0 where none does.
     pub(crate) fn last(&self) -> u64 {
         self.last
     }
 
     /// The records in the current majors, in the order given, each with
-    /// its place among the records (an-earlier-feeds-positions-end-each-readers-unbroken-run):
+    /// its place among the records (an-earlier-logs-positions-end-each-readers-unbroken-run):
     /// each `weir-delivery/1` first under its key as the delivery every
     /// call reads, numbered; each reader's position from its
     /// `weir-confirmation/1` records in the place of the confirmation it is
@@ -336,7 +336,7 @@ impl<'a> Feed<'a> {
                 Some(Upgraded::Numbered(key)) => {
                     let delivery = self
                         .delivery(key)
-                        .expect("a numbered delivery is the feed's");
+                        .expect("a numbered delivery is the log's");
                     Some((at, delivery.clone().into()))
                 }
                 Some(Upgraded::Position(position)) => Some((at, position.clone().into())),

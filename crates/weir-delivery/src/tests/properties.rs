@@ -1,10 +1,10 @@
-//! The rules over every feed, each one property test
+//! The rules over every log, each one property test
 //! (a-rule-over-every-input-is-one-property-test,
-//! a-pattern-lives-in-code-that-agents-call): an earlier feed and its
+//! a-pattern-lives-in-code-that-agents-call): an earlier log and its
 //! upgrade answer alike
-//! (an-earlier-feeds-positions-end-each-readers-unbroken-run), and a prune
-//! of every done delivery keeps each reader's position and the feed's last
-//! number (a-prune-keeps-each-readers-position-and-the-feeds-last-number).
+//! (an-earlier-logs-positions-end-each-readers-unbroken-run), and a prune
+//! of every done delivery keeps each reader's position and the log's last
+//! number (a-prune-keeps-each-readers-position-and-the-logs-last-number).
 
 use proptest::prelude::*;
 
@@ -32,7 +32,7 @@ fn time(n: usize) -> String {
     format!("2026-11-08T{:02}:{:02}:00-05:00", 11 + n / 60, n % 60)
 }
 
-/// One record of an earlier feed, by the place of its key among a few and
+/// One record of an earlier log, by the place of its key among a few and
 /// of its reader among `READERS`.
 #[derive(Clone, Debug)]
 enum Earlier {
@@ -53,8 +53,8 @@ fn earlier() -> impl Strategy<Value = Earlier> {
     ]
 }
 
-/// The records of an earlier feed, in the order generated.
-fn earlier_feed(items: &[Earlier]) -> Vec<Record> {
+/// The records of an earlier log, in the order generated.
+fn earlier_log(items: &[Earlier]) -> Vec<Record> {
     let key = |key: usize| Key::parse(&format!("place/7f3a/end/{key}")).unwrap();
     let reader = |reader: usize| Reader::parse(READERS[reader]).unwrap();
     items
@@ -182,17 +182,17 @@ fn called(calls: &[Call]) -> Vec<Record> {
 
 proptest! {
     #[test]
-    fn an_earlier_feed_and_its_upgrade_answer_alike(
+    fn an_earlier_log_and_its_upgrade_answer_alike(
         items in prop::collection::vec(earlier(), 0..24)
     ) {
-        let records = earlier_feed(&items);
+        let records = earlier_log(&items);
         let upgraded = upgrade(&records).unwrap();
         prop_assert!(upgraded.iter().all(|record| !matches!(record, Record::Earlier(_))));
         prop_assert_eq!(pending(&upgraded, NOW).unwrap(), pending(&records, NOW).unwrap());
     }
 
     #[test]
-    fn a_let_go_keeps_each_position_and_the_last_number(
+    fn a_prune_keeps_each_position_and_the_last_number(
         calls in prop::collection::vec(call(), 0..32)
     ) {
         let records = called(&calls);
