@@ -2,15 +2,15 @@
 //! written once and never changed: what happens to a delivery is added
 //! beside it (a-delivery-is-recorded-once-per-key-and-never-changes). Each
 //! names its format (every-record-names-its-format-and-major). A delivery
-//! holds its number in its deliverer's feed, and a confirmation the number
+//! holds its number in its deliverer's log, and a confirmation the number
 //! of its reader's position
 //! (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 
 use crate::calls::Refusal;
 use crate::text::{Key, Message, Number, Reader, Span, Time, Way};
 
-/// `weir-delivery/2`: one message a deliverer owes its readers, under its
-/// key and its number in the deliverer's feed, with when it was recorded
+/// `weir-delivery/2`: one message a deliverer records for its readers, under its
+/// key and its number in the deliverer's log, with when it was recorded
 /// and when it expires
 /// (a-delivery-is-recorded-once-per-key-and-never-changes,
 /// a-deliverys-number-and-its-readers-position-are-written-in-its-records,
@@ -25,14 +25,14 @@ pub struct Delivery {
     expires_at: Time,
 }
 
-/// `weir-handover/1`: a delivery handed to one of its readers, the way its
+/// `weir-handover/1`: a delivery delivered to one of its readers, the way its
 /// deliverer names, and when; it moves no position
-/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+/// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Handover {
     /// The delivery's key.
     pub key: Key,
-    /// The reader it was handed to.
+    /// The reader it was delivered to.
     pub reader: Reader,
     /// The way, as its deliverer names it.
     pub by: Way,
@@ -43,7 +43,7 @@ pub struct Handover {
 /// `weir-confirmation/2`: a reader's confirmation of the last delivery it
 /// took, naming its key and holding its number, which is the reader's
 /// position once no confirmation of the reader holds a higher one
-/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
+/// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 /// a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Confirmation {
@@ -58,7 +58,7 @@ pub struct Confirmation {
 }
 
 /// `weir-known/1`: a name a reader has confirmed under, and when it first
-/// did (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
+/// did (an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Known {
     /// The name.
@@ -71,7 +71,7 @@ pub struct Known {
 /// read and spelled back as written
 /// (every-record-names-its-format-and-major). Every call reads the first
 /// under its key numbered by its place
-/// (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+/// (an-earlier-logs-positions-end-each-readers-unbroken-run).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EarlierDelivery {
     key: Key,
@@ -85,7 +85,7 @@ pub struct EarlierDelivery {
 /// naming a delivery's key alone, read and spelled back as written
 /// (every-record-names-its-format-and-major). Every call reads a reader's
 /// confirmations of it as one position
-/// (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+/// (an-earlier-logs-positions-end-each-readers-unbroken-run).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EarlierConfirmation {
     /// The delivery's key.
@@ -122,7 +122,7 @@ pub enum Record {
 
 /// The format of a delivery.
 pub const DELIVERY: &str = "weir-delivery/2";
-/// The format of a hand-over.
+/// The format of a handover record.
 pub const HANDOVER: &str = "weir-handover/1";
 /// The format of a confirmation.
 pub const CONFIRMATION: &str = "weir-confirmation/2";
@@ -150,7 +150,7 @@ pub(crate) fn readers(readers: Vec<Reader>, field: &str) -> Result<Vec<Reader>, 
 
 impl Delivery {
     /// The delivery of `message` to `readers` under `key`, numbered
-    /// `number` in its deliverer's feed, recorded at `recorded_at` and
+    /// `number` in its deliverer's log, recorded at `recorded_at` and
     /// expiring `span` after it, at its offset
     /// (a-delivery-is-recorded-once-per-key-and-never-changes,
     /// a-deliverys-number-and-its-readers-position-are-written-in-its-records,
@@ -204,7 +204,7 @@ impl Delivery {
         &self.key
     }
 
-    /// Its number in its deliverer's feed
+    /// Its number in its deliverer's log
     /// (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
     pub fn number(&self) -> Number {
         self.number
@@ -280,7 +280,7 @@ impl EarlierDelivery {
 
     /// It in the current major, numbered `number`, its key, readers,
     /// message and times as written
-    /// (an-earlier-feeds-positions-end-each-readers-unbroken-run).
+    /// (an-earlier-logs-positions-end-each-readers-unbroken-run).
     pub(crate) fn numbered(&self, number: Number) -> Delivery {
         Delivery {
             key: self.key.clone(),

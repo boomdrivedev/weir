@@ -1,5 +1,5 @@
 //! A delivery's records in JSON, held to delivery-records' "The records are
-//! spelled in JSON" and "A number is a whole number from one"
+//! spelled in JSON lines" and "A number is a whole number from one"
 //! (weir-delivery-alone-spells-a-deliverys-records,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 
@@ -66,17 +66,17 @@ fn the_statements_example_read() {
     }
 }
 
-/// A feed of the current majors: a delivery numbered 1, its hand-over, the
+/// A log of the current majors: a delivery numbered 1, its handover record, the
 /// confirmation of it holding its number, and the name known.
-const FEED: &str = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "number": 1, "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
+const LOG: &str = r#"{"format": "weir-delivery/2", "key": "place/7f3a/end/2", "number": 1, "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
 {"format": "weir-handover/1", "key": "place/7f3a/end/2", "reader": "planner", "by": "notice", "at": "2026-11-08T10:02:05-05:00"}
 {"format": "weir-confirmation/2", "key": "place/7f3a/end/2", "number": 1, "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}
 {"format": "weir-known/1", "reader": "planner", "known_at": "2026-11-08T10:40:12-05:00"}
 "#;
 
 #[test]
-fn a_feed_of_the_current_majors_read() {
-    let records = json::read_lines(FEED).unwrap();
+fn a_log_of_the_current_majors_read() {
+    let records = json::read_lines(LOG).unwrap();
     let [Record::Delivery(delivery), Record::Handover(handover), Record::Confirmation(confirmation), Record::Known(known)] =
         records.as_slice()
     else {
@@ -102,7 +102,7 @@ fn a_feed_of_the_current_majors_read() {
     assert_eq!(known.reader.as_str(), "planner");
     assert_eq!(
         json::write_lines(&records),
-        FEED,
+        LOG,
         "spelled back byte for byte"
     );
 }

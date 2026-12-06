@@ -1,5 +1,5 @@
 # A delivery recorded for two readers, with no record before it: the one
-# weir-delivery/2 to add, numbered 1, the first of its feed
+# weir-delivery/2 to add, numbered 1, the first of its log
 # (a-deliverys-number-and-its-readers-position-are-written-in-its-records), its
 # readers in the order given, expiring a week after it was recorded, at
 # its offset.

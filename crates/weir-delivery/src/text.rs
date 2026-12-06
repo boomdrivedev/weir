@@ -1,7 +1,7 @@
 //! The values a delivery's records hold: a key, a reader and a way, each
 //! one line; a message of one or more lines; a time, RFC 3339 with its
 //! offset and kept as written; a span, a whole number of seconds; and a
-//! number in a deliverer's feed, a whole number from one. Each
+//! number in a deliverer's log, a whole number from one. Each
 //! is built only by parsing, which refuses any other text naming the field
 //! it was read for
 //! (a-delivery-is-recorded-once-per-key-and-never-changes), so every value
@@ -82,7 +82,7 @@ one_line!(
 one_line!(
     /// A reader, named as its deliverer names it, never folded in case or
     /// matched loosely
-    /// (an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
+    /// (an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
     Reader,
     "reader",
     "a reader"
@@ -233,7 +233,7 @@ impl Span {
     }
 }
 
-/// A delivery's number in its deliverer's feed, and so a reader's position
+/// A delivery's number in its deliverer's log, and so a reader's position
 /// in it: a whole number from one
 /// (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -276,11 +276,11 @@ impl Number {
         }
     }
 
-    /// The number one past `last`, a feed's last number, 0 where it holds
+    /// The number one past `last`, a log's last number, 0 where it holds
     /// none; or a refusal naming `number` when `last` is the largest.
     pub(crate) fn after(last: u64) -> Result<Number, Refusal> {
         last.checked_add(1)
-            .ok_or_else(|| Refusal::new("number", "the feed's last number is the largest"))
+            .ok_or_else(|| Refusal::new("number", "the log's last number is the largest"))
             .and_then(Number::new)
     }
 

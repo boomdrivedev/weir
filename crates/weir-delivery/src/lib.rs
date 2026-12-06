@@ -1,8 +1,10 @@
-//! Deliveries: one message a deliverer owes one or more readers, recorded
-//! once under its key with the next number of the deliverer's feed, and
-//! owed to each reader it names while it lies past that reader's position
+//! Deliveries: one message a deliverer records for one or more readers,
+//! once under its key with the next number of the deliverer's log, and
+//! pending for each reader it names while it lies after that reader's position
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
-//! a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+//! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+//! Its calls, answers and fields take the terms of message logs
+//! (weirs-delivery-form-uses-the-terms-of-message-logs).
 //!
 //! The crate holds the four records, `weir-delivery/2`,
 //! `weir-handover/1`, `weir-confirmation/2` and `weir-known/1`
@@ -11,37 +13,37 @@
 //! with `weir-delivery/1` and `weir-confirmation/1` of the earlier majors
 //! read and spelled back as written (every-record-names-its-format-and-major);
 //! their two spellings, recutils on a shared branch and JSON on a machine;
-//! the calls `record`, `hand`, `confirm` and `owed`; `past`, the read past
-//! a position of a reader with storage of its own
-//! (a-reader-with-storage-reads-a-feed-past-its-position-through-past);
-//! `let_go`, the records that stay once a deliverer lets go of done
-//! deliveries (a-let-go-keeps-each-readers-position-and-the-feeds-last-number);
+//! the calls `record`, `deliver`, `confirm` and `pending`; `read_after`, the
+//! read after a position of a reader with storage of its own
+//! (a-reader-with-storage-reads-the-log-after-its-position-through-read-after);
+//! `prune`, the records that stay once a deliverer prunes its done
+//! deliveries (a-prune-keeps-each-readers-position-and-the-logs-last-number);
 //! `upgrade`, the records in the current majors
-//! (an-earlier-feeds-positions-end-each-readers-unbroken-run); and the
+//! (an-earlier-logs-positions-end-each-readers-unbroken-run); and the
 //! store seam a deliverer implements over its own store.
 //!
 //! Every call answers from the records, the arguments and the times its
 //! caller passes, and returns the records to add, or those that stay,
-//! without writing them. The crate reads no clock, holds no store, hands
-//! no delivery over and reads no message's words
+//! without writing them. The crate reads no clock, holds no store, delivers
+//! nothing and reads no message's words
 //! (no-crate-keeps-state-or-outlives-its-call,
 //! weir-judges-no-capture-and-starts-no-agent,
 //! the-delivery-calls-are-functions-over-records-and-times).
 #![deny(missing_docs)]
 
 mod calls;
-mod feed;
 pub mod json;
 mod kept;
-mod owed;
+mod log;
+mod pending;
 pub mod rec;
 mod record;
 mod store;
 mod text;
 
-pub use calls::{confirm, hand, record, Confirmed, Handed, Recorded, Refusal};
-pub use kept::{let_go, upgrade};
-pub use owed::{owed, past, Owed, OwedDelivery, Past, ReaderOwed};
+pub use calls::{confirm, deliver, record, Confirmed, Delivered, Recorded, Refusal};
+pub use kept::{prune, upgrade};
+pub use pending::{pending, read_after, Pending, PendingDelivery, PendingReader, ReadAfter};
 pub use record::{
     Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,
     CONFIRMATION, DELIVERY, EARLIER_CONFIRMATION, EARLIER_DELIVERY, HANDOVER, KNOWN,

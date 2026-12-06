@@ -1,12 +1,12 @@
 //! `confirm`, held to delivery-calls' "confirm returns the confirmation to
 //! add", "A position moves forward only" and "confirm refuses a key or a
 //! reader the records do not hold"
-//! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position,
+//! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
-//! an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
+//! an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
 
-use crate::{confirm, owed, record, Confirmed, Record, Recorded};
+use crate::{confirm, pending, record, Confirmed, Record, Recorded};
 
 const KEY: &str = "place/7f3a/end/2";
 const AT: &str = "2026-11-08T10:02:00-05:00";
@@ -78,7 +78,7 @@ fn a_confirmation_at_or_before_the_position() {
         confirm(&records, "place/7f3a/end/3", "planner", moved_at).unwrap(),
     ));
     for key in [KEY, "place/7f3a/end/3"] {
-        let Confirmed::Passed(position) =
+        let Confirmed::AlreadyConfirmed(position) =
             confirm(&records, key, "planner", "2026-11-09T08:00:00-05:00").unwrap()
         else {
             panic!("the position lies at or past `{key}`");
@@ -117,9 +117,9 @@ fn a_confirmation_by_a_reader_not_named() {
 fn an_expired_delivery_confirmed() {
     let mut records = recorded(&["planner"]);
     let late = "2026-11-12T09:00:00-05:00";
-    assert!(owed(&records, late).unwrap().readers[0].deliveries[0].expired);
+    assert!(pending(&records, late).unwrap().readers[0].deliveries[0].expired);
     records.extend(added(confirm(&records, KEY, "planner", late).unwrap()));
-    let owed = owed(&records, late).unwrap();
-    assert!(owed.readers.is_empty(), "{owed:?}");
-    assert_eq!(owed.done.len(), 1);
+    let pending = pending(&records, late).unwrap();
+    assert!(pending.readers.is_empty(), "{pending:?}");
+    assert_eq!(pending.done.len(), 1);
 }

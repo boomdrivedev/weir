@@ -1,12 +1,12 @@
 //! `record`, held to delivery-calls' "record returns the delivery to add",
 //! "record holds a key once", "record refuses a delivery out of its
-//! shape", "The feed's last number is the highest its records hold" and
-//! "Every call reads the earlier majors numbered in their order"
+//! shape", "The log's last number is the highest its records hold" and
+//! "Every call reads an earlier log numbered in its order"
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-second-record-under-a-held-key-returns-the-delivery-that-stands,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
-//! a-let-go-keeps-each-readers-position-and-the-feeds-last-number,
-//! an-earlier-feeds-positions-end-each-readers-unbroken-run,
+//! a-prune-keeps-each-readers-position-and-the-logs-last-number,
+//! an-earlier-logs-positions-end-each-readers-unbroken-run,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 
 use crate::{
@@ -190,7 +190,7 @@ fn deliveries_numbered_in_order() {
 }
 
 #[test]
-fn a_number_after_a_let_go() {
+fn a_number_after_a_prune() {
     let records = [
         delivery("place/7f3a/end/3", 3),
         Confirmation {
@@ -204,12 +204,12 @@ fn a_number_after_a_let_go() {
     assert_eq!(
         recorded_over(&records, "place/7f3a/end/6").number().get(),
         6,
-        "the deliveries numbered 4 and 5, let go of, are never numbered again"
+        "the deliveries numbered 4 and 5, pruned, are never numbered again"
     );
 }
 
 #[test]
-fn a_delivery_recorded_after_an_earlier_feed() {
+fn a_delivery_recorded_after_an_earlier_log() {
     let records = [earlier("a"), earlier("b"), delivery("c", 3)];
     assert_eq!(recorded_over(&records, "d").number().get(), 4);
     let Recorded::Held(held) = record(&records, "b", "m", &["planner"], AT, WEEK).unwrap() else {
