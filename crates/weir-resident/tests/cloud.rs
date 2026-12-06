@@ -28,8 +28,8 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 use weir_attach::{
-    attach, key_for_attach, write_attachment, CallError, HostKey, KeyError, KeyName, KeyStore,
-    SyncToken, Words,
+    attach, key_for_attach, write_attachment, CallError, CallLabels, HostKey, KeyError, KeyName,
+    KeyStore, SyncToken,
 };
 use weir_bounded::Halt;
 use weir_resident::store::{open, OpenStore, Opening};
@@ -86,8 +86,8 @@ fn origin() -> String {
 }
 
 /// The calls' word and scheme.
-fn words() -> Words {
-    Words::new(&given("WEIR_RESIDENT_WORD"), &given("WEIR_RESIDENT_SCHEME")).unwrap()
+fn labels() -> CallLabels {
+    CallLabels::new(&given("WEIR_RESIDENT_WORD"), &given("WEIR_RESIDENT_SCHEME")).unwrap()
 }
 
 /// A request of the stand-in member's page to the cloud's own route
@@ -143,10 +143,10 @@ fn attached_host(code: &str, machine: &str) -> Host {
     let host_toml = scratch.path().join("host.toml");
     let keys = Arc::new(MemoryStore::default());
     let key = key_for_attach(&host_toml, keys.as_ref(), false).unwrap();
-    let attachment = attach(&words(), &origin(), code, &key, machine, &Halt::default()).unwrap();
+    let attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default()).unwrap();
     write_attachment(&host_toml, &attachment).unwrap();
     let tokens = Arc::new(Keeping {
-        attached: AttachedTokens::new(&host_toml, keys, words()),
+        attached: AttachedTokens::new(&host_toml, keys, labels()),
         given: Mutex::default(),
     });
     Host {

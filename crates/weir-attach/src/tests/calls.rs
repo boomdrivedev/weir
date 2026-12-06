@@ -133,10 +133,10 @@ fn the_bodies_of_the_three_calls() {
         ),
         forge_answer(),
     ]);
-    let (words, key, halt) = (example(), rfc_8032_key(), Halt::default());
+    let (labels, key, halt) = (example(), rfc_8032_key(), Halt::default());
     let origin = Origin::read(&worker.origin).unwrap();
     attach(
-        &words,
+        &labels,
         &worker.origin,
         "bda1.acct.code.secret",
         &key,
@@ -144,8 +144,8 @@ fn the_bodies_of_the_three_calls() {
         &halt,
     )
     .unwrap();
-    ask_sync_token(&words, &origin, &key, "test_atlas", TIME, &halt, LIMIT).unwrap();
-    ask_forge_token(&words, &origin, &key, "example/app", TIME, &halt, LIMIT).unwrap();
+    ask_sync_token(&labels, &origin, &key, "test_atlas", TIME, &halt, LIMIT).unwrap();
+    ask_forge_token(&labels, &origin, &key, "example/app", TIME, &halt, LIMIT).unwrap();
     let requests = worker.requests();
     assert_eq!(requests.len(), 3);
     for (request, body) in requests.iter().zip([

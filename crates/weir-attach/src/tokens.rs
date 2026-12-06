@@ -24,7 +24,7 @@ use crate::calls::{ask_forge_token, ask_sync_token, ForgeToken};
 use crate::error::{Call, CallError, Failure};
 use crate::key::key_of;
 use crate::keychain::KeyStore;
-use crate::statement::Words;
+use crate::statement::CallLabels;
 
 /// How long before its end a sync token is due for renewal: a third of its
 /// fifteen minutes, and the statement's window, so a host whose clock is
@@ -113,7 +113,7 @@ impl fmt::Debug for SyncToken {
 /// `host.toml` is at the path, the host is not attached, and nothing is
 /// sent.
 pub fn sync_token(
-    words: &Words,
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     store_id: &str,
@@ -121,12 +121,12 @@ pub fn sync_token(
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<SyncToken, CallError> {
-    sync_token_within(words, path, store, store_id, held, now, halt, TRY_FOR)
+    sync_token_within(labels, path, store, store_id, held, now, halt, TRY_FOR)
 }
 
 /// [`sync_token`], its try held to `limit`, which a test gives shorter.
 pub(crate) fn sync_token_within(
-    words: &Words,
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     store_id: &str,
@@ -142,7 +142,7 @@ pub(crate) fn sync_token_within(
     let key = key_of(path, &attachment, store)?;
     let origin = &attachment.cloud_origin;
     let answer = ask_sync_token(
-        words,
+        labels,
         origin,
         &key,
         store_id,
@@ -160,19 +160,19 @@ pub(crate) fn sync_token_within(
 /// under a statement of the key that `store` keeps for it at `now`. weir
 /// gives the token to its caller and keeps it nowhere.
 pub fn forge_token(
-    words: &Words,
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     repository: &str,
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<ForgeToken, CallError> {
-    forge_token_within(words, path, store, repository, now, halt, TRY_FOR)
+    forge_token_within(labels, path, store, repository, now, halt, TRY_FOR)
 }
 
 /// [`forge_token`], its try held to `limit`.
 pub(crate) fn forge_token_within(
-    words: &Words,
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     repository: &str,
@@ -184,7 +184,7 @@ pub(crate) fn forge_token_within(
     let key = key_of(path, &attachment, store)?;
     let origin = &attachment.cloud_origin;
     ask_forge_token(
-        words,
+        labels,
         origin,
         &key,
         repository,

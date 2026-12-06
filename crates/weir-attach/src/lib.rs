@@ -37,7 +37,7 @@ pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
 pub use socket::{socket_upgrade, SocketUpgrade};
-pub use statement::Words;
+pub use statement::CallLabels;
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 
 // The calls' bodies, beside the folder `bodies` that weir's generator

@@ -16,7 +16,9 @@ use livestore_sync_cf::make_ws_sync;
 use livestore_sync_cf::transport::{upgrade_headers, ClientOptions, UpgradeHeaders};
 use time::OffsetDateTime;
 use url::Url;
-use weir_attach::{read_attachment, sync_token, CallError, KeyStore, Origin, SyncToken, Words};
+use weir_attach::{
+    read_attachment, sync_token, CallError, CallLabels, KeyStore, Origin, SyncToken,
+};
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::store::{DriveId, OpenError};
@@ -59,7 +61,7 @@ pub trait Tokens: Send + Sync {
 pub struct AttachedTokens {
     host_toml: PathBuf,
     keys: Arc<dyn KeyStore + Send + Sync>,
-    words: Words,
+    labels: CallLabels,
 }
 
 impl AttachedTokens {
@@ -68,12 +70,12 @@ impl AttachedTokens {
     pub fn new(
         host_toml: &Path,
         keys: Arc<dyn KeyStore + Send + Sync>,
-        words: Words,
+        labels: CallLabels,
     ) -> AttachedTokens {
         AttachedTokens {
             host_toml: host_toml.to_path_buf(),
             keys,
-            words,
+            labels,
         }
     }
 }
@@ -82,7 +84,7 @@ impl fmt::Debug for AttachedTokens {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("AttachedTokens")
             .field("host_toml", &self.host_toml)
-            .field("words", &self.words)
+            .field("labels", &self.labels)
             .finish_non_exhaustive()
     }
 }
@@ -98,7 +100,7 @@ impl Tokens for AttachedTokens {
         halt: &Halt,
     ) -> Result<SyncToken, CallError> {
         sync_token(
-            &self.words,
+            &self.labels,
             &self.host_toml,
             self.keys.as_ref(),
             store_id,

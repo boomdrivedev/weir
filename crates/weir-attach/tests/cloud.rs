@@ -24,7 +24,7 @@ use tungstenite::http::HeaderValue;
 use tungstenite::{HandshakeError, WebSocket};
 use weir_attach::{
     attach, forge_token, key_for_attach, socket_upgrade, sync_token, write_attachment, Attachment,
-    CallError, Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken, Words,
+    CallError, CallLabels, Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken,
 };
 use weir_bounded::{Halt, TRY_FOR};
 
@@ -56,8 +56,8 @@ fn origin() -> String {
 }
 
 /// The calls' word and scheme.
-fn words() -> Words {
-    Words::new(&given("WEIR_ATTACH_WORD"), &given("WEIR_ATTACH_SCHEME")).unwrap()
+fn labels() -> CallLabels {
+    CallLabels::new(&given("WEIR_ATTACH_WORD"), &given("WEIR_ATTACH_SCHEME")).unwrap()
 }
 
 /// A random UUID of version 4, for a message's id and a drive no account
@@ -130,7 +130,15 @@ fn attached_host() -> Host {
     let path = scratch.path().join("host.toml");
     let store = MemoryStore::default();
     let key = key_for_attach(&path, &store, false).unwrap();
-    let attachment = attach(&words(), &origin(), &code, &key, "studio", &Halt::default()).unwrap();
+    let attachment = attach(
+        &labels(),
+        &origin(),
+        &code,
+        &key,
+        "studio",
+        &Halt::default(),
+    )
+    .unwrap();
     write_attachment(&path, &attachment).unwrap();
     Host {
         _scratch: scratch,
@@ -146,7 +154,7 @@ fn attached_host() -> Host {
 /// Asks for a sync token of `store_id` for `host`, holding `held`.
 fn token(host: &Host, store_id: &str, held: Option<SyncToken>) -> Result<SyncToken, CallError> {
     sync_token(
-        &words(),
+        &labels(),
         &host.path,
         &host.store,
         store_id,
@@ -206,8 +214,13 @@ fn open(
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn a_socket_opened_on_the_upgrade() {
     let host = attached_host();
-    let upgrade =
-        socket_upgrade(&words(), &host.path, &host.store, OffsetDateTime::now_utc()).unwrap();
+    let upgrade = socket_upgrade(
+        &labels(),
+        &host.path,
+        &host.store,
+        OffsetDateTime::now_utc(),
+    )
+    .unwrap();
     assert_eq!(
         upgrade.address(),
         format!("{}/host/v1/connect", origin().replacen("http", "ws", 1))
@@ -270,7 +283,7 @@ fn attached_given_and_renewed() {
 fn an_attach_resent() {
     let host = attached_host();
     let again = attach(
-        &words(),
+        &labels(),
         &origin(),
         &host.code,
         &host.key,
@@ -294,7 +307,7 @@ fn a_store_of_no_drive_of_the_account() {
 fn a_forge_tokens_statement_taken() {
     let host = attached_host();
     let error = forge_token(
-        &words(),
+        &labels(),
         &host.path,
         &host.store,
         "example/app",

@@ -1,12 +1,13 @@
-//! The statement a host's key signs for a call: its context, and the
-//! header that carries it (host-calls).
+//! The statement that a host's key signs for each call, and the
+//! `Authorization` header that carries it.
 //!
-//! A context is `<word>.v1 <name>`, then each field after a NUL byte. The
-//! word and the header's scheme are the caller's, a fixed part of host
-//! calls version 1, so weir names no tool
+//! The signed bytes, the context, are `<statement prefix>.v1 <name>`
+//! followed by each field, with a NUL byte before each field. The caller
+//! supplies the statement prefix and the header's auth scheme, which are
+//! fixed for version 1 of the host calls, so weir's code names no tool
 //! (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller).
-//! The time is the caller's, in whole Unix seconds: the crate reads no
-//! clock.
+//! The caller also supplies the time, in whole Unix seconds; the crate never
+//! reads a clock.
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -15,56 +16,60 @@ use sha2::{Digest, Sha256};
 use crate::error::{Call, CallError};
 use crate::key::HostKey;
 
-/// The calls' first word and the header's scheme, which the caller gives.
+/// The two labels that every host call carries, both supplied by the
+/// caller: the prefix of each signed statement and the scheme of the
+/// `Authorization` header.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Words {
-    word: String,
-    scheme: String,
+pub struct CallLabels {
+    statement_prefix: String,
+    auth_scheme: String,
 }
 
-impl Words {
-    /// The words `word`, lowercase letters and digits starting with a
-    /// letter, and `scheme`, letters and digits starting with a letter,
-    /// each refused, naming it, before any call.
-    pub fn new(word: &str, scheme: &str) -> Result<Words, CallError> {
+impl CallLabels {
+    /// Checks and keeps the two labels. `statement_prefix` must be
+    /// lowercase ASCII letters and digits, starting with a letter;
+    /// `auth_scheme` must be ASCII letters and digits, starting with a
+    /// letter. A label that fails its check is refused, by name, before
+    /// any call is made.
+    pub fn new(statement_prefix: &str, auth_scheme: &str) -> Result<CallLabels, CallError> {
         let starts = |text: &str| text.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
-        let word_ok = starts(word)
-            && word
+        let prefix_ok = starts(statement_prefix)
+            && statement_prefix
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
-        if !word_ok {
+        if !prefix_ok {
             return Err(CallError::Given(format!(
                 "`{}` is no word of the calls: lowercase letters and digits, starting with a letter",
-                word.escape_debug()
+                statement_prefix.escape_debug()
             )));
         }
-        if !(starts(scheme) && scheme.chars().all(|c| c.is_ascii_alphanumeric())) {
+        if !(starts(auth_scheme) && auth_scheme.chars().all(|c| c.is_ascii_alphanumeric())) {
             return Err(CallError::Given(format!(
                 "`{}` is no scheme of the calls: letters and digits, starting with a letter",
-                scheme.escape_debug()
+                auth_scheme.escape_debug()
             )));
         }
-        Ok(Words {
-            word: word.to_string(),
-            scheme: scheme.to_string(),
+        Ok(CallLabels {
+            statement_prefix: statement_prefix.to_string(),
+            auth_scheme: auth_scheme.to_string(),
         })
     }
 
-    /// The statement's first word.
-    pub fn word(&self) -> &str {
-        &self.word
+    /// The prefix that begins each signed statement.
+    pub fn statement_prefix(&self) -> &str {
+        &self.statement_prefix
     }
 
-    /// The header's scheme.
-    pub fn scheme(&self) -> &str {
-        &self.scheme
+    /// The scheme of the `Authorization` header.
+    pub fn auth_scheme(&self) -> &str {
+        &self.auth_scheme
     }
 }
 
-/// The bytes of a context: `<word>.v1 <name>`, then each field after a NUL
-/// byte.
-pub(crate) fn context(words: &Words, name: &str, fields: &[&[u8]]) -> Vec<u8> {
-    let mut bytes = format!("{}.v1 {name}", words.word).into_bytes();
+/// The bytes that a key signs: `<statement prefix>.v1 <name>`, then each
+/// field with a NUL byte before it.
+pub(crate) fn context(labels: &CallLabels, name: &str, fields: &[&[u8]]) -> Vec<u8> {
+    let mut bytes = format!("{}.v1 {name}", labels.statement_prefix).into_bytes();
     for field in fields {
         bytes.push(0);
         bytes.extend_from_slice(field);
@@ -72,7 +77,7 @@ pub(crate) fn context(words: &Words, name: &str, fields: &[&[u8]]) -> Vec<u8> {
     bytes
 }
 
-/// 16 fresh bytes of the operating system's random source, for one
+/// 16 fresh bytes from the operating system's random source, used as one
 /// statement's nonce.
 pub(crate) fn fresh_nonce() -> Result<[u8; 16], CallError> {
     let mut nonce = [0u8; 16];
@@ -84,8 +89,9 @@ pub(crate) fn fresh_nonce() -> Result<[u8; 16], CallError> {
     Ok(nonce)
 }
 
-/// Refuses a store id or a repository that is empty or holds a NUL byte,
-/// naming it, so that no field of a context can end early.
+/// Refuses an empty store id or repository, or one that contains a NUL
+/// byte, so that no field can end a context early. `what` names the value
+/// in the error.
 pub(crate) fn field(what: &str, value: &str) -> Result<(), CallError> {
     if value.is_empty() {
         return Err(CallError::Given(format!(
@@ -101,17 +107,17 @@ pub(crate) fn field(what: &str, value: &str) -> Result<(), CallError> {
     Ok(())
 }
 
-/// The name of the connect's context, the upgrade of the host's socket,
-/// which weir signs and never tries, so no [`Call`] names it.
+/// The context name for the socket upgrade. weir signs the upgrade but
+/// never sends it, so it is not a [`Call`].
 pub(crate) const CONNECT: &str = "connect";
 
-/// The `Authorization` header of a statement at `origin` under the
-/// context named `name`: `<scheme> <key>.<time>.<nonce>.<signature>`, each
-/// byte field in base64url with no padding, the signature the key's over
-/// the context of the origin, the key, the time, the nonce and the fields
-/// `after` the nonce: an ask's one field, and none for the connect.
+/// Builds the `Authorization` header for a statement at `origin` under the
+/// context `name`: `<auth scheme> <key>.<time>.<nonce>.<signature>`, with
+/// each byte field in unpadded base64url. The key signs the context made
+/// of the origin, the public key, the time, the nonce, and then the fields
+/// in `after`: one field for a token request, none for the socket upgrade.
 pub(crate) fn header(
-    words: &Words,
+    labels: &CallLabels,
     key: &HostKey,
     origin: &str,
     time: i64,
@@ -123,20 +129,21 @@ pub(crate) fn header(
     let time = time.to_string();
     let mut fields: Vec<&[u8]> = vec![origin.as_bytes(), &public, time.as_bytes(), nonce];
     fields.extend_from_slice(after);
-    let signature = key.sign(&context(words, name, &fields));
+    let signature = key.sign(&context(labels, name, &fields));
     format!(
         "{} {}.{time}.{}.{}",
-        words.scheme,
+        labels.auth_scheme,
         URL_SAFE_NO_PAD.encode(public),
         URL_SAFE_NO_PAD.encode(nonce),
         URL_SAFE_NO_PAD.encode(signature)
     )
 }
 
-/// The header of an ask for `ask` at `origin` at `time`, under a fresh
-/// nonce, `ask` refused first where it is empty or holds a NUL byte.
+/// The header for a token request that asks for `ask` at `origin` at
+/// `time`, under a fresh nonce. An empty `ask`, or one with a NUL byte, is
+/// refused first, and `what` names it in the error.
 pub(crate) fn statement(
-    words: &Words,
+    labels: &CallLabels,
     key: &HostKey,
     origin: &str,
     time: i64,
@@ -147,7 +154,7 @@ pub(crate) fn statement(
     field(what, ask)?;
     let nonce = fresh_nonce()?;
     Ok(header(
-        words,
+        labels,
         key,
         origin,
         time,
@@ -157,28 +164,28 @@ pub(crate) fn statement(
     ))
 }
 
-/// The header of the connect at `origin` at `time`, under a fresh nonce,
-/// with no field after the nonce.
+/// The header for the socket upgrade at `origin` at `time`, under a fresh
+/// nonce, with no field after the nonce.
 pub(crate) fn connect(
-    words: &Words,
+    labels: &CallLabels,
     key: &HostKey,
     origin: &str,
     time: i64,
 ) -> Result<String, CallError> {
     let nonce = fresh_nonce()?;
-    Ok(header(words, key, origin, time, &nonce, CONNECT, &[]))
+    Ok(header(labels, key, origin, time, &nonce, CONNECT, &[]))
 }
 
-/// `sha256:` and the lowercase hex of the SHA-256 digest of the code's
-/// bytes, as the attach's context holds it.
+/// `sha256:` followed by the lowercase hex SHA-256 digest of the code's
+/// bytes. The attach's context carries this digest, not the code.
 pub(crate) fn code_digest(code: &str) -> String {
     let digest = Sha256::digest(code.as_bytes());
     let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     format!("sha256:{hex}")
 }
 
-/// Refuses a code that no header could carry: one that is empty, or holds
-/// a space or a control character, with none of its bytes in the words.
+/// Refuses an attach code that cannot go in a header: an empty one, or one
+/// with a space or a control character. The error does not repeat the code.
 pub(crate) fn sendable_code(code: &str) -> Result<(), CallError> {
     if code.is_empty() || code.chars().any(|c| c == ' ' || c.is_control()) {
         return Err(CallError::Given(
@@ -188,14 +195,19 @@ pub(crate) fn sendable_code(code: &str) -> Result<(), CallError> {
     Ok(())
 }
 
-/// The key's signature of an attach at `origin` with `code`: over
-/// `<word>.v1 attach`, the origin, the code's digest and the key's 32
-/// bytes, in base64url with no padding.
-pub(crate) fn attach_signature(words: &Words, key: &HostKey, origin: &str, code: &str) -> String {
+/// The key's signature for an attach at `origin` with `code`, in unpadded
+/// base64url. It signs `<statement prefix>.v1 attach` with the origin, the
+/// code's digest and the 32 bytes of the public key.
+pub(crate) fn attach_signature(
+    labels: &CallLabels,
+    key: &HostKey,
+    origin: &str,
+    code: &str,
+) -> String {
     let public = key.public();
     let digest = code_digest(code);
     let context = context(
-        words,
+        labels,
         Call::Attach.context_name(),
         &[origin.as_bytes(), digest.as_bytes(), &public],
     );

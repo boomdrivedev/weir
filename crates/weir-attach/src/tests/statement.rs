@@ -8,11 +8,11 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use super::key::rfc_8032_key;
 use crate::error::{Call, CallError};
 use crate::statement::{context, header, statement, CONNECT};
-use crate::Words;
+use crate::CallLabels;
 
 /// The words of the tests, which name no tool.
-pub(crate) fn example() -> Words {
-    Words::new("example", "ExampleHost").unwrap()
+pub(crate) fn example() -> CallLabels {
+    CallLabels::new("example", "ExampleHost").unwrap()
 }
 
 /// Verifies `signature`, in base64url, under RFC 8032's first test key
@@ -30,7 +30,7 @@ pub(crate) fn verifies(signature: &str, message: &[u8]) -> bool {
 
 #[test]
 fn a_word_with_a_space() {
-    let error = Words::new("ex ample", "ExampleHost").unwrap_err();
+    let error = CallLabels::new("ex ample", "ExampleHost").unwrap_err();
     assert!(matches!(error, CallError::Given(_)), "{error:?}");
     assert!(error.to_string().contains("ex ample"), "{error}");
     for (word, scheme) in [
@@ -41,9 +41,9 @@ fn a_word_with_a_space() {
         ("example", "Example-Host"),
         ("example", ""),
     ] {
-        assert!(Words::new(word, scheme).is_err(), "{word} {scheme}");
+        assert!(CallLabels::new(word, scheme).is_err(), "{word} {scheme}");
     }
-    assert!(Words::new("example2", "Example2Host").is_ok());
+    assert!(CallLabels::new("example2", "Example2Host").is_ok());
 }
 
 #[test]

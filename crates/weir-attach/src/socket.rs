@@ -18,7 +18,7 @@ use time::OffsetDateTime;
 use crate::error::CallError;
 use crate::key::key_of;
 use crate::keychain::KeyStore;
-use crate::statement::{connect, Words};
+use crate::statement::{connect, CallLabels};
 use crate::tokens::attached;
 
 /// The route of the host's socket at the cloud's origin.
@@ -65,7 +65,7 @@ impl fmt::Debug for SocketUpgrade {
 /// Where no `host.toml` is at the path, the host is not attached. weir
 /// opens no socket and sends nothing; a header is good for one upgrade.
 pub fn socket_upgrade(
-    words: &Words,
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     now: OffsetDateTime,
@@ -73,7 +73,7 @@ pub fn socket_upgrade(
     let attachment = attached(path)?;
     let key = key_of(path, &attachment, store)?;
     let origin = &attachment.cloud_origin;
-    let authorization = connect(words, &key, origin.as_str(), now.unix_timestamp())?;
+    let authorization = connect(labels, &key, origin.as_str(), now.unix_timestamp())?;
     Ok(SocketUpgrade {
         address: origin.socket_address(ROUTE),
         authorization,

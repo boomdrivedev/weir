@@ -41,7 +41,7 @@ use crate::bodies::{check, v1, Body};
 use crate::error::{Call, CallError, Failure};
 use crate::key::HostKey;
 use crate::origin::Origin;
-use crate::statement::{attach_signature, sendable_code, statement, Words};
+use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
 
 /// The most of an answer weir reads.
 const ANSWER_LIMIT: u64 = 64 * 1024;
@@ -51,19 +51,19 @@ const ANSWER_LIMIT: u64 = 64 * 1024;
 /// gives the attachment the Worker answers, at the cloud's origin. The
 /// caller writes it to `host.toml`, once it has checked that it can.
 pub fn attach(
-    words: &Words,
+    labels: &CallLabels,
     address: &str,
     code: &str,
     key: &HostKey,
     machine: &str,
     halt: &Halt,
 ) -> Result<Attachment, CallError> {
-    attach_within(words, address, code, key, machine, halt, TRY_FOR)
+    attach_within(labels, address, code, key, machine, halt, TRY_FOR)
 }
 
 /// [`attach`], its try held to `limit`, which a test gives shorter.
 pub(crate) fn attach_within(
-    words: &Words,
+    labels: &CallLabels,
     address: &str,
     code: &str,
     key: &HostKey,
@@ -77,7 +77,7 @@ pub(crate) fn attach_within(
     let request = v1::AttachRequest {
         key: URL_SAFE_NO_PAD.encode(key.public()),
         machine: machine.to_string(),
-        signature: attach_signature(words, key, origin.as_str(), code),
+        signature: attach_signature(labels, key, origin.as_str(), code),
     };
     let answer: v1::AttachAnswer = post(
         Call::Attach,
@@ -238,7 +238,7 @@ fn refused_name(refused: &v1::RefusalRefused) -> String {
 /// Asks the Worker at `origin` for a sync token of the store `store_id`,
 /// under a fresh statement of `key` at `time`, in whole Unix seconds.
 pub(crate) fn ask_sync_token(
-    words: &Words,
+    labels: &CallLabels,
     origin: &Origin,
     key: &HostKey,
     store_id: &str,
@@ -248,7 +248,7 @@ pub(crate) fn ask_sync_token(
 ) -> Result<v1::SyncTokenAnswer, CallError> {
     let call = Call::SyncToken;
     let header = statement(
-        words,
+        labels,
         key,
         origin.as_str(),
         time,
@@ -309,7 +309,7 @@ impl fmt::Debug for ForgeToken {
 /// Asks the Worker at `origin` for a forge token of `repository`, an
 /// `owner/name`, under a fresh statement of `key` at `time`.
 pub(crate) fn ask_forge_token(
-    words: &Words,
+    labels: &CallLabels,
     origin: &Origin,
     key: &HostKey,
     repository: &str,
@@ -319,7 +319,7 @@ pub(crate) fn ask_forge_token(
 ) -> Result<ForgeToken, CallError> {
     let call = Call::ForgeToken;
     let header = statement(
-        words,
+        labels,
         key,
         origin.as_str(),
         time,
