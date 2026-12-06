@@ -1,0 +1,11 @@
+# The deliverer prunes the delivery numbered 2, which one of its two
+# readers has not confirmed, its position at 1: refused, naming `keys`, the
+# key and that reader (a-prune-keeps-each-readers-position-and-the-logs-last-number).
+satisfies = [107]
+
+[call.prune]
+keys = ["place/7f3a/end/2"]
+
+[refused]
+field = "keys"
+reason_holds = "`place/7f3a/end/2` is not done: the position of `reviewer` lies before it"

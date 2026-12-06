@@ -19,7 +19,9 @@ pub trait Store {
     fn read(&self) -> Result<Vec<Record>, Self::Error>;
 
     /// Holds `records` after the others, in the order given: every one or
-    /// none, saying why where it failed. A store drops none of them but
-    /// those of a done delivery its deliverer lets go of whole.
+    /// none, saying why where it failed. A store drops no record but those
+    /// `prune` leaves out, so each reader's position and the log's last
+    /// number stay
+    /// (a-prune-keeps-each-readers-position-and-the-logs-last-number).
     fn add(&mut self, records: &[Record]) -> Result<(), Self::Error>;
 }

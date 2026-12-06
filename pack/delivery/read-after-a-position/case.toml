@@ -1,0 +1,15 @@
+# A reader with storage of its own reads after its saved position, 1: the
+# delivery numbered 3 alone names it, and the log's last number is 3,
+# which it saves with its act on what it read. The read adds nothing and
+# holds no position
+# (a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
+# a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+satisfies = [105]
+
+[call.read_after]
+after = 1
+reader = "planner"
+
+[read_after]
+keys = ["place/7f3a/end/3"]
+last = 3

@@ -1,0 +1,25 @@
+format: weir-delivery/2
+key: place/7f3a/end/3
+number: 3
+reader: planner
+message: construct ended: the change is written.
+recorded_at: 2026-11-08T10:02:00-05:00
+expires_at: 2026-11-15T10:02:00-05:00
+
+format: weir-delivery/2
+key: place/7f3a/end/5
+number: 5
+reader: planner
+message: construct ended: the change is written.
+recorded_at: 2026-11-08T10:05:00-05:00
+expires_at: 2026-11-15T10:05:00-05:00
+
+format: weir-confirmation/2
+key: place/7f3a/end/5
+number: 5
+reader: planner
+at: 2026-11-08T10:40:12-05:00
+
+format: weir-known/1
+reader: planner
+known_at: 2026-11-08T10:40:12-05:00

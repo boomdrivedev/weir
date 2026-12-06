@@ -1,16 +1,23 @@
 //! The delivery shape's cases: each holds, in its folder, `case.toml`,
 //! naming its clauses, one delivery call with its arguments and what must
-//! come of it; `start.rec`, the store's starting records in recutils, which
-//! may be absent; and, where the call adds records, `added.rec`, the
-//! records it adds in order. A field the format does not name fails the
-//! read, naming the case and the field.
+//! come of it; `start.rec`, the store's starting records in recutils, of
+//! any major weir-delivery reads, which may be absent; where the call adds
+//! records, `added.rec`, the records it adds in order; and, where the call
+//! is `prune`, `kept.rec`, the records that stay. A field the format does
+//! not name fails the read, naming the case and the field.
 //!
 //! A case names exactly one thing that must come of its call: the records
 //! added (`added.rec`); that the key is held (`held = true`, for `record`);
-//! when the reader first confirmed (`already`, for `hand` and `confirm`);
-//! the refusal, by its field and a phrase of its reason (`[refused]`); or,
-//! for `owed`, each reader owed with its deliveries and the keys done
-//! (`done` and `[[owed]]`).
+//! the reader's position by its number and key (`[position]`, for `deliver`
+//! and `confirm`), where the delivery lies at or before it
+//! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position);
+//! the refusal, by its field and a phrase of its reason (`[refused]`); for
+//! `pending`, each reader with its pending deliveries and the keys done (`done`
+//! and `[[pending]]`); for `read_after`, the keys it gives and the log's last
+//! number (`[read_after]`,
+//! a-reader-with-storage-reads-the-log-after-its-position-through-read-after); or,
+//! for `prune`, the records that stay (`kept.rec`,
+//! a-prune-keeps-each-readers-position-and-the-logs-last-number).
 //!
 //! The run holds a deliverer's store to the cases through its read and add
 //! alone (weir-delivery-alone-spells-a-deliverys-records): a case runs
@@ -20,14 +27,15 @@
 use serde::Deserialize;
 use toml::Value;
 use weir_delivery::{
-    json, rec, Confirmed, Delivery, Handed, Owed, Record, Recorded, Refusal, Store, Time,
+    json, rec, Confirmation, Confirmed, Delivered, Delivery, Pending, ReadAfter, Record, Recorded,
+    Refusal, Store,
 };
 
 use crate::clauses::Clause;
 use crate::pack::{Case, Pack, Shape};
 
 /// The files a delivery case may hold.
-const FILES: [&str; 3] = ["case.toml", "start.rec", "added.rec"];
+const FILES: [&str; 4] = ["case.toml", "start.rec", "added.rec", "kept.rec"];
 
 /// A delivery case, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,7 +61,7 @@ pub enum Call {
         at: String,
         span: u64,
     },
-    Hand {
+    Deliver {
         key: String,
         reader: String,
         by: String,
@@ -65,8 +73,15 @@ pub enum Call {
         reader: String,
         at: String,
     },
-    Owed {
+    Pending {
         now: String,
+    },
+    ReadAfter {
+        after: u64,
+        reader: Option<String>,
+    },
+    Prune {
+        keys: Vec<String>,
     },
 }
 
@@ -75,9 +90,11 @@ impl Call {
     pub fn name(&self) -> &'static str {
         match self {
             Call::Record { .. } => "record",
-            Call::Hand { .. } => "hand",
+            Call::Deliver { .. } => "deliver",
             Call::Confirm { .. } => "confirm",
-            Call::Owed { .. } => "owed",
+            Call::Pending { .. } => "pending",
+            Call::ReadAfter { .. } => "read_after",
+            Call::Prune { .. } => "prune",
         }
     }
 }
@@ -91,19 +108,26 @@ pub enum Outcome {
     /// standing
     /// (a-second-record-under-a-held-key-returns-the-delivery-that-stands).
     Held,
-    /// The reader has confirmed: when it first did
-    /// (a-delivery-is-owed-until-its-reader-confirms-it).
-    Already(String),
+    /// The delivery lies at or before the reader's position: the
+    /// position's number and the key it was confirmed by
+    /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+    Position { number: u64, key: String },
     /// The refusal: its field, and a phrase its reason holds.
     Refused { field: String, reason_holds: String },
-    /// What `owed` gives: each reader owed, in order, and the keys done.
-    Owed {
+    /// What `pending` gives: each reader with deliveries pending, in order,
+    /// and the keys done.
+    Pending {
         readers: Vec<ExpectedReader>,
         done: Vec<String>,
     },
+    /// What `read_after` gives: the keys of the deliveries after the position, in
+    /// number order, and the log's last number.
+    ReadAfter { keys: Vec<String>, last: u64 },
+    /// What `prune` gives: the records that stay, in order.
+    Kept(Vec<Record>),
 }
 
-/// One reader `owed` must give.
+/// One reader `pending` must give.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpectedReader {
     pub reader: String,
@@ -111,13 +135,13 @@ pub struct ExpectedReader {
     pub deliveries: Vec<ExpectedDelivery>,
 }
 
-/// One delivery a reader is owed: its key, whether expired, and the ways of
-/// its hand-overs to that reader, in order.
+/// One delivery pending for a reader: its key, whether expired, and the ways of
+/// its handover records to that reader, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpectedDelivery {
     pub key: String,
     pub expired: bool,
-    pub handed: Vec<String>,
+    pub delivered: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -126,19 +150,22 @@ struct Written {
     satisfies: Vec<Value>,
     call: WrittenCall,
     held: Option<bool>,
-    already: Option<String>,
+    position: Option<WrittenPosition>,
     refused: Option<WrittenRefused>,
     done: Option<Vec<String>>,
-    owed: Option<Vec<WrittenReader>>,
+    pending: Option<Vec<WrittenReader>>,
+    read_after: Option<WrittenReadAfter>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WrittenCall {
     record: Option<WrittenRecord>,
-    hand: Option<WrittenHand>,
+    deliver: Option<WrittenDeliver>,
     confirm: Option<WrittenConfirm>,
-    owed: Option<WrittenOwed>,
+    pending: Option<WrittenPending>,
+    read_after: Option<WrittenReadAfterCall>,
+    prune: Option<WrittenPrune>,
 }
 
 #[derive(Deserialize)]
@@ -153,7 +180,7 @@ struct WrittenRecord {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WrittenHand {
+struct WrittenDeliver {
     key: String,
     reader: String,
     by: String,
@@ -171,8 +198,35 @@ struct WrittenConfirm {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WrittenOwed {
+struct WrittenPending {
     now: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenReadAfterCall {
+    after: u64,
+    reader: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenPrune {
+    keys: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenPosition {
+    number: u64,
+    key: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenReadAfter {
+    keys: Vec<String>,
+    last: u64,
 }
 
 #[derive(Deserialize)]
@@ -196,7 +250,7 @@ struct WrittenDelivery {
     key: String,
     expired: bool,
     #[serde(default)]
-    handed: Vec<String>,
+    delivered: Vec<String>,
 }
 
 /// Reads the delivery case `case`, or names the case and why it does not
@@ -229,9 +283,11 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
     }
     let WrittenCall {
         record,
-        hand,
+        deliver,
         confirm,
-        owed,
+        pending,
+        read_after,
+        prune,
     } = written.call;
     let mut calls = Vec::new();
     calls.extend(record.map(|call| Call::Record {
@@ -241,7 +297,7 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
         at: call.at,
         span: call.span,
     }));
-    calls.extend(hand.map(|call| Call::Hand {
+    calls.extend(deliver.map(|call| Call::Deliver {
         key: call.key,
         reader: call.reader,
         by: call.by,
@@ -253,17 +309,21 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
         reader: call.reader,
         at: call.at,
     }));
-    calls.extend(owed.map(|call| Call::Owed { now: call.now }));
-    let call = match <[Call; 1]>::try_from(calls) {
-        Ok([call]) => call,
-        Err(_) => {
-            return Err(refused(
-                "names no call or more than one: exactly one of `call.record`, `call.hand`, \
-                 `call.confirm` and `call.owed`"
+    calls.extend(pending.map(|call| Call::Pending { now: call.now }));
+    calls.extend(read_after.map(|call| Call::ReadAfter {
+        after: call.after,
+        reader: call.reader,
+    }));
+    calls.extend(prune.map(|call| Call::Prune { keys: call.keys }));
+    let call =
+        match <[Call; 1]>::try_from(calls) {
+            Ok([call]) => call,
+            Err(_) => return Err(refused(
+                "names no call or more than one: exactly one of `call.record`, `call.deliver`, \
+                 `call.confirm`, `call.pending`, `call.read_after` and `call.prune`"
                     .into(),
-            ))
-        }
-    };
+            )),
+        };
     let records = |path: &str| -> Result<Option<Vec<Record>>, String> {
         match case.file(path) {
             None => Ok(None),
@@ -277,6 +337,9 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
     if let Some(added) = records("added.rec")? {
         expected.push(Outcome::Added(added));
     }
+    if let Some(kept) = records("kept.rec")? {
+        expected.push(Outcome::Kept(kept));
+    }
     match written.held {
         Some(true) => expected.push(Outcome::Held),
         Some(false) => {
@@ -286,8 +349,11 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
         }
         None => {}
     }
-    if let Some(time) = written.already {
-        expected.push(Outcome::Already(time));
+    if let Some(position) = written.position {
+        expected.push(Outcome::Position {
+            number: position.number,
+            key: position.key,
+        });
     }
     if let Some(refusal) = written.refused {
         expected.push(Outcome::Refused {
@@ -295,22 +361,22 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
             reason_holds: refusal.reason_holds,
         });
     }
-    if written.done.is_some() || written.owed.is_some() {
-        expected.push(Outcome::Owed {
+    if written.done.is_some() || written.pending.is_some() {
+        expected.push(Outcome::Pending {
             readers: written
-                .owed
+                .pending
                 .unwrap_or_default()
                 .into_iter()
-                .map(|owed| ExpectedReader {
-                    reader: owed.reader,
-                    known: owed.known,
-                    deliveries: owed
+                .map(|pending| ExpectedReader {
+                    reader: pending.reader,
+                    known: pending.known,
+                    deliveries: pending
                         .delivery
                         .into_iter()
                         .map(|delivery| ExpectedDelivery {
                             key: delivery.key,
                             expired: delivery.expired,
-                            handed: delivery.handed,
+                            delivered: delivery.delivered,
                         })
                         .collect(),
                 })
@@ -318,23 +384,31 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
             done: written.done.unwrap_or_default(),
         });
     }
+    if let Some(read_after) = written.read_after {
+        expected.push(Outcome::ReadAfter {
+            keys: read_after.keys,
+            last: read_after.last,
+        });
+    }
     let expected = match <[Outcome; 1]>::try_from(expected) {
         Ok([outcome]) => outcome,
         Err(_) => {
             return Err(refused(
                 "names no expectation or more than one: exactly one of `added.rec`, `held`, \
-                 `already`, `[refused]`, and `done` with `[[owed]]`"
+                 `[position]`, `[refused]`, `done` with `[[pending]]`, `[read_after]` and `kept.rec`"
                     .into(),
             ))
         }
     };
     let fits = match (&call, &expected) {
         (_, Outcome::Refused { .. }) => true,
-        (Call::Owed { .. }, expected) => matches!(expected, Outcome::Owed { .. }),
+        (Call::Pending { .. }, expected) => matches!(expected, Outcome::Pending { .. }),
         (Call::Record { .. }, expected) => matches!(expected, Outcome::Added(_) | Outcome::Held),
-        (Call::Hand { .. } | Call::Confirm { .. }, expected) => {
-            matches!(expected, Outcome::Added(_) | Outcome::Already(_))
+        (Call::Deliver { .. } | Call::Confirm { .. }, expected) => {
+            matches!(expected, Outcome::Added(_) | Outcome::Position { .. })
         }
+        (Call::ReadAfter { .. }, expected) => matches!(expected, Outcome::ReadAfter { .. }),
+        (Call::Prune { .. }, expected) => matches!(expected, Outcome::Kept(_)),
     };
     if !fits {
         return Err(refused(format!(
@@ -356,9 +430,11 @@ pub fn read_delivery_case(case: &Case) -> Result<DeliveryCase, String> {
 enum Answer {
     Add(Vec<Record>),
     Held(Delivery),
-    Already(Time),
+    Position(Confirmation),
     Refused(Refusal),
-    Owed(Owed),
+    Pending(Pending),
+    ReadAfter(ReadAfter),
+    Kept(Vec<Record>),
 }
 
 impl Answer {
@@ -366,9 +442,14 @@ impl Answer {
         match self {
             Answer::Add(records) => format!("{} records to add", records.len()),
             Answer::Held(_) => "the key held".into(),
-            Answer::Already(at) => format!("that the reader confirmed at {at}"),
+            Answer::Position(position) => format!(
+                "the reader's position at {}, by `{}`",
+                position.number, position.key
+            ),
             Answer::Refused(refusal) => format!("a refusal, {refusal}"),
-            Answer::Owed(_) => "what is owed".into(),
+            Answer::Pending(_) => "what is pending".into(),
+            Answer::ReadAfter(_) => "what lies after the position".into(),
+            Answer::Kept(records) => format!("{} records that stay", records.len()),
         }
     }
 }
@@ -378,12 +459,16 @@ impl Outcome {
         match self {
             Outcome::Added(records) => format!("{} records added", records.len()),
             Outcome::Held => "the key held".into(),
-            Outcome::Already(at) => format!("that the reader confirmed at {at}"),
+            Outcome::Position { number, key } => {
+                format!("the reader's position at {number}, by `{key}`")
+            }
             Outcome::Refused {
                 field,
                 reason_holds,
             } => format!("`{field}` refused for a reason holding \"{reason_holds}\""),
-            Outcome::Owed { .. } => "what is owed".into(),
+            Outcome::Pending { .. } => "what is pending".into(),
+            Outcome::ReadAfter { .. } => "what lies after the position".into(),
+            Outcome::Kept(records) => format!("{} records that stay", records.len()),
         }
     }
 }
@@ -406,25 +491,32 @@ fn answer(call: &Call, records: &[Record]) -> Answer {
                 }
             })
         }
-        Call::Hand {
+        Call::Deliver {
             key,
             reader,
             by,
             at,
             confirms,
-        } => weir_delivery::hand(records, key, reader, by, at, *confirms).map(
-            |handed| match handed {
-                Handed::Add(add) => Answer::Add(add),
-                Handed::Confirmed(at) => Answer::Already(at),
-            },
-        ),
+        } => weir_delivery::deliver(records, key, reader, by, at, *confirms).map(|delivered| {
+            match delivered {
+                Delivered::Add(add) => Answer::Add(add),
+                Delivered::AlreadyConfirmed(position) => Answer::Position(position),
+            }
+        }),
         Call::Confirm { key, reader, at } => {
             weir_delivery::confirm(records, key, reader, at).map(|confirmed| match confirmed {
                 Confirmed::Add(add) => Answer::Add(add),
-                Confirmed::Already(at) => Answer::Already(at),
+                Confirmed::AlreadyConfirmed(position) => Answer::Position(position),
             })
         }
-        Call::Owed { now } => weir_delivery::owed(records, now).map(Answer::Owed),
+        Call::Pending { now } => weir_delivery::pending(records, now).map(Answer::Pending),
+        Call::ReadAfter { after, reader } => {
+            weir_delivery::read_after(records, *after, reader.as_deref()).map(Answer::ReadAfter)
+        }
+        Call::Prune { keys } => {
+            let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+            weir_delivery::prune(records, &keys).map(Answer::Kept)
+        }
     };
     answered.unwrap_or_else(Answer::Refused)
 }
@@ -432,41 +524,58 @@ fn answer(call: &Call, records: &[Record]) -> Answer {
 /// Each record of `expected` a store did not read back as written, and
 /// each it read back that is not expected, by its JSON line.
 fn differences(expected: &[Record], read: &[Record]) -> Vec<String> {
-    let mut unmatched: Vec<Option<&Record>> = read.iter().map(Some).collect();
+    differences_said(
+        expected,
+        read,
+        [
+            "not read back",
+            "not expected",
+            "read back in another order than added",
+        ],
+    )
+}
+
+/// Each record of `expected` that `gave` does not hold, and each it holds
+/// that is not expected, by its JSON line, in `words`: what a record
+/// missing is, what one not expected is, and what the same records in
+/// another order are.
+fn differences_said(expected: &[Record], gave: &[Record], words: [&str; 3]) -> Vec<String> {
+    let [missing, extra, order] = words;
+    let mut unmatched: Vec<Option<&Record>> = gave.iter().map(Some).collect();
     let mut said = Vec::new();
     for record in expected {
         match unmatched.iter().position(|left| *left == Some(record)) {
             Some(at) => unmatched[at] = None,
-            None => said.push(format!("not read back: {}", json::write(record))),
+            None => said.push(format!("{missing}: {}", json::write(record))),
         }
     }
     said.extend(
         unmatched
             .into_iter()
             .flatten()
-            .map(|record| format!("not expected: {}", json::write(record))),
+            .map(|record| format!("{extra}: {}", json::write(record))),
     );
-    if said.is_empty() && expected != read {
-        said.push("read back in another order than added".into());
+    if said.is_empty() && expected != gave {
+        said.push(order.into());
     }
     said
 }
 
-/// What `owed` gave, in the case's terms.
-fn as_expected(owed: &Owed) -> (Vec<ExpectedReader>, Vec<String>) {
-    let readers = owed
+/// What `pending` gave, in the case's terms.
+fn as_expected(pending: &Pending) -> (Vec<ExpectedReader>, Vec<String>) {
+    let readers = pending
         .readers
         .iter()
-        .map(|owed| ExpectedReader {
-            reader: owed.reader.to_string(),
-            known: owed.known,
-            deliveries: owed
+        .map(|pending| ExpectedReader {
+            reader: pending.reader.to_string(),
+            known: pending.known,
+            deliveries: pending
                 .deliveries
                 .iter()
-                .map(|owed| ExpectedDelivery {
-                    key: owed.delivery.key().to_string(),
-                    expired: owed.expired,
-                    handed: owed
+                .map(|pending| ExpectedDelivery {
+                    key: pending.delivery.key().to_string(),
+                    expired: pending.expired,
+                    delivered: pending
                         .handovers
                         .iter()
                         .map(|handover| handover.by.to_string())
@@ -475,12 +584,12 @@ fn as_expected(owed: &Owed) -> (Vec<ExpectedReader>, Vec<String>) {
                 .collect(),
         })
         .collect();
-    let done = owed.done.iter().map(ToString::to_string).collect();
+    let done = pending.done.iter().map(ToString::to_string).collect();
     (readers, done)
 }
 
-/// Readers owed, in words: each with whether its name is known and each
-/// delivery's key, owed or expired, and the ways it was handed over.
+/// Readers with deliveries pending, in words: each with whether its name is known and each
+/// delivery's key, pending or expired, and the ways it was delivered.
 fn said_of(readers: &[ExpectedReader]) -> String {
     if readers.is_empty() {
         return "no reader".into();
@@ -495,10 +604,14 @@ fn said_of(readers: &[ExpectedReader]) -> String {
                     let mut said = format!(
                         "`{}` {}",
                         delivery.key,
-                        if delivery.expired { "expired" } else { "owed" }
+                        if delivery.expired {
+                            "expired"
+                        } else {
+                            "pending"
+                        }
                     );
-                    if !delivery.handed.is_empty() {
-                        said.push_str(&format!(", handed by {}", delivery.handed.join(", ")));
+                    if !delivery.delivered.is_empty() {
+                        said.push_str(&format!(", delivered by {}", delivery.delivered.join(", ")));
                     }
                     said
                 })
@@ -516,11 +629,12 @@ fn said_of(readers: &[ExpectedReader]) -> String {
 
 /// Runs `case` through `store`, an empty store its caller hands it: adds
 /// the starting records and reads them back, makes the case's call with
-/// weir's crate over what it read, adds what the call gives, and reads the
-/// store back. Compares the store with the starting records followed by
-/// those the case expects added, record by record, and the answer with the
-/// case's; or names every difference, a record by its JSON line
-/// (weir-delivery-alone-spells-a-deliverys-records).
+/// weir's crate over what it read, adds what the call gives to add, and
+/// reads the store back. Compares the store with the starting records
+/// followed by those the case expects added, record by record, and the
+/// answer with the case's: a position, a read after a position or the
+/// records kept among them; or names every difference, a record by its
+/// JSON line (weir-delivery-alone-spells-a-deliverys-records).
 pub fn run_delivery_case<S: Store>(case: &DeliveryCase, store: &mut S) -> Result<(), Vec<String>> {
     let mut said: Vec<String> = Vec::new();
     let mut say = |difference: String| {
@@ -579,13 +693,46 @@ pub fn run_delivery_case<S: Store>(case: &DeliveryCase, store: &mut S) -> Result
                 ));
             }
         }
-        (Outcome::Already(expected), Answer::Already(at)) => {
-            if at.as_str() != expected {
+        (Outcome::Position { number, key }, Answer::Position(position)) => {
+            if position.number.get() != *number || position.key.as_str() != key {
                 say(format!(
-                    "`{call}` said the reader confirmed at {at}, and the case expects {expected}"
+                    "`{call}` gave {}, and the case expects {}",
+                    answer.said(),
+                    case.expected.said()
                 ));
             }
         }
+        (Outcome::ReadAfter { keys, last }, Answer::ReadAfter(read_after)) => {
+            let gave: Vec<String> = read_after
+                .deliveries
+                .iter()
+                .map(|delivery| delivery.key().to_string())
+                .collect();
+            if gave != *keys {
+                say(format!(
+                    "`read_after` gave [{}], and the case expects [{}]",
+                    gave.join(", "),
+                    keys.join(", ")
+                ));
+            }
+            if read_after.last != *last {
+                say(format!(
+                    "`read_after` gave the last number {}, and the case expects {last}",
+                    read_after.last
+                ));
+            }
+        }
+        (Outcome::Kept(expected), Answer::Kept(kept)) => differences_said(
+            expected,
+            kept,
+            [
+                "`prune` left out",
+                "`prune` kept, and the case does not",
+                "`prune` kept the records in another order than given",
+            ],
+        )
+        .into_iter()
+        .for_each(&mut say),
         (
             Outcome::Refused {
                 field,
@@ -600,18 +747,18 @@ pub fn run_delivery_case<S: Store>(case: &DeliveryCase, store: &mut S) -> Result
                 ));
             }
         }
-        (Outcome::Owed { readers, done }, Answer::Owed(owed)) => {
-            let (gave, gave_done) = as_expected(owed);
+        (Outcome::Pending { readers, done }, Answer::Pending(pending)) => {
+            let (gave, gave_done) = as_expected(pending);
             if gave != *readers {
                 say(format!(
-                    "`owed` gave {}, and the case expects {}",
+                    "`pending` gave {}, and the case expects {}",
                     said_of(&gave),
                     said_of(readers)
                 ));
             }
             if gave_done != *done {
                 say(format!(
-                    "`owed` gave done [{}], and the case expects [{}]",
+                    "`pending` gave done [{}], and the case expects [{}]",
                     gave_done.join(", "),
                     done.join(", ")
                 ));

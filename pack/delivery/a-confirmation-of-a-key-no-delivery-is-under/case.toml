@@ -1,5 +1,6 @@
 # A confirmation of a key no delivery is recorded under is refused, naming
-# `key` and the key.
+# `key` and the key, and moves no position
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [102]
 
 [call.confirm]

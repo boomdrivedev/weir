@@ -1,10 +1,12 @@
-# The second reader's session starts, and the call that hands it the
-# delivery confirms on receipt
-# (a-delivery-is-owed-until-its-reader-confirms-it): the hand-over, the confirmation and
-# the weir-known/1 for a name no reader had confirmed under, in that order.
+# The second reader's session starts, and the call that delivers the
+# delivery to it confirms on receipt, so its position moves to that
+# delivery
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position): the
+# handover record, the weir-confirmation/2 and the weir-known/1 for a name no
+# reader had confirmed under, in that order.
 satisfies = [103, 106]
 
-[call.hand]
+[call.deliver]
 key = "place/7f3a/end/2"
 reader = "reviewer"
 by = "session-start"

@@ -1,8 +1,11 @@
-# A delivery each of whose readers has confirmed it
-# (a-delivery-is-owed-until-its-reader-confirms-it) is owed to no reader
-# and is done: its deliverer may let go of it.
+# A delivery each of whose readers has its position at it, by its
+# confirmation of the delivery's key and number
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
+# a-deliverys-number-and-its-readers-position-are-written-in-its-records), is pending
+# for no reader and is done: its deliverer may prune it
+# (a-prune-keeps-each-readers-position-and-the-logs-last-number).
 satisfies = [107]
 done = ["place/7f3a/end/2"]
 
-[call.owed]
+[call.pending]
 now = "2026-11-08T12:00:00-05:00"

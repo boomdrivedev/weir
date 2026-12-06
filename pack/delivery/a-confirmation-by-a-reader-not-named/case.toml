@@ -1,5 +1,6 @@
 # A confirmation by a reader the delivery does not name is refused, naming
-# `reader` and the reader.
+# `reader` and the reader, and moves no position
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [102]
 
 [call.confirm]
