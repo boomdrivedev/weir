@@ -2,7 +2,7 @@
 # end/2 and so numbered 1, 2 and 3
 # (a-deliverys-number-and-its-readers-position-are-written-in-its-records): what is
 # pending for the reader is in number order, the order recorded
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [105]
 done = []
 

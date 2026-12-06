@@ -1,7 +1,7 @@
 # A reader confirms the delivery its position is at: a position moves
 # forward only, so nothing is added, and the answer says where the
 # position is, its number and the key it was confirmed by
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [102]
 
 [call.confirm]

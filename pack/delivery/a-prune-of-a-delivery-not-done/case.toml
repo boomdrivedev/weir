@@ -1,6 +1,6 @@
 # The deliverer prunes the delivery numbered 2, which one of its two
 # readers has not confirmed, its position at 1: refused, naming `keys`, the
-# key and that reader (a-prune-keeps-each-readers-position-and-the-feeds-last-number).
+# key and that reader (a-prune-keeps-each-readers-position-and-the-logs-last-number).
 satisfies = [107]
 
 [call.prune]

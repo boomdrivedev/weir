@@ -1,6 +1,6 @@
-# A delivery to its reader by a notice: the hand-over alone, which
+# A delivery given to its reader by a notice: the handover record alone, which
 # moves no position
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [103]
 
 [call.deliver]

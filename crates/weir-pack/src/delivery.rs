@@ -10,14 +10,14 @@
 //! added (`added.rec`); that the key is held (`held = true`, for `record`);
 //! the reader's position by its number and key (`[position]`, for `deliver`
 //! and `confirm`), where the delivery lies at or before it
-//! (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position);
+//! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position);
 //! the refusal, by its field and a phrase of its reason (`[refused]`); for
 //! `pending`, each reader with its pending deliveries and the keys done (`done`
-//! and `[[pending]]`); for `read_after`, the keys it gives and the feed's last
+//! and `[[pending]]`); for `read_after`, the keys it gives and the log's last
 //! number (`[read_after]`,
-//! a-reader-with-storage-reads-its-feed-through-read-after); or,
+//! a-reader-with-storage-reads-the-log-after-its-position-through-read-after); or,
 //! for `prune`, the records that stay (`kept.rec`,
-//! a-prune-keeps-each-readers-position-and-the-feeds-last-number).
+//! a-prune-keeps-each-readers-position-and-the-logs-last-number).
 //!
 //! The run holds a deliverer's store to the cases through its read and add
 //! alone (weir-delivery-alone-spells-a-deliverys-records): a case runs
@@ -110,7 +110,7 @@ pub enum Outcome {
     Held,
     /// The delivery lies at or before the reader's position: the
     /// position's number and the key it was confirmed by
-    /// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+    /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
     Position { number: u64, key: String },
     /// The refusal: its field, and a phrase its reason holds.
     Refused { field: String, reason_holds: String },
@@ -121,7 +121,7 @@ pub enum Outcome {
         done: Vec<String>,
     },
     /// What `read_after` gives: the keys of the deliveries after the position, in
-    /// number order, and the feed's last number.
+    /// number order, and the log's last number.
     ReadAfter { keys: Vec<String>, last: u64 },
     /// What `prune` gives: the records that stay, in order.
     Kept(Vec<Record>),
@@ -136,7 +136,7 @@ pub struct ExpectedReader {
 }
 
 /// One delivery pending for a reader: its key, whether expired, and the ways of
-/// its hand-overs to that reader, in order.
+/// its handover records to that reader, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExpectedDelivery {
     pub key: String,

@@ -1,7 +1,7 @@
 # A delivery for two readers, delivered to the first by a notice: the
-# hand-over moves no position, so both still have it pending, the first with
-# its hand-over, and it is not done
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# handover record moves no position, so both still have it pending, the first with
+# its handover record, and it is not done
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [102, 103, 105]
 done = []
 

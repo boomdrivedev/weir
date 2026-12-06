@@ -1,7 +1,7 @@
 # Deliveries numbered 3 and 5 for one reader, which confirms the key of 5:
 # its position moves to 5 and passes 3 as well, so neither is pending for it
 # and both are done
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [102, 105, 107]
 done = ["place/7f3a/end/3", "place/7f3a/end/5"]
 

@@ -1,5 +1,5 @@
 # A delivery is never delivered to a reader whose position lies at or after it
-# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position):
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position):
 # nothing is added, and the answer says where the position is, its number
 # and the key it was confirmed by.
 satisfies = [103]

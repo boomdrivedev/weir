@@ -2,7 +2,7 @@
 //! call and a store's starting records", "A delivery case names one
 //! thing that must come of its call" and "The delivery cases hold A.14"
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
-//! a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+//! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
 use crate::{read_delivery_case, Pack, Shape};
 
@@ -337,7 +337,7 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
     ("a-prune-keeps-each-position", "prune", "kept", &[107]),
     ("a-prune-of-a-delivery-not-done", "prune", "refused", &[107]),
     (
-        "an-earlier-feed-loses-nothing-pending",
+        "an-earlier-log-loses-nothing-pending",
         "pending",
         "pending",
         &[100, 102, 105],
@@ -405,7 +405,7 @@ const THE_THINGS: [(&str, &str); 23] = [
     ("a read after a position", "read-after-a-position"),
     ("a prune", "a-prune-keeps-each-position"),
     ("a prune refused", "a-prune-of-a-delivery-not-done"),
-    ("an earlier feed", "an-earlier-feed-loses-nothing-pending"),
+    ("an earlier log", "an-earlier-log-loses-nothing-pending"),
 ];
 
 #[test]
