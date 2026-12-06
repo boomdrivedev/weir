@@ -1,7 +1,9 @@
 //! A refused call names the Worker's check, an answer of the wrong shape
-//! fails the call, no error message contains a credential, and only a
-//! call that did not reach the Worker is retried
-//! (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+//! fails the call, no error message contains a credential, a busy status
+//! fails `Busy` whatever its body, and only a call that did not reach the
+//! Worker or found it busy may be called again later
+//! (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff,
+//! weirs-retry-policy-is-the-familys-backon).
 
 use serde_json::json;
 use weir_bounded::Halt;
@@ -74,13 +76,38 @@ async fn an_answer_of_another_form() {
 
 #[tokio::test]
 async fn another_status_with_no_refusal() {
-    let worker = Worker::start(vec![Answer::Raw(502, Vec::new(), b"<html>".to_vec())]);
+    let worker = Worker::start(vec![Answer::Raw(500, Vec::new(), b"<html>".to_vec())]);
     let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
     );
-    assert!(error.to_string().contains("502"), "{error}");
+    assert!(error.to_string().contains("500"), "{error}");
+}
+
+#[tokio::test]
+async fn a_busy_status_whatever_its_body() {
+    for status in [429, 502, 503, 504] {
+        let worker = Worker::start(vec![Answer::Json(
+            status,
+            json!({"refused": "statement", "words": "The statement was not taken."}),
+        )]);
+        let error = ask(&worker).await;
+        assert_eq!(
+            error.failure(),
+            Some(&Failure::Busy { status, wait: None }),
+            "{error:?}"
+        );
+        let words = error.to_string();
+        for part in [
+            "the sync token call",
+            &status.to_string(),
+            "cannot answer now",
+            &worker.origin,
+        ] {
+            assert!(words.contains(part), "{words} names no {part}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -153,6 +180,14 @@ fn a_call_tried_again() {
         failed(Failure::Halted),
         failed(Failure::Stopped { limit: LIMIT }),
         failed(Failure::Unreached("no connection was made".into())),
+        failed(Failure::Busy {
+            status: 503,
+            wait: None,
+        }),
+        failed(Failure::Busy {
+            status: 429,
+            wait: Some(std::time::Duration::from_secs(120)),
+        }),
     ];
     for error in &tried_again {
         assert!(error.is_tried_again(), "{error:?}");
@@ -165,7 +200,7 @@ fn a_call_tried_again() {
             words: "The host's key is revoked.".into(),
         }),
         failed(Failure::Unreadable(
-            "it answered 502 with no refusal".into(),
+            "it answered 500 with no refusal".into(),
         )),
         CallError::NotAttached(host_toml.clone()),
         CallError::Key(KeyError::NoneKept(host_toml)),

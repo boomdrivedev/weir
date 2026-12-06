@@ -37,7 +37,7 @@ use std::time::Duration;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
-use reqwest::header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE};
+use reqwest::header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
@@ -50,10 +50,16 @@ use crate::bodies::{check, v1, Body};
 use crate::error::{Call, CallError, Failure};
 use crate::key::HostKey;
 use crate::origin::Origin;
+use crate::policy::LONGEST_WAIT;
 use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
 
 /// The largest answer weir reads, in bytes.
 const ANSWER_LIMIT: usize = 64 * 1024;
+
+/// The statuses of a Worker, or an edge in front of it, that cannot answer
+/// now: a call that holds a policy tries again after each, whatever its
+/// body.
+const BUSY: [u16; 4] = [429, 502, 503, 504];
 
 /// Attaches the host to the cloud at `address`, using `code`, an attach
 /// code that a member of the account obtained, the host's key and the
@@ -176,7 +182,7 @@ pub(crate) async fn post<T: Serialize, A: DeserializeOwned>(
         limit,
     };
     let answered = sent.try_once(halt).await.map_err(failed)?;
-    read_answer(answered.status, &answered.bytes, answer).map_err(failed)
+    read_answer(&answered, answer).map_err(failed)
 }
 
 /// The one `reqwest` client of a call: no redirect, no proxy, no idle
@@ -211,9 +217,11 @@ pub(crate) struct Sent<'a> {
     pub limit: Duration,
 }
 
-/// What a try was answered: the status and at most 64 KiB of the body.
+/// What a try was answered: the status, the wait its `Retry-After` names,
+/// and at most 64 KiB of the body, which is not read for a busy status.
 pub(crate) struct Answered {
     pub status: u16,
+    pub retry_after: Option<Duration>,
     pub bytes: Vec<u8>,
 }
 
@@ -247,7 +255,20 @@ impl Sent<'_> {
             .await
             .map_err(failure)?;
         let status = response.status().as_u16();
+        let retry_after = retry_after(
+            response
+                .headers()
+                .get(RETRY_AFTER)
+                .and_then(|value| value.to_str().ok()),
+        );
         let mut bytes = Vec::new();
+        if BUSY.contains(&status) {
+            return Ok(Answered {
+                status,
+                retry_after,
+                bytes,
+            });
+        }
         while let Some(chunk) = response.chunk().await.map_err(failure)? {
             if bytes.len() + chunk.len() > ANSWER_LIMIT {
                 return Err(Failure::Unreadable(format!(
@@ -257,7 +278,11 @@ impl Sent<'_> {
             }
             bytes.extend_from_slice(&chunk);
         }
-        Ok(Answered { status, bytes })
+        Ok(Answered {
+            status,
+            retry_after,
+            bytes,
+        })
     }
 }
 
@@ -301,10 +326,19 @@ pub(crate) fn retry_after(value: Option<&str>) -> Option<Duration> {
     value.parse::<u64>().ok().map(Duration::from_secs)
 }
 
-/// Reads the answer: a 200 answer is checked against the schema of
-/// `answer` and parsed; any other status is read as the Worker's refusal.
-fn read_answer<A: DeserializeOwned>(status: u16, bytes: &[u8], answer: Body) -> Result<A, Failure> {
-    let value: Option<Value> = serde_json::from_slice(bytes).ok();
+/// Reads the answer: a busy status fails `Busy`, naming the wait the cloud
+/// asked for where it is past the policy's bound; a 200 answer is checked
+/// against the schema of `answer` and parsed; any other status is read as
+/// the Worker's refusal.
+fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result<A, Failure> {
+    let status = answered.status;
+    if BUSY.contains(&status) {
+        return Err(Failure::Busy {
+            status,
+            wait: answered.retry_after.filter(|wait| *wait > LONGEST_WAIT),
+        });
+    }
+    let value: Option<Value> = serde_json::from_slice(&answered.bytes).ok();
     if status != 200 {
         let refusal = value
             .filter(|value| check(Body::Refusal, value).is_ok())
