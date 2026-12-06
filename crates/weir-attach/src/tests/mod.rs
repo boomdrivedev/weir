@@ -15,6 +15,7 @@ mod origin;
 mod refusals;
 mod schema;
 mod socket;
+mod sources;
 mod statement;
 mod tokens;
 mod worker;
