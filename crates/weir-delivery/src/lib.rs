@@ -1,4 +1,4 @@
-//! Deliveries: one message a deliverer owes one or more readers, recorded
+//! Deliveries: one message a deliverer records for one or more readers,
 //! once under its key with the next number of the deliverer's log, and
 //! pending for each reader it names while it lies after that reader's position
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,

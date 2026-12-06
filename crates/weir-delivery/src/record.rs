@@ -9,7 +9,7 @@
 use crate::calls::Refusal;
 use crate::text::{Key, Message, Number, Reader, Span, Time, Way};
 
-/// `weir-delivery/2`: one message a deliverer owes its readers, under its
+/// `weir-delivery/2`: one message a deliverer records for its readers, under its
 /// key and its number in the deliverer's log, with when it was recorded
 /// and when it expires
 /// (a-delivery-is-recorded-once-per-key-and-never-changes,
