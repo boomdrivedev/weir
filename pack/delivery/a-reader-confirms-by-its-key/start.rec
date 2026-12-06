@@ -1,6 +1,6 @@
 format: weir-delivery/2
 key: place/7f3a/end/2
-sequence: 1
+number: 1
 reader: planner
 reader: reviewer
 message: construct ended: the change is written.

@@ -3,9 +3,9 @@
 
 use std::fmt;
 
-use crate::log::Log;
-use crate::record::{self, Confirmation, Delivery, Dispatch, Known, Record};
-use crate::text::{Key, Message, Reader, Sequence, Span, Time, Way};
+use crate::feed::Feed;
+use crate::record::{self, Confirmation, Delivery, Handover, Known, Record};
+use crate::text::{Key, Message, Number, Reader, Span, Time, Way};
 
 /// A call, or a read of a record, refused: the field that failed and why
 /// (a-delivery-is-recorded-once-per-key-and-never-changes).
@@ -49,15 +49,15 @@ pub enum Recorded {
 }
 
 /// `record`: the delivery of `message` to `readers` under `key`, numbered
-/// one past the log's last sequence number, recorded `at` and expiring `span`
+/// one past the feed's last number, recorded `at` and expiring `span`
 /// seconds after it
-/// (a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records,
+/// (a-deliverys-number-and-its-readers-position-are-written-in-its-records,
 /// a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown);
 /// or, where `records` hold a delivery under `key`, the first under it,
 /// adding nothing, whatever the rest of the call carries. The held key is
 /// looked for once the key and the records are read, before any other
-/// field. A call is refused naming `sequence` where the records hold two
-/// deliveries under one sequence number and two keys; and a call under a key not
+/// field. A call is refused naming `number` where the records hold two
+/// deliveries under one number and two keys; and a call under a key not
 /// held at the first field that fails, in the order of its arguments: a
 /// key, a message or a reader out of its shape, no reader or one named
 /// twice (`readers`), a time out of its shape (`at`), and a span of 0
@@ -73,8 +73,8 @@ pub fn record(
     span: u64,
 ) -> Result<Recorded, Refusal> {
     let key = Key::parse(key)?;
-    let log = Log::read(records)?;
-    if let Some(held) = log.delivery(&key) {
+    let feed = Feed::read(records)?;
+    if let Some(held) = feed.delivery(&key) {
         return Ok(Recorded::Held(held.clone()));
     }
     let message = Message::parse(message)?;
@@ -85,20 +85,13 @@ pub fn record(
     let readers = record::readers(readers, "readers")?;
     let at = Time::parse(at, "at")?;
     let span = Span::seconds(span)?;
-    let delivery = Delivery::new(
-        key,
-        Sequence::after(log.last())?,
-        message,
-        readers,
-        at,
-        span,
-    )?;
+    let delivery = Delivery::new(key, Number::after(feed.last())?, message, readers, at, span)?;
     Ok(Recorded::Add(vec![delivery.into()]))
 }
 
 /// What `confirm` gives: the records to add, or the reader's position
 /// where the delivery lies at or before it
-/// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Confirmed {
     /// The `weir-confirmation/2` record, the reader's position moved to
@@ -106,21 +99,21 @@ pub enum Confirmed {
     /// one making its name known, in that order.
     Add(Vec<Record>),
     /// The delivery lies at or before the reader's position: the
-    /// confirmation of that position, its sequence number, its key and when it moved
+    /// confirmation of that position, its number, its key and when it moved
     /// there. Nothing is to be added, since a position moves forward only.
     AlreadyConfirmed(Confirmation),
 }
 
 /// The records `reader`'s confirmation of `delivery` at `at` adds: the
-/// confirmation, holding the delivery's key and sequence number, and its name made
-/// known where no `weir-known/1` record of the log names it
-/// (a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records,
-/// an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
-fn confirming(log: &Log, delivery: &Delivery, reader: Reader, at: Time) -> Vec<Record> {
-    let known = log.known(&reader);
+/// confirmation, holding the delivery's key and number, and its name made
+/// known where no `weir-known/1` record of the feed names it
+/// (a-deliverys-number-and-its-readers-position-are-written-in-its-records,
+/// an-answer-of-what-is-owed-says-whether-the-readers-name-is-known).
+fn confirming(feed: &Feed, delivery: &Delivery, reader: Reader, at: Time) -> Vec<Record> {
+    let known = feed.known(&reader);
     let mut add = vec![Confirmation {
         key: delivery.key().clone(),
-        sequence: delivery.sequence(),
+        number: delivery.number(),
         reader: reader.clone(),
         at: at.clone(),
     }
@@ -138,18 +131,18 @@ fn confirming(log: &Log, delivery: &Delivery, reader: Reader, at: Time) -> Vec<R
 }
 
 /// `confirm`: `reader`'s confirmation of the delivery under `key` `at`,
-/// holding its key and its sequence number, so the reader's position moves there,
+/// holding its key and its number, so the reader's position moves there,
 /// with its name made known where it was not
-/// (a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records,
-/// an-answer-of-what-is-pending-says-whether-the-readers-name-is-known); or,
+/// (a-deliverys-number-and-its-readers-position-are-written-in-its-records,
+/// an-answer-of-what-is-owed-says-whether-the-readers-name-is-known); or,
 /// where the delivery lies at or before the reader's position, that
 /// position, adding nothing
-/// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 /// An expired delivery is confirmed as one not expired
 /// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 /// A call is refused at the first field out of its shape, `key`, `reader`
-/// or `at`; then naming `sequence` where the records hold two deliveries
-/// under one sequence number and two keys; then naming `key` where no delivery is
+/// or `at`; then naming `number` where the records hold two deliveries
+/// under one number and two keys; then naming `key` where no delivery is
 /// under it, or `reader` where the delivery does not name it.
 pub fn confirm(
     records: &[Record],
@@ -160,57 +153,57 @@ pub fn confirm(
     let key = Key::parse(key)?;
     let reader = Reader::parse(reader)?;
     let at = Time::parse(at, "at")?;
-    let log = Log::read(records)?;
-    let delivery = log.delivery_to(&key, &reader)?;
-    if let Some(position) = log.confirmed(delivery, &reader) {
+    let feed = Feed::read(records)?;
+    let delivery = feed.delivery_to(&key, &reader)?;
+    if let Some(position) = feed.confirmed(delivery, &reader) {
         return Ok(Confirmed::AlreadyConfirmed(position.clone()));
     }
-    Ok(Confirmed::Add(confirming(&log, delivery, reader, at)))
+    Ok(Confirmed::Add(confirming(&feed, delivery, reader, at)))
 }
 
-/// What `dispatch` gives: the records to add, or the reader's position where
+/// What `deliver` gives: the records to add, or the reader's position where
 /// the delivery lies at or before it
-/// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Dispatched {
+pub enum Delivered {
     /// The `weir-handover/1` record and, where the reader confirms on
     /// receipt, what `confirm` gives after it, to be added together.
     Add(Vec<Record>),
     /// The delivery lies at or before the reader's position: the
-    /// confirmation of that position. Nothing is dispatched and nothing is to
+    /// confirmation of that position. Nothing is delivered and nothing is to
     /// be added.
     AlreadyConfirmed(Confirmation),
 }
 
-/// `dispatch`: the delivery under `key` dispatched to `reader` `by` a way
+/// `deliver`: the delivery under `key` delivered to `reader` `by` a way
 /// `at`, its `weir-handover/1` record, which moves no position; where `confirms`, the reader
 /// confirming on receipt, what `confirm` gives after it, in the same
-/// answer, so the reader's position moves to the delivery dispatched.
+/// answer, so the reader's position moves to the delivery delivered.
 /// Where the delivery lies at or before the reader's position, it gives
 /// that position, adding nothing
-/// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+/// (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
 /// A call is refused at the first field out of its shape, `key`, `reader`,
-/// `by` or `at`; then naming `sequence` where the records hold two
-/// deliveries under one sequence number and two keys; then naming `key` where no
+/// `by` or `at`; then naming `number` where the records hold two
+/// deliveries under one number and two keys; then naming `key` where no
 /// delivery is under it, or `reader` where the delivery does not name it.
-pub fn dispatch(
+pub fn deliver(
     records: &[Record],
     key: &str,
     reader: &str,
     by: &str,
     at: &str,
     confirms: bool,
-) -> Result<Dispatched, Refusal> {
+) -> Result<Delivered, Refusal> {
     let key = Key::parse(key)?;
     let reader = Reader::parse(reader)?;
     let by = Way::parse(by)?;
     let at = Time::parse(at, "at")?;
-    let log = Log::read(records)?;
-    let delivery = log.delivery_to(&key, &reader)?;
-    if let Some(position) = log.confirmed(delivery, &reader) {
-        return Ok(Dispatched::AlreadyConfirmed(position.clone()));
+    let feed = Feed::read(records)?;
+    let delivery = feed.delivery_to(&key, &reader)?;
+    if let Some(position) = feed.confirmed(delivery, &reader) {
+        return Ok(Delivered::AlreadyConfirmed(position.clone()));
     }
-    let mut add = vec![Dispatch {
+    let mut add = vec![Handover {
         key,
         reader: reader.clone(),
         by,
@@ -218,7 +211,7 @@ pub fn dispatch(
     }
     .into()];
     if confirms {
-        add.extend(confirming(&log, delivery, reader, at));
+        add.extend(confirming(&feed, delivery, reader, at));
     }
-    Ok(Dispatched::Add(add))
+    Ok(Delivered::Add(add))
 }

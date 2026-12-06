@@ -1,17 +1,17 @@
 //! `record`, held to delivery-calls' "record returns the delivery to add",
 //! "record holds a key once", "record refuses a delivery out of its
-//! shape", "The log's last sequence number is the highest its records
-//! hold" and "Every call reads an earlier log numbered in its order"
+//! shape", "A feed's last number is the highest number its records hold" and
+//! "Every call reads the earlier majors numbered in their order"
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-second-record-under-a-held-key-returns-the-delivery-that-stands,
-//! a-deliverys-sequence-number-and-its-readers-position-are-written-in-its-records,
-//! a-trim-keeps-each-readers-position-and-the-logs-last-sequence-number,
-//! an-earlier-logs-positions-end-each-readers-unbroken-run,
+//! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
+//! a-prune-keeps-each-readers-position-and-the-feeds-last-number,
+//! an-earlier-feeds-positions-end-each-readers-unbroken-run,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 
 use crate::{
-    record, Confirmation, Delivery, EarlierDelivery, Key, Message, Reader, Record, Recorded,
-    Sequence, Span, Time,
+    record, Confirmation, Delivery, EarlierDelivery, Key, Message, Number, Reader, Record,
+    Recorded, Span, Time,
 };
 
 const KEY: &str = "place/7f3a/end/2";
@@ -48,7 +48,7 @@ fn a_delivery_recorded_for_two_readers() {
     let delivery = the_delivery(&records);
     assert_eq!(records[0].format(), "weir-delivery/2");
     assert_eq!(delivery.key().as_str(), KEY);
-    assert_eq!(delivery.sequence().get(), 1);
+    assert_eq!(delivery.number().get(), 1);
     let readers: Vec<&str> = delivery.readers().iter().map(Reader::as_str).collect();
     assert_eq!(readers, ["planner", "reviewer"]);
     assert_eq!(delivery.recorded_at().as_str(), AT);
@@ -142,10 +142,10 @@ fn recorded_over(records: &[Record], key: &str) -> Delivery {
     .clone()
 }
 
-fn delivery(key: &str, sequence: u64) -> Record {
+fn delivery(key: &str, number: u64) -> Record {
     Delivery::new(
         Key::parse(key).unwrap(),
-        Sequence::new(sequence).unwrap(),
+        Number::new(number).unwrap(),
         Message::parse("m").unwrap(),
         vec![Reader::parse("planner").unwrap()],
         Time::parse(AT, "at").unwrap(),
@@ -178,49 +178,49 @@ fn deliveries_numbered_in_order() {
     let numbers: Vec<u64> = records
         .iter()
         .map(|record| match record {
-            Record::Delivery(delivery) => delivery.sequence().get(),
+            Record::Delivery(delivery) => delivery.number().get(),
             other => panic!("{other:?}"),
         })
         .collect();
     assert_eq!(numbers, [1, 2]);
     assert_eq!(
-        recorded_over(&records, "place/7f3a/end/3").sequence().get(),
+        recorded_over(&records, "place/7f3a/end/3").number().get(),
         3
     );
 }
 
 #[test]
-fn a_sequence_number_after_a_trim() {
+fn a_number_after_a_prune() {
     let records = [
         delivery("place/7f3a/end/3", 3),
         Confirmation {
             key: Key::parse("place/7f3a/end/5").unwrap(),
-            sequence: Sequence::new(5).unwrap(),
+            number: Number::new(5).unwrap(),
             reader: Reader::parse("planner").unwrap(),
             at: Time::parse("2026-11-08T10:40:12-05:00", "at").unwrap(),
         }
         .into(),
     ];
     assert_eq!(
-        recorded_over(&records, "place/7f3a/end/6").sequence().get(),
+        recorded_over(&records, "place/7f3a/end/6").number().get(),
         6,
-        "the deliveries numbered 4 and 5, trimmed, are never numbered again"
+        "the deliveries numbered 4 and 5, pruned, are never numbered again"
     );
 }
 
 #[test]
-fn a_delivery_recorded_after_an_earlier_log() {
+fn a_delivery_recorded_after_an_earlier_feed() {
     let records = [earlier("a"), earlier("b"), delivery("c", 3)];
-    assert_eq!(recorded_over(&records, "d").sequence().get(), 4);
+    assert_eq!(recorded_over(&records, "d").number().get(), 4);
     let Recorded::Held(held) = record(&records, "b", "m", &["planner"], AT, WEEK).unwrap() else {
         panic!("the key is held");
     };
     assert_eq!(
-        (held.key().as_str(), held.sequence().get()),
+        (held.key().as_str(), held.number().get()),
         ("b", 2),
         "an earlier delivery held, numbered by its place"
     );
     let twice = [delivery("a", 2), delivery("b", 2)];
     let refused = record(&twice, "c", "m", &["planner"], AT, WEEK).unwrap_err();
-    assert_eq!(refused.field, "sequence", "{refused}");
+    assert_eq!(refused.field, "number", "{refused}");
 }

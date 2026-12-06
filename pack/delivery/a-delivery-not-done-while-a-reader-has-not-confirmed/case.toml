@@ -1,0 +1,16 @@
+# A delivery one of whose two readers has its position at it is pending for the
+# other alone, whose position lies before it, and is not done
+# (a-delivery-is-owed-to-a-reader-while-it-lies-past-the-readers-position).
+satisfies = [107]
+done = []
+
+[call.pending]
+now = "2026-11-08T12:00:00-05:00"
+
+[[pending]]
+reader = "reviewer"
+known = false
+
+[[pending.delivery]]
+key = "place/7f3a/end/2"
+expired = false

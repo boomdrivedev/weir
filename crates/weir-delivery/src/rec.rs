@@ -1,7 +1,7 @@
 //! A delivery's records in recutils, as on a shared branch
 //! (weir-delivery-alone-spells-a-deliverys-records), written as the inbox's
 //! records are written, through `weir_capture::rec`: in the order given,
-//! `format` first and then each field in its order, a `sequence` directly
+//! `format` first and then each field in its order, a `number` directly
 //! after its `key`, one `reader` field per reader of a delivery, a
 //! message's later lines as `+` lines. A record of an earlier major is
 //! read and spelled back as written
@@ -13,10 +13,10 @@ use weir_capture::rec;
 
 use crate::calls::Refusal;
 use crate::record::{
-    Confirmation, Delivery, Dispatch, Earlier, EarlierConfirmation, EarlierDelivery, Known, Record,
-    CONFIRMATION, DELIVERY, DISPATCH, EARLIER_CONFIRMATION, EARLIER_DELIVERY, KNOWN,
+    Confirmation, Delivery, Earlier, EarlierConfirmation, EarlierDelivery, Handover, Known, Record,
+    CONFIRMATION, DELIVERY, EARLIER_CONFIRMATION, EARLIER_DELIVERY, HANDOVER, KNOWN,
 };
-use crate::text::{Key, Message, Reader, Sequence, Time, Way};
+use crate::text::{Key, Message, Number, Reader, Time, Way};
 
 /// The fields each format names, in their order, `format` first.
 pub(crate) fn fields_of(format: &str) -> Option<&'static [&'static str]> {
@@ -24,14 +24,14 @@ pub(crate) fn fields_of(format: &str) -> Option<&'static [&'static str]> {
         DELIVERY => Some(&[
             "format",
             "key",
-            "sequence",
+            "number",
             "reader",
             "message",
             "recorded_at",
             "expires_at",
         ]),
-        DISPATCH => Some(&["format", "key", "reader", "by", "at"]),
-        CONFIRMATION => Some(&["format", "key", "sequence", "reader", "at"]),
+        HANDOVER => Some(&["format", "key", "reader", "by", "at"]),
+        CONFIRMATION => Some(&["format", "key", "number", "reader", "at"]),
         KNOWN => Some(&["format", "reader", "known_at"]),
         EARLIER_DELIVERY => Some(&[
             "format",
@@ -58,7 +58,7 @@ fn spelled(record: &Record) -> rec::Record {
     match record {
         Record::Delivery(delivery) => {
             spelled.push("key", delivery.key().as_str());
-            spelled.push("sequence", delivery.sequence().to_string());
+            spelled.push("number", delivery.number().to_string());
             for reader in delivery.readers() {
                 spelled.push("reader", reader.as_str());
             }
@@ -66,15 +66,15 @@ fn spelled(record: &Record) -> rec::Record {
             spelled.push("recorded_at", delivery.recorded_at().as_str());
             spelled.push("expires_at", delivery.expires_at().as_str());
         }
-        Record::Dispatch(dispatch) => {
-            spelled.push("key", dispatch.key.as_str());
-            spelled.push("reader", dispatch.reader.as_str());
-            spelled.push("by", dispatch.by.as_str());
-            spelled.push("at", dispatch.at.as_str());
+        Record::Handover(handover) => {
+            spelled.push("key", handover.key.as_str());
+            spelled.push("reader", handover.reader.as_str());
+            spelled.push("by", handover.by.as_str());
+            spelled.push("at", handover.at.as_str());
         }
         Record::Confirmation(confirmation) => {
             spelled.push("key", confirmation.key.as_str());
-            spelled.push("sequence", confirmation.sequence.to_string());
+            spelled.push("number", confirmation.number.to_string());
             spelled.push("reader", confirmation.reader.as_str());
             spelled.push("at", confirmation.at.as_str());
         }
@@ -142,9 +142,8 @@ impl Fields<'_> {
         Key::parse(self.one("key")?).map_err(|refused| self.refused("key", refused.reason))
     }
 
-    fn sequence(&self) -> Result<Sequence, Refusal> {
-        Sequence::parse(self.one("sequence")?)
-            .map_err(|refused| self.refused("sequence", refused.reason))
+    fn number(&self) -> Result<Number, Refusal> {
+        Number::parse(self.one("number")?).map_err(|refused| self.refused("number", refused.reason))
     }
 
     fn reader(&self) -> Result<Reader, Refusal> {
@@ -164,8 +163,8 @@ impl Fields<'_> {
         Ok(match format {
             DELIVERY | EARLIER_DELIVERY => {
                 let key = self.key()?;
-                let sequence = match format {
-                    DELIVERY => Some(self.sequence()?),
+                let number = match format {
+                    DELIVERY => Some(self.number()?),
                     _ => None,
                 };
                 let readers = self.record.get_all("reader");
@@ -183,10 +182,10 @@ impl Fields<'_> {
                     .map_err(|refused| self.refused("message", refused.reason))?;
                 let recorded_at = self.time("recorded_at")?;
                 let expires_at = self.time("expires_at")?;
-                let read = match sequence {
-                    Some(sequence) => Delivery::read(
+                let read = match number {
+                    Some(number) => Delivery::read(
                         key,
-                        sequence,
+                        number,
                         readers,
                         message,
                         recorded_at,
@@ -206,7 +205,7 @@ impl Fields<'_> {
                 };
                 read.map_err(|refused| self.refused(&refused.field, refused.reason))?
             }
-            DISPATCH => Dispatch {
+            HANDOVER => Handover {
                 key: self.key()?,
                 reader: self.reader()?,
                 by: Way::parse(self.one("by")?)
@@ -216,7 +215,7 @@ impl Fields<'_> {
             .into(),
             CONFIRMATION => Confirmation {
                 key: self.key()?,
-                sequence: self.sequence()?,
+                number: self.number()?,
                 reader: self.reader()?,
                 at: self.time("at")?,
             }

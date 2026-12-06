@@ -1,0 +1,9 @@
+# The deliverer prunes the delivery numbered 5, done, whose reader
+# confirmed 4 and then 5: the records that stay are every record but that
+# delivery, its hand-over and the confirmation of 4, which the confirmation
+# of 5 passed. The reader's position at 5, and so the feed's last number,
+# stay (a-prune-keeps-each-readers-position-and-the-feeds-last-number).
+satisfies = [107]
+
+[call.prune]
+keys = ["place/7f3a/end/5"]
