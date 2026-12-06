@@ -165,3 +165,29 @@ async fn the_bodies_of_the_three_calls() {
     }
     assert_eq!(requests[1].json(), json!({"store": "test_atlas"}));
 }
+
+/// A call runs on its caller's runtime of one thread: it starts no thread
+/// and runs no blocking task of the crate's own that the runtime would
+/// wait on
+/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
+#[tokio::test(flavor = "current_thread")]
+async fn a_call_on_a_runtime_of_one_thread() {
+    let worker = Worker::start(vec![Answer::Json(
+        200,
+        json!({"token": "bds1.abc", "store": "test_atlas", "expires_at": "2026-12-01T10:15:00Z"}),
+    )]);
+    let origin = Origin::read(&worker.origin).unwrap();
+    let answer = ask_sync_token(
+        &example(),
+        &origin,
+        &rfc_8032_key(),
+        "test_atlas",
+        TIME,
+        &Halt::default(),
+        LIMIT,
+    )
+    .await
+    .unwrap();
+    assert_eq!(answer.token, "bds1.abc");
+    assert_eq!(answer.store, "test_atlas");
+}
