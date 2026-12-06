@@ -1,0 +1,2 @@
+{"format": "weir-delivery/1", "key": "2:landed", "readers": ["chore/weir-openspec-rules-check-specs-as-they-would-archive"], "message": "[sluice] #2 landed on bolt/weirs-spec-rules-check-the-archive as e59128e.", "recorded_at": "2026-12-06T02:44:19Z", "expires_at": "2026-12-13T02:44:19Z"}
+{"format": "weir-handover/1", "key": "2:landed", "reader": "chore/weir-openspec-rules-check-specs-as-they-would-archive", "by": "inbox", "at": "2026-12-06T02:45:48Z"}

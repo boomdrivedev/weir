@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-spec-rules-check-the-archive",
+  "log": "sluice/log@1",
+  "base": "e59128ec4c032dc47978b52667dbc316306f8d04",
+  "verified": true,
+  "covered_by": {
+    "at": "e59128ec4c032dc47978b52667dbc316306f8d04",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 52
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "e59128ec4c032dc47978b52667dbc316306f8d04",
+  "kept": "2026-12-06T02:45:50Z"
+}

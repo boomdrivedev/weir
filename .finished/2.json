@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 2,
+  "branch": "bolt/weirs-spec-rules-check-the-archive",
+  "head": "ac3a8a29a151e6e650fdff0dfec52a99989c9221",
+  "from": {
+    "agent": "chore/weir-openspec-rules-check-specs-as-they-would-archive",
+    "worktree": "chore/weir-openspec-rules-check-specs-as-they-would-archive",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-openspec-rules-check-specs-as-they-would-archive",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-06T02:43:39Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "f866968cdc11525080c541c6e31f9654d603388b",
+    "on": "f8dd15dc95e3dcfaf1e2115d540331ced834dd07",
+    "submissions": [
+      2
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e59128ec4c032dc47978b52667dbc316306f8d04",
+  "drive": "local",
+  "under_test_ms": 22000
+}
