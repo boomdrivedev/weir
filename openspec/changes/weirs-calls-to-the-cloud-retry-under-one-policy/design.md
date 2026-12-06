@@ -144,8 +144,9 @@ This departs from the person's decision on one word.
 names full jitter, a wait drawn from zero up to the delay. `backon`
 draws from the delay up to twice it. The family's rule asks one design
 for one behaviour across its tools, and sluice and flume already jitter
-so. The decision `weirs-retry-policy-is-the-familys-backon` records the
-departure, with Before and Now, beside the person's decision.
+so. The decision `weirs-retry-policy-is-the-familys-backon@07c99c918ce4`
+records the departure, with Before and Now, beside the person's
+decision.
 
 Alternatives:
 
@@ -203,7 +204,8 @@ no policy. Its code works once, and the person runs the attach again.
 
 ### `Halt::wait`, on tokio's `Notify`
 
-`weir-bounded`'s `Halt` keeps its flag, and holds a `tokio::sync::Notify`
+The decision `a-halt-can-be-awaited-on-tokios-notify@57a9682f04f6`
+holds this choice. `weir-bounded`'s `Halt` keeps its flag, and holds a `tokio::sync::Notify`
 beside it in its `Arc`. `halt` sets the flag and wakes every waiter.
 `wait` registers its waiter before it reads the flag, so a set between
 the two is never missed. It returns at once where the flag is set.
