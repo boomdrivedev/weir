@@ -28,7 +28,7 @@ use weir_attach::{write_attachment, CallError, Failure, Origin, SyncToken};
 use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
-use super::{note, runtime, schema};
+use super::{note, runtime, schema, Asked};
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens};
 
@@ -176,10 +176,9 @@ impl Silent {
 
 /// A token source that returns `token-<n>` for its n-th request, each
 /// valid for fifteen minutes, and records the time of each request on
-/// tokio's clock. The sync requests a token just before opening each
-/// connection, on tokio's blocking pool, and a paused clock does not move
-/// while that task runs, so a request's time is when that connection's
-/// timeout started.
+/// tokio's clock. The sync awaits its ask just before opening each
+/// connection, on the store's runtime, and the ask is ready at once, so a
+/// request's time is when that connection's timeout started.
 #[derive(Default)]
 struct Timed(Mutex<Vec<tokio::time::Instant>>);
 
@@ -190,20 +189,15 @@ impl Timed {
 }
 
 impl Tokens for Timed {
-    fn token(
-        &self,
-        store_id: &str,
-        _: Option<SyncToken>,
-        _: &Halt,
-    ) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, store_id: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         let mut asks = self.0.lock().unwrap();
         asks.push(tokio::time::Instant::now());
         let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
-        Ok(SyncToken::new(
+        Box::pin(std::future::ready(Ok(SyncToken::new(
             &format!("token-{}", asks.len()),
             store_id,
             ends,
-        ))
+        ))))
     }
 }
 
@@ -253,12 +247,7 @@ impl Giving {
 }
 
 impl Tokens for Giving {
-    fn token(
-        &self,
-        store_id: &str,
-        held: Option<SyncToken>,
-        _: &Halt,
-    ) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, store_id: &'a str, held: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         let mut asks = self.asks.lock().unwrap();
         let given = self.tokens[asks.len().min(self.tokens.len() - 1)];
         asks.push((
@@ -266,7 +255,9 @@ impl Tokens for Giving {
             held.map(|held| held.token().to_string()),
         ));
         let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
-        Ok(SyncToken::new(given, store_id, ends))
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            given, store_id, ends,
+        ))))
     }
 }
 
@@ -309,9 +300,9 @@ impl Failing {
 }
 
 impl Tokens for Failing {
-    fn token(&self, _: &str, _: Option<SyncToken>, _: &Halt) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         self.asks.fetch_add(1, Ordering::SeqCst);
-        Err((self.error)())
+        Box::pin(std::future::ready(Err((self.error)())))
     }
 }
 

@@ -8,7 +8,9 @@
 //! (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
 
 use std::fmt;
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use livestore_sync::{InitialSyncOptions, OnBackendIdMismatch, OnSyncError, SyncOptions};
@@ -37,28 +39,35 @@ pub enum Backend {
 }
 
 /// Where a store's sync gets its tokens: the seam between the sync and the
-/// cloud. Before each connection, the sync calls it on tokio's blocking
-/// pool with the store's id, the token the sync already holds, and the
-/// store's halt, which is set once the store shuts.
+/// cloud. Before each connection, the sync awaits its ask on the store's
+/// runtime, as a future and not as a blocking task, with the store's id,
+/// the token the sync already holds, and the store's halt, which is set
+/// once the store shuts, so the shut ends an ask in flight
+/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
+/// a-halt-can-be-awaited-on-tokios-notify). The ask is a boxed future, so
+/// a source of tokens stays a trait object.
 pub trait Tokens: Send + Sync {
     /// A sync token for the store `store_id`, given `held`, the token the
-    /// sync already holds. On failure, the error is the one `weir-attach`
-    /// returns, whose message contains no part of a token, a statement or
-    /// a key. If the error is not one that a tool retries
-    /// ([`CallError::is_tried_again`]), the sync stops asking until the
-    /// store is opened again.
-    fn token(
-        &self,
-        store_id: &str,
+    /// sync already holds, ended at once by `halt`. On failure, the error
+    /// is the one `weir-attach` returns, whose message contains no part of
+    /// a token, a statement or a key. If the error is not one that a later
+    /// ask may get past ([`CallError::is_tried_again`]), the sync stops
+    /// asking until the store is opened again; a `Busy` or an unreached
+    /// one leaves LiveStore's backoff to ask again.
+    fn token<'a>(
+        &'a self,
+        store_id: &'a str,
         held: Option<SyncToken>,
-        halt: &Halt,
-    ) -> Result<SyncToken, CallError>;
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<SyncToken, CallError>> + Send + 'a>>;
 }
 
-/// Sync tokens for an attached host, from `weir-attach`'s sync token call.
-/// It uses the system clock's time and the host attached by the
-/// `host.toml` at its path, and signs with the key that its key store
-/// keeps.
+/// Sync tokens for an attached host, from `weir-attach`'s sync token call,
+/// awaited on the store's runtime. It uses the system clock's time and the
+/// host attached by the `host.toml` at its path, and signs with the key
+/// that its key store keeps. The call tries again under weir's one policy
+/// (weirs-retry-policy-is-the-familys-backon), and the store's shut ends
+/// it, in a try or in a wait.
 pub struct AttachedTokens {
     host_toml: PathBuf,
     keys: Arc<dyn KeyStore + Send + Sync>,
@@ -92,15 +101,17 @@ impl fmt::Debug for AttachedTokens {
 
 impl Tokens for AttachedTokens {
     /// Returns `held` if it is for this store and not yet due for renewal.
-    /// Otherwise asks the cloud, in a single request within the remote-call
-    /// limit, which `halt` can stop before it is sent.
-    fn token(
-        &self,
-        store_id: &str,
+    /// Otherwise asks the cloud under weir's policy, each try within the
+    /// remote-call limit, and `halt` ends the ask at once. A `Busy` failure
+    /// is one weir tried again already, and LiveStore's backoff asks again
+    /// at the next connection.
+    fn token<'a>(
+        &'a self,
+        store_id: &'a str,
         held: Option<SyncToken>,
-        halt: &Halt,
-    ) -> Result<SyncToken, CallError> {
-        sync_token(
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<SyncToken, CallError>> + Send + 'a>> {
+        Box::pin(sync_token(
             &self.labels,
             &self.host_toml,
             self.keys.as_ref(),
@@ -108,7 +119,7 @@ impl Tokens for AttachedTokens {
             held,
             OffsetDateTime::now_utc(),
             halt,
-        )
+        ))
     }
 }
 
@@ -239,19 +250,23 @@ fn asks(asks: &Mutex<Asks>) -> MutexGuard<'_, Asks> {
 
 /// Supplies the upgrade headers for each connection of the store
 /// `store_id`. Before every connection, the first and each reconnection,
-/// it asks `tokens` on tokio's blocking pool, passing the token it holds,
-/// keeps the token it gets back, and returns the header
-/// `authorization: Bearer <token>`. The token exists only in this memory
-/// and in the upgrade request.
+/// it awaits its ask of `tokens` in the header provider's future, on the
+/// store's runtime and with no blocking task, passing the token it holds
+/// and the store's `halt`; it keeps the token it gets back, and returns the
+/// header `authorization: Bearer <token>`. The token exists only in this
+/// memory and in the upgrade request. The store's shut sets `halt`, which
+/// ends an ask in flight at once
+/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
 ///
 /// A failed request, or a store that `halt` marks as shut, fails that
 /// connection with a message that contains no token. If the request failed
-/// in a way that a tool does not retry, for example because the cloud
-/// refused the host's key or the drive, or `host.toml` no longer attaches
-/// the host, the provider remembers the refusal and fails every later
-/// connection with it, without asking again until the store is reopened
-/// (a-host-has-no-runner). So LiveStore's backoff only retries requests
-/// that did not reach the cloud.
+/// in a way that a later ask cannot get past, for example because the
+/// cloud refused the host's key or the drive, or `host.toml` no longer
+/// attaches the host, the provider remembers the refusal and fails every
+/// later connection with it, without asking again until the store is
+/// reopened (a-host-has-no-runner). A `Busy` failure, or one that did not
+/// reach the cloud, is one weir's policy tried again already, and leaves
+/// LiveStore's backoff to ask again at the next connection.
 pub(crate) fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeaders {
     let memory: Arc<Mutex<Asks>> = Arc::default();
     let store_id = store_id.to_string();
@@ -279,12 +294,7 @@ pub(crate) fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> U
                 }
                 kept.held.clone()
             };
-            let asked = store_id.clone();
-            let answer = tokio::task::spawn_blocking(move || tokens.token(&asked, holding, &halt))
-                .await
-                .map_err(|error| {
-                    format!("the ask for a sync token of {store_id} did not end: {error}")
-                })?;
+            let answer = tokens.token(&store_id, holding, &halt).await;
             let given = match answer {
                 Ok(given) => given,
                 Err(error) => {

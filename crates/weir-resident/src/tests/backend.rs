@@ -14,7 +14,7 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 
-use super::{note, runtime, schema};
+use super::{note, runtime, schema, Asked};
 use crate::store::{open, OpenError, OpenStore, Opening};
 use crate::sync::{Attached, Backend, Tokens};
 
@@ -30,18 +30,20 @@ const OTHER: &str = "16fd2706-8baf-433b-82eb-8c7fada847da";
 pub(crate) struct Refusing(pub AtomicUsize);
 
 impl Tokens for Refusing {
-    fn token(&self, _: &str, _: Option<SyncToken>, _: &Halt) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         self.0.fetch_add(1, Ordering::SeqCst);
-        Err(failed(refused_key()))
+        Box::pin(std::future::ready(Err(failed(refused_key()))))
     }
 }
 
-/// The sync token call, failed `failure` at `https://cloud.example`.
+/// The sync token call, failed `failure` at `https://cloud.example` on its
+/// one try.
 pub(crate) fn failed(failure: Failure) -> CallError {
     CallError::Failed {
         call: Call::SyncToken,
         origin: "https://cloud.example".into(),
         failure,
+        tries: 1,
     }
 }
 

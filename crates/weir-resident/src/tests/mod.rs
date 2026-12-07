@@ -3,6 +3,8 @@
 //! on 127.0.0.1 in the test where it needs one, and reaches no other
 //! network (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue, Table};
@@ -33,6 +35,11 @@ mod wait;
 #[allow(dead_code)]
 #[path = "../../tests/fixtures/test-store/rust/mod.rs"]
 mod test_store;
+
+/// A source of tokens' ask, as [`crate::sync::Tokens`] gives it.
+pub(crate) type Asked<'a> = Pin<
+    Box<dyn Future<Output = Result<weir_attach::SyncToken, weir_attach::CallError>> + Send + 'a>,
+>;
 
 /// The one event of the tests' store: a note was written.
 #[derive(livestore_schema::Event, Serialize, Deserialize, Clone, Debug)]
