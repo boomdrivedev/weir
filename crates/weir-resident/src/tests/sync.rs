@@ -759,3 +759,29 @@ fn a_cloud_that_refuses_the_hosts_key() {
         store.shut().await.unwrap();
     });
 }
+
+#[test]
+fn a_token_ask_that_reaches_no_cloud() {
+    const UNREACHED: &str = "no connection was made";
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Holds).await;
+        let tasks = TaskTracker::new();
+        let tokens = Failing::new(|| failed(Failure::Unreached(UNREACHED.into())));
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        // Each connection that the sync tries again asks again.
+        within(|| tokens.asks() >= 2, "the second ask").await;
+        let sync = once(&store, "the failed ask", |sync| sync.last_error.is_some()).await;
+        assert_eq!(sync.token_refusal, None);
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains(UNREACHED), "{failure:?}");
+        store.shut().await.unwrap();
+    });
+}
