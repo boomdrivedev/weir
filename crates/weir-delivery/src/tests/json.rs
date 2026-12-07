@@ -1,12 +1,12 @@
-//! A delivery's records in JSON, held to delivery-records' "The records are
-//! spelled in JSON lines" and "A number is a whole number from one"
+//! A delivery's records in JSON: each record is spelled as one JSON line,
+//! and a number is a whole number from one
 //! (weir-delivery-alone-spells-a-deliverys-records,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records).
 
 use crate::{json, Earlier, Reader, Record};
 
-/// The statement's example of the four records, its four lines as written
-/// in the earlier majors of a delivery and a confirmation.
+/// An example of the four records, one JSON line of each, with the delivery
+/// and the confirmation in their earlier majors.
 const C8: &str = r#"{"format": "weir-delivery/1", "key": "place/7f3a/end/2", "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
 {"format": "weir-handover/1", "key": "place/7f3a/end/2", "reader": "planner", "by": "notice", "at": "2026-11-08T10:02:05-05:00"}
 {"format": "weir-confirmation/1", "key": "place/7f3a/end/2", "reader": "planner", "at": "2026-11-08T10:40:12-05:00"}

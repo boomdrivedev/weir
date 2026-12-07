@@ -1,6 +1,6 @@
-//! A delivery's records, held to delivery-records' "A delivery's records are
-//! the four of C.8", "A message keeps its lines" and "A delivery's expiry is
-//! its recorded time and its span"
+//! A delivery's records are four, `weir-delivery/2`, `weir-handover/1`,
+//! `weir-confirmation/2` and `weir-known/1`. A message keeps its lines, and
+//! a delivery's expiry is its recorded time plus its span
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-deliverys-records-name-four-formats,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
