@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-checks-the-events-it-commits",
+  "log": "sluice/log@1",
+  "base": "eea5f2e5e9782aa84cb47ab2512cc394b56ddb99",
+  "verified": true,
+  "covered_by": {
+    "at": "eea5f2e5e9782aa84cb47ab2512cc394b56ddb99",
+    "result": "passed",
+    "ran": 55,
+    "replayed": 0
+  },
+  "window": 4,
+  "next_place": 4,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "eea5f2e5e9782aa84cb47ab2512cc394b56ddb99",
+  "kept": "2026-12-07T15:32:06Z"
+}

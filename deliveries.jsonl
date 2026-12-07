@@ -1,0 +1,6 @@
+{"format": "weir-known/1", "reader": "change/weir-generates-a-tools-event-list-and-its-checker", "known_at": "2026-12-07T14:38:11Z"}
+{"format": "weir-known/1", "reader": "change/weir-checks-each-event-before-it-commits-it", "known_at": "2026-12-07T15:14:06Z"}
+{"format": "weir-delivery/1", "key": "17:landed", "readers": ["fix/weir-checks-the-events-it-commits-1"], "message": "[sluice] #17 landed on bolt/weir-checks-the-events-it-commits as eea5f2e.", "recorded_at": "2026-12-07T15:31:48Z", "expires_at": "2026-12-14T15:31:48Z"}
+{"format": "weir-handover/1", "key": "17:landed", "reader": "fix/weir-checks-the-events-it-commits-1", "by": "inbox", "at": "2026-12-07T15:31:57Z"}
+{"format": "weir-confirmation/1", "key": "17:landed", "reader": "fix/weir-checks-the-events-it-commits-1", "at": "2026-12-07T15:32:06Z"}
+{"format": "weir-known/1", "reader": "fix/weir-checks-the-events-it-commits-1", "known_at": "2026-12-07T15:32:06Z"}

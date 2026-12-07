@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 7,
+  "branch": "bolt/weir-checks-the-events-it-commits",
+  "head": "8150d3fbd2f8e4679fa63275b0c8f144b6f7487e",
+  "from": {
+    "agent": "change/weir-generates-a-tools-event-list-and-its-checker",
+    "worktree": "change/weir-generates-a-tools-event-list-and-its-checker",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-generates-a-tools-event-list-and-its-checker",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T14:35:29Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "525e175cb7a8bff4a4dc9549ff98026a5430534a",
+    "on": "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304",
+    "submissions": [
+      7
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ee4aaf351a849a0d019588d488ceb1597a66153a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 121000
+}

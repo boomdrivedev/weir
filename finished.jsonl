@@ -1,0 +1,3 @@
+{"id":7,"state":"landed","worktree":"change/weir-generates-a-tools-event-list-and-its-checker"}
+{"id":16,"state":"landed","worktree":"change/weir-checks-each-event-before-it-commits-it"}
+{"id":17,"state":"landed","worktree":"fix/weir-checks-the-events-it-commits-1"}
