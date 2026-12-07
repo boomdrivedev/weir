@@ -625,6 +625,33 @@ fn a_refused_note_with_a_text_of_its_own() {
 }
 
 #[test]
+fn a_store_shut_while_its_push_is_refused() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(answers(NEEDS_WRITE)));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let open = once(&store, "the push's refusal", |sync| {
+            sync.connected && sync.waiting == 1 && sync.push_refusal.is_some()
+        })
+        .await;
+        store.shut().await.unwrap();
+        let shut = cloud(&store);
+        assert!(!shut.connected, "{shut:?}");
+        assert_eq!(shut.waiting, 1, "{shut:?}");
+        let refusal = shut.push_refusal.expect("the push's refusal");
+        assert_eq!(refusal.event, "v1.NoteWritten", "{refusal:?}");
+        assert_eq!(refusal.reason, NEEDS_WRITE, "{refusal:?}");
+        assert_eq!(Some(refusal), open.push_refusal);
+    });
+}
+
+#[test]
 fn the_reading_of_a_pushs_failure() {
     let refused = |event: &str, reason: &str| {
         Some(Refused {
