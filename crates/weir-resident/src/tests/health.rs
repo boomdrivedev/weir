@@ -13,7 +13,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use livestore_sync::testing::{MockSyncBackend, MockSyncBackendOptions};
+use livestore_sync::testing::{MockSyncBackend, MockSyncBackendOptions, PushFailure};
+use livestore_sync::UnknownError;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::write_attachment;
@@ -29,6 +30,14 @@ const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
 /// How long a test waits for what it looks for.
 const WAITS: Duration = Duration::from_secs(10);
+
+/// The words of each push that the tests' backend fails.
+const PUSH_FAILS: &str = "the test's backend takes no push";
+
+/// The failure of a push that the backend fails, with [`PUSH_FAILS`].
+fn push_fails() -> PushFailure {
+    Arc::new(|_: &[_]| UnknownError::new(PUSH_FAILS).into())
+}
 
 /// A mock backend that starts not connected and connects when the store's
 /// sync connects.
@@ -156,6 +165,26 @@ fn a_backend_that_falls_and_comes_back() {
         );
         backend.connect();
         once(&store, "the connection again", |sync| sync.connected).await;
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn two_notes_the_backend_does_not_take() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(push_fails()));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        for (id, text) in [("note-1", "Milk."), ("note-2", "Bread.")] {
+            store.commit(vec![note(id, text).into()]).await.unwrap();
+        }
+        once(&store, "two events waiting", |sync| sync.waiting == 2).await;
+        assert!(backend.events().await.is_empty(), "the backend took a push");
+        backend.fail_next_pushes(0, None);
+        holding(&backend, 2).await;
+        once(&store, "no event waiting", |sync| sync.waiting == 0).await;
         store.shut().await.unwrap();
     });
 }
