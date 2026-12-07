@@ -98,8 +98,9 @@ pub enum Failure {
 }
 
 /// Why a call to the cloud's Worker returned no answer. weir has tried the
-/// sync token and forge token calls again under its policy already; a tool
-/// calls again later only when [`CallError::is_tried_again`] says so.
+/// sync token, forge token and file uploads calls again under its policy
+/// already; a tool calls again later only when [`CallError::is_tried_again`]
+/// says so.
 #[derive(Debug)]
 pub enum CallError {
     /// Something the caller gave was refused before any call, so nothing

@@ -28,17 +28,19 @@
 //! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
 //! a-halt-can-be-awaited-on-tokios-notify).
 //!
-//! The sync token and forge token calls try again under one policy,
-//! `backon`'s exponential backoff with jitter, slept on tokio
+//! The sync token, forge token and file uploads calls try again under one
+//! policy, `backon`'s exponential backoff with jitter, slept on tokio
 //! (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
 //! try again after a try that reached no Worker, a try stopped at its
 //! limit, and an answer of 429, 502, 503 or 504, whatever its body. Each
-//! try signs a statement of its own, with a fresh nonce, at the caller's
-//! time with the time the call has run added on tokio's clock, since the
-//! cloud takes each nonce once
+//! try of a token call signs a statement of its own, with a fresh nonce, at
+//! the caller's time with the time the call has run added on tokio's clock,
+//! since the cloud takes each nonce once
 //! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
+//! Each try of the file uploads call sends the same sync token, since the
+//! cloud takes the token again and keeps no nonce for the ask.
 //! A wait is the larger of the policy's draw and the answer's
 //! `Retry-After`, in whole seconds; a `Retry-After` past thirty seconds ends
 //! the call at once. Any other answer ends the call at once: a refusal of
