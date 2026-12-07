@@ -138,3 +138,24 @@ fn a_store_whose_backend_takes_each_event() {
         store.shut().await.unwrap();
     });
 }
+
+#[test]
+fn a_backend_that_falls_and_comes_back() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        once(&store, "the connection", |sync| sync.connected).await;
+        backend.disconnect();
+        once(&store, "the fall", |sync| !sync.connected).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(
+            !cloud(&store).connected,
+            "connected while the backend is down"
+        );
+        backend.connect();
+        once(&store, "the connection again", |sync| sync.connected).await;
+        store.shut().await.unwrap();
+    });
+}
