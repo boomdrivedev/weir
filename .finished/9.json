@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 9,
+  "branch": "bolt/a-host-downloads-a-drives-files-through-weir",
+  "head": "6d684f1506c7b1bc9f442a6e8fc6c79aa81a8086",
+  "from": {
+    "agent": "change/weir-gives-a-host-a-download-of-a-drives-file",
+    "worktree": "change/weir-gives-a-host-a-download-of-a-drives-file",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-gives-a-host-a-download-of-a-drives-file",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T16:59:32Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "579b4d9a2fc6cb5c3613dc482165996ea67f1d7b",
+    "on": "e11092127c0bb0e299916b708240f92cf3fd63b6",
+    "submissions": [
+      9
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4ff03f90b23271dd6ad54cc2dacedcccd9ace2d7",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 56000
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-host-downloads-a-drives-files-through-weir",
+  "log": "sluice/log@1",
+  "base": "4ff03f90b23271dd6ad54cc2dacedcccd9ace2d7",
+  "verified": true,
+  "covered_by": {
+    "at": "4ff03f90b23271dd6ad54cc2dacedcccd9ace2d7",
+    "result": "passed",
+    "ran": 10,
+    "replayed": 47
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "4ff03f90b23271dd6ad54cc2dacedcccd9ace2d7",
+  "kept": "2026-12-07T17:02:00Z"
+}

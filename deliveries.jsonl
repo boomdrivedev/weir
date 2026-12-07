@@ -1,0 +1,4 @@
+{"format": "weir-delivery/1", "key": "9:landed", "readers": ["change/weir-gives-a-host-a-download-of-a-drives-file"], "message": "[sluice] #9 landed on bolt/a-host-downloads-a-drives-files-through-weir as 4ff03f9.", "recorded_at": "2026-12-07T17:00:49Z", "expires_at": "2026-12-14T17:00:49Z"}
+{"format": "weir-handover/1", "key": "9:landed", "reader": "change/weir-gives-a-host-a-download-of-a-drives-file", "by": "inbox", "at": "2026-12-07T17:01:49Z"}
+{"format": "weir-confirmation/1", "key": "9:landed", "reader": "change/weir-gives-a-host-a-download-of-a-drives-file", "at": "2026-12-07T17:01:59Z"}
+{"format": "weir-known/1", "reader": "change/weir-gives-a-host-a-download-of-a-drives-file", "known_at": "2026-12-07T17:01:59Z"}
