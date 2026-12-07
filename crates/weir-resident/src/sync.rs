@@ -13,8 +13,14 @@
 //! and keeps the last failure of a connection, of an item of a pull, of a
 //! push and of a ping in the store's sync health, in the error's own words
 //! at the time of the store's clock. A server's answer to a push that it
-//! is ahead is no failure, since the sync pulls and pushes again after it
-//! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+//! is ahead is no failure, since the sync pulls and pushes again after it.
+//! Where the cloud's object refuses a push, the watch keeps the refusal in
+//! the health too, naming the refused event and the cloud's words, until a
+//! push of one event or more goes through. The refused events wait on the
+//! store, and LiveStore's leader sends them again on its backoff until the
+//! object takes them
+//! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
+//! a-refused-push-waits-on-its-copy-and-is-shown).
 
 use std::fmt;
 use std::future::Future;
@@ -444,7 +450,12 @@ pub(crate) fn watched(memory: Arc<Memory>, make: SyncBackendConstructor) -> Sync
 /// LiveStore's backend of a store's sync, watched: each call passes to the
 /// backend it wraps, and each failure of a connection, of an item of a
 /// pull, of a push but a server's answer that it is ahead, and of a ping
-/// is the last error in `memory`.
+/// is the last error in `memory`. A push takes the names of its events
+/// before it passes on. Where its failure is the cloud's refusal
+/// ([`refusal_of`]), `memory` keeps the refusal beside the last error, and
+/// a push of one event or more that goes through drops it. A push of no
+/// event says nothing of a refused one, and no other call drops it
+/// (a-refused-push-waits-on-its-copy-and-is-shown).
 struct Watched {
     inner: Arc<dyn SyncBackend>,
     memory: Arc<Memory>,
@@ -470,13 +481,23 @@ impl SyncBackend for Watched {
     }
 
     fn push(&self, batch: Vec<GlobalEvent>) -> Call<(), PushError> {
+        let pushed: Vec<String> = batch.iter().map(|event| event.name.clone()).collect();
         let (call, memory) = (self.inner.push(batch), self.memory.clone());
         Box::pin(async move {
-            call.await.inspect_err(|error| {
-                if !matches!(error, PushError::ServerAhead(_)) {
+            let answer = call.await;
+            match &answer {
+                Ok(()) if !pushed.is_empty() => memory.pushed(),
+                Ok(()) | Err(PushError::ServerAhead(_)) => {}
+                Err(error) => {
+                    // The refusal is kept before the failure, so a health
+                    // that shows a push's failure shows its refusal too.
+                    if let Some(refused) = refusal_of(error, &pushed) {
+                        memory.refused(refused.event, refused.reason);
+                    }
                     memory.failed(error.to_string());
                 }
-            })
+            }
+            answer
         })
     }
 
@@ -518,6 +539,98 @@ impl Stream for Pulled {
         }
         polled
     }
+}
+
+/// The cloud's refusal of a push, as the watch reads it from the push's
+/// failure: the name of the event that the cloud refused, and the cloud's
+/// words, which name it and say why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Refused {
+    /// The refused event's name, as the push names it.
+    pub(crate) event: String,
+    /// The cloud's words.
+    pub(crate) reason: String,
+}
+
+/// How LiveStore's client opens each text of a server's answer in the
+/// failure's words.
+const TEXT_OPENS: &str = "String(\"";
+
+/// The cloud's refusal in `error`, the failure of a push whose events are
+/// named `pushed`, or none where the failure is no refusal.
+///
+/// The cloud's object refuses a push at the first event that fails its
+/// checks, with words that begin with that event's name and say why.
+/// LiveStore's sync server sends those words in its unknown error, and
+/// LiveStore's Rust client gives that error to its caller as its debug form
+/// of the server's answer, in which each text stands as `String("…")` in
+/// Rust's escapes. LiveStore's clients stay as they are, at weir's pin
+/// (a-refused-push-waits-on-its-copy-and-is-shown), so weir reads the
+/// cloud's words from that form. A pin that renders the answer another way
+/// hides a refusal, and never shows a wrong one
+/// (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+///
+/// Only an unknown error with no note is read: a failure that reached no
+/// object is LiveStore's offline error, and a push that weir's retries
+/// failed on a panic carries a note. The first text that begins with the
+/// name of a pushed event and a space is the cloud's words. Where no text
+/// does, as when the object cannot check the push now, there is no refusal.
+pub(crate) fn refusal_of(error: &PushError, pushed: &[String]) -> Option<Refused> {
+    let PushError::Unknown(UnknownError { cause, note: None }) = error else {
+        return None;
+    };
+    texts(cause).find_map(|text| {
+        let event = pushed.iter().find(|name| {
+            text.strip_prefix(name.as_str())
+                .is_some_and(|after| after.starts_with(' '))
+        })?;
+        Some(Refused {
+            event: event.clone(),
+            reason: text,
+        })
+    })
+}
+
+/// Each text that `words` holds as `String("…")`, in order, read back from
+/// Rust's escapes. The reading stops at a text with no closing quote or
+/// with an escape that Rust does not write.
+fn texts(words: &str) -> impl Iterator<Item = String> + '_ {
+    let mut rest = words;
+    std::iter::from_fn(move || {
+        let start = rest.find(TEXT_OPENS)? + TEXT_OPENS.len();
+        let (text, after) = unescaped(&rest[start..])?;
+        rest = after;
+        Some(text)
+    })
+}
+
+/// The text at the start of `quoted` up to its closing quote, read back
+/// from the escapes of Rust's debug form of a text, and what follows the
+/// quote.
+fn unescaped(quoted: &str) -> Option<(String, &str)> {
+    let mut text = String::new();
+    let mut chars = quoted.char_indices();
+    while let Some((at, letter)) = chars.next() {
+        match letter {
+            '"' => return Some((text, &quoted[at + 1..])),
+            '\\' => text.push(match chars.next()?.1 {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                '0' => '\0',
+                'u' => {
+                    let hex = chars.as_str().strip_prefix('{')?.split_once('}')?.0;
+                    let code = u32::from_str_radix(hex, 16).ok()?;
+                    chars.by_ref().take(hex.len() + 2).for_each(drop);
+                    char::from_u32(code)?
+                }
+                escaped @ ('\\' | '"' | '\'') => escaped,
+                _ => return None,
+            }),
+            letter => text.push(letter),
+        }
+    }
+    None
 }
 
 /// Installs `ring` as the process's default `rustls` crypto provider if
