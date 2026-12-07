@@ -38,7 +38,7 @@ the words.
 
 - [x] 4.1 Add `an_object_that_cannot_check_the_push_now` to `src/tests/health.rs`. True when `devenv shell -- moon run resident:test-files -- an_object_that_cannot_check_the_push_now` passes.
 - [x] 4.2 Add `words_that_name_an_event_of_no_push` to `src/tests/health.rs`. True when `devenv shell -- moon run resident:test-files -- words_that_name_an_event_of_no_push` passes.
-- [ ] 4.3 Add `a_refused_note_with_a_text_of_its_own` to `src/tests/health.rs`, which looks for `private-text-1` in the push refusal's event, its reason and the health's debug form. True when `devenv shell -- moon run resident:test-files -- a_refused_note_with_a_text_of_its_own` passes.
+- [x] 4.3 Add `a_refused_note_with_a_text_of_its_own` to `src/tests/health.rs`, which looks for `private-text-1` in the push refusal's event, its reason and the health's debug form. True when `devenv shell -- moon run resident:test-files -- a_refused_note_with_a_text_of_its_own` passes.
 
 ## 5. A shut store, and the events that wait
 

@@ -593,6 +593,38 @@ fn words_that_name_an_event_of_no_push() {
 }
 
 #[test]
+fn a_refused_note_with_a_text_of_its_own() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(answers(NEEDS_WRITE)));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "private-text-1").into()])
+            .await
+            .unwrap();
+        let sync = once(&store, "the push's refusal", |sync| {
+            sync.push_refusal.is_some() && sync.last_error.is_some()
+        })
+        .await;
+        let refusal = sync.push_refusal.expect("the push's refusal");
+        let health = format!("{:?}", store.health());
+        for (part, words) in [
+            ("event", refusal.event.as_str()),
+            ("reason", refusal.reason.as_str()),
+            ("health", health.as_str()),
+        ] {
+            assert!(
+                !words.contains("private-text-1"),
+                "the {part} holds the note's text: {words}"
+            );
+        }
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
 fn the_reading_of_a_pushs_failure() {
     let refused = |event: &str, reason: &str| {
         Some(Refused {
