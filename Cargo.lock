@@ -3332,6 +3332,7 @@ dependencies = [
  "url",
  "webpki-roots 1.0.12",
  "weir-bounded",
+ "weir-instance",
  "weir-schema",
  "zeroize",
 ]

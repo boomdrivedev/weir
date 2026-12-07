@@ -1,14 +1,24 @@
-//! Each body is checked against its version 1 JSON Schema, built into the
-//! crate (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! Each body is checked against its version 1 JSON Schema, which the
+//! generated Rust holds (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use serde_json::{json, Value};
 
-use crate::bodies::{check, Body};
+use crate::bodies::{check, v1, Body};
+
+/// The text of a body's file, as the generated Rust holds it.
+fn file(body: Body) -> &'static str {
+    v1::SCHEMA
+        .files
+        .iter()
+        .find(|(name, _)| *name == body.name())
+        .map(|(_, text)| *text)
+        .unwrap_or_else(|| panic!("version 1 holds no body {}", body.name()))
+}
 
 #[test]
 fn the_check_holds_each_body_to_its_version() {
     for body in Body::ALL {
-        let schema: Value = serde_json::from_str(body.schema()).unwrap();
+        let schema: Value = serde_json::from_str(file(body)).unwrap();
         let examples = schema["examples"].as_array().unwrap();
         assert!(!examples.is_empty(), "{} gives no example", body.name());
         for example in examples {
