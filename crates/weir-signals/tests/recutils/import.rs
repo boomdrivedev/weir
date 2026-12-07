@@ -1,8 +1,8 @@
-//! The import operation, held to the scenarios of inbox-import: captures
-//! read before their inbox existed, written as the body gave them, held by
-//! key like any other, taken whole or not at all, in one write with its
-//! report, each move keeping its note and the one word read as a join
-//! taken as one (an-import-is-written-by-the-import-operation-alone).
+//! The import operation: captures read before their inbox existed, written
+//! as the body gave them, held by key like any other, taken whole or not at
+//! all, in one write with its report, each move keeping its note and the
+//! one word read as a join taken as one
+//! (an-import-is-written-by-the-import-operation-alone).
 
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;

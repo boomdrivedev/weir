@@ -1,6 +1,5 @@
-//! Signals and readings, held to the scenarios of inbox-signals: the
-//! record `weir-signal/1`, the own signal written with its capture, and a
-//! reader's one reading
+//! Signals and readings: the record `weir-signal/1`, the own signal written
+//! with its capture, and a reader's one reading
 //! (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
 //! a-signals-identity-is-its-key-and-its-number).
 

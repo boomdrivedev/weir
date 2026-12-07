@@ -1,6 +1,6 @@
-//! Items, held to the scenarios of inbox-items: made by a join or from a
-//! conclusion, named once, their signals and weight read from the standing
-//! moves (an-items-signals-and-weight-are-read-from-standing-moves).
+//! Items: made by a join or from a conclusion, named once, their signals
+//! and weight read from the standing moves
+//! (an-items-signals-and-weight-are-read-from-standing-moves).
 
 use weir_capture::rec;
 use weir_signals::{InboxAt, Item, MadeBy, Weight};

@@ -415,9 +415,9 @@ mod tests {
 
     use super::*;
 
-    /// The line of "A release capture with one signal and one move"
-    /// (import-lines), with a note added to its move, come in from folders
-    /// named for no tool, since this crate names none
+    /// The import line of a release capture with one signal and one move,
+    /// with a note added to its move, come in from folders named for no tool,
+    /// since this crate names none
     /// (weirs-code-names-no-tool-of-the-family-and-no-source).
     const RELEASE: &str = r#"{"import": {"capture": {"key": "release/mise/2026.10.10", "source": "release", "event_at": "2026-10-10T14:02:11Z", "title": "mise 2026.10.10"}, "pointer": "mac-studio:~/.local/state/x/", "came_in": "import:old-folders", "signals": [{"n": 1, "kind": "ask", "asserted_by": "jdx/mise", "assertion": "mise 2026.10.10 is released.", "subjects": ["release"], "argues_with": [], "excerpt": "notes", "position": "release notes"}], "moves": [{"signal": 1, "move": "route", "target": "unit/bump-mise", "note": "the pin is behind", "by": "planner", "at": "2026-10-11T00:00:00Z"}]}}"#;
 

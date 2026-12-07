@@ -98,7 +98,8 @@ pub struct Move {
 }
 
 impl Move {
-    /// The record, `format` first, then the fields in the statement's order.
+    /// The record, `format` first, then the fields in the order `weir-move/1`
+    /// lists them.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Move.as_str());

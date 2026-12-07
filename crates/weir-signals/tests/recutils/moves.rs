@@ -1,6 +1,5 @@
-//! Moves, held to the scenarios of inbox-signals and inbox-layout: one
-//! standing move per signal, replaced only by number, one of six words
-//! with its consequence, keeping the note given with it
+//! Moves: one standing move per signal, replaced only by number, one of six
+//! words with its consequence, keeping the note given with it
 //! (a-signal-has-at-most-one-standing-move).
 
 use weir_signals::{InboxAt, NewMove, Word};

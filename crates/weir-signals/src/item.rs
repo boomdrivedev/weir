@@ -44,9 +44,9 @@ pub struct Item {
 }
 
 impl Item {
-    /// The record, `format` first, then the fields in the statement's order,
-    /// with `conclusion` only where one made it, and `rule`, `priority` and
-    /// `closed_at` only where they have a value.
+    /// The record, `format` first, then the fields in the order `weir-item/1`
+    /// lists them, with `conclusion` only where one made it, and `rule`,
+    /// `priority` and `closed_at` only where they have a value.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Item.as_str());
@@ -242,7 +242,8 @@ impl SendRecord {
         self.brief.is_some()
     }
 
-    /// The record, `format` first, then the fields in the statement's order.
+    /// The record, `format` first, then the fields in the order `weir-send/1`
+    /// lists them.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Send.as_str());
