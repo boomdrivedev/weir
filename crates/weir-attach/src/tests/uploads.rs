@@ -355,3 +355,23 @@ async fn an_upload_given_and_not_made() {
         "a connection reached the upload's server"
     );
 }
+
+#[tokio::test]
+async fn an_uploads_answers_debug_form() {
+    let url = "https://files.example/drives/d-1/files/2cf2?X-Amz-Signature=feedface";
+    let worker = Worker::start(vec![answer(vec![not_held(url)])]);
+    let uploads = ask(&worker, &[hello()]).await.unwrap();
+    let debug = format!("{uploads:?} {:?}", uploads.files());
+    for part in [HELLO, "test_atlas", "2026-12-01 10:15:00"] {
+        assert!(debug.contains(part), "{debug} shows no {part}");
+    }
+    for part in [
+        "feedface",
+        "X-Amz-Signature",
+        "files.example",
+        "https",
+        "/drives/",
+    ] {
+        assert!(!debug.contains(part), "{debug} shows {part}");
+    }
+}
