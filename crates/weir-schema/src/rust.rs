@@ -139,10 +139,12 @@ fn module(form: Form, version: &Version) -> Result<String, GenerateError> {
         Form::Store => schema_types(&space, &roots, &events)?,
         Form::Calls => TokenStream::new(),
     };
+    let texts = version_schema(version);
     let mut file: syn::File = syn::parse2(quote! {
         #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
         #types
         #impls
+        #texts
     })
     .map_err(|error| GenerateError(format!("v{}: {error}", version.number)))?;
     derive_first(&mut file);
@@ -151,6 +153,37 @@ fn module(form: Form, version: &Version) -> Result<String, GenerateError> {
         comment(form, &versions_words(&[version.number])),
         prettyplease::unparse(&file)
     ))
+}
+
+/// The version's `SCHEMA`, which ends its `v<N>.rs`: its number, the text
+/// of its `shared.schema.json` and the text of each event's or body's file
+/// by its `<Name>`, ordered by name, each as the folder holds it, which
+/// the generated `check` holds a value to through weir-instance
+/// (weir-instance-holds-the-one-check-of-a-value-against-its-version). A
+/// change to any file of the version, a limit's alone among them, changes
+/// the module.
+fn version_schema(version: &Version) -> TokenStream {
+    let number = proc_macro2::Literal::u32_unsuffixed(version.number);
+    let shared = match &version.shared_text {
+        Some(text) => quote!(::std::option::Option::Some(#text)),
+        None => quote!(::std::option::Option::None),
+    };
+    let mut events: Vec<(&str, &str)> = version
+        .events
+        .iter()
+        .map(|event| (event.name.as_str(), event.text.as_str()))
+        .collect();
+    events.sort();
+    let files = events.iter().map(|(name, text)| quote!((#name, #text)));
+    quote! {
+        /// The text of each file of the version, as the schema's folder
+        /// holds it.
+        pub const SCHEMA: ::weir_instance::Version<'static> = ::weir_instance::Version {
+            number: #number,
+            shared: #shared,
+            files: &[#(#files),*],
+        };
+    }
 }
 
 /// Takes each limit, each example and each comment out of a schema and the

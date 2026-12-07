@@ -86,6 +86,9 @@ pub struct Version {
     /// The JSON Schema of its `shared.schema.json`, as written, where it
     /// has one.
     pub shared: Option<Value>,
+    /// The text of its `shared.schema.json`, as the folder holds it, where
+    /// it has one: what the generated Rust's check reads.
+    pub shared_text: Option<String>,
 }
 
 /// One event of a version, or one body of a schema of calls, the file
@@ -101,6 +104,9 @@ pub struct Event {
     pub permission: Option<String>,
     /// Its file's JSON Schema, as written.
     pub schema: Value,
+    /// Its file's text, as the folder holds it: what the generated Rust's
+    /// check reads.
+    pub text: String,
 }
 
 impl Event {
@@ -250,6 +256,7 @@ fn version(
     let noun = kind.noun();
     let mut events = Vec::new();
     let mut shared = None;
+    let mut shared_text = None;
     for (name, entry) in tree.children(folder) {
         let file = format!("{folder}/{name}");
         match entry {
@@ -257,6 +264,7 @@ fn version(
                 if let Some(schema) = json(&file, bytes, refusals) {
                     form(&file, &schema, kind, Root::Shared, refusals);
                     shared = Some(schema);
+                    shared_text = Some(String::from_utf8_lossy(bytes).into_owned());
                 }
             }
             Entry::File(_) if event_stem(name).is_some_and(|stem| IMPORTED.contains(&stem)) => {
@@ -283,6 +291,7 @@ fn version(
                     name: event_stem(name).unwrap_or_default().to_string(),
                     permission,
                     schema,
+                    text: String::from_utf8_lossy(bytes).into_owned(),
                 });
             }
             Entry::File(_) | Entry::Folder => refusals.push(Refusal::new(
@@ -303,6 +312,7 @@ fn version(
         number,
         events,
         shared,
+        shared_text,
     }
 }
 
