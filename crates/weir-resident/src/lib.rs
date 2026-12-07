@@ -11,8 +11,11 @@
 //!   The store's events and its client id lie in its folder, and no secret
 //!   lies in a file, a line or a log. An open store answers its sync's
 //!   health when its tool asks: whether it is connected, how many of its
-//!   events wait to go, its sync's last error and its token refusal
-//!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+//!   events wait to go, its sync's last error, its token refusal, and the
+//!   cloud's refusal of its push, which names the refused event and the
+//!   cloud's reason while the events wait
+//!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
+//!   a-refused-push-waits-on-its-copy-and-is-shown).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
