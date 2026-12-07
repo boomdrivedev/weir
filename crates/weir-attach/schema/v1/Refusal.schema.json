@@ -20,7 +20,9 @@
         "store",
         "unregistered",
         "not-installed",
-        "forge-failed"
+        "forge-failed",
+        "token",
+        "removed"
       ]
     },
     "words": { "description": "One sentence a person reads.", "type": "string" }
@@ -30,6 +32,8 @@
     {
       "refused": "unregistered",
       "words": "No drive of the host's account registers the repository."
-    }
+    },
+    { "refused": "token", "words": "The sync token was not taken." },
+    { "refused": "removed", "words": "The host was removed." }
   ]
 }
