@@ -353,6 +353,23 @@ impl Tokens for Failing {
     }
 }
 
+/// A token source whose first ask the cloud refuses with `key`, and which
+/// gives a token, valid for fifteen minutes, for each later ask.
+#[derive(Default)]
+struct RefusingFirst(AtomicUsize);
+
+impl Tokens for RefusingFirst {
+    fn token<'a>(&'a self, store_id: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+            return Box::pin(std::future::ready(Err(failed(refused_key()))));
+        }
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            "token-1", store_id, ends,
+        ))))
+    }
+}
+
 /// A token source that holds each ask until the halt it is given is set,
 /// as a sync token call does when the store shuts during a try or a wait,
 /// and records when each ask began and when it ended.
@@ -427,6 +444,43 @@ fn a_cloud_that_refuses_the_ask() {
             2,
             "the cloud was not asked again after an hour"
         );
+    });
+}
+
+#[test]
+fn a_refusal_an_hour_old() {
+    paused().block_on(async {
+        let halt = Halt::default();
+        let memory = Memory::new(&halt);
+        let provider = headers(
+            STORE,
+            Arc::new(RefusingFirst::default()),
+            &halt,
+            memory.clone(),
+        );
+        let refusal = || memory.cloud(false, 0).token_refusal;
+        provider()
+            .await
+            .expect_err("the cloud refuses the first ask");
+        let named = refusal().expect("no refusal after the cloud's refusal");
+        assert!(named.contains(STORE), "{named}");
+        assert!(named.contains("`key`"), "{named}");
+        tokio::time::advance(REFUSAL_KEPT_FOR - Duration::from_secs(1)).await;
+        provider().await.expect_err("an ask within the hour");
+        assert_eq!(
+            refusal(),
+            Some(named),
+            "the refusal changed within the hour"
+        );
+        tokio::time::advance(Duration::from_secs(1)).await;
+        provider().await.expect("no token after the hour");
+        let health = memory.cloud(false, 0);
+        assert_eq!(
+            health.token_refusal, None,
+            "the ask after the hour kept the refusal"
+        );
+        let failure = health.last_error.expect("no last error");
+        assert!(failure.words.contains("`key`"), "{failure:?}");
     });
 }
 
