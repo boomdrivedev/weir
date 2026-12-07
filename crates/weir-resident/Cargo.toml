@@ -1,6 +1,6 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, and the test kit on a paused clock"
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, and the test kit on a paused clock"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -30,6 +30,12 @@ sysinfo.workspace = true
 # A child's input and its output in unnamed temporary files, as
 # weir-bounded keeps them, and the kit's scratch state folder.
 tempfile.workspace = true
+# weir's one check of a value against its version, whose refusal the
+# check of each event of a commit gives whole.
+weir-instance = { path = "../weir-instance" }
+# An event's arguments as the store's check takes them, and the one message
+# of the sync that would carry the event, whose size the check measures.
+serde_json.workspace = true
 
 [dev-dependencies]
 # The tests' runtime of several threads, the paused clock of the test of a
@@ -44,15 +50,11 @@ tokio = { workspace = true, features = [
 # The test of the test store's committed Rust compares it with what weir's
 # generator writes from the store's schema.
 weir-schema = { path = "../weir-schema" }
-# weir's one check of a value against its version, which the test store's
-# generated Rust holds each event to.
-weir-instance = { path = "../weir-instance" }
 # The test of a store's end holds a forked child between its fork and the
 # start of its program with close, write and read.
 libc.workspace = true
 # The tests' events, and the stand-in member's routes of the cloud's stage.
 serde.workspace = true
-serde_json.workspace = true
 reqwest.workspace = true
 uuid.workspace = true
 

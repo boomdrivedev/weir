@@ -1,0 +1,196 @@
+//! The check of an event against its store as the cloud speaks it, as
+//! units: its size, its version and its maker, in the object's order
+//! (commit-checks).
+
+use serde_json::{json, Value};
+use weir_instance::{Failure, Refused};
+
+use super::{spoken, spoken_with_maker, test_store_spoken, ANOTHER, HOST};
+use crate::check::{check, size, Spoken, Unfit};
+use crate::store::CommitError;
+
+/// A store's client id, 32 lowercase hex digits, as a store keeps one.
+const CLIENT: &str = "0123456789abcdef0123456789abcdef";
+
+/// The cap on one message of the sync, in bytes.
+const CAP: usize = 900_000;
+
+/// The arguments of a note `note-0a1b2c3d` whose text is `letters` letters.
+fn letters(letters: usize) -> Value {
+    json!({"id": "note-0a1b2c3d", "text": "a".repeat(letters)})
+}
+
+#[test]
+fn the_events_refused() {
+    let cases: Vec<(&str, Spoken, Option<&str>, &str, Value, Unfit)> = vec![
+        (
+            "An event past the cap",
+            spoken(),
+            None,
+            "v1.NoteWritten",
+            letters(CAP),
+            Unfit::Oversize {
+                size: 900_417,
+                most: CAP,
+            },
+        ),
+        (
+            "An event too large of a version not spoken",
+            spoken(),
+            None,
+            "v2.NoteWritten",
+            letters(CAP),
+            Unfit::Oversize {
+                size: 900_417,
+                most: CAP,
+            },
+        ),
+        (
+            "A version the cloud does not speak",
+            spoken(),
+            None,
+            "v2.NoteWritten",
+            letters(5),
+            Unfit::Unspoken { version: Some(2) },
+        ),
+        (
+            "A name of no version",
+            spoken(),
+            None,
+            "NoteWritten",
+            letters(5),
+            Unfit::Unspoken { version: None },
+        ),
+        (
+            "Arguments the version refuses",
+            test_store_spoken(),
+            None,
+            "v1.NoteWritten",
+            json!({"id": "note-XYZ", "text": "Milk."}),
+            Unfit::Schema(Refused::Failed {
+                name: "v1.NoteWritten".to_string(),
+                failures: vec![Failure {
+                    at: "/id".to_string(),
+                    keyword: "pattern".to_string(),
+                }],
+            }),
+        ),
+        (
+            "An event the version does not hold",
+            test_store_spoken(),
+            None,
+            "v1.NoteDeleted",
+            json!({"id": "note-0a1b2c3d"}),
+            Unfit::Schema(Refused::Unknown {
+                name: "v1.NoteDeleted".to_string(),
+            }),
+        ),
+        (
+            "An event made by another",
+            spoken_with_maker(),
+            Some(HOST),
+            "v1.NoteWritten",
+            json!({"id": "note-0a1b2c3d", "text": ANOTHER}),
+            Unfit::Maker {
+                field: "text".to_string(),
+            },
+        ),
+        (
+            "An event with no maker",
+            spoken_with_maker(),
+            Some(HOST),
+            "v1.NoteWritten",
+            json!({"id": "note-0a1b2c3d"}),
+            Unfit::Maker {
+                field: "text".to_string(),
+            },
+        ),
+    ];
+    for (scenario, spoken, principal, name, args, expected) in cases {
+        assert_eq!(
+            check(&spoken, CLIENT, principal, name, &args),
+            Err(expected),
+            "{scenario}"
+        );
+    }
+}
+
+#[test]
+fn an_event_at_the_cap() {
+    let short = size(CLIENT, "v1.NoteWritten", &letters(1));
+    let at_the_cap = 1 + CAP - short;
+    assert_eq!(size(CLIENT, "v1.NoteWritten", &letters(at_the_cap)), CAP);
+    assert_eq!(
+        check(
+            &spoken(),
+            CLIENT,
+            None,
+            "v1.NoteWritten",
+            &letters(at_the_cap)
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        check(
+            &spoken(),
+            CLIENT,
+            None,
+            "v1.NoteWritten",
+            &letters(at_the_cap + 1)
+        ),
+        Err(Unfit::Oversize {
+            size: CAP + 1,
+            most: CAP
+        })
+    );
+}
+
+#[test]
+fn one_event_checked_twice() {
+    let args = json!({"id": "note-0a1b2c3d", "text": ANOTHER});
+    let twice: Vec<Result<(), Unfit>> = (0..2)
+        .map(|_| {
+            check(
+                &spoken_with_maker(),
+                CLIENT,
+                Some(HOST),
+                "v1.NoteWritten",
+                &args,
+            )
+        })
+        .collect();
+    assert!(twice[0].is_err(), "{twice:?}");
+    assert_eq!(twice[0], twice[1]);
+}
+
+#[test]
+fn the_value_kept_out() {
+    let made_by = json!({"id": "note-0a1b2c3d", "text": "bds1.secret"});
+    let past_the_cap = json!({
+        "id": "note-0a1b2c3d",
+        "text": format!("bds1.secret{}", "a".repeat(CAP)),
+    });
+    let refused = [
+        (spoken_with_maker(), Some(HOST), made_by),
+        (spoken(), None, past_the_cap),
+    ]
+    .map(|(spoken, principal, args)| {
+        check(&spoken, CLIENT, principal, "v1.NoteWritten", &args).unwrap_err()
+    });
+    assert!(
+        matches!(&refused, [Unfit::Maker { .. }, Unfit::Oversize { .. }]),
+        "{refused:?}"
+    );
+    for why in refused {
+        let refusal = CommitError::Unfit {
+            store: "notes_local".to_string(),
+            at: 1,
+            event: "v1.NoteWritten".to_string(),
+            why,
+        };
+        let text = refusal.to_string();
+        let debug = format!("{refusal:?}");
+        assert!(!text.contains("secret"), "{text}");
+        assert!(!debug.contains("secret"), "{debug}");
+    }
+}
