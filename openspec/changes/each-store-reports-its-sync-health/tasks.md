@@ -30,7 +30,7 @@ names a tool (`weirs-code-names-no-tool-of-the-family-and-no-source`,
 
 ## 4. The token in the health
 
-- [ ] 4.1 The fake sync server of `src/tests/sync.rs` gains a mode that refuses each upgrade with 401, and the file holds `a_token_given_and_its_upgrade_refused`, which looks for the token in the last error, the token refusal and the health's debug form. True when `devenv shell -- moon run resident:test-files -- tests::sync::a_token_given_and_its_upgrade_refused` passes.
+- [x] 4.1 The fake sync server of `src/tests/sync.rs` gains a mode that refuses each upgrade with 401, and the file holds `a_token_given_and_its_upgrade_refused`, which looks for the token in the last error, the token refusal and the health's debug form. True when `devenv shell -- moon run resident:test-files -- tests::sync::a_token_given_and_its_upgrade_refused` passes.
 - [ ] 4.2 `src/tests/sync.rs` holds `a_cloud_that_refuses_the_hosts_key`, over a token source that refuses each ask naming `key`. True when `devenv shell -- moon run resident:test-files -- tests::sync::a_cloud_that_refuses_the_hosts_key` passes.
 - [ ] 4.3 `src/tests/sync.rs` holds `a_token_ask_that_reaches_no_cloud`, over a token source that fails each ask as unreached. True when `devenv shell -- moon run resident:test-files -- tests::sync::a_token_ask_that_reaches_no_cloud` passes.
 

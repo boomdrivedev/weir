@@ -81,7 +81,7 @@ async fn synced(
 }
 
 /// The sync of a store with the cloud as its backend, from its health.
-fn cloud(store: &OpenStore) -> CloudSync {
+pub(crate) fn cloud(store: &OpenStore) -> CloudSync {
     match store.health() {
         SyncHealth::Cloud(sync) => sync,
         SyncHealth::NoBackend => panic!("the store {} answers no backend", store.id()),
@@ -90,7 +90,11 @@ fn cloud(store: &OpenStore) -> CloudSync {
 
 /// The store's sync once `holds` holds of it, looking every 10 ms for at
 /// most [`WAITS`], or a failure naming `what` and the sync last seen.
-async fn once(store: &OpenStore, what: &str, holds: impl Fn(&CloudSync) -> bool) -> CloudSync {
+pub(crate) async fn once(
+    store: &OpenStore,
+    what: &str,
+    holds: impl Fn(&CloudSync) -> bool,
+) -> CloudSync {
     let found = tokio::time::timeout(WAITS, async {
         loop {
             let sync = cloud(store);
