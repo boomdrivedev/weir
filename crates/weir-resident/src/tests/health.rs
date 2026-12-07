@@ -1,0 +1,140 @@
+//! An open store answers its sync health: whether it is connected, how
+//! many of its events wait to go, and its sync's last error, and a store
+//! with no backend answers that it has none (store-sync-health,
+//! a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+//!
+//! Each store with a backend syncs with LiveStore's own mock backend in
+//! place of the cloud, from a `host.toml` that names the store's drive, so
+//! no test reaches the network. The mock connects and falls on the test's
+//! word, fails the pushes and the pulls that the test names, and takes
+//! each other push.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use livestore_sync::testing::{MockSyncBackend, MockSyncBackendOptions};
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+use weir_attach::write_attachment;
+
+use super::backend::{attachment, Refusing};
+use super::{note, runtime, schema};
+use crate::health::{CloudSync, SyncHealth};
+use crate::store::{open, open_with, OpenStore, Opening};
+use crate::sync::Attached;
+
+/// The drive of the tests' stores, which `host.toml` names.
+const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+/// How long a test waits for what it looks for.
+const WAITS: Duration = Duration::from_secs(10);
+
+/// A mock backend that starts not connected and connects when the store's
+/// sync connects.
+fn mock() -> MockSyncBackend {
+    MockSyncBackend::new(MockSyncBackendOptions::default())
+}
+
+/// Opens `notes_<drive>` in `state`, with a `host.toml` in `scratch` that
+/// names the drive, its sync's backend made by `mock`'s constructor.
+async fn synced(
+    state: &Path,
+    scratch: &Path,
+    mock: &MockSyncBackend,
+    tasks: &TaskTracker,
+) -> OpenStore {
+    let host_toml = scratch.join("host.toml");
+    write_attachment(&host_toml, &attachment("https://cloud.example", &[DRIVE])).unwrap();
+    let mut opening = Opening::new(state, "notes", DRIVE, schema());
+    opening.attached = Some(Attached {
+        host_toml,
+        tokens: Arc::new(Refusing::default()),
+    });
+    let mock = mock.clone();
+    open_with(opening, tasks, CancellationToken::new(), move |_, _| {
+        mock.constructor()
+    })
+    .await
+    .expect("the store opens")
+}
+
+/// The sync of a store with the cloud as its backend, from its health.
+fn cloud(store: &OpenStore) -> CloudSync {
+    match store.health() {
+        SyncHealth::Cloud(sync) => sync,
+        SyncHealth::NoBackend => panic!("the store {} answers no backend", store.id()),
+    }
+}
+
+/// The store's sync once `holds` holds of it, looking every 10 ms for at
+/// most [`WAITS`], or a failure naming `what` and the sync last seen.
+async fn once(store: &OpenStore, what: &str, holds: impl Fn(&CloudSync) -> bool) -> CloudSync {
+    let found = tokio::time::timeout(WAITS, async {
+        loop {
+            let sync = cloud(store);
+            if holds(&sync) {
+                return sync;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    found.unwrap_or_else(|_| panic!("{what} did not come within {WAITS:?}: {:?}", cloud(store)))
+}
+
+/// Returns once `mock` holds `count` events, looking every 10 ms for at
+/// most [`WAITS`].
+async fn holding(mock: &MockSyncBackend, count: usize) {
+    let held = tokio::time::timeout(WAITS, async {
+        while mock.events().await.len() < count {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    held.unwrap_or_else(|_| panic!("the backend did not hold {count} events within {WAITS:?}"));
+}
+
+#[test]
+fn a_store_of_the_drive_local() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let opening = Opening::new(state.path(), "notes", "local", schema());
+        let store = open(opening, &tasks, CancellationToken::new())
+            .await
+            .expect("the store opens");
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        assert_eq!(store.health(), SyncHealth::NoBackend);
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_store_whose_backend_takes_each_event() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        holding(&backend, 1).await;
+        let sync = once(&store, "no event waiting", |sync| sync.waiting == 0).await;
+        assert_eq!(
+            sync,
+            CloudSync {
+                connected: true,
+                waiting: 0,
+                last_error: None,
+                token_refusal: None,
+            }
+        );
+        store.shut().await.unwrap();
+    });
+}

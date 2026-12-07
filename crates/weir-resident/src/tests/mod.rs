@@ -17,6 +17,7 @@ mod commit;
 mod end;
 mod fixtures;
 mod folder;
+mod health;
 mod ids;
 #[cfg(feature = "kit")]
 mod kit;

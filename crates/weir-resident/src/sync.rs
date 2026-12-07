@@ -14,8 +14,9 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use livestore_sync::{InitialSyncOptions, OnBackendIdMismatch, OnSyncError, SyncOptions};
-use livestore_sync_cf::make_ws_sync;
+use livestore_sync::{
+    InitialSyncOptions, OnBackendIdMismatch, OnSyncError, SyncBackendConstructor, SyncOptions,
+};
 use livestore_sync_cf::transport::{upgrade_headers, ClientOptions, UpgradeHeaders};
 use time::OffsetDateTime;
 use url::Url;
@@ -197,10 +198,12 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// leader stops and records the cause, and every later commit fails with
 /// that cause.
 ///
-/// With the cloud's object as backend, `livestore-sync-cf` syncs at
-/// [`url_of`], with no payload, taking each upgrade's headers from
-/// [`headers`], which keeps its failures and its refusal in the memory
-/// made here, at the store's opening. It pulls live. Opening the store does not wait for the
+/// With the cloud's object as backend, the backend that `make` makes from
+/// the sync's address and its client options syncs at [`url_of`], with no
+/// payload, taking each upgrade's headers from [`headers`], which keeps
+/// its failures and its refusal in the memory made here, at the store's
+/// opening; a store's opening gives `livestore-sync-cf`'s `make_ws_sync`.
+/// It pulls live. Opening the store does not wait for the
 /// network. A failed sync leaves the store open, and LiveStore retries it
 /// on its own backoff. If the cloud's object holds a different log from
 /// the one the store synced with, the leader stops rather than drop the
@@ -216,12 +219,13 @@ pub(crate) fn leader_sync(
     store_id: &str,
     tokens: Option<Arc<dyn Tokens>>,
     halt: &Halt,
+    make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
 ) -> Result<(SyncOptions, Option<Arc<Memory>>), OpenError> {
     Ok(match (backend, tokens) {
         (Backend::Cloud { origin }, Some(tokens)) => {
             let memory = Memory::new(halt);
             let sync = SyncOptions {
-                backend: Some(make_ws_sync(
+                backend: Some(make(
                     url_of(origin)?.as_str(),
                     ClientOptions {
                         upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
