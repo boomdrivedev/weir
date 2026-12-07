@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/each-store-reports-its-sync-health-from-weir",
+  "log": "sluice/log@1",
+  "base": "feb16addaff6d0962d524c81981f07d27b3fff23",
+  "verified": true,
+  "covered_by": {
+    "at": "feb16addaff6d0962d524c81981f07d27b3fff23",
+    "result": "passed",
+    "ran": 48,
+    "replayed": 4
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "feb16addaff6d0962d524c81981f07d27b3fff23",
+  "kept": "2026-12-07T14:01:24Z"
+}

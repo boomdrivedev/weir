@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 14,
+  "branch": "bolt/each-store-reports-its-sync-health-from-weir",
+  "head": "fc8b9b03ade8c132796a49e260b46805cd1dce36",
+  "from": {
+    "agent": "fix/each-store-reports-its-sync-health-from-weir-1",
+    "worktree": "fix/each-store-reports-its-sync-health-from-weir-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--each-store-reports-its-sync-health-from-weir-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T13:57:52Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "fe3d06e8292b176c5c015ef8ba1a8490d9ee5a00",
+    "on": "8c5ee5fd99f48482c3751afd33a5bf7f7494f184",
+    "submissions": [
+      14
+    ]
+  },
+  "result": "passed",
+  "landed_as": "feb16addaff6d0962d524c81981f07d27b3fff23",
+  "drive": "local",
+  "under_test_ms": 106000
+}

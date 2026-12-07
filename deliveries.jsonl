@@ -1,0 +1,5 @@
+{"format": "weir-known/1", "reader": "change/each-store-reports-its-sync-health", "known_at": "2026-12-07T04:09:19Z"}
+{"format": "weir-delivery/1", "key": "14:landed", "readers": ["fix/each-store-reports-its-sync-health-from-weir-1"], "message": "[sluice] #14 landed on bolt/each-store-reports-its-sync-health-from-weir as feb16ad.", "recorded_at": "2026-12-07T14:00:09Z", "expires_at": "2026-12-14T14:00:09Z"}
+{"format": "weir-handover/1", "key": "14:landed", "reader": "fix/each-store-reports-its-sync-health-from-weir-1", "by": "inbox", "at": "2026-12-07T14:01:15Z"}
+{"format": "weir-confirmation/1", "key": "14:landed", "reader": "fix/each-store-reports-its-sync-health-from-weir-1", "at": "2026-12-07T14:01:23Z"}
+{"format": "weir-known/1", "reader": "fix/each-store-reports-its-sync-health-from-weir-1", "known_at": "2026-12-07T14:01:23Z"}
