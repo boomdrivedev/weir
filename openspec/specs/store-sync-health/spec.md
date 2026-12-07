@@ -51,7 +51,7 @@ A store's health SHALL keep the last failure of its sync, of a token ask, a conn
 
 ### Requirement: A store's health names its token refusal
 
-Where the sync of a store stopped asking for a token, because a failure was one that a later ask cannot get past, the store's health SHALL name that refusal until the store opens again. A token ask that fails in a way the sync asks again after SHALL be the last error alone, with no refusal.
+Where the cloud refused the ask for a store's sync token, and the store's sync keeps that refusal and asks for no token, the store's health SHALL name that refusal. The sync's first ask an hour or more after the refusal SHALL drop it from the health, and a refusal of that ask SHALL take its place. A token ask that fails in any other way SHALL be the last error alone, with no refusal.
 
 #### Scenario: A cloud that refuses the host's key
 - **WHEN** the token source refuses the ask for a store's token, naming the refusal `key`
@@ -60,6 +60,10 @@ Where the sync of a store stopped asking for a token, because a failure was one 
 #### Scenario: A token ask that reaches no cloud
 - **WHEN** the token source fails each ask for a store's token as one that reached no cloud
 - **THEN** the health has no token refusal, and its last error names that failure
+
+#### Scenario: A refusal an hour old
+- **WHEN** the token source refuses the first ask for the token of `notes_<drive>` 401 with `key` and gives a token for each later ask, and the sync opens a connection at the refusal, a second an hour less a second after it, and a third an hour after it
+- **THEN** the health names the refusal after the first two connections; after the third it has no token refusal, and its last error still names `key`
 
 ### Requirement: No part of a token is in a store's health
 
