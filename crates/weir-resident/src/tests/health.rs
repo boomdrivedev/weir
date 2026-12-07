@@ -72,6 +72,10 @@ fn answers(words: &'static str) -> PushFailure {
     Arc::new(move |_: &[_]| answered(words))
 }
 
+/// The cloud's words of a refused push of an event that no store of the
+/// tests pushes.
+const TASK_MOVED: &str = "v1.TaskMoved needs tasks.write, which the caller does not hold";
+
 /// The cloud's words of a push that its object cannot check now, which
 /// name no event.
 const NO_ANSWER: &str = "R2 did not answer the head of a file the push lists";
@@ -569,6 +573,26 @@ fn an_object_that_cannot_check_the_push_now() {
 }
 
 #[test]
+fn words_that_name_an_event_of_no_push() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(answers(TASK_MOVED)));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let sync = once(&store, "the push's error", |sync| sync.last_error.is_some()).await;
+        assert_eq!(sync.push_refusal, None, "{sync:?}");
+        let failure = sync.last_error.expect("the push's error");
+        assert_eq!(failure.words, answered(TASK_MOVED).to_string());
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
 fn the_reading_of_a_pushs_failure() {
     let refused = |event: &str, reason: &str| {
         Some(Refused {
@@ -689,7 +713,7 @@ fn the_reading_of_a_pushs_failure() {
         ),
         (
             "words that name an event of no push",
-            answered("v1.TaskMoved needs tasks.write, which the caller does not hold"),
+            answered(TASK_MOVED),
             note,
             None,
         ),
