@@ -85,6 +85,9 @@ pub(crate) fn schema() -> Arc<Schema> {
 /// a store of a drive that it names syncs.
 pub(crate) const HOST: &str = "hst-21fe31dfa154a261626bf854046fd227";
 
+/// A host other than [`HOST`].
+pub(crate) const ANOTHER: &str = "hst-0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+
 /// The tests' check of an event: it takes `v1.NoteWritten` with any
 /// arguments, and refuses any other name as the schema's check does.
 fn notes_check(name: &str, _: &Value) -> Result<(), Refused> {

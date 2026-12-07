@@ -5,14 +5,12 @@
 use serde_json::{json, Value};
 use weir_instance::{Failure, Refused};
 
-use super::{spoken, spoken_with_maker, test_store_spoken, HOST};
+use super::{spoken, spoken_with_maker, test_store_spoken, ANOTHER, HOST};
 use crate::check::{check, size, Spoken, Unfit};
+use crate::store::CommitError;
 
 /// A store's client id, 32 lowercase hex digits, as a store keeps one.
 const CLIENT: &str = "0123456789abcdef0123456789abcdef";
-
-/// A host other than the store's principal.
-const ANOTHER: &str = "hst-0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 
 /// The cap on one message of the sync, in bytes.
 const CAP: usize = 900_000;
@@ -163,4 +161,36 @@ fn one_event_checked_twice() {
         .collect();
     assert!(twice[0].is_err(), "{twice:?}");
     assert_eq!(twice[0], twice[1]);
+}
+
+#[test]
+fn the_value_kept_out() {
+    let made_by = json!({"id": "note-0a1b2c3d", "text": "bds1.secret"});
+    let past_the_cap = json!({
+        "id": "note-0a1b2c3d",
+        "text": format!("bds1.secret{}", "a".repeat(CAP)),
+    });
+    let refused = [
+        (spoken_with_maker(), Some(HOST), made_by),
+        (spoken(), None, past_the_cap),
+    ]
+    .map(|(spoken, principal, args)| {
+        check(&spoken, CLIENT, principal, "v1.NoteWritten", &args).unwrap_err()
+    });
+    assert!(
+        matches!(&refused, [Unfit::Maker { .. }, Unfit::Oversize { .. }]),
+        "{refused:?}"
+    );
+    for why in refused {
+        let refusal = CommitError::Unfit {
+            store: "notes_local".to_string(),
+            at: 1,
+            event: "v1.NoteWritten".to_string(),
+            why,
+        };
+        let text = refusal.to_string();
+        let debug = format!("{refusal:?}");
+        assert!(!text.contains("secret"), "{text}");
+        assert!(!debug.contains("secret"), "{debug}");
+    }
 }
