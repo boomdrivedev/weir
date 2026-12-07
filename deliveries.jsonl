@@ -1,0 +1,5 @@
+{"format": "weir-known/1", "reader": "change/weirs-host-calls-hold-the-file-uploads-call", "known_at": "2026-12-07T03:00:02Z"}
+{"format": "weir-delivery/1", "key": "10:landed", "readers": ["fix/weir-describes-the-file-uploads-call-1"], "message": "[sluice] #10 landed on bolt/weir-describes-the-file-uploads-call as 06e594c.", "recorded_at": "2026-12-07T04:11:47Z", "expires_at": "2026-12-14T04:11:47Z"}
+{"format": "weir-handover/1", "key": "10:landed", "reader": "fix/weir-describes-the-file-uploads-call-1", "by": "inbox", "at": "2026-12-07T04:13:49Z"}
+{"format": "weir-confirmation/1", "key": "10:landed", "reader": "fix/weir-describes-the-file-uploads-call-1", "at": "2026-12-07T04:13:55Z"}
+{"format": "weir-known/1", "reader": "fix/weir-describes-the-file-uploads-call-1", "known_at": "2026-12-07T04:13:55Z"}

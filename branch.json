@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-describes-the-file-uploads-call",
+  "log": "sluice/log@1",
+  "base": "06e594ce751040cd5730cc70acfdd66417e43ab5",
+  "verified": true,
+  "covered_by": {
+    "at": "06e594ce751040cd5730cc70acfdd66417e43ab5",
+    "result": "passed",
+    "ran": 8,
+    "replayed": 0
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "06e594ce751040cd5730cc70acfdd66417e43ab5",
+  "kept": "2026-12-07T04:13:56Z"
+}

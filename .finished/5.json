@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 5,
+  "branch": "bolt/weir-describes-the-file-uploads-call",
+  "head": "dd8b1bbe50e9db70a19e7b2b07885109edccac97",
+  "from": {
+    "agent": "change/weirs-host-calls-hold-the-file-uploads-call",
+    "worktree": "change/weirs-host-calls-hold-the-file-uploads-call",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-host-calls-hold-the-file-uploads-call",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T02:58:29Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "948a58ceeb34f861e58ee300512464b57890fdc5",
+    "on": "d909af43b0b2124ed9b2fe57e7d0efde1c5b6387",
+    "submissions": [
+      5
+    ]
+  },
+  "result": "passed",
+  "landed_as": "9badd60521db503985c8a8a74b2a1ece5eb13e9c",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 53000
+}
