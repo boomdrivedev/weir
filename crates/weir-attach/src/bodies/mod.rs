@@ -8,6 +8,8 @@ pub const VERSIONS: &[u32] = &[1];
 pub const NAMES: &[&str] = &[
     "v1.AttachAnswer",
     "v1.AttachRequest",
+    "v1.FileDownloadsAnswer",
+    "v1.FileDownloadsRequest",
     "v1.FileUploadsAnswer",
     "v1.FileUploadsRequest",
     "v1.ForgeTokenAnswer",

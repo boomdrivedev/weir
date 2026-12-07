@@ -34,13 +34,15 @@ pub(crate) enum Body {
     ForgeTokenAnswer,
     FileUploadsRequest,
     FileUploadsAnswer,
+    FileDownloadsRequest,
+    FileDownloadsAnswer,
     Refusal,
 }
 
 impl Body {
     /// Every version 1 body.
     #[cfg(test)]
-    pub(crate) const ALL: [Body; 9] = [
+    pub(crate) const ALL: [Body; 11] = [
         Body::AttachRequest,
         Body::AttachAnswer,
         Body::SyncTokenRequest,
@@ -49,6 +51,8 @@ impl Body {
         Body::ForgeTokenAnswer,
         Body::FileUploadsRequest,
         Body::FileUploadsAnswer,
+        Body::FileDownloadsRequest,
+        Body::FileDownloadsAnswer,
         Body::Refusal,
     ];
 
@@ -63,6 +67,8 @@ impl Body {
             Body::ForgeTokenAnswer => "ForgeTokenAnswer",
             Body::FileUploadsRequest => "FileUploadsRequest",
             Body::FileUploadsAnswer => "FileUploadsAnswer",
+            Body::FileDownloadsRequest => "FileDownloadsRequest",
+            Body::FileDownloadsAnswer => "FileDownloadsAnswer",
             Body::Refusal => "Refusal",
         }
     }

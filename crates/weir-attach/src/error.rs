@@ -1,7 +1,7 @@
 //! Why a call to the cloud's Worker returned no answer: it was refused
 //! before it was sent, or it was sent and failed. No error message and no
-//! debug output contains a code, a key, a statement, a signature, a token
-//! or an upload's URL (no-record-of-weirs-holds-a-secret).
+//! debug output contains a code, a key, a statement, a signature, a token,
+//! an upload's URL or a download's URL (no-record-of-weirs-holds-a-secret).
 
 use std::fmt;
 use std::path::PathBuf;
@@ -23,6 +23,9 @@ pub enum Call {
     /// `POST /host/v1/file-uploads`, made on a store's sync token with no
     /// statement.
     FileUploads,
+    /// `POST /host/v1/file-downloads`, made on a store's sync token with no
+    /// statement.
+    FileDownloads,
 }
 
 impl Call {
@@ -33,6 +36,7 @@ impl Call {
             Call::SyncToken => "the sync token call",
             Call::ForgeToken => "the forge token call",
             Call::FileUploads => "the file uploads call",
+            Call::FileDownloads => "the file downloads call",
         }
     }
 
@@ -43,18 +47,20 @@ impl Call {
             Call::SyncToken => "sync-token",
             Call::ForgeToken => "forge-token",
             Call::FileUploads => "file-uploads",
+            Call::FileDownloads => "file-downloads",
         }
     }
 
     /// The name that follows `<statement prefix>.v1 ` in the call's signed
-    /// context, or none for the file uploads call, which signs no
-    /// statement: the store's sync token is its credential.
+    /// context, or none for the file uploads and file downloads calls,
+    /// which sign no statement: the store's sync token is their credential
+    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub(crate) fn context_name(self) -> Option<&'static str> {
         match self {
             Call::Attach => Some("attach"),
             Call::SyncToken => Some("sync"),
             Call::ForgeToken => Some("forge token"),
-            Call::FileUploads => None,
+            Call::FileUploads | Call::FileDownloads => None,
         }
     }
 }
@@ -98,14 +104,14 @@ pub enum Failure {
 }
 
 /// Why a call to the cloud's Worker returned no answer. weir has tried the
-/// sync token, forge token and file uploads calls again under its policy
-/// already, where [`CallError::is_tried_again`] says so; a tool that calls
-/// again later calls on its own schedule, never at once.
+/// sync token, forge token, file uploads and file downloads calls again
+/// under its policy already, where [`CallError::is_tried_again`] says so;
+/// a tool that calls again later calls on its own schedule, never at once.
 #[derive(Debug)]
 pub enum CallError {
     /// Something the caller gave was refused before any call, so nothing
     /// was sent: the call labels, a code, a machine name, a store id, a
-    /// repository or the files of an ask for uploads.
+    /// repository or the files of an ask for uploads or for downloads.
     Given(String),
     /// No `host.toml` is at the path, so the host is not attached and
     /// nothing was sent.
