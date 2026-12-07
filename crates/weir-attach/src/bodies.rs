@@ -25,6 +25,8 @@ pub(crate) enum Body {
     SyncTokenAnswer,
     ForgeTokenRequest,
     ForgeTokenAnswer,
+    FileUploadsRequest,
+    FileUploadsAnswer,
     Refusal,
 }
 
@@ -34,13 +36,15 @@ const SHARED: &str = include_str!("../schema/v1/shared.schema.json");
 impl Body {
     /// Every version 1 body.
     #[cfg(test)]
-    pub(crate) const ALL: [Body; 7] = [
+    pub(crate) const ALL: [Body; 9] = [
         Body::AttachRequest,
         Body::AttachAnswer,
         Body::SyncTokenRequest,
         Body::SyncTokenAnswer,
         Body::ForgeTokenRequest,
         Body::ForgeTokenAnswer,
+        Body::FileUploadsRequest,
+        Body::FileUploadsAnswer,
         Body::Refusal,
     ];
 
@@ -53,6 +57,8 @@ impl Body {
             Body::SyncTokenAnswer => "SyncTokenAnswer",
             Body::ForgeTokenRequest => "ForgeTokenRequest",
             Body::ForgeTokenAnswer => "ForgeTokenAnswer",
+            Body::FileUploadsRequest => "FileUploadsRequest",
+            Body::FileUploadsAnswer => "FileUploadsAnswer",
             Body::Refusal => "Refusal",
         }
     }
@@ -67,6 +73,8 @@ impl Body {
             Body::SyncTokenAnswer => include_str!("../schema/v1/SyncTokenAnswer.schema.json"),
             Body::ForgeTokenRequest => include_str!("../schema/v1/ForgeTokenRequest.schema.json"),
             Body::ForgeTokenAnswer => include_str!("../schema/v1/ForgeTokenAnswer.schema.json"),
+            Body::FileUploadsRequest => include_str!("../schema/v1/FileUploadsRequest.schema.json"),
+            Body::FileUploadsAnswer => include_str!("../schema/v1/FileUploadsAnswer.schema.json"),
             Body::Refusal => include_str!("../schema/v1/Refusal.schema.json"),
         }
     }
