@@ -1,13 +1,16 @@
 //! An open store answers its sync health: whether it is connected, how
-//! many of its events wait to go, and its sync's last error, and a store
-//! with no backend answers that it has none (store-sync-health,
-//! a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+//! many of its events wait to go, its sync's last error, and the cloud's
+//! refusal of its push, and a store with no backend answers that it has
+//! none (store-sync-health, store-sync,
+//! a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
+//! a-refused-push-waits-on-its-copy-and-is-shown).
 //!
 //! Each store with a backend syncs with LiveStore's own mock backend in
 //! place of the cloud, from a `host.toml` that names the store's drive, so
 //! no test reaches the network. The mock connects and falls on the test's
 //! word, fails the pushes and the pulls that the test names, and takes
-//! each other push.
+//! each other push. A push that the cloud's object refuses fails with the
+//! cloud's answer as LiveStore's own client gives it.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,7 +20,12 @@ use std::time::Duration;
 use livestore_sync::testing::{
     ClientIdentity, EventFactory, MockSyncBackend, MockSyncBackendOptions, PullFailure, PushFailure,
 };
-use livestore_sync::{PullError, ServerAheadError, UnknownError};
+use livestore_sync::{
+    BackendIdMismatchError, PullError, PushError, ServerAheadError, UnknownError,
+};
+use livestore_sync_cf::map_rpc_client_error;
+use livestore_sync_cf::transport::{SocketError, SocketErrorKind, SyncError};
+use serde_json::json;
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -27,7 +35,7 @@ use super::backend::{attachment, Refusing};
 use super::{note, runtime, schema};
 use crate::health::{CloudSync, SyncHealth};
 use crate::store::{open, open_with, OpenStore, Opening};
-use crate::sync::Attached;
+use crate::sync::{refusal_of, Attached, Refused};
 
 /// The drive of the tests' stores, which `host.toml` names.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -41,6 +49,27 @@ const PUSH_FAILS: &str = "the test's backend takes no push";
 /// The failure of a push that the backend fails, with [`PUSH_FAILS`].
 fn push_fails() -> PushFailure {
     Arc::new(|_: &[_]| UnknownError::new(PUSH_FAILS).into())
+}
+
+/// The cloud's words of a refused push of a note, for want of a
+/// permission.
+const NEEDS_WRITE: &str = "v1.NoteWritten needs notes.write, which the caller does not hold";
+
+/// The cloud's answer to a push that its object fails with `words`.
+fn answer(words: &str) -> SyncError {
+    SyncError::Unknown(json!({"cause": {"name": "PushRefused", "message": words}}))
+}
+
+/// The failure of a push that the cloud's object fails with `words`, as
+/// LiveStore's client gives the cloud's answer.
+fn answered(words: &str) -> PushError {
+    map_rpc_client_error(answer(words))
+}
+
+/// The failure of each push that the backend fails with `words`, as the
+/// cloud's object does.
+fn answers(words: &'static str) -> PushFailure {
+    Arc::new(move |_: &[_]| answered(words))
 }
 
 /// The words of each pull that the tests' backend fails.
@@ -331,4 +360,167 @@ fn a_store_shut_with_an_event_that_waits() {
         assert!(failure.words.contains(PUSH_FAILS), "{failure:?}");
         assert_eq!(Some(failure), open.last_error);
     });
+}
+
+#[test]
+fn the_reading_of_a_pushs_failure() {
+    let refused = |event: &str, reason: &str| {
+        Some(Refused {
+            event: event.to_string(),
+            reason: reason.to_string(),
+        })
+    };
+    let quoted = r#"v1.NoteWritten fails the check "notes\unique" of its table"#;
+    let offline: PushError = map_rpc_client_error(SyncError::Socket(SocketError {
+        kind: SocketErrorKind::Close { code: 1011 },
+        message: answer(NEEDS_WRITE).to_string(),
+    }));
+    let panicked = PushError::from(UnknownError::with_note(
+        format!(
+            "called `Result::unwrap()` on an `Err` value: {}",
+            answer(NEEDS_WRITE)
+        ),
+        "the sync's push panicked",
+    ));
+    let ahead = PushError::from(ServerAheadError {
+        minimum_expected_num: 2,
+        provided_num: 1,
+    });
+    let other_log = PushError::from(BackendIdMismatchError {
+        expected: format!("{:?}", json!(NEEDS_WRITE)),
+        received: "backend-2".to_string(),
+    });
+    let note: &[&str] = &["v1.NoteWritten"];
+    let cases: [(&str, PushError, &[&str], Option<Refused>); 19] = [
+        (
+            "a size over the cap",
+            answered(
+                "v1.NoteWritten is 1200000 bytes in one message, over the 900000 a message carries",
+            ),
+            note,
+            refused(
+                "v1.NoteWritten",
+                "v1.NoteWritten is 1200000 bytes in one message, over the 900000 a message carries",
+            ),
+        ),
+        (
+            "a version the store does not speak",
+            answered("v2.NoteWritten is an event the store does not speak"),
+            &["v2.NoteWritten"],
+            refused(
+                "v2.NoteWritten",
+                "v2.NoteWritten is an event the store does not speak",
+            ),
+        ),
+        (
+            "a schema the arguments fail",
+            answered("v1.NoteWritten does not match its schema"),
+            note,
+            refused("v1.NoteWritten", "v1.NoteWritten does not match its schema"),
+        ),
+        (
+            "a permission",
+            answered(NEEDS_WRITE),
+            note,
+            refused("v1.NoteWritten", NEEDS_WRITE),
+        ),
+        (
+            "a maker",
+            answered("v1.NoteWritten names its maker in author, and the caller is not them"),
+            note,
+            refused(
+                "v1.NoteWritten",
+                "v1.NoteWritten names its maker in author, and the caller is not them",
+            ),
+        ),
+        (
+            "a check of the tables",
+            answered("v1.NoteWritten writes a note whose id the store holds"),
+            note,
+            refused(
+                "v1.NoteWritten",
+                "v1.NoteWritten writes a note whose id the store holds",
+            ),
+        ),
+        (
+            "a file that R2 does not hold",
+            answered("v1.NoteWritten lists a file that R2 does not hold"),
+            note,
+            refused(
+                "v1.NoteWritten",
+                "v1.NoteWritten lists a file that R2 does not hold",
+            ),
+        ),
+        (
+            "a number out of order",
+            answered("v1.NoteWritten has the number 4, which does not follow the head 2"),
+            note,
+            refused(
+                "v1.NoteWritten",
+                "v1.NoteWritten has the number 4, which does not follow the head 2",
+            ),
+        ),
+        (
+            "the second event of a push",
+            answered("v1.NoteArchived needs notes.archive, which the caller does not hold"),
+            &["v1.NoteWritten", "v1.NoteArchived"],
+            refused(
+                "v1.NoteArchived",
+                "v1.NoteArchived needs notes.archive, which the caller does not hold",
+            ),
+        ),
+        (
+            "words with a quote and a backslash",
+            answered(quoted),
+            note,
+            refused("v1.NoteWritten", quoted),
+        ),
+        (
+            "an answer that the object cannot check the push now",
+            answered("R2 did not answer the head of a file the push lists"),
+            note,
+            None,
+        ),
+        (
+            "words that name an event of no push",
+            answered("v1.TaskMoved needs tasks.write, which the caller does not hold"),
+            note,
+            None,
+        ),
+        (
+            "words that begin with a shorter name than a pushed event's",
+            answered("v1.Note needs notes.write, which the caller does not hold"),
+            note,
+            None,
+        ),
+        (
+            "words whose first name runs on past a pushed event's",
+            answered(NEEDS_WRITE),
+            &["v1.Note"],
+            None,
+        ),
+        (
+            "a pushed event's name with no words after it",
+            answered("v1.NoteWritten"),
+            note,
+            None,
+        ),
+        ("a failure that reached no object", offline, note, None),
+        (
+            "a push that weir's retries failed on a panic",
+            panicked,
+            note,
+            None,
+        ),
+        ("a server that is ahead", ahead, note, None),
+        ("a different log", other_log, note, None),
+    ];
+    for (case, failure, pushed, expected) in cases {
+        let pushed: Vec<String> = pushed.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            refusal_of(&failure, &pushed),
+            expected,
+            "{case}: {failure:?}"
+        );
+    }
 }

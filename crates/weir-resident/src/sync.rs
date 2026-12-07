@@ -520,6 +520,98 @@ impl Stream for Pulled {
     }
 }
 
+/// The cloud's refusal of a push, as the watch reads it from the push's
+/// failure: the name of the event that the cloud refused, and the cloud's
+/// words, which name it and say why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Refused {
+    /// The refused event's name, as the push names it.
+    pub(crate) event: String,
+    /// The cloud's words.
+    pub(crate) reason: String,
+}
+
+/// How LiveStore's client opens each text of a server's answer in the
+/// failure's words.
+const TEXT_OPENS: &str = "String(\"";
+
+/// The cloud's refusal in `error`, the failure of a push whose events are
+/// named `pushed`, or none where the failure is no refusal.
+///
+/// The cloud's object refuses a push at the first event that fails its
+/// checks, with words that begin with that event's name and say why.
+/// LiveStore's sync server sends those words in its unknown error, and
+/// LiveStore's Rust client gives that error to its caller as its debug form
+/// of the server's answer, in which each text stands as `String("…")` in
+/// Rust's escapes. LiveStore's clients stay as they are, at weir's pin
+/// (a-refused-push-waits-on-its-copy-and-is-shown), so weir reads the
+/// cloud's words from that form. A pin that renders the answer another way
+/// hides a refusal, and never shows a wrong one
+/// (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+///
+/// Only an unknown error with no note is read: a failure that reached no
+/// object is LiveStore's offline error, and a push that weir's retries
+/// failed on a panic carries a note. The first text that begins with the
+/// name of a pushed event and a space is the cloud's words. Where no text
+/// does, as when the object cannot check the push now, there is no refusal.
+pub(crate) fn refusal_of(error: &PushError, pushed: &[String]) -> Option<Refused> {
+    let PushError::Unknown(UnknownError { cause, note: None }) = error else {
+        return None;
+    };
+    texts(cause).find_map(|text| {
+        let event = pushed.iter().find(|name| {
+            text.strip_prefix(name.as_str())
+                .is_some_and(|after| after.starts_with(' '))
+        })?;
+        Some(Refused {
+            event: event.clone(),
+            reason: text,
+        })
+    })
+}
+
+/// Each text that `words` holds as `String("…")`, in order, read back from
+/// Rust's escapes. The reading stops at a text with no closing quote or
+/// with an escape that Rust does not write.
+fn texts(words: &str) -> impl Iterator<Item = String> + '_ {
+    let mut rest = words;
+    std::iter::from_fn(move || {
+        let start = rest.find(TEXT_OPENS)? + TEXT_OPENS.len();
+        let (text, after) = unescaped(&rest[start..])?;
+        rest = after;
+        Some(text)
+    })
+}
+
+/// The text at the start of `quoted` up to its closing quote, read back
+/// from the escapes of Rust's debug form of a text, and what follows the
+/// quote.
+fn unescaped(quoted: &str) -> Option<(String, &str)> {
+    let mut text = String::new();
+    let mut chars = quoted.char_indices();
+    while let Some((at, letter)) = chars.next() {
+        match letter {
+            '"' => return Some((text, &quoted[at + 1..])),
+            '\\' => text.push(match chars.next()?.1 {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                '0' => '\0',
+                'u' => {
+                    let hex = chars.as_str().strip_prefix('{')?.split_once('}')?.0;
+                    let code = u32::from_str_radix(hex, 16).ok()?;
+                    chars.by_ref().take(hex.len() + 2).for_each(drop);
+                    char::from_u32(code)?
+                }
+                escaped @ ('\\' | '"' | '\'') => escaped,
+                _ => return None,
+            }),
+            letter => text.push(letter),
+        }
+    }
+    None
+}
+
 /// Installs `ring` as the process's default `rustls` crypto provider if
 /// none is installed yet, so LiveStore's socket can reach a `wss://`
 /// origin even when a tool's build includes another provider. A provider
