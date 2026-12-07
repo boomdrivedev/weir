@@ -22,4 +22,5 @@ mod statement;
 #[cfg(unix)]
 mod systemd;
 mod tokens;
+mod uploads;
 mod worker;
