@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A tool asks for an upload of each file of one store that R2 does not hold.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["store", "files"],
+  "properties": {
+    "store": { "description": "The store's id.", "type": "string" },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "description": "A file the store's events list, by its fingerprint and its size.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fingerprint", "size"],
+        "properties": {
+          "fingerprint": { "$ref": "shared.schema.json#/$defs/fingerprint" },
+          "size": { "$ref": "shared.schema.json#/$defs/size" }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "store": "test_7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "files": [
+        {
+          "fingerprint": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+          "size": 5
+        },
+        {
+          "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        }
+      ]
+    }
+  ]
+}

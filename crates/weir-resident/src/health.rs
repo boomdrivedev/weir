@@ -1,7 +1,7 @@
 //! What an open store answers of its sync with the cloud when its tool
 //! asks: whether it is connected, how many of its events wait to go, its
-//! sync's last error with when it happened, and the refusal that stopped
-//! its token asks
+//! sync's last error with when it happened, and the cloud's refusal that
+//! stops its token asks for an hour
 //! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
 //!
 //! The health is plain data, read at the moment of the ask with no call to
@@ -12,8 +12,10 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use time::OffsetDateTime;
+use tokio::time::Instant;
 use weir_bounded::Halt;
 
+use crate::sync::REFUSAL_KEPT_FOR;
 use crate::tasks::Clock;
 
 /// An open store's sync health, as [`crate::store::OpenStore::health`]
@@ -40,8 +42,11 @@ pub struct CloudSync {
     /// pull. A later failure replaces it, and nothing else clears it while
     /// the store is open. A server's answer that it is ahead is none.
     pub last_error: Option<SyncFailure>,
-    /// The refusal that stopped the sync's token asks until the store opens
-    /// again (a-host-has-no-runner), naming the store.
+    /// The cloud's refusal of the sync's token, naming the store, which
+    /// stops its token asks for an hour after it (a-host-has-no-runner,
+    /// a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
+    /// The sync's first ask after the hour drops it, and a refusal of that
+    /// ask takes its place.
     pub token_refusal: Option<String>,
 }
 
@@ -71,7 +76,14 @@ pub(crate) struct Memory {
 #[derive(Default)]
 struct Kept {
     last_error: Option<SyncFailure>,
-    token_refusal: Option<String>,
+    token_refusal: Option<Refusal>,
+}
+
+/// The cloud's refusal of the sync's token: its words, and when it came,
+/// on tokio's clock.
+struct Refusal {
+    words: String,
+    at: Instant,
 }
 
 impl Memory {
@@ -102,17 +114,30 @@ impl Memory {
         self.kept().last_error = Some(SyncFailure { words, at });
     }
 
-    /// Keeps `words` as the refusal that stops the sync's token asks.
+    /// Keeps `words` as the cloud's refusal that stops the sync's token
+    /// asks, from now, in place of the one before it.
     pub(crate) fn refuse(&self, words: String) {
         if self.halt.halted() {
             return;
         }
-        self.kept().token_refusal = Some(words);
+        let at = Instant::now();
+        self.kept().token_refusal = Some(Refusal { words, at });
     }
 
-    /// The refusal that stopped the sync's token asks, if any.
+    /// The cloud's refusal that stops the sync's token asks, while less
+    /// than [`REFUSAL_KEPT_FOR`] has passed since it came. A refusal kept
+    /// longer is dropped, and the sync asks again.
     pub(crate) fn refusal(&self) -> Option<String> {
-        self.kept().token_refusal.clone()
+        let mut kept = self.kept();
+        let words = kept
+            .token_refusal
+            .as_ref()
+            .filter(|refusal| refusal.at.elapsed() < REFUSAL_KEPT_FOR)
+            .map(|refusal| refusal.words.clone());
+        if words.is_none() && !self.halt.halted() {
+            kept.token_refusal = None;
+        }
+        words
     }
 
     /// The health of a store whose connection is `connected` and whose
@@ -124,7 +149,10 @@ impl Memory {
             connected,
             waiting,
             last_error: kept.last_error.clone(),
-            token_refusal: kept.token_refusal.clone(),
+            token_refusal: kept
+                .token_refusal
+                .as_ref()
+                .map(|refusal| refusal.words.clone()),
         }
     }
 }

@@ -47,14 +47,128 @@ const IMPORTED = ["Events", "Schema"];
 /** The name a file of calls' import takes, which no shared definition may take. */
 const IMPORTED_BY_CALLS = ["Schema"];
 
+/** The one format the TypeScript checks, as each end's check of an event does. */
+const DATE_TIME = "date-time";
+
+/**
+ * The greatest integer JavaScript holds exactly, 2^53 − 1: the greatest
+ * `maximum` an integer gives, so that both ends read each integer alike.
+ */
+const GREATEST_INTEGER = Number.MAX_SAFE_INTEGER;
+
+/**
+ * The TypeScript's check of a date-time, by the name the file gives it: a
+ * capital letter starts each other name the file takes, so none is this.
+ */
+const DATE_TIME_CHECK = "isDateTime";
+
+/**
+ * The check's declaration: a date-time as JSON Schema's `format: "date-time"`
+ * reads one with its formats checked, RFC 3339's form, a day that its month
+ * holds, and a second of 60 at 23:59 in UTC alone, as each end's check of an
+ * event reads it.
+ */
+const DATE_TIME_DECLARATION = [
+  '// A date-time as each end\'s check of an event reads `format: "date-time"`.',
+  `const ${DATE_TIME_CHECK} = Schema.makeFilter((text: string) => {`,
+  "  const found = /^(\\d{4})-(\\d\\d)-(\\d\\d)[Tt](\\d\\d):(\\d\\d):(\\d\\d)(?:\\.\\d+)?(?:[Zz]|([+-])(\\d\\d):(\\d\\d))$/.exec(text);",
+  "  if (found === null) return false;",
+  "  const part = (group: number): number => Number(found[group] ?? 0);",
+  "  const year = part(1), month = part(2), day = part(3), hour = part(4), minute = part(5), second = part(6);",
+  "  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);",
+  "  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;",
+  "  if (day < 1 || day > days || hour > 23 || minute > 59 || second > 60 || part(8) > 23 || part(9) > 59) return false;",
+  '  const offset = (found[7] === "-" ? -1 : 1) * (part(8) * 60 + part(9));',
+  "  return second < 60 || (hour * 60 + minute - offset + 1440) % 1440 === 1439;",
+  '}, { expected: "a date-time of RFC 3339" });',
+];
+
 /** Writes each version's file from the versions' documents. */
 export function emit(documents: ReadonlyArray<VersionDocument>): Files {
   const files: { [file: string]: string } = {};
   for (const document of documents) {
+    unchecked(document);
     files[`v${document.version}.ts`] =
       document.form === "calls" ? calls(document) : version(document);
   }
   return files;
+}
+
+/**
+ * Refuses a version that the TypeScript would read otherwise than each end's
+ * check of an event: a format other than `date-time`, or one given to what is
+ * no text, and an integer whose `maximum` is missing or past what JavaScript
+ * holds exactly. The error names each such place, by its event's or body's
+ * name, or its shared definition's, and its JSON Pointer.
+ */
+function unchecked(document: VersionDocument): void {
+  const roots = document.form === "calls" ? document.bodies : document.events;
+  const refusals: Array<string> = [];
+  for (const name of Object.keys(roots).sort(byName)) {
+    refuse(`v${document.version}.${name}`, roots[name], "", refusals);
+  }
+  for (const name of Object.keys(document.$defs).sort(byName)) {
+    const field = `version ${document.version}'s shared definition \`${name}\``;
+    refuse(field, document.$defs[name], "", refusals);
+  }
+  if (refusals.length > 0) {
+    throw new Error(refusals.join("\n"));
+  }
+}
+
+/** Adds the refusal of each place of `schema`, and of each schema beneath it. */
+function refuse(field: string, schema: JsonSchema, pointer: string, refusals: Array<string>): void {
+  const at = pointer === "" ? field : `${field} at ${pointer}`;
+  const kinds: ReadonlyArray<unknown> = Array.isArray(schema.type) ? schema.type : [schema.type];
+  if (schema.format !== undefined && schema.format !== DATE_TIME) {
+    refusals.push(
+      `${at} uses the format \`${String(schema.format)}\`, which the TypeScript does not check: the one format it checks is \`${DATE_TIME}\``,
+    );
+  } else if (schema.format !== undefined && !kinds.includes("string")) {
+    refusals.push(`${at} gives the format \`${DATE_TIME}\` to what is no text`);
+  }
+  if (kinds.includes("integer")) {
+    if (typeof schema.maximum !== "number") {
+      refusals.push(
+        `${at} is an integer with no maximum: each integer gives \`maximum\` of at most ${GREATEST_INTEGER} (2^53 − 1), the greatest integer JavaScript holds exactly`,
+      );
+    } else if (schema.maximum > GREATEST_INTEGER) {
+      refusals.push(
+        `${at} is an integer whose maximum is past ${GREATEST_INTEGER} (2^53 − 1), the greatest integer JavaScript holds exactly`,
+      );
+    }
+  }
+  for (const [step, child] of beneath(schema)) {
+    refuse(field, child, `${pointer}${step}`, refusals);
+  }
+}
+
+/** Each schema directly beneath `schema`, by the JSON Pointer from it. */
+function beneath(schema: JsonSchema): ReadonlyArray<readonly [string, JsonSchema]> {
+  const found: Array<readonly [string, JsonSchema]> = [];
+  const object = (value: unknown): value is JsonSchema =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  if (object(schema.properties)) {
+    for (const name of Object.keys(schema.properties).sort(byName)) {
+      const child = schema.properties[name];
+      if (object(child)) found.push([`/properties/${token(name)}`, child]);
+    }
+  }
+  for (const keyword of ["additionalProperties", "items"]) {
+    const child = schema[keyword];
+    if (object(child)) found.push([`/${keyword}`, child]);
+  }
+  if (Array.isArray(schema.oneOf)) {
+    schema.oneOf.forEach((child: unknown, index) => {
+      if (object(child)) found.push([`/oneOf/${index}`, child]);
+    });
+  }
+  return found;
+}
+
+/** A name as one token of a JSON Pointer. */
+function token(name: string): string {
+  return name.replaceAll("~", "~0").replaceAll("/", "~1");
 }
 
 /** The roots' Effect Schema code, with the shared definitions and the imports they need. */
@@ -91,14 +205,18 @@ function write(
     { patterns: "apply" },
   );
   const asts = schemas.map((schema) => schema.ast);
+  const checked = { dateTime: false };
   const code = SchemaRepresentation.toCodeDocument(
-    SchemaRepresentation.toRepresentations(asts as [(typeof asts)[0], ...typeof asts]),
+    dateTimes(
+      SchemaRepresentation.toRepresentations(asts as [(typeof asts)[0], ...typeof asts]),
+      checked,
+    ) as SchemaRepresentation.MultiDocument,
   );
   if (Object.keys(code.references.recursives).length > 0) {
     throw new Error(`version ${number} holds a recursive definition`);
   }
   const imports: Array<string> = [];
-  const shared: Array<string> = [];
+  const shared: Array<string> = checked.dateTime ? [...DATE_TIME_DECLARATION] : [];
   for (const artifact of code.artifacts) {
     if (artifact._tag === "Import") {
       imports.push(artifact.importDeclaration);
@@ -121,6 +239,52 @@ function write(
     );
   }
   return { roots: code.codes.map((root) => root.runtime), imports, shared };
+}
+
+/**
+ * A copy of `value`, a document of Effect's representations or a part of one,
+ * where each text whose format is `date-time` carries the TypeScript's check
+ * of a date-time: Effect's import keeps the format as a note alone. The format
+ * stands on the text, or, for a text or null, on their union, whose text then
+ * carries the check. `checked.dateTime` is set where any text carries it.
+ */
+function dateTimes(value: unknown, checked: { dateTime: boolean }): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => dateTimes(item, checked));
+  }
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    return value;
+  }
+  const node: { [key: string]: unknown } = {};
+  for (const [key, member] of Object.entries(value)) {
+    node[key] = dateTimes(member, checked);
+  }
+  const annotations = node.annotations as { readonly format?: unknown } | undefined;
+  if (annotations?.format !== DATE_TIME) {
+    return node;
+  }
+  const check = (text: { [key: string]: unknown }) => {
+    checked.dateTime = true;
+    const filter: SchemaRepresentation.Filter = {
+      _tag: "Filter",
+      aborted: false,
+      annotations: { toCode: () => ({ runtime: DATE_TIME_CHECK }) },
+    };
+    return { ...text, checks: [...((text.checks as ReadonlyArray<unknown>) ?? []), filter] };
+  };
+  if (node._tag === "Union" && Array.isArray(node.types)) {
+    return {
+      ...node,
+      types: node.types.map((member: { [key: string]: unknown }) =>
+        member._tag === "String" ? check(member) : member,
+      ),
+    };
+  }
+  return check(node);
 }
 
 /** `v<N>.ts` of a schema of calls: the comment, the import, the shared definitions and each body. */

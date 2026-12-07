@@ -1,5 +1,6 @@
-//! The sync token and forge token calls try again under one policy, each
-//! try with a statement of its own, waiting as long as the cloud's
+//! The sync token, forge token and file uploads calls try again under one
+//! policy, each token call's try with a statement of its own and each file
+//! uploads try with the same sync token, waiting as long as the cloud's
 //! `Retry-After` names within the policy's bound; a refusal and the attach
 //! make one try (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
@@ -16,9 +17,9 @@ use super::calls::{LIMIT, TIME};
 use super::key::rfc_8032_key;
 use super::statement::{example, verifies};
 use super::worker::{Answer, Request, Worker};
-use crate::calls::{ask_forge_token, ask_sync_token};
+use crate::calls::{ask_file_uploads, ask_forge_token, ask_sync_token};
 use crate::policy::Policy;
-use crate::{attach, CallError, Failure, Origin, SyncToken};
+use crate::{attach, CallError, Failure, FileUpload, FileUploads, Origin, StoreFile, SyncToken};
 
 /// The Worker's answer giving a sync token for `test_atlas`.
 fn token() -> Answer {
@@ -73,6 +74,34 @@ async fn ask_forge(worker: &Worker, policy: &Policy) -> CallError {
     )
     .await
     .unwrap_err()
+}
+
+/// The file `hello`, of five bytes.
+fn hello() -> StoreFile {
+    StoreFile::new(
+        "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        5,
+    )
+}
+
+/// Asks `worker` for the upload of [`hello`] on the sync token `token` of
+/// `test_atlas` under `policy`.
+async fn ask_uploads(
+    worker: &Worker,
+    token: &str,
+    policy: &Policy,
+) -> Result<FileUploads, CallError> {
+    let origin = Origin::read(&worker.origin).unwrap();
+    let ends = time::OffsetDateTime::from_unix_timestamp(TIME).unwrap();
+    ask_file_uploads(
+        &origin,
+        &SyncToken::new(token, "test_atlas", ends),
+        &[hello()],
+        &Halt::default(),
+        LIMIT,
+        policy,
+    )
+    .await
 }
 
 /// The requests `worker` received, once a late one would have come.
@@ -252,4 +281,52 @@ async fn an_attach_answered_503() {
         words.contains("the attach") && words.contains("503"),
         "{words}"
     );
+}
+
+#[tokio::test]
+async fn a_busy_worker_asked_for_uploads() {
+    let worker = Worker::start(vec![
+        Answer::Raw(503, Vec::new(), b"{}".to_vec()),
+        Answer::Json(
+            200,
+            json!({"store": "test_atlas", "files": [{
+                "fingerprint": hello().fingerprint(), "size": 5, "held": true
+            }]}),
+        ),
+    ]);
+    let uploads = ask_uploads(&worker, "bds1.abc", &short(5)).await.unwrap();
+    assert_eq!(uploads.files(), [FileUpload::Held(hello())]);
+    let requests = received(&worker);
+    assert_eq!(requests.len(), 2);
+    for request in &requests {
+        assert_eq!(request.header("authorization"), Some("Bearer bds1.abc"));
+    }
+}
+
+#[tokio::test]
+async fn a_token_refused() {
+    let worker = Worker::start(vec![
+        Answer::Json(
+            401,
+            json!({"refused": "token", "words": "The sync token was not taken."}),
+        ),
+        Answer::Raw(503, Vec::new(), b"{}".to_vec()),
+    ]);
+    let error = ask_uploads(&worker, "bds1.abc", &short(5))
+        .await
+        .unwrap_err();
+    assert_eq!(received(&worker).len(), 1);
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Refused {
+            status: 401,
+            refused: "token".into(),
+            words: "The sync token was not taken.".into(),
+        })
+    );
+    assert!(!error.is_tried_again(), "{error:?}");
+    let words = error.to_string();
+    for part in ["the file uploads call", "401", "`token`"] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
 }

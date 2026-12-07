@@ -9,14 +9,22 @@
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
 //!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
-//! - The crate makes the three version 1 calls to the cloud's Worker:
-//!   attach, sync token and forge token. Each is signed by the host's key,
-//!   and is async, on its caller's tokio runtime: the crate starts no
-//!   runtime and no thread
+//! - The crate makes the four version 1 calls to the cloud's Worker:
+//!   attach, sync token, forge token and file uploads. The first three are
+//!   signed by the host's key; the file uploads call is made on a store's
+//!   sync token, which its caller holds, with no statement
+//!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive). Each
+//!   is async, on its caller's tokio runtime: the crate starts no runtime
+//!   and no thread
 //!   (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
 //!   Each try runs within the limit in `weir_bounded` and ends at its
 //!   caller's halt
 //!   (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+//! - The file uploads call gives the caller a presigned upload for each
+//!   file of a store that the cloud does not hold. The crate sends no
+//!   file's bytes: the caller puts each file by the URL and the headers
+//!   it is given (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host,
+//!   the cloud's).
 //! - The crate builds the signed upgrade for the host's version 1 socket.
 //!   The caller opens the socket; weir sends nothing for it.
 //!
@@ -36,6 +44,7 @@ mod socket;
 mod statement;
 mod systemd;
 mod tokens;
+mod uploads;
 
 pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
@@ -50,6 +59,7 @@ pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::CallLabels;
 pub use systemd::SystemdCreds;
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
+pub use uploads::{file_uploads, FileUpload, FileUploads, StoreFile, Upload, FILES_PER_ASK};
 
 // The request and answer bodies. weir's generator writes the folder
 // `bodies`, including its `mod.rs`, so this module's own file is named

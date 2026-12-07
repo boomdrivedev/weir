@@ -152,6 +152,12 @@ pub(crate) fn statement(
     ask: &str,
 ) -> Result<String, CallError> {
     field(what, ask)?;
+    let name = call.context_name().ok_or_else(|| {
+        CallError::Given(format!(
+            "{} signs no statement, and nothing was sent",
+            call.words()
+        ))
+    })?;
     let nonce = fresh_nonce()?;
     Ok(header(
         labels,
@@ -159,7 +165,7 @@ pub(crate) fn statement(
         origin,
         time,
         &nonce,
-        call.context_name(),
+        name,
         &[ask.as_bytes()],
     ))
 }
@@ -208,7 +214,7 @@ pub(crate) fn attach_signature(
     let digest = code_digest(code);
     let context = context(
         labels,
-        Call::Attach.context_name(),
+        Call::Attach.context_name().unwrap_or("attach"),
         &[origin.as_bytes(), digest.as_bytes(), &public],
     );
     URL_SAFE_NO_PAD.encode(key.sign(&context))
