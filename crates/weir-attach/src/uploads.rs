@@ -265,9 +265,9 @@ impl FileUploads {
         }
         if answer.files.len() != files.len() {
             return Err(format!(
-                "it answers {} files, and the ask was for {}",
-                answer.files.len(),
-                files.len()
+                "it answers {}, and the ask was for {}",
+                count(answer.files.len()),
+                count(files.len())
             ));
         }
         let files = answer
@@ -281,6 +281,14 @@ impl FileUploads {
             store: answer.store,
             files,
         })
+    }
+}
+
+/// `files` files, in words.
+fn count(files: usize) -> String {
+    match files {
+        1 => "1 file".to_string(),
+        files => format!("{files} files"),
     }
 }
 

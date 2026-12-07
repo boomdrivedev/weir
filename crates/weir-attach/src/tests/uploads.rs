@@ -244,3 +244,93 @@ async fn the_asks_for_uploads_refused() {
         );
     }
 }
+
+#[tokio::test]
+async fn the_uploads_answers_refused() {
+    let url = "https://files.example/drives/d-1/files/2cf2?X-Amz-Signature=feedface";
+    let without = |field: &str| {
+        let mut file = not_held(url);
+        file.as_object_mut().unwrap().remove(field);
+        file
+    };
+    let mut held_with_url = held(HELLO, 5);
+    held_with_url["url"] = json!(url);
+    let mut not_rfc_3339 = not_held(url);
+    not_rfc_3339["expires_at"] = json!("soon");
+    let cases: [(&str, Vec<StoreFile>, Value, &str); 9] = [
+        (
+            "another store",
+            vec![hello()],
+            json!({"store": "test_boreas", "files": [held(HELLO, 5)]}),
+            "the store test_boreas",
+        ),
+        (
+            "another count of files",
+            vec![hello(), empty()],
+            json!({"store": "test_atlas", "files": [held(HELLO, 5)]}),
+            "it answers 1 file, and the ask was for 2 files",
+        ),
+        (
+            "Files answered in another order",
+            vec![hello(), empty()],
+            json!({"store": "test_atlas", "files": [held(EMPTY, 0), held(HELLO, 5)]}),
+            "its file at /files/0 is e3b0",
+        ),
+        (
+            "a file of another size",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [held(HELLO, 6)]}),
+            "of 6 bytes, and the ask's file there is",
+        ),
+        (
+            "A file not held with no URL",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [without("url")]}),
+            "is not held and has no URL",
+        ),
+        (
+            "a file not held with no headers",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [without("headers")]}),
+            "is not held and has no headers",
+        ),
+        (
+            "a file not held with no end",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [without("expires_at")]}),
+            "is not held and has no end",
+        ),
+        (
+            "a file held with a URL",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [held_with_url]}),
+            "is held and carries a URL",
+        ),
+        (
+            "an end not in RFC 3339",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [not_rfc_3339]}),
+            "`soon`, is not in RFC 3339",
+        ),
+    ];
+    for (case, files, body, names) in cases {
+        assert_eq!(check(Body::FileUploadsAnswer, &body), Ok(()), "{case}");
+        let worker = Worker::start(vec![Answer::Json(200, body)]);
+        let error = ask(&worker, &files).await.unwrap_err();
+        assert!(
+            matches!(error.failure(), Some(Failure::Unreadable(_))),
+            "{case}: {error:?}"
+        );
+        let words = error.to_string();
+        for part in ["the file uploads call", names] {
+            assert!(words.contains(part), "{case}: {words} names no {part}");
+        }
+        assert!(!words.contains("feedface"), "{case}: {words}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(
+            worker.requests().len(),
+            1,
+            "{case}: the call was tried again"
+        );
+    }
+}
