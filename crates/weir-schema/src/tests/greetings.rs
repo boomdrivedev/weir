@@ -40,7 +40,7 @@ fn refused() -> serde_json::Map<String, Value> {
 fn the_test_schema_of_calls_is_a_schema_of_calls() {
     let schema = greetings();
     assert_eq!(schema.form, Form::Calls);
-    let bodies = holds_its_instances(&schema, &refused());
+    let bodies = holds_its_instances(&schema, &fixtures().join("schema"), &refused());
     assert_eq!(bodies, ["v1.GreetAnswer", "v1.GreetRequest"]);
 }
 

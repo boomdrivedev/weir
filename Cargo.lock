@@ -3489,6 +3489,7 @@ dependencies = [
  "syn 3.0.9",
  "tempfile",
  "typify",
+ "weir-instance",
 ]
 
 [[package]]

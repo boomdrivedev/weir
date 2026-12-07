@@ -21,6 +21,9 @@ tempfile.workspace = true
 # the generated Rust against it and check each event's name.
 livestore-schema.workspace = true
 serde.workspace = true
+# weir's one check of a value against its version: the tests hold the test
+# schemas' instances through it, and build the generated Rust that calls it.
+weir-instance = { path = "../weir-instance" }
 
 [lib]
 doctest = false
