@@ -1,6 +1,6 @@
 //! `weir import signals`, run as a host runs it: the built binary, its
 //! standard output read as import lines and its standard error as what it
-//! could not carry (weir-command).
+//! could not carry (an-import-is-written-by-the-import-operation-alone).
 
 use std::fs;
 use std::path::Path;

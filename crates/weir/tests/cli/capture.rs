@@ -1,6 +1,7 @@
 //! `weir capture folder` and `weir capture meeting`, run as a host runs
 //! any adapter: the built binary, its standard output read as the
-//! contract's lines (weir-command).
+//! contract's lines
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter).
 
 use std::fs;
 use std::path::Path;
