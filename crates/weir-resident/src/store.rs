@@ -367,7 +367,7 @@ pub async fn open(
     let backend = backend_of(&drive, opening.attached.as_ref())?;
     let halt = Halt::default();
     let tokens = opening.attached.map(|attached| attached.tokens);
-    let sync = leader_sync(&backend, &id, tokens, &halt)?;
+    let (sync, _memory) = leader_sync(&backend, &id, tokens, &halt)?;
     let folder = opening.state.join(STORES).join(&id);
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),

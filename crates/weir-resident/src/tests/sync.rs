@@ -30,6 +30,7 @@ use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
 use super::{note, runtime, schema, Asked};
+use crate::health::Memory;
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens};
 
@@ -341,7 +342,8 @@ impl Tokens for Holding {
 /// fails, and returns how many requests `tokens` received and the message
 /// of each failure.
 async fn three_connections(tokens: Arc<Failing>) -> (usize, Vec<String>) {
-    let provider = headers(STORE, tokens.clone(), &Halt::default());
+    let halt = Halt::default();
+    let provider = headers(STORE, tokens.clone(), &halt, Memory::new(&halt));
     let mut words = vec![];
     for _ in 0..3 {
         let failure = provider().await.expect_err("no headers");
