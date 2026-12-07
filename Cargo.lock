@@ -3401,6 +3401,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-instance"
+version = "0.0.0"
+dependencies = [
+ "jsonschema 0.60.1",
+ "serde_json",
+]
+
+[[package]]
 name = "weir-kinds"
 version = "0.0.0"
 dependencies = [
