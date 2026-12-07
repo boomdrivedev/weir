@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-shows-a-refused-push-with-a-stores-sync-health",
+  "log": "sluice/log@1",
+  "base": "c7a0f2ac8eb2548155990b6f1d21bbc0bbb48a8b",
+  "verified": true,
+  "covered_by": {
+    "at": "c7a0f2ac8eb2548155990b6f1d21bbc0bbb48a8b",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 52
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "c7a0f2ac8eb2548155990b6f1d21bbc0bbb48a8b",
+  "kept": "2026-12-07T16:30:43Z"
+}

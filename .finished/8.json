@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 8,
+  "branch": "bolt/weir-shows-a-refused-push-with-a-stores-sync-health",
+  "head": "bc5ef4f08df88bd7fa1ef70d73b98f649d0fbf82",
+  "from": {
+    "agent": "change/a-refused-push-is-shown-with-the-stores-sync-health",
+    "worktree": "change/a-refused-push-is-shown-with-the-stores-sync-health",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--a-refused-push-is-shown-with-the-stores-sync-health",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T16:23:08Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "e3904dedffc969a9279615a1ae3a0e8fa1584d05",
+    "on": "2e92243f08b77c88f886091d227dcce06fda879c",
+    "submissions": [
+      8
+    ]
+  },
+  "result": "passed",
+  "landed_as": "a04056de3dee53d4f4396fdd4dfcfa0fd292c8d2",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 50000
+}

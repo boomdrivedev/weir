@@ -1,0 +1,5 @@
+{"format": "weir-known/1", "reader": "change/a-refused-push-is-shown-with-the-stores-sync-health", "known_at": "2026-12-07T16:24:44Z"}
+{"format": "weir-delivery/1", "key": "19:landed", "readers": ["fix/weir-shows-a-refused-push-with-a-stores-sync-health-1"], "message": "[sluice] #19 landed on bolt/weir-shows-a-refused-push-with-a-stores-sync-health as c7a0f2a.", "recorded_at": "2026-12-07T16:29:45Z", "expires_at": "2026-12-14T16:29:45Z"}
+{"format": "weir-handover/1", "key": "19:landed", "reader": "fix/weir-shows-a-refused-push-with-a-stores-sync-health-1", "by": "inbox", "at": "2026-12-07T16:30:34Z"}
+{"format": "weir-confirmation/1", "key": "19:landed", "reader": "fix/weir-shows-a-refused-push-with-a-stores-sync-health-1", "at": "2026-12-07T16:30:43Z"}
+{"format": "weir-known/1", "reader": "fix/weir-shows-a-refused-push-with-a-stores-sync-health-1", "known_at": "2026-12-07T16:30:43Z"}
