@@ -197,3 +197,50 @@ async fn an_uploads_answer_of_another_form() {
     let words = error.to_string();
     assert!(words.contains("the file uploads call"), "{words}");
 }
+
+#[tokio::test]
+async fn the_asks_for_uploads_refused() {
+    let upper = HELLO.replace("cf", "CF");
+    let past = u64::try_from(i64::MAX).unwrap() + 1;
+    let cases: [(&str, Vec<StoreFile>, Vec<String>); 4] = [
+        ("no file", Vec::new(), Vec::new()),
+        (
+            "Too many files asked",
+            vec![hello(); 65],
+            vec![HELLO.to_string(), "65".to_string()],
+        ),
+        (
+            "A fingerprint in upper case asked",
+            vec![StoreFile::new(&upper, 5)],
+            vec![upper.clone(), "CF".to_string()],
+        ),
+        (
+            "a size past the version's integer",
+            vec![StoreFile::new(HELLO, past)],
+            vec![HELLO.to_string(), past.to_string()],
+        ),
+    ];
+    for (case, files, values) in cases {
+        let worker = Worker::start(vec![answer(vec![held(HELLO, 5)])]);
+        let error = ask(&worker, &files).await.unwrap_err();
+        assert!(matches!(error, CallError::Given(_)), "{case}: {error:?}");
+        let words = format!("{error}\n{error:?}");
+        assert!(
+            words.contains("the file uploads call's body"),
+            "{case}: {words}"
+        );
+        for value in values
+            .iter()
+            .map(String::as_str)
+            .chain(["test_atlas", "bds1.abc"])
+        {
+            assert!(!words.contains(value), "{case}: {words} holds {value}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(
+            worker.connections(),
+            0,
+            "{case}: a connection reached the Worker"
+        );
+    }
+}
