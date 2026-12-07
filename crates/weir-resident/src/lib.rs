@@ -10,6 +10,11 @@
 //!   (a-tool-opens-its-store-for-a-drive-through-weir-resident). The
 //!   store's events and its client id lie in its folder, and no secret
 //!   lies in a file, a line or a log.
+//! - **The check** ([`check`]): each event of a commit checked against
+//!   the store as the cloud speaks it before LiveStore takes it, for its
+//!   size, its version and its maker, so that a fault is refused on the
+//!   host and never waits on the copy as a refused push
+//!   (a-refused-push-waits-on-its-copy-and-is-shown).
 //! - **The wait** ([`wait`]): a wait on a fact about one thing in the
 //!   store, woken by a commit that changes the thing's rows and once a
 //!   minute, never by a read
@@ -28,10 +33,11 @@
 //!   started (weir-residents-kit-makes-a-unit-test-the-easy-test).
 //!
 //! The crate names no tool: the tool gives its store's name, its state
-//! folder, its schema, its queries, its commands, its limits and the path
-//! of `host.toml`.
+//! folder, its schema and the store as the cloud speaks it, its queries,
+//! its commands, its limits and the path of `host.toml`.
 #![deny(missing_docs)]
 
+pub mod check;
 pub mod children;
 #[cfg(feature = "kit")]
 pub mod kit;
