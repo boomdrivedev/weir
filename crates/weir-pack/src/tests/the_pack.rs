@@ -1,6 +1,5 @@
-//! weir's own pack passes its own check, held to "weir's pack passes its
-//! own check" (conformance-pack;
-//! every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises),
+//! weir's own pack passes its own check
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises),
 //! its cases of each of the eight shapes read, `tick` and `delivery` among
 //! them.
 

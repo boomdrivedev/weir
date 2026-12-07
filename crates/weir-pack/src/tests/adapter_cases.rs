@@ -1,7 +1,7 @@
-//! The adapter shape's cases of lines in and the verdict out, every one
-//! run against the checks, held to "An adapter case fixes lines in and the
-//! verdict out" and "The adapter checks run from fixed inputs alone"
-//! (adapter-checks; every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
+//! The adapter shape's cases, every one run against the checks: a case
+//! fixes the lines in and the verdict out, and the checks run from those
+//! fixed inputs alone
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

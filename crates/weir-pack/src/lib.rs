@@ -1,17 +1,16 @@
-//! The conformance pack of the statement in boomdrivedev/blueprints
-//! `design/weir/requirements.md`: the cases every host, adapter and profile
-//! of the family is held to, the same on every machine, with no source and
+//! The conformance pack: the cases every host, adapter and profile of the
+//! family is held to, the same on every machine, with no source and
 //! no network (every-profile-host-and-adapter-passes-the-pack,
 //! every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 //!
 //! The crate holds the pack's files, built in, read the same way as a
 //! folder its caller names, one folder per case under each of the pack's
-//! eight shapes; the index of the statement's clause numbers the pack
-//! keeps; the pack's check, which fails when a case cites a number that
-//! names no clause or a counted clause is cited by no case; the adapter
-//! checks an adapter's lines must pass and the meeting checks a meeting
-//! adapter passes, with the adapter cases that fix their verdicts; the
-//! host cases, read, and compared with the report a host prints and the
+//! eight shapes; the index of the clause numbers of weir's statement that
+//! the cases cite; the pack's check, which fails when a case cites a number
+//! that names no clause or a counted clause is cited by no case; the
+//! adapter checks an adapter's lines must pass and the meeting checks a
+//! meeting adapter passes, with the adapter cases that fix their verdicts;
+//! the host cases, read, and compared with the report a host prints and the
 //! records at its branch's tip (weir-conform-holds-a-host-through-one-seam);
 //! and the delivery cases, read, and run through a deliverer's store its
 //! caller hands it (weir-delivery-alone-spells-a-deliverys-records).

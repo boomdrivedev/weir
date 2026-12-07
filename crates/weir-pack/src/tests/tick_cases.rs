@@ -1,6 +1,6 @@
-//! The tick cases, held to tick-cases' "A tick case is read whole", "A tick
-//! case's statechart is read by the kind format", "A tick case is ticked
-//! twice and compared" and "The pack holds the tick cases"
+//! The tick cases: a tick case is read whole, its statechart is read by the
+//! kind format, it is ticked twice and the two ticks compared, and the pack
+//! holds the tick cases
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
 //! the-engines-tick-is-one-pure-function).
 

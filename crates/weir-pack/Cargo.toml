@@ -3,7 +3,7 @@ name = "weir-pack"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The conformance pack: its cases built in, the check that every case cites a clause and every counted clause is cited, the adapter checks and the meeting checks, the host cases read and compared with what a host reports and writes, and the tick cases read by the kind format and ticked by weir's engine (statement 65 to 68, 87, 96 to 99; C.7)."
+description = "The conformance pack: its cases built in, the check that every case cites a clause and every counted clause is cited, the adapter checks and the meeting checks, the host cases read and compared with what a host reports and writes, and the tick cases read by the kind format and ticked by weir's engine."
 
 [dependencies]
 weir-capture = { path = "../weir-capture" }
