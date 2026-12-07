@@ -64,3 +64,36 @@ fn a_limit_changed_alone() {
         .collect();
     assert_eq!(named, [("v1.rs".to_string(), crate::How::Differs)]);
 }
+
+#[test]
+fn a_version_added() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    super::notes::copy(&super::notes::fixtures().join("schema"), &schema);
+    super::notes::copy(&schema.join("v2"), &schema.join("v3"));
+    let tree = crate::read_schema(&schema).unwrap();
+    let schema = crate::check_schema(&tree, crate::Form::Store).unwrap();
+    let files = rust(&schema).unwrap();
+    let file = syn::parse_file(&files["mod.rs"]).unwrap();
+    let variants: Vec<String> = file
+        .items
+        .iter()
+        .find_map(|item| match item {
+            syn::Item::Enum(item) if item.ident == "Event" => Some(item),
+            _ => None,
+        })
+        .expect("mod.rs declares Event")
+        .variants
+        .iter()
+        .map(|variant| variant.ident.to_string())
+        .collect();
+    assert_eq!(
+        variants,
+        [
+            "NoteArchived",
+            "NoteWritten",
+            "V2NoteWritten",
+            "V3NoteWritten"
+        ]
+    );
+}

@@ -20,7 +20,7 @@ use typify::typespace::settings::{ContainerType, Settings};
 use typify::typespace::TypespaceTrait;
 use typify::{TypeId, TypeSpace, TypeSpacePatch, TypeSpaceSettings};
 
-use crate::check::{Form, Schema, Version};
+use crate::check::{variants, Form, Schema, Version};
 use crate::document::{document, roots_key};
 use crate::{Files, GenerateError};
 
@@ -55,10 +55,15 @@ pub fn rust(schema: &Schema) -> Result<Files, GenerateError> {
     }
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
     let lists = lists(schema);
+    let event = match schema.form {
+        Form::Store => event(schema),
+        Form::Calls => TokenStream::new(),
+    };
     let file = layout(quote! {
         #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
         #(#modules)*
         #lists
+        #event
     })?;
     files.insert(
         "mod.rs".into(),
@@ -103,6 +108,144 @@ fn lists(schema: &Schema) -> TokenStream {
             args: &::serde_json::Value,
         ) -> ::std::result::Result<(), ::weir_instance::Refused> {
             ::weir_instance::check(SCHEMA, name, args)
+        }
+    }
+}
+
+/// A store's `Event`: one variant for each event of each version, named as
+/// `variants` names it, which reads an event and gives its LiveStore input
+/// only once the event passes its check, and writes itself as its name and
+/// its arguments
+/// (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant,
+/// a-refused-push-waits-on-its-copy-and-is-shown).
+fn event(schema: &Schema) -> TokenStream {
+    let found = variants(&schema.versions);
+    let mut declared = Vec::new();
+    let mut froms = Vec::new();
+    let mut names = Vec::new();
+    let mut versions = Vec::new();
+    let mut args = Vec::new();
+    let mut reads = Vec::new();
+    let mut inputs = Vec::new();
+    for (event, variant) in &found {
+        let variant = format_ident!("{variant}");
+        let module = format_ident!("v{}", event.version);
+        let ty = format_ident!("{}", event.name);
+        let name = event.event_name();
+        let number = proc_macro2::Literal::u32_unsuffixed(event.version);
+        declared.push(quote!(#variant(#module::#ty)));
+        froms.push(quote! {
+            impl ::std::convert::From<#module::#ty> for Event {
+                fn from(event: #module::#ty) -> Self {
+                    Event::#variant(event)
+                }
+            }
+        });
+        names.push(quote!(Event::#variant(_) => #name));
+        versions.push(quote!(Event::#variant(_) => #number));
+        args.push(quote!(Event::#variant(event) => ::serde_json::to_value(event)));
+        reads.push(quote! {
+            #name => ::serde_json::from_value(args).map(Event::#variant).map_err(|_| unread())
+        });
+        inputs.push(quote! {
+            Event::#variant(event) => ::livestore_schema::EventInput::from(event.clone())
+        });
+    }
+    quote! {
+        /// Each event of each version: `<Name>` in the lowest version that
+        /// holds `<Name>`, and `V<N><Name>` in each later version `<N>`.
+        #[derive(Clone, Debug)]
+        pub enum Event {
+            #(#declared),*
+        }
+        #(#froms)*
+        impl Event {
+            /// The name `v<N>.<Name>` of each event, by version and then by
+            /// name.
+            pub const NAMES: &'static [&'static str] = self::NAMES;
+            /// The event's name, `v<N>.<Name>`.
+            pub fn name(&self) -> &'static str {
+                match self {
+                    #(#names),*
+                }
+            }
+            /// The number of the event's version.
+            pub fn version(&self) -> u32 {
+                match self {
+                    #(#versions),*
+                }
+            }
+            /// The event's arguments, the JSON its type writes: null where
+            /// its type could not write it, which its check refuses.
+            pub fn args(&self) -> ::serde_json::Value {
+                let written = match self {
+                    #(#args),*
+                };
+                written.unwrap_or(::serde_json::Value::Null)
+            }
+            /// Holds the event's arguments to its version.
+            pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
+                self::check(self.name(), &self.args())
+            }
+            /// Reads the event of `name` from its arguments, only once they
+            /// pass its check: a name of no event is refused, and so are
+            /// arguments the check refuses, as it refuses them.
+            pub fn read(
+                name: &str,
+                args: ::serde_json::Value,
+            ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+                self::check(name, &args)?;
+                let unread = || ::weir_instance::Refused::Unread {
+                    name: name.to_string(),
+                };
+                match name {
+                    #(#reads,)*
+                    _ => Err(::weir_instance::Refused::Unknown {
+                        name: name.to_string(),
+                    }),
+                }
+            }
+            /// LiveStore's input of the event, only once it passes its check.
+            pub fn input(
+                &self,
+            ) -> ::std::result::Result<::livestore_schema::EventInput, ::weir_instance::Refused> {
+                self.check()?;
+                Ok(match self {
+                    #(#inputs),*
+                })
+            }
+        }
+        impl ::std::cmp::PartialEq for Event {
+            fn eq(&self, other: &Self) -> bool {
+                self.name() == other.name() && self.args() == other.args()
+            }
+        }
+        impl ::std::cmp::Eq for Event {}
+        impl ::serde::Serialize for Event {
+            fn serialize<S: ::serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::std::result::Result<S::Ok, S::Error> {
+                use ::serde::ser::SerializeStruct;
+                let mut form = serializer.serialize_struct("Event", 2)?;
+                form.serialize_field("name", self.name())?;
+                form.serialize_field("args", &self.args())?;
+                form.end()
+            }
+        }
+        impl<'de> ::serde::Deserialize<'de> for Event {
+            fn deserialize<D: ::serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> ::std::result::Result<Self, D::Error> {
+                #[derive(::serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Form {
+                    name: ::std::string::String,
+                    args: ::serde_json::Value,
+                }
+                let form = Form::deserialize(deserializer)?;
+                Event::read(&form.name, form.args).map_err(::serde::de::Error::custom)
+            }
         }
     }
 }
