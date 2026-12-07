@@ -55,7 +55,7 @@ status (`agents-read-work-through-the-tools@9eae7b9d5b05`).
 
 ### 1. Each part of the health comes from LiveStore or from a watch on its backend
 
-The decision `a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend`,
+The decision `a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend@198bced1ed5c`,
 proposed to Boom with this change, holds this choice.
 
 - **Connected** is `Leader::is_connected`, read at the ask. After the
