@@ -359,3 +359,22 @@ async fn a_download_given_and_not_fetched() {
         "a connection reached the download's server"
     );
 }
+
+#[tokio::test]
+async fn a_downloads_answers_debug_form() {
+    let worker = Worker::start(vec![answer(vec![held(URL)])]);
+    let downloads = ask(&worker, &[hello()]).await.unwrap();
+    let debug = format!("{downloads:?} {:?}", downloads.files());
+    for part in [HELLO, "test_atlas", "2026-12-01 10:15:00"] {
+        assert!(debug.contains(part), "{debug} shows no {part}");
+    }
+    for part in [
+        "feedface",
+        "X-Amz-Signature",
+        "files.example",
+        "https",
+        "/drives/",
+    ] {
+        assert!(!debug.contains(part), "{debug} shows {part}");
+    }
+}
