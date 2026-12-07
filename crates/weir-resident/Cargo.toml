@@ -19,7 +19,6 @@ livestore-sync-cf.workspace = true
 futures.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
-futures-core.workspace = true
 tokio-tungstenite.workspace = true
 rustls.workspace = true
 weir-attach = { path = "../weir-attach" }

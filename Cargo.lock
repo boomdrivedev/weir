@@ -3442,7 +3442,6 @@ name = "weir-resident"
 version = "0.0.0"
 dependencies = [
  "futures",
- "futures-core",
  "getrandom 0.3.4",
  "libc",
  "livestore",

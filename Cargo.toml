@@ -155,7 +155,8 @@ livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", re
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 # The streams and futures of LiveStore's sync backend, at the version
 # LiveStore takes, so a build holds one copy: weir-resident wraps the
-# backend's pull and push so that LiveStore tries a failed one again.
+# backend's pull and push so that LiveStore tries a failed one again, and
+# its watch passes on each item of a pull.
 futures = { version = "0.3", default-features = false, features = ["std"] }
 # The runtime that LiveStore's store runs on, and the resident's edge: its
 # runtime of several threads that main builds, its children, their input
@@ -187,10 +188,6 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 # TaskTracker and CancellationToken, the resident's tasks and their stop,
 # and no actor crate.
 tokio-util = { version = "0.7", features = ["rt"] }
-# The trait of a stream, as LiveStore's sync backend pulls one, which the
-# watch on a store's backend passes on item by item; the version that
-# LiveStore's futures takes.
-futures-core = "0.3"
 # LiveStore's socket, at the version livestore-sync-cf takes, with its
 # default features as LiveStore takes it: Cargo builds one
 # tokio-tungstenite with the union of the features, so this one feature

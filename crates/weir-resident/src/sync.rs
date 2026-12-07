@@ -25,8 +25,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use futures::{FutureExt, StreamExt};
-use futures_core::Stream;
+use futures::{FutureExt, Stream, StreamExt};
 use livestore_core::GlobalEvent;
 use livestore_sync::{
     constructor, BackendMetadata, BackendOverride, ConnectError, InitialSyncOptions,
