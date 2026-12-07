@@ -158,6 +158,7 @@ fn a_store_whose_backend_takes_each_event() {
                 waiting: 0,
                 last_error: None,
                 token_refusal: None,
+                push_refusal: None,
             }
         );
         store.shut().await.unwrap();
