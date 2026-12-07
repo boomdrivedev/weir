@@ -375,3 +375,31 @@ async fn an_uploads_answers_debug_form() {
         assert!(!debug.contains(part), "{debug} shows {part}");
     }
 }
+
+#[tokio::test]
+async fn a_refused_asks_error() {
+    let worker = Worker::start(vec![Answer::Json(
+        401,
+        json!({"refused": "token", "words": "The sync token was not taken."}),
+    )]);
+    let host = host(&worker);
+    let error = file_uploads_within(
+        &host.path,
+        &SyncToken::new("bds1.secret", "test_atlas", ends()),
+        &[hello()],
+        &Halt::default(),
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        worker.requests()[0].header("authorization"),
+        Some("Bearer bds1.secret")
+    );
+    let words = format!("{error}\n{error:?}");
+    assert!(words.contains("`token`"), "{words}");
+    for secret in ["secret", "bds1.", "Bearer"] {
+        assert!(!words.contains(secret), "{words} holds {secret}");
+    }
+}
