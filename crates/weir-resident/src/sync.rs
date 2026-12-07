@@ -489,10 +489,12 @@ impl SyncBackend for Watched {
                 Ok(()) if !pushed.is_empty() => memory.pushed(),
                 Ok(()) | Err(PushError::ServerAhead(_)) => {}
                 Err(error) => {
-                    memory.failed(error.to_string());
+                    // The refusal is kept before the failure, so a health
+                    // that shows a push's failure shows its refusal too.
                     if let Some(refused) = refusal_of(error, &pushed) {
                         memory.refused(refused.event, refused.reason);
                     }
+                    memory.failed(error.to_string());
                 }
             }
             answer

@@ -72,6 +72,10 @@ fn answers(words: &'static str) -> PushFailure {
     Arc::new(move |_: &[_]| answered(words))
 }
 
+/// The cloud's words of a push that its object cannot check now, which
+/// name no event.
+const NO_ANSWER: &str = "R2 did not answer the head of a file the push lists";
+
 /// The cloud's words of a refused push of a note that lists a file that the
 /// cloud does not hold.
 const NO_FILE: &str = "v1.NoteWritten lists a file that R2 does not hold";
@@ -391,7 +395,7 @@ fn a_push_that_the_cloud_refuses_for_a_permission() {
             .await
             .unwrap();
         let sync = once(&store, "the push's refusal", |sync| {
-            sync.push_refusal.is_some() && sync.waiting == 1
+            sync.push_refusal.is_some() && sync.waiting == 1 && sync.last_error.is_some()
         })
         .await;
         let refusal = sync.push_refusal.expect("the push's refusal");
@@ -545,6 +549,26 @@ fn a_failure_after_a_refusal() {
 }
 
 #[test]
+fn an_object_that_cannot_check_the_push_now() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(answers(NO_ANSWER)));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let sync = once(&store, "the push's error", |sync| sync.last_error.is_some()).await;
+        assert_eq!(sync.push_refusal, None, "{sync:?}");
+        let failure = sync.last_error.expect("the push's error");
+        assert_eq!(failure.words, answered(NO_ANSWER).to_string());
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
 fn the_reading_of_a_pushs_failure() {
     let refused = |event: &str, reason: &str| {
         Some(Refused {
@@ -659,7 +683,7 @@ fn the_reading_of_a_pushs_failure() {
         ),
         (
             "an answer that the object cannot check the push now",
-            answered("R2 did not answer the head of a file the push lists"),
+            answered(NO_ANSWER),
             note,
             None,
         ),
