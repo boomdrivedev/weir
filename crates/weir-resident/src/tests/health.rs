@@ -487,6 +487,33 @@ fn a_push_refused_for_a_new_reason() {
 }
 
 #[test]
+fn a_refusal_whose_cause_is_fixed() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(2, Some(answers(NEEDS_WRITE)));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        once(&store, "the push's refusal", |sync| {
+            sync.push_refusal.is_some()
+        })
+        .await;
+        holding(&backend, 1).await;
+        let sync = once(&store, "no event waiting", |sync| {
+            sync.waiting == 0 && sync.push_refusal.is_none()
+        })
+        .await;
+        let failure = sync.last_error.expect("the refused push's failure");
+        assert_eq!(failure.words, answered(NEEDS_WRITE).to_string());
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
 fn the_reading_of_a_pushs_failure() {
     let refused = |event: &str, reason: &str| {
         Some(Refused {
