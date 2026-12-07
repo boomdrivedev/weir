@@ -10,6 +10,17 @@
     "expires_at": {
       "description": "When a token ends, in RFC 3339.",
       "type": "string"
+    },
+    "fingerprint": {
+      "description": "The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "size": {
+      "description": "The file's size in bytes.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
     }
   }
 }

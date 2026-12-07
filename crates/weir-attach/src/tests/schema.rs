@@ -62,6 +62,8 @@ fn the_schema_read() {
         [
             "AttachAnswer",
             "AttachRequest",
+            "FileUploadsAnswer",
+            "FileUploadsRequest",
             "ForgeTokenAnswer",
             "ForgeTokenRequest",
             "Refusal",
@@ -72,7 +74,10 @@ fn the_schema_read() {
     let shared = version.shared.as_ref().unwrap();
     let mut definitions: Vec<&String> = shared["$defs"].as_object().unwrap().keys().collect();
     definitions.sort();
-    assert_eq!(definitions, ["expires_at", "repository"]);
+    assert_eq!(
+        definitions,
+        ["expires_at", "fingerprint", "repository", "size"]
+    );
     for body in &version.events {
         let examples = body.schema["examples"].as_array().unwrap();
         assert!(!examples.is_empty(), "{} gives no example", body.name);
@@ -125,6 +130,126 @@ fn a_refusal_of_no_check() {
     let refusal = |refused: &str| json!({"refused": refused, "words": "Refused."});
     assert!(!takes("Refusal", &refusal("expired")));
     assert!(takes("Refusal", &refusal("lapsed")));
+}
+
+/// The fingerprint of the five bytes `hello`.
+const HELLO: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
+/// An uploads answer of the one file `file`.
+fn uploads_answer(file: Value) -> Value {
+    json!({"store": "test_7c9e6679-7425-40de-944b-e07fc1f90ae7", "files": [file]})
+}
+
+/// An uploads request of `files`.
+fn uploads_request(files: Vec<Value>) -> Value {
+    json!({"store": "test_7c9e6679-7425-40de-944b-e07fc1f90ae7", "files": files})
+}
+
+/// A file of `size` bytes whose fingerprint is `fingerprint`, as a request
+/// names it.
+fn file(fingerprint: &str, size: i64) -> Value {
+    json!({"fingerprint": fingerprint, "size": size})
+}
+
+#[test]
+fn a_file_not_held() {
+    let answer = uploads_answer(json!({
+        "fingerprint": HELLO,
+        "size": 5,
+        "held": false,
+        "url": "https://files.example/drives/d-1/files/2cf2?X-Amz-Signature=feedface",
+        "headers": {
+            "content-length": "5",
+            "x-amz-checksum-sha256": "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ="
+        },
+        "expires_at": "2026-12-01T10:15:00Z"
+    }));
+    assert!(takes("FileUploadsAnswer", &answer));
+}
+
+#[test]
+fn a_file_held() {
+    let answer = uploads_answer(json!({"fingerprint": HELLO, "size": 5, "held": true}));
+    assert!(takes("FileUploadsAnswer", &answer));
+}
+
+#[test]
+fn a_header_the_version_does_not_name() {
+    let answer = |headers: Value| {
+        uploads_answer(json!({
+            "fingerprint": HELLO,
+            "size": 5,
+            "held": false,
+            "url": "https://files.example/drives/d-1/files/2cf2",
+            "headers": headers,
+            "expires_at": "2026-12-01T10:15:00Z"
+        }))
+    };
+    let named = json!({
+        "content-length": "5",
+        "x-amz-checksum-sha256": "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ="
+    });
+    let mut unnamed = named.clone();
+    unnamed["content-type"] = json!("application/octet-stream");
+    assert!(!takes("FileUploadsAnswer", &answer(unnamed)));
+    assert!(takes("FileUploadsAnswer", &answer(named)));
+}
+
+#[test]
+fn a_fingerprint_in_upper_case() {
+    let upper = HELLO.replace("cf", "CF");
+    assert!(!takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(&upper, 5)])
+    ));
+    assert!(takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(HELLO, 5)])
+    ));
+}
+
+#[test]
+fn a_negative_size() {
+    assert!(!takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(HELLO, -1)])
+    ));
+    assert!(takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(HELLO, 0)])
+    ));
+}
+
+#[test]
+fn a_size_past_what_javascript_holds() {
+    assert!(!takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(HELLO, 9_007_199_254_740_992)])
+    ));
+    assert!(takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(HELLO, 9_007_199_254_740_991)])
+    ));
+}
+
+#[test]
+fn too_many_files() {
+    let files = |count: usize| vec![file(HELLO, 5); count];
+    assert!(!takes("FileUploadsRequest", &uploads_request(files(65))));
+    assert!(takes("FileUploadsRequest", &uploads_request(files(64))));
+}
+
+#[test]
+fn no_file() {
+    assert!(!takes("FileUploadsRequest", &uploads_request(Vec::new())));
+}
+
+#[test]
+fn the_refusals_of_a_token_and_of_a_removed_host() {
+    for refused in ["token", "removed"] {
+        let refusal = json!({"refused": refused, "words": "Refused."});
+        assert!(takes("Refusal", &refusal), "{refused}");
+    }
 }
 
 #[test]

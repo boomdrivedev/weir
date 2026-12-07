@@ -16,6 +16,7 @@ livestore-core.workspace = true
 livestore-schema.workspace = true
 livestore-sync.workspace = true
 livestore-sync-cf.workspace = true
+futures.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 futures-core.workspace = true

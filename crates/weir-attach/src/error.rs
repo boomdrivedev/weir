@@ -1,7 +1,7 @@
 //! Why a call to the cloud's Worker returned no answer: it was refused
 //! before it was sent, or it was sent and failed. No error message and no
-//! debug output contains a code, a key, a statement, a signature or a
-//! token.
+//! debug output contains a code, a key, a statement, a signature, a token
+//! or an upload's URL (no-record-of-weirs-holds-a-secret).
 
 use std::fmt;
 use std::path::PathBuf;
@@ -20,6 +20,9 @@ pub enum Call {
     SyncToken,
     /// `POST /host/v1/forge-token`.
     ForgeToken,
+    /// `POST /host/v1/file-uploads`, made on a store's sync token with no
+    /// statement.
+    FileUploads,
 }
 
 impl Call {
@@ -29,6 +32,7 @@ impl Call {
             Call::Attach => "the attach",
             Call::SyncToken => "the sync token call",
             Call::ForgeToken => "the forge token call",
+            Call::FileUploads => "the file uploads call",
         }
     }
 
@@ -38,16 +42,19 @@ impl Call {
             Call::Attach => "attach",
             Call::SyncToken => "sync-token",
             Call::ForgeToken => "forge-token",
+            Call::FileUploads => "file-uploads",
         }
     }
 
     /// The name that follows `<statement prefix>.v1 ` in the call's signed
-    /// context.
-    pub(crate) fn context_name(self) -> &'static str {
+    /// context, or none for the file uploads call, which signs no
+    /// statement: the store's sync token is its credential.
+    pub(crate) fn context_name(self) -> Option<&'static str> {
         match self {
-            Call::Attach => "attach",
-            Call::SyncToken => "sync",
-            Call::ForgeToken => "forge token",
+            Call::Attach => Some("attach"),
+            Call::SyncToken => Some("sync"),
+            Call::ForgeToken => Some("forge token"),
+            Call::FileUploads => None,
         }
     }
 }
@@ -91,13 +98,14 @@ pub enum Failure {
 }
 
 /// Why a call to the cloud's Worker returned no answer. weir has tried the
-/// sync token and forge token calls again under its policy already; a tool
-/// calls again later only when [`CallError::is_tried_again`] says so.
+/// sync token, forge token and file uploads calls again under its policy
+/// already, where [`CallError::is_tried_again`] says so; a tool that calls
+/// again later calls on its own schedule, never at once.
 #[derive(Debug)]
 pub enum CallError {
     /// Something the caller gave was refused before any call, so nothing
-    /// was sent: the call labels, a code, a machine name, a store id or a
-    /// repository.
+    /// was sent: the call labels, a code, a machine name, a store id, a
+    /// repository or the files of an ask for uploads.
     Given(String),
     /// No `host.toml` is at the path, so the host is not attached and
     /// nothing was sent.
@@ -129,15 +137,15 @@ impl CallError {
         }
     }
 
-    /// Whether a later call may succeed, so a tool may call again later:
-    /// only when the call was attempted and failed as `Halted`, `Stopped`,
-    /// `Unreached` or `Busy`
+    /// Whether the call failed in a way that passes, so a later call may
+    /// succeed: only when the call was attempted and failed as `Halted`,
+    /// `Stopped`, `Unreached` or `Busy`
     /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
     /// weir has tried the call again under its policy already
     /// (weirs-retry-policy-is-the-familys-backon), so a tool calls again on
     /// its own schedule, never at once. A refusal from the Worker, a host
     /// that is not attached, an unreadable `host.toml` or key, and an
-    /// unreadable answer are not tried again.
+    /// unreadable answer are not tried again within the call.
     pub fn is_tried_again(&self) -> bool {
         matches!(
             self.failure(),
