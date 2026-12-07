@@ -4,12 +4,15 @@
 //! one-weir-crate-holds-the-residents-skeleton-and-its-child-ownership).
 //! Its parts, each bound by its claim:
 //!
-//! - **The store** ([`store`], [`sync`]): the one way that a tool opens its
-//!   store for a drive on its host, led by one process, and its sync with
-//!   the store's object in the cloud while `host.toml` names its drive
-//!   (a-tool-opens-its-store-for-a-drive-through-weir-resident). The
-//!   store's events and its client id lie in its folder, and no secret
-//!   lies in a file, a line or a log.
+//! - **The store** ([`store`], [`sync`], [`health`]): the one way that a
+//!   tool opens its store for a drive on its host, led by one process, and
+//!   its sync with the store's object in the cloud while `host.toml` names
+//!   its drive (a-tool-opens-its-store-for-a-drive-through-weir-resident).
+//!   The store's events and its client id lie in its folder, and no secret
+//!   lies in a file, a line or a log. An open store answers its sync's
+//!   health when its tool asks: whether it is connected, how many of its
+//!   events wait to go, its sync's last error and its token refusal
+//!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
@@ -39,6 +42,7 @@
 
 pub mod check;
 pub mod children;
+pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod store;

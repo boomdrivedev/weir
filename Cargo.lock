@@ -3450,9 +3450,11 @@ dependencies = [
 name = "weir-resident"
 version = "0.0.0"
 dependencies = [
+ "futures",
  "getrandom 0.3.4",
  "libc",
  "livestore",
+ "livestore-core",
  "livestore-schema",
  "livestore-sync",
  "livestore-sync-cf",

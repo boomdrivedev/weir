@@ -202,7 +202,8 @@ async fn an_uploads_answer_of_another_form() {
 async fn the_asks_for_uploads_refused() {
     let upper = HELLO.replace("cf", "CF");
     let past = u64::try_from(i64::MAX).unwrap() + 1;
-    let cases: [(&str, Vec<StoreFile>, Vec<String>); 4] = [
+    let beyond = 9_007_199_254_740_992_u64;
+    let cases: [(&str, Vec<StoreFile>, Vec<String>); 5] = [
         ("no file", Vec::new(), Vec::new()),
         (
             "Too many files asked",
@@ -218,6 +219,11 @@ async fn the_asks_for_uploads_refused() {
             "a size past the version's integer",
             vec![StoreFile::new(HELLO, past)],
             vec![HELLO.to_string(), past.to_string()],
+        ),
+        (
+            "A size past what JavaScript holds asked",
+            vec![StoreFile::new(HELLO, beyond)],
+            vec![HELLO.to_string(), beyond.to_string()],
         ),
     ];
     for (case, files, values) in cases {

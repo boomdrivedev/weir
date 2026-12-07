@@ -42,16 +42,14 @@ fn the_test_schema_is_a_store_schema() {
     );
 }
 
-/// Holds each example of each event or body of `schema` to its file as
-/// valid, and each instance `refused` names under its name `v<N>.<Name>`
-/// as refused, through weir's one check with each version's files as
-/// `folder` holds them, and gives each name in order. Each name must give
-/// an example and have a refused instance, and `refused` names no other.
-pub(crate) fn holds_its_instances(
+/// Weir's one check of a value against its version, with each version's
+/// files as `folder` holds them: it holds a value to the file of its name
+/// `v<N>.<Name>` with its formats checked, as each end's check of an event
+/// does (weir-instance-holds-the-one-check-of-a-value-against-its-version).
+pub(crate) fn checker(
     schema: &Schema,
     folder: &std::path::Path,
-    refused: &serde_json::Map<String, Value>,
-) -> Vec<String> {
+) -> impl Fn(&str, &Value) -> Result<(), weir_instance::Refused> {
     let read = |path: std::path::PathBuf| std::fs::read_to_string(path).unwrap();
     let texts: Vec<(u32, Option<String>, Vec<(String, String)>)> = schema
         .versions
@@ -73,24 +71,40 @@ pub(crate) fn holds_its_instances(
             (version.number, shared, files)
         })
         .collect();
-    let files: Vec<Vec<(&str, &str)>> = texts
-        .iter()
-        .map(|(_, _, files)| {
-            files
-                .iter()
-                .map(|(name, text)| (name.as_str(), text.as_str()))
-                .collect()
-        })
-        .collect();
-    let versions: Vec<weir_instance::Version<'_>> = texts
-        .iter()
-        .zip(&files)
-        .map(|((number, shared, _), files)| weir_instance::Version {
-            number: *number,
-            shared: shared.as_deref(),
-            files,
-        })
-        .collect();
+    move |name, value| {
+        let files: Vec<Vec<(&str, &str)>> = texts
+            .iter()
+            .map(|(_, _, files)| {
+                files
+                    .iter()
+                    .map(|(name, text)| (name.as_str(), text.as_str()))
+                    .collect()
+            })
+            .collect();
+        let versions: Vec<weir_instance::Version<'_>> = texts
+            .iter()
+            .zip(&files)
+            .map(|((number, shared, _), files)| weir_instance::Version {
+                number: *number,
+                shared: shared.as_deref(),
+                files,
+            })
+            .collect();
+        weir_instance::check(&versions, name, value)
+    }
+}
+
+/// Holds each example of each event or body of `schema` to its file as
+/// valid, and each instance `refused` names under its name `v<N>.<Name>`
+/// as refused, through weir's one check with each version's files as
+/// `folder` holds them, and gives each name in order. Each name must give
+/// an example and have a refused instance, and `refused` names no other.
+pub(crate) fn holds_its_instances(
+    schema: &Schema,
+    folder: &std::path::Path,
+    refused: &serde_json::Map<String, Value>,
+) -> Vec<String> {
+    let check = checker(schema, folder);
     let mut names = Vec::new();
     for version in &schema.versions {
         for event in &version.events {
@@ -99,13 +113,13 @@ pub(crate) fn holds_its_instances(
             let examples = event.schema["examples"].as_array().unwrap();
             assert!(!examples.is_empty(), "{name} gives no example");
             for example in examples {
-                let held = weir_instance::check(&versions, &name, example);
+                let held = check(&name, example);
                 assert!(held.is_ok(), "{name} refuses {example}: {held:?}");
             }
             let instances = refused[&name].as_array().unwrap();
             assert!(!instances.is_empty(), "{name} has no refused instance");
             for instance in instances {
-                let held = weir_instance::check(&versions, &name, instance);
+                let held = check(&name, instance);
                 assert!(
                     matches!(held, Err(weir_instance::Refused::Failed { .. })),
                     "{name} does not refuse {instance}: {held:?}"
@@ -136,6 +150,57 @@ pub(crate) fn committed(path: &std::path::Path, written: &str) {
          `WEIR_SCHEMA_WRITE=1 cargo test -p weir-schema` writes it again",
         path.display()
     );
+}
+
+/// The test schema's table of date-times: each text that a date-time's
+/// check takes, and each that it refuses, which the emitter's tests read
+/// too.
+fn date_times() -> (Vec<String>, Vec<String>) {
+    let bytes = std::fs::read(fixtures().join("date-times.json")).unwrap();
+    let table: serde_json::Map<String, Value> = serde_json::from_slice(&bytes).unwrap();
+    let texts = |key: &str| -> Vec<String> {
+        table[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|text| text.as_str().unwrap().to_string())
+            .collect()
+    };
+    (texts("taken"), texts("refused"))
+}
+
+#[test]
+fn the_date_times_read_alike() {
+    let schema = notes();
+    let check = checker(&schema, &fixtures().join("schema"));
+    let name = "v1.NoteWritten";
+    let file = &schema
+        .versions
+        .iter()
+        .flat_map(|version| &version.events)
+        .find(|event| event.event_name() == name)
+        .unwrap()
+        .schema;
+    let (taken, refused) = date_times();
+    assert!(!taken.is_empty() && !refused.is_empty());
+    let with = |text: &str| {
+        let mut note = file["examples"][0].clone();
+        note["written_at"] = Value::from(text);
+        check(name, &note)
+    };
+    for text in &taken {
+        let held = with(text);
+        assert!(
+            held.is_ok(),
+            "{name} refuses the date-time {text:?}: {held:?}"
+        );
+    }
+    for text in &refused {
+        assert!(
+            matches!(with(text), Err(weir_instance::Refused::Failed { .. })),
+            "{name} takes {text:?} as a date-time"
+        );
+    }
 }
 
 #[test]
