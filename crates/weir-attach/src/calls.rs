@@ -21,10 +21,29 @@
 //! Each try's request times out at `weir_bounded::TRY_FOR`
 //! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit), and its
 //! answer is read chunk by chunk to 64 KiB. The halt is read before each
-//! try, and a halted call sends nothing; the try then runs against
-//! [`Halt::wait`], so a halt set while the try is in flight ends it at once
+//! try, and a halted call sends nothing more; the call then runs against
+//! [`Halt::wait`], so a halt set while a try is in flight, or while the
+//! call waits between two, ends it at once
 //! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
 //! a-halt-can-be-awaited-on-tokios-notify).
+//!
+//! The sync token and forge token calls try again under one policy,
+//! `backon`'s exponential backoff with jitter, slept on tokio
+//! (weirs-retry-policy-is-the-familys-backon,
+//! every-call-to-a-remote-runs-under-one-retry-policy,
+//! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
+//! try again after a try that reached no Worker, a try stopped at its
+//! limit, and an answer of 429, 502, 503 or 504, whatever its body. Each
+//! try signs a statement of its own, with a fresh nonce, at the caller's
+//! time with the time the call has run added on tokio's clock, since the
+//! cloud takes each nonce once
+//! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
+//! A wait is the larger of the policy's draw and the answer's
+//! `Retry-After`, in whole seconds; a `Retry-After` past thirty seconds ends
+//! the call at once. Any other answer ends the call at once: a refusal of
+//! the host, its key, its statement or its drive is never tried again. The
+//! attach makes one try, since its code works once and a person runs the
+//! attach again.
 //!
 //! Each request body is checked against its version 1 schema before it is
 //! sent, and each answer before it is read. No error contains a code, a
@@ -32,9 +51,11 @@
 //! nothing.
 
 use std::fmt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use backon::Retryable;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use reqwest::header::{HeaderValue, AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
@@ -50,8 +71,9 @@ use crate::bodies::{check, v1, Body};
 use crate::error::{Call, CallError, Failure};
 use crate::key::HostKey;
 use crate::origin::Origin;
-use crate::policy::LONGEST_WAIT;
+use crate::policy::{Policy, LONGEST_WAIT};
 use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
+use crate::tokens::SyncToken;
 
 /// The largest answer weir reads, in bytes.
 const ANSWER_LIMIT: usize = 64 * 1024;
@@ -96,27 +118,30 @@ pub(crate) async fn attach_within(
         machine: machine.to_string(),
         signature: attach_signature(labels, key, origin.as_str(), code),
     };
-    let answer: v1::AttachAnswer = post(
-        Call::Attach,
-        &origin,
-        &format!("Bearer {code}"),
-        (Body::AttachRequest, &request),
-        Body::AttachAnswer,
+    let id = key.id();
+    let authorization = format!("Bearer {code}");
+    let answer = asked(
+        Ask::new(
+            Call::Attach,
+            &origin,
+            (Body::AttachRequest, &request),
+            limit,
+        )?,
+        |_| Ok(authorization.clone()),
+        |answer: v1::AttachAnswer| {
+            if answer.host == id {
+                Ok(answer)
+            } else {
+                Err(format!(
+                    "it names the host {}, and the key sent is the host {id}",
+                    answer.host
+                ))
+            }
+        },
         halt,
-        limit,
+        None,
     )
     .await?;
-    let id = key.id();
-    if answer.host != id {
-        return Err(CallError::failed(
-            Call::Attach,
-            origin.as_str(),
-            Failure::Unreadable(format!(
-                "it names the host {}, and the key sent is the host {id}",
-                answer.host
-            )),
-        ));
-    }
     Ok(Attachment {
         host_id: answer.host,
         account_id: answer.account,
@@ -133,56 +158,136 @@ pub(crate) async fn attach_within(
     })
 }
 
-/// Checks `request` against its body's schema, posts it as `call` to
-/// `origin` with the header `authorization` in one try that times out at
-/// `limit` and ends at `halt`, and reads the answer after checking it
-/// against the schema of `answer`.
-pub(crate) async fn post<T: Serialize, A: DeserializeOwned>(
+/// One call's request, ready for its tries: its body checked against its
+/// schema, and the one client that sends each try.
+pub(crate) struct Ask<'a> {
+    client: reqwest::Client,
     call: Call,
-    origin: &Origin,
-    authorization: &str,
-    (body, request): (Body, &T),
-    answer: Body,
-    halt: &Halt,
+    origin: &'a Origin,
+    body: Vec<u8>,
     limit: Duration,
-) -> Result<A, CallError> {
-    let failed = |failure| CallError::failed(call, origin.as_str(), failure);
-    let request = serde_json::to_value(request).map_err(|error| {
-        CallError::Given(format!(
-            "{}'s body cannot be written: {error}",
-            call.words()
-        ))
-    })?;
-    check(body, &request).map_err(|why| {
-        CallError::Given(format!(
-            "{}'s body is refused before it is sent: {why}",
-            call.words()
-        ))
-    })?;
-    let mut authorization = HeaderValue::from_str(authorization).map_err(|_| {
+}
+
+/// Why a try did not give the call its answer.
+enum Missed {
+    /// Something the caller gave was refused before the try was sent.
+    Given(CallError),
+    /// The try failed, its answer naming the wait `retry_after`.
+    Failed {
+        failure: Failure,
+        retry_after: Option<Duration>,
+    },
+}
+
+impl Missed {
+    /// Whether the policy tries the call again after this try: one that
+    /// reached no Worker, one stopped at its limit, and a busy answer that
+    /// asked for no wait past the policy's bound.
+    fn tried_again(&self) -> bool {
+        matches!(
+            self,
+            Missed::Failed {
+                failure: Failure::Unreached(_)
+                    | Failure::Stopped { .. }
+                    | Failure::Busy { wait: None, .. },
+                ..
+            }
+        )
+    }
+
+    /// The wait the try's answer named in `Retry-After`.
+    fn retry_after(&self) -> Option<Duration> {
+        match self {
+            Missed::Failed { retry_after, .. } => *retry_after,
+            Missed::Given(_) => None,
+        }
+    }
+}
+
+impl From<Failure> for Missed {
+    fn from(failure: Failure) -> Missed {
+        Missed::Failed {
+            failure,
+            retry_after: None,
+        }
+    }
+}
+
+/// Asks `ask` of the Worker, and reads its answer with `read`. Each try
+/// reads `halt`, then sends the `authorization` it is given for the whole
+/// seconds the call has run, measured on tokio's clock. With no policy the
+/// call makes one try; under `policy` it tries again as the policy's
+/// backoff draws, each wait the larger of the draw and the answer's
+/// `Retry-After`. The whole call runs against `halt`'s wait.
+pub(crate) async fn asked<A: DeserializeOwned, R>(
+    ask: Ask<'_>,
+    authorization: impl Fn(i64) -> Result<String, CallError> + Sync,
+    read: impl Fn(A) -> Result<R, String> + Sync,
+    halt: &Halt,
+    policy: Option<&Policy>,
+) -> Result<R, CallError> {
+    let began = tokio::time::Instant::now();
+    let sent = AtomicUsize::new(0);
+    let (ask, sent, authorization, read) = (&ask, &sent, &authorization, &read);
+    let tried = move || async move {
+        if halt.halted() {
+            return Err(Missed::from(Failure::Halted));
+        }
+        let run = i64::try_from(began.elapsed().as_secs()).unwrap_or(i64::MAX);
+        let header = sendable(ask.call, &authorization(run).map_err(Missed::Given)?)
+            .map_err(Missed::Given)?;
+        sent.fetch_add(1, Ordering::SeqCst);
+        ask.try_once(&header, read).await
+    };
+    let ended = match policy {
+        None => {
+            tokio::select! {
+                biased;
+                () = halt.wait() => Err(Missed::from(Failure::Halted)),
+                ended = tried() => ended,
+            }
+        }
+        Some(policy) => {
+            let retried = tried
+                .retry(policy.backoff())
+                .sleep(tokio::time::sleep)
+                .when(Missed::tried_again)
+                .adjust(|missed, drawn| {
+                    drawn.map(|drawn| drawn.max(missed.retry_after().unwrap_or_default()))
+                });
+            tokio::select! {
+                biased;
+                () = halt.wait() => Err(Missed::from(Failure::Halted)),
+                ended = retried => ended,
+            }
+        }
+    };
+    ended.map_err(|missed| match missed {
+        Missed::Given(error) => error,
+        Missed::Failed { failure, .. } => ask.failed(failure).after(sent.load(Ordering::SeqCst)),
+    })
+}
+
+/// The body of `call`'s answer.
+fn answer_of(call: Call) -> Body {
+    match call {
+        Call::Attach => Body::AttachAnswer,
+        Call::SyncToken => Body::SyncTokenAnswer,
+        Call::ForgeToken => Body::ForgeTokenAnswer,
+    }
+}
+
+/// `authorization` as a header's value, marked sensitive so no debug
+/// output shows it.
+fn sendable(call: Call, authorization: &str) -> Result<HeaderValue, CallError> {
+    let mut header = HeaderValue::from_str(authorization).map_err(|_| {
         CallError::Given(format!(
             "{}'s authorization cannot be sent in a header",
             call.words()
         ))
     })?;
-    authorization.set_sensitive(true);
-    let body = serde_json::to_vec(&request).map_err(|error| {
-        CallError::Given(format!(
-            "{}'s body cannot be written: {error}",
-            call.words()
-        ))
-    })?;
-    let client = client().map_err(failed)?;
-    let sent = Sent {
-        client: &client,
-        call,
-        origin,
-        authorization: &authorization,
-        body: &body,
-        limit,
-    };
-    let answered = sent.try_once(halt).await.map_err(failed)?;
-    read_answer(&answered, answer).map_err(failed)
+    header.set_sensitive(true);
+    Ok(header)
 }
 
 /// The one `reqwest` client of a call: no redirect, no proxy, no idle
@@ -207,50 +312,81 @@ fn client() -> Result<reqwest::Client, Failure> {
         .map_err(|_| Failure::Unreached("no HTTP client could be made for the call".into()))
 }
 
-/// One request of a call, as each of its tries sends it.
-pub(crate) struct Sent<'a> {
-    pub client: &'a reqwest::Client,
-    pub call: Call,
-    pub origin: &'a Origin,
-    pub authorization: &'a HeaderValue,
-    pub body: &'a [u8],
-    pub limit: Duration,
-}
-
 /// What a try was answered: the status, the wait its `Retry-After` names,
 /// and at most 64 KiB of the body, which is not read for a busy status.
-pub(crate) struct Answered {
-    pub status: u16,
-    pub retry_after: Option<Duration>,
-    pub bytes: Vec<u8>,
+struct Answered {
+    status: u16,
+    retry_after: Option<Duration>,
+    bytes: Vec<u8>,
 }
 
-impl Sent<'_> {
-    /// Sends the request once, unless `halt` is set, and runs the try
-    /// against `halt`'s wait, so a halt in flight fails it `Halted`.
-    pub(crate) async fn try_once(&self, halt: &Halt) -> Result<Answered, Failure> {
-        if halt.halted() {
-            return Err(Failure::Halted);
-        }
-        tokio::select! {
-            biased;
-            () = halt.wait() => Err(Failure::Halted),
-            answered = self.send() => answered,
-        }
+impl<'a> Ask<'a> {
+    /// `call` to `origin` with `request`, checked against the schema of
+    /// `body`, each try's request timed out at `limit`.
+    pub(crate) fn new<T: Serialize>(
+        call: Call,
+        origin: &'a Origin,
+        (body, request): (Body, &T),
+        limit: Duration,
+    ) -> Result<Ask<'a>, CallError> {
+        let unwritten = |error: serde_json::Error| {
+            CallError::Given(format!(
+                "{}'s body cannot be written: {error}",
+                call.words()
+            ))
+        };
+        let request = serde_json::to_value(request).map_err(unwritten)?;
+        check(body, &request).map_err(|why| {
+            CallError::Given(format!(
+                "{}'s body is refused before it is sent: {why}",
+                call.words()
+            ))
+        })?;
+        let body = serde_json::to_vec(&request).map_err(unwritten)?;
+        let client =
+            client().map_err(|failure| CallError::failed(call, origin.as_str(), failure))?;
+        Ok(Ask {
+            client,
+            call,
+            origin,
+            body,
+            limit,
+        })
+    }
+
+    /// The call's failure `failure`, on its one try.
+    fn failed(&self, failure: Failure) -> CallError {
+        CallError::failed(self.call, self.origin.as_str(), failure)
+    }
+
+    /// Sends one try with `authorization`, and reads its answer, checked
+    /// against the schema of `A`'s body, with `read`.
+    async fn try_once<A: DeserializeOwned, R>(
+        &self,
+        authorization: &HeaderValue,
+        read: &impl Fn(A) -> Result<R, String>,
+    ) -> Result<R, Missed> {
+        let answered = self.send(authorization).await?;
+        let answer =
+            read_answer(&answered, answer_of(self.call)).map_err(|failure| Missed::Failed {
+                failure,
+                retry_after: answered.retry_after,
+            })?;
+        read(answer).map_err(|why| Missed::from(Failure::Unreadable(why)))
     }
 
     /// Sends the request, its timeout `limit`, and reads the answer chunk
     /// by chunk, failing past 64 KiB.
-    async fn send(&self) -> Result<Answered, Failure> {
+    async fn send(&self, authorization: &HeaderValue) -> Result<Answered, Failure> {
         let url = format!("{}/host/v1/{}", self.origin.as_str(), self.call.path());
         let failure = |error: reqwest::Error| failure_of(&error, self.limit);
         let mut response = self
             .client
             .post(url)
-            .header(AUTHORIZATION, self.authorization.clone())
+            .header(AUTHORIZATION, authorization.clone())
             .header(CONTENT_TYPE, "application/json")
             .timeout(self.limit)
-            .body(self.body.to_vec())
+            .body(self.body.clone())
             .send()
             .await
             .map_err(failure)?;
@@ -370,8 +506,10 @@ fn refused_name(refused: &v1::RefusalRefused) -> String {
         .unwrap_or_default()
 }
 
-/// Asks the Worker at `origin` for a sync token for the store `store_id`,
-/// signing a fresh statement with `key` at `time`, in whole Unix seconds.
+/// Asks the Worker at `origin` for a sync token for the store `store_id`
+/// under `policy`, each try signing a fresh statement with `key` at `time`,
+/// in whole Unix seconds, with the time the call has run added, and
+/// timed out at `limit`.
 pub(crate) async fn ask_sync_token(
     labels: &CallLabels,
     origin: &Origin,
@@ -380,28 +518,28 @@ pub(crate) async fn ask_sync_token(
     time: i64,
     halt: &Halt,
     limit: Duration,
-) -> Result<v1::SyncTokenAnswer, CallError> {
+    policy: &Policy,
+) -> Result<SyncToken, CallError> {
     let call = Call::SyncToken;
-    let header = statement(
-        labels,
-        key,
-        origin.as_str(),
-        time,
-        call,
-        "store id",
-        store_id,
-    )?;
     let request = v1::SyncTokenRequest {
         store: store_id.to_string(),
     };
-    post(
-        call,
-        origin,
-        &header,
-        (Body::SyncTokenRequest, &request),
-        Body::SyncTokenAnswer,
+    asked(
+        Ask::new(call, origin, (Body::SyncTokenRequest, &request), limit)?,
+        |run| {
+            statement(
+                labels,
+                key,
+                origin.as_str(),
+                time.saturating_add(run),
+                call,
+                "store id",
+                store_id,
+            )
+        },
+        |answer: v1::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
         halt,
-        limit,
+        Some(policy),
     )
     .await
 }
@@ -443,7 +581,9 @@ impl fmt::Debug for ForgeToken {
 }
 
 /// Asks the Worker at `origin` for a forge token for `repository`, an
-/// `owner/name`, signing a fresh statement with `key` at `time`.
+/// `owner/name`, under `policy`, each try signing a fresh statement with
+/// `key` at `time` with the time the call has run added, and timed out at
+/// `limit`.
 pub(crate) async fn ask_forge_token(
     labels: &CallLabels,
     origin: &Origin,
@@ -452,42 +592,46 @@ pub(crate) async fn ask_forge_token(
     time: i64,
     halt: &Halt,
     limit: Duration,
+    policy: &Policy,
 ) -> Result<ForgeToken, CallError> {
     let call = Call::ForgeToken;
-    let header = statement(
-        labels,
-        key,
-        origin.as_str(),
-        time,
-        call,
-        "repository",
-        repository,
-    )?;
     let request = v1::ForgeTokenRequest {
         repository: repository.to_string().into(),
     };
-    let answer: v1::ForgeTokenAnswer = post(
-        call,
-        origin,
-        &header,
-        (Body::ForgeTokenRequest, &request),
-        Body::ForgeTokenAnswer,
+    asked(
+        Ask::new(call, origin, (Body::ForgeTokenRequest, &request), limit)?,
+        |run| {
+            statement(
+                labels,
+                key,
+                origin.as_str(),
+                time.saturating_add(run),
+                call,
+                "repository",
+                repository,
+            )
+        },
+        |answer: v1::ForgeTokenAnswer| forge_token_of(answer, repository),
         halt,
-        limit,
+        Some(policy),
     )
-    .await?;
-    let failed = |why: String| CallError::failed(call, origin.as_str(), Failure::Unreadable(why));
+    .await
+}
+
+/// The token in the Worker's answer to an ask for `repository`. Refused if
+/// the answer names another repository or its expiry does not parse.
+fn forge_token_of(answer: v1::ForgeTokenAnswer, repository: &str) -> Result<ForgeToken, String> {
     if !answer.repository.eq_ignore_ascii_case(repository) {
-        return Err(failed(format!(
+        return Err(format!(
             "it names the repository {}, and the ask was for {repository}",
             answer.repository.as_str()
-        )));
+        ));
     }
     let ends = OffsetDateTime::parse(&answer.expires_at, &Rfc3339).map_err(|_| {
-        failed(format!(
+        format!(
             "its end, `{}`, is not in RFC 3339",
             answer.expires_at.as_str()
-        ))
+        )
     })?;
     Ok(ForgeToken {
         repository: answer.repository.0,

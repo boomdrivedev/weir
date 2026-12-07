@@ -14,6 +14,7 @@ mod names;
 mod origin;
 mod policy;
 mod refusals;
+mod retry;
 mod schema;
 mod socket;
 mod sources;

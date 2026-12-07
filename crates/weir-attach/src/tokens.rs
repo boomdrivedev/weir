@@ -7,9 +7,23 @@
 //! `host.toml` and the host's key are read once, before the first try, on
 //! that runtime: one small file, and on macOS one run of
 //! `/usr/bin/security`. Each try runs to the family's limit and to its
-//! caller's halt, as the calls of `calls` do
+//! caller's halt
 //! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
 //! an-in-process-call-to-a-remote-reads-its-halt-before-its-try).
+//!
+//! Both calls try again under the family's one policy, `backon`'s
+//! exponential backoff with jitter: five tries at most, from one second to
+//! sixteen between them and thirty seconds of waits in all, each wait at
+//! least the `Retry-After` the cloud names
+//! (weirs-retry-policy-is-the-familys-backon,
+//! every-call-to-a-remote-runs-under-one-retry-policy,
+//! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
+//! try again after a try that reached no Worker, a try at its limit, and a
+//! busy answer; each try signs a statement of its own. A refusal ends the
+//! call at once, and so does a `Retry-After` past thirty seconds. A caller
+//! keeps no backoff of its own for these calls: a failure that
+//! [`CallError::is_tried_again`] answers true for is one weir tried again
+//! already, and the caller calls again on its own schedule.
 //!
 //! `weir-attach` keeps no token after a call returns
 //! (a-sync-token-is-renewed-five-minutes-before-its-end). A caller that
@@ -32,9 +46,10 @@ use weir_bounded::{Halt, TRY_FOR};
 use crate::attachment::{read_attachment, Attachment};
 use crate::bodies::v1;
 use crate::calls::{ask_forge_token, ask_sync_token, ForgeToken};
-use crate::error::{Call, CallError, Failure};
+use crate::error::CallError;
 use crate::key::key_of;
 use crate::keychain::KeyStore;
+use crate::policy::Policy;
 use crate::statement::CallLabels;
 
 /// How long before it expires a sync token is due for renewal: a third of
@@ -124,7 +139,8 @@ impl fmt::Debug for SyncToken {
 /// due at `now`, weir returns it without calling anything. Otherwise weir
 /// asks the Worker at the file's `cloud_origin`, signing with the key that
 /// `store` keeps for the file, and returns the new token. If no `host.toml`
-/// is at the path, the host is not attached and nothing is sent.
+/// is at the path, the host is not attached and nothing is sent. The ask
+/// tries again under weir's policy.
 pub async fn sync_token(
     labels: &CallLabels,
     path: &Path,
@@ -134,11 +150,22 @@ pub async fn sync_token(
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<SyncToken, CallError> {
-    sync_token_within(labels, path, store, store_id, held, now, halt, TRY_FOR).await
+    sync_token_within(
+        labels,
+        path,
+        store,
+        store_id,
+        held,
+        now,
+        halt,
+        TRY_FOR,
+        &Policy::default(),
+    )
+    .await
 }
 
-/// [`sync_token`] with the request's timeout set to `limit`, so a test can
-/// use a shorter one.
+/// [`sync_token`] with each try's timeout set to `limit` and its policy
+/// `policy`, so a test can use shorter ones.
 pub(crate) async fn sync_token_within(
     labels: &CallLabels,
     path: &Path,
@@ -148,6 +175,7 @@ pub(crate) async fn sync_token_within(
     now: OffsetDateTime,
     halt: &Halt,
     limit: Duration,
+    policy: &Policy,
 ) -> Result<SyncToken, CallError> {
     let attachment = attached(path)?;
     if let Some(held) = held.filter(|held| held.store == store_id && !held.due(now)) {
@@ -155,7 +183,7 @@ pub(crate) async fn sync_token_within(
     }
     let key = key_of(path, &attachment, store)?;
     let origin = &attachment.cloud_origin;
-    let answer = ask_sync_token(
+    ask_sync_token(
         labels,
         origin,
         &key,
@@ -163,18 +191,16 @@ pub(crate) async fn sync_token_within(
         now.unix_timestamp(),
         halt,
         limit,
+        policy,
     )
-    .await?;
-    SyncToken::of_answer(answer, store_id).map_err(|why| {
-        CallError::failed(Call::SyncToken, origin.as_str(), Failure::Unreadable(why))
-    })
+    .await
 }
 
 /// A forge token for `repository`, an `owner/name`, for the host attached
 /// by the `host.toml` at `path`. weir asks the Worker at the file's
 /// `cloud_origin`, signing a statement at `now` with the key that `store`
 /// keeps for the file. The token goes to the caller, and weir never stores
-/// it.
+/// it. The ask tries again under weir's policy.
 pub async fn forge_token(
     labels: &CallLabels,
     path: &Path,
@@ -183,10 +209,21 @@ pub async fn forge_token(
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<ForgeToken, CallError> {
-    forge_token_within(labels, path, store, repository, now, halt, TRY_FOR).await
+    forge_token_within(
+        labels,
+        path,
+        store,
+        repository,
+        now,
+        halt,
+        TRY_FOR,
+        &Policy::default(),
+    )
+    .await
 }
 
-/// [`forge_token`] with the request's timeout set to `limit`.
+/// [`forge_token`] with each try's timeout set to `limit` and its policy
+/// `policy`.
 pub(crate) async fn forge_token_within(
     labels: &CallLabels,
     path: &Path,
@@ -195,6 +232,7 @@ pub(crate) async fn forge_token_within(
     now: OffsetDateTime,
     halt: &Halt,
     limit: Duration,
+    policy: &Policy,
 ) -> Result<ForgeToken, CallError> {
     let attachment = attached(path)?;
     let key = key_of(path, &attachment, store)?;
@@ -207,6 +245,7 @@ pub(crate) async fn forge_token_within(
         now.unix_timestamp(),
         halt,
         limit,
+        policy,
     )
     .await
 }

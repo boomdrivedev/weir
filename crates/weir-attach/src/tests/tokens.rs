@@ -13,6 +13,7 @@ use super::calls::LIMIT;
 use super::key::{rfc_8032_key, MemoryStore};
 use super::statement::example;
 use super::worker::{Answer, Worker};
+use crate::policy::Policy;
 use crate::tokens::sync_token_within;
 use crate::{write_attachment, CallError, Failure, KeyName, KeyStore, Origin, SyncToken};
 
@@ -73,6 +74,7 @@ async fn ask(
         now,
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
     .await
 }
@@ -198,6 +200,7 @@ async fn a_host_that_is_not_attached() {
         at("10:05:00"),
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
     .await
     .unwrap_err();
@@ -211,6 +214,7 @@ async fn a_host_that_is_not_attached() {
         at("10:05:00"),
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
     .await
     .unwrap_err();
@@ -234,6 +238,7 @@ async fn a_forge_token_asked_under_host_toml() {
         at("10:05:00"),
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
     .await
     .unwrap();

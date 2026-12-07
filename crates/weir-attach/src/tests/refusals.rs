@@ -5,6 +5,8 @@
 //! (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff,
 //! weirs-retry-policy-is-the-familys-backon).
 
+use std::time::Duration;
+
 use serde_json::json;
 use weir_bounded::Halt;
 
@@ -13,9 +15,10 @@ use super::key::rfc_8032_key;
 use super::statement::example;
 use super::worker::{Answer, Worker};
 use crate::calls::ask_sync_token;
+use crate::policy::Policy;
 use crate::{attach, Call, CallError, Failure, KeyError, Origin};
 
-/// Asks the Worker for a sync token for `test_atlas`.
+/// Asks the Worker for a sync token for `test_atlas`, in one try.
 async fn ask(worker: &Worker) -> CallError {
     let origin = Origin::read(&worker.origin).unwrap();
     ask_sync_token(
@@ -26,6 +29,7 @@ async fn ask(worker: &Worker) -> CallError {
         TIME,
         &Halt::default(),
         LIMIT,
+        &Policy::fixed(1, Duration::ZERO),
     )
     .await
     .unwrap_err()
@@ -186,7 +190,7 @@ fn a_call_tried_again() {
         }),
         failed(Failure::Busy {
             status: 429,
-            wait: Some(std::time::Duration::from_secs(120)),
+            wait: Some(Duration::from_secs(120)),
         }),
     ];
     for error in &tried_again {

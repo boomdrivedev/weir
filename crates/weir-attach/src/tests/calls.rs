@@ -12,6 +12,7 @@ use super::statement::{example, verifies};
 use super::worker::{Answer, Worker};
 use crate::bodies::{check, Body};
 use crate::calls::{ask_forge_token, ask_sync_token};
+use crate::policy::Policy;
 use crate::{attach, Origin};
 
 /// The time of the tests' statements, in whole Unix seconds.
@@ -44,6 +45,7 @@ async fn a_forge_tokens_ask() {
         TIME,
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
     .await
     .unwrap();
@@ -88,6 +90,7 @@ async fn a_forge_token_given() {
         TIME,
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
     .await
     .unwrap();
@@ -111,6 +114,7 @@ async fn a_forge_token_given() {
             TIME,
             &Halt::default(),
             LIMIT,
+            &Policy::default(),
         )
         .await
         .unwrap_err();
@@ -148,12 +152,30 @@ async fn the_bodies_of_the_three_calls() {
     )
     .await
     .unwrap();
-    ask_sync_token(&labels, &origin, &key, "test_atlas", TIME, &halt, LIMIT)
-        .await
-        .unwrap();
-    ask_forge_token(&labels, &origin, &key, "example/app", TIME, &halt, LIMIT)
-        .await
-        .unwrap();
+    ask_sync_token(
+        &labels,
+        &origin,
+        &key,
+        "test_atlas",
+        TIME,
+        &halt,
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap();
+    ask_forge_token(
+        &labels,
+        &origin,
+        &key,
+        "example/app",
+        TIME,
+        &halt,
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap();
     let requests = worker.requests();
     assert_eq!(requests.len(), 3);
     for (request, body) in requests.iter().zip([
@@ -177,7 +199,7 @@ async fn a_call_on_a_runtime_of_one_thread() {
         json!({"token": "bds1.abc", "store": "test_atlas", "expires_at": "2026-12-01T10:15:00Z"}),
     )]);
     let origin = Origin::read(&worker.origin).unwrap();
-    let answer = ask_sync_token(
+    let token = ask_sync_token(
         &example(),
         &origin,
         &rfc_8032_key(),
@@ -185,9 +207,10 @@ async fn a_call_on_a_runtime_of_one_thread() {
         TIME,
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
     .await
     .unwrap();
-    assert_eq!(answer.token, "bds1.abc");
-    assert_eq!(answer.store, "test_atlas");
+    assert_eq!(token.token(), "bds1.abc");
+    assert_eq!(token.store(), "test_atlas");
 }

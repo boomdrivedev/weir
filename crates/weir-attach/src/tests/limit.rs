@@ -15,11 +15,12 @@ use super::key::rfc_8032_key;
 use super::statement::example;
 use super::worker::{Answer, Worker};
 use crate::calls::ask_sync_token;
+use crate::policy::Policy;
 use crate::{CallError, Failure, Origin};
 
-/// Asks for a sync token at `origin`, with the request's timeout set to
-/// `limit`.
-async fn ask(origin: &str, halt: &Halt, limit: Duration) -> CallError {
+/// Asks for a sync token at `origin`, with each try's timeout set to
+/// `limit`, under `policy`.
+async fn ask(origin: &str, halt: &Halt, limit: Duration, policy: &Policy) -> CallError {
     let origin = Origin::read(origin).unwrap();
     ask_sync_token(
         &example(),
@@ -29,6 +30,7 @@ async fn ask(origin: &str, halt: &Halt, limit: Duration) -> CallError {
         TIME,
         halt,
         limit,
+        policy,
     )
     .await
     .unwrap_err()
@@ -39,7 +41,13 @@ async fn a_worker_that_never_answers() {
     let worker = Worker::start(vec![Answer::Silent]);
     let limit = Duration::from_millis(300);
     let began = Instant::now();
-    let error = ask(&worker.origin, &Halt::default(), limit).await;
+    let error = ask(
+        &worker.origin,
+        &Halt::default(),
+        limit,
+        &Policy::fixed(1, Duration::ZERO),
+    )
+    .await;
     assert!(
         began.elapsed() < Duration::from_secs(5),
         "{:?}",
@@ -59,7 +67,13 @@ async fn a_halted_call() {
     let worker = Worker::start(vec![Answer::Silent]);
     let halt = Halt::default();
     halt.halt();
-    let error = ask(&worker.origin, &halt, Duration::from_secs(5)).await;
+    let error = ask(
+        &worker.origin,
+        &halt,
+        Duration::from_secs(5),
+        &Policy::default(),
+    )
+    .await;
     assert_eq!(error.failure(), Some(&Failure::Halted));
     assert_eq!(
         error.to_string(),
@@ -79,7 +93,13 @@ async fn a_halt_during_a_try() {
         setter.halt();
         Instant::now()
     });
-    let error = ask(&worker.origin, &halt, Duration::from_secs(30)).await;
+    let error = ask(
+        &worker.origin,
+        &halt,
+        Duration::from_secs(30),
+        &Policy::default(),
+    )
+    .await;
     let ended = Instant::now();
     let set = thread.join().unwrap();
     assert!(
@@ -102,7 +122,13 @@ async fn no_worker_at_the_origin() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         format!("http://{}", listener.local_addr().unwrap())
     };
-    let error = ask(&origin, &Halt::default(), Duration::from_secs(5)).await;
+    let error = ask(
+        &origin,
+        &Halt::default(),
+        Duration::from_secs(5),
+        &Policy::fixed(1, Duration::ZERO),
+    )
+    .await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreached(_))),
         "{error:?}"
