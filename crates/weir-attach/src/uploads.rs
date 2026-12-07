@@ -14,10 +14,13 @@
 //! and its caller's halt, and it tries again under the family's one policy
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
 //!
-//! The request's schema bounds an ask to [`FILES_PER_ASK`] files, so weir
-//! refuses an ask of no file or of more before any call; a caller cuts its
-//! files into asks of that many. weir reads the answer as the files asked,
-//! in the order asked, and fails the call where it answers anything else.
+//! The request's schema bounds an ask to
+//! [`FILES_PER_ASK`](crate::FILES_PER_ASK) files, so weir refuses an ask of
+//! no file or of more before any call; a caller cuts its files into asks of
+//! that many. weir reads the answer as the files asked, in the order asked,
+//! and fails the call where it answers anything else. What the file uploads
+//! call shares with the file downloads call, the store's file, the bound
+//! and the check of an answer's files, is [`crate::files`]'s.
 //!
 //! An upload's URL is a credential until it ends: whoever holds it can put
 //! the file. No debug form shows it, [`Upload::url`] is the one way to read
@@ -36,42 +39,9 @@ use weir_bounded::{Halt, TRY_FOR};
 use crate::bodies::v1;
 use crate::calls::ask_file_uploads;
 use crate::error::{Call, CallError};
+use crate::files::{answered, at, requested, StoreFile};
 use crate::policy::Policy;
 use crate::tokens::{attached, SyncToken};
-
-/// The most files one ask for uploads names: the bound that the Worker
-/// checks and the request's schema holds.
-pub const FILES_PER_ASK: usize = 64;
-
-/// A file of a store, by its fingerprint, the SHA-256 of its bytes in 64
-/// lowercase hexadecimal characters, and its size in bytes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoreFile {
-    fingerprint: String,
-    size: u64,
-}
-
-impl StoreFile {
-    /// The file whose fingerprint is `fingerprint` and whose size is
-    /// `size` bytes. weir checks the fingerprint's form when the file is
-    /// asked for, before any call.
-    pub fn new(fingerprint: &str, size: u64) -> StoreFile {
-        StoreFile {
-            fingerprint: fingerprint.to_string(),
-            size,
-        }
-    }
-
-    /// The SHA-256 of the file's bytes, in lowercase hexadecimal.
-    pub fn fingerprint(&self) -> &str {
-        &self.fingerprint
-    }
-
-    /// The file's size in bytes.
-    pub fn size(&self) -> u64 {
-        self.size
-    }
-}
 
 /// The Worker's answer to an ask for uploads: the store, and each file
 /// asked, in the order asked. Its debug form shows no URL.
@@ -178,8 +148,8 @@ impl fmt::Debug for FileUpload {
 impl fmt::Debug for Upload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Upload")
-            .field("fingerprint", &self.file.fingerprint)
-            .field("size", &self.file.size)
+            .field("fingerprint", &self.file.fingerprint())
+            .field("size", &self.file.size())
             .field("ends", &self.ends)
             .finish_non_exhaustive()
     }
@@ -190,10 +160,10 @@ impl fmt::Debug for Upload {
 /// Worker at the file's `cloud_origin` on `token`, the store's sync token
 /// that the caller holds, and reads no key. If no `host.toml` is at the
 /// path, the host is not attached and nothing is sent. An ask of no file,
-/// of more than [`FILES_PER_ASK`], or of a fingerprint not of its form is
-/// refused before any call. The ask tries again under weir's policy; a
-/// caller refused `token` asks [`crate::sync_token`] for a new token and
-/// then asks again.
+/// of more than [`FILES_PER_ASK`](crate::FILES_PER_ASK), or of a
+/// fingerprint not of its form is refused before any call. The ask tries
+/// again under weir's policy; a caller refused `token` asks
+/// [`crate::sync_token`] for a new token and then asks again.
 pub async fn file_uploads(
     path: &Path,
     token: &SyncToken,
@@ -224,22 +194,10 @@ pub(crate) fn request(
     store: &str,
     files: &[StoreFile],
 ) -> Result<v1::FileUploadsRequest, CallError> {
-    let files = files
-        .iter()
-        .enumerate()
-        .map(|(place, file)| {
-            let size = i64::try_from(file.size).map_err(|_| {
-                CallError::Given(format!(
-                    "{}'s body is refused before it is sent: /files/{place}/size is past the largest size of version 1",
-                    Call::FileUploads.words()
-                ))
-            })?;
-            Ok(v1::FileUploadsRequestFilesItem {
-                fingerprint: file.fingerprint.clone().into(),
-                size: size.into(),
-            })
-        })
-        .collect::<Result<_, CallError>>()?;
+    let files = requested(Call::FileUploads, files)?
+        .into_iter()
+        .map(|(fingerprint, size)| v1::FileUploadsRequestFilesItem { fingerprint, size })
+        .collect();
     Ok(v1::FileUploadsRequest {
         store: store.to_string(),
         files,
@@ -257,19 +215,16 @@ impl FileUploads {
         store: &str,
         files: &[StoreFile],
     ) -> Result<FileUploads, String> {
-        if answer.store != store {
-            return Err(format!(
-                "it gives uploads for the store {}, and the ask was for {store}",
-                answer.store
-            ));
-        }
-        if answer.files.len() != files.len() {
-            return Err(format!(
-                "it answers {}, and the ask was for {}",
-                count(answer.files.len()),
-                count(files.len())
-            ));
-        }
+        answered(
+            "uploads",
+            &answer.store,
+            store,
+            answer
+                .files
+                .iter()
+                .map(|file| (&file.fingerprint, &file.size)),
+            files,
+        )?;
         let files = answer
             .files
             .into_iter()
@@ -284,31 +239,14 @@ impl FileUploads {
     }
 }
 
-/// `files` files, in words.
-fn count(files: usize) -> String {
-    match files {
-        1 => "1 file".to_string(),
-        files => format!("{files} files"),
-    }
-}
-
-/// The answer's file at `place`, given for the file `asked` there.
+/// The answer's file at `place`, given for the file `asked` there, whose
+/// fingerprint and size [`answered`] has checked.
 fn upload_of(
     place: usize,
     given: v1::FileUploadsAnswerFilesItem,
     asked: &StoreFile,
 ) -> Result<FileUpload, String> {
-    let at = format!("its file at /files/{place}");
-    let size = u64::try_from(*given.size).ok();
-    if *given.fingerprint != asked.fingerprint || size != Some(asked.size) {
-        return Err(format!(
-            "{at} is {} of {} bytes, and the ask's file there is {} of {} bytes",
-            given.fingerprint.as_str(),
-            *given.size,
-            asked.fingerprint,
-            asked.size
-        ));
-    }
+    let at = at(place);
     if given.held {
         if given.url.is_some() {
             return Err(format!("{at} is held and carries a URL"));

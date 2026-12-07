@@ -36,6 +36,7 @@
 mod attachment;
 mod calls;
 mod error;
+mod files;
 mod key;
 mod keychain;
 mod origin;
@@ -52,6 +53,7 @@ pub use attachment::{
 };
 pub use calls::{attach, ForgeToken};
 pub use error::{Call, CallError, Failure};
+pub use files::{StoreFile, FILES_PER_ASK};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
@@ -59,7 +61,7 @@ pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::CallLabels;
 pub use systemd::SystemdCreds;
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
-pub use uploads::{file_uploads, FileUpload, FileUploads, StoreFile, Upload, FILES_PER_ASK};
+pub use uploads::{file_uploads, FileUpload, FileUploads, Upload};
 
 // The request and answer bodies. weir's generator writes the folder
 // `bodies`, including its `mod.rs`, so this module's own file is named

@@ -82,12 +82,13 @@ use weir_bounded::{Halt, TRY_FOR};
 use crate::attachment::{Attachment, Drive};
 use crate::bodies::{check, v1, Body};
 use crate::error::{Call, CallError, Failure};
+use crate::files::StoreFile;
 use crate::key::HostKey;
 use crate::origin::Origin;
 use crate::policy::{Policy, LONGEST_WAIT};
 use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
 use crate::tokens::SyncToken;
-use crate::uploads::{request, FileUploads, StoreFile};
+use crate::uploads::{request, FileUploads};
 
 /// The largest answer weir reads, in bytes.
 const ANSWER_LIMIT: usize = 64 * 1024;
