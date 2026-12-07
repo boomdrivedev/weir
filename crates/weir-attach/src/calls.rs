@@ -1,7 +1,8 @@
 //! The five version 1 calls to the cloud's Worker: attach, sync token,
 //! forge token, file uploads and file downloads. Each is an async call on
-//! its caller's tokio runtime, of one thread or of several. The crate starts no runtime and no thread, and runs
-//! no part of a call as a blocking task of its own
+//! its caller's tokio runtime, of one thread or of several. The crate
+//! starts no runtime and no thread, and runs no part of a call as a
+//! blocking task of its own
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
@@ -27,9 +28,9 @@
 //! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
 //! a-halt-can-be-awaited-on-tokios-notify).
 //!
-//! The sync token, forge token and file uploads calls try again under one
-//! policy, `backon`'s exponential backoff with jitter, slept on tokio
-//! (weirs-retry-policy-is-the-familys-backon,
+//! The sync token, forge token, file uploads and file downloads calls try
+//! again under one policy, `backon`'s exponential backoff with jitter,
+//! slept on tokio (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
 //! try again after a try that reached no Worker, a try stopped at its
@@ -38,8 +39,9 @@
 //! the caller's time with the time the call has run added on tokio's clock,
 //! since the cloud takes each nonce once
 //! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
-//! Each try of the file uploads call sends the same sync token, since the
-//! cloud takes the token again and keeps no nonce for the ask.
+//! Each try of the file uploads and file downloads calls sends the same
+//! sync token, since the cloud takes the token again and keeps no nonce for
+//! the ask.
 //! A wait is the larger of the policy's draw and the answer's
 //! `Retry-After`, in whole seconds; a `Retry-After` past thirty seconds ends
 //! the call at once. Any other answer ends the call at once: a refusal of
