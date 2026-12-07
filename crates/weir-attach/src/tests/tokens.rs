@@ -1,5 +1,5 @@
-//! A sync token, given, held by its caller and renewed before its end
-//! (host-sync-tokens).
+//! A sync token is issued, held by its caller, and renewed before it
+//! expires (a-sync-token-is-renewed-five-minutes-before-its-end).
 
 use std::path::PathBuf;
 
@@ -13,15 +13,17 @@ use super::calls::LIMIT;
 use super::key::{rfc_8032_key, MemoryStore};
 use super::statement::example;
 use super::worker::{Answer, Worker};
+use crate::policy::Policy;
 use crate::tokens::sync_token_within;
 use crate::{write_attachment, CallError, Failure, KeyName, KeyStore, Origin, SyncToken};
 
-/// A time of 2026-12-01, in UTC, at `clock`, `hh:mm:ss`.
+/// The time `clock`, written `hh:mm:ss`, on 2026-12-01 in UTC.
 fn at(clock: &str) -> OffsetDateTime {
     OffsetDateTime::parse(&format!("2026-12-01T{clock}Z"), &Rfc3339).unwrap()
 }
 
-/// The Worker's answer of a token `token` for `store`, ending at `ends`.
+/// The Worker's answer giving the token `token` for `store`, expiring at
+/// `ends`.
 fn given(token: &str, store: &str, ends: &str) -> Answer {
     Answer::Json(
         200,
@@ -29,8 +31,9 @@ fn given(token: &str, store: &str, ends: &str) -> Answer {
     )
 }
 
-/// A host attached to the cloud at `worker`'s origin, its `host.toml` in a
-/// scratch folder, and RFC 8032's first test key kept for it in memory.
+/// A host attached to the cloud at `worker`'s origin, with its `host.toml`
+/// in a scratch folder and RFC 8032's first test key stored for it in
+/// memory.
 struct Host {
     _scratch: tempfile::TempDir,
     path: PathBuf,
@@ -54,8 +57,9 @@ fn host(worker: &Worker) -> Host {
     }
 }
 
-/// Asks for a sync token of `store_id` at `now`, holding `held`.
-fn ask(
+/// Asks for a sync token for `store_id` at `now`, passing `held` as the
+/// token already held.
+async fn ask(
     host: &Host,
     store_id: &str,
     held: Option<SyncToken>,
@@ -70,14 +74,18 @@ fn ask(
         now,
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
+    .await
 }
 
-#[test]
-fn a_token_given() {
+#[tokio::test]
+async fn a_token_given() {
     let worker = Worker::start(vec![given("bds1.abc", "test_atlas", "10:15:00")]);
     let host = host(&worker);
-    let token = ask(&host, "test_atlas", None, at("10:00:00")).unwrap();
+    let token = ask(&host, "test_atlas", None, at("10:00:00"))
+        .await
+        .unwrap();
     assert_eq!(token.token(), "bds1.abc");
     assert_eq!(token.store(), "test_atlas");
     assert_eq!(token.ends(), at("10:15:00"));
@@ -86,11 +94,13 @@ fn a_token_given() {
     assert!(debug.contains("test_atlas"), "{debug}");
 }
 
-#[test]
-fn a_token_of_another_store() {
+#[tokio::test]
+async fn a_token_of_another_store() {
     let worker = Worker::start(vec![given("bds1.abc", "test_boreas", "10:15:00")]);
     let host = host(&worker);
-    let error = ask(&host, "test_atlas", None, at("10:00:00")).unwrap_err();
+    let error = ask(&host, "test_atlas", None, at("10:00:00"))
+        .await
+        .unwrap_err();
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -105,7 +115,9 @@ fn a_token_of_another_store() {
         json!({"token": "bds1.abc", "store": "test_atlas", "expires_at": "soon"}),
     )]);
     let host = self::host(&worker);
-    let error = ask(&host, "test_atlas", None, at("10:00:00")).unwrap_err();
+    let error = ask(&host, "test_atlas", None, at("10:00:00"))
+        .await
+        .unwrap_err();
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -126,23 +138,27 @@ fn five_minutes_left() {
     assert!(token.due(at("10:20:00")));
 }
 
-#[test]
-fn a_held_token_not_due() {
+#[tokio::test]
+async fn a_held_token_not_due() {
     let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:30:00")]);
     let host = host(&worker);
     let held = SyncToken::new("bds1.held", "test_atlas", at("10:15:00"));
-    let token = ask(&host, "test_atlas", Some(held.clone()), at("10:05:00")).unwrap();
+    let token = ask(&host, "test_atlas", Some(held.clone()), at("10:05:00"))
+        .await
+        .unwrap();
     assert_eq!(token, held);
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert_eq!(worker.connections(), 0, "a connection reached the Worker");
 }
 
-#[test]
-fn a_held_token_due() {
+#[tokio::test]
+async fn a_held_token_due() {
     let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:26:00")]);
     let host = host(&worker);
     let held = SyncToken::new("bds1.held", "test_atlas", at("10:15:00"));
-    let token = ask(&host, "test_atlas", Some(held), at("10:11:00")).unwrap();
+    let token = ask(&host, "test_atlas", Some(held), at("10:11:00"))
+        .await
+        .unwrap();
     assert_eq!(token.token(), "bds1.new");
     assert_eq!(token.ends(), at("10:26:00"));
     let requests = worker.requests();
@@ -153,19 +169,21 @@ fn a_held_token_due() {
     assert_eq!(header.split('.').nth(1), Some(time.as_str()), "{header}");
 }
 
-#[test]
-fn a_held_token_of_another_store() {
+#[tokio::test]
+async fn a_held_token_of_another_store() {
     let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:30:00")]);
     let host = host(&worker);
     let held = SyncToken::new("bds1.held", "test_boreas", at("10:15:00"));
-    let token = ask(&host, "test_atlas", Some(held), at("10:05:00")).unwrap();
+    let token = ask(&host, "test_atlas", Some(held), at("10:05:00"))
+        .await
+        .unwrap();
     assert_eq!(token.store(), "test_atlas");
     assert_eq!(token.token(), "bds1.new");
     assert_eq!(worker.requests()[0].json(), json!({"store": "test_atlas"}));
 }
 
-#[test]
-fn a_host_that_is_not_attached() {
+#[tokio::test]
+async fn a_host_that_is_not_attached() {
     let worker = Worker::start(vec![given("bds1.new", "test_atlas", "10:30:00")]);
     let scratch = tempfile::tempdir().unwrap();
     let path = scratch.path().join("host.toml");
@@ -182,7 +200,9 @@ fn a_host_that_is_not_attached() {
         at("10:05:00"),
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
+    .await
     .unwrap_err();
     assert!(matches!(error, CallError::NotAttached(_)), "{error:?}");
     assert!(error.to_string().contains("not attached"), "{error}");
@@ -194,15 +214,17 @@ fn a_host_that_is_not_attached() {
         at("10:05:00"),
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
+    .await
     .unwrap_err();
     assert!(matches!(error, CallError::NotAttached(_)), "{error:?}");
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert_eq!(worker.connections(), 0, "a connection reached the Worker");
 }
 
-#[test]
-fn a_forge_token_asked_under_host_toml() {
+#[tokio::test]
+async fn a_forge_token_asked_under_host_toml() {
     let worker = Worker::start(vec![Answer::Json(
         200,
         json!({"repository": "example/app", "token": "forge-token-of-the-test", "expires_at": "2026-12-01T11:00:00Z"}),
@@ -216,7 +238,9 @@ fn a_forge_token_asked_under_host_toml() {
         at("10:05:00"),
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
+    .await
     .unwrap();
     assert_eq!(token.token(), "forge-token-of-the-test");
     assert_eq!(worker.requests()[0].path, "/host/v1/forge-token");

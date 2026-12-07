@@ -1,17 +1,19 @@
-//! The calls' bodies, a schema of calls in the crate's `schema` folder,
-//! each closed, with the limits the Worker checks (host-calls-schema).
+//! The calls' bodies, defined by the JSON Schemas in the crate's `schema`
+//! folder: each is closed to unknown fields and carries the limits that
+//! the Worker checks
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
 use weir_schema::{check_schema, read_schema, Form, Schema};
 
-/// The crate's schema of calls' folder.
+/// The folder of the crate's call schemas.
 pub(crate) fn folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schema")
 }
 
-/// The crate's schema of calls, read and checked by weir's generator.
+/// The crate's call schemas, read and checked by weir's generator.
 fn schema() -> Schema {
     let tree = read_schema(&folder()).unwrap();
     match check_schema(&tree, Form::Calls) {
@@ -20,8 +22,9 @@ fn schema() -> Schema {
     }
 }
 
-/// Whether version 1's JSON Schema of `body` takes `instance`, read from the
-/// schema's files with its shared definitions given, so nothing is fetched.
+/// Whether `instance` passes the version 1 JSON Schema of `body`, read from
+/// the schema's files with the shared definitions registered locally, so
+/// nothing is fetched.
 fn takes(body: &str, instance: &Value) -> bool {
     let schema = schema();
     let version = &schema.versions[0];

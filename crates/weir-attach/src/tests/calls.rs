@@ -1,6 +1,6 @@
-//! The sync token's and the forge token's asks send their one field under
-//! a fresh statement, and each body sent passes its schema
-//! (host-calls, host-calls-schema).
+//! A sync token request and a forge token request each send their one
+//! field under a fresh statement, and every body sent passes its schema
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use std::time::Duration;
 
@@ -12,15 +12,16 @@ use super::statement::{example, verifies};
 use super::worker::{Answer, Worker};
 use crate::bodies::{check, Body};
 use crate::calls::{ask_forge_token, ask_sync_token};
+use crate::policy::Policy;
 use crate::{attach, Origin};
 
 /// The time of the tests' statements, in whole Unix seconds.
 pub(crate) const TIME: i64 = 1_796_000_000;
 
-/// The limit of the tests' tries.
+/// The timeout of the tests' requests.
 pub(crate) const LIMIT: Duration = Duration::from_secs(5);
 
-/// The Worker's answer to a forge token's ask for `example/app`.
+/// The Worker's answer to a forge token request for `example/app`.
 fn forge_answer() -> Answer {
     Answer::Json(
         200,
@@ -32,8 +33,8 @@ fn forge_answer() -> Answer {
     )
 }
 
-#[test]
-fn a_forge_tokens_ask() {
+#[tokio::test]
+async fn a_forge_tokens_ask() {
     let worker = Worker::start(vec![forge_answer()]);
     let origin = Origin::read(&worker.origin).unwrap();
     ask_forge_token(
@@ -44,7 +45,9 @@ fn a_forge_tokens_ask() {
         TIME,
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
+    .await
     .unwrap();
     let requests = worker.requests();
     assert_eq!(requests.len(), 1);
@@ -75,8 +78,8 @@ fn a_forge_tokens_ask() {
     assert!(verifies(parts[3], &message));
 }
 
-#[test]
-fn a_forge_token_given() {
+#[tokio::test]
+async fn a_forge_token_given() {
     let worker = Worker::start(vec![forge_answer()]);
     let origin = Origin::read(&worker.origin).unwrap();
     let token = ask_forge_token(
@@ -87,7 +90,9 @@ fn a_forge_token_given() {
         TIME,
         &Halt::default(),
         LIMIT,
+        &Policy::default(),
     )
+    .await
     .unwrap();
     assert_eq!(token.repository(), "example/app");
     assert_eq!(token.token(), "forge-token-of-the-test");
@@ -109,7 +114,9 @@ fn a_forge_token_given() {
             TIME,
             &Halt::default(),
             LIMIT,
+            &Policy::default(),
         )
+        .await
         .unwrap_err();
         assert!(error.failure().is_none(), "{repository}: {error:?}");
     }
@@ -120,8 +127,8 @@ fn a_forge_token_given() {
     );
 }
 
-#[test]
-fn the_bodies_of_the_three_calls() {
+#[tokio::test]
+async fn the_bodies_of_the_three_calls() {
     let worker = Worker::start(vec![
         Answer::Json(
             200,
@@ -133,19 +140,42 @@ fn the_bodies_of_the_three_calls() {
         ),
         forge_answer(),
     ]);
-    let (words, key, halt) = (example(), rfc_8032_key(), Halt::default());
+    let (labels, key, halt) = (example(), rfc_8032_key(), Halt::default());
     let origin = Origin::read(&worker.origin).unwrap();
     attach(
-        &words,
+        &labels,
         &worker.origin,
         "bda1.acct.code.secret",
         &key,
         "studio",
         &halt,
     )
+    .await
     .unwrap();
-    ask_sync_token(&words, &origin, &key, "test_atlas", TIME, &halt, LIMIT).unwrap();
-    ask_forge_token(&words, &origin, &key, "example/app", TIME, &halt, LIMIT).unwrap();
+    ask_sync_token(
+        &labels,
+        &origin,
+        &key,
+        "test_atlas",
+        TIME,
+        &halt,
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap();
+    ask_forge_token(
+        &labels,
+        &origin,
+        &key,
+        "example/app",
+        TIME,
+        &halt,
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap();
     let requests = worker.requests();
     assert_eq!(requests.len(), 3);
     for (request, body) in requests.iter().zip([
@@ -156,4 +186,31 @@ fn the_bodies_of_the_three_calls() {
         assert_eq!(check(body, &request.json()), Ok(()), "{}", body.name());
     }
     assert_eq!(requests[1].json(), json!({"store": "test_atlas"}));
+}
+
+/// A call runs on its caller's runtime of one thread: it starts no thread
+/// and runs no blocking task of the crate's own that the runtime would
+/// wait on
+/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
+#[tokio::test(flavor = "current_thread")]
+async fn a_call_on_a_runtime_of_one_thread() {
+    let worker = Worker::start(vec![Answer::Json(
+        200,
+        json!({"token": "bds1.abc", "store": "test_atlas", "expires_at": "2026-12-01T10:15:00Z"}),
+    )]);
+    let origin = Origin::read(&worker.origin).unwrap();
+    let token = ask_sync_token(
+        &example(),
+        &origin,
+        &rfc_8032_key(),
+        "test_atlas",
+        TIME,
+        &Halt::default(),
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(token.token(), "bds1.abc");
+    assert_eq!(token.store(), "test_atlas");
 }

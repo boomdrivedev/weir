@@ -1,15 +1,18 @@
-//! The store that keeps a host's key, and the macOS keychain through
-//! macOS's own `/usr/bin/security` alone
+//! Where a host's key is stored: the [`KeyStore`] trait, and the macOS
+//! keychain, reached only through macOS's own `/usr/bin/security`
 //! (the-hosts-key-is-read-through-macos-own-security).
 //!
-//! The keychain's access list trusts the program that made an item, so an
-//! item that `/usr/bin/security` made is read again by it with no ask,
-//! whatever version of a tool runs it. The key is passed on the standard
-//! input of `security -i`, never on a command line
-//! (no-record-of-weirs-holds-a-secret), and read from its standard output
-//! into memory that is wiped. Each run is waited on to its end, with no
-//! thread (no-crate-keeps-state-or-outlives-its-call), and an error names
-//! the run and its exit, and never a byte of its input or output.
+//! A keychain item's access list trusts the program that created it. An
+//! item that `/usr/bin/security` created can therefore be read back by it
+//! without a prompt, whichever version of a tool runs it. The key is
+//! written to the standard input of `security -i`, never placed on a
+//! command line (no-record-of-weirs-holds-a-secret), and is read from its
+//! standard output into memory that is wiped. Each run is waited on until
+//! it ends, without a thread (no-crate-keeps-state-or-outlives-its-call).
+//! An error names the run and its exit status, never any of its input or
+//! output. A call to the cloud runs the read on its caller's runtime, once
+//! before its first try: tens of milliseconds, with no blocking task of the
+//! crate's own.
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -20,25 +23,32 @@ use zeroize::Zeroizing;
 
 use crate::key::{HostKey, KeyError, KeyName};
 
-/// The program that keeps and reads a host's key on macOS.
+/// The program that stores and reads a host's key on macOS.
 const SECURITY: &str = "/usr/bin/security";
 
-/// The exit of `security find-generic-password` where the keychain holds
-/// no item of the name.
+/// The exit status of `security find-generic-password` when the keychain
+/// has no item with the name.
 const NOT_FOUND: i32 = 44;
 
-/// A store that keeps one host's key under each name.
-pub trait KeyStore {
-    /// Keeps `key` under `name`, in place of any key kept under it.
+/// A store that keeps one host key under each name. It is `Send` and
+/// `Sync`, so a call holds `&dyn KeyStore` across its awaits and its future
+/// is `Send`, which a caller that spawns the call, or LiveStore's header
+/// provider, needs
+/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy). A
+/// call reads its key once, before its first try, on its caller's runtime.
+pub trait KeyStore: Send + Sync {
+    /// Stores `key` under `name`, replacing any key already there.
     fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError>;
 
-    /// The key kept under `name`, or none, which is no error.
+    /// The key stored under `name`. `Ok(None)` when there is none, which
+    /// is not an error.
     fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError>;
 }
 
-/// The store of the operating system `os`, as `std::env::consts::OS` names
-/// it: the keychain for `macos`. Any other is refused, naming it, so no key
-/// is kept anywhere else.
+/// The credential store for the operating system `os`, spelled as
+/// `std::env::consts::OS` spells it: the keychain for `macos`. Any other
+/// operating system is refused by name, so no key is ever stored anywhere
+/// else.
 pub fn credential_store_for(os: &str) -> Result<Box<dyn KeyStore>, KeyError> {
     match os {
         "macos" => Ok(Box::new(Keychain::default_keychain())),
@@ -46,7 +56,7 @@ pub fn credential_store_for(os: &str) -> Result<Box<dyn KeyStore>, KeyError> {
     }
 }
 
-/// The store of the operating system this runs on.
+/// The credential store for the operating system this runs on.
 pub fn credential_store() -> Result<Box<dyn KeyStore>, KeyError> {
     credential_store_for(std::env::consts::OS)
 }
@@ -63,16 +73,17 @@ impl Keychain {
         Keychain { path: None }
     }
 
-    /// The keychain file at `path`, which must be there: `security` given a
-    /// keychain that is not there keeps an item in the default keychain.
+    /// The keychain file at `path`, which must exist: given a keychain
+    /// that does not exist, `security` stores the item in the default
+    /// keychain instead.
     pub fn at(path: &Path) -> Keychain {
         Keychain {
             path: Some(path.to_path_buf()),
         }
     }
 
-    /// The keychain's path as `security -i` reads one argument, in double
-    /// quotes, where the keychain is one at a path.
+    /// The keychain's path in double quotes, so that `security -i` reads it
+    /// as one argument. `None` for the default keychain.
     fn quoted_path(&self) -> Result<Option<String>, KeyError> {
         let Some(path) = &self.path else {
             return Ok(None);
@@ -86,8 +97,9 @@ impl Keychain {
         }
     }
 
-    /// The run that keeps `key` under `name`: its arguments, and the one
-    /// command it reads on its standard input, which alone holds the key.
+    /// The run that stores `key` under `name`: its arguments, and the one
+    /// command it reads on standard input. Only that input contains the
+    /// key.
     pub(crate) fn keep_run(
         &self,
         name: &KeyName,
@@ -107,7 +119,7 @@ impl Keychain {
         Ok((vec![OsString::from("-i")], input))
     }
 
-    /// The arguments of the run that reads the key kept under `name`.
+    /// The arguments of the run that reads the key stored under `name`.
     pub(crate) fn read_run(&self, name: &KeyName) -> Result<Vec<OsString>, KeyError> {
         let mut args: Vec<OsString> = [
             "find-generic-password",
@@ -142,8 +154,9 @@ impl KeyStore for Keychain {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|error| failed(format!("could not be run: {}", error.kind())))?;
-        // The command is far less than a pipe holds, so it is written whole
-        // and the pipe closed before the wait, with no thread.
+        // The command is far smaller than a pipe's buffer, so it can be
+        // written in full and the pipe closed before the wait, without a
+        // thread.
         let written = match child.stdin.take() {
             Some(mut stdin) => stdin.write_all(input.as_bytes()),
             None => Ok(()),

@@ -1,16 +1,16 @@
-//! A tool's store for a drive on its host: its id, its folder in the
-//! tool's state, its one leader, its client id, a commit, and its end
-//! (tool-stores).
+//! A tool's store for one drive on its host: the store's id, its folder in
+//! the tool's state, its single leader, its client id, commits, and
+//! shutdown (a-tool-opens-its-store-for-a-drive-through-weir-resident).
 //!
-//! A store lies in `<state>/stores/<store id>/`, where LiveStore's leader
-//! keeps its event log and its state. The opening holds the folder's
-//! `leader.lock` until the store shuts, so one process leads it
-//! (each-tool-keeps-its-own-store-for-each-drive). LiveStore's store runs
-//! as tasks on the tool's tokio runtime, and one task on the tool's
-//! tracker owns its end
+//! A store lives in `<state>/stores/<store id>/`, where LiveStore's leader
+//! keeps the event log and the state. Opening the store takes the folder's
+//! `leader.lock` and holds it until the store shuts, so only one process
+//! leads the store (each-tool-keeps-its-own-store-for-each-drive).
+//! LiveStore runs the store as tasks on the tool's tokio runtime, and one
+//! task on the tool's tracker owns the shutdown
 //! (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
-//! The end returns once the folder's locks are free, so that the store
-//! opens again at once.
+//! Shutdown returns only once the folder's locks are free, so the store
+//! can be opened again straight away.
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
@@ -30,54 +30,54 @@ use weir_bounded::Halt;
 
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend};
 
-/// The folder of the tool's state that holds each of its stores, one
-/// folder for each by its id.
+/// The folder in the tool's state that holds its stores, one subfolder per
+/// store, named by the store's id.
 pub const STORES: &str = "stores";
 
-/// The lock that a store's one leader holds in its folder while it is
-/// open.
+/// The lock file that a store's leader holds in the store's folder while
+/// the store is open.
 pub const LEADER_LOCK: &str = "leader.lock";
 
-/// The lock that LiveStore's leader holds on the event log in a store's
-/// folder while it leads it: the event log's name with `.lock` added.
+/// The lock that LiveStore's leader holds on the event log while it leads
+/// the store: the event log's file name with `.lock` added.
 pub const EVENT_LOG_LOCK: &str = "eventlog.db.lock";
 
-/// The file of a store's folder that keeps its client id.
+/// The file in a store's folder that keeps its client id.
 pub const CLIENT_ID: &str = "client-id";
 
-/// The session of each opening. A session is one process's session of the
-/// store's one client, and every opening is a new one.
+/// The session id used by every opening. A session is one process's use of
+/// the store's single client, and each opening starts a new session.
 pub const SESSION: &str = "resident";
 
-/// The drive whose stores never sync.
+/// The id of the drive whose stores never sync.
 pub const LOCAL: &str = "local";
 
-/// How long a commit waits for the store's leader to hold its events on
+/// How long a commit waits for the store's leader to write its events to
 /// disk.
 pub const HELD_WITHIN: Duration = Duration::from_secs(30);
 
-/// How long the store's end waits for LiveStore to let the store's
-/// databases and its lock on the event log go, before it lets the store's
-/// lock go all the same and says so. A clone of the store that the tool
-/// still holds keeps them, and a child that the process forked keeps a
-/// copy of the lock until it runs its program.
+/// How long shutdown waits for LiveStore to release the store's databases
+/// and its lock on the event log. After that, shutdown releases the
+/// store's own lock anyway and reports it. A clone of the store that the
+/// tool still holds keeps them open, and a child process forked meanwhile
+/// holds a copy of the lock until it starts its program.
 pub const RELEASED_WITHIN: Duration = Duration::from_secs(5);
 
-/// How often the store's end looks again at what it waits for: on tokio's
-/// clock for the store's databases, and on the system's clock for
-/// LiveStore's lock, which another process can hold.
+/// How often shutdown checks again on what it waits for: on tokio's clock
+/// for the store's databases, and on the system clock for LiveStore's
+/// lock, which another process can hold.
 const LOOKS_EVERY: Duration = Duration::from_millis(10);
 
-/// The most letters of a store's name, as the cloud takes it.
+/// The longest store name the cloud accepts.
 const NAME_MOST: usize = 32;
 
-/// A store's name, as the cloud takes it: 1 to 32 lowercase letters and
-/// digits, starting with a letter.
+/// A store's name in the form the cloud accepts: 1 to 32 lowercase letters
+/// and digits, starting with a letter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreName(String);
 
 impl StoreName {
-    /// The name `name`, or its refusal, naming it.
+    /// Checks `name`, or refuses it by name.
     pub fn new(name: &str) -> Result<StoreName, OpenError> {
         let mut letters = name.chars();
         let starts = letters.next().is_some_and(|c| c.is_ascii_lowercase());
@@ -95,13 +95,14 @@ impl StoreName {
     }
 }
 
-/// A drive's id: letters, digits, `-` and `_`, and not empty, LiveStore's
-/// alphabet for a store's id, which a UUID and `local` both keep.
+/// A drive's id: a non-empty string of letters, digits, `-` and `_`. That
+/// is the set of characters LiveStore allows in a store's id, and both a
+/// UUID and `local` fit it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriveId(String);
 
 impl DriveId {
-    /// The drive `drive`, or its refusal, naming it.
+    /// Checks `drive`, or refuses it by name.
     pub fn new(drive: &str) -> Result<DriveId, OpenError> {
         let taken = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
         if !drive.is_empty() && drive.chars().all(taken) {
@@ -116,50 +117,50 @@ impl DriveId {
         &self.0
     }
 
-    /// Whether it is the drive `local`, whose stores never sync.
+    /// Whether this is the drive `local`, whose stores never sync.
     pub fn is_local(&self) -> bool {
         self.0 == LOCAL
     }
 }
 
-/// The id of the store `name` for the drive `drive`, `<name>_<drive>`
+/// The id of the store `name` for the drive `drive`: `<name>_<drive>`
 /// (a-store-of-a-drive-is-named-by-its-store-and-its-drive).
 pub fn store_id(name: &StoreName, drive: &DriveId) -> String {
     format!("{}_{}", name.0, drive.0)
 }
 
-/// Why a store did not open, naming what was refused, the file or the
-/// folder.
+/// Why a store did not open. Each variant names what was refused: the
+/// name, the drive, the file or the folder.
 #[derive(Debug)]
 pub enum OpenError {
-    /// The store's name is not one the cloud takes.
+    /// The store's name is not one the cloud accepts.
     Name(String),
-    /// The drive is not an id.
+    /// The drive is not a valid drive id.
     Drive(String),
-    /// `host.toml` is at the path the tool gave and does not read: the
-    /// error names the file and each refusal.
+    /// A `host.toml` exists at the path the tool gave but cannot be read.
+    /// The error names the file and each problem.
     Attachment(weir_attach::AttachmentError),
-    /// The cloud's origin gives no address of a store's sync.
+    /// No sync address can be formed from the cloud's origin.
     Origin {
-        /// The origin, as `host.toml` names it.
+        /// The origin, as `host.toml` records it.
         origin: String,
-        /// Why.
+        /// Why the address could not be formed.
         why: String,
     },
-    /// Another leader holds the store, in this folder.
+    /// Another leader holds the store in this folder.
     Held(PathBuf),
-    /// The folder, its lock or its client id could not be made or read.
+    /// The folder, its lock or its client id could not be created or read.
     Folder {
         /// The store's folder.
         folder: PathBuf,
-        /// Why.
+        /// What went wrong.
         why: String,
     },
     /// LiveStore could not open the store in its folder.
     LiveStore {
         /// The store's folder.
         folder: PathBuf,
-        /// LiveStore's words.
+        /// LiveStore's error message.
         why: String,
     },
 }
@@ -201,29 +202,29 @@ impl fmt::Display for OpenError {
 
 impl std::error::Error for OpenError {}
 
-/// Why a commit failed, naming the store.
+/// Why a commit failed. Each variant names the store.
 #[derive(Debug)]
 pub enum CommitError {
-    /// LiveStore refused the commit: the store is shut, or an event did
-    /// not materialize.
+    /// LiveStore refused the commit: the store is shut, or an event's
+    /// materializer failed.
     Refused {
         /// The store's id.
         store: String,
-        /// LiveStore's words.
+        /// LiveStore's error message.
         why: String,
     },
-    /// The store's leader stopped, with its cause.
+    /// The store's leader stopped.
     Stopped {
         /// The store's id.
         store: String,
-        /// The leader's cause.
+        /// Why the leader stopped.
         cause: String,
     },
-    /// The leader did not hold the commit's events within its limit.
+    /// The leader did not write the commit's events to disk in time.
     Unheld {
         /// The store's id.
         store: String,
-        /// The limit.
+        /// The time it was given.
         within: Duration,
     },
 }
@@ -249,18 +250,19 @@ impl fmt::Display for CommitError {
 
 impl std::error::Error for CommitError {}
 
-/// Why a store's end returned with a lock of its folder still held,
-/// naming the folder.
+/// Why a store's shutdown returned while a lock in its folder was still
+/// held. The error names the folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EndError {
-    /// LiveStore's lock on the event log was still held at the end's
-    /// bound: a clone of the store that the tool keeps holds it, or a child
-    /// that the process forked holds a copy of it and has not yet run its
-    /// program. The end let the store's lock go all the same.
+    /// LiveStore's lock on the event log was still held when shutdown's
+    /// time ran out. Either the tool still holds a clone of the store, or a
+    /// child process forked by this process holds a copy of the lock and
+    /// has not yet started its program. Shutdown released the store's own
+    /// lock anyway.
     Held {
         /// The store's folder.
         folder: PathBuf,
-        /// The bound.
+        /// How long shutdown waited.
         within: Duration,
     },
 }
@@ -280,25 +282,25 @@ impl fmt::Display for EndError {
 
 impl std::error::Error for EndError {}
 
-/// What a tool gives to open its store for a drive.
+/// What a tool passes to open its store for a drive.
 pub struct Opening {
-    /// The tool's state folder, which holds `stores/`.
+    /// The tool's state folder, which contains `stores/`.
     pub state: PathBuf,
     /// The store's name.
     pub name: String,
     /// The drive's id.
     pub drive: String,
-    /// The store's schema, as LiveStore keeps it: its events, its tables
-    /// and the materializer of each event.
+    /// The store's schema in LiveStore's form: its events, its tables and
+    /// each event's materializer.
     pub schema: Arc<Schema>,
-    /// The path of `host.toml` and the source of the store's sync tokens,
-    /// or neither, for a tool that never syncs.
+    /// The path of `host.toml` and where the store's sync tokens come
+    /// from, or `None` for a tool that never syncs.
     pub attached: Option<Attached>,
 }
 
 impl Opening {
-    /// The store `name` of the drive `drive`, in the state folder `state`,
-    /// with the schema `schema` and no `host.toml`.
+    /// An opening of the store `name` for the drive `drive`, in the state
+    /// folder `state`, with the schema `schema` and no `host.toml`.
     pub fn new(state: &Path, name: &str, drive: &str, schema: Arc<Schema>) -> Opening {
         Opening {
             state: state.to_path_buf(),
@@ -310,9 +312,9 @@ impl Opening {
     }
 }
 
-/// A store, open: its id, its folder, its client id, its backend,
-/// LiveStore's store and its leader until its end, and the task that owns
-/// its end.
+/// An open store: its id, its folder, its client id, its backend,
+/// LiveStore's store and leader until shutdown, and a handle on the task
+/// that owns the shutdown.
 pub struct OpenStore {
     id: String,
     folder: PathBuf,
@@ -323,16 +325,16 @@ pub struct OpenStore {
     ended: watch::Receiver<Ended>,
 }
 
-/// The store's end, once it is done: its locks let go, or why one was
-/// still held.
+/// The result of shutdown once it has finished: the locks released, or
+/// why one was still held. `None` until then.
 type Ended = Option<Result<(), EndError>>;
 
-/// LiveStore's store and its leader, which the store's end takes, so that
-/// LiveStore lets the store's databases go though the tool still holds the
-/// open store.
+/// LiveStore's store and leader. Shutdown takes them out, so LiveStore
+/// releases the store's databases even while the tool still holds the
+/// [`OpenStore`].
 pub(crate) type Parts = Arc<Mutex<Option<(Store, Leader)>>>;
 
-/// The parts, though a thread panicked holding them.
+/// Locks the parts, even if a thread panicked while holding the lock.
 pub(crate) fn parts(parts: &Parts) -> MutexGuard<'_, Option<(Store, Leader)>> {
     parts.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -348,12 +350,12 @@ impl fmt::Debug for OpenStore {
     }
 }
 
-/// Opens a store on the current tokio runtime: checks its name and its
-/// drive, makes its folder, takes its lock with no wait, reads or keeps its
-/// client id, and boots LiveStore's leader over the folder and its
-/// session. The task that owns the store's end runs on `tasks`, and shuts
-/// the store when `stop` is cancelled or the tool shuts it, whichever
-/// comes first.
+/// Opens a store on the current tokio runtime. It checks the name and the
+/// drive, creates the folder, takes the folder's lock without waiting,
+/// reads the client id or creates and saves one, and boots LiveStore's
+/// leader on the folder and the session. The task that owns shutdown runs
+/// on `tasks` and shuts the store when `stop` is cancelled or the tool
+/// shuts it, whichever comes first.
 pub async fn open(
     opening: Opening,
     tasks: &TaskTracker,
@@ -442,47 +444,46 @@ impl OpenStore {
         &self.folder
     }
 
-    /// The store's client id, kept in its folder.
+    /// The store's client id, saved in its folder.
     pub fn client_id(&self) -> &str {
         &self.client_id
     }
 
-    /// The store's backend, fixed for as long as it is open.
+    /// The store's backend, which does not change while it is open.
     pub fn backend(&self) -> &Backend {
         &self.backend
     }
 
-    /// LiveStore's store, for the tool's reads, until the store's end. A
-    /// clone that the tool keeps past the end keeps the store's databases
-    /// open.
+    /// LiveStore's store, for the tool's reads, until shutdown. A clone
+    /// that the tool keeps after shutdown keeps the store's databases open.
     pub fn store(&self) -> Option<Store> {
         parts(&self.parts).as_ref().map(|(store, _)| store.clone())
     }
 
-    /// The store's parts, which a wait reads at its minute until the
-    /// store's end takes them.
+    /// The store's parts, which a wait reads on its once-a-minute check
+    /// until shutdown takes them.
     pub(crate) fn parts(&self) -> Parts {
         self.parts.clone()
     }
 
-    /// The token cancelled once the store's end begins: by its shut, its
-    /// drop or its stop token.
+    /// The token that is cancelled when shutdown begins, whether through
+    /// [`OpenStore::shut`], a drop, or the stop token.
     pub(crate) fn ending(&self) -> CancellationToken {
         self.shut.clone()
     }
 
-    /// LiveStore's leader of the store, until the store's end.
+    /// LiveStore's leader for the store, until shutdown.
     pub fn leader(&self) -> Option<Leader> {
         parts(&self.parts)
             .as_ref()
             .map(|(_, leader)| leader.clone())
     }
 
-    /// Commits `events` in one batch, all or none, and returns once the
-    /// store's leader holds them in its event log in the store's folder.
-    /// It waits on the leader alone, never on the network, and fails past
-    /// [`HELD_WITHIN`], or where LiveStore refuses the commit or the
-    /// leader stops, naming the store and why.
+    /// Commits `events` as one batch, all or none, and returns once the
+    /// store's leader has written them to the event log in the store's
+    /// folder. It waits only on the leader, never on the network. It fails,
+    /// naming the store and the reason, after [`HELD_WITHIN`], or when
+    /// LiveStore refuses the commit or the leader stops.
     pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
         let store_id = || self.id.clone();
         let taken = parts(&self.parts).clone();
@@ -534,11 +535,12 @@ impl OpenStore {
         }
     }
 
-    /// Shuts the store, once: its session drains, its leader stops, and
-    /// then its locks go. Returns once the store's end is done, whether
-    /// this call, an earlier one or the stop token ended it, so that the
-    /// store opens again at once. Fails where LiveStore's lock on the event
-    /// log was still held at [`RELEASED_WITHIN`], naming the folder.
+    /// Shuts the store, once: the session drains, the leader stops, and
+    /// then the locks are released. Returns when shutdown has finished,
+    /// whether this call, an earlier call or the stop token started it, so
+    /// the store can be opened again straight away. Fails, naming the
+    /// folder, if LiveStore's lock on the event log was still held after
+    /// [`RELEASED_WITHIN`].
     pub async fn shut(&self) -> Result<(), EndError> {
         self.shut.cancel();
         let mut ended = self.ended.clone();
@@ -546,34 +548,35 @@ impl OpenStore {
             .wait_for(Option::is_some)
             .await
             .map(|done| done.clone());
-        // The end's task sends before it returns, so the channel closes
-        // with no end only where the runtime dropped the task, and no shut
-        // runs then.
+        // The shutdown task sends its result before it returns, so the
+        // channel closes without a result only if the runtime dropped the
+        // task, in which case there is no shutdown to report.
         done.ok().flatten().unwrap_or(Ok(()))
     }
 }
 
 impl Drop for OpenStore {
-    /// A store dropped is shut, so its lock goes.
+    /// Dropping a store shuts it, so its lock is released.
     fn drop(&mut self) {
         self.shut.cancel();
     }
 }
 
-/// The task that owns the store's end, led in `folder`: it waits on
-/// `stop` or on the tool's shut, whichever comes first, says the end has
-/// begun, then halts the store's calls, takes the store and its leader
-/// from the open store, drains the session, stops the leader, waits for
-/// LiveStore to let the store's databases and its lock on the event log
-/// go, and only then lets `lock` go.
+/// The task that owns the shutdown of the store led in `folder`. It waits
+/// for `stop` or the tool's shut, whichever comes first, and marks
+/// shutdown as begun. Then it halts the store's calls, takes the store and
+/// its leader out of the [`OpenStore`], drains the session, stops the
+/// leader, and waits for LiveStore to release the databases and its lock
+/// on the event log. Only then does it release `lock`.
 ///
-/// A child that the process forks holds a copy of each of its descriptors
-/// until it runs its program, and a lock taken with `flock` holds while
-/// any copy of its descriptor is open. So the end waits until LiveStore's
-/// lock is free, while `lock` keeps a second leader out, and then unlocks
-/// `lock` for each of its copies before it closes it. Each look at
-/// LiveStore's lock runs on the blocking pool, as a task of `tasks`. The
-/// wait stops at [`RELEASED_WITHIN`] on tokio's clock.
+/// A forked child process holds a copy of every file descriptor until it
+/// starts its program, and a lock taken with `flock` stays held while any
+/// copy of its descriptor is open. So shutdown waits until LiveStore's lock
+/// is free, while `lock` keeps a second leader out, and then unlocks
+/// `lock`, which releases it for every copy, before closing it
+/// (a-stores-end-looks-at-livestores-lock-on-the-blocking-pool). Each
+/// check of LiveStore's lock runs on the blocking pool as a task of
+/// `tasks`. The wait gives up after [`RELEASED_WITHIN`] on tokio's clock.
 async fn end(
     held: Parts,
     tasks: TaskTracker,
@@ -611,22 +614,22 @@ async fn end(
             });
         }
     }
-    // An unlock that fails leaves the lock to go as its last copy closes,
-    // as it went before the end unlocked it.
+    // If the unlock fails, the lock is released when its last descriptor
+    // closes, as it was before shutdown started unlocking it explicitly.
     let _ = lock.unlock();
     drop(lock);
     ended.send_replace(Some(done));
 }
 
-/// Returns once no one holds the lock at `path`, which another process
-/// can hold, looking at it again and again on the blocking pool as tasks
-/// of `tasks`.
+/// Returns once nobody holds the lock at `path`, which another process may
+/// hold. It checks repeatedly, each check running on the blocking pool as
+/// a task of `tasks`.
 ///
-/// A look on the blocking pool keeps a paused clock still, as a test's
-/// clock stands still while a real child runs, so a test's clock does not
-/// run on to the end's bound while a child holds a copy of the lock for a
-/// moment of the system's time. Each look returns within
-/// [`LOOKS_EVERY`], so none runs on for long past the end's bound.
+/// While a check runs on the blocking pool, a paused tokio clock does not
+/// advance, just as a test's clock stands still while a real child process
+/// runs. So a test's clock does not jump past shutdown's time limit while a
+/// child holds a copy of the lock for a moment of real time. Each check
+/// returns within [`LOOKS_EVERY`], so none runs long past the limit.
 async fn free(tasks: &TaskTracker, path: PathBuf) {
     loop {
         let path = path.clone();
@@ -637,11 +640,12 @@ async fn free(tasks: &TaskTracker, path: PathBuf) {
     }
 }
 
-/// Looks once at the lock at `path`. Where no one holds it, it takes the
-/// lock with no wait, unlocks it for each copy of its descriptor, so that
-/// a child forked meanwhile keeps no hold, and answers true. Where someone
-/// holds it, it pauses for [`LOOKS_EVERY`] and answers false. It answers
-/// true where the lock cannot be opened or taken.
+/// Checks the lock at `path` once. If nobody holds it, it takes the lock
+/// without waiting and unlocks it again, which releases it for every copy
+/// of the descriptor so that a child forked in the meantime holds nothing,
+/// and returns true. If someone holds it, it sleeps for [`LOOKS_EVERY`]
+/// and returns false. It also returns true if the lock file cannot be
+/// opened or locked.
 fn look(path: &Path) -> bool {
     let Ok(file) = File::open(path) else {
         return true;
@@ -660,7 +664,7 @@ fn look(path: &Path) -> bool {
     }
 }
 
-/// The lock of the store's folder, taken with no wait.
+/// Takes the store folder's lock without waiting.
 fn take_lock(folder: &Path) -> Result<File, OpenError> {
     let path = folder.join(LEADER_LOCK);
     let at = |why: String| OpenError::Folder {
@@ -688,8 +692,9 @@ fn take_lock(folder: &Path) -> Result<File, OpenError> {
     }
 }
 
-/// The client id that the folder keeps, else 16 random bytes in lowercase
-/// hex, kept in the folder through a file beside it renamed onto it.
+/// The client id saved in the folder. If there is none, a new one, 16
+/// random bytes in lowercase hex, is saved by writing a file beside it and
+/// renaming that file into place.
 fn client_id(folder: &Path) -> Result<String, OpenError> {
     let path = folder.join(CLIENT_ID);
     let at = |why: String| OpenError::Folder {

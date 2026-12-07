@@ -1,5 +1,5 @@
-//! Each body is held to its JSON Schema of version 1, which the crate
-//! carries (host-calls-schema).
+//! Each body is checked against its version 1 JSON Schema, built into the
+//! crate (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use serde_json::{json, Value};
 

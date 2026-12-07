@@ -1,6 +1,6 @@
 [package]
 name = "weir-attach"
-description = "A host's attachment to the cloud: host.toml read and written at its caller's path, the host's Ed25519 key kept in the host's credential store, and the attach, sync token and forge token calls to the cloud that the key signs, each one try to the family's limit, and the signed upgrade of the host's socket, which its caller opens"
+description = "A host's attachment to the cloud: reads and writes host.toml at the caller's path, keeps the host's Ed25519 key in the host's credential store, makes the signed attach, sync token and forge token calls to the cloud as async calls on the caller's tokio runtime, each try within the family's limit for a remote call, and builds the signed upgrade for the host's socket, which the caller opens"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,17 +17,25 @@ tempfile.workspace = true
 ed25519-dalek.workspace = true
 getrandom.workspace = true
 base64.workspace = true
-ureq.workspace = true
+backon.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+webpki-roots.workspace = true
+tokio.workspace = true
 url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-# The test of the committed Rust compares it with what weir's generator
-# writes from the crate's schema of calls.
+# The generated-code test compares the committed Rust with what weir's
+# generator writes from the crate's call schemas.
 weir-schema = { path = "../weir-schema" }
-# The client of the test that opens a host's socket at the cloud's local
-# stage on weir's upgrade; weir itself opens no socket.
+# The WebSocket client with which tests/cloud.rs opens a host's socket at
+# the cloud's local stage, using weir's upgrade. weir itself opens no
+# socket.
 tungstenite.workspace = true
+# The policy's waits as one property test over many draws of its backoff
+# (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
 
 [lib]
 doctest = false

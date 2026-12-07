@@ -1,14 +1,14 @@
-//! The upgrade of a host's socket to the cloud, version 1: the address of
-//! the connect's route at the cloud's origin, and the `Authorization`
-//! header of the connect's statement, signed by the host's key (host-calls).
+//! The upgrade for a host's version 1 socket to the cloud: the socket's
+//! address at the cloud's origin, and the `Authorization` header carrying
+//! a statement signed by the host's key.
 //!
-//! The statement of the socket's upgrade comes from here, as each call's
-//! does, so no caller writes or signs one of its own
+//! The upgrade's statement is built here, like every call's statement, so
+//! no caller writes or signs its own
 //! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
-//! weir sends nothing for an upgrade: its caller opens the socket with its
-//! own WebSocket client, giving it the address and the header. weir makes
-//! no connection, starts no thread and keeps nothing past the call, and the
-//! time is the caller's (no-crate-keeps-state-or-outlives-its-call).
+//! weir sends nothing for the upgrade: the caller opens the socket with its
+//! own WebSocket client, passing it the address and the header. weir makes
+//! no connection, starts no thread and keeps nothing after the call, and
+//! the caller supplies the time (no-crate-keeps-state-or-outlives-its-call).
 
 use std::fmt;
 use std::path::Path;
@@ -18,33 +18,33 @@ use time::OffsetDateTime;
 use crate::error::CallError;
 use crate::key::key_of;
 use crate::keychain::KeyStore;
-use crate::statement::{connect, Words};
+use crate::statement::{connect, CallLabels};
 use crate::tokens::attached;
 
-/// The route of the host's socket at the cloud's origin.
+/// The path of the host's socket at the cloud's origin.
 const ROUTE: &str = "/host/v1/connect";
 
-/// The upgrade of a host's socket: the socket's address, and the
-/// `Authorization` header that its upgrade carries. Each is text, for the
-/// caller's own WebSocket client. A header is good for one upgrade, since
-/// the cloud takes each statement's nonce once: a caller that opens the
-/// socket again asks for a new upgrade. The header is a credential, so the
-/// debug form shows the address alone.
+/// The upgrade for a host's socket: the socket's address and the
+/// `Authorization` header to send with the upgrade, both as text for the
+/// caller's own WebSocket client. The cloud accepts each statement's nonce
+/// only once, so a header works for one upgrade: a caller that reopens the
+/// socket asks for a new upgrade. The header is a credential, so the debug
+/// output shows only the address.
 pub struct SocketUpgrade {
     address: String,
     authorization: String,
 }
 
 impl SocketUpgrade {
-    /// The socket's address: the connect's route at the cloud's origin,
-    /// over `wss` for an `https` origin and `ws` for an `http` one.
+    /// The socket's address: the socket's path at the cloud's origin, over
+    /// `wss` for an `https` origin and `ws` for an `http` one.
     pub fn address(&self) -> &str {
         &self.address
     }
 
     /// The value of the upgrade's `Authorization` header,
-    /// `<scheme> <key>.<time>.<nonce>.<signature>`: a credential, good for
-    /// one upgrade.
+    /// `<auth scheme> <key>.<time>.<nonce>.<signature>`. It is a credential
+    /// and works for one upgrade.
     pub fn authorization(&self) -> &str {
         &self.authorization
     }
@@ -58,14 +58,14 @@ impl fmt::Debug for SocketUpgrade {
     }
 }
 
-/// The upgrade of the socket of the host attached by the `host.toml` at
-/// `path`: the address of the connect's route at the file's
-/// `cloud_origin`, and the header of the connect's statement at `now`,
-/// under a fresh nonce, signed by the key that `store` keeps for the file.
-/// Where no `host.toml` is at the path, the host is not attached. weir
-/// opens no socket and sends nothing; a header is good for one upgrade.
+/// The upgrade for the socket of the host attached by the `host.toml` at
+/// `path`: the socket's address at the file's `cloud_origin`, and a header
+/// whose statement is made at `now` under a fresh nonce and signed by the
+/// key that `store` keeps for the file. If no `host.toml` is at the path,
+/// the host is not attached. weir opens no socket and sends nothing, and
+/// the header works for one upgrade.
 pub fn socket_upgrade(
-    words: &Words,
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     now: OffsetDateTime,
@@ -73,7 +73,7 @@ pub fn socket_upgrade(
     let attachment = attached(path)?;
     let key = key_of(path, &attachment, store)?;
     let origin = &attachment.cloud_origin;
-    let authorization = connect(words, &key, origin.as_str(), now.unix_timestamp())?;
+    let authorization = connect(labels, &key, origin.as_str(), now.unix_timestamp())?;
     Ok(SocketUpgrade {
         address: origin.socket_address(ROUTE),
         authorization,

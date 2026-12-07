@@ -1,13 +1,38 @@
-//! A sync token for a store of an attached host's drive, which the caller
-//! holds and weir renews before its end, and a forge token, which the
-//! caller keeps for one call (host-sync-tokens).
+//! Sync tokens and forge tokens. A sync token lets a store on an attached
+//! host's drive sync; the caller holds it, and weir renews it before it
+//! expires. A forge token is used for one call to the forge.
 //!
-//! `weir-attach` keeps no token past a call. A caller that syncs holds its
-//! token and asks again before each connection, giving the token it holds,
-//! which weir gives back until it is due. An open store's sync, in
-//! `weir-resident`, is such a caller: it holds its store's token in memory
-//! between its connections, and in no file, line or log. The time is the
-//! caller's: the crate reads no clock
+//! Each call is async, on its caller's tokio runtime
+//! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
+//! `host.toml` and the host's key are read once, before the first try, on
+//! that runtime: one small file, and on macOS one run of
+//! `/usr/bin/security`. Each try runs to the family's limit and to its
+//! caller's halt
+//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! an-in-process-call-to-a-remote-reads-its-halt-before-its-try).
+//!
+//! Both calls try again under the family's one policy, `backon`'s
+//! exponential backoff with jitter: five tries at most, from one second to
+//! sixteen between them and thirty seconds of waits in all, each wait at
+//! least the `Retry-After` the cloud names
+//! (weirs-retry-policy-is-the-familys-backon,
+//! every-call-to-a-remote-runs-under-one-retry-policy,
+//! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
+//! try again after a try that reached no Worker, a try at its limit, and a
+//! busy answer; each try signs a statement of its own. A refusal ends the
+//! call at once, and so does a `Retry-After` past thirty seconds. A caller
+//! keeps no backoff of its own for these calls: a failure that
+//! [`CallError::is_tried_again`] answers true for is one weir tried again
+//! already, and the caller calls again on its own schedule.
+//!
+//! `weir-attach` keeps no token after a call returns
+//! (a-sync-token-is-renewed-five-minutes-before-its-end). A caller that
+//! syncs holds its own token and asks again before each connection,
+//! passing the token it holds; weir returns that same token until it is
+//! due for renewal. The sync of an open store in `weir-resident` works this
+//! way: it holds its store's token in memory between connections, and
+//! never writes it to a file, a terminal or a log. The caller supplies the
+//! time; the crate never reads a clock
 //! (no-crate-keeps-state-or-outlives-its-call).
 
 use std::fmt;
@@ -21,20 +46,23 @@ use weir_bounded::{Halt, TRY_FOR};
 use crate::attachment::{read_attachment, Attachment};
 use crate::bodies::v1;
 use crate::calls::{ask_forge_token, ask_sync_token, ForgeToken};
-use crate::error::{Call, CallError, Failure};
+use crate::error::CallError;
 use crate::key::key_of;
 use crate::keychain::KeyStore;
-use crate::statement::Words;
+use crate::policy::Policy;
+use crate::statement::CallLabels;
 
-/// How long before its end a sync token is due for renewal: a third of its
-/// fifteen minutes, and the statement's window, so a host whose clock is
-/// within it renews before the Worker's clock reaches the end
+/// How long before it expires a sync token is due for renewal: a third of
+/// its fifteen-minute life, and the same as the window in which the Worker
+/// accepts a statement's time. A host whose clock is off by less than that
+/// still renews before the Worker's clock reaches the expiry
 /// (a-sync-token-is-renewed-five-minutes-before-its-end).
 pub const RENEW_BEFORE: time::Duration = time::Duration::minutes(5);
 
-/// A sync token: the token the Worker gave, the store it is for, and its
-/// end. It is a plain value, so a caller makes one from what it held. Its
-/// debug form shows its store and its end, and no part of the token.
+/// A sync token: the token the Worker gave, the store it is for, and when
+/// it expires. It is a plain value, so a caller can rebuild one from what
+/// it held. Its debug output shows the store and the expiry, never the
+/// token.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SyncToken {
     token: String,
@@ -43,7 +71,7 @@ pub struct SyncToken {
 }
 
 impl SyncToken {
-    /// The token `token` for the store `store`, ending at `ends`.
+    /// The token `token` for the store `store`, expiring at `ends`.
     pub fn new(token: &str, store: &str, ends: OffsetDateTime) -> SyncToken {
         SyncToken {
             token: token.to_string(),
@@ -52,29 +80,30 @@ impl SyncToken {
         }
     }
 
-    /// The token, a secret.
+    /// The token itself, which is a secret.
     pub fn token(&self) -> &str {
         &self.token
     }
 
-    /// The id of the store it is for.
+    /// The id of the store the token is for.
     pub fn store(&self) -> &str {
         &self.store
     }
 
-    /// When it ends.
+    /// When the token expires.
     pub fn ends(&self) -> OffsetDateTime {
         self.ends
     }
 
-    /// Whether it is due for renewal at `now`: from five minutes before its
-    /// end.
+    /// Whether the token is due for renewal at `now`, which it is from
+    /// five minutes before it expires.
     pub fn due(&self, now: OffsetDateTime) -> bool {
         now >= self.ends - RENEW_BEFORE
     }
 
-    /// The token of the Worker's answer to an ask for `asked`, refused
-    /// where it is for another store or its end does not read.
+    /// The token in the Worker's answer to a request for the store
+    /// `asked`. Refused if the answer is for another store or its expiry
+    /// does not parse.
     pub(crate) fn of_answer(answer: v1::SyncTokenAnswer, asked: &str) -> Result<SyncToken, String> {
         if answer.store != asked {
             return Err(format!(
@@ -105,15 +134,15 @@ impl fmt::Debug for SyncToken {
     }
 }
 
-/// A sync token of the store `store_id` for the host attached by the
-/// `host.toml` at `path`. Where the caller holds a token for that store
-/// that is not due at `now`, weir gives it back and calls nothing.
-/// Otherwise it asks the Worker at the file's `cloud_origin`, signed by the
-/// key that `store` keeps for the file, and gives the new token. Where no
-/// `host.toml` is at the path, the host is not attached, and nothing is
-/// sent.
-pub fn sync_token(
-    words: &Words,
+/// A sync token for the store `store_id`, for the host attached by the
+/// `host.toml` at `path`. If `held` is a token for that store that is not
+/// due at `now`, weir returns it without calling anything. Otherwise weir
+/// asks the Worker at the file's `cloud_origin`, signing with the key that
+/// `store` keeps for the file, and returns the new token. If no `host.toml`
+/// is at the path, the host is not attached and nothing is sent. The ask
+/// tries again under weir's policy.
+pub async fn sync_token(
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     store_id: &str,
@@ -121,12 +150,24 @@ pub fn sync_token(
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<SyncToken, CallError> {
-    sync_token_within(words, path, store, store_id, held, now, halt, TRY_FOR)
+    sync_token_within(
+        labels,
+        path,
+        store,
+        store_id,
+        held,
+        now,
+        halt,
+        TRY_FOR,
+        &Policy::default(),
+    )
+    .await
 }
 
-/// [`sync_token`], its try held to `limit`, which a test gives shorter.
-pub(crate) fn sync_token_within(
-    words: &Words,
+/// [`sync_token`] with each try's timeout set to `limit` and its policy
+/// `policy`, so a test can use shorter ones.
+pub(crate) async fn sync_token_within(
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     store_id: &str,
@@ -134,6 +175,7 @@ pub(crate) fn sync_token_within(
     now: OffsetDateTime,
     halt: &Halt,
     limit: Duration,
+    policy: &Policy,
 ) -> Result<SyncToken, CallError> {
     let attachment = attached(path)?;
     if let Some(held) = held.filter(|held| held.store == store_id && !held.due(now)) {
@@ -141,61 +183,75 @@ pub(crate) fn sync_token_within(
     }
     let key = key_of(path, &attachment, store)?;
     let origin = &attachment.cloud_origin;
-    let answer = ask_sync_token(
-        words,
+    ask_sync_token(
+        labels,
         origin,
         &key,
         store_id,
         now.unix_timestamp(),
         halt,
         limit,
-    )?;
-    SyncToken::of_answer(answer, store_id).map_err(|why| {
-        CallError::failed(Call::SyncToken, origin.as_str(), Failure::Unreadable(why))
-    })
+        policy,
+    )
+    .await
 }
 
-/// A forge token of `repository`, an `owner/name`, for the host attached by
-/// the `host.toml` at `path`, asked of the Worker at its `cloud_origin`
-/// under a statement of the key that `store` keeps for it at `now`. weir
-/// gives the token to its caller and keeps it nowhere.
-pub fn forge_token(
-    words: &Words,
+/// A forge token for `repository`, an `owner/name`, for the host attached
+/// by the `host.toml` at `path`. weir asks the Worker at the file's
+/// `cloud_origin`, signing a statement at `now` with the key that `store`
+/// keeps for the file. The token goes to the caller, and weir never stores
+/// it. The ask tries again under weir's policy.
+pub async fn forge_token(
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     repository: &str,
     now: OffsetDateTime,
     halt: &Halt,
 ) -> Result<ForgeToken, CallError> {
-    forge_token_within(words, path, store, repository, now, halt, TRY_FOR)
+    forge_token_within(
+        labels,
+        path,
+        store,
+        repository,
+        now,
+        halt,
+        TRY_FOR,
+        &Policy::default(),
+    )
+    .await
 }
 
-/// [`forge_token`], its try held to `limit`.
-pub(crate) fn forge_token_within(
-    words: &Words,
+/// [`forge_token`] with each try's timeout set to `limit` and its policy
+/// `policy`.
+pub(crate) async fn forge_token_within(
+    labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     repository: &str,
     now: OffsetDateTime,
     halt: &Halt,
     limit: Duration,
+    policy: &Policy,
 ) -> Result<ForgeToken, CallError> {
     let attachment = attached(path)?;
     let key = key_of(path, &attachment, store)?;
     let origin = &attachment.cloud_origin;
     ask_forge_token(
-        words,
+        labels,
         origin,
         &key,
         repository,
         now.unix_timestamp(),
         halt,
         limit,
+        policy,
     )
+    .await
 }
 
-/// The attachment of the `host.toml` at `path`, or the refusal that the
-/// host is not attached.
+/// The attachment in the `host.toml` at `path`, or
+/// [`CallError::NotAttached`] when no file is there.
 pub(crate) fn attached(path: &Path) -> Result<Attachment, CallError> {
     read_attachment(path)?.ok_or_else(|| CallError::NotAttached(path.to_path_buf()))
 }

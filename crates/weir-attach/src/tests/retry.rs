@@ -1,0 +1,255 @@
+//! The sync token and forge token calls try again under one policy, each
+//! try with a statement of its own, waiting as long as the cloud's
+//! `Retry-After` names within the policy's bound; a refusal and the attach
+//! make one try (weirs-retry-policy-is-the-familys-backon,
+//! every-call-to-a-remote-runs-under-one-retry-policy,
+//! a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
+
+use std::time::{Duration, Instant};
+
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use serde_json::json;
+use weir_bounded::Halt;
+
+use super::calls::{LIMIT, TIME};
+use super::key::rfc_8032_key;
+use super::statement::{example, verifies};
+use super::worker::{Answer, Request, Worker};
+use crate::calls::{ask_forge_token, ask_sync_token};
+use crate::policy::Policy;
+use crate::{attach, CallError, Failure, Origin, SyncToken};
+
+/// The Worker's answer giving a sync token for `test_atlas`.
+fn token() -> Answer {
+    Answer::Json(
+        200,
+        json!({"token": "bds1.abc", "store": "test_atlas", "expires_at": "2026-12-01T10:15:00Z"}),
+    )
+}
+
+/// An answer of `status` whose `Retry-After` is `wait`.
+fn wait(status: u16, wait: &str) -> Answer {
+    Answer::Raw(
+        status,
+        vec![("retry-after".into(), wait.into())],
+        b"{}".to_vec(),
+    )
+}
+
+/// A test's policy of `tries` tries and waits of 20 ms.
+fn short(tries: usize) -> Policy {
+    Policy::fixed(tries, Duration::from_millis(20))
+}
+
+/// Asks `worker` for a sync token for `test_atlas` under `policy`.
+async fn ask_sync(worker: &Worker, policy: &Policy) -> Result<SyncToken, CallError> {
+    let origin = Origin::read(&worker.origin).unwrap();
+    ask_sync_token(
+        &example(),
+        &origin,
+        &rfc_8032_key(),
+        "test_atlas",
+        TIME,
+        &Halt::default(),
+        LIMIT,
+        policy,
+    )
+    .await
+}
+
+/// Asks `worker` for a forge token for `example/app` under `policy`.
+async fn ask_forge(worker: &Worker, policy: &Policy) -> CallError {
+    let origin = Origin::read(&worker.origin).unwrap();
+    ask_forge_token(
+        &example(),
+        &origin,
+        &rfc_8032_key(),
+        "example/app",
+        TIME,
+        &Halt::default(),
+        LIMIT,
+        policy,
+    )
+    .await
+    .unwrap_err()
+}
+
+/// The requests `worker` received, once a late one would have come.
+fn received(worker: &Worker) -> Vec<Request> {
+    std::thread::sleep(Duration::from_millis(100));
+    worker.requests()
+}
+
+/// The time and the nonce of a sync token request's statement, once its
+/// signature verifies under RFC 8032's first test key.
+fn signed(request: &Request, origin: &str) -> (i64, Vec<u8>) {
+    let header = request.header("authorization").unwrap();
+    let statement = header.strip_prefix("ExampleHost ").unwrap();
+    let parts: Vec<&str> = statement.split('.').collect();
+    assert_eq!(parts.len(), 4, "{statement}");
+    let nonce = URL_SAFE_NO_PAD.decode(parts[2]).unwrap();
+    let mut message = b"example.v1 sync".to_vec();
+    for field in [
+        origin.as_bytes(),
+        &rfc_8032_key().public(),
+        parts[1].as_bytes(),
+        &nonce,
+        b"test_atlas",
+    ] {
+        message.push(0);
+        message.extend_from_slice(field);
+    }
+    assert!(verifies(parts[3], &message), "{statement}");
+    (parts[1].parse().unwrap(), nonce)
+}
+
+#[tokio::test]
+async fn a_busy_worker() {
+    let worker = Worker::start(vec![Answer::Raw(503, Vec::new(), b"{}".to_vec()), token()]);
+    let token = ask_sync(&worker, &Policy::default()).await.unwrap();
+    assert_eq!(token.token(), "bds1.abc");
+    assert_eq!(received(&worker).len(), 2);
+}
+
+#[tokio::test]
+async fn a_worker_busy_to_the_end() {
+    let busy = || Answer::Raw(502, Vec::new(), b"<html>".to_vec());
+    let worker = Worker::start(vec![busy(), busy(), busy()]);
+    let error = ask_forge(&worker, &short(3)).await;
+    assert_eq!(received(&worker).len(), 3);
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Busy {
+            status: 502,
+            wait: None
+        }),
+        "{error:?}"
+    );
+    assert!(error.is_tried_again(), "{error:?}");
+    let words = error.to_string();
+    for part in [
+        "the forge token call",
+        "502",
+        "; the call made 3 tries",
+        &worker.origin,
+    ] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
+}
+
+#[tokio::test]
+async fn two_tries_two_statements() {
+    let worker = Worker::start(vec![Answer::Raw(503, Vec::new(), b"{}".to_vec()), token()]);
+    ask_sync(&worker, &Policy::default()).await.unwrap();
+    let requests = received(&worker);
+    assert_eq!(requests.len(), 2);
+    let (first, second) = (
+        signed(&requests[0], &worker.origin),
+        signed(&requests[1], &worker.origin),
+    );
+    assert_ne!(first.1, second.1, "the nonce was sent twice");
+    assert!(first.0 >= TIME, "{} is before the caller's time", first.0);
+    assert!(
+        second.0 >= first.0,
+        "the second try's time, {}, is before the first's, {}",
+        second.0,
+        first.0
+    );
+}
+
+#[tokio::test]
+async fn a_wait_the_cloud_names() {
+    let worker = Worker::start(vec![wait(429, "1"), token()]);
+    let token = ask_sync(&worker, &short(5)).await.unwrap();
+    assert_eq!(token.token(), "bds1.abc");
+    let requests = received(&worker);
+    assert_eq!(requests.len(), 2);
+    let answered = requests[0].answered.expect("the first answer");
+    assert!(
+        requests[1].at >= answered + Duration::from_secs(1),
+        "the second try came {:?} after the first answer",
+        requests[1].at.saturating_duration_since(answered)
+    );
+}
+
+#[tokio::test]
+async fn a_wait_past_the_bound() {
+    let worker = Worker::start(vec![wait(503, "120"), token()]);
+    let began = Instant::now();
+    let error = ask_sync(&worker, &Policy::default()).await.unwrap_err();
+    assert!(
+        began.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        began.elapsed()
+    );
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Busy {
+            status: 503,
+            wait: Some(Duration::from_secs(120))
+        }),
+        "{error:?}"
+    );
+    let words = error.to_string();
+    assert!(
+        words.contains("503") && words.contains("120 seconds"),
+        "{words}"
+    );
+    assert_eq!(received(&worker).len(), 1);
+}
+
+#[tokio::test]
+async fn a_refusal_tried_once() {
+    let worker = Worker::start(vec![
+        Answer::Json(
+            401,
+            json!({"refused": "statement", "words": "The statement was not taken."}),
+        ),
+        token(),
+    ]);
+    let error = ask_sync(&worker, &Policy::default()).await.unwrap_err();
+    assert_eq!(received(&worker).len(), 1);
+    assert!(!error.is_tried_again(), "{error:?}");
+    let words = error.to_string();
+    assert!(
+        words.contains("401") && words.contains("statement"),
+        "{words}"
+    );
+    assert!(!words.contains("tries"), "{words}");
+}
+
+#[tokio::test]
+async fn a_servers_error_tried_once() {
+    let worker = Worker::start(vec![
+        Answer::Json(500, json!({"error": "internal"})),
+        token(),
+    ]);
+    let error = ask_forge(&worker, &Policy::default()).await;
+    assert_eq!(received(&worker).len(), 1);
+    assert!(error.to_string().contains("500"), "{error}");
+}
+
+#[tokio::test]
+async fn an_attach_answered_503() {
+    let worker = Worker::start(vec![
+        Answer::Raw(503, Vec::new(), b"{}".to_vec()),
+        Answer::Raw(503, Vec::new(), b"{}".to_vec()),
+    ]);
+    let error = attach(
+        &example(),
+        &worker.origin,
+        "bda1.acct.code.secret",
+        &rfc_8032_key(),
+        "studio",
+        &Halt::default(),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(received(&worker).len(), 1);
+    let words = error.to_string();
+    assert!(
+        words.contains("the attach") && words.contains("503"),
+        "{words}"
+    );
+}

@@ -1,13 +1,16 @@
-//! A resident's tasks: one tracker under one tree of stop tokens, its
-//! core's calls on the bounded blocking pool, the one runtime that its
-//! `main` builds, and the clock that its edge gives its core
+//! How a resident runs its work: every task on one tracker under one tree
+//! of stop tokens, the synchronous core's calls on tokio's bounded
+//! blocking pool, the single runtime that the resident's `main` builds,
+//! and the clock that the async edge passes to the core
 //! (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate,
 //! a-residents-core-stays-synchronous-behind-a-tokio-edge,
 //! the-runtime-flavour-is-chosen-in-main-and-tests-pause-tokios-clock).
-//! A core call's panic either reaches the task that awaits it
-//! ([`Tasks::core`]) or comes back to it as the panic's words
-//! ([`Tasks::core_caught`]), so that a resident that serves clients ends
-//! the one request that panicked and serves on.
+//!
+//! When a core call panics, the panic either propagates to the task that
+//! awaits it ([`Tasks::core`]) or comes back as the panic's message
+//! ([`Tasks::core_caught`]). The second lets a resident that serves
+//! clients fail only the request that panicked and keep serving
+//! (a-core-call-can-answer-its-panic-as-words).
 
 use std::any::Any;
 use std::fmt;
@@ -21,10 +24,10 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::task_tracker::TaskTrackerToken;
 use tokio_util::task::TaskTracker;
 
-/// A resident's tasks, or one scope of them: the resident's one tracker,
-/// which holds every task, the scope's own tracker, which holds the
-/// scope's tasks alone, and the scope's stop token, a child of its
-/// parent's.
+/// A resident's tasks, or one scope of them. It holds the resident's
+/// single tracker, which tracks every task; the scope's own tracker, which
+/// tracks only the scope's tasks; and the scope's stop token, a child of
+/// its parent scope's token.
 #[derive(Clone, Debug)]
 pub struct Tasks {
     resident: TaskTracker,
@@ -39,7 +42,7 @@ impl Default for Tasks {
 }
 
 impl Tasks {
-    /// A resident's tasks, with a new tracker and a new root token.
+    /// A resident's tasks, with a new tracker and a new root stop token.
     pub fn new() -> Tasks {
         Tasks {
             resident: TaskTracker::new(),
@@ -48,10 +51,10 @@ impl Tasks {
         }
     }
 
-    /// A scope of these tasks, for a part of the resident such as a place
-    /// or a repository: its tasks run on the resident's tracker, under a
-    /// child of this stop token. Its stop ends its own tasks alone, and a
-    /// stop of these tasks ends its tasks too.
+    /// A new scope under these tasks, for one part of the resident, such
+    /// as a place or a repository. Its tasks run on the resident's tracker
+    /// under a child of this stop token. Stopping the scope ends only its
+    /// own tasks, and stopping these tasks ends the scope's tasks too.
     pub fn scope(&self) -> Tasks {
         let mut scopes = self.scopes.clone();
         scopes.push(TaskTracker::new());
@@ -67,13 +70,14 @@ impl Tasks {
         &self.token
     }
 
-    /// The resident's one tracker, which holds every task of each scope.
+    /// The resident's single tracker, which tracks every task of every
+    /// scope.
     pub fn tracker(&self) -> &TaskTracker {
         &self.resident
     }
 
-    /// Runs `task` on the resident's tracker, held by this scope and each
-    /// scope above it, and gives it the stop token of these tasks.
+    /// Spawns `task` on the resident's tracker, tracked by this scope and
+    /// every scope above it, and passes it the stop token of these tasks.
     pub fn spawn<F, T>(
         &self,
         task: impl FnOnce(CancellationToken) -> F,
@@ -91,10 +95,10 @@ impl Tasks {
         })
     }
 
-    /// Runs `call`, a synchronous call of the core, on the runtime's
-    /// blocking pool as a task of the resident's tracker, and gives its
-    /// answer. A panic in the call panics the caller with the call's own
-    /// payload. A stop waits for the call to answer.
+    /// Runs `call`, a synchronous call into the core, on the runtime's
+    /// blocking pool as a task of the resident's tracker, and returns its
+    /// result. If the call panics, the caller panics with the call's own
+    /// payload. A stop waits for the call to return.
     pub async fn core<T, F>(&self, call: F) -> T
     where
         F: FnOnce() -> T + Send + 'static,
@@ -107,11 +111,12 @@ impl Tasks {
     }
 
     /// Runs `call` as [`Tasks::core`] does, on the blocking pool as a task
-    /// of the resident's tracker, and gives its answer. A panic in the
-    /// call ends that call alone: the caller gets [`Panicked`], which
-    /// holds the panic's words, and goes on, so that a resident that
-    /// serves clients answers the request a refusal and serves on. A stop
-    /// waits for the call to answer.
+    /// of the resident's tracker, and returns its result. A panic in the
+    /// call ends only that call: the caller gets [`Panicked`], which holds
+    /// the panic's message, and carries on. A resident that serves clients
+    /// can then refuse that one request and keep serving
+    /// (a-core-call-can-answer-its-panic-as-words). A stop waits for the
+    /// call to return.
     pub async fn core_caught<T, F>(&self, call: F) -> Result<T, Panicked>
     where
         F: FnOnce() -> T + Send + 'static,
@@ -121,8 +126,8 @@ impl Tasks {
     }
 
     /// Runs `call` on the blocking pool as a task of the resident's
-    /// tracker, held by each scope until it ends: its answer, or the
-    /// payload of its panic.
+    /// tracker, tracked by every scope until it ends. Returns its result,
+    /// or the payload of its panic.
     async fn blocking<T, F>(&self, call: F) -> Result<T, Box<dyn Any + Send>>
     where
         F: FnOnce() -> T + Send + 'static,
@@ -141,8 +146,8 @@ impl Tasks {
         }
     }
 
-    /// Stops these tasks: cancels their token, and returns once every task
-    /// of this scope, and of each scope under it, has ended.
+    /// Stops these tasks: cancels their stop token, and returns once every
+    /// task of this scope and of every scope under it has ended.
     pub async fn stop(&self) {
         self.token.cancel();
         let own = self.scopes.last().unwrap_or(&self.resident);
@@ -150,15 +155,15 @@ impl Tasks {
         own.wait().await;
     }
 
-    /// A token of each scope's own tracker, so that each scope's wait
-    /// holds the task until it ends.
+    /// A token from each scope's own tracker, so that each scope's wait
+    /// includes the task until it ends.
     fn held(&self) -> Vec<TaskTrackerToken> {
         self.scopes.iter().map(TaskTracker::token).collect()
     }
 
-    /// A token of the resident's tracker and of each scope's own, held
-    /// while a task is made ready to start, such as a child's owner while
-    /// its process forks: a stop that comes meanwhile waits for the task.
+    /// A token from the resident's tracker and from each scope's own,
+    /// held while a task is being set up, such as a child's owner while
+    /// its process forks. A stop that arrives meanwhile waits for the task.
     pub(crate) fn hold(&self) -> Vec<TaskTrackerToken> {
         let mut held = self.held();
         held.push(self.resident.token());
@@ -166,17 +171,17 @@ impl Tasks {
     }
 }
 
-/// A core call's panic, as [`Tasks::core_caught`] gives it: the words of
-/// its payload where the payload is a `String` or a `&str`, and no words
-/// where it is anything else.
+/// A core call's panic, as [`Tasks::core_caught`] returns it: the panic's
+/// message when the payload is a `String` or a `&str`, and no message for
+/// any other payload.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Panicked {
     words: Option<String>,
 }
 
 impl Panicked {
-    /// The panic of the payload `payload`, with its words where it holds
-    /// some.
+    /// The panic with the payload `payload`, keeping its message if it
+    /// has one.
     fn of(payload: Box<dyn Any + Send>) -> Panicked {
         let words = match payload.downcast::<String>() {
             Ok(words) => Some(*words),
@@ -187,7 +192,7 @@ impl Panicked {
         Panicked { words }
     }
 
-    /// The panic's words, or none where its payload held none.
+    /// The panic's message, or `None` if its payload held none.
     pub fn words(&self) -> Option<&str> {
         self.words.as_deref()
     }
@@ -204,8 +209,9 @@ impl fmt::Display for Panicked {
 
 impl std::error::Error for Panicked {}
 
-/// A resident's one runtime, for its `main`: several threads, every driver
-/// on, and at most `blocking` threads in its blocking pool.
+/// A resident's single runtime, built in its `main`: multi-threaded, with
+/// every driver enabled and at most `blocking` threads in the blocking
+/// pool.
 pub fn runtime(blocking: usize) -> io::Result<Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -213,9 +219,9 @@ pub fn runtime(blocking: usize) -> io::Result<Runtime> {
         .build()
 }
 
-/// The wall time that the edge gives its core: its start time, moved on
-/// as tokio's clock moves, so that the core's time stands still where
-/// tokio's clock is paused.
+/// The wall-clock time that the async edge passes to the core: a start
+/// time that advances as tokio's clock advances, so the core's time stands
+/// still whenever tokio's clock is paused.
 #[derive(Clone, Copy, Debug)]
 pub struct Clock {
     start: OffsetDateTime,
@@ -223,7 +229,8 @@ pub struct Clock {
 }
 
 impl Clock {
-    /// The clock that reads `start` now, on the current runtime's clock.
+    /// A clock that reads `start` now and advances with the current
+    /// runtime's clock.
     pub fn starting(start: OffsetDateTime) -> Clock {
         Clock {
             start,
@@ -231,18 +238,18 @@ impl Clock {
         }
     }
 
-    /// A resident's clock, which starts at the system's time.
+    /// A resident's clock, starting at the system time.
     pub fn system() -> Clock {
         Clock::starting(OffsetDateTime::now_utc())
     }
 
-    /// The wall time now: the start time and what tokio's clock has moved
-    /// since.
+    /// The current wall-clock time: the start time plus how far tokio's
+    /// clock has advanced since.
     pub fn now(&self) -> OffsetDateTime {
         self.start + self.elapsed()
     }
 
-    /// What tokio's clock has moved since the start.
+    /// How far tokio's clock has advanced since the start.
     pub fn elapsed(&self) -> Duration {
         tokio::time::Instant::now() - self.started
     }

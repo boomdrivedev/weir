@@ -1,12 +1,12 @@
-//! The crate names no tool of the family, in its code, its tests, its
-//! schema and its scripts, this file alone aside
+//! The crate's code, tests, schema and scripts name no tool of the family.
+//! This file is the one exception, since it lists the names to forbid them
 //! (weirs-code-names-no-tool-of-the-family-and-no-source,
 //! weirs-test-code-names-no-tool-either).
 
 use std::fs;
 use std::path::Path;
 
-/// The names the rule rules out, each read as a whole word in any case.
+/// The forbidden names, each matched as a whole word in any case.
 const RULED_OUT: [&str; 8] = [
     "millpond",
     "flume",
@@ -29,8 +29,8 @@ fn holds_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// Every file under `dir` but the crate's tests of its names, which name
-/// the tools to rule them out, with its path.
+/// Every file under `dir`, with its path, except this test file, which
+/// names the tools in order to forbid them.
 fn files(dir: &Path, found: &mut Vec<(String, String)>) {
     for entry in fs::read_dir(dir).expect("a readable directory") {
         let path = entry.expect("a directory entry").path();

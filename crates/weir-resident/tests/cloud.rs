@@ -1,13 +1,15 @@
-//! The crate against the cloud, served in its local stage from a checkout
-//! of the cloud by `cloud.sh`, which `resident:cloud` runs (store-sync, "A
-//! note reaches a second host through the store's object"). The test is
-//! ignored unless named, and reads the cloud's origin from
-//! `WEIR_RESIDENT_ORIGIN` and the calls' word and scheme from
+//! The crate against the real cloud, run in the cloud's local stage from
+//! a checkout of the cloud by `cloud.sh`, which the task `resident:cloud`
+//! runs. It checks that a note written on one host reaches a second host
+//! through the store's object
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive). The
+//! test is ignored unless run by name. It reads the cloud's origin from
+//! `WEIR_RESIDENT_ORIGIN`, and the statement prefix and auth scheme from
 //! `WEIR_RESIDENT_WORD` and `WEIR_RESIDENT_SCHEME`, so the test names no
-//! tool. The stage's stand-in member makes a drive and takes two attach
-//! codes through the cloud's own routes, and each host's key is kept in a
-//! store in memory, so the run needs no credential and touches no
-//! keychain.
+//! tool. The local stage's stand-in member creates a drive and two attach
+//! codes through the cloud's own routes, and each host's key is kept in an
+//! in-memory store, so the run needs no credential and touches no
+//! keychain. The test awaits each call on its runtime, as a tool does.
 
 // The test store's Rust as weir-schema wrote it, which a test of the crate
 // holds byte for byte, so the crate's format task leaves it as prettyplease
@@ -18,7 +20,9 @@
 mod test_store;
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -28,8 +32,8 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 use weir_attach::{
-    attach, key_for_attach, write_attachment, CallError, HostKey, KeyError, KeyName, KeyStore,
-    SyncToken, Words,
+    attach, key_for_attach, write_attachment, CallError, CallLabels, HostKey, KeyError, KeyName,
+    KeyStore, SyncToken,
 };
 use weir_bounded::Halt;
 use weir_resident::store::{open, OpenStore, Opening};
@@ -63,15 +67,17 @@ struct Keeping {
 }
 
 impl Tokens for Keeping {
-    fn token(
-        &self,
-        store_id: &str,
+    fn token<'a>(
+        &'a self,
+        store_id: &'a str,
         held: Option<SyncToken>,
-        halt: &Halt,
-    ) -> Result<SyncToken, CallError> {
-        let token = self.attached.token(store_id, held, halt)?;
-        self.given.lock().unwrap().push(token.token().to_string());
-        Ok(token)
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<SyncToken, CallError>> + Send + 'a>> {
+        Box::pin(async move {
+            let token = self.attached.token(store_id, held, halt).await?;
+            self.given.lock().unwrap().push(token.token().to_string());
+            Ok(token)
+        })
     }
 }
 
@@ -85,47 +91,50 @@ fn origin() -> String {
     given("WEIR_RESIDENT_ORIGIN")
 }
 
-/// The calls' word and scheme.
-fn words() -> Words {
-    Words::new(&given("WEIR_RESIDENT_WORD"), &given("WEIR_RESIDENT_SCHEME")).unwrap()
+/// The call labels: the statement prefix and the auth scheme.
+fn labels() -> CallLabels {
+    CallLabels::new(&given("WEIR_RESIDENT_WORD"), &given("WEIR_RESIDENT_SCHEME")).unwrap()
 }
 
 /// A request of the stand-in member's page to the cloud's own route
 /// `path`, from its origin, which must answer 201.
-fn as_member(path: &str, body: Value) -> Value {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .proxy(None)
-        .build()
-        .into();
+async fn as_member(path: &str, body: Value) -> Value {
+    // The test's own client, with no proxy, over rustls on ring, which it
+    // installs as the process's provider where none is.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
     let origin = origin();
-    let mut response = agent
-        .post(&format!("{origin}{path}"))
+    let response = client
+        .post(format!("{origin}{path}"))
         .header("content-type", "application/json")
         .header("origin", &origin)
-        .send(body.to_string().as_bytes())
+        .body(body.to_string())
+        .send()
+        .await
         .unwrap();
     let status = response.status().as_u16();
-    let text = response.body_mut().read_to_string().unwrap();
+    let bytes = response.bytes().await.unwrap();
     assert_eq!(status, 201, "{path} answered {status}");
-    serde_json::from_str(&text).unwrap()
+    serde_json::from_slice(&bytes).unwrap()
 }
 
 /// A drive the member makes, by its id.
-fn drive() -> String {
+async fn drive() -> String {
     let made = as_member(
         "/api/account/drives",
         json!({"messageId": Uuid::new_v4().to_string(), "name": "atlas"}),
-    );
+    )
+    .await;
     made["drive"].as_str().unwrap().to_string()
 }
 
 /// An attach code the member takes.
-fn code() -> String {
+async fn code() -> String {
     let issued = as_member(
         "/api/account/attach-codes",
         json!({"messageId": Uuid::new_v4().to_string()}),
-    );
+    )
+    .await;
     issued["code"].as_str().unwrap().to_string()
 }
 
@@ -138,15 +147,17 @@ struct Host {
     tokens: Arc<Keeping>,
 }
 
-fn attached_host(code: &str, machine: &str) -> Host {
+async fn attached_host(code: &str, machine: &str) -> Host {
     let scratch = tempfile::tempdir().unwrap();
     let host_toml = scratch.path().join("host.toml");
     let keys = Arc::new(MemoryStore::default());
     let key = key_for_attach(&host_toml, keys.as_ref(), false).unwrap();
-    let attachment = attach(&words(), &origin(), code, &key, machine, &Halt::default()).unwrap();
+    let attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default())
+        .await
+        .unwrap();
     write_attachment(&host_toml, &attachment).unwrap();
     let tokens = Arc::new(Keeping {
-        attached: AttachedTokens::new(&host_toml, keys, words()),
+        attached: AttachedTokens::new(&host_toml, keys, labels()),
         given: Mutex::default(),
     });
     Host {
@@ -234,13 +245,16 @@ fn secret(token: &str) -> &str {
 #[test]
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
 fn a_note_reaches_a_second_host() {
-    let drive = drive();
-    let first = attached_host(&code(), "studio");
-    let second = attached_host(&code(), "annex");
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .unwrap();
+    let (drive, first, second) = runtime.block_on(async {
+        let drive = drive().await;
+        let first = attached_host(&code().await, "studio").await;
+        let second = attached_host(&code().await, "annex").await;
+        (drive, first, second)
+    });
     let note = (
         format!("note-{}", Uuid::new_v4().simple()),
         "Milk and bread.".to_string(),

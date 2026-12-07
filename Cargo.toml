@@ -108,13 +108,30 @@ ed25519-dalek = "2"
 # The operating system's random source, for a host's key and each
 # statement's nonce, and nothing else.
 getrandom = "0.3"
+# The family's retry crate: weir-attach's token calls try again on its
+# exponential backoff with jitter, slept on tokio, as every call that
+# sluice makes to a remote does (weirs-retry-policy-is-the-familys-backon,
+# every-call-to-a-remote-runs-under-one-retry-policy).
+backon = { version = "1.6", default-features = false, features = [
+  "std",
+  "tokio-sleep",
+] }
 # The URL-safe alphabet with no padding, as the cloud's Worker reads a
 # statement's fields.
 base64 = "0.22"
-# weir-attach's calls: a blocking HTTP client with no async runtime and no
-# thread of its own, whose whole timeout is the family's limit, over
-# rustls.
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+# weir-attach's calls: an async HTTP client on its caller's tokio runtime,
+# each try's request timed out at the family's limit
+# (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy). The
+# version livestore-sync-cf takes, so a build holds one copy, and no default
+# feature: no system proxy, no platform's verifier and no aws-lc-rs. The
+# calls give it rustls on ring, with webpki's roots, as a whole config.
+reqwest = { version = "0.13", default-features = false, features = [
+  "rustls-no-provider",
+] }
+# The roots of the web's public key infrastructure that weir-attach's calls
+# trust, the roots of LiveStore's socket, so a tool trusts one set of roots
+# for all its calls to the cloud.
+webpki-roots = "1"
 # The WHATWG parse of the cloud's address, as the Worker's own `URL` makes
 # it, so both sides write one origin alike.
 url = "2"
@@ -166,7 +183,7 @@ tokio-util = { version = "0.7", features = ["rt"] }
 # LiveStore's socket, at the version livestore-sync-cf takes, with its
 # default features as LiveStore takes it: Cargo builds one
 # tokio-tungstenite with the union of the features, so this one feature
-# lets the client reach a `wss://` origin, with webpki's roots as ureq's
+# lets the client reach a `wss://` origin, with webpki's roots as reqwest's
 # (store-sync, the scenario "A sync over TLS").
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 # The client of weir-attach's test that opens a host's socket at the
@@ -176,7 +193,7 @@ tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 tungstenite = { version = "0.30", default-features = false, features = [
   "handshake",
 ] }
-# The TLS of ureq and of LiveStore's socket, with ring, the provider the
+# The TLS of reqwest and of LiveStore's socket, with ring, the provider the
 # opening installs as the process's default where none is (store-sync, the
 # scenario "A sync over TLS").
 rustls = { version = "0.23", default-features = false, features = [

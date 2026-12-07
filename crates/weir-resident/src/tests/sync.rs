@@ -1,12 +1,16 @@
-//! A store syncs at the cloud's sync route, each upgrade carries the
-//! store's sync token, a store whose token cannot be had stays on the
-//! host, a refused ask ends the asks, an opening waits on no network, and
-//! a connection's open stops at the family's limit (store-sync;
-//! a-host-has-no-runner;
-//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). The sync
-//! is served on 127.0.0.1 by a fake sync server, which records each
-//! upgrade and closes the socket as its test says, or by a silent server,
-//! which takes each connection and never answers.
+//! A store syncs at the cloud's sync route; each upgrade carries the
+//! store's sync token; a store that cannot get a token stays open on the
+//! host; a refused token request stops further requests; the store's shut
+//! ends a token request in flight; opening a store does not wait for the
+//! network; and opening a connection times out at `TRY_FOR`
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+//! a-host-has-no-runner,
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! a-halt-can-be-awaited-on-tokios-notify).
+//!
+//! The sync is served on 127.0.0.1 either by a fake sync server, which
+//! records each upgrade and closes the socket as the test directs, or by a
+//! silent server, which accepts each connection and never answers.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -25,7 +29,7 @@ use weir_attach::{write_attachment, CallError, Failure, Origin, SyncToken};
 use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
-use super::{note, runtime, schema};
+use super::{note, runtime, schema, Asked};
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens};
 
@@ -35,8 +39,8 @@ const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 /// The id of the tests' store.
 const STORE: &str = "notes_7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
-/// One upgrade that the fake sync server took: its path, its query and
-/// its `authorization` header.
+/// One upgrade that the fake sync server received: its path, its query
+/// and its `authorization` header.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Upgrade {
     path: String,
@@ -44,8 +48,8 @@ struct Upgrade {
     authorization: Option<String>,
 }
 
-/// A fake sync server on 127.0.0.1: its origin, each upgrade it took, and
-/// the connections it accepted.
+/// A fake sync server on 127.0.0.1: its origin, each upgrade it received,
+/// and the number of connections it accepted.
 struct FakeSync {
     origin: String,
     upgrades: Arc<Mutex<Vec<Upgrade>>>,
@@ -53,8 +57,8 @@ struct FakeSync {
 }
 
 impl FakeSync {
-    /// Serves on a free port of 127.0.0.1. Each socket it takes is closed
-    /// with the code `close_with`, or held open where it is none.
+    /// Serves on a free port on 127.0.0.1. Each socket it accepts is closed
+    /// with the code `close_with`, or held open if that is `None`.
     async fn serve(close_with: Option<u16>) -> FakeSync {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -67,8 +71,9 @@ impl FakeSync {
                 counted.fetch_add(1, Ordering::SeqCst);
                 let (taken, held) = (taken.clone(), held.clone());
                 tokio::spawn(async move {
-                    // The callback's type is tungstenite's, its refusal a
-                    // whole HTTP answer.
+                    // tungstenite defines the callback's type, and its
+                    // error is a whole HTTP response, hence the large
+                    // error type.
                     #[allow(clippy::result_large_err)]
                     let record = move |request: &Request,
                                        response: Response|
@@ -105,20 +110,21 @@ impl FakeSync {
         }
     }
 
-    /// The upgrades taken so far.
+    /// The upgrades received so far.
     fn upgrades(&self) -> Vec<Upgrade> {
         self.upgrades.lock().unwrap().clone()
     }
 
-    /// The upgrades, once it took `count` of them, within ten seconds.
+    /// The upgrades, once `count` of them have arrived, waiting at most ten
+    /// seconds.
     async fn upgrades_once(&self, count: usize) -> Vec<Upgrade> {
         within(|| self.upgrades().len() >= count, "the upgrades").await;
         self.upgrades()
     }
 }
 
-/// One TCP connection that a silent server took: when it took it, and
-/// when the client ended it, each on tokio's clock.
+/// One TCP connection that a silent server accepted: when it was accepted
+/// and when the client closed it, both on tokio's clock.
 #[derive(Clone, Copy, Debug)]
 struct Held {
     taken: tokio::time::Instant,
@@ -126,15 +132,15 @@ struct Held {
 }
 
 /// A silent server on 127.0.0.1: its origin, and each TCP connection it
-/// took. It reads each connection's upgrade, never answers it, and holds
-/// the connection until the client ends it.
+/// accepted. It reads each connection's upgrade request, never answers it,
+/// and holds the connection open until the client closes it.
 struct Silent {
     origin: String,
     held: Arc<Mutex<Vec<Held>>>,
 }
 
 impl Silent {
-    /// Serves on a free port of 127.0.0.1.
+    /// Serves on a free port on 127.0.0.1.
     async fn serve() -> Silent {
         use tokio::io::AsyncReadExt;
 
@@ -163,17 +169,17 @@ impl Silent {
         Silent { origin, held }
     }
 
-    /// The connections taken so far.
+    /// The connections accepted so far.
     fn held(&self) -> Vec<Held> {
         self.held.lock().unwrap().clone()
     }
 }
 
-/// A source of tokens that gives `token-<n>` at its n-th ask, each for
-/// fifteen minutes, and records the time of each ask on tokio's clock.
-/// The sync asks just before each connection's open, on tokio's blocking
-/// pool, whose task keeps a paused clock where it is, so an ask's time is
-/// the time that connection's limit began.
+/// A token source that returns `token-<n>` for its n-th request, each
+/// valid for fifteen minutes, and records the time of each request on
+/// tokio's clock. The sync awaits its ask just before opening each
+/// connection, on the store's runtime, and the ask is ready at once, so a
+/// request's time is when that connection's timeout started.
 #[derive(Default)]
 struct Timed(Mutex<Vec<tokio::time::Instant>>);
 
@@ -184,27 +190,22 @@ impl Timed {
 }
 
 impl Tokens for Timed {
-    fn token(
-        &self,
-        store_id: &str,
-        _: Option<SyncToken>,
-        _: &Halt,
-    ) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, store_id: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         let mut asks = self.0.lock().unwrap();
         asks.push(tokio::time::Instant::now());
         let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
-        Ok(SyncToken::new(
+        Box::pin(std::future::ready(Ok(SyncToken::new(
             &format!("token-{}", asks.len()),
             store_id,
             ends,
-        ))
+        ))))
     }
 }
 
-/// A runtime of one thread whose clock is paused. Where the runtime has
-/// nothing to do, its clock moves on to the next timer, so a test waits
-/// the family's limit in no real time. Only a test that waits on no real
-/// handshake runs on it.
+/// A single-threaded runtime with a paused clock. When the runtime has
+/// nothing to do, its clock jumps to the next timer, so a test can wait
+/// out `TRY_FOR` in no real time. Only tests that wait on no real
+/// handshake use it.
 fn paused() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -213,7 +214,8 @@ fn paused() -> tokio::runtime::Runtime {
         .expect("a runtime")
 }
 
-/// Waits until `done`, within ten seconds, else fails naming `what`.
+/// Waits up to ten seconds for `done` to hold, and otherwise fails naming
+/// `what`.
 async fn within(done: impl Fn() -> bool, what: &str) {
     tokio::time::timeout(Duration::from_secs(10), async {
         while !done() {
@@ -224,9 +226,9 @@ async fn within(done: impl Fn() -> bool, what: &str) {
     .unwrap_or_else(|_| panic!("{what} did not come within ten seconds"));
 }
 
-/// A source of tokens that gives each of `tokens` in turn, then its last,
-/// each for fifteen minutes, and records each ask's store and the token
-/// it held.
+/// A token source that returns each of `tokens` in turn and then keeps
+/// returning the last one, each valid for fifteen minutes. It records the
+/// store and the held token of each request.
 struct Giving {
     tokens: Vec<&'static str>,
     asks: Mutex<Vec<(String, Option<String>)>>,
@@ -246,12 +248,7 @@ impl Giving {
 }
 
 impl Tokens for Giving {
-    fn token(
-        &self,
-        store_id: &str,
-        held: Option<SyncToken>,
-        _: &Halt,
-    ) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, store_id: &'a str, held: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         let mut asks = self.asks.lock().unwrap();
         let given = self.tokens[asks.len().min(self.tokens.len() - 1)];
         asks.push((
@@ -259,12 +256,14 @@ impl Tokens for Giving {
             held.map(|held| held.token().to_string()),
         ));
         let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
-        Ok(SyncToken::new(given, store_id, ends))
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            given, store_id, ends,
+        ))))
     }
 }
 
-/// Opens `notes_<drive>` in `state`, with a `host.toml` in `scratch` that
-/// names the drive at `origin`, and `tokens`.
+/// Opens `notes_<drive>` in `state`, with `tokens` as the token source and
+/// a `host.toml` in `scratch` that names the drive at `origin`.
 async fn synced(
     state: &Path,
     scratch: &Path,
@@ -281,8 +280,8 @@ async fn synced(
         .expect("the store opens")
 }
 
-/// A source of tokens that fails each ask with the error that `error`
-/// makes, and counts its asks.
+/// A token source that fails every request with the error that `error`
+/// builds, and counts the requests.
 struct Failing {
     error: fn() -> CallError,
     asks: AtomicUsize,
@@ -302,14 +301,45 @@ impl Failing {
 }
 
 impl Tokens for Failing {
-    fn token(&self, _: &str, _: Option<SyncToken>, _: &Halt) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         self.asks.fetch_add(1, Ordering::SeqCst);
-        Err((self.error)())
+        Box::pin(std::future::ready(Err((self.error)())))
     }
 }
 
-/// The headers of three connections of the store, each failed, with the
-/// asks that `tokens` took and the words of each failure.
+/// A token source that holds each ask until the halt it is given is set,
+/// as a sync token call does when the store shuts during a try or a wait,
+/// and records when each ask began and when it ended.
+#[derive(Default)]
+struct Holding {
+    begun: AtomicUsize,
+    ended: Mutex<Vec<std::time::Instant>>,
+}
+
+impl Holding {
+    fn begun(&self) -> usize {
+        self.begun.load(Ordering::SeqCst)
+    }
+
+    fn ended(&self) -> Vec<std::time::Instant> {
+        self.ended.lock().unwrap().clone()
+    }
+}
+
+impl Tokens for Holding {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, halt: &'a Halt) -> Asked<'a> {
+        self.begun.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            halt.wait().await;
+            self.ended.lock().unwrap().push(std::time::Instant::now());
+            Err(failed(Failure::Halted))
+        })
+    }
+}
+
+/// Asks for the headers of three connections of the store, each of which
+/// fails, and returns how many requests `tokens` received and the message
+/// of each failure.
 async fn three_connections(tokens: Arc<Failing>) -> (usize, Vec<String>) {
     let provider = headers(STORE, tokens.clone(), &Halt::default());
     let mut words = vec![];
@@ -361,6 +391,36 @@ fn a_cloud_not_reached_is_asked_again() {
             let (asks, _) = three_connections(Failing::new(failure)).await;
             assert_eq!(asks, 3);
         }
+    });
+}
+
+#[test]
+fn a_store_shut_during_its_tokens_ask() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(None).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Holding::default());
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        within(|| tokens.begun() >= 1, "the first ask").await;
+        assert!(tokens.ended().is_empty(), "the ask ended before the shut");
+        let shut = std::time::Instant::now();
+        store.shut().await.unwrap();
+        within(|| !tokens.ended().is_empty(), "the ask's end").await;
+        let ended = tokens.ended()[0].saturating_duration_since(shut);
+        assert!(
+            ended < Duration::from_secs(1),
+            "the ask ended {ended:?} after the shut"
+        );
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(server.upgrades(), vec![], "an upgrade reached the server");
     });
 }
 
@@ -472,8 +532,8 @@ fn a_worker_that_refuses_the_ask() {
             .commit(vec![note("note-1", "Milk.").into()])
             .await
             .unwrap();
-        // LiveStore's backoff tries the connection again after about one
-        // second, and again after two more.
+        // LiveStore's backoff retries the connection after about one
+        // second, and again two seconds later.
         tokio::time::sleep(Duration::from_secs(4)).await;
         assert_eq!(
             tokens.0.load(Ordering::SeqCst),
@@ -565,8 +625,8 @@ fn a_server_that_never_answers_the_upgrade() {
             ended < TRY_FOR + Duration::from_secs(1),
             "the sync ended its first connection after {ended:?}, past the limit"
         );
-        // LiveStore tries again at once, or on its backoff, whose first
-        // delay is about one second.
+        // LiveStore retries at once, or on its backoff, whose first delay
+        // is about one second.
         let again = asks[1] - asks[0];
         assert!(
             again >= TRY_FOR,

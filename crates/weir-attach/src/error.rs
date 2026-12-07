@@ -1,6 +1,7 @@
-//! Why a call to the cloud's Worker gave no answer: refused before it was
-//! sent, or tried and failed (host-calls). No error and no debug
-//! form holds a code, a key, a statement, a signature or a token.
+//! Why a call to the cloud's Worker returned no answer: it was refused
+//! before it was sent, or it was sent and failed. No error message and no
+//! debug output contains a code, a key, a statement, a signature or a
+//! token.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -8,8 +9,9 @@ use std::time::Duration;
 
 use crate::attachment::AttachmentError;
 use crate::key::KeyError;
+use crate::policy::LONGEST_WAIT;
 
-/// A call of version 1 to the cloud's Worker.
+/// A version 1 call to the cloud's Worker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
     /// `POST /host/v1/attach`.
@@ -21,7 +23,7 @@ pub enum Call {
 }
 
 impl Call {
-    /// The call in words, as an error names it.
+    /// The call's name as error messages write it.
     pub fn words(self) -> &'static str {
         match self {
             Call::Attach => "the attach",
@@ -39,7 +41,8 @@ impl Call {
         }
     }
 
-    /// The name of the call's context, after `<word>.v1 `.
+    /// The name that follows `<statement prefix>.v1 ` in the call's signed
+    /// context.
     pub(crate) fn context_name(self) -> &'static str {
         match self {
             Call::Attach => "attach",
@@ -49,63 +52,76 @@ impl Call {
     }
 }
 
-/// How a call that was tried failed.
+/// How a call that was attempted failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
-    /// The caller's halt was set, and nothing was sent.
+    /// The caller's halt was set, so nothing was sent.
     Halted,
-    /// The try passed its limit, and was stopped.
+    /// The request ran past its timeout and was stopped.
     Stopped {
-        /// The limit it passed.
+        /// The timeout it ran past.
         limit: Duration,
     },
-    /// No connection was made, or it broke before an answer.
+    /// No connection was made, or the connection broke before an answer.
     Unreached(String),
-    /// The Worker answered other than 200, with a refusal.
+    /// The Worker answered with a status other than 200 and a refusal.
     Refused {
         /// The answer's status.
         status: u16,
-        /// The check that refused the call.
+        /// The name of the check that refused the call.
         refused: String,
-        /// The refusal's words, one sentence a person reads.
+        /// The refusal's message: one sentence for a person to read.
         words: String,
     },
-    /// A 200 answer that its schema refuses, that does not read, or that is
-    /// not the answer to what was asked; or another status whose body is no
+    /// The Worker, or an edge in front of it, answered 429, 502, 503 or
+    /// 504, whatever its body: it cannot answer now. A call that holds a
+    /// policy tries again after it, unless the cloud asked for a wait past
+    /// the policy's bound.
+    Busy {
+        /// The answer's status.
+        status: u16,
+        /// The wait the cloud's `Retry-After` asked for, where it is past
+        /// the policy's bound, so the call ended at once.
+        wait: Option<Duration>,
+    },
+    /// A 200 answer that fails its schema, does not parse, or does not
+    /// answer what was asked; or another status whose body is not a
     /// refusal.
     Unreadable(String),
 }
 
-/// Why a call to the cloud's Worker gave no answer. A tool tries a call
-/// again on its own backoff only where [`CallError::is_tried_again`] says
-/// so.
+/// Why a call to the cloud's Worker returned no answer. weir has tried the
+/// sync token and forge token calls again under its policy already; a tool
+/// calls again later only when [`CallError::is_tried_again`] says so.
 #[derive(Debug)]
 pub enum CallError {
-    /// What the caller gave is refused before any call, and nothing was
-    /// sent: the calls' words, a code, a machine's name, a store id or a
+    /// Something the caller gave was refused before any call, so nothing
+    /// was sent: the call labels, a code, a machine name, a store id or a
     /// repository.
     Given(String),
-    /// No `host.toml` is at the path, so the host is not attached, and
+    /// No `host.toml` is at the path, so the host is not attached and
     /// nothing was sent.
     NotAttached(PathBuf),
-    /// `host.toml` could not be read, and nothing was sent.
+    /// `host.toml` could not be read, so nothing was sent.
     Attachment(AttachmentError),
-    /// The host's key could not be made, kept or read, or is another
-    /// host's, and nothing was sent.
+    /// The host's key could not be made, stored or read, or belongs to
+    /// another host, so nothing was sent.
     Key(KeyError),
-    /// The call was tried and failed.
+    /// The call was attempted and failed.
     Failed {
         /// The call.
         call: Call,
         /// The Worker's origin.
         origin: String,
-        /// How it failed.
+        /// How its last try failed.
         failure: Failure,
+        /// How many tries the call sent, each under its policy.
+        tries: usize,
     },
 }
 
 impl CallError {
-    /// How the call failed, where it was tried.
+    /// How the call failed, if it was attempted.
     pub fn failure(&self) -> Option<&Failure> {
         match self {
             CallError::Failed { failure, .. } => Some(failure),
@@ -113,24 +129,52 @@ impl CallError {
         }
     }
 
-    /// Whether a tool tries the call again on its own backoff: only where
-    /// it was tried and failed `Halted`, `Stopped` or `Unreached`
+    /// Whether a later call may succeed, so a tool may call again later:
+    /// only when the call was attempted and failed as `Halted`, `Stopped`,
+    /// `Unreached` or `Busy`
     /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
-    /// A refusal of the Worker, a host that is not attached, a `host.toml`
-    /// or a key that does not read, and an answer that does not read are
-    /// not tried again.
+    /// weir has tried the call again under its policy already
+    /// (weirs-retry-policy-is-the-familys-backon), so a tool calls again on
+    /// its own schedule, never at once. A refusal from the Worker, a host
+    /// that is not attached, an unreadable `host.toml` or key, and an
+    /// unreadable answer are not tried again.
     pub fn is_tried_again(&self) -> bool {
         matches!(
             self.failure(),
-            Some(Failure::Halted | Failure::Stopped { .. } | Failure::Unreached(_))
+            Some(
+                Failure::Halted
+                    | Failure::Stopped { .. }
+                    | Failure::Unreached(_)
+                    | Failure::Busy { .. }
+            )
         )
     }
 
+    /// The failure of a call of one try.
     pub(crate) fn failed(call: Call, origin: &str, failure: Failure) -> CallError {
         CallError::Failed {
             call,
             origin: origin.to_string(),
             failure,
+            tries: 1,
+        }
+    }
+
+    /// This error, naming `sent` as the tries its call sent where it failed.
+    pub(crate) fn after(self, sent: usize) -> CallError {
+        match self {
+            CallError::Failed {
+                call,
+                origin,
+                failure,
+                ..
+            } => CallError::Failed {
+                call,
+                origin,
+                failure,
+                tries: sent,
+            },
+            other => other,
         }
     }
 }
@@ -150,6 +194,7 @@ impl fmt::Display for CallError {
                 call,
                 origin,
                 failure,
+                tries,
             } => {
                 let call = call.words();
                 match failure {
@@ -168,13 +213,32 @@ impl fmt::Display for CallError {
                         f,
                         "{call} with {origin} was refused {status}, `{refused}`: {words}"
                     ),
+                    Failure::Busy { status, wait } => {
+                        write!(
+                            f,
+                            "{call} with {origin} was answered {status}: the Worker cannot answer now"
+                        )?;
+                        match wait {
+                            Some(wait) => write!(
+                                f,
+                                ", and the cloud asked for a wait of {} seconds, past the {} that weir waits",
+                                wait.as_secs(),
+                                weir_bounded::span(LONGEST_WAIT)
+                            ),
+                            None => Ok(()),
+                        }
+                    }
                     Failure::Unreadable(why) => {
                         write!(
                             f,
                             "{call} with {origin} gave an answer weir does not read: {why}"
                         )
                     }
+                }?;
+                if *tries > 1 {
+                    write!(f, "; the call made {tries} tries")?;
                 }
+                Ok(())
             }
         }
     }
