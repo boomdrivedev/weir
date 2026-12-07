@@ -1,0 +1,17 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-comments-say-their-point-plainly",
+  "log": "sluice/log@1",
+  "base": "4bcbf768a73e839b4bcc63a979566e50a77d3fa0",
+  "verified": false,
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "4bcbf768a73e839b4bcc63a979566e50a77d3fa0",
+  "kept": "2026-12-07T02:13:33Z"
+}
