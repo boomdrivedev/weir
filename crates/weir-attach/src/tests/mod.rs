@@ -19,6 +19,8 @@ mod schema;
 mod socket;
 mod sources;
 mod statement;
+#[cfg(unix)]
+mod systemd;
 mod tokens;
 mod uploads;
 mod worker;
