@@ -1,7 +1,9 @@
 //! The host's key: an Ed25519 key pair made on the host
 //! (a-hosts-identity-is-a-key-pair-made-on-the-host), the host id derived
 //! from its public half, and the name under which the credential store
-//! keeps its private half.
+//! keeps its private half: the macOS keychain, or on Linux a credential
+//! that the user's `systemd-creds` encrypts
+//! (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -12,6 +14,10 @@ use zeroize::Zeroizing;
 
 use crate::attachment::Attachment;
 use crate::keychain::KeyStore;
+use crate::systemd::SystemdCreds;
+
+/// The least systemd whose `systemd-creds` keeps a user's credential.
+const LEAST: u32 = SystemdCreds::LEAST;
 
 /// A host's key. Its private half is wiped from memory when it is dropped,
 /// and its debug output shows only the host's id
@@ -134,6 +140,11 @@ impl KeyName {
         &self.account
     }
 
+    /// The name of its credential on Linux, `weir-attach.<account>`.
+    pub fn credential(&self) -> String {
+        format!("{SERVICE}.{}", self.account)
+    }
+
     /// The path of the `host.toml` whose key it names.
     pub fn path(&self) -> &Path {
         &self.path
@@ -218,6 +229,13 @@ pub enum KeyError {
     /// The named operating system has no credential store that weir keeps
     /// keys in.
     NoStore(String),
+    /// On Linux, `systemd-creds` could not be run. It holds why.
+    NoSystemdCreds(String),
+    /// On Linux, `systemd-creds` is of the systemd version it holds, older
+    /// than [`crate::SystemdCreds::LEAST`].
+    OldSystemd(u32),
+    /// On Linux, `systemd-creds --version` named no systemd version.
+    NoSystemdVersion,
     /// No keychain exists at the path, or the path cannot be passed to
     /// `security`.
     NoKeychain(PathBuf),
@@ -260,7 +278,19 @@ impl fmt::Display for KeyError {
             ),
             KeyError::NoStore(os) => write!(
                 f,
-                "{os} has no credential store that weir keeps a host's key in: weir keeps it in the macOS keychain alone"
+                "{os} has no credential store that weir keeps a host's key in: weir keeps it in the macOS keychain, or on Linux as a credential that systemd-creds encrypts"
+            ),
+            KeyError::NoSystemdCreds(why) => write!(
+                f,
+                "systemd-creds could not be run ({why}): on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+            ),
+            KeyError::OldSystemd(found) => write!(
+                f,
+                "systemd-creds is of systemd {found}: on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+            ),
+            KeyError::NoSystemdVersion => write!(
+                f,
+                "systemd-creds --version names no systemd version: on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
             ),
             KeyError::NoKeychain(path) => write!(
                 f,

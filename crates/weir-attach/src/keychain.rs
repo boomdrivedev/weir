@@ -1,6 +1,9 @@
-//! Where a host's key is stored: the [`KeyStore`] trait, and the macOS
-//! keychain, reached only through macOS's own `/usr/bin/security`
-//! (the-hosts-key-is-read-through-macos-own-security).
+//! Where a host's key is stored: the [`KeyStore`] trait, the store for
+//! each operating system, and the macOS keychain, reached only through
+//! macOS's own `/usr/bin/security`
+//! (the-hosts-key-is-read-through-macos-own-security). On Linux the key is
+//! a credential that the user's `systemd-creds` encrypts, in
+//! [`crate::SystemdCreds`].
 //!
 //! A keychain item's access list trusts the program that created it. An
 //! item that `/usr/bin/security` created can therefore be read back by it
@@ -22,6 +25,7 @@ use std::process::{Command, Stdio};
 use zeroize::Zeroizing;
 
 use crate::key::{HostKey, KeyError, KeyName};
+use crate::systemd::SystemdCreds;
 
 /// The program that stores and reads a host's key on macOS.
 const SECURITY: &str = "/usr/bin/security";
@@ -46,12 +50,15 @@ pub trait KeyStore: Send + Sync {
 }
 
 /// The credential store for the operating system `os`, spelled as
-/// `std::env::consts::OS` spells it: the keychain for `macos`. Any other
-/// operating system is refused by name, so no key is ever stored anywhere
-/// else.
+/// `std::env::consts::OS` spells it: the keychain for `macos`, and the
+/// user's `systemd-creds` for `linux`, refused where it is older than
+/// systemd 256 or cannot be run. Any other operating system is refused by
+/// name, so no key is ever stored anywhere else
+/// (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 pub fn credential_store_for(os: &str) -> Result<Box<dyn KeyStore>, KeyError> {
     match os {
         "macos" => Ok(Box::new(Keychain::default_keychain())),
+        "linux" => Ok(Box::new(SystemdCreds::for_user()?)),
         other => Err(KeyError::NoStore(other.to_string())),
     }
 }

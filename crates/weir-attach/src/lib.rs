@@ -6,7 +6,9 @@
 //!   account, the cloud's origin and the drives the host serves. Tools may
 //!   add their own keys beside these. The file holds no secret.
 //! - The host's key is an Ed25519 key pair made on the host. Its private
-//!   half is kept only in the host's credential store.
+//!   half is kept only in the host's credential store: the macOS keychain,
+//!   or on Linux a credential that the user's `systemd-creds` encrypts
+//!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 //! - The crate makes the three version 1 calls to the cloud's Worker:
 //!   attach, sync token and forge token. Each is signed by the host's key,
 //!   and is async, on its caller's tokio runtime: the crate starts no
@@ -32,6 +34,7 @@ mod origin;
 mod policy;
 mod socket;
 mod statement;
+mod systemd;
 mod tokens;
 
 pub use attachment::{
@@ -45,6 +48,7 @@ pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
 pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::CallLabels;
+pub use systemd::SystemdCreds;
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 
 // The request and answer bodies. weir's generator writes the folder
