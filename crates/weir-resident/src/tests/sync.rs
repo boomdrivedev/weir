@@ -4,17 +4,21 @@
 //! hour, and no other failure stops them; a failed pull is tried again; a
 //! leader that stops fails each commit with its cause; the store's shut
 //! ends a token request in flight; opening a store does not wait for the
-//! network; and opening a connection times out at `TRY_FOR`
+//! network; opening a connection times out at `TRY_FOR`; and the store's
+//! sync health names its token refusal and holds no part of a token
 //! (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
 //! a-host-has-no-runner,
 //! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff,
 //! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
-//! a-halt-can-be-awaited-on-tokios-notify).
+//! a-halt-can-be-awaited-on-tokios-notify,
+//! a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
+//! no-record-of-weirs-holds-a-secret).
 //!
 //! The sync is served on 127.0.0.1 by a fake sync server, which records
-//! each upgrade and closes the socket as the test directs, by a silent
-//! server, which accepts each connection and never answers, or by a server
-//! that fails the first pull.
+//! each upgrade and takes it and closes the socket, takes it and holds the
+//! socket, or refuses it, as the test directs, by a silent server, which
+//! accepts each connection and never answers, or by a server that fails
+//! the first pull.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -28,6 +32,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::Message;
@@ -39,7 +44,9 @@ use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
 use super::commit::failing_on_the_leader;
+use super::health::once;
 use super::{note, runtime, schema, Asked};
+use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens, REFUSAL_KEPT_FOR};
 
@@ -58,6 +65,17 @@ struct Upgrade {
     authorization: Option<String>,
 }
 
+/// What the fake sync server does with each upgrade it receives.
+#[derive(Clone, Copy, Debug)]
+enum Answer {
+    /// Takes the upgrade and holds the socket open.
+    Holds,
+    /// Takes the upgrade and closes the socket with the code.
+    Closes(u16),
+    /// Refuses the upgrade with the HTTP status.
+    Refuses(u16),
+}
+
 /// A fake sync server on 127.0.0.1: its origin, each upgrade it received,
 /// and the number of connections it accepted.
 struct FakeSync {
@@ -67,9 +85,9 @@ struct FakeSync {
 }
 
 impl FakeSync {
-    /// Serves on a free port on 127.0.0.1. Each socket it accepts is closed
-    /// with the code `close_with`, or held open if that is `None`.
-    async fn serve(close_with: Option<u16>) -> FakeSync {
+    /// Serves on a free port on 127.0.0.1, answering each upgrade with
+    /// `answer`.
+    async fn serve(answer: Answer) -> FakeSync {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let upgrades: Arc<Mutex<Vec<Upgrade>>> = Arc::default();
@@ -94,21 +112,27 @@ impl FakeSync {
                             query: request.uri().query().map(str::to_string),
                             authorization: header.map(|value| value.to_str().unwrap().to_string()),
                         });
-                        Ok(response)
+                        let Answer::Refuses(status) = answer else {
+                            return Ok(response);
+                        };
+                        let mut refusal =
+                            ErrorResponse::new(Some("the test refuses the upgrade".to_string()));
+                        *refusal.status_mut() = StatusCode::from_u16(status).unwrap();
+                        Err(refusal)
                     };
                     let Ok(mut socket) = tokio_tungstenite::accept_hdr_async(stream, record).await
                     else {
                         return;
                     };
-                    match close_with {
-                        Some(code) => {
+                    match answer {
+                        Answer::Closes(code) => {
                             let frame = CloseFrame {
                                 code: CloseCode::from(code),
                                 reason: "the test ends the socket".into(),
                             };
                             let _ = socket.close(Some(frame)).await;
                         }
-                        None => held.lock().unwrap().push(socket),
+                        Answer::Holds | Answer::Refuses(_) => held.lock().unwrap().push(socket),
                     }
                 });
             }
@@ -329,6 +353,23 @@ impl Tokens for Failing {
     }
 }
 
+/// A token source whose first ask the cloud refuses with `key`, and which
+/// gives a token, valid for fifteen minutes, for each later ask.
+#[derive(Default)]
+struct RefusingFirst(AtomicUsize);
+
+impl Tokens for RefusingFirst {
+    fn token<'a>(&'a self, store_id: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+            return Box::pin(std::future::ready(Err(failed(refused_key()))));
+        }
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            "token-1", store_id, ends,
+        ))))
+    }
+}
+
 /// A token source that holds each ask until the halt it is given is set,
 /// as a sync token call does when the store shuts during a try or a wait,
 /// and records when each ask began and when it ended.
@@ -359,6 +400,13 @@ impl Tokens for Holding {
     }
 }
 
+/// The header provider of the store's connections, which asks `tokens`,
+/// with a halt that is never set and a memory of its own.
+fn provider_of(tokens: Arc<Failing>) -> UpgradeHeaders {
+    let halt = Halt::default();
+    headers(STORE, tokens, &halt, Memory::new(&halt))
+}
+
 /// Asks `provider` for the headers of `count` connections of the store,
 /// each of which fails, and returns the message of each failure.
 async fn failed_connections(provider: &UpgradeHeaders, count: usize) -> Vec<String> {
@@ -374,7 +422,7 @@ async fn failed_connections(provider: &UpgradeHeaders, count: usize) -> Vec<Stri
 fn a_cloud_that_refuses_the_ask() {
     paused().block_on(async {
         let tokens = Failing::new(|| failed(refused_key()));
-        let provider = headers(STORE, tokens.clone(), &Halt::default());
+        let provider = provider_of(tokens.clone());
         let words = failed_connections(&provider, 3).await;
         assert_eq!(tokens.asks(), 1, "the cloud was asked again at once");
         for words in &words {
@@ -396,6 +444,43 @@ fn a_cloud_that_refuses_the_ask() {
             2,
             "the cloud was not asked again after an hour"
         );
+    });
+}
+
+#[test]
+fn a_refusal_an_hour_old() {
+    paused().block_on(async {
+        let halt = Halt::default();
+        let memory = Memory::new(&halt);
+        let provider = headers(
+            STORE,
+            Arc::new(RefusingFirst::default()),
+            &halt,
+            memory.clone(),
+        );
+        let refusal = || memory.cloud(false, 0).token_refusal;
+        provider()
+            .await
+            .expect_err("the cloud refuses the first ask");
+        let named = refusal().expect("no refusal after the cloud's refusal");
+        assert!(named.contains(STORE), "{named}");
+        assert!(named.contains("`key`"), "{named}");
+        tokio::time::advance(REFUSAL_KEPT_FOR - Duration::from_secs(1)).await;
+        provider().await.expect_err("an ask within the hour");
+        assert_eq!(
+            refusal(),
+            Some(named),
+            "the refusal changed within the hour"
+        );
+        tokio::time::advance(Duration::from_secs(1)).await;
+        provider().await.expect("no token after the hour");
+        let health = memory.cloud(false, 0);
+        assert_eq!(
+            health.token_refusal, None,
+            "the ask after the hour kept the refusal"
+        );
+        let failure = health.last_error.expect("no last error");
+        assert!(failure.words.contains("`key`"), "{failure:?}");
     });
 }
 
@@ -432,7 +517,7 @@ fn a_failure_that_is_not_the_clouds_refusal() {
     runtime().block_on(async {
         for failure in failures {
             let tokens = Failing::new(failure);
-            let provider = headers(STORE, tokens.clone(), &Halt::default());
+            let provider = provider_of(tokens.clone());
             failed_connections(&provider, 3).await;
             assert_eq!(tokens.asks(), 3, "{}", failure());
         }
@@ -543,7 +628,7 @@ fn a_pull_the_object_fails() {
 fn a_commit_to_a_synced_store_whose_leader_stops() {
     let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let server = FakeSync::serve(None).await;
+        let server = FakeSync::serve(Answer::Holds).await;
         let tasks = TaskTracker::new();
         let tokens = Giving::new(&["token-1"]);
         let store = synced_with(
@@ -580,7 +665,7 @@ fn a_commit_to_a_synced_store_whose_leader_stops() {
 fn a_store_shut_during_its_tokens_ask() {
     let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let server = FakeSync::serve(None).await;
+        let server = FakeSync::serve(Answer::Holds).await;
         let tasks = TaskTracker::new();
         let tokens = Arc::new(Holding::default());
         let store = synced(
@@ -626,7 +711,7 @@ fn the_address_of_a_stores_sync() {
 fn a_cloud_served_on_this_machine() {
     let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let server = FakeSync::serve(None).await;
+        let server = FakeSync::serve(Answer::Holds).await;
         let tasks = TaskTracker::new();
         let tokens = Giving::new(&["token-1"]);
         let store = synced(state.path(), scratch.path(), &server.origin, tokens, &tasks).await;
@@ -650,7 +735,7 @@ fn a_cloud_served_on_this_machine() {
 fn the_first_connection() {
     let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let server = FakeSync::serve(None).await;
+        let server = FakeSync::serve(Answer::Holds).await;
         let tasks = TaskTracker::new();
         let tokens = Giving::new(&["token-1"]);
         let store = synced(
@@ -673,7 +758,7 @@ fn the_first_connection() {
 fn a_reconnection_after_the_cloud_ends_the_socket() {
     let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let server = FakeSync::serve(Some(4401)).await;
+        let server = FakeSync::serve(Answer::Closes(4401)).await;
         let tasks = TaskTracker::new();
         let tokens = Giving::new(&["token-1", "token-2"]);
         let store = synced(
@@ -698,7 +783,7 @@ fn a_reconnection_after_the_cloud_ends_the_socket() {
 fn a_worker_that_refuses_the_ask() {
     let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let server = FakeSync::serve(None).await;
+        let server = FakeSync::serve(Answer::Holds).await;
         let tasks = TaskTracker::new();
         let tokens = Arc::new(Refusing::default());
         let store = synced(
@@ -860,5 +945,85 @@ fn a_sync_over_tls() {
             ),
             other => panic!("not in the TLS handshake: {other:?}"),
         }
+    });
+}
+
+#[test]
+fn a_token_given_and_its_upgrade_refused() {
+    const TOKEN: &str = "secret-token-1";
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Refuses(401)).await;
+        let tasks = TaskTracker::new();
+        let tokens = Giving::new(&[TOKEN]);
+        let store = synced(state.path(), scratch.path(), &server.origin, tokens, &tasks).await;
+        let upgrade = server.upgrades_once(1).await.remove(0);
+        assert_eq!(
+            upgrade.authorization,
+            Some(format!("Bearer {TOKEN}")),
+            "the upgrade carried no token"
+        );
+        let sync = once(&store, "the refused upgrade", |sync| {
+            sync.last_error
+                .as_ref()
+                .is_some_and(|failure| failure.words.contains("401"))
+        })
+        .await;
+        let failure = sync.last_error.clone().unwrap();
+        assert!(!failure.words.contains(TOKEN), "{failure:?}");
+        if let Some(refusal) = &sync.token_refusal {
+            assert!(!refusal.contains(TOKEN), "{refusal}");
+        }
+        let shown = format!("{:?}", store.health());
+        assert!(!shown.contains(TOKEN), "{shown}");
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_cloud_that_refuses_the_hosts_key() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Holds).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Refusing::default());
+        let store = synced(state.path(), scratch.path(), &server.origin, tokens, &tasks).await;
+        let sync = once(&store, "the token refusal", |sync| {
+            sync.token_refusal.is_some() && sync.last_error.is_some()
+        })
+        .await;
+        let refusal = sync.token_refusal.unwrap();
+        assert!(refusal.contains(STORE), "{refusal}");
+        assert!(refusal.contains("`key`"), "{refusal}");
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains("`key`"), "{failure:?}");
+        assert!(!sync.connected, "connected with no token");
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_token_ask_that_reaches_no_cloud() {
+    const UNREACHED: &str = "no connection was made";
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Holds).await;
+        let tasks = TaskTracker::new();
+        let tokens = Failing::new(|| failed(Failure::Unreached(UNREACHED.into())));
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        // Each connection that the sync tries again asks again.
+        within(|| tokens.asks() >= 2, "the second ask").await;
+        let sync = once(&store, "the failed ask", |sync| sync.last_error.is_some()).await;
+        assert_eq!(sync.token_refusal, None);
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains(UNREACHED), "{failure:?}");
+        store.shut().await.unwrap();
     });
 }

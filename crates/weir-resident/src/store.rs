@@ -22,12 +22,15 @@ use std::time::Duration;
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
 use livestore_schema::{EventInput, Schema};
-use livestore_sync::{Leader, Storage};
+use livestore_sync::{Leader, Storage, SyncBackendConstructor};
+use livestore_sync_cf::make_ws_sync;
+use livestore_sync_cf::transport::ClientOptions;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_bounded::Halt;
 
+use crate::health::{Memory, SyncHealth};
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend};
 
 /// The folder in the tool's state that holds its stores, one subfolder per
@@ -312,17 +315,29 @@ impl Opening {
     }
 }
 
-/// An open store: its id, its folder, its client id, its backend,
-/// LiveStore's store and leader until shutdown, and a handle on the task
-/// that owns the shutdown.
+/// An open store: its id, its folder, its client id, its backend, what
+/// its sync's health is read from, LiveStore's store and leader until
+/// shutdown, and a handle on the task that owns the shutdown.
 pub struct OpenStore {
     id: String,
     folder: PathBuf,
     client_id: String,
     backend: Backend,
+    health: Option<HealthSources>,
     parts: Parts,
     shut: CancellationToken,
     ended: watch::Receiver<Ended>,
+}
+
+/// What a store with the cloud as its backend reads its sync's health
+/// from, each kept from its opening, so that each outlasts the leader:
+/// the memory of its sync, LiveStore's report of its connection, and the
+/// count of the events that its leader holds past the cloud's confirmed
+/// head (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+struct HealthSources {
+    memory: Arc<Memory>,
+    connected: watch::Receiver<bool>,
+    waiting: Box<dyn Fn() -> usize + Send + Sync>,
 }
 
 /// The result of shutdown once it has finished: the locks released, or
@@ -361,13 +376,25 @@ pub async fn open(
     tasks: &TaskTracker,
     stop: CancellationToken,
 ) -> Result<OpenStore, OpenError> {
+    open_with(opening, tasks, stop, make_ws_sync).await
+}
+
+/// Opens a store as [`open`] does, with the backend of its sync, where it
+/// has the cloud as its backend, made by `make` from the sync's address
+/// and its client options.
+pub(crate) async fn open_with(
+    opening: Opening,
+    tasks: &TaskTracker,
+    stop: CancellationToken,
+    make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
+) -> Result<OpenStore, OpenError> {
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
     let id = store_id(&name, &drive);
     let backend = backend_of(&drive, opening.attached.as_ref())?;
     let halt = Halt::default();
     let tokens = opening.attached.map(|attached| attached.tokens);
-    let sync = leader_sync(&backend, &id, tokens, &halt)?;
+    let (sync, memory) = leader_sync(&backend, &id, tokens, &halt, make)?;
     let folder = opening.state.join(STORES).join(&id);
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
@@ -409,6 +436,14 @@ pub async fn open(
         return Err(livestore("its leader did not boot".to_string()));
     };
 
+    let health = memory.map(|memory| {
+        let states = leader.sync_state();
+        HealthSources {
+            memory,
+            connected: leader.is_connected(),
+            waiting: Box::new(move || states.borrow().pending.len()),
+        }
+    });
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
     let (ended_tx, ended) = watch::channel(None);
@@ -427,6 +462,7 @@ pub async fn open(
         folder,
         client_id,
         backend,
+        health,
         parts,
         shut,
         ended,
@@ -452,6 +488,21 @@ impl OpenStore {
     /// The store's backend, which does not change while it is open.
     pub fn backend(&self) -> &Backend {
         &self.backend
+    }
+
+    /// The store's sync health now, read with no call to the network:
+    /// [`SyncHealth::NoBackend`] for a store with no backend, and otherwise
+    /// whether it is connected, which it is not once its shut has begun,
+    /// how many of its events wait to go, its sync's last error and its
+    /// token refusal. After the shut, each part but the connection stays as
+    /// it was at the shut
+    /// (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+    pub fn health(&self) -> SyncHealth {
+        let Some(sources) = &self.health else {
+            return SyncHealth::NoBackend;
+        };
+        let connected = !self.shut.is_cancelled() && *sources.connected.borrow();
+        SyncHealth::Cloud(sources.memory.cloud(connected, (sources.waiting)()))
     }
 
     /// LiveStore's store, for the tool's reads, until shutdown. A clone

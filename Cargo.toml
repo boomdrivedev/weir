@@ -146,13 +146,17 @@ zeroize = "1"
 # `sync-cf-headers-and-url-path` merges. No crate of it is on crates.io. Cargo takes another URL or revision as another crate, so
 # every crate of weir, and every tool that takes weir-resident, takes
 # this one revision, and a build holds one copy of each crate.
+# livestore-core names the event that a sync backend pushes, which the
+# watch on a store's backend passes on.
 livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 # The streams and futures of LiveStore's sync backend, at the version
 # LiveStore takes, so a build holds one copy: weir-resident wraps the
-# backend's pull and push so that LiveStore tries a failed one again.
+# backend's pull and push so that LiveStore tries a failed one again, and
+# its watch passes on each item of a pull.
 futures = { version = "0.3", default-features = false, features = ["std"] }
 # The runtime that LiveStore's store runs on, and the resident's edge: its
 # runtime of several threads that main builds, its children, their input
