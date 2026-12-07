@@ -9,10 +9,11 @@
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
 //!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
-//! - The crate makes the four version 1 calls to the cloud's Worker:
-//!   attach, sync token, forge token and file uploads. The first three are
-//!   signed by the host's key; the file uploads call is made on a store's
-//!   sync token, which its caller holds, with no statement
+//! - The crate makes the five version 1 calls to the cloud's Worker:
+//!   attach, sync token, forge token, file uploads and file downloads. The
+//!   first three are signed by the host's key; the file uploads and file
+//!   downloads calls are each made on a store's sync token, which its
+//!   caller holds, with no statement
 //!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive). Each
 //!   is async, on its caller's tokio runtime: the crate starts no runtime
 //!   and no thread
@@ -25,6 +26,12 @@
 //!   file's bytes: the caller puts each file by the URL and the headers
 //!   it is given (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host,
 //!   the cloud's).
+//! - The file downloads call gives the caller a presigned download for each
+//!   file of a store that the cloud holds. The crate fetches no file's
+//!   bytes: the caller gets each file by the URL it is given
+//!   (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
+//!   cloud's). No error and no debug form holds a download's URL or the
+//!   sync token (no-record-of-weirs-holds-a-secret).
 //! - The crate builds the signed upgrade for the host's version 1 socket.
 //!   The caller opens the socket; weir sends nothing for it.
 //!
@@ -35,6 +42,7 @@
 
 mod attachment;
 mod calls;
+mod downloads;
 mod error;
 mod files;
 mod key;
@@ -52,6 +60,7 @@ pub use attachment::{
     Refusal, ATTACH_LINE, FORMAT,
 };
 pub use calls::{attach, ForgeToken};
+pub use downloads::{file_downloads, Download, FileDownload, FileDownloads};
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};

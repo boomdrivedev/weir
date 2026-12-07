@@ -1,0 +1,204 @@
+//! An ask for downloads posts a store's files on its sync token, its body
+//! of its schema, and weir reads the answer as each file asked, in the
+//! order asked, fetching no file's bytes
+//! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host,
+//! a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins,
+//! no-record-of-weirs-holds-a-secret).
+
+use std::path::PathBuf;
+
+use serde_json::{json, Value};
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
+use weir_bounded::Halt;
+
+use super::attachment::attached;
+use super::calls::LIMIT;
+use super::worker::{Answer, Worker};
+use crate::bodies::{check, Body};
+use crate::downloads::file_downloads_within;
+use crate::policy::Policy;
+use crate::{
+    write_attachment, CallError, Failure, FileDownload, FileDownloads, Origin, StoreFile, SyncToken,
+};
+
+/// The fingerprint of the five bytes `hello`.
+const HELLO: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
+/// The fingerprint of no bytes.
+const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+/// The end of the tests' sync token and of each download's URL.
+const ENDS: &str = "2026-12-01T10:15:00Z";
+
+/// A download's URL, presigned.
+const URL: &str = "https://files.example/drives/d-1/files/2cf2?X-Amz-Signature=feedface";
+
+/// The sync token `bds1.abc` of the store `test_atlas`.
+fn token() -> SyncToken {
+    SyncToken::new("bds1.abc", "test_atlas", ends())
+}
+
+/// [`ENDS`] as a time.
+fn ends() -> OffsetDateTime {
+    OffsetDateTime::parse(ENDS, &Rfc3339).unwrap()
+}
+
+/// The file `hello`, of five bytes.
+fn hello() -> StoreFile {
+    StoreFile::new(HELLO, 5)
+}
+
+/// The empty file.
+fn empty() -> StoreFile {
+    StoreFile::new(EMPTY, 0)
+}
+
+/// The answer's file `fingerprint` of `size` bytes, not held.
+fn not_held(fingerprint: &str, size: u64) -> Value {
+    json!({"fingerprint": fingerprint, "size": size, "held": false})
+}
+
+/// The answer's file `hello`, held, with its download at `url`.
+fn held(url: &str) -> Value {
+    json!({
+        "fingerprint": HELLO,
+        "size": 5,
+        "held": true,
+        "url": url,
+        "expires_at": ENDS
+    })
+}
+
+/// A 200 answer of `files` for the store `test_atlas`.
+fn answer(files: Vec<Value>) -> Answer {
+    Answer::Json(200, json!({"store": "test_atlas", "files": files}))
+}
+
+/// A host attached to the cloud at `worker`'s origin, its `host.toml` in a
+/// scratch folder. No key is stored for it: the ask reads none.
+struct Host {
+    _scratch: tempfile::TempDir,
+    path: PathBuf,
+}
+
+fn host(worker: &Worker) -> Host {
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    let mut attachment = attached();
+    attachment.cloud_origin = Origin::read(&worker.origin).unwrap();
+    write_attachment(&path, &attachment).unwrap();
+    Host {
+        _scratch: scratch,
+        path,
+    }
+}
+
+/// Asks `worker` for the downloads of `files` on `token`, under the
+/// family's policy.
+async fn ask_on(
+    worker: &Worker,
+    token: &SyncToken,
+    files: &[StoreFile],
+) -> Result<FileDownloads, CallError> {
+    let host = host(worker);
+    file_downloads_within(
+        &host.path,
+        token,
+        files,
+        &Halt::default(),
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+}
+
+/// Asks `worker` for the downloads of `files` on [`token`], under the
+/// family's policy.
+async fn ask(worker: &Worker, files: &[StoreFile]) -> Result<FileDownloads, CallError> {
+    ask_on(worker, &token(), files).await
+}
+
+#[tokio::test]
+async fn an_ask_for_two_downloads() {
+    let worker = Worker::start(vec![answer(vec![not_held(HELLO, 5), not_held(EMPTY, 0)])]);
+    let downloads = ask(&worker, &[hello(), empty()]).await.unwrap();
+    assert_eq!(downloads.store(), "test_atlas");
+    let requests = worker.requests();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, "/host/v1/file-downloads");
+    assert_eq!(request.header("authorization"), Some("Bearer bds1.abc"));
+    assert_eq!(
+        request.json(),
+        json!({
+            "store": "test_atlas",
+            "files": [
+                {"fingerprint": HELLO, "size": 5},
+                {"fingerprint": EMPTY, "size": 0}
+            ]
+        })
+    );
+}
+
+#[tokio::test]
+async fn downloads_asked_for_a_host_that_is_not_attached() {
+    let worker = Worker::start(vec![answer(vec![not_held(HELLO, 5)])]);
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    let error = file_downloads_within(
+        &path,
+        &token(),
+        &[hello()],
+        &Halt::default(),
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(error, CallError::NotAttached(_)), "{error:?}");
+    assert!(error.to_string().contains("not attached"), "{error}");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+#[tokio::test]
+async fn a_file_given_for_download() {
+    let worker = Worker::start(vec![answer(vec![held(URL)])]);
+    let downloads = ask(&worker, &[hello()]).await.unwrap();
+    let [FileDownload::Download(download)] = downloads.files() else {
+        panic!("the file is not given for download: {downloads:?}");
+    };
+    assert_eq!(download.file(), &hello());
+    assert_eq!(download.url(), URL);
+    assert_eq!(download.ends(), ends());
+}
+
+#[tokio::test]
+async fn a_file_not_held_for_download() {
+    let worker = Worker::start(vec![answer(vec![not_held(HELLO, 5)])]);
+    let downloads = ask(&worker, &[hello()]).await.unwrap();
+    assert_eq!(downloads.files(), [FileDownload::NotHeld(hello())]);
+    assert_eq!(downloads.files()[0].file(), &hello());
+}
+
+#[tokio::test]
+async fn the_body_of_an_ask_for_downloads() {
+    let worker = Worker::start(vec![answer(vec![not_held(HELLO, 5), not_held(EMPTY, 0)])]);
+    ask(&worker, &[hello(), empty()]).await.unwrap();
+    let body = worker.requests()[0].json();
+    assert_eq!(check(Body::FileDownloadsRequest, &body), Ok(()), "{body}");
+}
+
+#[tokio::test]
+async fn a_downloads_answer_of_another_form() {
+    let worker = Worker::start(vec![answer(vec![json!({"fingerprint": HELLO, "size": 5})])]);
+    let error = ask(&worker, &[hello()]).await.unwrap_err();
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    let words = error.to_string();
+    assert!(words.contains("the file downloads call"), "{words}");
+}
