@@ -33,7 +33,7 @@ use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 use weir_attach::{
     attach, key_for_attach, write_attachment, CallError, CallLabels, HostKey, KeyError, KeyName,
-    KeyStore, SyncToken,
+    KeyStore, Origin, SyncToken,
 };
 use weir_bounded::Halt;
 use weir_resident::store::{open, OpenStore, Opening};
@@ -144,6 +144,7 @@ struct Host {
     _scratch: tempfile::TempDir,
     state: tempfile::TempDir,
     host_toml: PathBuf,
+    host: String,
     tokens: Arc<Keeping>,
 }
 
@@ -164,6 +165,7 @@ async fn attached_host(code: &str, machine: &str) -> Host {
         _scratch: scratch,
         state: tempfile::tempdir().unwrap(),
         host_toml,
+        host: attachment.host_id,
         tokens,
     }
 }
@@ -202,10 +204,12 @@ async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore 
     let store = open(opening, tasks, CancellationToken::new())
         .await
         .unwrap();
-    assert!(
-        matches!(store.backend(), Backend::Cloud { .. }),
-        "{:?}",
-        store.backend()
+    assert_eq!(
+        store.backend(),
+        &Backend::Cloud {
+            origin: Origin::of_address(&origin()).unwrap(),
+            host: host.host.clone(),
+        }
     );
     store
 }

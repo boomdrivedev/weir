@@ -14,7 +14,7 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 
-use super::{note, runtime, schema, Asked};
+use super::{note, runtime, schema, Asked, HOST};
 use crate::store::{open, OpenError, OpenStore, Opening};
 use crate::sync::{Attached, Backend, Tokens};
 
@@ -59,7 +59,7 @@ pub(crate) fn refused_key() -> Failure {
 /// The attachment to the cloud at `origin` of a host that serves `drives`.
 pub(crate) fn attachment(origin: &str, drives: &[&str]) -> Attachment {
     Attachment {
-        host_id: "hst-21fe31dfa154a261626bf854046fd227".into(),
+        host_id: HOST.into(),
         account_id: "acct-1".into(),
         cloud_origin: Origin::of_address(origin).unwrap(),
         drives: drives
@@ -123,7 +123,8 @@ fn a_drive_that_host_toml_names() {
     assert_eq!(
         backend,
         Backend::Cloud {
-            origin: Origin::of_address("https://cloud.example").unwrap()
+            origin: Origin::of_address("https://cloud.example").unwrap(),
+            host: "hst-21fe31dfa154a261626bf854046fd227".to_string(),
         }
     );
 }

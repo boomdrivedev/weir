@@ -18,7 +18,7 @@ fixture names a tool (`weirs-code-names-no-tool-of-the-family-and-no-source`,
 
 ## 2. A store's backend names the host it syncs as
 
-- [ ] 2.1 `Backend::Cloud` in `src/sync.rs` holds `host`, the `host_id` of the `host.toml` that names the store's drive, as design decision 3 gives it, and its doc says that the host is the principal the store's sync token acts as, naming `an-agent-acts-as-a-principal-of-its-own`. `backend_of` fills it. `a_drive_that_host_toml_names` in `src/tests/backend.rs` compares the backend with the host `hst-21fe31dfa154a261626bf854046fd227` of its `host.toml`, the store-sync scenario of its name, and each other test that writes `Backend::Cloud`, in `src/tests/sync.rs` and `tests/cloud.rs`, gives its host. True when `devenv shell -- moon run resident:test-files -- tests::backend` passes.
+- [x] 2.1 `Backend::Cloud` in `src/sync.rs` holds `host`, the `host_id` of the `host.toml` that names the store's drive, as design decision 3 gives it, and its doc says that the host is the principal the store's sync token acts as, naming `an-agent-acts-as-a-principal-of-its-own`. `backend_of` fills it. `a_drive_that_host_toml_names` in `src/tests/backend.rs` compares the backend with the host `hst-21fe31dfa154a261626bf854046fd227` of its `host.toml`, the store-sync scenario of its name, and each other test that writes `Backend::Cloud`, in `src/tests/sync.rs` and `tests/cloud.rs`, gives its host. True when `devenv shell -- moon run resident:test-files -- tests::backend` passes.
 
 ## 3. The commit checks each event before LiveStore takes any
 

@@ -29,7 +29,7 @@ use weir_attach::{write_attachment, CallError, Failure, Origin, SyncToken};
 use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
-use super::{note, runtime, schema, Asked};
+use super::{note, runtime, schema, Asked, HOST};
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens};
 
@@ -451,7 +451,8 @@ fn a_cloud_served_on_this_machine() {
         assert_eq!(
             store.backend(),
             &Backend::Cloud {
-                origin: Origin::of_address(&server.origin).unwrap()
+                origin: Origin::of_address(&server.origin).unwrap(),
+                host: HOST.to_string(),
             }
         );
         let upgrade = server.upgrades_once(1).await.remove(0);
@@ -572,7 +573,8 @@ fn an_object_that_cannot_be_reached() {
         assert_eq!(
             store.backend(),
             &Backend::Cloud {
-                origin: Origin::of_address(&origin).unwrap()
+                origin: Origin::of_address(&origin).unwrap(),
+                host: HOST.to_string(),
             }
         );
         store
