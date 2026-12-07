@@ -1,8 +1,14 @@
 //! The Rust of a store's schema: typify's types from each version's
 //! document, LiveStore's `Event` derive on each event, and weir's
-//! `SchemaType` impls for each other type. The Rust of a
-//! schema of calls is typify's types alone, which need serde and nothing
-//! else (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! `SchemaType` impls for each other type. The Rust of a schema of calls
+//! is typify's types alone, with no LiveStore item
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). Each
+//! version's module of either form holds the text of its files, and
+//! `mod.rs` lists the versions and the events or bodies and gives the
+//! check of a value against its version through weir-instance, so a
+//! store's Rust needs serde, serde_json and weir-instance beside LiveStore,
+//! and the Rust of calls those three alone
+//! (weir-instance-holds-the-one-check-of-a-value-against-its-version).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -48,12 +54,57 @@ pub fn rust(schema: &Schema) -> Result<Files, GenerateError> {
         modules.push(quote!(pub mod #name;));
     }
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
-    let file = layout(quote!(#(#modules)*))?;
+    let lists = lists(schema);
+    let file = layout(quote! {
+        #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
+        #(#modules)*
+        #lists
+    })?;
     files.insert(
         "mod.rs".into(),
         format!("{}{file}", comment(schema.form, &versions_words(&numbers))),
     );
     Ok(files)
+}
+
+/// What `mod.rs` holds after its modules, for both forms: the versions in
+/// order, each name `v<N>.<Name>` by version and then by name, each
+/// version's `SCHEMA`, and `check`, which holds a value to its version
+/// through weir-instance
+/// (weir-instance-holds-the-one-check-of-a-value-against-its-version).
+fn lists(schema: &Schema) -> TokenStream {
+    let numbers = schema
+        .versions
+        .iter()
+        .map(|version| proc_macro2::Literal::u32_unsuffixed(version.number));
+    let mut names = Vec::new();
+    for version in &schema.versions {
+        let mut events: Vec<String> = version.events.iter().map(|e| e.event_name()).collect();
+        events.sort();
+        names.extend(events);
+    }
+    let modules = schema
+        .versions
+        .iter()
+        .map(|version| format_ident!("v{}", version.number));
+    quote! {
+        /// The number of each version of the schema, in order.
+        pub const VERSIONS: &[u32] = &[#(#numbers),*];
+        /// The name `v<N>.<Name>` of each event or body, by version and
+        /// then by name.
+        pub const NAMES: &[&str] = &[#(#names),*];
+        /// The text of each version's files.
+        const SCHEMA: &[::weir_instance::Version<'static>] = &[#(#modules::SCHEMA),*];
+        /// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one
+        /// check does: every limit and format of the file, with the
+        /// version's own shared definitions, fetching nothing.
+        pub fn check(
+            name: &str,
+            args: &::serde_json::Value,
+        ) -> ::std::result::Result<(), ::weir_instance::Refused> {
+            ::weir_instance::check(SCHEMA, name, args)
+        }
+    }
 }
 
 /// The comment at the top of each file the generator writes from a schema

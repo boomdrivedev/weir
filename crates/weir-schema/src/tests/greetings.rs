@@ -85,6 +85,24 @@ fn the_rust_of_calls_names_no_livestore_item() {
     }
 }
 
+#[test]
+fn the_rust_of_calls_declares_no_event() {
+    let files = rust(&greetings()).unwrap();
+    let file = syn::parse_file(&files["mod.rs"]).unwrap();
+    let declared: Vec<String> = file
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            syn::Item::Enum(item) => Some(item.ident.to_string()),
+            syn::Item::Struct(item) => Some(item.ident.to_string()),
+            syn::Item::Type(item) => Some(item.ident.to_string()),
+            _ => None,
+        })
+        .collect();
+    assert!(!declared.iter().any(|name| name == "Event"), "{declared:?}");
+    assert!(files["mod.rs"].contains("pub fn check("));
+}
+
 /// The Rust of calls alone, written into or read from `dir`.
 fn rust_of_calls(dir: &std::path::Path) -> Outputs<'_> {
     Outputs {

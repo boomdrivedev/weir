@@ -8,8 +8,13 @@
 //! file and its place. From a schema it accepts, it writes the tool's Rust
 //! event types for LiveStore's Rust client, and the TypeScript events of
 //! the cloud and the page, LiveStore's `Events.synced` with their Effect
-//! Schema and the map of each event's permission. Its check writes nothing,
-//! and fails where what a folder holds differs from what it would write.
+//! Schema and the map of each event's permission. The Rust, of a store's
+//! schema or of a schema of calls, holds each version's files, the lists
+//! of the versions and of the events or bodies by name, and the check of a
+//! value against its version through weir-instance
+//! (weir-instance-holds-the-one-check-of-a-value-against-its-version).
+//! Its check writes nothing, and fails where what a folder holds differs
+//! from what it would write.
 #![deny(missing_docs)]
 
 mod check;

@@ -1,7 +1,9 @@
-//! The test schema's generated Rust, built against LiveStore's Rust client:
-//! each event is a LiveStore event under its name, and reads and writes its
-//! JSON as its schema gives it
-//! (each-stores-events-have-one-schema-and-one-generator).
+//! The test schema's generated Rust, built against LiveStore's Rust client
+//! and weir-instance: each event is a LiveStore event under its name, reads
+//! and writes its JSON as its schema gives it, and is held to its version
+//! by the generated `check`
+//! (each-stores-events-have-one-schema-and-one-generator,
+//! weir-instance-holds-the-one-check-of-a-value-against-its-version).
 
 // The generated Rust as weir-schema wrote it, which its tests hold byte for
 // byte, so the crate's format task leaves it as prettyplease laid it out.
@@ -101,4 +103,56 @@ fn a_text_past_its_pattern_reads_in_rust() {
     json["id"] = Value::from("not a note's identity");
     let note: notes::v1::NoteWritten = serde_json::from_value(json).unwrap();
     assert_eq!(note.id.as_str(), "not a note's identity");
+}
+
+/// The instances each event's file refuses, by the event's name.
+fn refused() -> serde_json::Map<String, Value> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/notes/refused.json");
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn the_test_schemas_lists() {
+    assert_eq!(notes::VERSIONS, [1, 2]);
+    assert_eq!(
+        notes::NAMES,
+        ["v1.NoteArchived", "v1.NoteWritten", "v2.NoteWritten"]
+    );
+}
+
+#[test]
+fn the_test_schemas_instances_in_rust() {
+    let refused = refused();
+    for name in notes::NAMES {
+        let (version, event) = name.trim_start_matches('v').split_once('.').unwrap();
+        for example in examples(version.parse().unwrap(), event) {
+            let held = notes::check(name, &example);
+            assert!(held.is_ok(), "{name} refuses {example}: {held:?}");
+        }
+        let instances = refused[*name].as_array().unwrap();
+        assert!(!instances.is_empty(), "{name} has no refused instance");
+        for instance in instances {
+            let held = notes::check(name, instance);
+            assert!(
+                matches!(held, Err(weir_instance::Refused::Failed { .. })),
+                "{name} does not refuse {instance}: {held:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_text_past_its_pattern_checked() {
+    let mut json = written();
+    json["id"] = Value::from("not a note's identity");
+    assert_eq!(
+        notes::check("v1.NoteWritten", &json),
+        Err(weir_instance::Refused::Failed {
+            name: "v1.NoteWritten".to_string(),
+            failures: vec![weir_instance::Failure {
+                at: "/id".to_string(),
+                keyword: "pattern".to_string(),
+            }],
+        })
+    );
 }
