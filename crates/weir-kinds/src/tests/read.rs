@@ -86,7 +86,7 @@ fn a_kind_with_no_stages_holds_what_any_kind_holds() {
 }
 
 // A kind that lands with no stages may name its landing fix and its bound.
-// A test named for a scenario keeps its name, the fix in it the landing fix.
+// In the test's name, "fix" means the landing fix.
 
 #[test]
 fn a_kind_that_lands_with_no_stages_names_its_fix() {

@@ -1,6 +1,5 @@
-//! The built-in adapters of the statement in boomdrivedev/blueprints
-//! `design/weir/requirements.md`, held once so every host runs one copy of
-//! each.
+//! weir's built-in adapters, the folder drop and the meeting file, and the
+//! signals-folder import, held once so every host runs one copy of each.
 //!
 //! The folder drop and the meeting file are adapters like any other: each
 //! is a function from paths to an adapter's lines, which a host takes as it
