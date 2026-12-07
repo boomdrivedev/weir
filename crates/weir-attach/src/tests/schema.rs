@@ -221,6 +221,18 @@ fn a_negative_size() {
 }
 
 #[test]
+fn a_size_past_what_javascript_holds() {
+    assert!(!takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(HELLO, 9_007_199_254_740_992)])
+    ));
+    assert!(takes(
+        "FileUploadsRequest",
+        &uploads_request(vec![file(HELLO, 9_007_199_254_740_991)])
+    ));
+}
+
+#[test]
 fn too_many_files() {
     let files = |count: usize| vec![file(HELLO, 5); count];
     assert!(!takes("FileUploadsRequest", &uploads_request(files(65))));

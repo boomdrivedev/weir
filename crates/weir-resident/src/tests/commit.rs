@@ -74,7 +74,7 @@ fn events_held_across_an_end() {
 /// The tests' schema, with a materializer that fails from its second
 /// call on: the session's materializes a commit first, and then the
 /// leader's fails, which stops the leader with its cause.
-fn failing_on_the_leader() -> Arc<Schema> {
+pub(crate) fn failing_on_the_leader() -> Arc<Schema> {
     let calls = Arc::new(AtomicUsize::new(0));
     Schema::builder()
         .table(

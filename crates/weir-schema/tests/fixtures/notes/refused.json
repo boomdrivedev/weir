@@ -301,6 +301,23 @@
         "name": "Ada"
       },
       "written_at": "2026-11-30T09:15:00Z"
+    },
+    {
+      "id": "note-0a1b2c3d",
+      "title": "Groceries",
+      "body": {
+        "kind": "plain",
+        "text": "Milk, bread and eggs."
+      },
+      "tags": ["urgent"],
+      "labels": {},
+      "words": 4,
+      "weight": 0.25,
+      "pinned": true,
+      "author": {
+        "name": "Ada"
+      },
+      "written_at": "soon"
     }
   ],
   "v2.NoteWritten": [
@@ -375,6 +392,13 @@
     {
       "id": "note-0a1b2c3d",
       "revision": 2,
+      "links": {},
+      "priority": "low"
+    },
+    {
+      "id": "note-0a1b2c3d",
+      "revision": 9007199254740992,
+      "text": "Tea.",
       "links": {},
       "priority": "low"
     }

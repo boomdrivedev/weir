@@ -30,7 +30,7 @@
           "required": ["kind", "url"],
           "properties": {
             "kind": { "const": "link" },
-            "url": { "type": "string", "format": "uri" },
+            "url": { "type": "string", "pattern": "^https?://" },
             "caption": { "type": "string" }
           }
         }

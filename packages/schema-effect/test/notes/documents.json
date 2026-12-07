@@ -32,7 +32,7 @@
                 "const": "link"
               },
               "url": {
-                "format": "uri",
+                "pattern": "^https?://",
                 "type": "string"
               }
             },
@@ -95,7 +95,7 @@
             "additionalProperties": false,
             "properties": {
               "email": {
-                "format": "email",
+                "pattern": "^[^@\\s]+@[^@\\s]+$",
                 "type": "string"
               },
               "name": {
@@ -208,6 +208,7 @@
             "type": "object"
           },
           "moved_from": {
+            "maximum": 9007199254740991,
             "type": [
               "integer",
               "null"
@@ -221,6 +222,7 @@
             "type": "string"
           },
           "revision": {
+            "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
           },
