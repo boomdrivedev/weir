@@ -52,3 +52,21 @@ impl ::livestore_schema::SchemaType for NoteId {
         <::std::string::String as ::livestore_schema::SchemaType>::schema()
     }
 }
+/// The text of each file of the version, as the schema's folder
+/// holds it.
+pub const SCHEMA: ::weir_instance::Version<'static> = ::weir_instance::Version {
+    number: 1,
+    shared: ::std::option::Option::Some(
+        "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"$comment\": \"The definitions that version 1's events share.\",\n  \"$defs\": {\n    \"note_id\": {\n      \"description\": \"A note's identity.\",\n      \"type\": \"string\",\n      \"pattern\": \"^note-[0-9a-z]{8,32}$\"\n    }\n  }\n}\n",
+    ),
+    files: &[
+        (
+            "NoteArchived",
+            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"description\": \"A note was archived.\",\n  \"x-permission\": \"fw.map.edit\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"id\"],\n  \"properties\": {\n    \"id\": { \"$ref\": \"shared.schema.json#/$defs/note_id\" }\n  },\n  \"examples\": [{ \"id\": \"note-0a1b2c3d\" }]\n}\n",
+        ),
+        (
+            "NoteWritten",
+            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"description\": \"A note was written.\",\n  \"x-permission\": \"fw.read\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"id\", \"text\"],\n  \"properties\": {\n    \"id\": { \"$ref\": \"shared.schema.json#/$defs/note_id\" },\n    \"text\": { \"type\": \"string\", \"minLength\": 1, \"maxLength\": 2000 }\n  },\n  \"examples\": [\n    { \"id\": \"note-0a1b2c3d\", \"text\": \"Milk and bread.\" },\n    { \"id\": \"note-groceries2026\", \"text\": \"Eggs.\" }\n  ]\n}\n",
+        ),
+    ],
+};

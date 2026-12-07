@@ -1,7 +1,9 @@
-//! The test schema's generated Rust, built against LiveStore's Rust client:
-//! each event is a LiveStore event under its name, and reads and writes its
-//! JSON as its schema gives it
-//! (each-stores-events-have-one-schema-and-one-generator).
+//! The test schema's generated Rust, built against LiveStore's Rust client
+//! and weir-instance: each event is a LiveStore event under its name, reads
+//! and writes its JSON as its schema gives it, and is held to its version
+//! by the generated `check`
+//! (each-stores-events-have-one-schema-and-one-generator,
+//! weir-instance-holds-the-one-check-of-a-value-against-its-version).
 
 // The generated Rust as weir-schema wrote it, which its tests hold byte for
 // byte, so the crate's format task leaves it as prettyplease laid it out.
@@ -101,4 +103,187 @@ fn a_text_past_its_pattern_reads_in_rust() {
     json["id"] = Value::from("not a note's identity");
     let note: notes::v1::NoteWritten = serde_json::from_value(json).unwrap();
     assert_eq!(note.id.as_str(), "not a note's identity");
+}
+
+/// The instances each event's file refuses, by the event's name.
+fn refused() -> serde_json::Map<String, Value> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/notes/refused.json");
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn the_test_schemas_lists() {
+    assert_eq!(notes::VERSIONS, [1, 2]);
+    assert_eq!(
+        notes::NAMES,
+        ["v1.NoteArchived", "v1.NoteWritten", "v2.NoteWritten"]
+    );
+}
+
+#[test]
+fn the_test_schemas_instances_in_rust() {
+    let refused = refused();
+    for name in notes::NAMES {
+        let (version, event) = name.trim_start_matches('v').split_once('.').unwrap();
+        for example in examples(version.parse().unwrap(), event) {
+            let held = notes::check(name, &example);
+            assert!(held.is_ok(), "{name} refuses {example}: {held:?}");
+        }
+        let instances = refused[*name].as_array().unwrap();
+        assert!(!instances.is_empty(), "{name} has no refused instance");
+        for instance in instances {
+            let held = notes::check(name, instance);
+            assert!(
+                matches!(held, Err(weir_instance::Refused::Failed { .. })),
+                "{name} does not refuse {instance}: {held:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_text_past_its_pattern_checked() {
+    let mut json = written();
+    json["id"] = Value::from("not a note's identity");
+    assert_eq!(
+        notes::check("v1.NoteWritten", &json),
+        Err(weir_instance::Refused::Failed {
+            name: "v1.NoteWritten".to_string(),
+            failures: vec![weir_instance::Failure {
+                at: "/id".to_string(),
+                keyword: "pattern".to_string(),
+            }],
+        })
+    );
+}
+
+/// The variant an `Event` takes, by its name in the enum. The match names
+/// each variant, so a variant more or less does not build.
+fn variant(event: &notes::Event) -> &'static str {
+    match event {
+        notes::Event::NoteArchived(_) => "NoteArchived",
+        notes::Event::NoteWritten(_) => "NoteWritten",
+        notes::Event::V2NoteWritten(_) => "V2NoteWritten",
+    }
+}
+
+/// The first example of v1.NoteArchived.
+fn archived() -> Value {
+    examples(1, "NoteArchived").remove(0)
+}
+
+#[test]
+fn the_test_schemas_variants() {
+    let events = [
+        notes::Event::NoteArchived(serde_json::from_value(archived()).unwrap()),
+        notes::Event::NoteWritten(serde_json::from_value(written()).unwrap()),
+        notes::Event::V2NoteWritten(
+            serde_json::from_value(examples(2, "NoteWritten").remove(0)).unwrap(),
+        ),
+    ];
+    let named: Vec<(&str, &str)> = events
+        .iter()
+        .map(|event| (variant(event), event.name()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            ("NoteArchived", "v1.NoteArchived"),
+            ("NoteWritten", "v1.NoteWritten"),
+            ("V2NoteWritten", "v2.NoteWritten"),
+        ]
+    );
+    assert_eq!(notes::Event::NAMES, notes::NAMES);
+}
+
+#[test]
+fn an_events_parts() {
+    let example = examples(2, "NoteWritten").remove(0);
+    let note: notes::v2::NoteWritten = serde_json::from_value(example.clone()).unwrap();
+    let event = notes::Event::from(note);
+    assert_eq!(event.name(), "v2.NoteWritten");
+    assert_eq!(event.version(), 2);
+    assert_eq!(event.args(), example);
+}
+
+#[test]
+fn an_example_read() {
+    let event = notes::Event::read("v1.NoteWritten", written()).unwrap();
+    assert_eq!(variant(&event), "NoteWritten");
+    assert_eq!(event.args(), written());
+}
+
+#[test]
+fn a_refused_instance_not_read() {
+    let instances = refused()["v1.NoteArchived"].as_array().unwrap().clone();
+    assert!(!instances.is_empty());
+    for instance in instances {
+        let checked = notes::check("v1.NoteArchived", &instance).unwrap_err();
+        assert!(
+            matches!(checked, weir_instance::Refused::Failed { .. }),
+            "{checked:?}"
+        );
+        let read = notes::Event::read("v1.NoteArchived", instance);
+        assert_eq!(read, Err(checked));
+    }
+}
+
+#[test]
+fn a_name_of_no_event() {
+    let read = notes::Event::read("v1.NoteDeleted", archived());
+    let refused = read.unwrap_err();
+    assert_eq!(
+        refused,
+        weir_instance::Refused::Unknown {
+            name: "v1.NoteDeleted".to_string(),
+        }
+    );
+    assert_eq!(refused.to_string(), "the schema holds no `v1.NoteDeleted`");
+}
+
+#[test]
+fn an_event_made_past_its_limit() {
+    let mut note: notes::v1::NoteWritten = serde_json::from_value(written()).unwrap();
+    note.title = Some("t".repeat(201));
+    let input = notes::Event::from(note).input();
+    assert_eq!(
+        input.unwrap_err(),
+        weir_instance::Refused::Failed {
+            name: "v1.NoteWritten".to_string(),
+            failures: vec![weir_instance::Failure {
+                at: "/title".to_string(),
+                keyword: "maxLength".to_string(),
+            }],
+        }
+    );
+}
+
+#[test]
+fn an_event_that_passes() {
+    let note: notes::v1::NoteWritten = serde_json::from_value(written()).unwrap();
+    let input = notes::Event::from(note).input().unwrap();
+    assert_eq!(input.name(), "v1.NoteWritten");
+    assert_eq!(input.args(), &written());
+}
+
+#[test]
+fn written_and_read_back() {
+    let note: notes::v1::NoteArchived = serde_json::from_value(archived()).unwrap();
+    let event = notes::Event::from(note);
+    let form = serde_json::to_value(&event).unwrap();
+    assert_eq!(
+        form,
+        serde_json::json!({"name": "v1.NoteArchived", "args": archived()})
+    );
+    let read: notes::Event = serde_json::from_value(form).unwrap();
+    assert_eq!(read, event);
+}
+
+#[test]
+fn a_written_form_of_refused_arguments() {
+    for instance in refused()["v1.NoteArchived"].as_array().unwrap() {
+        let form = serde_json::json!({"name": "v1.NoteArchived", "args": instance});
+        let read = serde_json::from_value::<notes::Event>(form);
+        assert!(read.is_err(), "{read:?}");
+    }
 }

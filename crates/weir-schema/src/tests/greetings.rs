@@ -40,7 +40,7 @@ fn refused() -> serde_json::Map<String, Value> {
 fn the_test_schema_of_calls_is_a_schema_of_calls() {
     let schema = greetings();
     assert_eq!(schema.form, Form::Calls);
-    let bodies = holds_its_instances(&schema, &refused());
+    let bodies = holds_its_instances(&schema, &fixtures().join("schema"), &refused());
     assert_eq!(bodies, ["v1.GreetAnswer", "v1.GreetRequest"]);
 }
 
@@ -83,6 +83,24 @@ fn the_rust_of_calls_names_no_livestore_item() {
             assert!(!text.contains(item), "{name} names {item}");
         }
     }
+}
+
+#[test]
+fn the_rust_of_calls_declares_no_event() {
+    let files = rust(&greetings()).unwrap();
+    let file = syn::parse_file(&files["mod.rs"]).unwrap();
+    let declared: Vec<String> = file
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            syn::Item::Enum(item) => Some(item.ident.to_string()),
+            syn::Item::Struct(item) => Some(item.ident.to_string()),
+            syn::Item::Type(item) => Some(item.ident.to_string()),
+            _ => None,
+        })
+        .collect();
+    assert!(!declared.iter().any(|name| name == "Event"), "{declared:?}");
+    assert!(files["mod.rs"].contains("pub fn check("));
 }
 
 /// The Rust of calls alone, written into or read from `dir`.

@@ -45,7 +45,7 @@ use weir_bounded::{Halt, TRY_FOR};
 use super::backend::{attachment, failed, refused_key, Refusing};
 use super::commit::failing_on_the_leader;
 use super::health::once;
-use super::{note, runtime, schema, Asked};
+use super::{note, runtime, schema, spoken, Asked, HOST};
 use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens, REFUSAL_KEPT_FOR};
@@ -319,7 +319,7 @@ async fn synced_with(
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment(origin, &[DRIVE])).unwrap();
-    let mut opening = Opening::new(state, "notes", DRIVE, schema);
+    let mut opening = Opening::new(state, "notes", DRIVE, schema, spoken());
     opening.attached = Some(Attached { host_toml, tokens });
     open(opening, tasks, CancellationToken::new())
         .await
@@ -718,7 +718,8 @@ fn a_cloud_served_on_this_machine() {
         assert_eq!(
             store.backend(),
             &Backend::Cloud {
-                origin: Origin::of_address(&server.origin).unwrap()
+                origin: Origin::of_address(&server.origin).unwrap(),
+                host: HOST.to_string(),
             }
         );
         let upgrade = server.upgrades_once(1).await.remove(0);
@@ -839,7 +840,8 @@ fn an_object_that_cannot_be_reached() {
         assert_eq!(
             store.backend(),
             &Backend::Cloud {
-                origin: Origin::of_address(&origin).unwrap()
+                origin: Origin::of_address(&origin).unwrap(),
+                host: HOST.to_string(),
             }
         );
         store
