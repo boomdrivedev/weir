@@ -1,7 +1,8 @@
-//! The host's key is stored and read only through `/usr/bin/security`,
-//! passed on its standard input and never on a command line, and no key is
-//! stored on any other operating system
-//! (the-hosts-key-is-read-through-macos-own-security).
+//! On macOS the host's key is stored and read only through
+//! `/usr/bin/security`, passed on its standard input and never on a
+//! command line, and no key is stored on an operating system other than
+//! macOS and Linux (the-hosts-key-is-read-through-macos-own-security,
+//! the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 
 use std::path::Path;
 
@@ -58,11 +59,14 @@ fn the_key_on_no_command_line() {
 #[test]
 fn another_operating_system() {
     let scratch = tempfile::tempdir().unwrap();
-    let Err(error) = credential_store_for("linux") else {
-        panic!("a store on linux");
+    let Err(error) = credential_store_for("freebsd") else {
+        panic!("a store on freebsd");
     };
-    assert_eq!(error, KeyError::NoStore("linux".into()));
-    assert!(error.to_string().contains("linux"), "{error}");
+    assert_eq!(error, KeyError::NoStore("freebsd".into()));
+    assert_eq!(
+        error.to_string(),
+        "freebsd has no credential store that weir keeps a host's key in: weir keeps it in the macOS keychain, or on Linux as a credential that systemd-creds encrypts"
+    );
     assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0);
 }
 
