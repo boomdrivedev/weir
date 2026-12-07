@@ -12,11 +12,13 @@ kit = ["tokio/test-util"]
 
 [dependencies]
 livestore.workspace = true
+livestore-core.workspace = true
 livestore-schema.workspace = true
 livestore-sync.workspace = true
 livestore-sync-cf.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
+futures-core.workspace = true
 tokio-tungstenite.workspace = true
 rustls.workspace = true
 weir-attach = { path = "../weir-attach" }
@@ -47,6 +49,9 @@ weir-schema = { path = "../weir-schema" }
 # The test of a store's end holds a forked child between its fork and the
 # start of its program with close, write and read.
 libc.workspace = true
+# LiveStore's own mock sync backend, from the feature `testing`, which the
+# tests of a store's sync health sync with in place of the cloud.
+livestore-sync = { workspace = true, features = ["testing"] }
 # The tests' events, and the stand-in member's routes of the cloud's stage.
 serde.workspace = true
 serde_json.workspace = true

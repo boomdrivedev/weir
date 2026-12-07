@@ -1,28 +1,44 @@
 //! How a store syncs with the cloud: which backend it has, the address it
 //! syncs at, the sync token that each connection carries, when the sync
-//! stops asking for tokens, and the TLS setup for the sync's socket.
+//! stops asking for tokens, which it keeps in the store's sync health, the
+//! watch on LiveStore's backend, and the TLS setup for the sync's socket.
 //!
 //! A store syncs only with its own object in the cloud, and only while
 //! `host.toml` names the store's drive. Otherwise it has no backend and
 //! nothing leaves the host
 //! (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//!
+//! The watch wraps the backend of a store's sync, passes each call to it,
+//! and keeps the last failure of a connection, of an item of a pull, of a
+//! push and of a ping in the store's sync health, in the error's own words
+//! at the time of the store's clock. A server's answer to a push that it
+//! is ahead is no failure, since the sync pulls and pushes again after it
+//! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
 
 use std::fmt;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::{Context, Poll};
 
-use livestore_sync::{InitialSyncOptions, OnBackendIdMismatch, OnSyncError, SyncOptions};
-use livestore_sync_cf::make_ws_sync;
+use futures_core::Stream;
+use livestore_core::GlobalEvent;
+use livestore_sync::{
+    BackendMetadata, ConnectError, InitialSyncOptions, OnBackendIdMismatch, OnSyncError, PingError,
+    PullCursor, PullError, PullOptions, PullResItem, PullStream, PushError, Supports, SyncBackend,
+    SyncBackendConstructor, SyncOptions,
+};
 use livestore_sync_cf::transport::{upgrade_headers, ClientOptions, UpgradeHeaders};
 use time::OffsetDateTime;
+use tokio::sync::watch;
 use url::Url;
 use weir_attach::{
     read_attachment, sync_token, CallError, CallLabels, KeyStore, Origin, SyncToken,
 };
 use weir_bounded::{Halt, TRY_FOR};
 
+use crate::health::Memory;
 use crate::store::{DriveId, OpenError};
 
 /// A store's backend. It is decided when the store opens and does not
@@ -186,16 +202,22 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
     })
 }
 
-/// The leader's sync options for a store with the backend `backend`, or a
-/// refusal naming the cloud's origin when its address does not parse.
+/// The leader's sync options for a store with the backend `backend`, with
+/// the memory of its sync's health where the backend is the cloud's
+/// object, or a refusal naming the cloud's origin when its address does
+/// not parse.
 ///
 /// With no backend, a sync failure cannot be a network problem, so the
 /// leader stops and records the cause, and every later commit fails with
 /// that cause.
 ///
-/// With the cloud's object as backend, `livestore-sync-cf` syncs at
-/// [`url_of`], with no payload, taking each upgrade's headers from
-/// [`headers`]. It pulls live. Opening the store does not wait for the
+/// With the cloud's object as backend, the backend that `make` makes from
+/// the sync's address and its client options syncs at [`url_of`], with no
+/// payload, taking each upgrade's headers from [`headers`], which keeps
+/// its failures and its refusal in the memory made here, at the store's
+/// opening; a store's opening gives `livestore-sync-cf`'s `make_ws_sync`.
+/// The watch of [`watched`] wraps that backend and keeps its failures in
+/// the same memory. It pulls live. Opening the store does not wait for the
 /// network. A failed sync leaves the store open, and LiveStore retries it
 /// on its own backoff. If the cloud's object holds a different log from
 /// the one the store synced with, the leader stops rather than drop the
@@ -211,41 +233,45 @@ pub(crate) fn leader_sync(
     store_id: &str,
     tokens: Option<Arc<dyn Tokens>>,
     halt: &Halt,
-) -> Result<SyncOptions, OpenError> {
+    make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
+) -> Result<(SyncOptions, Option<Arc<Memory>>), OpenError> {
     Ok(match (backend, tokens) {
-        (Backend::Cloud { origin }, Some(tokens)) => SyncOptions {
-            backend: Some(make_ws_sync(
-                url_of(origin)?.as_str(),
-                ClientOptions {
-                    upgrade_headers: Some(headers(store_id, tokens, halt)),
-                    connect_timeout: Some(TRY_FOR),
-                    ..ClientOptions::default()
-                },
-            )),
-            live_pull: Some(true),
-            initial_sync: InitialSyncOptions::Skip,
-            on_sync_error: OnSyncError::Ignore,
-            on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
-            ..SyncOptions::default()
-        },
-        _ => SyncOptions {
-            on_sync_error: OnSyncError::Shutdown,
-            ..SyncOptions::default()
-        },
+        (Backend::Cloud { origin }, Some(tokens)) => {
+            let memory = Memory::new(halt);
+            let sync = SyncOptions {
+                backend: Some(watched(
+                    memory.clone(),
+                    make(
+                        url_of(origin)?.as_str(),
+                        ClientOptions {
+                            upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
+                            connect_timeout: Some(TRY_FOR),
+                            ..ClientOptions::default()
+                        },
+                    ),
+                )),
+                live_pull: Some(true),
+                initial_sync: InitialSyncOptions::Skip,
+                on_sync_error: OnSyncError::Ignore,
+                on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
+                ..SyncOptions::default()
+            };
+            (sync, Some(memory))
+        }
+        _ => (
+            SyncOptions {
+                on_sync_error: OnSyncError::Shutdown,
+                ..SyncOptions::default()
+            },
+            None,
+        ),
     })
 }
 
-/// What a store's sync keeps in memory while the store is open: the token
-/// it holds, and the refusal that made it stop asking, if any.
-#[derive(Default)]
-struct Asks {
-    held: Option<SyncToken>,
-    refused: Option<String>,
-}
-
-/// Locks the asks, even if a thread panicked while holding the lock.
-fn asks(asks: &Mutex<Asks>) -> MutexGuard<'_, Asks> {
-    asks.lock().unwrap_or_else(PoisonError::into_inner)
+/// Locks the token that a store's sync holds, even if a thread panicked
+/// while holding the lock.
+fn held(held: &Mutex<Option<SyncToken>>) -> MutexGuard<'_, Option<SyncToken>> {
+    held.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Supplies the upgrade headers for each connection of the store
@@ -259,21 +285,29 @@ fn asks(asks: &Mutex<Asks>) -> MutexGuard<'_, Asks> {
 /// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
 ///
 /// A failed request, or a store that `halt` marks as shut, fails that
-/// connection with a message that contains no token. If the request failed
-/// in a way that a later ask cannot get past, for example because the
-/// cloud refused the host's key or the drive, or `host.toml` no longer
-/// attaches the host, the provider remembers the refusal and fails every
-/// later connection with it, without asking again until the store is
-/// reopened (a-host-has-no-runner). A `Busy` failure, or one that did not
-/// reach the cloud, is one weir's policy tried again already, and leaves
-/// LiveStore's backoff to ask again at the next connection.
-pub(crate) fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeaders {
-    let memory: Arc<Mutex<Asks>> = Arc::default();
+/// connection with a message that contains no token. Each failed request
+/// is the last error in `memory`, the store's sync health, in words that
+/// name the store. If the request failed in a way that a later ask cannot
+/// get past, for example because the cloud refused the host's key or the
+/// drive, or `host.toml` no longer attaches the host, the provider keeps
+/// the refusal in `memory` too, and fails every later connection with it,
+/// without asking again until the store is reopened (a-host-has-no-runner).
+/// A `Busy` failure, or one that did not reach the cloud, is one weir's
+/// policy tried again already, and leaves LiveStore's backoff to ask again
+/// at the next connection.
+pub(crate) fn headers(
+    store_id: &str,
+    tokens: Arc<dyn Tokens>,
+    halt: &Halt,
+    memory: Arc<Memory>,
+) -> UpgradeHeaders {
+    let holding: Arc<Mutex<Option<SyncToken>>> = Arc::default();
     let store_id = store_id.to_string();
     let halt = halt.clone();
     upgrade_headers(move || {
-        let (tokens, memory, store_id, halt) = (
+        let (tokens, holding, memory, store_id, halt) = (
             tokens.clone(),
+            holding.clone(),
             memory.clone(),
             store_id.clone(),
             halt.clone(),
@@ -284,32 +318,122 @@ pub(crate) fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> U
                     format!("the store {store_id} is shut, so its sync asks for no token").into(),
                 );
             }
-            let holding = {
-                let kept = asks(&memory);
-                if let Some(why) = &kept.refused {
-                    return Err(format!(
-                        "the sync of {store_id} asks for no token until the store opens again: {why}"
-                    )
-                    .into());
-                }
-                kept.held.clone()
-            };
-            let answer = tokens.token(&store_id, holding, &halt).await;
+            if let Some(refusal) = memory.refusal() {
+                return Err(refusal.into());
+            }
+            let kept = held(&holding).clone();
+            let answer = tokens.token(&store_id, kept, &halt).await;
             let given = match answer {
                 Ok(given) => given,
                 Err(error) => {
                     let why = error.to_string();
                     if !error.is_tried_again() {
-                        asks(&memory).refused = Some(why.clone());
+                        memory.refuse(format!(
+                            "the sync of {store_id} asks for no token until the store opens again: {why}"
+                        ));
                     }
-                    return Err(format!("no sync token of {store_id}: {why}").into());
+                    let words = format!("no sync token of {store_id}: {why}");
+                    memory.failed(words.clone());
+                    return Err(words.into());
                 }
             };
             let authorization = format!("Bearer {}", given.token());
-            asks(&memory).held = Some(given);
+            *held(&holding) = Some(given);
             Ok(vec![("authorization".to_string(), authorization)])
         }
     })
+}
+
+/// The constructor of LiveStore's backend that `make` constructs, each
+/// backend it makes wrapped in the watch, which keeps its failures in
+/// `memory`.
+pub(crate) fn watched(memory: Arc<Memory>, make: SyncBackendConstructor) -> SyncBackendConstructor {
+    Arc::new(move |args| {
+        let (made, memory) = (make(args), memory.clone());
+        Box::pin(async move {
+            let inner = made.await?;
+            Ok(Arc::new(Watched { inner, memory }) as Arc<dyn SyncBackend>)
+        })
+    })
+}
+
+/// LiveStore's backend of a store's sync, watched: each call passes to the
+/// backend it wraps, and each failure of a connection, of an item of a
+/// pull, of a push but a server's answer that it is ahead, and of a ping
+/// is the last error in `memory`.
+struct Watched {
+    inner: Arc<dyn SyncBackend>,
+    memory: Arc<Memory>,
+}
+
+/// A call of a backend, as LiveStore's trait of a backend gives it.
+type Call<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
+
+impl SyncBackend for Watched {
+    fn connect(&self) -> Call<(), ConnectError> {
+        let (call, memory) = (self.inner.connect(), self.memory.clone());
+        Box::pin(async move {
+            call.await
+                .inspect_err(|error| memory.failed(error.to_string()))
+        })
+    }
+
+    fn pull(&self, cursor: Option<PullCursor>, options: PullOptions) -> PullStream {
+        Box::pin(Pulled {
+            inner: self.inner.pull(cursor, options),
+            memory: self.memory.clone(),
+        })
+    }
+
+    fn push(&self, batch: Vec<GlobalEvent>) -> Call<(), PushError> {
+        let (call, memory) = (self.inner.push(batch), self.memory.clone());
+        Box::pin(async move {
+            call.await.inspect_err(|error| {
+                if !matches!(error, PushError::ServerAhead(_)) {
+                    memory.failed(error.to_string());
+                }
+            })
+        })
+    }
+
+    fn ping(&self) -> Call<(), PingError> {
+        let (call, memory) = (self.inner.ping(), self.memory.clone());
+        Box::pin(async move {
+            call.await
+                .inspect_err(|error| memory.failed(error.to_string()))
+        })
+    }
+
+    fn is_connected(&self) -> watch::Receiver<bool> {
+        self.inner.is_connected()
+    }
+
+    fn metadata(&self) -> BackendMetadata {
+        self.inner.metadata()
+    }
+
+    fn supports(&self) -> Supports {
+        self.inner.supports()
+    }
+}
+
+/// A pull of a watched backend: each item passes as it comes, and each
+/// failed one is the last error in `memory`.
+struct Pulled {
+    inner: PullStream,
+    memory: Arc<Memory>,
+}
+
+impl Stream for Pulled {
+    type Item = Result<PullResItem, PullError>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let polled = self.inner.as_mut().poll_next(cx);
+        if let Poll::Ready(Some(Err(error))) = &polled {
+            self.memory.failed(error.to_string());
+        }
+        polled
+    }
 }
 
 /// Installs `ring` as the process's default `rustls` crypto provider if
