@@ -10,11 +10,14 @@
 //! each other push.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use livestore_sync::testing::{MockSyncBackend, MockSyncBackendOptions, PullFailure, PushFailure};
-use livestore_sync::{PullError, UnknownError};
+use livestore_sync::testing::{
+    ClientIdentity, EventFactory, MockSyncBackend, MockSyncBackendOptions, PullFailure, PushFailure,
+};
+use livestore_sync::{PullError, ServerAheadError, UnknownError};
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -230,6 +233,50 @@ fn a_pull_that_fails() {
         let sync = once(&store, "the pull's error", |sync| sync.last_error.is_some()).await;
         let failure = sync.last_error.unwrap();
         assert!(failure.words.contains(PULL_FAILS), "{failure:?}");
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_server_that_is_ahead() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        let answered = Arc::new(AtomicBool::new(false));
+        let told = answered.clone();
+        let ahead: PushFailure = Arc::new(move |_: &[_]| {
+            told.store(true, Ordering::SeqCst);
+            ServerAheadError {
+                minimum_expected_num: 2,
+                provided_num: 1,
+            }
+            .into()
+        });
+        backend.fail_next_pushes(1, Some(ahead));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        tokio::time::timeout(WAITS, async {
+            while !answered.load(Ordering::SeqCst) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the store pushed nothing");
+        let mut other = EventFactory::new(ClientIdentity::new("another"));
+        let theirs = other.next(
+            "v1.NoteWritten",
+            serde_json::json!({"id": "note-2", "text": "Bread."}),
+        );
+        backend.advance(vec![theirs]).await;
+        holding(&backend, 2).await;
+        let sync = once(&store, "no event waiting", |sync| sync.waiting == 0).await;
+        assert_eq!(sync.last_error, None);
+        let held = backend.events().await;
+        assert_eq!(held[1].args["id"], "note-1", "{held:?}");
         store.shut().await.unwrap();
     });
 }
