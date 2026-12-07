@@ -1,5 +1,5 @@
 //! The pack's protocol cases, `pack/branch/<case>/case.toml`, read and run
-//! against the crate, held to the scenarios of shared-branch-cases
+//! against the crate
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
 //! every-profile-host-and-adapter-passes-the-pack).
 //!

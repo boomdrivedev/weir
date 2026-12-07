@@ -1,5 +1,4 @@
-//! Reading a branch at one tip, held to the scenarios of shared-branch-write
-//! ("A branch is read at one tip") on a remote and on a branch with no
+//! Reading a branch at one tip, on a remote and on a branch with no
 //! remote.
 
 use std::path::Path;

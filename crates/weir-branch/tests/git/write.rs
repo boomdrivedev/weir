@@ -1,6 +1,5 @@
 //! Asking for a write, forming it at the tip, checking it and committing
-//! it, held to the scenarios of shared-branch-write
-//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote).
+//! it (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote).
 
 use std::cell::Cell;
 use std::fs;

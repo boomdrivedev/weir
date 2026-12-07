@@ -1,5 +1,5 @@
-//! The lock that keeps one machine's writers in turn, held to the scenarios
-//! of shared-branch-lock (the-writers-lock-keeps-one-machines-writers-in-turn).
+//! The lock that keeps one machine's writers in turn
+//! (the-writers-lock-keeps-one-machines-writers-in-turn).
 
 use std::cell::Cell;
 use std::fs;
