@@ -1,4 +1,5 @@
-# The example settings document of weir's statement, laid out by taplo,
+# A host's settings document: what a reader's `about` picks from, the
+# people list, the orgs, and the policy's rules in order, laid out by taplo,
 # which owns every TOML file of the tree
 # (each-tracked-file-has-a-formatter), with one table of a host's own after
 # it.
