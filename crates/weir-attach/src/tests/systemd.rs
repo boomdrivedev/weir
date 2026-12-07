@@ -1,0 +1,260 @@
+//! On Linux the host's key is a credential that the user's `systemd-creds`
+//! encrypts, systemd 256 or later, named by its `host.toml`'s path and kept
+//! beside it, and an old or missing systemd keeps no key
+//! (the-hosts-key-is-kept-only-in-the-hosts-credential-store,
+//! a-hosts-key-is-kept-under-the-path-of-its-host-toml).
+//!
+//! Each test runs a script of its own in place of `systemd-creds`, in a
+//! folder apart from the `host.toml`'s, so it runs on any host, and no test
+//! runs the real program. The script records each run's arguments in
+//! `calls`, and what `encrypt` reads on standard input in `stdin`. It seals
+//! by turning each hex digit into a letter, `0` to `g` through `f` to `v`,
+//! and unseals by turning them back, so the key's digits stand nowhere in
+//! the clear in the credential file it writes.
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use base64::Engine;
+
+use super::key::{rfc_8032_key, RFC_8032_SECRET};
+use crate::{HostKey, KeyError, KeyName, KeyStore, SystemdCreds};
+
+/// A folder of the test's own: the script that stands in for
+/// `systemd-creds`, and, apart from it, the folder of a `host.toml`.
+struct Host {
+    scratch: tempfile::TempDir,
+}
+
+impl Host {
+    /// A script that says it is systemd 256.
+    fn new() -> Host {
+        Host::saying("systemd 256 (256.8)\n+PAM +AUDIT -SELINUX")
+    }
+
+    /// A script whose `--version` prints `version`.
+    fn saying(version: &str) -> Host {
+        let scratch = tempfile::tempdir().unwrap();
+        let program = scratch.path().join("program");
+        std::fs::create_dir(&program).unwrap();
+        let script = format!(
+            "#!/bin/sh\n\
+             dir=\"$(dirname \"$0\")\"\n\
+             printf '%s\\n' \"$*\" >> \"$dir/calls\"\n\
+             case \"$1\" in\n\
+             --version) printf '%s\\n' '{version}' ;;\n\
+             encrypt) tee -a \"$dir/stdin\" | tr '0-9a-f' 'g-v' > \"$5\" ;;\n\
+             decrypt) tr 'g-v' '0-9a-f' < \"$4\" ;;\n\
+             *) echo \"no such verb: $1\" >&2; exit 1 ;;\n\
+             esac\n"
+        );
+        let path = program.join("systemd-creds");
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        Host { scratch }
+    }
+
+    /// The script.
+    fn program(&self) -> PathBuf {
+        self.scratch.path().join("program").join("systemd-creds")
+    }
+
+    /// The store, opened on the script.
+    fn store(&self) -> SystemdCreds {
+        SystemdCreds::open(self.program()).unwrap()
+    }
+
+    /// The folder of the `host.toml`, which no test makes.
+    fn folder(&self) -> PathBuf {
+        self.scratch.path().join("config").join("acct-1")
+    }
+
+    /// The name of the key of the `host.toml` in [`Host::folder`].
+    fn name(&self) -> KeyName {
+        KeyName::of(&self.folder().join("host.toml")).unwrap()
+    }
+
+    /// Each run's arguments, one line each.
+    fn calls(&self) -> String {
+        std::fs::read_to_string(self.scratch.path().join("program").join("calls"))
+            .unwrap_or_default()
+    }
+
+    /// What `encrypt` read on standard input, every run's in turn.
+    fn stdin(&self) -> String {
+        std::fs::read_to_string(self.scratch.path().join("program").join("stdin")).unwrap()
+    }
+}
+
+/// The 64 lowercase hex digits of `key`'s private half.
+fn hex_of(key: &HostKey) -> String {
+    key.secret_hex().to_string()
+}
+
+/// Every regular file under `folder`.
+fn files_under(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    files
+}
+
+#[test]
+fn a_key_kept_and_read_back() {
+    let host = Host::new();
+    let (one, two) = (host.store(), host.store());
+    let key = HostKey::make().unwrap();
+    one.keep(&host.name(), &key).unwrap();
+    assert_eq!(one.read(&host.name()).unwrap(), Some(key.clone()));
+    assert_eq!(two.read(&host.name()).unwrap(), Some(key));
+    let another = HostKey::make().unwrap();
+    two.keep(&host.name(), &another).unwrap();
+    assert_eq!(one.read(&host.name()).unwrap(), Some(another.clone()));
+    assert_eq!(two.read(&host.name()).unwrap(), Some(another));
+}
+
+#[test]
+fn the_credentials_name_and_place() {
+    let known = KeyName::of(Path::new("/Users/example/.config/attach/host.toml")).unwrap();
+    assert_eq!(
+        known.credential(),
+        "weir-attach.453ff9fd258fac04eb4e39410d954cb68ffc7ad7b168eb9f941e2a32aacdb405"
+    );
+    let host = Host::new();
+    let name = host.name();
+    let store = host.store();
+    let key = rfc_8032_key();
+    store.keep(&name, &key).unwrap();
+    assert_eq!(store.read(&name).unwrap(), Some(key));
+    let credential = format!("weir-attach.{}", name.account());
+    let folder = host.folder().join("credstore.encrypted");
+    let file = folder.join(&credential);
+    assert!(file.is_file(), "no credential at {}", file.display());
+    assert_eq!(
+        host.calls(),
+        format!(
+            "--version\n\
+             encrypt --user --name={credential} - {file}\n\
+             decrypt --user --name={credential} {file} -\n",
+            file = file.display()
+        )
+    );
+    let mode = std::fs::metadata(&folder).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700, "the folder is the user's alone");
+}
+
+#[test]
+fn the_key_on_no_command_line_and_in_no_clear_file() {
+    let host = Host::new();
+    let key = rfc_8032_key();
+    let store = host.store();
+    store.keep(&host.name(), &key).unwrap();
+    assert_eq!(store.read(&host.name()).unwrap(), Some(key.clone()));
+    let hex = hex_of(&key);
+    assert_eq!(host.stdin(), hex, "encrypt reads the key's digits");
+    let encodings = [
+        hex.clone(),
+        hex.to_uppercase(),
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(RFC_8032_SECRET),
+        base64::engine::general_purpose::STANDARD.encode(RFC_8032_SECRET),
+    ];
+    let calls = host.calls();
+    for encoding in &encodings {
+        assert!(!calls.contains(encoding.as_str()), "{calls}");
+    }
+    let files = files_under(&host.folder());
+    assert_eq!(files.len(), 1, "{files:?}");
+    for file in files {
+        let bytes = std::fs::read(&file).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        for encoding in &encodings {
+            assert!(!text.contains(encoding.as_str()), "{}", file.display());
+        }
+        assert!(
+            !bytes.windows(32).any(|window| window == RFC_8032_SECRET),
+            "{} holds the key's bytes",
+            file.display()
+        );
+    }
+}
+
+#[test]
+fn no_key_kept_under_a_name() {
+    let host = Host::new();
+    assert_eq!(host.store().read(&host.name()).unwrap(), None);
+    assert_eq!(host.calls(), "--version\n");
+    assert!(!host.folder().exists(), "a read made a folder");
+}
+
+#[test]
+fn a_credential_that_is_no_key() {
+    let host = Host::new();
+    let name = host.name();
+    let folder = host.folder().join("credstore.encrypted");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(name.credential()), "wxyz").unwrap();
+    let error = host.store().read(&name).unwrap_err();
+    assert_eq!(
+        error,
+        KeyError::Store {
+            run: "systemd-creds decrypt".into(),
+            why: "gave a credential that is not a host's key of 64 hex digits".into(),
+        }
+    );
+    assert!(!error.to_string().contains("wxyz"), "{error}");
+}
+
+#[test]
+fn an_old_or_missing_systemd() {
+    let needs = "on Linux weir keeps a host's key as a credential that systemd-creds of systemd 256 or later encrypts";
+    let cases: [(&str, Option<&str>, KeyError, String); 4] = [
+        (
+            "an old systemd",
+            Some("systemd 255 (255.4-1ubuntu8)"),
+            KeyError::OldSystemd(255),
+            format!("systemd-creds is of systemd 255: {needs}"),
+        ),
+        (
+            "no version named",
+            Some("systemd-creds of no release"),
+            KeyError::NoSystemdVersion,
+            format!("systemd-creds --version names no systemd version: {needs}"),
+        ),
+        (
+            "a version that fails",
+            Some("'; exit 3; '"),
+            KeyError::NoSystemdCreds("its --version ended with exit status: 3".into()),
+            format!(
+                "systemd-creds could not be run (its --version ended with exit status: 3): {needs}"
+            ),
+        ),
+        (
+            "no program",
+            None,
+            KeyError::NoSystemdCreds("entity not found".into()),
+            format!("systemd-creds could not be run (entity not found): {needs}"),
+        ),
+    ];
+    for (case, version, refusal, words) in cases {
+        let host = Host::saying(version.unwrap_or(""));
+        let program = match version {
+            Some(_) => host.program(),
+            None => host.scratch.path().join("nowhere").join("systemd-creds"),
+        };
+        let error = SystemdCreds::open(program).unwrap_err();
+        assert_eq!((case, &error), (case, &refusal));
+        assert_eq!((case, error.to_string()), (case, words));
+        let calls = if version.is_some() { "--version\n" } else { "" };
+        assert_eq!((case, host.calls()), (case, calls.to_string()));
+        assert!(!host.folder().exists(), "{case}: a folder was made");
+    }
+}
