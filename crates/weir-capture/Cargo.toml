@@ -3,7 +3,7 @@ name = "weir-capture"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The capture contract: an adapter's lines and declaration, and the seven steps a host takes them in (statement 1 to 24, 72 to 77)."
+description = "The capture contract: an adapter's lines and declaration, the seven steps a host takes them in, and the report of a run."
 
 [dependencies]
 weir-policy = { path = "../weir-policy" }
