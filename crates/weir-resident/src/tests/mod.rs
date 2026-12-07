@@ -9,8 +9,14 @@ use std::sync::Arc;
 
 use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue, Table};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use weir_instance::Refused;
+
+use crate::check::Spoken;
 
 mod backend;
+#[cfg(feature = "kit")]
+mod check;
 mod children;
 mod commit;
 #[cfg(feature = "kit")]
@@ -76,6 +82,45 @@ pub(crate) fn schema() -> Arc<Schema> {
         .build()
 }
 
+/// The host that the tests' `host.toml` attaches, the principal as which
+/// a store of a drive that it names syncs.
+pub(crate) const HOST: &str = "hst-21fe31dfa154a261626bf854046fd227";
+
+/// A host other than [`HOST`].
+pub(crate) const ANOTHER: &str = "hst-0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+
+/// The tests' check of an event: it takes `v1.NoteWritten` with any
+/// arguments, and refuses any other name as the schema's check does.
+fn notes_check(name: &str, _: &Value) -> Result<(), Refused> {
+    if name == "v1.NoteWritten" {
+        Ok(())
+    } else {
+        Err(Refused::Unknown {
+            name: name.to_string(),
+        })
+    }
+}
+
+/// The tests' store as the cloud speaks it: version 1, the tests' check,
+/// and no event that names its maker.
+pub(crate) fn spoken() -> Spoken {
+    Spoken {
+        versions: &[1],
+        check: notes_check,
+        makers: &[],
+    }
+}
+
+/// The tests' store as the cloud speaks it, with `text` as the field that
+/// names the maker of `v1.NoteWritten`, since neither the tests' store
+/// nor the test store has an event that names its maker.
+pub(crate) fn spoken_with_maker() -> Spoken {
+    Spoken {
+        makers: &[("v1.NoteWritten", "text")],
+        ..spoken()
+    }
+}
+
 /// A runtime of the test's own, with the time and the network of tokio.
 pub(crate) fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread()
@@ -111,6 +156,18 @@ pub(crate) fn test_store() -> Arc<Schema> {
             ))
         })
         .build()
+}
+
+/// The test store as the cloud speaks it: each version of its generated
+/// Rust, its generated check, and no event that names its maker, as the
+/// cloud's test store has none.
+#[cfg(feature = "kit")]
+pub(crate) fn test_store_spoken() -> Spoken {
+    Spoken {
+        versions: test_store::VERSIONS,
+        check: test_store::check,
+        makers: &[],
+    }
 }
 
 /// The test store's event that writes the note `id` with `text`.

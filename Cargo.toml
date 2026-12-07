@@ -35,6 +35,9 @@
 #                          LiveStore's Rust client and its TypeScript in
 #                          Effect Schema, with the check of what is
 #                          committed
+#   crates/weir-instance   the one check of an event or a body against
+#                          the JSON Schema of its version, which the
+#                          generated Rust calls
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
 #                          the host's key in its credential store, and
 #                          the calls to the cloud's Worker the key signs
@@ -61,6 +64,7 @@ members = [
   "crates/weir-policy",
   "crates/weir-engine",
   "crates/weir-schema",
+  "crates/weir-instance",
   "crates/weir-attach",
   "crates/weir-resident",
 ]

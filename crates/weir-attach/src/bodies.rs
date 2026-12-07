@@ -3,9 +3,15 @@
 //! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 //!
 //! `weir schema gen crates/weir-attach/schema --calls --rust
-//! crates/weir-attach/src/bodies` writes the folder `bodies`. A test checks
-//! that the folder matches the generator's output byte for byte, so the
-//! crate's format task leaves the files as prettyplease laid them out.
+//! crates/weir-attach/src/bodies` writes the folder `bodies`: the types,
+//! each body's file and the check of a body against its version, which
+//! holds it through weir's one check
+//! (weir-instance-holds-the-one-check-of-a-value-against-its-version). The
+//! crate holds no schema file and no checker of its own: `check` holds a
+//! body through the generated `check`, and gives its refusal in the words a
+//! call gives. A test checks that the folder matches the generator's output
+//! byte for byte, so the crate's format task leaves the files as
+//! prettyplease laid them out.
 
 #[rustfmt::skip]
 #[path = "bodies/mod.rs"]
@@ -14,6 +20,7 @@ mod written;
 pub(crate) use written::v1;
 
 use serde_json::Value;
+use weir_instance::Refused;
 
 /// A version 1 request or answer body. Each has its own file in the
 /// crate's schema.
@@ -29,9 +36,6 @@ pub(crate) enum Body {
     FileUploadsAnswer,
     Refusal,
 }
-
-/// The definitions that all version 1 bodies share, `shared.schema.json`.
-const SHARED: &str = include_str!("../schema/v1/shared.schema.json");
 
 impl Body {
     /// Every version 1 body.
@@ -62,59 +66,35 @@ impl Body {
             Body::Refusal => "Refusal",
         }
     }
-
-    /// The text of the body's schema, `v1/<Name>.schema.json`, built into
-    /// the crate.
-    pub(crate) fn schema(self) -> &'static str {
-        match self {
-            Body::AttachRequest => include_str!("../schema/v1/AttachRequest.schema.json"),
-            Body::AttachAnswer => include_str!("../schema/v1/AttachAnswer.schema.json"),
-            Body::SyncTokenRequest => include_str!("../schema/v1/SyncTokenRequest.schema.json"),
-            Body::SyncTokenAnswer => include_str!("../schema/v1/SyncTokenAnswer.schema.json"),
-            Body::ForgeTokenRequest => include_str!("../schema/v1/ForgeTokenRequest.schema.json"),
-            Body::ForgeTokenAnswer => include_str!("../schema/v1/ForgeTokenAnswer.schema.json"),
-            Body::FileUploadsRequest => include_str!("../schema/v1/FileUploadsRequest.schema.json"),
-            Body::FileUploadsAnswer => include_str!("../schema/v1/FileUploadsAnswer.schema.json"),
-            Body::Refusal => include_str!("../schema/v1/Refusal.schema.json"),
-        }
-    }
 }
 
-/// Checks `value` against the version 1 JSON Schema of `body`. The
-/// version's shared definitions are registered locally, so nothing is
-/// fetched (each-stores-schema-is-closed-json-schema-one-folder-per-version).
-/// When the check fails, the error lists each failing location and the
-/// keyword that failed there, and none of the value itself, since a body
-/// may contain a code or a token.
+/// Checks `value` against the version 1 JSON Schema of `body`, through
+/// the generated `check`. When the check fails, the error lists each
+/// failing location and the keyword that failed there, and none of the
+/// value itself, since a body may contain a code or a token.
 pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
-    let fault = |what: &str, error: &dyn std::fmt::Display| {
-        format!("{}'s schema of version 1 {what}: {error}", body.name())
+    let name = format!("v1.{}", body.name());
+    let failures = match written::check(&name, value) {
+        Ok(()) => return Ok(()),
+        Err(Refused::Failed { failures, .. }) => failures,
+        Err(fault) => {
+            return Err(format!(
+                "{}'s schema of version 1 does not build: {fault}",
+                body.name()
+            ))
+        }
     };
-    let parse = |text: &str| -> Result<Value, String> {
-        serde_json::from_str(text).map_err(|error| fault("does not read", &error))
-    };
-    let shared = parse(SHARED)?;
-    let schema = parse(body.schema())?;
-    let registry = jsonschema::Registry::new()
-        .add("json-schema:///v1/shared.schema.json", shared)
-        .and_then(|registry| registry.prepare())
-        .map_err(|error| fault("does not resolve", &error))?;
-    let validator = jsonschema::options()
-        .with_registry(&registry)
-        .with_base_uri(format!("json-schema:///v1/{}.schema.json", body.name()))
-        .build(&schema)
-        .map_err(|error| fault("does not build", &error.kind().keyword().to_string()))?;
-    let mut places: Vec<String> = validator
-        .iter_errors(value)
-        .map(|error| {
-            let at = error.instance_path().as_str();
-            let at = if at.is_empty() { "its root" } else { at };
-            format!("{at} fails `{}`", error.kind().keyword())
+    let mut places: Vec<String> = failures
+        .iter()
+        .map(|failure| {
+            let at = if failure.at.is_empty() {
+                "its root"
+            } else {
+                failure.at.as_str()
+            };
+            format!("{at} fails `{}`", failure.keyword)
         })
         .collect();
-    if places.is_empty() {
-        return Ok(());
-    }
     places.sort();
     places.dedup();
     Err(format!(

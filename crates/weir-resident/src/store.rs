@@ -11,6 +11,11 @@
 //! (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
 //! Shutdown returns only once the folder's locks are free, so the store
 //! can be opened again straight away.
+//!
+//! A commit checks each of its events against the store as the cloud
+//! speaks it before LiveStore takes any of them, so that a fault is
+//! refused on the host and never waits on the copy as a refused push
+//! (a-refused-push-waits-on-its-copy-and-is-shown).
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
@@ -30,6 +35,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_bounded::Halt;
 
+use crate::check::{check, Spoken, Unfit};
 use crate::health::{Memory, SyncHealth};
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend};
 
@@ -208,6 +214,19 @@ impl std::error::Error for OpenError {}
 /// Why a commit failed. Each variant names the store.
 #[derive(Debug)]
 pub enum CommitError {
+    /// An event of the commit does not fit the store as the cloud speaks
+    /// it, so LiveStore took none of the commit's events. Its text and its
+    /// debug form hold no argument's value.
+    Unfit {
+        /// The store's id.
+        store: String,
+        /// The event's place in the commit, counted from 1.
+        at: usize,
+        /// The event's name.
+        event: String,
+        /// Why the event does not fit.
+        why: Unfit,
+    },
     /// LiveStore refused the commit: the store is shut, or an event's
     /// materializer failed.
     Refused {
@@ -235,6 +254,15 @@ pub enum CommitError {
 impl fmt::Display for CommitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            CommitError::Unfit {
+                store,
+                at,
+                event,
+                why,
+            } => write!(
+                f,
+                "the store `{store}` refused the commit, as its event `{at}`, `{event}`, {why}; LiveStore took none of its events"
+            ),
             CommitError::Refused { store, why } => {
                 write!(f, "the store {store} refused the commit: {why}")
             }
@@ -285,7 +313,10 @@ impl fmt::Display for EndError {
 
 impl std::error::Error for EndError {}
 
-/// What a tool passes to open its store for a drive.
+/// What a tool passes to open its store for a drive: among it, beside
+/// the store's schema, the store as the cloud speaks it, against which
+/// each commit's events are checked before LiveStore takes any of them
+/// (a-refused-push-waits-on-its-copy-and-is-shown).
 pub struct Opening {
     /// The tool's state folder, which contains `stores/`.
     pub state: PathBuf,
@@ -296,6 +327,10 @@ pub struct Opening {
     /// The store's schema in LiveStore's form: its events, its tables and
     /// each event's materializer.
     pub schema: Arc<Schema>,
+    /// The store as the cloud speaks it: the versions that the cloud
+    /// speaks, the store's check, and the field of each event that names
+    /// its maker.
+    pub spoken: Spoken,
     /// The path of `host.toml` and where the store's sync tokens come
     /// from, or `None` for a tool that never syncs.
     pub attached: Option<Attached>,
@@ -303,26 +338,39 @@ pub struct Opening {
 
 impl Opening {
     /// An opening of the store `name` for the drive `drive`, in the state
-    /// folder `state`, with the schema `schema` and no `host.toml`.
-    pub fn new(state: &Path, name: &str, drive: &str, schema: Arc<Schema>) -> Opening {
+    /// folder `state`, with the schema `schema`, the store as the cloud
+    /// speaks it `spoken`, and no `host.toml`.
+    pub fn new(
+        state: &Path,
+        name: &str,
+        drive: &str,
+        schema: Arc<Schema>,
+        spoken: Spoken,
+    ) -> Opening {
         Opening {
             state: state.to_path_buf(),
             name: name.to_string(),
             drive: drive.to_string(),
             schema,
+            spoken,
             attached: None,
         }
     }
 }
 
-/// An open store: its id, its folder, its client id, its backend, what
-/// its sync's health is read from, LiveStore's store and leader until
-/// shutdown, and a handle on the task that owns the shutdown.
+/// An open store: its id, its folder, its client id, its backend, the
+/// store as the cloud speaks it with its principal, what its sync's health
+/// is read from, LiveStore's store and leader until shutdown, and a handle
+/// on the task that owns the shutdown.
 pub struct OpenStore {
     id: String,
     folder: PathBuf,
     client_id: String,
     backend: Backend,
+    spoken: Spoken,
+    /// The host of its backend in the cloud, as which it syncs, or none
+    /// with no backend.
+    principal: Option<String>,
     health: Option<HealthSources>,
     parts: Parts,
     shut: CancellationToken,
@@ -392,6 +440,10 @@ pub(crate) async fn open_with(
     let drive = DriveId::new(&opening.drive)?;
     let id = store_id(&name, &drive);
     let backend = backend_of(&drive, opening.attached.as_ref())?;
+    let principal = match &backend {
+        Backend::Cloud { host, .. } => Some(host.clone()),
+        Backend::None => None,
+    };
     let halt = Halt::default();
     let tokens = opening.attached.map(|attached| attached.tokens);
     let (sync, memory) = leader_sync(&backend, &id, tokens, &halt, make)?;
@@ -462,6 +514,8 @@ pub(crate) async fn open_with(
         folder,
         client_id,
         backend,
+        spoken: opening.spoken,
+        principal,
         health,
         parts,
         shut,
@@ -535,6 +589,14 @@ impl OpenStore {
     /// folder. It waits only on the leader, never on the network. It fails,
     /// naming the store and the reason, after [`HELD_WITHIN`], or when
     /// LiveStore refuses the commit or the leader stops.
+    ///
+    /// Before LiveStore takes any event, and after a shut store's refusal,
+    /// it checks each event in order against the store as the cloud speaks
+    /// it, with the store's client id and principal
+    /// ([`check`](crate::check::check)). At the first event that fails, it
+    /// refuses the whole commit with [`CommitError::Unfit`], naming the
+    /// event's place, its name and why, and LiveStore takes none of them
+    /// (a-refused-push-waits-on-its-copy-and-is-shown).
     pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
         let store_id = || self.id.clone();
         let taken = parts(&self.parts).clone();
@@ -544,6 +606,21 @@ impl OpenStore {
                 why: "the store is shut".to_string(),
             });
         };
+        for (at, event) in events.iter().enumerate() {
+            check(
+                &self.spoken,
+                &self.client_id,
+                self.principal.as_deref(),
+                event.name(),
+                event.args(),
+            )
+            .map_err(|why| CommitError::Unfit {
+                store: store_id(),
+                at: at + 1,
+                event: event.name().to_string(),
+                why,
+            })?;
+        }
         let stopped = |cause: String| CommitError::Stopped {
             store: store_id(),
             cause,

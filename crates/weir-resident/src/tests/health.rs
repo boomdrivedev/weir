@@ -24,7 +24,7 @@ use tokio_util::task::TaskTracker;
 use weir_attach::write_attachment;
 
 use super::backend::{attachment, Refusing};
-use super::{note, runtime, schema};
+use super::{note, runtime, schema, spoken};
 use crate::health::{CloudSync, SyncHealth};
 use crate::store::{open, open_with, OpenStore, Opening};
 use crate::sync::Attached;
@@ -67,7 +67,7 @@ async fn synced(
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment("https://cloud.example", &[DRIVE])).unwrap();
-    let mut opening = Opening::new(state, "notes", DRIVE, schema());
+    let mut opening = Opening::new(state, "notes", DRIVE, schema(), spoken());
     opening.attached = Some(Attached {
         host_toml,
         tokens: Arc::new(Refusing::default()),
@@ -125,7 +125,7 @@ fn a_store_of_the_drive_local() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let opening = Opening::new(state.path(), "notes", "local", schema());
+        let opening = Opening::new(state.path(), "notes", "local", schema(), spoken());
         let store = open(opening, &tasks, CancellationToken::new())
             .await
             .expect("the store opens");

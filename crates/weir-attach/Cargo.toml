@@ -7,12 +7,14 @@ license.workspace = true
 
 [dependencies]
 weir-bounded = { path = "../weir-bounded" }
+# weir's one check of a value against its version, which the generated
+# Rust of the crate's call schemas holds each body to.
+weir-instance = { path = "../weir-instance" }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 time.workspace = true
 sha2.workspace = true
-jsonschema.workspace = true
 tempfile.workspace = true
 ed25519-dalek.workspace = true
 getrandom.workspace = true
@@ -26,6 +28,9 @@ url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# The schema tests hold an instance to a body's file read from the crate's
+# schema folder, with the shared definitions registered locally.
+jsonschema.workspace = true
 # The generated-code test compares the committed Rust with what weir's
 # generator writes from the crate's call schemas.
 weir-schema = { path = "../weir-schema" }

@@ -1,8 +1,14 @@
 //! The Rust of a store's schema: typify's types from each version's
 //! document, LiveStore's `Event` derive on each event, and weir's
-//! `SchemaType` impls for each other type. The Rust of a
-//! schema of calls is typify's types alone, which need serde and nothing
-//! else (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! `SchemaType` impls for each other type. The Rust of a schema of calls
+//! is typify's types alone, with no LiveStore item
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). Each
+//! version's module of either form holds the text of its files, and
+//! `mod.rs` lists the versions and the events or bodies and gives the
+//! check of a value against its version through weir-instance, so a
+//! store's Rust needs serde, serde_json and weir-instance beside LiveStore,
+//! and the Rust of calls those three alone
+//! (weir-instance-holds-the-one-check-of-a-value-against-its-version).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,7 +20,7 @@ use typify::typespace::settings::{ContainerType, Settings};
 use typify::typespace::TypespaceTrait;
 use typify::{TypeId, TypeSpace, TypeSpacePatch, TypeSpaceSettings};
 
-use crate::check::{Form, Schema, Version};
+use crate::check::{variants, Form, Schema, Version};
 use crate::document::{document, roots_key};
 use crate::{Files, GenerateError};
 
@@ -48,12 +54,200 @@ pub fn rust(schema: &Schema) -> Result<Files, GenerateError> {
         modules.push(quote!(pub mod #name;));
     }
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
-    let file = layout(quote!(#(#modules)*))?;
+    let lists = lists(schema);
+    let event = match schema.form {
+        Form::Store => event(schema),
+        Form::Calls => TokenStream::new(),
+    };
+    let file = layout(quote! {
+        #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
+        #(#modules)*
+        #lists
+        #event
+    })?;
     files.insert(
         "mod.rs".into(),
         format!("{}{file}", comment(schema.form, &versions_words(&numbers))),
     );
     Ok(files)
+}
+
+/// What `mod.rs` holds after its modules, for both forms: the versions in
+/// order, each name `v<N>.<Name>` by version and then by name, each
+/// version's `SCHEMA`, and `check`, which holds a value to its version
+/// through weir-instance
+/// (weir-instance-holds-the-one-check-of-a-value-against-its-version).
+fn lists(schema: &Schema) -> TokenStream {
+    let numbers = schema
+        .versions
+        .iter()
+        .map(|version| proc_macro2::Literal::u32_unsuffixed(version.number));
+    let mut names = Vec::new();
+    for version in &schema.versions {
+        let mut events: Vec<String> = version.events.iter().map(|e| e.event_name()).collect();
+        events.sort();
+        names.extend(events);
+    }
+    let modules = schema
+        .versions
+        .iter()
+        .map(|version| format_ident!("v{}", version.number));
+    quote! {
+        /// The number of each version of the schema, in order.
+        pub const VERSIONS: &[u32] = &[#(#numbers),*];
+        /// The name `v<N>.<Name>` of each event or body, by version and
+        /// then by name.
+        pub const NAMES: &[&str] = &[#(#names),*];
+        /// The text of each version's files.
+        const SCHEMA: &[::weir_instance::Version<'static>] = &[#(#modules::SCHEMA),*];
+        /// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one
+        /// check does: every limit and format of the file, with the
+        /// version's own shared definitions, fetching nothing.
+        pub fn check(
+            name: &str,
+            args: &::serde_json::Value,
+        ) -> ::std::result::Result<(), ::weir_instance::Refused> {
+            ::weir_instance::check(SCHEMA, name, args)
+        }
+    }
+}
+
+/// A store's `Event`: one variant for each event of each version, named as
+/// `variants` names it, which reads an event and gives its LiveStore input
+/// only once the event passes its check, and writes itself as its name and
+/// its arguments
+/// (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant,
+/// a-refused-push-waits-on-its-copy-and-is-shown).
+fn event(schema: &Schema) -> TokenStream {
+    let found = variants(&schema.versions);
+    let mut declared = Vec::new();
+    let mut froms = Vec::new();
+    let mut names = Vec::new();
+    let mut versions = Vec::new();
+    let mut args = Vec::new();
+    let mut reads = Vec::new();
+    let mut inputs = Vec::new();
+    for (event, variant) in &found {
+        let variant = format_ident!("{variant}");
+        let module = format_ident!("v{}", event.version);
+        let ty = format_ident!("{}", event.name);
+        let name = event.event_name();
+        let number = proc_macro2::Literal::u32_unsuffixed(event.version);
+        declared.push(quote!(#variant(#module::#ty)));
+        froms.push(quote! {
+            impl ::std::convert::From<#module::#ty> for Event {
+                fn from(event: #module::#ty) -> Self {
+                    Event::#variant(event)
+                }
+            }
+        });
+        names.push(quote!(Event::#variant(_) => #name));
+        versions.push(quote!(Event::#variant(_) => #number));
+        args.push(quote!(Event::#variant(event) => ::serde_json::to_value(event)));
+        reads.push(quote! {
+            #name => ::serde_json::from_value(args).map(Event::#variant).map_err(|_| unread())
+        });
+        inputs.push(quote! {
+            Event::#variant(event) => ::livestore_schema::EventInput::from(event.clone())
+        });
+    }
+    quote! {
+        /// Each event of each version: `<Name>` in the lowest version that
+        /// holds `<Name>`, and `V<N><Name>` in each later version `<N>`.
+        #[derive(Clone, Debug)]
+        pub enum Event {
+            #(#declared),*
+        }
+        #(#froms)*
+        impl Event {
+            /// The name `v<N>.<Name>` of each event, by version and then by
+            /// name.
+            pub const NAMES: &'static [&'static str] = self::NAMES;
+            /// The event's name, `v<N>.<Name>`.
+            pub fn name(&self) -> &'static str {
+                match self {
+                    #(#names),*
+                }
+            }
+            /// The number of the event's version.
+            pub fn version(&self) -> u32 {
+                match self {
+                    #(#versions),*
+                }
+            }
+            /// The event's arguments, the JSON its type writes: null where
+            /// its type could not write it, which its check refuses.
+            pub fn args(&self) -> ::serde_json::Value {
+                let written = match self {
+                    #(#args),*
+                };
+                written.unwrap_or(::serde_json::Value::Null)
+            }
+            /// Holds the event's arguments to its version.
+            pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
+                self::check(self.name(), &self.args())
+            }
+            /// Reads the event of `name` from its arguments, only once they
+            /// pass its check: a name of no event is refused, and so are
+            /// arguments the check refuses, as it refuses them.
+            pub fn read(
+                name: &str,
+                args: ::serde_json::Value,
+            ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+                self::check(name, &args)?;
+                let unread = || ::weir_instance::Refused::Unread {
+                    name: name.to_string(),
+                };
+                match name {
+                    #(#reads,)*
+                    _ => Err(::weir_instance::Refused::Unknown {
+                        name: name.to_string(),
+                    }),
+                }
+            }
+            /// LiveStore's input of the event, only once it passes its check.
+            pub fn input(
+                &self,
+            ) -> ::std::result::Result<::livestore_schema::EventInput, ::weir_instance::Refused> {
+                self.check()?;
+                Ok(match self {
+                    #(#inputs),*
+                })
+            }
+        }
+        impl ::std::cmp::PartialEq for Event {
+            fn eq(&self, other: &Self) -> bool {
+                self.name() == other.name() && self.args() == other.args()
+            }
+        }
+        impl ::std::cmp::Eq for Event {}
+        impl ::serde::Serialize for Event {
+            fn serialize<S: ::serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::std::result::Result<S::Ok, S::Error> {
+                use ::serde::ser::SerializeStruct;
+                let mut form = serializer.serialize_struct("Event", 2)?;
+                form.serialize_field("name", self.name())?;
+                form.serialize_field("args", &self.args())?;
+                form.end()
+            }
+        }
+        impl<'de> ::serde::Deserialize<'de> for Event {
+            fn deserialize<D: ::serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> ::std::result::Result<Self, D::Error> {
+                #[derive(::serde::Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Form {
+                    name: ::std::string::String,
+                    args: ::serde_json::Value,
+                }
+                let form = Form::deserialize(deserializer)?;
+                Event::read(&form.name, form.args).map_err(::serde::de::Error::custom)
+            }
+        }
+    }
 }
 
 /// The comment at the top of each file the generator writes from a schema
@@ -139,10 +333,12 @@ fn module(form: Form, version: &Version) -> Result<String, GenerateError> {
         Form::Store => schema_types(&space, &roots, &events)?,
         Form::Calls => TokenStream::new(),
     };
+    let texts = version_schema(version);
     let mut file: syn::File = syn::parse2(quote! {
         #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
         #types
         #impls
+        #texts
     })
     .map_err(|error| GenerateError(format!("v{}: {error}", version.number)))?;
     derive_first(&mut file);
@@ -151,6 +347,37 @@ fn module(form: Form, version: &Version) -> Result<String, GenerateError> {
         comment(form, &versions_words(&[version.number])),
         prettyplease::unparse(&file)
     ))
+}
+
+/// The version's `SCHEMA`, which ends its `v<N>.rs`: its number, the text
+/// of its `shared.schema.json` and the text of each event's or body's file
+/// by its `<Name>`, ordered by name, each as the folder holds it, which
+/// the generated `check` holds a value to through weir-instance
+/// (weir-instance-holds-the-one-check-of-a-value-against-its-version). A
+/// change to any file of the version, a limit's alone among them, changes
+/// the module.
+fn version_schema(version: &Version) -> TokenStream {
+    let number = proc_macro2::Literal::u32_unsuffixed(version.number);
+    let shared = match &version.shared_text {
+        Some(text) => quote!(::std::option::Option::Some(#text)),
+        None => quote!(::std::option::Option::None),
+    };
+    let mut events: Vec<(&str, &str)> = version
+        .events
+        .iter()
+        .map(|event| (event.name.as_str(), event.text.as_str()))
+        .collect();
+    events.sort();
+    let files = events.iter().map(|(name, text)| quote!((#name, #text)));
+    quote! {
+        /// The text of each file of the version, as the schema's folder
+        /// holds it.
+        pub const SCHEMA: ::weir_instance::Version<'static> = ::weir_instance::Version {
+            number: #number,
+            shared: #shared,
+            files: &[#(#files),*],
+        };
+    }
 }
 
 /// Takes each limit, each example and each comment out of a schema and the

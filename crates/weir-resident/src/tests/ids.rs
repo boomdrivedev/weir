@@ -4,7 +4,7 @@
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{runtime, schema};
+use super::{runtime, schema, spoken};
 use crate::store::{open, store_id, DriveId, OpenError, Opening, StoreName};
 
 /// The id of the store `name` for the drive `drive`.
@@ -22,7 +22,7 @@ fn refused(name: &str, drive: &str) -> OpenError {
     let tasks = TaskTracker::new();
     let refused = runtime().block_on(async {
         open(
-            Opening::new(state.path(), name, drive, schema()),
+            Opening::new(state.path(), name, drive, schema(), spoken()),
             &tasks,
             CancellationToken::new(),
         )
