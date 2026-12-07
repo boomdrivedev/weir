@@ -6,8 +6,9 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # tasks, and the test kit of its feature `kit`, which the lint, the
 # typecheck and the tests check with every feature on. One task per check
 # (one-task-per-check), each declaring everything it reads: weir-attach
-# and weir-bounded, which the crate takes, and weir-schema, which the test
-# of the test store's committed Rust reads, among them. moon walks the disk
+# and weir-bounded, which the crate takes, weir-schema, which the test of
+# the test store's committed Rust reads, and weir-instance, which that
+# Rust is built with, among them. moon walks the disk
 # for each folder outside the crate's own, so each task leaves out what git
 # ignores (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
@@ -15,7 +16,7 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-resident --check'
-    inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:

@@ -86,6 +86,9 @@ pub struct Version {
     /// The JSON Schema of its `shared.schema.json`, as written, where it
     /// has one.
     pub shared: Option<Value>,
+    /// The text of its `shared.schema.json`, as the folder holds it, where
+    /// it has one: what the generated Rust's check reads.
+    pub shared_text: Option<String>,
 }
 
 /// One event of a version, or one body of a schema of calls, the file
@@ -101,6 +104,9 @@ pub struct Event {
     pub permission: Option<String>,
     /// Its file's JSON Schema, as written.
     pub schema: Value,
+    /// Its file's text, as the folder holds it: what the generated Rust's
+    /// check reads.
+    pub text: String,
 }
 
 impl Event {
@@ -181,11 +187,60 @@ pub fn check_schema(tree: &Tree, form: Form) -> Result<Schema, Vec<Refusal>> {
         refusals.push(Refusal::new(".", "", "holds no version"));
     }
     versions.sort_by_key(|version| version.number);
+    if form == Form::Store {
+        one_variant_each(&versions, &mut refusals);
+    }
     if refusals.is_empty() {
         Ok(Schema { form, versions })
     } else {
         refusals.sort();
         Err(refusals)
+    }
+}
+
+/// The variant of the generated `Event` that each event of `versions`
+/// takes, in the order of versions and then of names: `<Name>` in the
+/// lowest version that holds `<Name>`, and `V<N><Name>` in each later
+/// version `<N>` that holds it, so a version added renames no variant
+/// (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
+pub(crate) fn variants(versions: &[Version]) -> Vec<(&Event, String)> {
+    let mut lowest: std::collections::BTreeMap<&str, u32> = Default::default();
+    let mut found = Vec::new();
+    for version in versions {
+        for event in &version.events {
+            let first = *lowest.entry(&event.name).or_insert(version.number);
+            let variant = if first == version.number {
+                event.name.clone()
+            } else {
+                format!("V{}{}", version.number, event.name)
+            };
+            found.push((event, variant));
+        }
+    }
+    found
+}
+
+/// Refuses each event of a store's schema that takes the variant of an
+/// event before it, by version and then by name, at the later event's
+/// file and naming both, so the generator never writes an `Event` that
+/// does not build.
+fn one_variant_each(versions: &[Version], refusals: &mut Vec<Refusal>) {
+    let mut taken: std::collections::BTreeMap<String, String> = Default::default();
+    for (event, variant) in variants(versions) {
+        let name = event.event_name();
+        if let Some(first) = taken.get(&variant) {
+            refusals.push(Refusal::new(
+                &format!("v{}/{}{EVENT_FILE}", event.version, event.name),
+                "",
+                format!(
+                    "{name} takes the variant `{variant}` of the generated `Event`, as {first} does: \
+                     an event takes `<Name>` in the lowest version that holds `<Name>`, \
+                     and `V<N><Name>` in each later version `<N>`"
+                ),
+            ));
+        } else {
+            taken.insert(variant, name);
+        }
     }
 }
 
@@ -201,6 +256,7 @@ fn version(
     let noun = kind.noun();
     let mut events = Vec::new();
     let mut shared = None;
+    let mut shared_text = None;
     for (name, entry) in tree.children(folder) {
         let file = format!("{folder}/{name}");
         match entry {
@@ -208,6 +264,7 @@ fn version(
                 if let Some(schema) = json(&file, bytes, refusals) {
                     form(&file, &schema, kind, Root::Shared, refusals);
                     shared = Some(schema);
+                    shared_text = Some(String::from_utf8_lossy(bytes).into_owned());
                 }
             }
             Entry::File(_) if event_stem(name).is_some_and(|stem| IMPORTED.contains(&stem)) => {
@@ -234,6 +291,7 @@ fn version(
                     name: event_stem(name).unwrap_or_default().to_string(),
                     permission,
                     schema,
+                    text: String::from_utf8_lossy(bytes).into_owned(),
                 });
             }
             Entry::File(_) | Entry::Folder => refusals.push(Refusal::new(
@@ -254,6 +312,7 @@ fn version(
         number,
         events,
         shared,
+        shared_text,
     }
 }
 

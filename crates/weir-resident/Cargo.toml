@@ -44,6 +44,9 @@ tokio = { workspace = true, features = [
 # The test of the test store's committed Rust compares it with what weir's
 # generator writes from the store's schema.
 weir-schema = { path = "../weir-schema" }
+# weir's one check of a value against its version, which the test store's
+# generated Rust holds each event to.
+weir-instance = { path = "../weir-instance" }
 # The test of a store's end holds a forked child between its fork and the
 # start of its program with close, write and read.
 libc.workspace = true
