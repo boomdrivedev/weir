@@ -280,3 +280,24 @@ fn a_server_that_is_ahead() {
         store.shut().await.unwrap();
     });
 }
+
+#[test]
+fn a_failure_that_the_sync_gets_past() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(1, Some(push_fails()));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        holding(&backend, 1).await;
+        let sync = once(&store, "no event waiting", |sync| sync.waiting == 0).await;
+        assert!(sync.connected, "{sync:?}");
+        let failure = sync.last_error.expect("the push's error");
+        assert!(failure.words.contains(PUSH_FAILS), "{failure:?}");
+        store.shut().await.unwrap();
+    });
+}
