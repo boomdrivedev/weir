@@ -3472,6 +3472,7 @@ dependencies = [
  "uuid",
  "weir-attach",
  "weir-bounded",
+ "weir-instance",
  "weir-schema",
 ]
 
