@@ -30,7 +30,7 @@ the words.
 ## 3. The refusal's time and its end
 
 - [x] 3.1 Add `a_push_refused_again_for_the_same_reason` to `src/tests/health.rs`: the backend refuses each push with the same words and counts its refusals, and once it has refused a third push the health's refusal has the `since` that it had after the first. True when `devenv shell -- moon run resident:test-files -- a_push_refused_again_for_the_same_reason` passes.
-- [ ] 3.2 Add `a_push_refused_for_a_new_reason` to `src/tests/health.rs`. True when `devenv shell -- moon run resident:test-files -- a_push_refused_for_a_new_reason` passes.
+- [x] 3.2 Add `a_push_refused_for_a_new_reason` to `src/tests/health.rs`. True when `devenv shell -- moon run resident:test-files -- a_push_refused_for_a_new_reason` passes.
 - [ ] 3.3 Add `a_refusal_whose_cause_is_fixed` to `src/tests/health.rs`. True when `devenv shell -- moon run resident:test-files -- a_refusal_whose_cause_is_fixed` passes.
 - [ ] 3.4 Add `a_failure_after_a_refusal` to `src/tests/health.rs`, its second push failed with the tests' `push_fails`. True when `devenv shell -- moon run resident:test-files -- a_failure_after_a_refusal` passes.
 

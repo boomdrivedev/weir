@@ -72,6 +72,21 @@ fn answers(words: &'static str) -> PushFailure {
     Arc::new(move |_: &[_]| answered(words))
 }
 
+/// The cloud's words of a refused push of a note that lists a file that the
+/// cloud does not hold.
+const NO_FILE: &str = "v1.NoteWritten lists a file that R2 does not hold";
+
+/// The failure of each push that the backend fails, each push failed in
+/// turn by the next of `failures`, and each push after the last by the
+/// last.
+fn in_turn(failures: Vec<PushFailure>) -> PushFailure {
+    let pushes = AtomicUsize::new(0);
+    Arc::new(move |batch: &[_]| {
+        let push = pushes.fetch_add(1, Ordering::SeqCst);
+        failures[push.min(failures.len() - 1)](batch)
+    })
+}
+
 /// The words of each pull that the tests' backend fails.
 const PULL_FAILS: &str = "the test's backend gives no pull";
 
@@ -427,6 +442,46 @@ fn a_push_refused_again_for_the_same_reason() {
             .await;
         }
         assert_eq!(seen.push_refusal, Some(first));
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_push_refused_for_a_new_reason() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(
+            usize::MAX,
+            Some(in_turn(vec![answers(NEEDS_WRITE), answers(NO_FILE)])),
+        );
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let first = once(&store, "the first refusal", |sync| {
+            sync.push_refusal
+                .as_ref()
+                .is_some_and(|refusal| refusal.reason == NEEDS_WRITE)
+        })
+        .await
+        .push_refusal
+        .expect("the first refusal");
+        let second = once(&store, "the second refusal", |sync| {
+            sync.push_refusal
+                .as_ref()
+                .is_some_and(|refusal| refusal.reason == NO_FILE)
+        })
+        .await
+        .push_refusal
+        .expect("the second refusal");
+        assert_eq!(second.event, "v1.NoteWritten", "{second:?}");
+        assert!(
+            second.since > first.since,
+            "{second:?} is no later than {first:?}"
+        );
         store.shut().await.unwrap();
     });
 }
