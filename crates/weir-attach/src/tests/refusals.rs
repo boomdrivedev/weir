@@ -18,7 +18,8 @@ use crate::calls::ask_sync_token;
 use crate::policy::Policy;
 use crate::{attach, Call, CallError, Failure, KeyError, Origin};
 
-/// Asks the Worker for a sync token for `test_atlas`, in one try.
+/// Asks the Worker for a sync token for `test_atlas`, under a test's
+/// policy of three tries, so a try the policy would try again shows.
 async fn ask(worker: &Worker) -> CallError {
     let origin = Origin::read(&worker.origin).unwrap();
     ask_sync_token(
@@ -29,7 +30,7 @@ async fn ask(worker: &Worker) -> CallError {
         TIME,
         &Halt::default(),
         LIMIT,
-        &Policy::fixed(1, Duration::ZERO),
+        &Policy::fixed(3, Duration::from_millis(20)),
     )
     .await
     .unwrap_err()
@@ -92,10 +93,13 @@ async fn another_status_with_no_refusal() {
 #[tokio::test]
 async fn a_busy_status_whatever_its_body() {
     for status in [429, 502, 503, 504] {
-        let worker = Worker::start(vec![Answer::Json(
-            status,
-            json!({"refused": "statement", "words": "The statement was not taken."}),
-        )]);
+        let busy = || {
+            Answer::Json(
+                status,
+                json!({"refused": "statement", "words": "The statement was not taken."}),
+            )
+        };
+        let worker = Worker::start(vec![busy(), busy(), busy()]);
         let error = ask(&worker).await;
         assert_eq!(
             error.failure(),
@@ -143,6 +147,8 @@ async fn an_answer_past_64_kib() {
         "{error:?}"
     );
     assert!(error.to_string().contains("64 KiB"), "{error}");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(worker.requests().len(), 1, "the call was tried again");
 }
 
 #[tokio::test]

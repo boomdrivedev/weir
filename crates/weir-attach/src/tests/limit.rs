@@ -1,8 +1,9 @@
-//! Each request stops at its timeout, a halted call sends nothing, a halt
-//! ends a try in flight, and no call is sent twice
+//! Each try stops at its timeout, a halted call sends nothing, a halt ends
+//! a try in flight and a wait between two, and a call names its tries
 //! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
 //! an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
-//! a-halt-can-be-awaited-on-tokios-notify). A halt set mid-call is set
+//! a-halt-can-be-awaited-on-tokios-notify,
+//! weirs-retry-policy-is-the-familys-backon). A halt set mid-call is set
 //! from a thread of the test's own.
 
 use std::net::TcpListener;
@@ -38,14 +39,14 @@ async fn ask(origin: &str, halt: &Halt, limit: Duration, policy: &Policy) -> Cal
 
 #[tokio::test]
 async fn a_worker_that_never_answers() {
-    let worker = Worker::start(vec![Answer::Silent]);
+    let worker = Worker::start(vec![Answer::Silent, Answer::Silent, Answer::Silent]);
     let limit = Duration::from_millis(300);
     let began = Instant::now();
     let error = ask(
         &worker.origin,
         &Halt::default(),
         limit,
-        &Policy::fixed(1, Duration::ZERO),
+        &Policy::fixed(2, Duration::from_millis(20)),
     )
     .await;
     assert!(
@@ -56,10 +57,18 @@ async fn a_worker_that_never_answers() {
     assert_eq!(error.failure(), Some(&Failure::Stopped { limit }));
     assert_eq!(
         error.to_string(),
-        weir_bounded::stopped("the sync token call", &worker.origin, limit)
+        format!(
+            "{}; the call made 2 tries",
+            weir_bounded::stopped("the sync token call", &worker.origin, limit)
+        )
     );
     assert!(error.to_string().contains("300ms"), "{error}");
-    assert_eq!(worker.connections(), 1, "the call was tried again");
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(
+        worker.connections(),
+        2,
+        "the call made other than two tries"
+    );
 }
 
 #[tokio::test]
@@ -126,7 +135,7 @@ async fn no_worker_at_the_origin() {
         &origin,
         &Halt::default(),
         Duration::from_secs(5),
-        &Policy::fixed(1, Duration::ZERO),
+        &Policy::fixed(3, Duration::from_millis(20)),
     )
     .await;
     assert!(
@@ -137,4 +146,44 @@ async fn no_worker_at_the_origin() {
     assert!(words.contains("the sync token call"), "{words}");
     assert!(words.contains(&origin), "{words}");
     assert!(words.contains("did not reach the Worker"), "{words}");
+    assert!(words.ends_with("; the call made 3 tries"), "{words}");
+}
+
+#[tokio::test]
+async fn a_halt_during_a_wait() {
+    let worker = Worker::start(vec![Answer::Raw(503, Vec::new(), b"{}".to_vec())]);
+    let halt = Halt::default();
+    let setter = halt.clone();
+    let thread = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
+        setter.halt();
+        Instant::now()
+    });
+    let error = ask(
+        &worker.origin,
+        &halt,
+        Duration::from_secs(5),
+        &Policy::fixed(2, Duration::from_secs(10)),
+    )
+    .await;
+    let ended = Instant::now();
+    let set = thread.join().unwrap();
+    let requests = worker.requests();
+    assert_eq!(requests.len(), 1, "{requests:?}");
+    assert!(
+        requests[0].answered.is_some_and(|answered| answered < set),
+        "the halt came before the wait"
+    );
+    assert!(
+        ended.saturating_duration_since(set) < Duration::from_secs(1),
+        "the call ended {:?} after the halt",
+        ended.saturating_duration_since(set)
+    );
+    assert_eq!(error.failure(), Some(&Failure::Halted), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        weir_bounded::halted("the sync token call", &worker.origin)
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(worker.requests().len(), 1, "a second request was sent");
 }
