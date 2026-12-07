@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use livestore_sync::testing::{MockSyncBackend, MockSyncBackendOptions, PushFailure};
 use livestore_sync::UnknownError;
+use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::write_attachment;
@@ -185,6 +186,27 @@ fn two_notes_the_backend_does_not_take() {
         backend.fail_next_pushes(0, None);
         holding(&backend, 2).await;
         once(&store, "no event waiting", |sync| sync.waiting == 0).await;
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_push_that_fails() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(push_fails()));
+        let opened = OffsetDateTime::now_utc();
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let sync = once(&store, "the push's error", |sync| sync.last_error.is_some()).await;
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains(PUSH_FAILS), "{failure:?}");
+        assert!(failure.at >= opened, "{failure:?} is earlier than {opened}");
         store.shut().await.unwrap();
     });
 }

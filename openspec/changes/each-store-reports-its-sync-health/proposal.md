@@ -55,6 +55,9 @@ None.
   and a new unit test file `src/tests/health.rs`.
 - `crates/weir-resident/Cargo.toml`: `livestore-sync`'s feature
   `testing`, for the tests alone, which gives LiveStore's own mock sync
-  backend.
+  backend; and, for the watch, `livestore-core` at weir's revision of
+  LiveStore, which names the event a backend pushes, and `futures-core`,
+  the trait of the stream a backend pulls. The workspace's `Cargo.toml`
+  names both.
 - A tool reads the health through `OpenStore::health`. Until a tool
   calls it, the tool's code stays the same.

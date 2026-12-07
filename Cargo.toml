@@ -146,7 +146,10 @@ zeroize = "1"
 # `sync-cf-headers-and-url-path` merges. No crate of it is on crates.io. Cargo takes another URL or revision as another crate, so
 # every crate of weir, and every tool that takes weir-resident, takes
 # this one revision, and a build holds one copy of each crate.
+# livestore-core names the event that a sync backend pushes, which the
+# watch on a store's backend passes on.
 livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
@@ -180,6 +183,10 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 # TaskTracker and CancellationToken, the resident's tasks and their stop,
 # and no actor crate.
 tokio-util = { version = "0.7", features = ["rt"] }
+# The trait of a stream, as LiveStore's sync backend pulls one, which the
+# watch on a store's backend passes on item by item; the version that
+# LiveStore's futures takes.
+futures-core = "0.3"
 # LiveStore's socket, at the version livestore-sync-cf takes, with its
 # default features as LiveStore takes it: Cargo builds one
 # tokio-tungstenite with the union of the features, so this one feature
