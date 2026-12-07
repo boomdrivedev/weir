@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use weir_instance::{Failure, Refused};
 
 use super::{spoken, spoken_with_maker, test_store_spoken, HOST};
-use crate::check::{check, Spoken, Unfit};
+use crate::check::{check, size, Spoken, Unfit};
 
 /// A store's client id, 32 lowercase hex digits, as a store keeps one.
 const CLIENT: &str = "0123456789abcdef0123456789abcdef";
@@ -115,4 +115,52 @@ fn the_events_refused() {
             "{scenario}"
         );
     }
+}
+
+#[test]
+fn an_event_at_the_cap() {
+    let short = size(CLIENT, "v1.NoteWritten", &letters(1));
+    let at_the_cap = 1 + CAP - short;
+    assert_eq!(size(CLIENT, "v1.NoteWritten", &letters(at_the_cap)), CAP);
+    assert_eq!(
+        check(
+            &spoken(),
+            CLIENT,
+            None,
+            "v1.NoteWritten",
+            &letters(at_the_cap)
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        check(
+            &spoken(),
+            CLIENT,
+            None,
+            "v1.NoteWritten",
+            &letters(at_the_cap + 1)
+        ),
+        Err(Unfit::Oversize {
+            size: CAP + 1,
+            most: CAP
+        })
+    );
+}
+
+#[test]
+fn one_event_checked_twice() {
+    let args = json!({"id": "note-0a1b2c3d", "text": ANOTHER});
+    let twice: Vec<Result<(), Unfit>> = (0..2)
+        .map(|_| {
+            check(
+                &spoken_with_maker(),
+                CLIENT,
+                Some(HOST),
+                "v1.NoteWritten",
+                &args,
+            )
+        })
+        .collect();
+    assert!(twice[0].is_err(), "{twice:?}");
+    assert_eq!(twice[0], twice[1]);
 }
