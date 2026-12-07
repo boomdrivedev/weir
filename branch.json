@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-attach-and-resident-code-reads-plainly",
+  "log": "sluice/log@1",
+  "base": "c5cd6bcc8cc900128a65083a86092c38142d2db5",
+  "verified": true,
+  "covered_by": {
+    "at": "c5cd6bcc8cc900128a65083a86092c38142d2db5",
+    "result": "passed",
+    "ran": 48,
+    "replayed": 0
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "c5cd6bcc8cc900128a65083a86092c38142d2db5",
+  "kept": "2026-12-07T00:13:49Z"
+}

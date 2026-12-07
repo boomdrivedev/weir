@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 6,
+  "branch": "bolt/weirs-attach-and-resident-code-reads-plainly",
+  "head": "83002a159e4167556ae04e5a0f71dc8f9b93da5a",
+  "from": {
+    "agent": "change/weirs-calls-to-the-cloud-retry-under-one-policy",
+    "worktree": "change/weirs-calls-to-the-cloud-retry-under-one-policy",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-calls-to-the-cloud-retry-under-one-policy",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-07T00:11:43Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ec68973e5221a977d1b628141a25757658e93047",
+    "on": "85b1bcbcef6424862f0102b782acd727e60b0f39",
+    "submissions": [
+      6
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c5cd6bcc8cc900128a65083a86092c38142d2db5",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 87000
+}

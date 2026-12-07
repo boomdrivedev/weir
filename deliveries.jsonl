@@ -1,0 +1,5 @@
+{"format": "weir-known/1", "reader": "chore/weir-attach-and-weir-resident-speak-plainly", "known_at": "2026-12-06T23:26:48Z"}
+{"format": "weir-delivery/1", "key": "6:landed", "readers": ["change/weirs-calls-to-the-cloud-retry-under-one-policy"], "message": "[sluice] #6 landed on bolt/weirs-attach-and-resident-code-reads-plainly as c5cd6bc.", "recorded_at": "2026-12-07T00:13:36Z", "expires_at": "2026-12-14T00:13:36Z"}
+{"format": "weir-handover/1", "key": "6:landed", "reader": "change/weirs-calls-to-the-cloud-retry-under-one-policy", "by": "inbox", "at": "2026-12-07T00:13:43Z"}
+{"format": "weir-confirmation/1", "key": "6:landed", "reader": "change/weirs-calls-to-the-cloud-retry-under-one-policy", "at": "2026-12-07T00:13:48Z"}
+{"format": "weir-known/1", "reader": "change/weirs-calls-to-the-cloud-retry-under-one-policy", "known_at": "2026-12-07T00:13:48Z"}

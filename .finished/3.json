@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 3,
+  "branch": "bolt/weirs-attach-and-resident-code-reads-plainly",
+  "head": "2cd45f114a98a33b918fe4f8fa1c158ecd41fad4",
+  "from": {
+    "agent": "chore/weir-attach-and-weir-resident-speak-plainly",
+    "worktree": "chore/weir-attach-and-weir-resident-speak-plainly",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-attach-and-weir-resident-speak-plainly",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-06T23:25:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "6d5a87791191f61298febb281d6dc217ec7860ed",
+    "on": "c0fed8bcd28acf94644106b2144ea464b9630446",
+    "submissions": [
+      3
+    ]
+  },
+  "result": "passed",
+  "landed_as": "85b1bcbcef6424862f0102b782acd727e60b0f39",
+  "drive": "local",
+  "under_test_ms": 49000
+}
