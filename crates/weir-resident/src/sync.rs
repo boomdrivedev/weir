@@ -62,10 +62,15 @@ pub const REFUSAL_KEPT_FOR: Duration = Duration::from_secs(60 * 60);
 pub enum Backend {
     /// No backend: nothing in the store leaves the host.
     None,
-    /// The store's object in the cloud at `origin`.
+    /// The store's object in the cloud at `origin`, synced as `host`.
     Cloud {
         /// The cloud's origin, as `host.toml` records it.
         origin: Origin,
+        /// The host that `host.toml` attaches, `hst-` and 32 lowercase hex
+        /// digits: the id that the cloud mints for the host, and the
+        /// principal as which the store's sync token acts
+        /// (an-agent-acts-as-a-principal-of-its-own).
+        host: String,
     },
 }
 
@@ -173,7 +178,8 @@ impl fmt::Debug for Attached {
 }
 
 /// The backend for a store of the drive `drive`. It is the cloud's object
-/// at `host.toml`'s origin when the file names the drive. There is no
+/// at `host.toml`'s origin, synced as the host that the file attaches,
+/// when the file names the drive. There is no
 /// backend when no `host.toml` path is given, when no file is at the path,
 /// or when the file names only other drives. A `host.toml` that cannot be
 /// read makes the open fail, naming the file and each problem. The drive
@@ -196,6 +202,7 @@ pub(crate) fn backend_of(
         {
             Ok(Backend::Cloud {
                 origin: attachment.cloud_origin,
+                host: attachment.host_id,
             })
         }
         _ => Ok(Backend::None),
@@ -253,7 +260,7 @@ pub(crate) fn leader_sync(
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
 ) -> Result<(SyncOptions, Option<Arc<Memory>>), OpenError> {
     Ok(match (backend, tokens) {
-        (Backend::Cloud { origin }, Some(tokens)) => {
+        (Backend::Cloud { origin, .. }, Some(tokens)) => {
             let memory = Memory::new(halt);
             let sync = SyncOptions {
                 backend: Some(watched(

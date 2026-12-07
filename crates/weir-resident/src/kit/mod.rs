@@ -30,6 +30,7 @@ use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, OnceCell};
 use weir_bounded::span;
 
+use crate::check::Spoken;
 use crate::children::{Call, Child, Children, Watcher};
 use crate::store::{open, OpenStore, Opening, LOCAL};
 use crate::tasks::{Clock, Tasks};
@@ -192,12 +193,13 @@ impl Kit {
         &self.0.tasks
     }
 
-    /// The store of `schema`, opened in the kit's state folder for the
-    /// drive `local` through the opening a tool takes, so that it never
-    /// syncs. It shuts at the kit's end.
-    pub async fn store(&self, schema: Arc<Schema>) -> OpenStore {
+    /// The store of `schema`, as the cloud speaks it `spoken`, opened in
+    /// the kit's state folder for the drive `local` through the opening a
+    /// tool takes, so that it never syncs, and each commit to it is checked
+    /// against `spoken`. It shuts at the kit's end.
+    pub async fn store(&self, schema: Arc<Schema>, spoken: Spoken) -> OpenStore {
         open(
-            Opening::new(self.0.live.folder(), STORE, LOCAL, schema),
+            Opening::new(self.0.live.folder(), STORE, LOCAL, schema, spoken),
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )

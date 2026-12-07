@@ -153,6 +153,18 @@ weir SHALL read every file of a schema before it answers. It SHALL give every re
 - **WHEN** one event's file has no permission and another's describes an open object
 - **THEN** weir refuses the schema once, with both refusals, each naming its file and its place
 
+### Requirement: Each event takes a variant of its own
+
+An event `<Name>` SHALL take the variant `<Name>` of the generated `Event` in the lowest version that holds `<Name>`, and `V<N><Name>` in each later version `<N>` that holds it. weir SHALL refuse a store's schema in which two events would take one variant, naming both events.
+
+#### Scenario: Two events of one variant
+- **WHEN** version 1 holds `NoteWritten` and `V2NoteWritten`, and version 2 holds `NoteWritten`
+- **THEN** weir refuses the schema, naming `v1.V2NoteWritten` and `v2.NoteWritten`
+
+#### Scenario: One name in three versions
+- **WHEN** versions 1, 2 and 3 each hold `NoteWritten`
+- **THEN** weir takes the schema, whose events take the variants `NoteWritten`, `V2NoteWritten` and `V3NoteWritten`
+
 ### Requirement: A format is one that both ends check
 
 A `format` SHALL be `date-time`, the one format that each end's check of an event and the generated TypeScript both check, and SHALL stand beside a `type` of `string`, or of `string` and `null`. weir SHALL refuse another format, or a format beside another `type`, naming the file, the place of the field and the format.

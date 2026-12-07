@@ -10,7 +10,7 @@ use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue,
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{note, runtime, schema, NoteWritten};
+use super::{note, runtime, schema, spoken, NoteWritten};
 use crate::store::{open, CommitError, OpenStore, Opening};
 
 /// Opens `notes_local` in `state` with `schema`, stopped by `stop`.
@@ -20,9 +20,13 @@ async fn notes_with(
     tasks: &TaskTracker,
     stop: CancellationToken,
 ) -> OpenStore {
-    open(Opening::new(state, "notes", "local", schema), tasks, stop)
-        .await
-        .expect("the store opens")
+    open(
+        Opening::new(state, "notes", "local", schema, spoken()),
+        tasks,
+        stop,
+    )
+    .await
+    .expect("the store opens")
 }
 
 /// The notes that the store's table holds, `(id, text)`, in the order its
@@ -174,7 +178,7 @@ fn a_store_shut_then_its_stop_token_cancelled() {
             .await
             .unwrap();
         let held = open(
-            Opening::new(state.path(), "notes", "local", schema()),
+            Opening::new(state.path(), "notes", "local", schema(), spoken()),
             &tasks,
             CancellationToken::new(),
         )
@@ -204,4 +208,149 @@ fn a_store_opened_again_after_its_end() {
         again.shut().await.unwrap();
         drop(first);
     });
+}
+
+/// A commit to the test store is checked whole against the store as the
+/// cloud speaks it before LiveStore takes any of its events
+/// (commit-checks, tool-stores).
+#[cfg(feature = "kit")]
+mod the_test_store {
+    use std::path::Path;
+
+    use tokio_util::sync::CancellationToken;
+    use tokio_util::task::TaskTracker;
+    use weir_instance::{Failure, Refused};
+
+    use super::{notes_of, pair};
+    use crate::check::Unfit;
+    use crate::store::{open, CommitError, OpenStore, Opening};
+    use crate::tests::{runtime, test_store, test_store_spoken, written};
+
+    /// Opens the test store as `notes_local` in `state`, with the test
+    /// store as the cloud speaks it.
+    async fn notes(state: &Path, tasks: &TaskTracker) -> OpenStore {
+        open(
+            Opening::new(state, "notes", "local", test_store(), test_store_spoken()),
+            tasks,
+            CancellationToken::new(),
+        )
+        .await
+        .expect("the store opens")
+    }
+
+    /// The refusal of `v1.NoteWritten` whose `id` fails its pattern.
+    fn id_refused() -> Unfit {
+        Unfit::Schema(Refused::Failed {
+            name: "v1.NoteWritten".to_string(),
+            failures: vec![Failure {
+                at: "/id".to_string(),
+                keyword: "pattern".to_string(),
+            }],
+        })
+    }
+
+    #[test]
+    fn a_commit_refused_whole() {
+        let state = tempfile::tempdir().unwrap();
+        runtime().block_on(async {
+            let tasks = TaskTracker::new();
+            let store = notes(state.path(), &tasks).await;
+            let refusal = store
+                .commit(vec![
+                    written("note-0a1b2c3d", "Milk."),
+                    written("note-XYZ", "Bread."),
+                ])
+                .await
+                .expect_err("the commit is refused");
+            assert!(
+                matches!(&refusal, CommitError::Unfit { at: 2, .. }),
+                "{refusal:?}"
+            );
+            assert_eq!(notes_of(&store.store().unwrap()), vec![]);
+            store.shut().await.unwrap();
+        });
+    }
+
+    #[test]
+    fn a_commit_that_passes() {
+        let state = tempfile::tempdir().unwrap();
+        runtime().block_on(async {
+            let tasks = TaskTracker::new();
+            let store = notes(state.path(), &tasks).await;
+            store
+                .commit(vec![
+                    written("note-0a1b2c3d", "Milk."),
+                    written("note-0a1b2c3e", "Bread."),
+                ])
+                .await
+                .unwrap();
+            assert_eq!(
+                notes_of(&store.store().unwrap()),
+                vec![
+                    pair("note-0a1b2c3d", "Milk."),
+                    pair("note-0a1b2c3e", "Bread.")
+                ]
+            );
+            store.shut().await.unwrap();
+        });
+    }
+
+    #[test]
+    fn the_place_and_the_name_of_the_event() {
+        let state = tempfile::tempdir().unwrap();
+        runtime().block_on(async {
+            let tasks = TaskTracker::new();
+            let store = notes(state.path(), &tasks).await;
+            let refusal = store
+                .commit(vec![
+                    written("note-0a1b2c3d", "Milk."),
+                    written("note-XYZ", "Bread."),
+                    written("note-0a1b2c3e", "Eggs."),
+                ])
+                .await
+                .expect_err("the commit is refused");
+            match &refusal {
+                CommitError::Unfit {
+                    store,
+                    at,
+                    event,
+                    why,
+                } => {
+                    assert_eq!(
+                        (store.as_str(), *at, event.as_str(), why),
+                        ("notes_local", 2, "v1.NoteWritten", &id_refused())
+                    );
+                }
+                other => panic!("{other:?}"),
+            }
+            let words = refusal.to_string();
+            for named in [
+                "`notes_local`",
+                "`2`",
+                "`v1.NoteWritten`",
+                "/id fails `pattern`",
+            ] {
+                assert!(words.contains(named), "{named} in {words}");
+            }
+            store.shut().await.unwrap();
+        });
+    }
+
+    #[test]
+    fn the_test_store_as_the_cloud_speaks_it() {
+        let state = tempfile::tempdir().unwrap();
+        runtime().block_on(async {
+            let tasks = TaskTracker::new();
+            let store = notes(state.path(), &tasks).await;
+            store
+                .commit(vec![written("note-0a1b2c3d", "Milk.")])
+                .await
+                .unwrap();
+            assert_eq!(
+                notes_of(&store.store().unwrap()),
+                vec![pair("note-0a1b2c3d", "Milk.")]
+            );
+            store.shut().await.unwrap();
+        });
+    }
 }

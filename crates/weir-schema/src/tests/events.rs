@@ -75,3 +75,40 @@ fn an_event_named_as_an_import() {
         assert!(names(&refused(&tree), &format!("v1/{file}"), ""), "{file}");
     }
 }
+
+#[test]
+fn two_events_of_one_variant() {
+    let tree = Tree::new()
+        .file("v1/NoteWritten.schema.json", event("note.write"))
+        .file("v1/V2NoteWritten.schema.json", event("note.write"))
+        .file("v2/NoteWritten.schema.json", event("note.write"));
+    let refusals = refused(&tree);
+    assert_eq!(refusals.len(), 1, "{refusals:#?}");
+    let refusal = &refusals[0];
+    assert_eq!(refusal.file, "v2/NoteWritten.schema.json", "{refusal:#?}");
+    assert!(
+        refusal.reason.contains("v1.V2NoteWritten") && refusal.reason.contains("v2.NoteWritten"),
+        "{refusal:#?}"
+    );
+}
+
+#[test]
+fn one_name_in_three_versions() {
+    let tree = Tree::new()
+        .file("v1/NoteWritten.schema.json", event("note.write"))
+        .file("v2/NoteWritten.schema.json", event("note.write"))
+        .file("v3/NoteWritten.schema.json", event("note.write"));
+    let schema = accepted(&tree);
+    let variants: Vec<(String, String)> = crate::check::variants(&schema.versions)
+        .into_iter()
+        .map(|(event, variant)| (event.event_name(), variant))
+        .collect();
+    assert_eq!(
+        variants,
+        [
+            ("v1.NoteWritten".to_string(), "NoteWritten".to_string()),
+            ("v2.NoteWritten".to_string(), "V2NoteWritten".to_string()),
+            ("v3.NoteWritten".to_string(), "V3NoteWritten".to_string()),
+        ]
+    );
+}

@@ -47,7 +47,7 @@ An open store SHALL hold the lock `leader.lock` in its folder for as long as it 
 
 ### Requirement: A commit returns once the leader holds its events on disk
 
-A commit SHALL take a tool's events in order, all or none, and SHALL return only once the store's leader holds them in its event log in the store's folder. A commit that the leader does not hold within 30 seconds SHALL fail, naming the store. Where the leader stops, each commit that waits on it and each later commit SHALL fail, naming the store and the leader's cause, without waiting out the 30 seconds, whether or not the store syncs.
+A commit SHALL take a tool's events in order, all or none, once each passes its checks (commit-checks), and SHALL return only once the store's leader holds them in its event log in the store's folder. A commit that the leader does not hold within 30 seconds SHALL fail, naming the store. Where the leader stops, each commit that waits on it and each later commit SHALL fail, naming the store and the leader's cause, without waiting out the 30 seconds, whether or not the store syncs.
 
 #### Scenario: Events held across an end
 - **WHEN** a tool commits two events to `notes_local`, shuts the store, and opens it again
@@ -108,3 +108,11 @@ The store's end SHALL wait at most 5 seconds for LiveStore to let the store's da
 #### Scenario: LiveStore's lock still held at the bound
 - **WHEN** a child forked while `notes_local` is open holds a copy of LiveStore's lock for more than 5 seconds after the tool shuts the store
 - **THEN** the shut fails at 5 seconds, saying that LiveStore's lock `eventlog.db.lock` is still held and naming the store's folder, and `leader.lock` is free
+
+### Requirement: A tool opens its store with the store as the cloud speaks it
+
+A tool SHALL give, with its store's schema, the store as the cloud speaks it: each version of the store's schema that the cloud speaks, the store's check of an event against its version, and the field of each event that names its maker. weir SHALL check each commit to the store against it, and SHALL open no store without it.
+
+#### Scenario: The test store as the cloud speaks it
+- **WHEN** a tool opens the test store with version 1 as spoken and the test store's generated check, and commits `v1.NoteWritten` with the id `note-0a1b2c3d` and the text `Milk.`
+- **THEN** the store holds the note

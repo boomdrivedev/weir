@@ -34,3 +34,66 @@ fn each_rust_file_begins_with_its_comment() {
         "// Written by `weir schema gen` from versions 1 and 2 of the store's schema. Do not edit it by hand.\n"
     ));
 }
+
+#[test]
+fn a_limit_changed_alone() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    super::notes::copy(&super::notes::fixtures().join("schema"), &schema);
+    let file = schema.join("v1/NoteWritten.schema.json");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let changed = text.replace(
+        r#""title": { "type": ["string", "null"], "maxLength": 200 }"#,
+        r#""title": { "type": ["string", "null"], "maxLength": 300 }"#,
+    );
+    assert_ne!(changed, text, "the test schema's title has another limit");
+    std::fs::write(&file, changed).unwrap();
+    let rust = super::notes::fixtures().join("rust");
+    let outputs = crate::Outputs {
+        form: crate::Form::Store,
+        rust: Some(&rust),
+        typescript: None,
+    };
+    let differences = crate::check(&schema, &outputs).unwrap();
+    let named: Vec<(String, crate::How)> = differences
+        .iter()
+        .map(|difference| {
+            let name = difference.path.file_name().unwrap().to_string_lossy();
+            (name.into_owned(), difference.how)
+        })
+        .collect();
+    assert_eq!(named, [("v1.rs".to_string(), crate::How::Differs)]);
+}
+
+#[test]
+fn a_version_added() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    super::notes::copy(&super::notes::fixtures().join("schema"), &schema);
+    super::notes::copy(&schema.join("v2"), &schema.join("v3"));
+    let tree = crate::read_schema(&schema).unwrap();
+    let schema = crate::check_schema(&tree, crate::Form::Store).unwrap();
+    let files = rust(&schema).unwrap();
+    let file = syn::parse_file(&files["mod.rs"]).unwrap();
+    let variants: Vec<String> = file
+        .items
+        .iter()
+        .find_map(|item| match item {
+            syn::Item::Enum(item) if item.ident == "Event" => Some(item),
+            _ => None,
+        })
+        .expect("mod.rs declares Event")
+        .variants
+        .iter()
+        .map(|variant| variant.ident.to_string())
+        .collect();
+    assert_eq!(
+        variants,
+        [
+            "NoteArchived",
+            "NoteWritten",
+            "V2NoteWritten",
+            "V3NoteWritten"
+        ]
+    );
+}
