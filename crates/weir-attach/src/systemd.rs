@@ -9,7 +9,8 @@
 //! from the `host.toml`'s path alone, so every tool that reads that
 //! `host.toml` as the same user reads the same key, whatever its
 //! environment, and the crate reads no environment variable
-//! (no-crate-keeps-state-or-outlives-its-call).
+//! (weir-attach-keeps-a-hosts-key-on-linux-beside-its-host-toml,
+//! no-crate-keeps-state-or-outlives-its-call).
 //!
 //! The key's 64 hex digits reach `systemd-creds` on its standard input and
 //! come back on its standard output, never in an argument, and are read

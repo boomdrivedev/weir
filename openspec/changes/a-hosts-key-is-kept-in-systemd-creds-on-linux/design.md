@@ -119,7 +119,7 @@ The options considered:
 A tool reads the credential through `systemd-creds decrypt`, not
 through a unit's `LoadCredentialEncrypted=`, so no service manager needs
 to search the folder. This is proposed to Boom as the decision
-`weir-attach-keeps-a-hosts-key-on-linux-beside-its-host-toml`.
+`weir-attach-keeps-a-hosts-key-on-linux-beside-its-host-toml@0b1d96297164`.
 
 ### Three refusals of an old or missing systemd
 
