@@ -48,7 +48,7 @@ fn every_keyword_of_the_set() {
         "examples": ["text"],
         "type": "string",
         "pattern": "^.+$",
-        "format": "email",
+        "format": "date-time",
         "minLength": 1,
         "maxLength": 9
     }));
