@@ -1,5 +1,6 @@
-//! The version 1 calls to the cloud's Worker: attach, sync token and forge
-//! token. Each is an async call on its caller's tokio runtime, of one
+//! The four version 1 calls to the cloud's Worker: attach, sync token,
+//! forge token and file uploads. Each is an async call on its caller's
+//! tokio runtime, of one
 //! thread or of several. The crate starts no runtime and no thread, and runs
 //! no part of a call as a blocking task of its own
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
@@ -45,10 +46,20 @@
 //! attach makes one try, since its code works once and a person runs the
 //! attach again.
 //!
+//! The file uploads call signs no statement: it is made on a store's sync
+//! token, sent as `Authorization: Bearer <token>`, the token its caller
+//! holds (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//! It asks for the uploads of the store's files and reads them; it sends
+//! no file's bytes and makes no request to an upload's URL
+//! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
+//! cloud's).
+//!
 //! Each request body is checked against its version 1 schema before it is
-//! sent, and each answer before it is read. No error contains a code, a
-//! statement, a signature, a token or a header, and the crate prints
-//! nothing.
+//! sent, and each answer before it is read
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). No error
+//! contains a code, a statement, a signature, a token, a header or an
+//! upload's URL, and the crate prints nothing
+//! (no-record-of-weirs-holds-a-secret).
 
 use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -74,6 +85,7 @@ use crate::origin::Origin;
 use crate::policy::{Policy, LONGEST_WAIT};
 use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
 use crate::tokens::SyncToken;
+use crate::uploads::{request, FileUploads, StoreFile};
 
 /// The largest answer weir reads, in bytes.
 const ANSWER_LIMIT: usize = 64 * 1024;
@@ -274,6 +286,7 @@ fn answer_of(call: Call) -> Body {
         Call::Attach => Body::AttachAnswer,
         Call::SyncToken => Body::SyncTokenAnswer,
         Call::ForgeToken => Body::ForgeTokenAnswer,
+        Call::FileUploads => Body::FileUploadsAnswer,
     }
 }
 
@@ -638,4 +651,30 @@ fn forge_token_of(answer: v1::ForgeTokenAnswer, repository: &str) -> Result<Forg
         token: answer.token,
         ends,
     })
+}
+
+/// Asks the Worker at `origin` for the uploads of `files`, each a file of
+/// the store that `token` is for, under `policy`, each try sending
+/// `Authorization: Bearer <token>` and timed out at `limit`. The ask signs
+/// no statement, and its body is checked against its schema before any
+/// try.
+pub(crate) async fn ask_file_uploads(
+    origin: &Origin,
+    token: &SyncToken,
+    files: &[StoreFile],
+    halt: &Halt,
+    limit: Duration,
+    policy: &Policy,
+) -> Result<FileUploads, CallError> {
+    let call = Call::FileUploads;
+    let request = request(token.store(), files)?;
+    let authorization = format!("Bearer {}", token.token());
+    asked(
+        Ask::new(call, origin, (Body::FileUploadsRequest, &request), limit)?,
+        |_| Ok(authorization.clone()),
+        |answer: v1::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
+        halt,
+        Some(policy),
+    )
+    .await
 }

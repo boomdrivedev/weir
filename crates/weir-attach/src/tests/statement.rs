@@ -58,7 +58,7 @@ fn a_sync_tokens_statement() {
         origin,
         1_796_000_000,
         &[0; 16],
-        Call::SyncToken.context_name(),
+        Call::SyncToken.context_name().unwrap(),
         &[b"test_atlas"],
     );
     let prefix = "ExampleHost 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo.1796000000.AAAAAAAAAAAAAAAAAAAAAA.";
@@ -85,7 +85,7 @@ fn a_sync_tokens_statement() {
 fn a_forge_tokens_context() {
     let bytes = context(
         &example(),
-        Call::ForgeToken.context_name(),
+        Call::ForgeToken.context_name().unwrap(),
         &[b"https://cloud.example", b"example/app"],
     );
     assert!(bytes.starts_with(b"example.v1 forge token\0"));
@@ -96,7 +96,7 @@ fn a_forge_tokens_context() {
         "https://cloud.example",
         1_796_000_000,
         &[0; 16],
-        Call::ForgeToken.context_name(),
+        Call::ForgeToken.context_name().unwrap(),
         &[b"example/app"],
     );
     let signature = header.rsplit('.').next().unwrap();
