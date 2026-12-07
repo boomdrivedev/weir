@@ -13,8 +13,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use livestore_sync::testing::{MockSyncBackend, MockSyncBackendOptions, PushFailure};
-use livestore_sync::UnknownError;
+use livestore_sync::testing::{MockSyncBackend, MockSyncBackendOptions, PullFailure, PushFailure};
+use livestore_sync::{PullError, UnknownError};
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -38,6 +38,14 @@ const PUSH_FAILS: &str = "the test's backend takes no push";
 /// The failure of a push that the backend fails, with [`PUSH_FAILS`].
 fn push_fails() -> PushFailure {
     Arc::new(|_: &[_]| UnknownError::new(PUSH_FAILS).into())
+}
+
+/// The words of each pull that the tests' backend fails.
+const PULL_FAILS: &str = "the test's backend gives no pull";
+
+/// The failure of a pull that the backend fails, with [`PULL_FAILS`].
+fn pull_fails() -> PullFailure {
+    Arc::new(|| PullError::from(UnknownError::new(PULL_FAILS)))
 }
 
 /// A mock backend that starts not connected and connects when the store's
@@ -207,6 +215,21 @@ fn a_push_that_fails() {
         let failure = sync.last_error.unwrap();
         assert!(failure.words.contains(PUSH_FAILS), "{failure:?}");
         assert!(failure.at >= opened, "{failure:?} is earlier than {opened}");
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_pull_that_fails() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pulls(1, Some(pull_fails()));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        let sync = once(&store, "the pull's error", |sync| sync.last_error.is_some()).await;
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains(PULL_FAILS), "{failure:?}");
         store.shut().await.unwrap();
     });
 }
