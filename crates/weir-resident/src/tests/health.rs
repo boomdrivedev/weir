@@ -13,7 +13,7 @@
 //! cloud's answer as LiveStore's own client gives it.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -388,6 +388,45 @@ fn a_push_that_the_cloud_refuses_for_a_permission() {
         );
         let failure = sync.last_error.expect("the push's failure");
         assert_eq!(failure.words, answered(NEEDS_WRITE).to_string());
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_push_refused_again_for_the_same_reason() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        let refusals = Arc::new(AtomicUsize::new(0));
+        let counted = refusals.clone();
+        let refuses: PushFailure = Arc::new(move |_: &[_]| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            answered(NEEDS_WRITE)
+        });
+        backend.fail_next_pushes(usize::MAX, Some(refuses));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let mut seen = once(&store, "the first refusal", |sync| {
+            sync.push_refusal.is_some()
+        })
+        .await;
+        let first = seen.push_refusal.clone().expect("the first refusal");
+        for count in [2, 3] {
+            let before = seen.last_error.clone().expect("a refused push's failure");
+            seen = once(&store, &format!("refusal {count}"), |sync| {
+                refusals.load(Ordering::SeqCst) >= count
+                    && sync
+                        .last_error
+                        .as_ref()
+                        .is_some_and(|failure| failure.at > before.at)
+            })
+            .await;
+        }
+        assert_eq!(seen.push_refusal, Some(first));
         store.shut().await.unwrap();
     });
 }
