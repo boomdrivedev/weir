@@ -59,7 +59,7 @@ test("writes the type of each shared definition beside its const", () => {
   assert.deepEqual(Object.keys(archived.properties.id).sort(), ["$ref", "description"]);
   const written = emit(documents())["v1.ts"];
   assert.ok(written.includes("Schema.Codec<Note_id>"), "the id is no suspended reference");
-  const shared = [...written.matchAll(/^const (\w+) = /gm)].map(([, name]) => name);
+  const shared = [...written.matchAll(/^const ([A-Z]\w*) = /gm)].map(([, name]) => name);
   assert.deepEqual(shared, ["Note_id", "Body", "Tag"]);
   for (const name of shared) {
     assert.match(written, new RegExp(`^const ${name} = .*;\\ntype ${name} = .+;$`, "m"), name);
@@ -131,4 +131,91 @@ test("decodes each example and refuses each refused instance", () => {
     }
   }
   assert.deepEqual(decoded.sort(), Object.keys(refused).sort());
+});
+
+test("reads each date-time as each end's check reads it", () => {
+  // The test schema's table of date-times, which weir-schema's tests hold to
+  // the JSON Schema of v1.NoteWritten with its formats checked.
+  const table: { readonly taken: ReadonlyArray<string>; readonly refused: ReadonlyArray<string> } =
+    JSON.parse(readFileSync(new URL("../date-times.json", schema), "utf8"));
+  assert.ok(table.taken.length > 0 && table.refused.length > 0);
+  const example = (eventFile(1, "NoteWritten").examples as ReadonlyArray<object>)[0];
+  const decode = (text: string) =>
+    Schema.decodeUnknownSync(v1.NoteWritten.schema as Schema.Codec<unknown>)(
+      { ...example, written_at: text },
+      { onExcessProperty: "error" },
+    );
+  for (const text of table.taken) {
+    assert.doesNotThrow(() => decode(text), `v1.NoteWritten refuses the date-time ${text}`);
+  }
+  for (const text of table.refused) {
+    assert.throws(
+      () => decode(text),
+      `v1.NoteWritten takes ${JSON.stringify(text)} as a date-time`,
+    );
+  }
+});
+
+/** The test schema's documents, with `change` made to the first's v1.NoteWritten. */
+function changed(
+  change: (written: { [keyword: string]: unknown }) => void,
+): Array<VersionDocument> {
+  const changed: Array<VersionDocument> = structuredClone([
+    ...documents(),
+  ]) as Array<VersionDocument>;
+  change((changed[0] as StoreDocument).events.NoteWritten as { [keyword: string]: unknown });
+  return changed;
+}
+
+/** The properties of v1.NoteWritten's schema, to change. */
+function properties(written: { [keyword: string]: unknown }): { [name: string]: JsonSchema } {
+  return written.properties as { [name: string]: JsonSchema };
+}
+
+test("refuses a format it does not check", () => {
+  const documents = changed((written) => {
+    const author = properties(written).author as { properties: { [name: string]: JsonSchema } };
+    author.properties.email = { type: "string", format: "email" };
+  });
+  assert.throws(
+    () => emit(documents),
+    (error: Error) =>
+      error.message.includes("v1.NoteWritten at /properties/author/properties/email") &&
+      error.message.includes("`email`"),
+  );
+});
+
+test("refuses an integer with no maximum", () => {
+  const documents = changed((written) => {
+    properties(written).words = { type: "integer", minimum: 0 };
+  });
+  assert.throws(
+    () => emit(documents),
+    (error: Error) =>
+      error.message.includes("v1.NoteWritten at /properties/words") &&
+      error.message.includes("no maximum"),
+  );
+});
+
+test("refuses an integer past what JavaScript holds", () => {
+  const documents = changed((written) => {
+    properties(written).words = { type: ["integer", "null"], maximum: 2 ** 53 };
+  });
+  assert.throws(
+    () => emit(documents),
+    (error: Error) =>
+      error.message.includes("v1.NoteWritten at /properties/words") &&
+      error.message.includes("past 9007199254740991"),
+  );
+});
+
+test("refuses an integer of a shared definition with no maximum, naming it", () => {
+  const counted = structuredClone([...documents()]) as Array<VersionDocument>;
+  (counted[0] as { $defs: { [name: string]: JsonSchema } }).$defs.count = { type: "integer" };
+  assert.throws(
+    () => emit(counted),
+    (error: Error) =>
+      error.message.includes("version 1's shared definition `count`") &&
+      error.message.includes("no maximum"),
+  );
 });

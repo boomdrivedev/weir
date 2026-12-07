@@ -154,6 +154,15 @@ const KEYWORDS: [&str; 24] = [
 /// The kinds of value a `type` names, beside `null`.
 const KINDS: [&str; 6] = ["string", "integer", "number", "boolean", "object", "array"];
 
+/// The formats both ends check: each end's check of an event against its
+/// version, its formats checked, and the check the generated TypeScript
+/// carries.
+const FORMATS: [&str; 1] = ["date-time"];
+
+/// The greatest integer JavaScript holds exactly, 2^53 − 1: the greatest
+/// `maximum` an integer gives, so that both ends read each integer alike.
+const GREATEST_INTEGER: u64 = 9_007_199_254_740_991;
+
 /// Checks a schema's tree whole, as a schema of `form`: every file is read
 /// before it answers, and a schema that breaks its form gives every refusal
 /// at once, in the order of their files and their places.
@@ -517,6 +526,7 @@ fn walk(file: &str, pointer: &str, schema: &Value, standing: &[&str], refusals: 
     keywords(file, pointer, object, standing, refusals);
     closed(file, pointer, object, refusals);
     kinds(file, pointer, object, refusals);
+    limits(file, pointer, object, refusals);
     texts(file, pointer, object, refusals);
     union(file, pointer, object, refusals);
     for (at, subschema) in subschemas(object) {
@@ -601,6 +611,70 @@ fn kinds(
                 ));
             }
         }
+    }
+}
+
+/// Holds a `format` to one that both ends check, given on a text, and an
+/// integer to a `maximum` that JavaScript holds exactly.
+fn limits(
+    file: &str,
+    pointer: &str,
+    object: &serde_json::Map<String, Value>,
+    refusals: &mut Vec<Refusal>,
+) {
+    let kinds: Vec<&str> = match object.get("type") {
+        Some(Value::String(kind)) => vec![kind.as_str()],
+        Some(Value::Array(kinds)) => kinds.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    };
+    if let Some(Value::String(format)) = object.get("format") {
+        if !FORMATS.contains(&format.as_str()) {
+            refusals.push(Refusal::new(
+                file,
+                pointer,
+                format!(
+                    "uses the format `{format}`, which the ends do not both check: the one format of the set is `date-time`"
+                ),
+            ));
+        } else if !kinds.contains(&"string") {
+            refusals.push(Refusal::new(
+                file,
+                pointer,
+                format!("gives the format `{format}` to what is no text: a format stands beside `type: \"string\"`"),
+            ));
+        }
+    }
+    if kinds.contains(&"integer") {
+        match object.get("maximum").and_then(Value::as_number) {
+            None => refusals.push(Refusal::new(
+                file,
+                pointer,
+                format!(
+                    "is an integer with no maximum: each integer gives `maximum` of at most \
+                     {GREATEST_INTEGER} (2^53 − 1), the greatest integer JavaScript holds exactly"
+                ),
+            )),
+            Some(maximum) if !holds(maximum) => refusals.push(Refusal::new(
+                file,
+                pointer,
+                format!(
+                    "is an integer whose maximum is past {GREATEST_INTEGER} (2^53 − 1), \
+                     the greatest integer JavaScript holds exactly"
+                ),
+            )),
+            Some(_) => {}
+        }
+    }
+}
+
+/// Whether `maximum` is at most the greatest integer JavaScript holds
+/// exactly.
+fn holds(maximum: &serde_json::Number) -> bool {
+    match maximum.as_u64() {
+        Some(whole) => whole <= GREATEST_INTEGER,
+        None => maximum
+            .as_f64()
+            .is_some_and(|number| number <= 9_007_199_254_740_991.0),
     }
 }
 
