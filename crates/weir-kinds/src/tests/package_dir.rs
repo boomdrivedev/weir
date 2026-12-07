@@ -354,7 +354,7 @@ fn a_package_of_links_is_refused_with_its_other_problems() {
     assert_eq!(
         fields(&problems),
         ["prompts/link.md", "kinds.review.version"],
-        "the links first, then the rest in design 4's order"
+        "the links first, then the rest in the order the reading checks them"
     );
 }
 

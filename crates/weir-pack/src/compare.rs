@@ -3,8 +3,10 @@
 //! the files at the branch's tip after the last step with the case's
 //! `tip/`. Every file and field is compared as written, but the three
 //! fields of a capture the host wrote during the case that are the host's
-//! and its machine's: its `machine`, its `taken_at` and its `pointer`, each
-//! held to what the statement says of it
+//! and its machine's: its `machine`, its `taken_at` and its `pointer`. Each
+//! of those is held instead to what it must be: this machine's short
+//! hostname, a time within the case's running, and a pointer to where the
+//! capture's raw material lies here, banked whole
 //! (raw-material-is-banked-whole-before-its-capture,
 //! two-hosts-given-the-same-lines-write-the-same-records).
 

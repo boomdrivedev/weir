@@ -1,5 +1,5 @@
-//! `prune`, held to delivery-calls' "prune keeps each position and the
-//! log's last number" and "prune refuses a delivery not done"
+//! `prune` keeps each reader's position and the log's last number, and
+//! refuses a delivery that is not done
 //! (a-prune-keeps-each-readers-position-and-the-logs-last-number,
 //! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 

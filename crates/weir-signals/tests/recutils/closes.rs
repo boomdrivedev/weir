@@ -1,5 +1,5 @@
 //! A rule's item closed at its window, with its brief of its signals'
-//! excerpts as they stand, held to the scenarios of inbox-items
+//! excerpts as they stand
 //! (an-items-signals-and-weight-are-read-from-standing-moves,
 //! closing-a-rules-item-writes-its-item-record-again-with-its-close).
 

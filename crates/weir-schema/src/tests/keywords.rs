@@ -1,5 +1,6 @@
-//! A file uses only the keywords both sides write, and a type is one kind
-//! of value, or one kind or null (store-schema).
+//! A file uses only the keywords both sides of the store write, and a type
+//! is one kind of value, or one kind or null
+//! (each-stores-events-have-one-schema-and-one-generator).
 
 use serde_json::{json, Value};
 

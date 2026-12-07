@@ -1,6 +1,6 @@
 //! A delivery's records held to GNU recutils itself, the crate's seam with
-//! a real tool: delivery-records' "The records are spelled in recutils"
-//! and "The earlier majors are read and spelled back as written"
+//! a real tool: `recfix` takes the records as the crate spells them, and the
+//! earlier majors are read and spelled back as written
 //! (every-record-names-its-format-and-major,
 //! records-are-recutils-at-rest-and-json-in-flight,
 //! weir-delivery-alone-spells-a-deliverys-records). Every other

@@ -6,7 +6,8 @@ use crate::ContentHash;
 
 const A_CONTENT_HASH_IS: &str = "a content hash is `sha256:` and 64 lowercase hex digits";
 
-/// The package of the kind-packages spec's *A known package's hash*.
+/// A known package, one file at its root and one in a folder, whose content
+/// hash is `KNOWN_HASH`.
 const KNOWN: [(&str, &str); 2] = [("a.md", "one\n"), ("a/b.md", "two\n")];
 
 const KNOWN_HASH: &str = "sha256:9fd22069b62b656b446d5cc2b60f897a2640d2d005bab6cfb39d6289ca8a9cf8";

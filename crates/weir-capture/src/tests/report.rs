@@ -1,5 +1,6 @@
-//! The report a host prints last, held to the scenarios of "The report is
-//! written and read as weir-report/1" (capture-take; a-run-is-recorded-whole,
+//! The report a host prints last, written and read as `weir-report/1`: it
+//! reads back as written, and one of another format, lacking a field or out
+//! of its shape is refused, naming why (a-run-is-recorded-whole,
 //! weir-conform-holds-a-host-through-one-seam,
 //! every-record-names-its-format-and-major).
 

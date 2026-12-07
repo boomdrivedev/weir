@@ -1,8 +1,8 @@
 //! The store seam: a deliverer's store of records, held to the pack
 //! through its two calls alone
 //! (weir-delivery-alone-spells-a-deliverys-records). weir implements it for
-//! no store; a deliverer implements it over its own, which lies where its
-//! own statement says
+//! no store; a deliverer implements it over its own, which lies wherever
+//! that deliverer keeps it
 //! (the-delivery-calls-are-functions-over-records-and-times).
 
 use std::fmt::Display;

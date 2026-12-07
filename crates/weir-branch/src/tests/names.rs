@@ -61,7 +61,11 @@ fn no_source_names_a_tool_of_the_family() {
             }
         }
     }
-    assert!(named.is_empty(), "core.2: {}", named.join("; "));
+    assert!(
+        named.is_empty(),
+        "the crate names a tool of the family: {}",
+        named.join("; ")
+    );
 }
 
 #[test]

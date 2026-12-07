@@ -15,9 +15,9 @@
 # its own merge, and a spec it leaves as it was is root:specs' to check.
 # A task left unchecked fails nothing, since a change is open while its
 # tasks are worked. A change that fails is named, with OpenSpec's words.
-# boomdrivedev/boomdrive's check-changes.sh at d9414da6, the family's one
-# design for this check, is copied here whole but for these words; a
-# change to the design is made there first.
+# This script is boomdrivedev/boomdrive's check-changes.sh at d9414da6,
+# copied whole but for these words: a change to the check is made in
+# boomdrive first and copied here, as sluice and flume copy it.
 #
 #   sh check-changes.sh [<root>]
 #

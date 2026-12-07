@@ -3,7 +3,7 @@ name = "weir-branch"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The shared-branch write protocol: a write formed against the tip read, checked there, one commit with no working copy, landing only on that tip, and the lock that keeps one machine's writers in turn (statement 44 to 50, 78 to 80; C.3)."
+description = "The shared-branch write protocol over git: a write formed against the tip read, checked there, one commit with no working copy, landing only on that tip, and the lock that keeps one machine's writers in turn."
 
 [dependencies]
 weir-bounded = { path = "../weir-bounded" }

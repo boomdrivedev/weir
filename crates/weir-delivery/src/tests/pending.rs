@@ -1,12 +1,10 @@
-//! `pending`, held to delivery-calls' "The calls are functions over the
-//! records their caller passes", "pending gives every delivery a reader has
-//! not confirmed", "pending marks a delivery expired at its expiry", "pending
-//! says whether a reader's name is known", "pending lists the deliveries
-//! done", "pending reads each record once", "The log's last number is
-//! the highest its records hold", "pending gives each reader's position and
-//! the log's last number", "Every call reads an earlier log numbered in its
-//! order" and "A reader's position in an earlier log is the end of its
-//! unbroken run"
+//! `pending` answers from the records its caller passes alone. It gives every
+//! delivery a reader has not confirmed, marks a delivery expired at its
+//! expiry, says whether a reader's name is known, lists the deliveries done
+//! and reads each record once. It gives each reader's position and the log's
+//! last number, the highest number its records hold. It reads an earlier log
+//! numbered in its order, where a reader's position is the end of its
+//! unbroken run
 //! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
 //! an-earlier-logs-positions-end-each-readers-unbroken-run,

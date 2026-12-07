@@ -1,6 +1,5 @@
 //! Landing a write only while the branch stands at the tip read, and
-//! forming it again on a moved branch up to the writer's bound, held to
-//! the scenarios of shared-branch-write
+//! forming it again on a moved branch up to the writer's bound
 //! (a-write-lands-only-on-the-tip-it-was-checked-on).
 
 use std::cell::Cell;

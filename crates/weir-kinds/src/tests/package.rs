@@ -493,8 +493,10 @@ fn a_version_left_out_is_1() {
     assert_eq!(fields(&problems), ["kinds.review.version"]);
 }
 
-// A package is refused whole, naming every field that fails it, in design
-// 4's order.
+// A package is refused whole, naming every field that fails it, in the
+// order its reading checks them: the entries a walk refused, the paths
+// given, `kind.toml`, its one kind and no other, the identity held at, and
+// every part a stage names.
 
 #[test]
 fn every_problem_in_order() {

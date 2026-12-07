@@ -1,7 +1,7 @@
-//! `deliver`, held to delivery-calls' "deliver returns a handover record, which
-//! confirms nothing by itself", "A reader confirms on receipt in the call
-//! that delivers to it" and "deliver adds nothing at or before a position,
-//! and refuses a reader not named"
+//! `deliver` returns a handover record, which confirms nothing by itself. A
+//! reader that confirms on receipt does so in the call that delivers to it.
+//! `deliver` adds nothing for a delivery at or before the reader's position,
+//! and refuses a reader the delivery does not name
 //! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
 use crate::{confirm, deliver, pending, record, Confirmed, Delivered, Record, Recorded};

@@ -1,6 +1,6 @@
 [package]
 name = "weir-cadence"
-description = "When a scheduled thing is due, from its five-field cron schedule, its last run and now, caught up once after a sleep, through the clock (59, 60, 83 to 85)"
+description = "When a scheduled thing is due, from its five-field cron schedule, its last run and now, caught up once after a sleep, through the clock"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

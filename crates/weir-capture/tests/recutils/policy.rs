@@ -1,6 +1,7 @@
-//! A take given a policy reads it in the capture's write, held to the
-//! scenarios of capture-take, through the fakes of a host's inbox and bank
-//! (take-reads-the-policy-in-the-captures-write,
+//! A take given a policy reads it in the capture's write: the rules' moves
+//! land with the capture and its signals, and two hosts given the same
+//! lines write the same records, through the fakes of a host's inbox and
+//! bank (take-reads-the-policy-in-the-captures-write,
 //! a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
 //! two-hosts-given-the-same-lines-write-the-same-records,
 //! a-signals-excerpt-stands-verbatim-in-its-raw-material).

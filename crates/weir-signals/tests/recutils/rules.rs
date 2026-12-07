@@ -1,5 +1,4 @@
-//! A rule's move, and the item it makes, written in its capture's write,
-//! held to the scenarios of inbox-signals and inbox-items
+//! A rule's move, and the item it makes, written in its capture's write
 //! (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
 //! a-signal-has-at-most-one-standing-move,
 //! a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted,

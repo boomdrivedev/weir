@@ -1,4 +1,5 @@
-//! The check fails where what is committed differs (schema-generation).
+//! The check fails where what is committed differs from what the generator
+//! writes (each-stores-events-have-one-schema-and-one-generator).
 //! It runs no `node`: the Rust is checked through `check`, and the
 //! TypeScript through `compare`, with the committed TypeScript as what the
 //! generator would write.

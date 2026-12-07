@@ -1,5 +1,5 @@
 # The family's shared crates, one workspace. Each joins `members` as it
-# lands (boomdrivedev/blueprints, design/capture/plan.md):
+# lands:
 #   crates/weir-capture    the capture contract: its types and key rules,
 #                          JSON in flight, recutils at rest, the sha256
 #                          content hash and the excerpt cut: landed
@@ -184,18 +184,19 @@ tokio-util = { version = "0.7", features = ["rt"] }
 # default features as LiveStore takes it: Cargo builds one
 # tokio-tungstenite with the union of the features, so this one feature
 # lets the client reach a `wss://` origin, with webpki's roots as reqwest's
-# (store-sync, the scenario "A sync over TLS").
+# (weir-resident-builds-on-livestore-tokio-and-tokio-tungstenite).
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 # The client of weir-attach's test that opens a host's socket at the
 # cloud's local stage on weir's upgrade, at the version tokio-tungstenite
-# takes, so a build holds one copy, and with no TLS, since the stage serves
-# `ws` (host-calls, "A socket opened").
+# takes, so a build holds one copy, and with no TLS, since the stage's
+# origin is http and its socket is `ws`
+# (weir-attach-forms-the-address-of-each-socket-at-the-clouds-origin).
 tungstenite = { version = "0.30", default-features = false, features = [
   "handshake",
 ] }
 # The TLS of reqwest and of LiveStore's socket, with ring, the provider the
-# opening installs as the process's default where none is (store-sync, the
-# scenario "A sync over TLS").
+# opening installs as the process's default where none is
+# (weir-resident-builds-on-livestore-tokio-and-tokio-tungstenite).
 rustls = { version = "0.23", default-features = false, features = [
   "ring",
   "std",

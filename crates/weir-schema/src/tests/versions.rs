@@ -1,4 +1,5 @@
-//! A store's schema is a folder of version folders (store-schema).
+//! A store's schema is a folder of version folders
+//! (each-stores-schema-is-closed-json-schema-one-folder-per-version).
 
 use super::{accepted, event, names, refused};
 use crate::Tree;

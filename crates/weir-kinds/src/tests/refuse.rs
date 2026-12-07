@@ -189,8 +189,7 @@ fn a_field_of_the_wrong_shape_is_refused() {
 }
 
 // A kind's landing fix is an identity with its version and its bound a
-// count. A test named for a scenario keeps its name, the fix in it the
-// landing fix.
+// count. In the test's name, "fix" means the landing fix.
 
 #[test]
 fn a_fix_in_every_form_of_a_kinds_name() {

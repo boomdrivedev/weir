@@ -1,7 +1,7 @@
-//! `record`, held to delivery-calls' "record returns the delivery to add",
-//! "record holds a key once", "record refuses a delivery out of its
-//! shape", "The log's last number is the highest its records hold" and
-//! "Every call reads an earlier log numbered in its order"
+//! `record` returns the delivery to add, holds a key once and refuses a
+//! delivery out of its shape. It numbers a delivery one past the log's last
+//! number, the highest its records hold, and reads an earlier log numbered
+//! in its order
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-second-record-under-a-held-key-returns-the-delivery-that-stands,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records,

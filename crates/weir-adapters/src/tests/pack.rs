@@ -1,8 +1,7 @@
-//! The pack's cases of the two built-in adapters, each run as a host runs
-//! the adapter, its lines compared with those the case expects and held to
-//! the adapter checks, held to "The built-in adapters pass the checks on
-//! the pack's cases" (adapter-checks;
-//! the-built-in-adapters-speak-the-contract-like-any-adapter,
+//! The pack's cases of the two built-in adapters: each case is run as a host
+//! runs the adapter, and its lines must equal those the case expects and
+//! pass the adapter checks
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter,
 //! every-profile-host-and-adapter-passes-the-pack).
 
 use std::collections::BTreeSet;

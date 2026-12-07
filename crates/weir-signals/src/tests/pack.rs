@@ -1,8 +1,8 @@
 //! The pack's inbox cases, `pack/inbox/<case>/`, each read from its own
-//! files and run against the crate, held to the scenarios of inbox-cases:
-//! a starting inbox read with `InboxAt::read`, one operation formed on it,
-//! and the tip its write leaves compared with `tip/` file for file and byte
-//! for byte, or its refusal with the one the case expects
+//! files and run against the crate: a starting inbox read with
+//! `InboxAt::read`, one operation formed on it, and the tip its write leaves
+//! compared with `tip/` file for file and byte for byte, or its refusal with
+//! the one the case expects
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
 //! records-are-recutils-at-rest-and-json-in-flight,
 //! every-profile-host-and-adapter-passes-the-pack).

@@ -1,7 +1,6 @@
-//! The inbox of the statement in boomdrivedev/blueprints
-//! `design/weir/requirements.md`: the records an inbox keeps beside its
-//! captures, where each lies, and every write it takes, fixed once so that
-//! every host and tool reads and writes one inbox the same way.
+//! The inbox: the records an inbox keeps beside its captures, where each
+//! lies, and every write it takes, fixed once so that every host and tool
+//! reads and writes one inbox the same way.
 //!
 //! The crate holds the layout, where each record lies under `inbox/`, and
 //! the inbox read whole from one tip

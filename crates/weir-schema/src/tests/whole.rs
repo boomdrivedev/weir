@@ -1,4 +1,5 @@
-//! A schema is checked whole (store-schema).
+//! A schema is checked whole: every refusal is given at once, each naming
+//! its file and its place.
 
 use serde_json::json;
 

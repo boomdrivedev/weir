@@ -1,4 +1,5 @@
-//! The Rust holds one module for each version (schema-generation).
+//! The Rust holds one module for each version
+//! (each-stores-events-have-one-schema-and-one-generator).
 
 use super::notes::notes;
 use crate::rust;

@@ -1,6 +1,6 @@
-//! A delivery's records in recutils, held to delivery-records' "The records
-//! are spelled in recutils", "A record out of its format is refused" and
-//! "A number is a whole number from one"
+//! A delivery's records in recutils: each record is spelled as a recutils
+//! record, a record out of its format is refused, and a number is a whole
+//! number from one
 //! (every-record-names-its-format-and-major,
 //! records-are-recutils-at-rest-and-json-in-flight,
 //! weir-delivery-alone-spells-a-deliverys-records,

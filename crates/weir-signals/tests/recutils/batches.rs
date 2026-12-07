@@ -1,5 +1,5 @@
-//! Batches, held to the scenarios of inbox-signals: proposed whole, their
-//! moves not standing until the batch stands whole, or refused whole
+//! Batches: proposed whole, their moves not standing until the batch stands
+//! whole, or refused whole
 //! (a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted).
 
 use weir_signals::{Decision, InboxAt, NewMove, Word};

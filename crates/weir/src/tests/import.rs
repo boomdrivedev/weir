@@ -1,6 +1,7 @@
 //! `weir import signals`, run as a host runs it: the command's `run`, in
 //! this process, its standard output read as import lines and its standard
-//! error as what it could not carry (weir-command).
+//! error as what it could not carry
+//! (an-import-is-written-by-the-import-operation-alone).
 
 use super::common::{weir, Output};
 use std::fs;

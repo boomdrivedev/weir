@@ -1,6 +1,6 @@
-//! The delivery cases, held to delivery-cases' "A delivery case holds one
-//! call and a store's starting records", "A delivery case names one
-//! thing that must come of its call" and "The delivery cases hold A.14"
+//! The delivery cases: each holds one call and a store's starting records
+//! and names one thing that must come of its call, and together they hold
+//! each thing that the statement's section on deliveries names
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
 //! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
@@ -356,7 +356,7 @@ fn outcome(outcome: &crate::Outcome) -> &'static str {
     }
 }
 
-/// Each thing delivery-cases' "The delivery cases hold A.14" names, and the
+/// Each thing that the statement's section on deliveries names, and the
 /// case that holds it.
 const THE_THINGS: [(&str, &str); 23] = [
     ("a delivery recorded", "a-delivery-recorded-for-two-readers"),

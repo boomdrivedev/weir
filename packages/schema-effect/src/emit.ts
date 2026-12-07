@@ -1,7 +1,8 @@
 // The TypeScript half of `weir schema gen`: each version's file, from the
 // version's document, by Effect's own import of JSON Schema and its own
 // printing of Schema source, in LiveStore's events, or, for a
-// schema of calls, as plain Effect Schema (call-schema).
+// schema of calls, as plain Effect Schema
+// (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 import { SchemaRepresentation } from "effect";
 

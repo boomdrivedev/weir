@@ -1,5 +1,5 @@
-//! `read_after`, held to delivery-calls' "read_after gives a reader with
-//! storage the deliveries after its position"
+//! `read_after` gives a reader with storage of its own the deliveries after
+//! its position
 //! (a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
 //! a-reader-keeps-its-own-position).
 

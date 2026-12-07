@@ -1,5 +1,6 @@
 //! A reference stays in its version, and a shared definition is named
-//! apart from each event (store-schema).
+//! apart from each event
+//! (a-stores-schema-holds-one-file-for-each-event-with-its-permission).
 
 use serde_json::{json, Value};
 

@@ -1,6 +1,6 @@
 //! `weir schema gen` and `weir schema check`: the built binary run over the
 //! test schema, its TypeScript by the `node` on its `PATH`, its Rust with
-//! none (weir-command).
+//! none (weir-schema-gen-builds-on-typify-and-effects-own-json-schema-import).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
