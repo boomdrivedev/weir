@@ -255,3 +255,86 @@ async fn the_asks_for_downloads_refused() {
         );
     }
 }
+
+#[tokio::test]
+async fn the_downloads_answers_refused() {
+    let without = |field: &str| {
+        let mut file = held(URL);
+        file.as_object_mut().unwrap().remove(field);
+        file
+    };
+    let mut not_held_with_url = not_held(HELLO, 5);
+    not_held_with_url["url"] = json!(URL);
+    let mut not_rfc_3339 = held(URL);
+    not_rfc_3339["expires_at"] = json!("soon");
+    let cases: [(&str, Vec<StoreFile>, Value, &str); 8] = [
+        (
+            "another store",
+            vec![hello()],
+            json!({"store": "test_boreas", "files": [not_held(HELLO, 5)]}),
+            "downloads for the store test_boreas",
+        ),
+        (
+            "another count of files",
+            vec![hello(), empty()],
+            json!({"store": "test_atlas", "files": [not_held(HELLO, 5)]}),
+            "it answers 1 file, and the ask was for 2 files",
+        ),
+        (
+            "Downloads answered in another order",
+            vec![hello(), empty()],
+            json!({"store": "test_atlas", "files": [not_held(EMPTY, 0), not_held(HELLO, 5)]}),
+            "its file at /files/0 is e3b0",
+        ),
+        (
+            "a file of another size",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [not_held(HELLO, 6)]}),
+            "of 6 bytes, and the ask's file there is",
+        ),
+        (
+            "A held file with no URL",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [without("url")]}),
+            "is held and has no URL",
+        ),
+        (
+            "a held file with no end",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [without("expires_at")]}),
+            "is held and has no end",
+        ),
+        (
+            "a file not held with a URL",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [not_held_with_url]}),
+            "is not held and carries a URL",
+        ),
+        (
+            "an end not in RFC 3339",
+            vec![hello()],
+            json!({"store": "test_atlas", "files": [not_rfc_3339]}),
+            "`soon`, is not in RFC 3339",
+        ),
+    ];
+    for (case, files, body, names) in cases {
+        assert_eq!(check(Body::FileDownloadsAnswer, &body), Ok(()), "{case}");
+        let worker = Worker::start(vec![Answer::Json(200, body)]);
+        let error = ask(&worker, &files).await.unwrap_err();
+        assert!(
+            matches!(error.failure(), Some(Failure::Unreadable(_))),
+            "{case}: {error:?}"
+        );
+        let words = error.to_string();
+        for part in ["the file downloads call", names] {
+            assert!(words.contains(part), "{case}: {words} names no {part}");
+        }
+        assert!(!words.contains("feedface"), "{case}: {words}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(
+            worker.requests().len(),
+            1,
+            "{case}: the call was tried again"
+        );
+    }
+}
