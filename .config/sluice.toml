@@ -18,9 +18,8 @@ ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxT
 # Every branch requires the tasks tagged check-static alone, each
 # project's format, lint and typecheck, for the projects a candidate
 # affects: no test, and no cargo, nix or site build, runs in any gate of a
-# boomdrive kit. The user, 2026-12-03, through afterthought-design and
-# boomdrive-design. check-fast stays on its tasks for agents and people to
-# run by hand.
+# boomdrive kit, as the user ruled on 2026-12-03. check-fast stays on its
+# tasks for agents and people to run by hand.
 [branches."bolt/*"]
 required = ["#check-static"]
 trust = ["sessions"]
