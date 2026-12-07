@@ -13,8 +13,14 @@
 //! and keeps the last failure of a connection, of an item of a pull, of a
 //! push and of a ping in the store's sync health, in the error's own words
 //! at the time of the store's clock. A server's answer to a push that it
-//! is ahead is no failure, since the sync pulls and pushes again after it
-//! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+//! is ahead is no failure, since the sync pulls and pushes again after it.
+//! Where the cloud's object refuses a push, the watch keeps the refusal in
+//! the health too, naming the refused event and the cloud's words, until a
+//! push of one event or more goes through. The refused events wait on the
+//! store, and LiveStore's leader sends them again on its backoff until the
+//! object takes them
+//! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
+//! a-refused-push-waits-on-its-copy-and-is-shown).
 
 use std::fmt;
 use std::future::Future;
@@ -444,7 +450,12 @@ pub(crate) fn watched(memory: Arc<Memory>, make: SyncBackendConstructor) -> Sync
 /// LiveStore's backend of a store's sync, watched: each call passes to the
 /// backend it wraps, and each failure of a connection, of an item of a
 /// pull, of a push but a server's answer that it is ahead, and of a ping
-/// is the last error in `memory`.
+/// is the last error in `memory`. A push takes the names of its events
+/// before it passes on. Where its failure is the cloud's refusal
+/// ([`refusal_of`]), `memory` keeps the refusal beside the last error, and
+/// a push of one event or more that goes through drops it. A push of no
+/// event says nothing of a refused one, and no other call drops it
+/// (a-refused-push-waits-on-its-copy-and-is-shown).
 struct Watched {
     inner: Arc<dyn SyncBackend>,
     memory: Arc<Memory>,
@@ -470,13 +481,21 @@ impl SyncBackend for Watched {
     }
 
     fn push(&self, batch: Vec<GlobalEvent>) -> Call<(), PushError> {
+        let pushed: Vec<String> = batch.iter().map(|event| event.name.clone()).collect();
         let (call, memory) = (self.inner.push(batch), self.memory.clone());
         Box::pin(async move {
-            call.await.inspect_err(|error| {
-                if !matches!(error, PushError::ServerAhead(_)) {
+            let answer = call.await;
+            match &answer {
+                Ok(()) if !pushed.is_empty() => memory.pushed(),
+                Ok(()) | Err(PushError::ServerAhead(_)) => {}
+                Err(error) => {
                     memory.failed(error.to_string());
+                    if let Some(refused) = refusal_of(error, &pushed) {
+                        memory.refused(refused.event, refused.reason);
+                    }
                 }
-            })
+            }
+            answer
         })
     }
 

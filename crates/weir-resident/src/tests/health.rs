@@ -363,6 +363,36 @@ fn a_store_shut_with_an_event_that_waits() {
 }
 
 #[test]
+fn a_push_that_the_cloud_refuses_for_a_permission() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(answers(NEEDS_WRITE)));
+        let opened = OffsetDateTime::now_utc();
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let sync = once(&store, "the push's refusal", |sync| {
+            sync.push_refusal.is_some() && sync.waiting == 1
+        })
+        .await;
+        let refusal = sync.push_refusal.expect("the push's refusal");
+        assert_eq!(refusal.event, "v1.NoteWritten", "{refusal:?}");
+        assert_eq!(refusal.reason, NEEDS_WRITE, "{refusal:?}");
+        assert!(
+            refusal.since >= opened,
+            "{refusal:?} is earlier than {opened}"
+        );
+        let failure = sync.last_error.expect("the push's failure");
+        assert_eq!(failure.words, answered(NEEDS_WRITE).to_string());
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
 fn the_reading_of_a_pushs_failure() {
     let refused = |event: &str, reason: &str| {
         Some(Refused {
