@@ -12,5 +12,9 @@
 //! keeps nothing.
 #![deny(missing_docs)]
 
+mod check;
+
+pub use check::{check, Failure, Refused, Version};
+
 #[cfg(test)]
 mod tests;
