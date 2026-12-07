@@ -1,6 +1,7 @@
 //! The test schema of calls' generated Rust, built with serde and
 //! serde_json alone: each body reads its examples and writes them back, and
-//! refuses a field its schema does not name (call-schema).
+//! refuses a field its schema does not name
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 // The generated Rust as weir-schema wrote it, which its tests hold byte for
 // byte, so the crate's format task leaves it as prettyplease laid it out.

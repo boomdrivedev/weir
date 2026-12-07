@@ -6,9 +6,8 @@
 //! at an identity, laid out in two folders, and the kind, identity and
 //! content hash it reads into, checked against a lock where the case names
 //! one; or a lock and the identities and hashes it records; or each field
-//! refused. Read against the crate, held to "The pack holds the kind
-//! format's cases" and "The pack holds package and lock cases", under the
-//! kinds shape
+//! refused. The kind format's cases and the package and lock cases are
+//! read against the crate, under the kinds shape
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
 //! every-profile-host-and-adapter-passes-the-pack). Every folder a package
 //! is laid out in is a temporary one of the test's own.

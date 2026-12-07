@@ -1,8 +1,7 @@
-//! The comparisons of a host case, over made-up reports and tips, held to
-//! the scenarios of "The report a host prints is compared with the step's"
-//! and "The records at the tip are compared as written" that the comparison
-//! alone decides (host-conformance;
-//! weir-conform-holds-a-host-through-one-seam,
+//! The comparisons of a host case, over made-up reports and tips: the
+//! report a host prints is compared with the step's, and the records at the
+//! tip are compared as written, in the cases the comparison alone decides
+//! (weir-conform-holds-a-host-through-one-seam,
 //! two-hosts-given-the-same-lines-write-the-same-records,
 //! raw-material-is-banked-whole-before-its-capture).
 

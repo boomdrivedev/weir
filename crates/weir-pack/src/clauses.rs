@@ -1,6 +1,7 @@
-//! The index of the statement's clause numbers the pack keeps at
-//! `clauses.toml`: the commit of the statement it was read from, and each
-//! section of Parts A and B with the numbers it holds, numbers only. The
+//! The index of the clause numbers of weir's statement that the pack keeps
+//! at `clauses.toml`: the statement's commit it was read from, and each
+//! section of the statement's parts on what weir defines and on the
+//! contracts across its seams, with the numbers it holds, numbers only. The
 //! pack's check reads it in place of the statement, which lies in another
 //! repository, so the check needs no source
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
@@ -90,7 +91,9 @@ impl PartialOrd for Clause {
 /// One section of the statement and the clauses it holds, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
-    /// `A.1` to `A.14`, `B.1` to `B.7`.
+    /// The section's number as the statement writes it: `A.1` to `A.14`
+    /// for what weir defines, `B.1` to `B.7` for the contracts across its
+    /// seams.
     pub name: String,
     pub clauses: Vec<Clause>,
 }
@@ -105,14 +108,17 @@ pub struct Index {
     pub sections: Vec<Section>,
 }
 
-/// The sections whose clauses the pack's check counts, A.1 to A.10, A.13
-/// and A.14, with 71 beside them
+/// The sections whose clauses the pack's check counts: each section on what
+/// weir defines, but for those on the pack itself and on what weir never
+/// does, with one clause counted beside them
 /// (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 pub const COUNTED_SECTIONS: [&str; 12] = [
     "A.1", "A.2", "A.3", "A.4", "A.5", "A.6", "A.7", "A.8", "A.9", "A.10", "A.13", "A.14",
 ];
 
-/// The clause of A.12 the check counts beside the sections.
+/// The one clause on what weir never does that the check counts beside the
+/// sections: no record weir defines holds a secret
+/// (no-record-of-weirs-holds-a-secret).
 pub const COUNTED_BESIDE: u32 = 71;
 
 #[derive(Deserialize)]
@@ -143,9 +149,9 @@ impl Index {
         self.sections.iter().find(|section| section.name == name)
     }
 
-    /// The clauses the pack's check counts: every clause of A.1 to A.10,
-    /// of A.13 and of A.14, and 71; or why the index cannot say, naming the
-    /// section or the clause it lacks.
+    /// The clauses the pack's check counts: every clause of the counted
+    /// sections, and the one clause counted beside them; or why the index
+    /// cannot say, naming the section or the clause it lacks.
     pub fn counted(&self) -> Result<BTreeSet<Clause>, String> {
         let mut counted = BTreeSet::new();
         for name in COUNTED_SECTIONS {

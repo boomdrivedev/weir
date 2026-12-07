@@ -1,6 +1,5 @@
-//! `confirm`, held to delivery-calls' "confirm returns the confirmation to
-//! add", "A position moves forward only" and "confirm refuses a key or a
-//! reader the records do not hold"
+//! `confirm` returns the confirmation to add, moves a reader's position
+//! forward only, and refuses a key or a reader the records do not hold
 //! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 //! a-deliverys-number-and-its-readers-position-are-written-in-its-records,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,

@@ -98,9 +98,10 @@ impl Signal {
         })
     }
 
-    /// The record, `format` first, then the fields in the statement's order:
-    /// a list as one field per entry and none for an empty one, `kind` only
-    /// where there is a nature, `cut` only where the excerpt was cut.
+    /// The record, `format` first, then the fields in the order
+    /// `weir-signal/1` lists them: a list as one field per entry and none for
+    /// an empty one, `kind` only where there is a nature, `cut` only where the
+    /// excerpt was cut.
     pub fn to_record(&self) -> Record {
         let mut record = Record::new();
         record.push("format", Format::Signal.as_str());

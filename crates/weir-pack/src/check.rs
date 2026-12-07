@@ -1,11 +1,13 @@
 //! The pack's check
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises):
 //! every case of each of the eight shapes cites the clauses it exercises,
-//! every number it cites names a clause of the index, and every counted
-//! clause, those of A.1 to A.10, of A.13, of A.14 and 71, is cited by some
-//! case. It reads each case's `satisfies` alone, so a shape's format may
-//! grow without the check changing, and it reads nothing but the pack's
-//! files.
+//! every number it cites names a clause of the index, and every clause the
+//! check counts is cited by some case. The check counts each clause of the
+//! sections on what weir defines, but for those on the pack itself and on
+//! what weir never does, and beside them the one clause that no record weir
+//! defines holds a secret. It reads each case's `satisfies` alone, so a
+//! shape's format may grow without the check changing, and it reads nothing
+//! but the pack's files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

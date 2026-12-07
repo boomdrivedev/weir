@@ -1,6 +1,5 @@
-//! The adapter checks, held to "The adapter checks hold a run's lines to
-//! the contract" (adapter-checks;
-//! an-adapter-line-is-one-offer-cursor-or-completion,
+//! The adapter checks, which hold the lines of an adapter's run to the
+//! contract (an-adapter-line-is-one-offer-cursor-or-completion,
 //! an-offer-is-taken-only-whole).
 
 use std::collections::BTreeMap;

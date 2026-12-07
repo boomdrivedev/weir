@@ -1,5 +1,9 @@
-//! The meeting checks, held to "The meeting checks hold a meeting adapter
-//! to 66" (adapter-checks).
+//! The meeting checks, which hold a meeting adapter's lines to what a
+//! meeting adapter is: each capture keyed by its service and the meeting's
+//! own identity, the meeting's start as its event time, the transcript as
+//! served and a plain copy as raw material, and no own excerpt; and a
+//! meeting too short to hold anything left out and counted in the
+//! completion.
 
 use std::collections::BTreeMap;
 

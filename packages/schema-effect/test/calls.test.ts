@@ -1,6 +1,7 @@
 // The emitter's tests of a schema of calls, on Node's own runner: the test
 // schema of calls' documents, which weir-schema writes and commits here,
-// written into the TypeScript committed beside them (call-schema).
+// written into the TypeScript committed beside them
+// (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

@@ -1,6 +1,6 @@
 //! `weir schema gen` and `weir schema check` over a schema refused, or
 //! given no output or no folder: the command's `run`, in this process,
-//! which runs no `node` on these paths (weir-command).
+//! which runs no `node` on these paths.
 
 use std::path::Path;
 

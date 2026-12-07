@@ -1,6 +1,7 @@
 //! The test schema's generated Rust, built against LiveStore's Rust client:
 //! each event is a LiveStore event under its name, and reads and writes its
-//! JSON as its schema gives it (schema-generation).
+//! JSON as its schema gives it
+//! (each-stores-events-have-one-schema-and-one-generator).
 
 // The generated Rust as weir-schema wrote it, which its tests hold byte for
 // byte, so the crate's format task leaves it as prettyplease laid it out.

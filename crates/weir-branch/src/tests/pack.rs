@@ -1,6 +1,5 @@
 //! The pack's protocol cases, `pack/branch/<case>/case.toml`, read and
-//! checked whole, as units; tests/git/pack.rs runs them against the
-//! crate, held to the scenarios of shared-branch-cases
+//! checked whole, as units; tests/git/pack.rs runs them against the crate
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
 //! every-profile-host-and-adapter-passes-the-pack).
 //!
@@ -24,10 +23,11 @@ use std::path::{Path, PathBuf};
 use crate::Files;
 use serde::Deserialize;
 
-/// The clauses every protocol case together must cite (44 to 50).
+/// The clauses of the statement's section on writing a shared branch,
+/// which the protocol cases together must cite.
 const PROTOCOL: std::ops::RangeInclusive<u32> = 44..=50;
 
-/// The cases the pack holds at least (shared-branch-cases).
+/// The cases the pack holds at least.
 const NAMED: [&str; 11] = [
     "lands-on-the-tip-read",
     "first-write-makes-the-branch",
@@ -238,7 +238,8 @@ fn read_cases(folder: &Path) -> Result<BTreeMap<String, Case>, String> {
     Ok(cases)
 }
 
-/// Every clause from 44 to 50 cited by some case, or those none cites.
+/// The clauses on writing a shared branch that no case cites: none when
+/// some case cites each one.
 fn uncited(cases: &BTreeMap<String, Case>) -> Vec<u32> {
     let cited: BTreeSet<u32> = cases
         .values()

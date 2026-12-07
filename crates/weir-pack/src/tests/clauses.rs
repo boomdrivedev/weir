@@ -1,10 +1,11 @@
-//! The index of the statement's clauses the pack keeps, held to "The pack
-//! keeps an index of the statement's clauses" (conformance-pack;
-//! every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
+//! The index of the statement's clauses that the pack keeps, which holds
+//! each section and its clauses as the statement numbers them
+//! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use crate::{read_index, Clause, Pack};
 
-/// The sections of Parts A and B and the clauses each holds, as the
+/// The sections of the statement's parts on what weir defines and on the
+/// contracts across its seams, and the clauses each holds, as the
 /// statement numbers them.
 fn the_statements_sections() -> Vec<(&'static str, Vec<Clause>)> {
     let range = |from: u32, to: u32| (from..=to).map(Clause::number).collect::<Vec<_>>();
@@ -12,8 +13,9 @@ fn the_statements_sections() -> Vec<(&'static str, Vec<Clause>)> {
     b2.extend(range(76, 77));
     let mut a8 = range(51, 58);
     a8.extend(range(88, 91));
-    // 94 and 95, statechart kinds, stand under A.8; 96 to 98, the engine,
-    // under A.13; and 99, the tick, under B.4.
+    // 94 and 95, on statechart kinds, stand under the section on kinds; 96
+    // to 98 under the engine's section; and 99, the tick, under the section
+    // on the kind's reader.
     a8.extend(range(94, 95));
     let mut b4 = range(81, 82);
     b4.extend(range(92, 93));

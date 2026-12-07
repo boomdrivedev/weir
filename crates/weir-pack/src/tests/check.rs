@@ -1,7 +1,7 @@
-//! The pack's check, over packs built in temporary folders, held to the
-//! scenarios of conformance-pack: one folder per case under its shape, the
-//! index, a number naming no clause and a counted clause no case cites,
-//! and the same verdict from fixed inputs alone
+//! The pack's check, over packs built in temporary folders: each case is
+//! one folder under its shape, the index is read whole, a number that names
+//! no clause and a counted clause that no case cites each fail the check,
+//! and the same fixed inputs always give the same verdict
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
 
 use std::fs;
@@ -9,9 +9,10 @@ use std::path::Path;
 
 use crate::{check, Clause, Fault, Pack, Shape};
 
-/// A small index: one clause or a few in each counted section, A.13 and
-/// A.14 among them, the pack's own and the never-does clauses, and a
-/// section of Part B.
+/// A small index: one clause or a few in each counted section, the
+/// engine's and the deliveries' among them, the clauses on the pack itself
+/// and on what weir never does, and two sections of the contracts across
+/// weir's seams.
 const INDEX: &str = r#"statement = "boomdrivedev/blueprints:design/weir/requirements.md"
 commit = "ae9d782"
 
@@ -96,10 +97,12 @@ fn write_all(root: &Path, files: &[(&str, &str)]) {
     }
 }
 
-/// A pack that passes: every counted clause cited, 60 only by a cadence
-/// case, 48 only by a branch case, 96, 97 and 98 only by a tick case and
-/// 102 and 106 only by a delivery case,
-/// `"75a"` cited, 69 cited by none and 87 by one.
+/// A pack that passes: every counted clause cited, some by one shape's
+/// cases alone: 60, on a run caught up after a sleep, by a cadence case; 48,
+/// on a branch with no remote, by a branch case; 96, 97 and 98, the
+/// engine's, by a tick case; and 102 and 106, on deliveries, by a delivery
+/// case. The lettered clause `"75a"` is cited, 69, on what weir never does,
+/// by no case, and 87, on the pack holding every profile, by one.
 fn passing() -> Vec<(&'static str, &'static str)> {
     vec![
         ("clauses.toml", INDEX),
@@ -336,8 +339,9 @@ fn an_engine_clause_cited_by_no_case() {
 
 #[test]
 fn a_clause_the_check_does_not_count() {
-    // No case cites 65, 66, 67, 68, 69 or 70, and the held-key case cites
-    // 87; the passing pack passes all the same.
+    // No case cites the clauses on the pack itself, 65 to 68, or those on
+    // what weir never does, 69 and 70, and the held-key case cites 87, on
+    // the pack holding every profile; the passing pack passes all the same.
     let (_dir, pack) = pack_of(&passing());
     assert!(check(&pack).is_ok());
     let files = with(

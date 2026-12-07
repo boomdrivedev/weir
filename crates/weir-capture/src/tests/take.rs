@@ -1,5 +1,6 @@
-//! Taking lines through a host's inbox and bank, held to the scenarios of
-//! capture-take, with in-memory fakes of both.
+//! Taking lines through a host's inbox and bank, with in-memory fakes of
+//! both: what a host takes, holds and refuses, and the records it writes
+//! for each line.
 
 use std::fs;
 

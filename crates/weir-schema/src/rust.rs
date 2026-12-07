@@ -2,7 +2,7 @@
 //! document, LiveStore's `Event` derive on each event, and weir's
 //! `SchemaType` impls for each other type. The Rust of a
 //! schema of calls is typify's types alone, which need serde and nothing
-//! else (call-schema).
+//! else (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use std::collections::{BTreeMap, BTreeSet};
 

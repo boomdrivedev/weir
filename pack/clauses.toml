@@ -1,12 +1,13 @@
-# The statement's clause numbers, each under the section of Parts A and B it
-# stands in, as the pack's check reads them
+# The clause numbers of weir's statement, each under the section it stands
+# in, from the statement's parts on what weir defines and on the contracts
+# across its seams, as the pack's check reads them
 # (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises).
-# Numbers only, never a clause's words: the statement is in
-# boomdrivedev/blueprints, and a clause it adds, removes or renumbers is
-# changed here in the change that follows it. The index holds every clause
-# of its commit: 94 and 95, statechart kinds, under A.8 with the kind
-# format's other clauses; 96 to 98, the engine, under A.13; and 99, the
-# tick, under B.4.
+# Numbers only, never a clause's words: the statement lies in another
+# repository, and a clause it adds, removes or renumbers is changed here in
+# the change that follows it. The index holds every clause of its commit:
+# 94 and 95, on statechart kinds, under the section on kinds with the kind
+# format's other clauses; 96 to 98 under the engine's section; and 99, the
+# tick, under the section on the kind's reader.
 statement = "boomdrivedev/blueprints:design/weir/requirements.md"
 commit = "006fc34"
 

@@ -1,6 +1,7 @@
 //! `weir capture folder` and `weir capture meeting`, run as a host runs
 //! any adapter: the command's `run`, in this process, its standard
-//! output read as the contract's lines (weir-command).
+//! output read as the contract's lines
+//! (the-built-in-adapters-speak-the-contract-like-any-adapter).
 
 use super::common::{weir, Output};
 use std::collections::BTreeSet;

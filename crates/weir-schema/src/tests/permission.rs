@@ -1,4 +1,5 @@
-//! Each event names the one permission it needs (store-schema).
+//! Each event names the one permission it needs
+//! (a-stores-schema-holds-one-file-for-each-event-with-its-permission).
 
 use serde_json::json;
 

@@ -1,6 +1,6 @@
 [package]
 name = "weir-policy"
-description = "The facts a signal carries, the people list they are joined from, and the keeper's policy, read and checked whole, and read for a signal or for a capture as it lands (statement 117 to 129; C.9)"
+description = "The facts a signal carries, the people list they are joined from, and the keeper's policy, read and checked whole, and read for a signal or for a capture as it lands, from a host's settings document in TOML"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

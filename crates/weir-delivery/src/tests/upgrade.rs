@@ -1,5 +1,5 @@
-//! `upgrade`, held to delivery-calls' "upgrade gives an earlier log in the
-//! current majors" (an-earlier-logs-positions-end-each-readers-unbroken-run,
+//! `upgrade` gives an earlier log's records in the current majors
+//! (an-earlier-logs-positions-end-each-readers-unbroken-run,
 //! every-record-names-its-format-and-major).
 
 use crate::{json, pending, rec, upgrade, Record};

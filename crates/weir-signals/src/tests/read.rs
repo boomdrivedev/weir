@@ -1,6 +1,6 @@
-//! Reading an inbox whole from one tip, held to the scenarios of
-//! inbox-layout: every record where the layout places it, in a format and
-//! major this crate reads (every-record-names-its-format-and-major,
+//! Reading an inbox whole from one tip: every record where the layout
+//! places it, in a format and major this crate reads
+//! (every-record-names-its-format-and-major,
 //! each-capture-lies-where-its-key-fixes).
 
 use crate::{InboxAt, InboxError};

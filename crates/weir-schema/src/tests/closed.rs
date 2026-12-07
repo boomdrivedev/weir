@@ -1,4 +1,5 @@
-//! Each file is closed JSON Schema of draft 2020-12 (store-schema).
+//! Each file is closed JSON Schema of draft 2020-12
+//! (each-stores-schema-is-closed-json-schema-one-folder-per-version).
 
 use serde_json::json;
 

@@ -1,6 +1,8 @@
 //! `weir conform`, run as a host's tests run it: the built binary against
 //! the example host, `examples/pack-host`, and against a host that only
-//! records how it was run, held to the scenarios of host-conformance
+//! records how it was run. Each case runs against a fresh bare repository,
+//! the host's report and the records at the tip are compared with the
+//! case's, and the command says which cases passed
 //! (weir-conform-holds-a-host-through-one-seam,
 //! every-profile-host-and-adapter-passes-the-pack).
 
@@ -59,7 +61,7 @@ fn conform(fault: Option<&str>) -> (Option<i32>, BTreeMap<String, String>) {
     (output.status.code(), lines)
 }
 
-/// The host cases the pack holds at least (host-conformance).
+/// The host cases the pack holds at least.
 const NAMED: [&str; 8] = [
     "an-own-excerpt-cut-at-the-limit",
     "the-same-offer-held",

@@ -1,5 +1,6 @@
 //! A schema of calls is read by every rule of a store's schema but the
-//! permission, which a body never names (call-schema).
+//! permission, which a body never names
+//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
 
 use serde_json::json;
 

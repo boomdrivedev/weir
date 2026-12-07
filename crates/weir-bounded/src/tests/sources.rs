@@ -78,7 +78,11 @@ fn the_crate_names_no_tool() {
             }
         }
     }
-    assert!(named.is_empty(), "core.2: {}", named.join("; "));
+    assert!(
+        named.is_empty(),
+        "the crate names a tool of the family: {}",
+        named.join("; ")
+    );
 }
 
 #[test]
@@ -91,7 +95,11 @@ fn the_crate_starts_no_thread() {
             }
         }
     }
-    assert!(started.is_empty(), "core.1: {}", started.join("; "));
+    assert!(
+        started.is_empty(),
+        "the crate starts a thread: {}",
+        started.join("; ")
+    );
 }
 
 #[test]
@@ -106,5 +114,9 @@ fn the_crate_holds_no_static() {
             }
         }
     }
-    assert!(held.is_empty(), "core.1: {}", held.join("; "));
+    assert!(
+        held.is_empty(),
+        "the crate holds a static: {}",
+        held.join("; ")
+    );
 }
