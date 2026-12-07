@@ -99,8 +99,8 @@ pub enum Failure {
 
 /// Why a call to the cloud's Worker returned no answer. weir has tried the
 /// sync token, forge token and file uploads calls again under its policy
-/// already; a tool calls again later only when [`CallError::is_tried_again`]
-/// says so.
+/// already, where [`CallError::is_tried_again`] says so; a tool that calls
+/// again later calls on its own schedule, never at once.
 #[derive(Debug)]
 pub enum CallError {
     /// Something the caller gave was refused before any call, so nothing
@@ -137,15 +137,15 @@ impl CallError {
         }
     }
 
-    /// Whether a later call may succeed, so a tool may call again later:
-    /// only when the call was attempted and failed as `Halted`, `Stopped`,
-    /// `Unreached` or `Busy`
+    /// Whether the call failed in a way that passes, so a later call may
+    /// succeed: only when the call was attempted and failed as `Halted`,
+    /// `Stopped`, `Unreached` or `Busy`
     /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
     /// weir has tried the call again under its policy already
     /// (weirs-retry-policy-is-the-familys-backon), so a tool calls again on
     /// its own schedule, never at once. A refusal from the Worker, a host
     /// that is not attached, an unreadable `host.toml` or key, and an
-    /// unreadable answer are not tried again.
+    /// unreadable answer are not tried again within the call.
     pub fn is_tried_again(&self) -> bool {
         matches!(
             self.failure(),

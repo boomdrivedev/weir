@@ -182,7 +182,7 @@ pub struct Panicked {
 impl Panicked {
     /// The panic with the payload `payload`, keeping its message if it
     /// has one.
-    fn of(payload: Box<dyn Any + Send>) -> Panicked {
+    pub(crate) fn of(payload: Box<dyn Any + Send>) -> Panicked {
         let words = match payload.downcast::<String>() {
             Ok(words) => Some(*words),
             Err(payload) => payload
