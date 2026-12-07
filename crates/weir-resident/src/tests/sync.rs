@@ -737,3 +737,25 @@ fn a_token_given_and_its_upgrade_refused() {
         store.shut().await.unwrap();
     });
 }
+
+#[test]
+fn a_cloud_that_refuses_the_hosts_key() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Holds).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Refusing::default());
+        let store = synced(state.path(), scratch.path(), &server.origin, tokens, &tasks).await;
+        let sync = once(&store, "the token refusal", |sync| {
+            sync.token_refusal.is_some() && sync.last_error.is_some()
+        })
+        .await;
+        let refusal = sync.token_refusal.unwrap();
+        assert!(refusal.contains(STORE), "{refusal}");
+        assert!(refusal.contains("`key`"), "{refusal}");
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains("`key`"), "{failure:?}");
+        assert!(!sync.connected, "connected with no token");
+        store.shut().await.unwrap();
+    });
+}
