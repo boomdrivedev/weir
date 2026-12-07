@@ -1,6 +1,7 @@
 // The emitter's tests, on Node's own runner: the test schema's documents,
 // which weir-schema writes and commits here, written into the TypeScript
-// committed beside them (schema-generation).
+// committed beside them
+// (each-stores-events-have-one-schema-and-one-generator).
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

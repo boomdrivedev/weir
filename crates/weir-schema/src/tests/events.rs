@@ -1,4 +1,5 @@
-//! Each event is one file of its version (store-schema).
+//! Each event is one file of its version
+//! (a-stores-schema-holds-one-file-for-each-event-with-its-permission).
 
 use super::{accepted, event, names, refused};
 use crate::Tree;
