@@ -301,3 +301,29 @@ fn a_failure_that_the_sync_gets_past() {
         store.shut().await.unwrap();
     });
 }
+
+#[test]
+fn a_store_shut_with_an_event_that_waits() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(push_fails()));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let open = once(&store, "the push's error", |sync| {
+            sync.connected && sync.waiting == 1 && sync.last_error.is_some()
+        })
+        .await;
+        store.shut().await.unwrap();
+        let shut = cloud(&store);
+        assert!(!shut.connected, "{shut:?}");
+        assert_eq!(shut.waiting, 1, "{shut:?}");
+        let failure = shut.last_error.expect("the push's error");
+        assert!(failure.words.contains(PUSH_FAILS), "{failure:?}");
+        assert_eq!(Some(failure), open.last_error);
+    });
+}

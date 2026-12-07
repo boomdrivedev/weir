@@ -26,7 +26,7 @@ names a tool (`weirs-code-names-no-tool-of-the-family-and-no-source`,
 - [x] 3.2 `src/tests/health.rs` holds `a_pull_that_fails`, the mock failing its next pull. True when `devenv shell -- moon run resident:test-files -- tests::health::a_pull_that_fails` passes.
 - [x] 3.3 `src/tests/health.rs` holds `a_server_that_is_ahead`: the mock answers the store's first push with `ServerAheadError` and then holds an event of another client, so the store pulls, rebases and pushes. True when `devenv shell -- moon run resident:test-files -- tests::health::a_server_that_is_ahead` passes.
 - [x] 3.4 `src/tests/health.rs` holds `a_failure_that_the_sync_gets_past`, the mock failing one push and taking each push after it. True when `devenv shell -- moon run resident:test-files -- tests::health::a_failure_that_the_sync_gets_past` passes.
-- [ ] 3.5 `src/tests/health.rs` holds `a_store_shut_with_an_event_that_waits`. True when `devenv shell -- moon run resident:test-files -- tests::health::a_store_shut_with_an_event_that_waits` passes.
+- [x] 3.5 `src/tests/health.rs` holds `a_store_shut_with_an_event_that_waits`. True when `devenv shell -- moon run resident:test-files -- tests::health::a_store_shut_with_an_event_that_waits` passes.
 
 ## 4. The token in the health
 
