@@ -1,11 +1,12 @@
 //! A store syncs at the cloud's sync route; each upgrade carries the
 //! store's sync token; a store that cannot get a token stays open on the
-//! host; a refused token request stops further requests; opening a store
-//! does not wait for the network; and opening a connection times out at
-//! `TRY_FOR`
+//! host; a refused token request stops further requests; the store's shut
+//! ends a token request in flight; opening a store does not wait for the
+//! network; and opening a connection times out at `TRY_FOR`
 //! (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
 //! a-host-has-no-runner,
-//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! a-halt-can-be-awaited-on-tokios-notify).
 //!
 //! The sync is served on 127.0.0.1 either by a fake sync server, which
 //! records each upgrade and closes the socket as the test directs, or by a
@@ -306,6 +307,36 @@ impl Tokens for Failing {
     }
 }
 
+/// A token source that holds each ask until the halt it is given is set,
+/// as a sync token call does when the store shuts during a try or a wait,
+/// and records when each ask began and when it ended.
+#[derive(Default)]
+struct Holding {
+    begun: AtomicUsize,
+    ended: Mutex<Vec<std::time::Instant>>,
+}
+
+impl Holding {
+    fn begun(&self) -> usize {
+        self.begun.load(Ordering::SeqCst)
+    }
+
+    fn ended(&self) -> Vec<std::time::Instant> {
+        self.ended.lock().unwrap().clone()
+    }
+}
+
+impl Tokens for Holding {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, halt: &'a Halt) -> Asked<'a> {
+        self.begun.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            halt.wait().await;
+            self.ended.lock().unwrap().push(std::time::Instant::now());
+            Err(failed(Failure::Halted))
+        })
+    }
+}
+
 /// Asks for the headers of three connections of the store, each of which
 /// fails, and returns how many requests `tokens` received and the message
 /// of each failure.
@@ -360,6 +391,36 @@ fn a_cloud_not_reached_is_asked_again() {
             let (asks, _) = three_connections(Failing::new(failure)).await;
             assert_eq!(asks, 3);
         }
+    });
+}
+
+#[test]
+fn a_store_shut_during_its_tokens_ask() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(None).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Holding::default());
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        within(|| tokens.begun() >= 1, "the first ask").await;
+        assert!(tokens.ended().is_empty(), "the ask ended before the shut");
+        let shut = std::time::Instant::now();
+        store.shut().await.unwrap();
+        within(|| !tokens.ended().is_empty(), "the ask's end").await;
+        let ended = tokens.ended()[0].saturating_duration_since(shut);
+        assert!(
+            ended < Duration::from_secs(1),
+            "the ask ended {ended:?} after the shut"
+        );
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(server.upgrades(), vec![], "an upgrade reached the server");
     });
 }
 

@@ -32,7 +32,7 @@ rests on a claim names it. No doc or test names a tool
 ## 4. The store's sync asks on its runtime
 
 - [x] 4.1 In `crates/weir-resident/src/sync.rs`, `Tokens::token` returns `Pin<Box<dyn Future<Output = Result<SyncToken, CallError>> + Send + 'a>>`. `AttachedTokens` awaits `sync_token`, and `headers` awaits the ask in the header provider's future with no `spawn_blocking`, passing the store's halt. The docs of `Tokens`, `AttachedTokens` and `headers` say that the ask runs on the store's runtime, that the store's shut ends it, and that a `Busy` failure leaves LiveStore's backoff to ask again. Each source of tokens in `src/tests/sync.rs`, `src/tests/backend.rs` and `tests/cloud.rs` gives a future. True when `devenv shell -- moon run resident:test-files -- tests::sync` passes.
-- [ ] 4.2 Add `a_store_shut_during_its_tokens_ask` to `src/tests/sync.rs`: a source of tokens that holds each ask until the halt it is given is set, and records when each ask ended. The store shuts during its first ask, and the test asserts that the ask ended within a second of the shut and that no upgrade reached the server. True when `devenv shell -- moon run resident:test-files -- a_store_shut_during_its_tokens_ask` passes.
+- [x] 4.2 Add `a_store_shut_during_its_tokens_ask` to `src/tests/sync.rs`: a source of tokens that holds each ask until the halt it is given is set, and records when each ask ended. The store shuts during its first ask, and the test asserts that the ask ended within a second of the shut and that no upgrade reached the server. True when `devenv shell -- moon run resident:test-files -- a_store_shut_during_its_tokens_ask` passes.
 
 ## Workflow follow-up
 
