@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use crate::attachment::AttachmentError;
 use crate::key::KeyError;
+use crate::policy::LONGEST_WAIT;
 
 /// A version 1 call to the cloud's Worker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,15 +73,26 @@ pub enum Failure {
         /// The refusal's message: one sentence for a person to read.
         words: String,
     },
+    /// The Worker, or an edge in front of it, answered 429, 502, 503 or
+    /// 504, whatever its body: it cannot answer now. A call that holds a
+    /// policy tries again after it, unless the cloud asked for a wait past
+    /// the policy's bound.
+    Busy {
+        /// The answer's status.
+        status: u16,
+        /// The wait the cloud's `Retry-After` asked for, where it is past
+        /// the policy's bound, so the call ended at once.
+        wait: Option<Duration>,
+    },
     /// A 200 answer that fails its schema, does not parse, or does not
     /// answer what was asked; or another status whose body is not a
     /// refusal.
     Unreadable(String),
 }
 
-/// Why a call to the cloud's Worker returned no answer. A tool retries a
-/// call, on its own backoff, only when [`CallError::is_tried_again`] says
-/// so.
+/// Why a call to the cloud's Worker returned no answer. weir has tried the
+/// sync token and forge token calls again under its policy already; a tool
+/// calls again later only when [`CallError::is_tried_again`] says so.
 #[derive(Debug)]
 pub enum CallError {
     /// Something the caller gave was refused before any call, so nothing
@@ -101,8 +113,10 @@ pub enum CallError {
         call: Call,
         /// The Worker's origin.
         origin: String,
-        /// How it failed.
+        /// How its last try failed.
         failure: Failure,
+        /// How many tries the call sent, each under its policy.
+        tries: usize,
     },
 }
 
@@ -115,25 +129,52 @@ impl CallError {
         }
     }
 
-    /// Whether a tool should retry the call on its own backoff: only when
-    /// the call was attempted and failed as `Halted`, `Stopped` or
-    /// `Unreached`
+    /// Whether a later call may succeed, so a tool may call again later:
+    /// only when the call was attempted and failed as `Halted`, `Stopped`,
+    /// `Unreached` or `Busy`
     /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
-    /// A refusal from the Worker, a host that is not attached, an
-    /// unreadable `host.toml` or key, and an unreadable answer are not
-    /// retried.
+    /// weir has tried the call again under its policy already
+    /// (weirs-retry-policy-is-the-familys-backon), so a tool calls again on
+    /// its own schedule, never at once. A refusal from the Worker, a host
+    /// that is not attached, an unreadable `host.toml` or key, and an
+    /// unreadable answer are not tried again.
     pub fn is_tried_again(&self) -> bool {
         matches!(
             self.failure(),
-            Some(Failure::Halted | Failure::Stopped { .. } | Failure::Unreached(_))
+            Some(
+                Failure::Halted
+                    | Failure::Stopped { .. }
+                    | Failure::Unreached(_)
+                    | Failure::Busy { .. }
+            )
         )
     }
 
+    /// The failure of a call of one try.
     pub(crate) fn failed(call: Call, origin: &str, failure: Failure) -> CallError {
         CallError::Failed {
             call,
             origin: origin.to_string(),
             failure,
+            tries: 1,
+        }
+    }
+
+    /// This error, naming `sent` as the tries its call sent where it failed.
+    pub(crate) fn after(self, sent: usize) -> CallError {
+        match self {
+            CallError::Failed {
+                call,
+                origin,
+                failure,
+                ..
+            } => CallError::Failed {
+                call,
+                origin,
+                failure,
+                tries: sent,
+            },
+            other => other,
         }
     }
 }
@@ -153,6 +194,7 @@ impl fmt::Display for CallError {
                 call,
                 origin,
                 failure,
+                tries,
             } => {
                 let call = call.words();
                 match failure {
@@ -171,13 +213,32 @@ impl fmt::Display for CallError {
                         f,
                         "{call} with {origin} was refused {status}, `{refused}`: {words}"
                     ),
+                    Failure::Busy { status, wait } => {
+                        write!(
+                            f,
+                            "{call} with {origin} was answered {status}: the Worker cannot answer now"
+                        )?;
+                        match wait {
+                            Some(wait) => write!(
+                                f,
+                                ", and the cloud asked for a wait of {} seconds, past the {} that weir waits",
+                                wait.as_secs(),
+                                weir_bounded::span(LONGEST_WAIT)
+                            ),
+                            None => Ok(()),
+                        }
+                    }
                     Failure::Unreadable(why) => {
                         write!(
                             f,
                             "{call} with {origin} gave an answer weir does not read: {why}"
                         )
                     }
+                }?;
+                if *tries > 1 {
+                    write!(f, "; the call made {tries} tries")?;
                 }
+                Ok(())
             }
         }
     }

@@ -1,6 +1,6 @@
 //! A stand-in for the cloud's Worker: an HTTP server on 127.0.0.1 inside
-//! the test, which records each request and returns the answers the test
-//! sets, in order. It runs on a thread. The crate's own code starts no
+//! the test, which records each request, when it came and when it was
+//! answered, and returns the answers the test sets, in order. It runs on a thread. The crate's own code starts no
 //! thread (no-crate-keeps-state-or-outlives-its-call), but that rule is
 //! about the crate, not this test double.
 
@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use serde_json::Value;
 
@@ -18,6 +19,10 @@ pub(crate) struct Request {
     pub path: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// When it came.
+    pub at: Instant,
+    /// When its answer was written.
+    pub answered: Option<Instant>,
 }
 
 impl Request {
@@ -131,6 +136,8 @@ fn serve(
         path,
         headers,
         body,
+        at: Instant::now(),
+        answered: None,
     });
     let (status, extra, body) = match answer {
         Some(Answer::Json(status, value)) => {
@@ -151,5 +158,8 @@ fn serve(
     let _ = stream.write_all(head.as_bytes());
     let _ = stream.write_all(&body);
     let _ = stream.flush();
+    if let Some(request) = requests.lock().unwrap().last_mut() {
+        request.answered = Some(Instant::now());
+    }
     None
 }

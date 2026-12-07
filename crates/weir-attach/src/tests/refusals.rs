@@ -1,7 +1,11 @@
 //! A refused call names the Worker's check, an answer of the wrong shape
-//! fails the call, no error message contains a credential, and only a
-//! call that did not reach the Worker is retried
-//! (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+//! fails the call, no error message contains a credential, a busy status
+//! fails `Busy` whatever its body, and only a call that did not reach the
+//! Worker or found it busy may be called again later
+//! (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff,
+//! weirs-retry-policy-is-the-familys-backon).
+
+use std::time::Duration;
 
 use serde_json::json;
 use weir_bounded::Halt;
@@ -11,10 +15,12 @@ use super::key::rfc_8032_key;
 use super::statement::example;
 use super::worker::{Answer, Worker};
 use crate::calls::ask_sync_token;
+use crate::policy::Policy;
 use crate::{attach, Call, CallError, Failure, KeyError, Origin};
 
-/// Asks the Worker for a sync token for `test_atlas`.
-fn ask(worker: &Worker) -> CallError {
+/// Asks the Worker for a sync token for `test_atlas`, under a test's
+/// policy of three tries, so a try the policy would try again shows.
+async fn ask(worker: &Worker) -> CallError {
     let origin = Origin::read(&worker.origin).unwrap();
     ask_sync_token(
         &example(),
@@ -24,17 +30,19 @@ fn ask(worker: &Worker) -> CallError {
         TIME,
         &Halt::default(),
         LIMIT,
+        &Policy::fixed(3, Duration::from_millis(20)),
     )
+    .await
     .unwrap_err()
 }
 
-#[test]
-fn a_statement_refused() {
+#[tokio::test]
+async fn a_statement_refused() {
     let worker = Worker::start(vec![Answer::Json(
         401,
         json!({"refused": "statement", "words": "The statement was not taken."}),
     )]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert_eq!(
         error.failure(),
         Some(&Failure::Refused {
@@ -55,13 +63,13 @@ fn a_statement_refused() {
     }
 }
 
-#[test]
-fn an_answer_of_another_form() {
+#[tokio::test]
+async fn an_answer_of_another_form() {
     let worker = Worker::start(vec![Answer::Json(
         200,
         json!({"token": "bds1.abc", "store": "test_atlas"}),
     )]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -71,25 +79,53 @@ fn an_answer_of_another_form() {
     assert!(!words.contains("abc"), "{words}");
 }
 
-#[test]
-fn another_status_with_no_refusal() {
-    let worker = Worker::start(vec![Answer::Raw(502, Vec::new(), b"<html>".to_vec())]);
-    let error = ask(&worker);
+#[tokio::test]
+async fn another_status_with_no_refusal() {
+    let worker = Worker::start(vec![Answer::Raw(500, Vec::new(), b"<html>".to_vec())]);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
     );
-    assert!(error.to_string().contains("502"), "{error}");
+    assert!(error.to_string().contains("500"), "{error}");
 }
 
-#[test]
-fn a_redirect_is_not_followed() {
+#[tokio::test]
+async fn a_busy_status_whatever_its_body() {
+    for status in [429, 502, 503, 504] {
+        let busy = || {
+            Answer::Json(
+                status,
+                json!({"refused": "statement", "words": "The statement was not taken."}),
+            )
+        };
+        let worker = Worker::start(vec![busy(), busy(), busy()]);
+        let error = ask(&worker).await;
+        assert_eq!(
+            error.failure(),
+            Some(&Failure::Busy { status, wait: None }),
+            "{error:?}"
+        );
+        let words = error.to_string();
+        for part in [
+            "the sync token call",
+            &status.to_string(),
+            "cannot answer now",
+            &worker.origin,
+        ] {
+            assert!(words.contains(part), "{words} names no {part}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_redirect_is_not_followed() {
     let worker = Worker::start(vec![Answer::Raw(
         302,
         vec![("location".into(), "/host/v1/elsewhere".into())],
         Vec::new(),
     )]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
@@ -97,24 +133,26 @@ fn a_redirect_is_not_followed() {
     assert_eq!(worker.requests().len(), 1, "the redirect was followed");
 }
 
-#[test]
-fn an_answer_past_64_kib() {
+#[tokio::test]
+async fn an_answer_past_64_kib() {
     let long = "x".repeat(70 * 1024);
     let body = serde_json::to_vec(&json!({
         "token": long, "store": "test_atlas", "expires_at": "2026-12-01T10:15:00Z"
     }))
     .unwrap();
     let worker = Worker::start(vec![Answer::Raw(200, Vec::new(), body)]);
-    let error = ask(&worker);
+    let error = ask(&worker).await;
     assert!(
         matches!(error.failure(), Some(Failure::Unreadable(_))),
         "{error:?}"
     );
     assert!(error.to_string().contains("64 KiB"), "{error}");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(worker.requests().len(), 1, "the call was tried again");
 }
 
-#[test]
-fn a_refused_attachs_error() {
+#[tokio::test]
+async fn a_refused_attachs_error() {
     let worker = Worker::start(vec![Answer::Json(
         401,
         json!({"refused": "code", "words": "The code was not taken: take a new one from the account's page."}),
@@ -127,6 +165,7 @@ fn a_refused_attachs_error() {
         "studio",
         &Halt::default(),
     )
+    .await
     .unwrap_err();
     let request = &worker.requests()[0];
     let signature = request.json()["signature"].as_str().unwrap().to_string();
@@ -151,6 +190,14 @@ fn a_call_tried_again() {
         failed(Failure::Halted),
         failed(Failure::Stopped { limit: LIMIT }),
         failed(Failure::Unreached("no connection was made".into())),
+        failed(Failure::Busy {
+            status: 503,
+            wait: None,
+        }),
+        failed(Failure::Busy {
+            status: 429,
+            wait: Some(Duration::from_secs(120)),
+        }),
     ];
     for error in &tried_again {
         assert!(error.is_tried_again(), "{error:?}");
@@ -163,7 +210,7 @@ fn a_call_tried_again() {
             words: "The host's key is revoked.".into(),
         }),
         failed(Failure::Unreadable(
-            "it answered 502 with no refusal".into(),
+            "it answered 500 with no refusal".into(),
         )),
         CallError::NotAttached(host_toml.clone()),
         CallError::Key(KeyError::NoneKept(host_toml)),

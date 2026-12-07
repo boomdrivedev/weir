@@ -1,9 +1,9 @@
 //! The host's key, its id, the name it is stored under, and which key an
 //! attach and a call use.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Mutex;
 
 use super::attachment::attached;
 use crate::{key_for_attach, key_of, HostKey, KeyError, KeyName, KeyStore};
@@ -83,20 +83,22 @@ fn a_relative_path() {
     assert!(error.to_string().contains("host.toml"), "{error}");
 }
 
-/// An in-memory key store, keyed by each name's account.
+/// An in-memory key store, keyed by each name's account, its keys behind
+/// a `Mutex`, as a key store is `Send` and `Sync`.
 #[derive(Default)]
-pub(crate) struct MemoryStore(RefCell<BTreeMap<String, HostKey>>);
+pub(crate) struct MemoryStore(Mutex<BTreeMap<String, HostKey>>);
 
 impl KeyStore for MemoryStore {
     fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
         self.0
-            .borrow_mut()
+            .lock()
+            .unwrap()
             .insert(name.account().to_string(), key.clone());
         Ok(())
     }
 
     fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(self.0.borrow().get(name.account()).cloned())
+        Ok(self.0.lock().unwrap().get(name.account()).cloned())
     }
 }
 

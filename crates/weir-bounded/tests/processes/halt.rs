@@ -1,11 +1,13 @@
-//! A caller's halt: one flag its clones share, and a command ended at the
-//! first of its limit and its halt
+//! A caller's halt: one flag its clones share, awaited on a runtime of one
+//! thread, and a command ended at the first of its limit and its halt
 //! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
 //! no-crate-keeps-state-or-outlives-its-call,
-//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Each command
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! a-halt-can-be-awaited-on-tokios-notify). Each command
 //! is `sh`, and reaches no network. A halt
 //! set mid-call is set from a thread the test makes, never the crate.
 
+use std::future::Future;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -23,6 +25,42 @@ fn a_halt_is_one_flag_its_clones_share() {
     assert!(!second.halted(), "a second halt is set");
     assert_eq!(first, clone);
     assert_ne!(first, second);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_wait_on_a_halt_set_later() {
+    let halt = Halt::default();
+    let setter = halt.clone();
+    let begun = Instant::now();
+    let thread = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        setter.halt();
+        Instant::now()
+    });
+    tokio::time::timeout(Duration::from_secs(5), halt.wait())
+        .await
+        .expect("the wait never returned");
+    let returned = Instant::now();
+    let set = thread.join().expect("the setter's thread");
+    assert!(set >= begun + Duration::from_millis(200), "set too soon");
+    assert!(
+        returned.saturating_duration_since(set) < Duration::from_secs(1),
+        "the wait returned {:?} after the set",
+        returned.saturating_duration_since(set)
+    );
+    assert!(halt.halted());
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_wait_on_a_halt_already_set() {
+    let halt = Halt::default();
+    halt.halt();
+    let mut wait = std::pin::pin!(halt.wait());
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(
+        wait.as_mut().poll(&mut context).is_ready(),
+        "the wait on a set halt did not return at once"
+    );
 }
 
 /// Whether the process `pid` is gone within a second: `kill(pid, 0)`

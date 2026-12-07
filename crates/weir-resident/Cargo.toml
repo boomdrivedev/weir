@@ -50,7 +50,7 @@ libc.workspace = true
 # The tests' events, and the stand-in member's routes of the cloud's stage.
 serde.workspace = true
 serde_json.workspace = true
-ureq.workspace = true
+reqwest.workspace = true
 uuid.workspace = true
 
 [lib]

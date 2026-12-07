@@ -10,7 +10,9 @@
 //! standard output into memory that is wiped. Each run is waited on until
 //! it ends, without a thread (no-crate-keeps-state-or-outlives-its-call).
 //! An error names the run and its exit status, never any of its input or
-//! output.
+//! output. A call to the cloud runs the read on its caller's runtime, once
+//! before its first try: tens of milliseconds, with no blocking task of the
+//! crate's own.
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -28,8 +30,13 @@ const SECURITY: &str = "/usr/bin/security";
 /// has no item with the name.
 const NOT_FOUND: i32 = 44;
 
-/// A store that keeps one host key under each name.
-pub trait KeyStore {
+/// A store that keeps one host key under each name. It is `Send` and
+/// `Sync`, so a call holds `&dyn KeyStore` across its awaits and its future
+/// is `Send`, which a caller that spawns the call, or LiveStore's header
+/// provider, needs
+/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy). A
+/// call reads its key once, before its first try, on its caller's runtime.
+pub trait KeyStore: Send + Sync {
     /// Stores `key` under `name`, replacing any key already there.
     fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError>;
 

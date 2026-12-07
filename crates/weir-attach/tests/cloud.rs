@@ -8,13 +8,14 @@
 //! test names no tool. The local stage's stand-in member creates a drive
 //! and an attach code through the Worker's own routes, and the host's key
 //! is kept in an in-memory store, so the run needs no credential and
-//! touches no keychain.
+//! touches no keychain. Each test awaits the calls on a tokio runtime of
+//! its own, as a tool does.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use time::OffsetDateTime;
@@ -29,20 +30,22 @@ use weir_attach::{
 };
 use weir_bounded::{Halt, TRY_FOR};
 
-/// An in-memory key store, keyed by each name's account.
+/// An in-memory key store, keyed by each name's account, its keys behind
+/// a `Mutex`, as a key store is `Send` and `Sync`.
 #[derive(Default)]
-struct MemoryStore(RefCell<BTreeMap<String, HostKey>>);
+struct MemoryStore(Mutex<BTreeMap<String, HostKey>>);
 
 impl KeyStore for MemoryStore {
     fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
         self.0
-            .borrow_mut()
+            .lock()
+            .unwrap()
             .insert(name.account().to_string(), key.clone());
         Ok(())
     }
 
     fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(self.0.borrow().get(name.account()).cloned())
+        Ok(self.0.lock().unwrap().get(name.account()).cloned())
     }
 }
 
@@ -81,33 +84,35 @@ fn uuid() -> String {
 
 /// Posts `body` to the Worker's own route `path` as the stand-in member's
 /// page would, from the Worker's origin. The route must answer 201.
-fn as_member(path: &str, body: Value) -> Value {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .proxy(None)
-        .build()
-        .into();
+async fn as_member(path: &str, body: Value) -> Value {
+    // The test's own client, with no proxy, over rustls on ring, which it
+    // installs as the process's provider where none is.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
     let origin = origin();
-    let mut response = agent
-        .post(&format!("{origin}{path}"))
+    let response = client
+        .post(format!("{origin}{path}"))
         .header("content-type", "application/json")
         .header("origin", &origin)
-        .send(body.to_string().as_bytes())
+        .body(body.to_string())
+        .send()
+        .await
         .unwrap();
     let status = response.status().as_u16();
-    let text = response.body_mut().read_to_string().unwrap();
+    let bytes = response.bytes().await.unwrap();
     assert_eq!(status, 201, "{path} answered {status}");
-    serde_json::from_str(&text).unwrap()
+    serde_json::from_slice(&bytes).unwrap()
 }
 
 /// Has the member create a drive and an attach code, and returns the
 /// drive's id and the code.
-fn drive_and_code() -> (String, String) {
+async fn drive_and_code() -> (String, String) {
     let made = as_member(
         "/api/account/drives",
         json!({"messageId": uuid(), "name": "atlas"}),
-    );
-    let issued = as_member("/api/account/attach-codes", json!({"messageId": uuid()}));
+    )
+    .await;
+    let issued = as_member("/api/account/attach-codes", json!({"messageId": uuid()})).await;
     let drive = made["drive"].as_str().unwrap().to_string();
     let code = issued["code"].as_str().unwrap().to_string();
     (drive, code)
@@ -125,8 +130,8 @@ struct Host {
     attachment: Attachment,
 }
 
-fn attached_host() -> Host {
-    let (drive, code) = drive_and_code();
+async fn attached_host() -> Host {
+    let (drive, code) = drive_and_code().await;
     let scratch = tempfile::tempdir().unwrap();
     let path = scratch.path().join("host.toml");
     let store = MemoryStore::default();
@@ -139,6 +144,7 @@ fn attached_host() -> Host {
         "studio",
         &Halt::default(),
     )
+    .await
     .unwrap();
     write_attachment(&path, &attachment).unwrap();
     Host {
@@ -154,7 +160,11 @@ fn attached_host() -> Host {
 
 /// Asks for a sync token for `store_id` for `host`, passing `held` as the
 /// token already held.
-fn token(host: &Host, store_id: &str, held: Option<SyncToken>) -> Result<SyncToken, CallError> {
+async fn token(
+    host: &Host,
+    store_id: &str,
+    held: Option<SyncToken>,
+) -> Result<SyncToken, CallError> {
     sync_token(
         &labels(),
         &host.path,
@@ -164,6 +174,7 @@ fn token(host: &Host, store_id: &str, held: Option<SyncToken>) -> Result<SyncTok
         OffsetDateTime::now_utc(),
         &Halt::default(),
     )
+    .await
 }
 
 /// The name of the check that refused the call. The call must have been
@@ -213,10 +224,10 @@ fn open(
     })
 }
 
-#[test]
+#[tokio::test]
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
-fn a_socket_opened_on_the_upgrade() {
-    let host = attached_host();
+async fn a_socket_opened_on_the_upgrade() {
+    let host = attached_host().await;
     let upgrade = socket_upgrade(
         &labels(),
         &host.path,
@@ -249,10 +260,10 @@ fn a_socket_opened_on_the_upgrade() {
     while socket.read().is_ok() {}
 }
 
-#[test]
+#[tokio::test]
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
-fn attached_given_and_renewed() {
-    let host = attached_host();
+async fn attached_given_and_renewed() {
+    let host = attached_host().await;
     assert_eq!(host.attachment.host_id, host.key.id());
     assert!(
         host.attachment
@@ -262,29 +273,29 @@ fn attached_given_and_renewed() {
         "the attach does not name the member's drive"
     );
     let store_id = format!("test_{}", host.drive);
-    let first = token(&host, &store_id, None).unwrap();
+    let first = token(&host, &store_id, None).await.unwrap();
     assert_eq!(first.store(), store_id);
     let left = first.ends() - OffsetDateTime::now_utc();
     assert!(
         left > time::Duration::minutes(14) && left <= time::Duration::minutes(16),
         "{left}"
     );
-    let second = token(&host, &store_id, Some(first.clone())).unwrap();
+    let second = token(&host, &store_id, Some(first.clone())).await.unwrap();
     assert_eq!(second, first, "the held token was not given back");
     let due = SyncToken::new(
         first.token(),
         first.store(),
         OffsetDateTime::now_utc() + time::Duration::minutes(4),
     );
-    let third = token(&host, &store_id, Some(due)).unwrap();
+    let third = token(&host, &store_id, Some(due)).await.unwrap();
     assert_eq!(third.store(), store_id);
     assert_ne!(third.token(), first.token(), "no new token was given");
 }
 
-#[test]
+#[tokio::test]
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
-fn an_attach_resent() {
-    let host = attached_host();
+async fn an_attach_resent() {
+    let host = attached_host().await;
     let again = attach(
         &labels(),
         &origin(),
@@ -293,22 +304,25 @@ fn an_attach_resent() {
         "studio",
         &Halt::default(),
     )
+    .await
     .unwrap();
     assert_eq!(again.host_id, host.attachment.host_id);
 }
 
-#[test]
+#[tokio::test]
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
-fn a_store_of_no_drive_of_the_account() {
-    let host = attached_host();
-    let error = token(&host, &format!("test_{}", uuid()), None).unwrap_err();
+async fn a_store_of_no_drive_of_the_account() {
+    let host = attached_host().await;
+    let error = token(&host, &format!("test_{}", uuid()), None)
+        .await
+        .unwrap_err();
     assert_eq!(refused(&error), "store", "{error}");
 }
 
-#[test]
+#[tokio::test]
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
-fn a_forge_tokens_statement_taken() {
-    let host = attached_host();
+async fn a_forge_tokens_statement_taken() {
+    let host = attached_host().await;
     let error = forge_token(
         &labels(),
         &host.path,
@@ -317,6 +331,7 @@ fn a_forge_tokens_statement_taken() {
         OffsetDateTime::now_utc(),
         &Halt::default(),
     )
+    .await
     .unwrap_err();
     assert_eq!(refused(&error), "unregistered", "{error}");
 }

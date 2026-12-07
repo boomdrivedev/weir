@@ -1,11 +1,12 @@
 //! A store syncs at the cloud's sync route; each upgrade carries the
 //! store's sync token; a store that cannot get a token stays open on the
-//! host; a refused token request stops further requests; opening a store
-//! does not wait for the network; and opening a connection times out at
-//! `TRY_FOR`
+//! host; a refused token request stops further requests; the store's shut
+//! ends a token request in flight; opening a store does not wait for the
+//! network; and opening a connection times out at `TRY_FOR`
 //! (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
 //! a-host-has-no-runner,
-//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+//! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! a-halt-can-be-awaited-on-tokios-notify).
 //!
 //! The sync is served on 127.0.0.1 either by a fake sync server, which
 //! records each upgrade and closes the socket as the test directs, or by a
@@ -28,7 +29,7 @@ use weir_attach::{write_attachment, CallError, Failure, Origin, SyncToken};
 use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
-use super::{note, runtime, schema};
+use super::{note, runtime, schema, Asked};
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens};
 
@@ -176,10 +177,9 @@ impl Silent {
 
 /// A token source that returns `token-<n>` for its n-th request, each
 /// valid for fifteen minutes, and records the time of each request on
-/// tokio's clock. The sync requests a token just before opening each
-/// connection, on tokio's blocking pool, and a paused clock does not move
-/// while that task runs, so a request's time is when that connection's
-/// timeout started.
+/// tokio's clock. The sync awaits its ask just before opening each
+/// connection, on the store's runtime, and the ask is ready at once, so a
+/// request's time is when that connection's timeout started.
 #[derive(Default)]
 struct Timed(Mutex<Vec<tokio::time::Instant>>);
 
@@ -190,20 +190,15 @@ impl Timed {
 }
 
 impl Tokens for Timed {
-    fn token(
-        &self,
-        store_id: &str,
-        _: Option<SyncToken>,
-        _: &Halt,
-    ) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, store_id: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         let mut asks = self.0.lock().unwrap();
         asks.push(tokio::time::Instant::now());
         let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
-        Ok(SyncToken::new(
+        Box::pin(std::future::ready(Ok(SyncToken::new(
             &format!("token-{}", asks.len()),
             store_id,
             ends,
-        ))
+        ))))
     }
 }
 
@@ -253,12 +248,7 @@ impl Giving {
 }
 
 impl Tokens for Giving {
-    fn token(
-        &self,
-        store_id: &str,
-        held: Option<SyncToken>,
-        _: &Halt,
-    ) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, store_id: &'a str, held: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         let mut asks = self.asks.lock().unwrap();
         let given = self.tokens[asks.len().min(self.tokens.len() - 1)];
         asks.push((
@@ -266,7 +256,9 @@ impl Tokens for Giving {
             held.map(|held| held.token().to_string()),
         ));
         let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
-        Ok(SyncToken::new(given, store_id, ends))
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            given, store_id, ends,
+        ))))
     }
 }
 
@@ -309,9 +301,39 @@ impl Failing {
 }
 
 impl Tokens for Failing {
-    fn token(&self, _: &str, _: Option<SyncToken>, _: &Halt) -> Result<SyncToken, CallError> {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
         self.asks.fetch_add(1, Ordering::SeqCst);
-        Err((self.error)())
+        Box::pin(std::future::ready(Err((self.error)())))
+    }
+}
+
+/// A token source that holds each ask until the halt it is given is set,
+/// as a sync token call does when the store shuts during a try or a wait,
+/// and records when each ask began and when it ended.
+#[derive(Default)]
+struct Holding {
+    begun: AtomicUsize,
+    ended: Mutex<Vec<std::time::Instant>>,
+}
+
+impl Holding {
+    fn begun(&self) -> usize {
+        self.begun.load(Ordering::SeqCst)
+    }
+
+    fn ended(&self) -> Vec<std::time::Instant> {
+        self.ended.lock().unwrap().clone()
+    }
+}
+
+impl Tokens for Holding {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, halt: &'a Halt) -> Asked<'a> {
+        self.begun.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            halt.wait().await;
+            self.ended.lock().unwrap().push(std::time::Instant::now());
+            Err(failed(Failure::Halted))
+        })
     }
 }
 
@@ -369,6 +391,36 @@ fn a_cloud_not_reached_is_asked_again() {
             let (asks, _) = three_connections(Failing::new(failure)).await;
             assert_eq!(asks, 3);
         }
+    });
+}
+
+#[test]
+fn a_store_shut_during_its_tokens_ask() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(None).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Holding::default());
+        let store = synced(
+            state.path(),
+            scratch.path(),
+            &server.origin,
+            tokens.clone(),
+            &tasks,
+        )
+        .await;
+        within(|| tokens.begun() >= 1, "the first ask").await;
+        assert!(tokens.ended().is_empty(), "the ask ended before the shut");
+        let shut = std::time::Instant::now();
+        store.shut().await.unwrap();
+        within(|| !tokens.ended().is_empty(), "the ask's end").await;
+        let ended = tokens.ended()[0].saturating_duration_since(shut);
+        assert!(
+            ended < Duration::from_secs(1),
+            "the ask ended {ended:?} after the shut"
+        );
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(server.upgrades(), vec![], "an upgrade reached the server");
     });
 }
 
