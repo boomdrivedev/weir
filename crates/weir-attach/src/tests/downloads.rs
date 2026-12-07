@@ -338,3 +338,24 @@ async fn the_downloads_answers_refused() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_download_given_and_not_fetched() {
+    let files = Worker::start(Vec::new());
+    let url = format!(
+        "{}/drives/d-1/files/{HELLO}?X-Amz-Signature=feedface",
+        files.origin
+    );
+    let worker = Worker::start(vec![answer(vec![held(&url)])]);
+    let downloads = ask(&worker, &[hello()]).await.unwrap();
+    let [FileDownload::Download(download)] = downloads.files() else {
+        panic!("the file is not given for download: {downloads:?}");
+    };
+    assert_eq!(download.url(), url);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(
+        files.connections(),
+        0,
+        "a connection reached the download's server"
+    );
+}
