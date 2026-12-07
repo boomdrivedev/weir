@@ -32,6 +32,7 @@ use tokio_util::task::TaskTracker;
 use weir_attach::write_attachment;
 
 use super::backend::{attachment, Refusing};
+use super::commit::notes_of;
 use super::{note, runtime, schema};
 use crate::health::{CloudSync, SyncHealth};
 use crate::store::{open, open_with, OpenStore, Opening};
@@ -648,6 +649,61 @@ fn a_store_shut_while_its_push_is_refused() {
         assert_eq!(refusal.event, "v1.NoteWritten", "{refusal:?}");
         assert_eq!(refusal.reason, NEEDS_WRITE, "{refusal:?}");
         assert_eq!(Some(refusal), open.push_refusal);
+    });
+}
+
+#[test]
+fn two_notes_refused_until_the_cause_is_fixed() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(answers(NEEDS_WRITE)));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        let notes = [("note-1", "Milk."), ("note-2", "Bread.")];
+        store
+            .commit(vec![note(notes[0].0, notes[0].1).into()])
+            .await
+            .unwrap();
+        once(&store, "the push's refusal", |sync| {
+            sync.push_refusal.is_some()
+        })
+        .await;
+        store
+            .commit(vec![note(notes[1].0, notes[1].1).into()])
+            .await
+            .unwrap();
+        once(&store, "two events waiting", |sync| {
+            sync.waiting == 2 && sync.push_refusal.is_some()
+        })
+        .await;
+        let held = notes_of(&store.store().expect("the store is open"));
+        let written: Vec<(String, String)> = notes
+            .iter()
+            .map(|(id, text)| (id.to_string(), text.to_string()))
+            .collect();
+        assert_eq!(held, written);
+        assert!(backend.events().await.is_empty(), "the backend took a push");
+        backend.fail_next_pushes(0, None);
+        holding(&backend, 2).await;
+        let taken: Vec<(String, String)> = backend
+            .events()
+            .await
+            .iter()
+            .map(|event| (event.name.clone(), event.args["id"].to_string()))
+            .collect();
+        assert_eq!(
+            taken,
+            [
+                ("v1.NoteWritten".to_string(), r#""note-1""#.to_string()),
+                ("v1.NoteWritten".to_string(), r#""note-2""#.to_string()),
+            ]
+        );
+        once(&store, "no event waiting", |sync| {
+            sync.waiting == 0 && sync.push_refusal.is_none()
+        })
+        .await;
+        store.shut().await.unwrap();
     });
 }
 

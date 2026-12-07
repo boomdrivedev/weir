@@ -43,7 +43,7 @@ the words.
 ## 5. A shut store, and the events that wait
 
 - [x] 5.1 Add `a_store_shut_while_its_push_is_refused` to `src/tests/health.rs`. True when `devenv shell -- moon run resident:test-files -- a_store_shut_while_its_push_is_refused` passes.
-- [ ] 5.2 Add `two_notes_refused_until_the_cause_is_fixed` to `src/tests/health.rs`, which reads the store's notes while the backend refuses them and the backend's events once it takes them. True when `devenv shell -- moon run resident:test-files -- two_notes_refused_until_the_cause_is_fixed` passes.
+- [x] 5.2 Add `two_notes_refused_until_the_cause_is_fixed` to `src/tests/health.rs`, which reads the store's notes while the backend refuses them and the backend's events once it takes them. True when `devenv shell -- moon run resident:test-files -- two_notes_refused_until_the_cause_is_fixed` passes.
 
 ## Workflow follow-up
 
