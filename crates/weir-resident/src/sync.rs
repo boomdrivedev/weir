@@ -205,7 +205,8 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// Where the leader stops on a fault of its own, such as a materializer
 /// that fails or a disk that is full, it records the cause, whatever the
 /// backend, and each commit that waits on it and each later commit fails
-/// with that cause.
+/// with that cause
+/// (a-stores-leader-records-its-cause-and-pulls-again-after-a-failed-pull).
 ///
 /// With the cloud's object as backend, `livestore-sync-cf` syncs at
 /// [`url_of`], with no payload, taking each upgrade's headers from
@@ -260,7 +261,8 @@ pub(crate) fn leader_sync(
 /// which the leader pulls again after its backoff, as it pushes again
 /// after a failed push; and it gives a push that panics as a push that
 /// failed, which the leader pushes again. An error that names a different
-/// log is kept, and stops the leader.
+/// log is kept, and stops the leader
+/// (a-stores-leader-records-its-cause-and-pulls-again-after-a-failed-pull).
 fn tried_again(make: SyncBackendConstructor) -> SyncBackendConstructor {
     constructor(move |args| {
         let made = make(args);
@@ -357,7 +359,8 @@ fn asks(asks: &Mutex<Asks>) -> MutexGuard<'_, Asks> {
 /// [`REFUSAL_KEPT_FOR`] after the refusal; the next connection after that
 /// asks again (a-host-has-no-runner). Any other failure is kept nowhere,
 /// and leaves LiveStore's backoff to ask again at the next connection
-/// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+/// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff,
+/// a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
 pub(crate) fn headers(store_id: &str, tokens: Arc<dyn Tokens>, halt: &Halt) -> UpgradeHeaders {
     let memory: Arc<Mutex<Asks>> = Arc::default();
     let store_id = store_id.to_string();

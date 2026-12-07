@@ -67,6 +67,11 @@ The claims this design rests on:
 
 ## Decisions
 
+Decision 1 is proposed to Boom as
+`a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour@829ea74a901e`,
+and decisions 2 and 3 as
+`a-stores-leader-records-its-cause-and-pulls-again-after-a-failed-pull@2f671635d510`.
+
 ### 1. Only the cloud's typed refusal is kept, for an hour
 
 The header provider keeps a failure of the token's ask only where the
