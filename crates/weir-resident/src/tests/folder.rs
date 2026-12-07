@@ -6,14 +6,14 @@ use std::path::Path;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{runtime, schema};
+use super::{runtime, schema, spoken};
 use crate::store::{open, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK};
 use crate::sync::Backend;
 
 /// Opens `notes_local` in `state`.
 async fn notes(state: &Path, tasks: &TaskTracker) -> Result<OpenStore, OpenError> {
     open(
-        Opening::new(state, "notes", "local", schema()),
+        Opening::new(state, "notes", "local", schema(), spoken()),
         tasks,
         CancellationToken::new(),
     )

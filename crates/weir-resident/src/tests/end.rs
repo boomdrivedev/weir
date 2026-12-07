@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 
 use crate::kit::{self, Kit, Setup};
 use crate::store::{EndError, OpenStore, EVENT_LOG_LOCK, LEADER_LOCK, RELEASED_WITHIN};
-use crate::tests::{test_store, written};
+use crate::tests::{test_store, test_store_spoken, written};
 
 /// The note that each test commits before the store's end.
 const NOTE: &str = "note-00000001";
@@ -103,7 +103,7 @@ async fn moved<T>(task: &JoinHandle<T>, span: Duration) {
 
 /// The kit's store, open, with the note [`NOTE`] committed.
 async fn with_note(kit: &Kit) -> OpenStore {
-    let store = kit.store(test_store()).await;
+    let store = kit.store(test_store(), test_store_spoken()).await;
     store.commit(vec![written(NOTE, "Milk.")]).await.unwrap();
     assert!(store.folder().join(EVENT_LOG_LOCK).is_file());
     store
@@ -135,7 +135,7 @@ fn a_store_opened_again_right_after_its_end() {
     kit::run(Setup::default(), |kit| async move {
         let store = with_note(&kit).await;
         store.shut().await.unwrap();
-        let again = kit.store(test_store()).await;
+        let again = kit.store(test_store(), test_store_spoken()).await;
         assert_eq!(text(&again), "Milk.");
         again.shut().await.unwrap();
     });
@@ -160,7 +160,7 @@ fn a_forked_child_holds_the_stores_locks_across_its_end() {
         let second = Forked::hold().await;
         first.release().await;
         closing.await.unwrap().unwrap();
-        let again = kit.store(test_store()).await;
+        let again = kit.store(test_store(), test_store_spoken()).await;
         assert_eq!(text(&again), "Milk.");
         second.release().await;
         again.shut().await.unwrap();
@@ -195,7 +195,7 @@ fn livestores_lock_still_held_at_the_bound() {
         assert!(!free(&folder.join(EVENT_LOG_LOCK)), "LiveStore's lock");
         assert!(free(&folder.join(LEADER_LOCK)), "the store's own lock");
         child.release().await;
-        let again = kit.store(test_store()).await;
+        let again = kit.store(test_store(), test_store_spoken()).await;
         assert_eq!(text(&again), "Milk.");
         again.shut().await.unwrap();
     });

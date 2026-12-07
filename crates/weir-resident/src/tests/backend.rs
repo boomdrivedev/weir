@@ -14,7 +14,7 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 
-use super::{note, runtime, schema, Asked, HOST};
+use super::{note, runtime, schema, spoken, Asked, HOST};
 use crate::store::{open, OpenError, OpenStore, Opening};
 use crate::sync::{Attached, Backend, Tokens};
 
@@ -90,7 +90,7 @@ async fn notes_of(
     tokens: Arc<Refusing>,
     tasks: &TaskTracker,
 ) -> Result<OpenStore, OpenError> {
-    let mut opening = Opening::new(state, "notes", drive, schema());
+    let mut opening = Opening::new(state, "notes", drive, schema(), spoken());
     opening.attached = Some(Attached {
         host_toml: path.to_path_buf(),
         tokens,

@@ -29,7 +29,7 @@ use weir_attach::{write_attachment, CallError, Failure, Origin, SyncToken};
 use weir_bounded::{Halt, TRY_FOR};
 
 use super::backend::{attachment, failed, refused_key, Refusing};
-use super::{note, runtime, schema, Asked, HOST};
+use super::{note, runtime, schema, spoken, Asked, HOST};
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{headers, url_of, Attached, Backend, Tokens};
 
@@ -273,7 +273,7 @@ async fn synced(
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment(origin, &[DRIVE])).unwrap();
-    let mut opening = Opening::new(state, "notes", DRIVE, schema());
+    let mut opening = Opening::new(state, "notes", DRIVE, schema(), spoken());
     opening.attached = Some(Attached { host_toml, tokens });
     open(opening, tasks, CancellationToken::new())
         .await

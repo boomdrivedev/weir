@@ -36,6 +36,7 @@ use weir_attach::{
     KeyStore, Origin, SyncToken,
 };
 use weir_bounded::Halt;
+use weir_resident::check::Spoken;
 use weir_resident::store::{open, OpenStore, Opening};
 use weir_resident::sync::{Attached, AttachedTokens, Backend, Tokens};
 
@@ -194,9 +195,17 @@ fn schema() -> Arc<Schema> {
         .build()
 }
 
+/// The test store as the cloud speaks it: each version of its generated
+/// Rust, its generated check, and no event that names its maker.
+const SPOKEN: Spoken = Spoken {
+    versions: test_store::VERSIONS,
+    check: test_store::check,
+    makers: &[],
+};
+
 /// Opens `test_<drive>` for `host`, in its own state folder.
 async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore {
-    let mut opening = Opening::new(host.state.path(), "test", drive, schema());
+    let mut opening = Opening::new(host.state.path(), "test", drive, schema(), SPOKEN);
     opening.attached = Some(Attached {
         host_toml: host.host_toml.clone(),
         tokens: host.tokens.clone(),

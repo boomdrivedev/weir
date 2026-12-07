@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::kit::{self, Kit, Setup};
 use crate::store::OpenStore;
-use crate::tests::{archived, test_store, written};
+use crate::tests::{archived, test_store, test_store_spoken, written};
 use crate::wait::{Ended, Watch, BACKSTOP};
 
 /// The note that the waits follow.
@@ -55,7 +55,7 @@ fn note(id: &str) -> DbQueryDef<Option<Note>> {
 
 /// The kit's store, with the note `n1` written `Milk.`.
 async fn with_n1(kit: &Kit) -> OpenStore {
-    let store = kit.store(test_store()).await;
+    let store = kit.store(test_store(), test_store_spoken()).await;
     store.commit(vec![written(N1, "Milk.")]).await.unwrap();
     store
 }

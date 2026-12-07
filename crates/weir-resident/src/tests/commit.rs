@@ -10,7 +10,7 @@ use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue,
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{note, runtime, schema, NoteWritten};
+use super::{note, runtime, schema, spoken, NoteWritten};
 use crate::store::{open, CommitError, OpenStore, Opening};
 
 /// Opens `notes_local` in `state` with `schema`, stopped by `stop`.
@@ -20,9 +20,13 @@ async fn notes_with(
     tasks: &TaskTracker,
     stop: CancellationToken,
 ) -> OpenStore {
-    open(Opening::new(state, "notes", "local", schema), tasks, stop)
-        .await
-        .expect("the store opens")
+    open(
+        Opening::new(state, "notes", "local", schema, spoken()),
+        tasks,
+        stop,
+    )
+    .await
+    .expect("the store opens")
 }
 
 /// The notes that the store's table holds, `(id, text)`, in the order its
@@ -174,7 +178,7 @@ fn a_store_shut_then_its_stop_token_cancelled() {
             .await
             .unwrap();
         let held = open(
-            Opening::new(state.path(), "notes", "local", schema()),
+            Opening::new(state.path(), "notes", "local", schema(), spoken()),
             &tasks,
             CancellationToken::new(),
         )
