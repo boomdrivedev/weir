@@ -20,4 +20,5 @@ mod socket;
 mod sources;
 mod statement;
 mod tokens;
+mod uploads;
 mod worker;

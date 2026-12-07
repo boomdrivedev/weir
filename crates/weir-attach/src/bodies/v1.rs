@@ -52,6 +52,74 @@ impl ::std::convert::From<::std::string::String> for ExpiresAt {
         Self(value)
     }
 }
+///Each file of the store asked for, and an upload for each R2 lacks.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileUploadsAnswer {
+    pub files: ::std::vec::Vec<FileUploadsAnswerFilesItem>,
+    pub store: ::std::string::String,
+}
+///A file asked for, in the order asked: held, or not held with its upload's URL, headers and end.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileUploadsAnswerFilesItem {
+    ///When the URL ends, the sync token's end, in RFC 3339.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub expires_at: ::std::option::Option<ExpiresAt>,
+    pub fingerprint: Fingerprint,
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub headers: ::std::option::Option<FileUploadsAnswerFilesItemHeaders>,
+    ///Whether R2 holds the file at its size and with its checksum.
+    pub held: bool,
+    pub size: Size,
+    ///A presigned PUT of the file's key, where it is not held.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub url: ::std::option::Option<::std::string::String>,
+}
+///The headers the upload sends, each signed into its URL.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileUploadsAnswerFilesItemHeaders {
+    #[serde(rename = "content-length")]
+    pub content_length: ::std::string::String,
+    #[serde(rename = "x-amz-checksum-sha256")]
+    pub x_amz_checksum_sha256: ::std::string::String,
+}
+///A tool asks for an upload of each file of one store that R2 does not hold.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileUploadsRequest {
+    pub files: ::std::vec::Vec<FileUploadsRequestFilesItem>,
+    ///The store's id.
+    pub store: ::std::string::String,
+}
+///A file the store's events list, by its fingerprint and its size.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileUploadsRequestFilesItem {
+    pub fingerprint: Fingerprint,
+    pub size: Size,
+}
+///The SHA-256 of the file's bytes, 64 lowercase hexadecimal characters.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct Fingerprint(pub ::std::string::String);
+impl ::std::ops::Deref for Fingerprint {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<Fingerprint> for ::std::string::String {
+    fn from(value: Fingerprint) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::std::string::String> for Fingerprint {
+    fn from(value: ::std::string::String) -> Self {
+        Self(value)
+    }
+}
 ///A forge token for one repository, and when it ends, as the forge gives it.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -103,6 +171,10 @@ pub enum RefusalRefused {
     NotInstalled,
     #[serde(rename = "forge-failed")]
     ForgeFailed,
+    #[serde(rename = "token")]
+    Token,
+    #[serde(rename = "removed")]
+    Removed,
 }
 ///A repository's address, owner/name.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -121,6 +193,26 @@ impl ::std::convert::From<Repository> for ::std::string::String {
 }
 impl ::std::convert::From<::std::string::String> for Repository {
     fn from(value: ::std::string::String) -> Self {
+        Self(value)
+    }
+}
+///The file's size in bytes.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct Size(pub i64);
+impl ::std::ops::Deref for Size {
+    type Target = i64;
+    fn deref(&self) -> &i64 {
+        &self.0
+    }
+}
+impl ::std::convert::From<Size> for i64 {
+    fn from(value: Size) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<i64> for Size {
+    fn from(value: i64) -> Self {
         Self(value)
     }
 }

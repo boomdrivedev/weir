@@ -1,6 +1,6 @@
 [package]
 name = "weir-attach"
-description = "A host's attachment to the cloud: reads and writes host.toml at the caller's path, keeps the host's Ed25519 key in the host's credential store, makes the signed attach, sync token and forge token calls to the cloud as async calls on the caller's tokio runtime, each try within the family's limit for a remote call, and builds the signed upgrade for the host's socket, which the caller opens"
+description = "A host's attachment to the cloud: reads and writes host.toml at the caller's path, keeps the host's Ed25519 key in the host's credential store, makes the four calls to the cloud as async calls on the caller's tokio runtime, each try within the family's limit for a remote call: the signed attach, sync token and forge token calls, and the file uploads call on a store's sync token with no statement, which gives a presigned upload for each file the cloud lacks and sends no file's bytes; and builds the signed upgrade for the host's socket, which the caller opens"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

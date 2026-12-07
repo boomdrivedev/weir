@@ -64,6 +64,32 @@ async fn a_statement_refused() {
 }
 
 #[tokio::test]
+async fn a_removed_hosts_ask() {
+    let worker = Worker::start(vec![Answer::Json(
+        401,
+        json!({"refused": "removed", "words": "The host was removed."}),
+    )]);
+    let error = ask(&worker).await;
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Refused {
+            status: 401,
+            refused: "removed".into(),
+            words: "The host was removed.".into(),
+        })
+    );
+    let words = error.to_string();
+    for part in [
+        "the sync token call",
+        "401",
+        "`removed`",
+        "The host was removed.",
+    ] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
+}
+
+#[tokio::test]
 async fn an_answer_of_another_form() {
     let worker = Worker::start(vec![Answer::Json(
         200,
