@@ -334,3 +334,24 @@ async fn the_uploads_answers_refused() {
         );
     }
 }
+
+#[tokio::test]
+async fn an_upload_given_and_not_made() {
+    let files = Worker::start(Vec::new());
+    let url = format!(
+        "{}/drives/d-1/files/{HELLO}?X-Amz-Signature=feedface",
+        files.origin
+    );
+    let worker = Worker::start(vec![answer(vec![not_held(&url)])]);
+    let uploads = ask(&worker, &[hello()]).await.unwrap();
+    let [FileUpload::Upload(upload)] = uploads.files() else {
+        panic!("the file is not given as not held: {uploads:?}");
+    };
+    assert_eq!(upload.url(), url);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(
+        files.connections(),
+        0,
+        "a connection reached the upload's server"
+    );
+}
