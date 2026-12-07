@@ -1,8 +1,8 @@
-//! The four version 1 calls to the cloud's Worker: attach, sync token,
-//! forge token and file uploads. Each is an async call on its caller's
-//! tokio runtime, of one
-//! thread or of several. The crate starts no runtime and no thread, and runs
-//! no part of a call as a blocking task of its own
+//! The five version 1 calls to the cloud's Worker: attach, sync token,
+//! forge token, file uploads and file downloads. Each is an async call on
+//! its caller's tokio runtime, of one thread or of several. The crate
+//! starts no runtime and no thread, and runs no part of a call as a
+//! blocking task of its own
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
@@ -28,9 +28,9 @@
 //! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
 //! a-halt-can-be-awaited-on-tokios-notify).
 //!
-//! The sync token, forge token and file uploads calls try again under one
-//! policy, `backon`'s exponential backoff with jitter, slept on tokio
-//! (weirs-retry-policy-is-the-familys-backon,
+//! The sync token, forge token, file uploads and file downloads calls try
+//! again under one policy, `backon`'s exponential backoff with jitter,
+//! slept on tokio (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
 //! try again after a try that reached no Worker, a try stopped at its
@@ -39,8 +39,9 @@
 //! the caller's time with the time the call has run added on tokio's clock,
 //! since the cloud takes each nonce once
 //! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
-//! Each try of the file uploads call sends the same sync token, since the
-//! cloud takes the token again and keeps no nonce for the ask.
+//! Each try of the file uploads and file downloads calls sends the same
+//! sync token, since the cloud takes the token again and keeps no nonce for
+//! the ask.
 //! A wait is the larger of the policy's draw and the answer's
 //! `Retry-After`, in whole seconds; a `Retry-After` past thirty seconds ends
 //! the call at once. Any other answer ends the call at once: a refusal of
@@ -48,19 +49,23 @@
 //! attach makes one try, since its code works once and a person runs the
 //! attach again.
 //!
-//! The file uploads call signs no statement: it is made on a store's sync
-//! token, sent as `Authorization: Bearer <token>`, the token its caller
-//! holds (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
-//! It asks for the uploads of the store's files and reads them; it sends
-//! no file's bytes and makes no request to an upload's URL
+//! The file uploads and file downloads calls sign no statement: each is
+//! made on a store's sync token, sent as `Authorization: Bearer <token>`,
+//! the token its caller holds
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive). The
+//! file uploads call asks for the uploads of the store's files and reads
+//! them; it sends no file's bytes and makes no request to an upload's URL.
+//! The file downloads call asks for the downloads of the store's files and
+//! reads them; it fetches no file's bytes and makes no request to a
+//! download's URL
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //! cloud's).
 //!
 //! Each request body is checked against its version 1 schema before it is
 //! sent, and each answer before it is read
 //! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). No error
-//! contains a code, a statement, a signature, a token, a header or an
-//! upload's URL, and the crate prints nothing
+//! contains a code, a statement, a signature, a token, a header, an
+//! upload's URL or a download's URL, and the crate prints nothing
 //! (no-record-of-weirs-holds-a-secret).
 
 use std::fmt;
@@ -81,13 +86,16 @@ use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{Attachment, Drive};
 use crate::bodies::{check, v1, Body};
+use crate::downloads::FileDownloads;
 use crate::error::{Call, CallError, Failure};
+use crate::files::StoreFile;
 use crate::key::HostKey;
 use crate::origin::Origin;
 use crate::policy::{Policy, LONGEST_WAIT};
 use crate::statement::{attach_signature, sendable_code, statement, CallLabels};
 use crate::tokens::SyncToken;
-use crate::uploads::{request, FileUploads, StoreFile};
+use crate::uploads::FileUploads;
+use crate::{downloads, uploads};
 
 /// The largest answer weir reads, in bytes.
 const ANSWER_LIMIT: usize = 64 * 1024;
@@ -289,6 +297,7 @@ fn answer_of(call: Call) -> Body {
         Call::SyncToken => Body::SyncTokenAnswer,
         Call::ForgeToken => Body::ForgeTokenAnswer,
         Call::FileUploads => Body::FileUploadsAnswer,
+        Call::FileDownloads => Body::FileDownloadsAnswer,
     }
 }
 
@@ -669,12 +678,38 @@ pub(crate) async fn ask_file_uploads(
     policy: &Policy,
 ) -> Result<FileUploads, CallError> {
     let call = Call::FileUploads;
-    let request = request(token.store(), files)?;
+    let request = uploads::request(token.store(), files)?;
     let authorization = format!("Bearer {}", token.token());
     asked(
         Ask::new(call, origin, (Body::FileUploadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
         |answer: v1::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
+        halt,
+        Some(policy),
+    )
+    .await
+}
+
+/// Asks the Worker at `origin` for the downloads of `files`, each a file of
+/// the store that `token` is for, under `policy`, each try sending
+/// `Authorization: Bearer <token>` and timed out at `limit`. The ask signs
+/// no statement, and its body is checked against its schema before any
+/// try.
+pub(crate) async fn ask_file_downloads(
+    origin: &Origin,
+    token: &SyncToken,
+    files: &[StoreFile],
+    halt: &Halt,
+    limit: Duration,
+    policy: &Policy,
+) -> Result<FileDownloads, CallError> {
+    let call = Call::FileDownloads;
+    let request = downloads::request(token.store(), files)?;
+    let authorization = format!("Bearer {}", token.token());
+    asked(
+        Ask::new(call, origin, (Body::FileDownloadsRequest, &request), limit)?,
+        |_| Ok(authorization.clone()),
+        |answer: v1::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
     )

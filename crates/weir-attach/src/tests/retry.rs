@@ -1,8 +1,9 @@
-//! The sync token, forge token and file uploads calls try again under one
-//! policy, each token call's try with a statement of its own and each file
-//! uploads try with the same sync token, waiting as long as the cloud's
-//! `Retry-After` names within the policy's bound; a refusal and the attach
-//! make one try (weirs-retry-policy-is-the-familys-backon,
+//! The sync token, forge token, file uploads and file downloads calls try
+//! again under one policy, each token call's try with a statement of its
+//! own and each file uploads and file downloads try with the same sync
+//! token, waiting as long as the cloud's `Retry-After` names within the
+//! policy's bound; a refusal and the attach make one try
+//! (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 
@@ -17,9 +18,12 @@ use super::calls::{LIMIT, TIME};
 use super::key::rfc_8032_key;
 use super::statement::{example, verifies};
 use super::worker::{Answer, Request, Worker};
-use crate::calls::{ask_file_uploads, ask_forge_token, ask_sync_token};
+use crate::calls::{ask_file_downloads, ask_file_uploads, ask_forge_token, ask_sync_token};
 use crate::policy::Policy;
-use crate::{attach, CallError, Failure, FileUpload, FileUploads, Origin, StoreFile, SyncToken};
+use crate::{
+    attach, CallError, Failure, FileDownload, FileDownloads, FileUpload, FileUploads, Origin,
+    StoreFile, SyncToken,
+};
 
 /// The Worker's answer giving a sync token for `test_atlas`.
 fn token() -> Answer {
@@ -94,6 +98,26 @@ async fn ask_uploads(
     let origin = Origin::read(&worker.origin).unwrap();
     let ends = time::OffsetDateTime::from_unix_timestamp(TIME).unwrap();
     ask_file_uploads(
+        &origin,
+        &SyncToken::new(token, "test_atlas", ends),
+        &[hello()],
+        &Halt::default(),
+        LIMIT,
+        policy,
+    )
+    .await
+}
+
+/// Asks `worker` for the download of [`hello`] on the sync token `token`
+/// of `test_atlas` under `policy`.
+async fn ask_downloads(
+    worker: &Worker,
+    token: &str,
+    policy: &Policy,
+) -> Result<FileDownloads, CallError> {
+    let origin = Origin::read(&worker.origin).unwrap();
+    let ends = time::OffsetDateTime::from_unix_timestamp(TIME).unwrap();
+    ask_file_downloads(
         &origin,
         &SyncToken::new(token, "test_atlas", ends),
         &[hello()],
@@ -329,4 +353,63 @@ async fn a_token_refused() {
     for part in ["the file uploads call", "401", "`token`"] {
         assert!(words.contains(part), "{words} names no {part}");
     }
+}
+
+#[tokio::test]
+async fn a_busy_worker_asked_for_downloads() {
+    let worker = Worker::start(vec![
+        Answer::Raw(503, Vec::new(), b"{}".to_vec()),
+        Answer::Json(
+            200,
+            json!({"store": "test_atlas", "files": [{
+                "fingerprint": hello().fingerprint(), "size": 5, "held": false
+            }]}),
+        ),
+    ]);
+    let downloads = ask_downloads(&worker, "bds1.abc", &short(5)).await.unwrap();
+    assert_eq!(downloads.files(), [FileDownload::NotHeld(hello())]);
+    let requests = received(&worker);
+    assert_eq!(requests.len(), 2);
+    for request in &requests {
+        assert_eq!(request.header("authorization"), Some("Bearer bds1.abc"));
+    }
+}
+
+/// Asks `worker`, which refuses the first ask for downloads with
+/// `status` and the refusal `refused`, and asserts that the call made one
+/// try and failed as a refusal its caller does not try again.
+async fn refused_downloads(status: u16, refused: &str, words: &str) {
+    let worker = Worker::start(vec![
+        Answer::Json(status, json!({"refused": refused, "words": words})),
+        Answer::Raw(503, Vec::new(), b"{}".to_vec()),
+    ]);
+    let error = ask_downloads(&worker, "bds1.abc", &short(5))
+        .await
+        .unwrap_err();
+    assert_eq!(received(&worker).len(), 1);
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Refused {
+            status,
+            refused: refused.into(),
+            words: words.into(),
+        })
+    );
+    assert!(!error.is_tried_again(), "{error:?}");
+    let words = error.to_string();
+    let status = status.to_string();
+    let refused = format!("`{refused}`");
+    for part in ["the file downloads call", &status, &refused] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
+}
+
+#[tokio::test]
+async fn a_downloads_token_refused() {
+    refused_downloads(401, "token", "The sync token was not taken.").await;
+}
+
+#[tokio::test]
+async fn a_store_refused_downloads() {
+    refused_downloads(404, "store", "The store's events list no files.").await;
 }

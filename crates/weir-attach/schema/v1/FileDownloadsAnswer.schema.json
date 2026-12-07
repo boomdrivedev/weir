@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Each file of the store asked for, and a download for each R2 holds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["store", "files"],
+  "properties": {
+    "store": { "type": "string" },
+    "files": {
+      "type": "array",
+      "items": {
+        "description": "A file asked for, in the order asked: held with its download's URL and end, or not held.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fingerprint", "size", "held"],
+        "properties": {
+          "fingerprint": { "$ref": "shared.schema.json#/$defs/fingerprint" },
+          "size": { "$ref": "shared.schema.json#/$defs/size" },
+          "held": {
+            "description": "Whether R2 holds the file under the store's drive at its size and with its checksum.",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "A presigned GET of the file's key, where it is held.",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the URL ends, the sync token's end, in RFC 3339.",
+            "$ref": "shared.schema.json#/$defs/expires_at"
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "store": "test_7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "files": [
+        {
+          "fingerprint": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+          "size": 5,
+          "held": true,
+          "url": "https://files.example/drives/7c9e6679-7425-40de-944b-e07fc1f90ae7/files/2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824?X-Amz-Expires=900&X-Amz-Signature=feedface",
+          "expires_at": "2026-12-01T10:15:00Z"
+        }
+      ]
+    },
+    {
+      "store": "test_7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "files": [
+        {
+          "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0,
+          "held": false
+        }
+      ]
+    }
+  ]
+}

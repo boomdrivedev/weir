@@ -62,6 +62,8 @@ fn the_schema_read() {
         [
             "AttachAnswer",
             "AttachRequest",
+            "FileDownloadsAnswer",
+            "FileDownloadsRequest",
             "FileUploadsAnswer",
             "FileUploadsRequest",
             "ForgeTokenAnswer",
@@ -242,6 +244,72 @@ fn too_many_files() {
 #[test]
 fn no_file() {
     assert!(!takes("FileUploadsRequest", &uploads_request(Vec::new())));
+}
+
+/// A downloads answer of the one file `file`.
+fn downloads_answer(file: Value) -> Value {
+    json!({"store": "test_7c9e6679-7425-40de-944b-e07fc1f90ae7", "files": [file]})
+}
+
+/// A downloads request of `files`.
+fn downloads_request(files: Vec<Value>) -> Value {
+    json!({"store": "test_7c9e6679-7425-40de-944b-e07fc1f90ae7", "files": files})
+}
+
+#[test]
+fn a_downloads_answer_of_a_held_file() {
+    let answer = downloads_answer(json!({
+        "fingerprint": HELLO,
+        "size": 5,
+        "held": true,
+        "url": "https://files.example/drives/d-1/files/2cf2?X-Amz-Signature=feedface",
+        "expires_at": "2026-12-01T10:15:00Z"
+    }));
+    assert!(takes("FileDownloadsAnswer", &answer));
+}
+
+#[test]
+fn a_downloads_answer_of_a_file_not_held() {
+    let answer = downloads_answer(json!({"fingerprint": HELLO, "size": 5, "held": false}));
+    assert!(takes("FileDownloadsAnswer", &answer));
+}
+
+#[test]
+fn a_downloads_answer_with_headers() {
+    let answer = downloads_answer(json!({
+        "fingerprint": HELLO,
+        "size": 5,
+        "held": true,
+        "url": "https://files.example/drives/d-1/files/2cf2?X-Amz-Signature=feedface",
+        "headers": {"content-length": "5"},
+        "expires_at": "2026-12-01T10:15:00Z"
+    }));
+    assert!(!takes("FileDownloadsAnswer", &answer));
+}
+
+#[test]
+fn download_requests_of_another_form() {
+    let upper = HELLO.replace("cf", "CF");
+    let refused = [
+        ("no file", Vec::new()),
+        ("65 files", vec![file(HELLO, 5); 65]),
+        ("a fingerprint in upper case", vec![file(&upper, 5)]),
+        ("a size of -1", vec![file(HELLO, -1)]),
+        (
+            "a size of 9007199254740992",
+            vec![file(HELLO, 9_007_199_254_740_992)],
+        ),
+    ];
+    for (case, files) in refused {
+        assert!(
+            !takes("FileDownloadsRequest", &downloads_request(files)),
+            "{case}"
+        );
+    }
+    assert!(takes(
+        "FileDownloadsRequest",
+        &downloads_request(vec![file(HELLO, 5); 64])
+    ));
 }
 
 #[test]

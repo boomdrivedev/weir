@@ -52,6 +52,43 @@ impl ::std::convert::From<::std::string::String> for ExpiresAt {
         Self(value)
     }
 }
+///Each file of the store asked for, and a download for each R2 holds.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileDownloadsAnswer {
+    pub files: ::std::vec::Vec<FileDownloadsAnswerFilesItem>,
+    pub store: ::std::string::String,
+}
+///A file asked for, in the order asked: held with its download's URL and end, or not held.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileDownloadsAnswerFilesItem {
+    ///When the URL ends, the sync token's end, in RFC 3339.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub expires_at: ::std::option::Option<ExpiresAt>,
+    pub fingerprint: Fingerprint,
+    ///Whether R2 holds the file under the store's drive at its size and with its checksum.
+    pub held: bool,
+    pub size: Size,
+    ///A presigned GET of the file's key, where it is held.
+    #[serde(skip_serializing_if = "::std::option::Option::is_none")]
+    pub url: ::std::option::Option<::std::string::String>,
+}
+///A tool asks for a download of each file of one store that R2 holds.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileDownloadsRequest {
+    pub files: ::std::vec::Vec<FileDownloadsRequestFilesItem>,
+    ///The store's id.
+    pub store: ::std::string::String,
+}
+///A file the store's events list, by its fingerprint and its size.
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct FileDownloadsRequestFilesItem {
+    pub fingerprint: Fingerprint,
+    pub size: Size,
+}
 ///Each file of the store asked for, and an upload for each R2 lacks.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -248,6 +285,14 @@ pub const SCHEMA: ::weir_instance::Version<'static> = ::weir_instance::Version {
         (
             "AttachRequest",
             "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"description\": \"A host attaches to the account its code names.\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"key\", \"machine\", \"signature\"],\n  \"properties\": {\n    \"key\": {\n      \"description\": \"The host's Ed25519 public key, 32 bytes in base64url without padding.\",\n      \"type\": \"string\"\n    },\n    \"machine\": {\n      \"description\": \"The name of the host's machine.\",\n      \"type\": \"string\",\n      \"minLength\": 1,\n      \"maxLength\": 255\n    },\n    \"signature\": {\n      \"description\": \"The key's Ed25519 signature, 64 bytes in base64url without padding, over the attach's context.\",\n      \"type\": \"string\"\n    }\n  },\n  \"examples\": [\n    {\n      \"key\": \"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\",\n      \"machine\": \"studio\",\n      \"signature\": \"5VZDAMNgrHKQhuLMgG6CioSHfx645dl02HPgZSJJAVVfuIIVkKM7rMYeOXAc-bRr0lv18FlbviRlUUFDjnoQCw\"\n    }\n  ]\n}\n",
+        ),
+        (
+            "FileDownloadsAnswer",
+            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"description\": \"Each file of the store asked for, and a download for each R2 holds.\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"store\", \"files\"],\n  \"properties\": {\n    \"store\": { \"type\": \"string\" },\n    \"files\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"description\": \"A file asked for, in the order asked: held with its download's URL and end, or not held.\",\n        \"type\": \"object\",\n        \"additionalProperties\": false,\n        \"required\": [\"fingerprint\", \"size\", \"held\"],\n        \"properties\": {\n          \"fingerprint\": { \"$ref\": \"shared.schema.json#/$defs/fingerprint\" },\n          \"size\": { \"$ref\": \"shared.schema.json#/$defs/size\" },\n          \"held\": {\n            \"description\": \"Whether R2 holds the file under the store's drive at its size and with its checksum.\",\n            \"type\": \"boolean\"\n          },\n          \"url\": {\n            \"description\": \"A presigned GET of the file's key, where it is held.\",\n            \"type\": \"string\"\n          },\n          \"expires_at\": {\n            \"description\": \"When the URL ends, the sync token's end, in RFC 3339.\",\n            \"$ref\": \"shared.schema.json#/$defs/expires_at\"\n          }\n        }\n      }\n    }\n  },\n  \"examples\": [\n    {\n      \"store\": \"test_7c9e6679-7425-40de-944b-e07fc1f90ae7\",\n      \"files\": [\n        {\n          \"fingerprint\": \"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\",\n          \"size\": 5,\n          \"held\": true,\n          \"url\": \"https://files.example/drives/7c9e6679-7425-40de-944b-e07fc1f90ae7/files/2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824?X-Amz-Expires=900&X-Amz-Signature=feedface\",\n          \"expires_at\": \"2026-12-01T10:15:00Z\"\n        }\n      ]\n    },\n    {\n      \"store\": \"test_7c9e6679-7425-40de-944b-e07fc1f90ae7\",\n      \"files\": [\n        {\n          \"fingerprint\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n          \"size\": 0,\n          \"held\": false\n        }\n      ]\n    }\n  ]\n}\n",
+        ),
+        (
+            "FileDownloadsRequest",
+            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"description\": \"A tool asks for a download of each file of one store that R2 holds.\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"store\", \"files\"],\n  \"properties\": {\n    \"store\": { \"description\": \"The store's id.\", \"type\": \"string\" },\n    \"files\": {\n      \"type\": \"array\",\n      \"minItems\": 1,\n      \"maxItems\": 64,\n      \"items\": {\n        \"description\": \"A file the store's events list, by its fingerprint and its size.\",\n        \"type\": \"object\",\n        \"additionalProperties\": false,\n        \"required\": [\"fingerprint\", \"size\"],\n        \"properties\": {\n          \"fingerprint\": { \"$ref\": \"shared.schema.json#/$defs/fingerprint\" },\n          \"size\": { \"$ref\": \"shared.schema.json#/$defs/size\" }\n        }\n      }\n    }\n  },\n  \"examples\": [\n    {\n      \"store\": \"test_7c9e6679-7425-40de-944b-e07fc1f90ae7\",\n      \"files\": [\n        {\n          \"fingerprint\": \"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824\",\n          \"size\": 5\n        },\n        {\n          \"fingerprint\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n          \"size\": 0\n        }\n      ]\n    }\n  ]\n}\n",
         ),
         (
             "FileUploadsAnswer",
