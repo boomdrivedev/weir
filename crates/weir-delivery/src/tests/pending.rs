@@ -1,9 +1,12 @@
 //! `pending` answers from the events its caller passes alone, each counted
-//! at the number its store gives it. It gives every delivery a reader has
-//! not confirmed, marks a delivery expired at its expiry, says whether a
-//! reader's name is known, lists the deliveries done, gives each reader's
-//! position and reads each event once
+//! at the number its store gives it, the numbers rising. It gives every
+//! delivery a reader has not confirmed, the first under each key alone,
+//! marks a delivery expired at its expiry, says whether a reader's name is
+//! known, lists the deliveries done, gives each reader's position, moved
+//! only by a confirmation of a delivery before it that names its reader,
+//! and reads each event once
 //! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
+//! a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-reader-keeps-its-own-position,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
 //! an-answer-of-what-is-pending-says-whether-the-readers-name-is-known,
@@ -313,4 +316,90 @@ fn handover_records_of_two_deliveries_interleaved() {
     assert_eq!(delivered(0, 0), [("a", "notice"), ("a", "wake")]);
     assert_eq!(delivered(0, 1), [("b", "notice"), ("b", "wake")]);
     assert_eq!(delivered(1, 0), [("a", "notice")]);
+}
+
+#[test]
+fn numbers_that_skip() {
+    let events = [
+        numbered_at(4, delivery("place/7f3a/end/4", &["planner"], 604800)),
+        numbered_at(9, delivery("place/7f3a/end/9", &["planner"], 604800)),
+        numbered_at(
+            11,
+            confirmation("place/7f3a/end/4", "planner", "2026-11-08T10:40:12-05:00"),
+        ),
+    ];
+    let pending = pending(&events, LATER).unwrap();
+    assert_eq!(positions(&pending), [("planner", 4, "place/7f3a/end/4")]);
+    assert_eq!(keys(&pending), [("planner", vec!["place/7f3a/end/9"])]);
+    assert_eq!(pending.readers[0].deliveries[0].number.get(), 9);
+}
+
+#[test]
+fn a_number_given_twice() {
+    let events = [
+        numbered_at(2, delivery("a", &["planner"], 604800)),
+        numbered_at(2, delivery("b", &["planner"], 604800)),
+    ];
+    let refused = pending(&events, LATER).unwrap_err();
+    assert_eq!(refused.field, "number", "{refused}");
+    assert!(refused.reason.contains('2'), "{refused}");
+    let falling = [
+        numbered_at(3, delivery("a", &["planner"], 604800)),
+        numbered_at(2, delivery("b", &["planner"], 604800)),
+    ];
+    assert_eq!(pending(&falling, LATER).unwrap_err().field, "number");
+    assert_eq!(
+        crate::Number::new(0).unwrap_err().field,
+        "number",
+        "no event is numbered 0"
+    );
+}
+
+#[test]
+fn two_deliveries_under_one_key() {
+    let later = Delivery::new(
+        key("place/7f3a/end/2"),
+        Message::parse("another message").unwrap(),
+        vec![reader("planner")],
+        at(AT),
+        Span::seconds(604800).unwrap(),
+    )
+    .unwrap();
+    let events = [
+        numbered_at(2, delivery("place/7f3a/end/2", &["planner"], 604800)),
+        numbered_at(4, later),
+    ];
+    let pending = pending(&events, LATER).unwrap();
+    let [planner] = pending.readers.as_slice() else {
+        panic!("{pending:?}");
+    };
+    let [first] = planner.deliveries.as_slice() else {
+        panic!("the first delivery under the key alone: {planner:?}");
+    };
+    assert_eq!(first.number.get(), 2);
+    assert_eq!(
+        first.delivery.message().as_str(),
+        "construct ended: the change is written."
+    );
+}
+
+#[test]
+fn a_confirmation_by_a_reader_the_delivery_does_not_name() {
+    let events = numbered([
+        delivery("place/7f3a/end/1", &["planner"], 604800),
+        confirmation("place/7f3a/end/1", "reviewer", "2026-11-08T10:40:12-05:00"),
+    ]);
+    let pending = pending(&events, LATER).unwrap();
+    assert!(pending.positions.is_empty(), "{pending:?}");
+    assert_eq!(keys(&pending), [("planner", vec!["place/7f3a/end/1"])]);
+    let before_its_delivery = numbered([
+        confirmation("place/7f3a/end/1", "planner", "2026-11-08T10:01:00-05:00"),
+        delivery("place/7f3a/end/1", &["planner"], 604800),
+    ]);
+    let pending = crate::pending(&before_its_delivery, LATER).unwrap();
+    assert!(
+        pending.positions.is_empty(),
+        "a confirmation before its delivery moves nothing: {pending:?}"
+    );
+    assert_eq!(keys(&pending), [("planner", vec!["place/7f3a/end/1"])]);
 }
