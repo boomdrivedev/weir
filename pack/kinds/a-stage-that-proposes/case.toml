@@ -1,0 +1,32 @@
+# A stage names the kinds of claims it proposes, returned as written: a
+# conversation that waits and proposes three, and a stage of commits that
+# names none and proposes none, its meaning the reader's
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+# weir-resolves-no-kind-name-and-checks-no-agent-setting).
+satisfies = [53, 58]
+declaration = """
+[kinds.study]
+
+[[kinds.study.stages]]
+name = "gather"
+prompt = "prompts/study-gather.md"
+deliverables = ["commits"]
+
+[[kinds.study.stages]]
+name = "conclude"
+prompt = "prompts/study-conclude.md"
+conversation = true
+wait = true
+proposes = ["narrative", "decision", "invariant"]
+"""
+
+[expect.kinds.study]
+version = 1
+stages = [
+  { name = "gather", end = "commits" },
+  { name = "conclude", end = "conversation", proposes = [
+    "narrative",
+    "decision",
+    "invariant",
+  ] },
+]

@@ -1615,3 +1615,38 @@ fn a_stage_that_hibernates_is_a_case_of_its_own() {
     );
     assert_eq!(differences(name, &hibernates), Vec::<String>::new());
 }
+
+/// A stage that proposes and one that proposes none, a case of its own.
+#[test]
+fn a_stage_that_proposes_is_a_case_of_its_own() {
+    let name = "a-stage-that-proposes";
+    let proposes = case(name);
+    let cites: Vec<i64> = proposes
+        .satisfies
+        .iter()
+        .filter_map(toml::Value::as_integer)
+        .collect();
+    assert_eq!(cites, [53, 58]);
+    let kinds = declaration_expect(&proposes).kinds.as_ref().unwrap();
+    let expected: Vec<_> = kinds["study"]
+        .stages
+        .iter()
+        .map(|stage| (stage.name.as_str(), stage.proposes.clone()))
+        .collect();
+    assert_eq!(
+        expected,
+        [
+            ("gather", Vec::new()),
+            (
+                "conclude",
+                vec![
+                    "narrative".to_owned(),
+                    "decision".to_owned(),
+                    "invariant".to_owned()
+                ]
+            ),
+        ],
+        "{name}"
+    );
+    assert_eq!(differences(name, &proposes), Vec::<String>::new());
+}
