@@ -82,3 +82,27 @@ fn a_field_missing_or_given_twice() {
         assert!(refused.reason.contains(says), "{text}: {refused}");
     }
 }
+
+#[test]
+fn a_delivery_that_holds_a_number() {
+    let refused = rec::read(&delivery(Some("1"))).unwrap_err();
+    assert_eq!(refused.field, "number", "{refused}");
+    assert!(
+        refused.reason.contains("is no field of `weir-delivery/3`"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn a_record_of_an_earlier_major() {
+    for text in [
+        "format: weir-delivery/2\nkey: k\nnumber: 1\nreader: planner\nmessage: m\n\
+         recorded_at: 2026-11-08T10:02:00-05:00\nexpires_at: 2026-11-08T10:03:00-05:00\n",
+        "format: weir-confirmation/1\nkey: k\nreader: planner\nat: 2026-11-08T10:40:12-05:00\n",
+    ] {
+        let refused = rec::read(text).unwrap_err();
+        assert_eq!(refused.field, "format", "{text}: {refused}");
+        let format = text.lines().next().unwrap().trim_start_matches("format: ");
+        assert!(refused.reason.contains(format), "{text}: {refused}");
+    }
+}
