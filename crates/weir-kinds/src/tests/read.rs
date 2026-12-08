@@ -326,6 +326,18 @@ fn any_stage_may_propose() {
     assert_eq!(build.proposes, ["term"]);
 }
 
+#[test]
+fn a_proposes_on_a_kinds_table_is_a_section() {
+    // On a kind's table `proposes` is no field the format names, and is
+    // never read as its stages'
+    // (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
+    let study = &read("proposes-on-a-kind.toml").unwrap().kinds["study"];
+    assert_eq!(study.sections, table("proposes = [\"decision\"]"));
+    let conclude = &study.stages[0];
+    assert_eq!(conclude.name, "conclude");
+    assert!(conclude.proposes.is_empty());
+}
+
 // A name is held against no list of kinds of claims, and reads as written,
 // its case kept (weir-resolves-no-kind-name-and-checks-no-agent-setting,
 // a-rule-over-every-input-is-one-property-test).
