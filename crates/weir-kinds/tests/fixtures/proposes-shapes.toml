@@ -1,0 +1,21 @@
+# One stage for each refusal of a `proposes`: a string, an array holding
+# an integer, and an array naming a kind of claim by an empty string, each
+# refused naming the stage's field
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+[[kinds.study.stages]]
+name = "draft"
+prompt = "prompts/study-draft.md"
+conversation = true
+proposes = "decision"
+
+[[kinds.study.stages]]
+name = "review"
+prompt = "prompts/study-review.md"
+conversation = true
+proposes = ["decision", 3]
+
+[[kinds.study.stages]]
+name = "conclude"
+prompt = "prompts/study-conclude.md"
+conversation = true
+proposes = [""]
