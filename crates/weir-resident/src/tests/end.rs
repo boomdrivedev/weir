@@ -1,7 +1,8 @@
 //! A store's end returns once its folder's locks are free, so that the
 //! store opens again at once, though a child that the process forked holds
 //! a copy of its locks; and where LiveStore's lock is still held at the
-//! end's bound, the end says so, naming the folder (tool-stores). Each test
+//! end's bound, the end says so, naming the folder, and the store opens
+//! again once every copy of that lock is let go (tool-stores). Each test
 //! runs in the kit. A forked child's wait runs on the kit's blocking pool,
 //! so the paused clock stands still while the child holds its copies, as
 //! it does while any real child runs, and the test moves it.
@@ -21,6 +22,10 @@ use crate::tests::{test_store, test_store_spoken, written};
 
 /// The note that each test commits before the store's end.
 const NOTE: &str = "note-00000001";
+
+/// How long, on the system's clock, a test waits for a lock that its own
+/// child has let go to be free.
+const LET_GO_WITHIN: Duration = Duration::from_secs(5);
 
 /// One test at a time holds forked children, so that no two tests'
 /// children each hold a copy of the other's pipe and wait on it.
@@ -130,6 +135,34 @@ fn free(path: &std::path::Path) -> bool {
     taken
 }
 
+/// Returns once no one holds the lock at `path`, looking every 10
+/// milliseconds on the system's clock for at most [`LET_GO_WITHIN`]. It
+/// waits on the kit's blocking pool, so the paused clock stands still.
+/// Another test's child, forked while the store was open, holds a copy of
+/// the store's locks until it starts its program, as this file's children
+/// do, so the lock can still be held after the test's own child lets go
+/// (a-stores-end-looks-at-livestores-lock-on-the-blocking-pool).
+async fn let_go(path: std::path::PathBuf) {
+    let named = path.display().to_string();
+    let freed = tokio::task::spawn_blocking(move || {
+        let started = std::time::Instant::now();
+        while !free(&path) {
+            if started.elapsed() >= LET_GO_WITHIN {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        true
+    })
+    .await
+    .expect("the wait's task");
+    assert!(
+        freed,
+        "the lock {named} was still held {} seconds after the test's child let it go",
+        LET_GO_WITHIN.as_secs()
+    );
+}
+
 #[test]
 fn a_store_opened_again_right_after_its_end() {
     kit::run(Setup::default(), |kit| async move {
@@ -195,6 +228,7 @@ fn livestores_lock_still_held_at_the_bound() {
         assert!(!free(&folder.join(EVENT_LOG_LOCK)), "LiveStore's lock");
         assert!(free(&folder.join(LEADER_LOCK)), "the store's own lock");
         child.release().await;
+        let_go(folder.join(EVENT_LOG_LOCK)).await;
         let again = kit.store(test_store(), test_store_spoken()).await;
         assert_eq!(text(&again), "Milk.");
         again.shut().await.unwrap();
