@@ -111,6 +111,27 @@ sleeps or opens again on a refusal.
 that a child which ends with no program leaves each of 32 locks free
 while the process syncs files.
 
+### 4. A held child closes each socket and pipe but its own
+
+A test's held child stands for a child that the process forks, which
+holds a copy of every descriptor for a moment. The tests hold theirs for
+longer, and the two new tests hold one for longer still. While a child
+holds a copy of another test's socket, that test's connection does not
+close when the test closes it: beside the new tests,
+`a_server_that_never_answers_the_upgrade` saw its first connection end
+5 to 7 seconds late on its paused clock in 8 of 12 runs, and in none of
+12 alone. So, right after its fork, the held child closes its copy of
+each socket and pipe but its own two pipes, found with `fstat` over each
+descriptor up to the process's limit. It still holds a copy of each
+file, the store's locks among them, and it still starts its program.
+`HOLDING` keeps one of these tests at a time, so that no held child
+holds the locks of another of their stores.
+
+The path not taken: the child closes each descriptor but the store's
+locks, which needs each descriptor's path, read in a different way on
+each system; and other tests wait on `HOLDING`, which spreads the end
+tests' lock to tests that hold no child.
+
 ## Risks / Trade-offs
 
 - An opening that meets LiveStore's lock held past the bound takes 5

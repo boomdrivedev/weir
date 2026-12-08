@@ -38,6 +38,10 @@ the tool forks starts its program, wherever the store's end let
   and opens the store again right after it. Two new tests hold a child
   that starts its program: one opens the store while the child holds
   LiveStore's lock, one reaches the opening's bound.
+- A test's held child closes its copy of each socket and pipe but its
+  own right after its fork, so that it keeps no other test's connection
+  open while it is held. It still holds each file, the store's locks
+  among them.
 
 No other behaviour of weir changes. A second leader is still refused at
 once, by `leader.lock`.
