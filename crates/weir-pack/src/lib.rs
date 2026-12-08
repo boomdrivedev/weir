@@ -13,7 +13,10 @@
 //! the host cases, read, and compared with the report a host prints and the
 //! records at its branch's tip (weir-conform-holds-a-host-through-one-seam);
 //! and the delivery cases, read, and run through a deliverer's store its
-//! caller hands it (weir-delivery-alone-spells-a-deliverys-records).
+//! caller hands it, over the store's numbered events, a number in a case
+//! read as a place in the store's order
+//! (weir-delivery-alone-spells-a-deliverys-records,
+//! a-reader-keeps-its-own-position).
 //!
 //! It runs no program and reads no repository: `weir conform` makes the
 //! repository a host is run against, runs the host and reads the tip, and
