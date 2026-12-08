@@ -1,8 +1,7 @@
-# A delivery recorded for two readers, with no record before it: the one
-# weir-delivery/2 to add, numbered 1, the first of its log
-# (a-deliverys-number-and-its-readers-position-are-written-in-its-records), its
-# readers in the order given, expiring a week after it was recorded, at
-# its offset.
+# A delivery recorded for two readers, with no event before it: the one
+# weir-delivery/3 to add, holding no number, since its store numbers it
+# (a-deliverys-records-name-four-formats), its readers in the order given,
+# expiring a week after it was recorded, at its offset.
 satisfies = [100, 104]
 
 [call.record]

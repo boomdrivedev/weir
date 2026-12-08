@@ -1,0 +1,12 @@
+# The deliverer prunes the delivery at the place 2, done, whose reader
+# confirmed the first delivery's key and then its own: `prune` names that
+# delivery by its key, for the deliverer's tables to drop, and drops no
+# event, so the reader's position stays
+# (a-prune-keeps-each-readers-position-and-the-logs-last-number).
+satisfies = [107]
+
+[call.prune]
+keys = ["place/7f3a/end/5"]
+
+[prune]
+keys = ["place/7f3a/end/5"]

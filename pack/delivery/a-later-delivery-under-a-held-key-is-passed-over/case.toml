@@ -1,0 +1,19 @@
+# Two deliveries under one key, as two records made before either reached
+# the store's order commit: the first in the store's order is the delivery,
+# pending for its reader with its first message, and the later one, with
+# another message and another reader, is passed over
+# (a-delivery-is-recorded-once-per-key-and-never-changes,
+# a-second-record-under-a-held-key-returns-the-delivery-that-stands).
+satisfies = [101, 105]
+done = []
+
+[call.pending]
+now = "2026-11-08T12:00:00-05:00"
+
+[[pending]]
+reader = "planner"
+known = false
+
+[[pending.delivery]]
+key = "place/7f3a/end/2"
+expired = false

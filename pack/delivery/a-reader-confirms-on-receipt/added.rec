@@ -4,9 +4,8 @@ reader: reviewer
 by: session-start
 at: 2026-11-08T11:00:00-05:00
 
-format: weir-confirmation/2
+format: weir-confirmation/3
 key: place/7f3a/end/2
-number: 1
 reader: reviewer
 at: 2026-11-08T11:00:00-05:00
 
