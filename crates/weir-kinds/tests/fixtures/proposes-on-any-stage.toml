@@ -1,0 +1,20 @@
+# Any stage may propose: a conversation that waits and hibernates, and a
+# stage delivering tasks that repeats per task group, each declaring the
+# kinds of claims it proposes, judged against no other field of the stage
+# (weir-resolves-no-kind-name-and-checks-no-agent-setting).
+[kinds.study]
+
+[[kinds.study.stages]]
+name = "conclude"
+prompt = "prompts/study-conclude.md"
+conversation = true
+wait = true
+hibernate = true
+proposes = ["decision"]
+
+[[kinds.study.stages]]
+name = "build"
+prompt = "prompts/study-build.md"
+deliverables = ["tasks"]
+repeat = "per-task-group"
+proposes = ["term"]

@@ -3413,6 +3413,7 @@ dependencies = [
 name = "weir-kinds"
 version = "0.0.0"
 dependencies = [
+ "proptest",
  "serde",
  "tempfile",
  "toml",

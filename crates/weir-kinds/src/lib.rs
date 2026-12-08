@@ -4,12 +4,14 @@
 //! A declaration is TOML. [`read_kinds`] is `read-kinds`
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone): given a
 //! declaration's text, it returns every kind under its `kinds` table, each
-//! with its stages, whether each repeats and whether each hibernates, its
-//! agents' settings and the sections the format does not name, and apart
-//! from them the settings given to kinds the declaration does not declare,
-//! or refuses the declaration whole, naming every field that fails it
+//! with its stages, whether each repeats, whether each hibernates and the
+//! kinds of claims each proposes, its agents' settings and the sections the
+//! format does not name, and apart from them the settings given to kinds
+//! the declaration does not declare, or refuses the declaration whole,
+//! naming every field that fails it
 //! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field). What
-//! a stage's hibernating means is the caller's
+//! a stage's hibernating means, which kinds of claims there are and what a
+//! stage that proposes does are the caller's
 //! (weir-resolves-no-kind-name-and-checks-no-agent-setting). A kind's
 //! stages are one or more, or none where it lands, declared as
 //! `stages = []`. A kind that lands with no stages may name its landing
