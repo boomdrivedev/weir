@@ -1,10 +1,10 @@
-//! `prune` names the done deliveries a deliverer's tables drop, and refuses
-//! a delivery that is not done
+//! `prune` names the done deliveries a deliverer's tables drop, by key and
+//! number, drops no event, and refuses a delivery that is not done
 //! (a-prune-keeps-each-readers-position-and-the-logs-last-number,
 //! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 
 use super::commit;
-use crate::{confirm, prune, record, Confirmed, Numbered, Recorded};
+use crate::{confirm, deliver, pending, prune, record, Confirmed, Delivered, Numbered, Recorded};
 
 const AT: &str = "2026-11-08T10:02:00-05:00";
 
@@ -22,6 +22,54 @@ fn confirmed(events: &mut Vec<Numbered>, key: &str, reader: &str, at: &str) {
         Confirmed::Add(add) => commit(events, add),
         passed => panic!("{passed:?}"),
     }
+}
+
+/// Each delivery `prune` names, by its key and number.
+fn named(events: &[Numbered], keys: &[&str]) -> Vec<(String, u64)> {
+    prune(events, keys)
+        .unwrap()
+        .into_iter()
+        .map(|pruned| (pruned.key.to_string(), pruned.number.get()))
+        .collect()
+}
+
+#[test]
+fn a_prune_of_a_done_delivery() {
+    let mut events = Vec::new();
+    for key in ["d1", "d2", "d3", "d4", "d5"] {
+        recorded(&mut events, key, &["planner"]);
+    }
+    confirmed(&mut events, "d4", "planner", "2026-11-08T10:40:12-05:00");
+    match deliver(
+        &events,
+        "d5",
+        "planner",
+        "notice",
+        "2026-11-08T10:41:00-05:00",
+        false,
+    )
+    .unwrap()
+    {
+        Delivered::Add(add) => commit(&mut events, add),
+        passed => panic!("{passed:?}"),
+    }
+    confirmed(&mut events, "d5", "planner", "2026-11-08T11:00:00-05:00");
+    let kept = events.clone();
+    assert_eq!(named(&events, &["d5"]), [("d5".to_string(), 5)]);
+    assert_eq!(events, kept, "it drops no event");
+    let pending = pending(&events, "2026-11-08T12:00:00-05:00").unwrap();
+    let [position] = pending.positions.as_slice() else {
+        panic!("{pending:?}");
+    };
+    assert_eq!(
+        (position.reader.as_str(), position.number.get()),
+        ("planner", 5)
+    );
+    assert_eq!(
+        named(&events, &["d5", "d4", "d5"]),
+        [("d4".to_string(), 4), ("d5".to_string(), 5)],
+        "in number order, each once"
+    );
 }
 
 #[test]
