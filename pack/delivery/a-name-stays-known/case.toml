@@ -1,10 +1,9 @@
-# A name stays known after the deliveries confirmed under it are pruned:
-# its weir-known/1 stands with no delivery of its own left, beside the
-# reader's position at the delivery pruned
-# (a-prune-keeps-each-readers-position-and-the-logs-last-number), and
-# the reader with a new one pending after its position
-# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position) is shown with its name
-# known. A store that loses known names fails this case.
+# A name stays known whatever deliveries a deliverer's tables have dropped:
+# its weir-known/1 stands in the store with no confirmation beside it, and
+# the reader with a delivery pending after its position
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position)
+# is shown with its name known. A store that loses known names fails this
+# case.
 satisfies = [106]
 done = []
 

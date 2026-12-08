@@ -1,14 +1,12 @@
-format: weir-delivery/2
+format: weir-delivery/3
 key: place/7f3a/end/4
-number: 4
 reader: planner
 message: construct ended: the change is written.
 recorded_at: 2026-11-08T10:02:00-05:00
 expires_at: 2026-11-15T10:02:00-05:00
 
-format: weir-delivery/2
+format: weir-delivery/3
 key: place/7f3a/end/5
-number: 5
 reader: planner
 message: construct ended: the change is written.
 recorded_at: 2026-11-08T10:05:00-05:00
@@ -20,9 +18,8 @@ reader: planner
 by: notice
 at: 2026-11-08T10:05:05-05:00
 
-format: weir-confirmation/2
+format: weir-confirmation/3
 key: place/7f3a/end/4
-number: 4
 reader: planner
 at: 2026-11-08T10:40:12-05:00
 
@@ -30,8 +27,7 @@ format: weir-known/1
 reader: planner
 known_at: 2026-11-08T10:40:12-05:00
 
-format: weir-confirmation/2
+format: weir-confirmation/3
 key: place/7f3a/end/5
-number: 5
 reader: planner
 at: 2026-11-08T11:00:00-05:00

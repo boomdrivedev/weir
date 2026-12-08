@@ -1,7 +1,7 @@
-# A reader with storage of its own reads after its saved position, 1: the
-# delivery numbered 3 alone names it, and the log's last number is 3,
-# which it saves with its act on what it read. The read adds nothing and
-# holds no position
+# A reader with storage of its own reads after its saved position, the
+# first event: the delivery at the place 3 alone names it, and the last
+# number is that of the third event, which it saves with its act on what
+# it read. The read adds nothing and holds no position
 # (a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
 # a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 satisfies = [105]

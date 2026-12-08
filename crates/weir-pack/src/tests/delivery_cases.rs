@@ -1,4 +1,4 @@
-//! The delivery cases: each holds one call and a store's starting records
+//! The delivery cases: each holds one call and a store's starting events
 //! and names one thing that must come of its call, and together they hold
 //! each thing that the statement's section on deliveries names
 //! (every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises,
@@ -17,17 +17,15 @@ fn case_of(name: &str, files: &[(&str, &str)]) -> crate::Case {
     pack.case(Shape::Delivery, name).expect("the case")
 }
 
-const START: &str = "format: weir-delivery/2\n\
+const START: &str = "format: weir-delivery/3\n\
                      key: place/7f3a/end/2\n\
-                     number: 1\n\
                      reader: planner\n\
                      message: construct ended.\n\
                      recorded_at: 2026-11-08T10:02:00-05:00\n\
                      expires_at: 2026-11-15T10:02:00-05:00\n";
 
-const ADDED: &str = "format: weir-confirmation/2\n\
+const ADDED: &str = "format: weir-confirmation/3\n\
                      key: place/7f3a/end/2\n\
-                     number: 1\n\
                      reader: planner\n\
                      at: 2026-11-08T10:40:12-05:00\n";
 
@@ -54,12 +52,12 @@ fn a_misspelt_call() {
     assert!(read_delivery_case(&misplaced).unwrap_err().contains("done"));
 }
 
-/// Deliveries numbered 1 and 3 for `planner`, and 2 for `reviewer`.
-const THREE: &str = "format: weir-delivery/2\nkey: a\nnumber: 1\nreader: planner\nmessage: m\n\
+/// Deliveries at the places 1 and 3 for `planner`, and 2 for `reviewer`.
+const THREE: &str = "format: weir-delivery/3\nkey: a\nreader: planner\nmessage: m\n\
                      recorded_at: 2026-11-08T10:02:00-05:00\nexpires_at: 2026-11-15T10:02:00-05:00\n\n\
-                     format: weir-delivery/2\nkey: b\nnumber: 2\nreader: reviewer\nmessage: m\n\
+                     format: weir-delivery/3\nkey: b\nreader: reviewer\nmessage: m\n\
                      recorded_at: 2026-11-08T10:03:00-05:00\nexpires_at: 2026-11-15T10:03:00-05:00\n\n\
-                     format: weir-delivery/2\nkey: c\nnumber: 3\nreader: planner\nmessage: m\n\
+                     format: weir-delivery/3\nkey: c\nreader: planner\nmessage: m\n\
                      recorded_at: 2026-11-08T10:04:00-05:00\nexpires_at: 2026-11-15T10:04:00-05:00\n";
 
 #[test]
@@ -112,23 +110,42 @@ fn a_case_that_calls_read_after() {
             "`read_after` gave the last number 3, and the case expects 2"
         ]
     );
+    let past = read_delivery_case(&case_of(
+        "read-after-past-every-event",
+        &[
+            (
+                "case.toml",
+                "satisfies = [105]\n\n[call.read_after]\nafter = 4\n\n[read_after]\nkeys = []\nlast = 4\n",
+            ),
+            ("start.rec", THREE),
+        ],
+    ))
+    .unwrap();
+    let said = crate::run_delivery_case(&past, &mut stores::List::default()).unwrap_err();
+    assert_eq!(
+        said,
+        ["the case names the place 4, and the store holds 3 events"]
+    );
 }
 
 #[test]
 fn a_case_that_expects_what_its_call_never_gives() {
     let why = read_delivery_case(&case_of(
-        "pending-and-kept",
+        "pending-and-read-after",
         &[
             (
                 "case.toml",
-                "satisfies = [105]\n\n[call.pending]\nnow = \"2026-11-08T12:00:00-05:00\"\n",
+                "satisfies = [105]\n\n[call.pending]\nnow = \"2026-11-08T12:00:00-05:00\"\n\n\
+                 [read_after]\nkeys = []\nlast = 1\n",
             ),
             ("start.rec", START),
-            ("kept.rec", START),
         ],
     ))
     .unwrap_err();
-    assert!(why.starts_with("delivery/pending-and-kept: "), "{why}");
+    assert!(
+        why.starts_with("delivery/pending-and-read-after: "),
+        "{why}"
+    );
     assert!(why.contains("`pending`"), "{why}");
     let prune = "satisfies = [107]\n\n[call.prune]\nkeys = [\"place/7f3a/end/2\"]\n";
     let position = case_of(
@@ -141,27 +158,15 @@ fn a_case_that_expects_what_its_call_never_gives() {
     assert!(read_delivery_case(&position)
         .unwrap_err()
         .contains("`prune`"));
-    let both = format!("{START}\n{ADDED}");
-    let kept = |kept: &str| {
-        read_delivery_case(&case_of(
-            "prune-kept",
-            &[
-                ("case.toml", prune),
-                ("start.rec", &both),
-                ("kept.rec", kept),
-            ],
-        ))
-        .unwrap()
-    };
-    let right = kept(ADDED);
-    assert!(matches!(&right.expected, crate::Outcome::Kept(records) if records.len() == 1));
-    crate::run_delivery_case(&right, &mut stores::List::default()).unwrap();
-    let said = crate::run_delivery_case(&kept(&both), &mut stores::List::default()).unwrap_err();
-    assert_eq!(said.len(), 1, "{said:#?}");
-    assert!(
-        said[0].starts_with("`prune` left out: {\"format\": \"weir-delivery/2\""),
-        "{said:#?}"
+    let kept = case_of(
+        "a-kept-file",
+        &[
+            ("case.toml", prune),
+            ("start.rec", START),
+            ("kept.rec", START),
+        ],
     );
+    assert!(read_delivery_case(&kept).unwrap_err().contains("kept.rec"));
 }
 
 #[test]
@@ -201,6 +206,54 @@ fn a_case_that_expects_both_records_and_a_refusal() {
 }
 
 #[test]
+fn a_prune_case_read() {
+    let toml = "satisfies = [107]\n\n[call.prune]\nkeys = [\"place/7f3a/end/5\"]\n\n\
+                [prune]\nkeys = [\"place/7f3a/end/5\"]\n";
+    let start = "format: weir-delivery/3\nkey: place/7f3a/end/5\nreader: planner\nmessage: m\n\
+                 recorded_at: 2026-11-08T10:05:00-05:00\nexpires_at: 2026-11-15T10:05:00-05:00\n\n\
+                 format: weir-confirmation/3\nkey: place/7f3a/end/5\nreader: planner\n\
+                 at: 2026-11-08T11:00:00-05:00\n";
+    let case = read_delivery_case(&case_of(
+        "a-prune",
+        &[("case.toml", toml), ("start.rec", start)],
+    ))
+    .unwrap();
+    assert_eq!(
+        case.call,
+        crate::Call::Prune {
+            keys: vec!["place/7f3a/end/5".into()]
+        }
+    );
+    assert_eq!(
+        case.expected,
+        crate::Outcome::Pruned(vec!["place/7f3a/end/5".into()])
+    );
+    crate::run_delivery_case(&case, &mut stores::List::default()).unwrap();
+    let other = read_delivery_case(&case_of(
+        "a-prune-of-another",
+        &[
+            (
+                "case.toml",
+                &toml.replace(
+                    "[prune]\nkeys = [\"place/7f3a/end/5\"]",
+                    "[prune]\nkeys = [\"place/7f3a/end/4\"]",
+                ),
+            ),
+            ("start.rec", start),
+        ],
+    ))
+    .unwrap();
+    let said = crate::run_delivery_case(&other, &mut stores::List::default()).unwrap_err();
+    assert_eq!(
+        said,
+        [
+            "`prune` did not name: `place/7f3a/end/4`",
+            "`prune` named, and the case does not: `place/7f3a/end/5`"
+        ]
+    );
+}
+
+#[test]
 fn a_case_out_of_its_shape() {
     let toml =
         "satisfies = [101]\nheld = true\n\n[call.confirm]\nkey = \"k\"\nreader = \"planner\"\n\
@@ -216,7 +269,7 @@ fn a_case_out_of_its_shape() {
             "records-out-of-their-format",
             vec![
                 ("case.toml", toml),
-                ("start.rec", "format: weir-delivery/3\n"),
+                ("start.rec", "format: weir-delivery/2\n"),
             ],
             "start.rec",
         ),
@@ -238,7 +291,7 @@ fn a_case_out_of_its_shape() {
 
 /// The delivery cases: each case's name, its call, the outcome it names
 /// and the clauses it cites.
-const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
+const THE_CASES: [(&str, &str, &str, &[u32]); 26] = [
     (
         "a-delivery-recorded-for-two-readers",
         "record",
@@ -250,6 +303,12 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
     ("a-delivery-with-no-message", "record", "refused", &[100]),
     ("a-span-of-no-seconds", "record", "refused", &[104]),
     ("one-key-recorded-twice", "record", "held", &[101]),
+    (
+        "a-later-delivery-under-a-held-key-is-passed-over",
+        "pending",
+        "pending",
+        &[101, 105],
+    ),
     (
         "a-reader-confirms-by-its-key",
         "confirm",
@@ -325,8 +384,6 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
         "pending",
         &[107],
     ),
-    ("deliveries-numbered-in-order", "record", "added", &[100]),
-    ("a-number-after-a-prune", "record", "added", &[100, 107]),
     (
         "a-later-key-passes-the-earlier",
         "pending",
@@ -334,14 +391,8 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
         &[102, 105, 107],
     ),
     ("read-after-a-position", "read_after", "read_after", &[105]),
-    ("a-prune-keeps-each-position", "prune", "kept", &[107]),
+    ("a-prune-of-a-done-delivery", "prune", "prune", &[107]),
     ("a-prune-of-a-delivery-not-done", "prune", "refused", &[107]),
-    (
-        "an-earlier-log-loses-nothing-pending",
-        "pending",
-        "pending",
-        &[100, 102, 105],
-    ),
 ];
 
 fn outcome(outcome: &crate::Outcome) -> &'static str {
@@ -352,18 +403,20 @@ fn outcome(outcome: &crate::Outcome) -> &'static str {
         crate::Outcome::Refused { .. } => "refused",
         crate::Outcome::Pending { .. } => "pending",
         crate::Outcome::ReadAfter { .. } => "read_after",
-        crate::Outcome::Kept(_) => "kept",
+        crate::Outcome::Pruned(_) => "prune",
     }
 }
 
 /// Each thing that the statement's section on deliveries names, and the
 /// case that holds it.
-const THE_THINGS: [(&str, &str); 23] = [
+const THE_THINGS: [(&str, &str); 21] = [
     ("a delivery recorded", "a-delivery-recorded-for-two-readers"),
-    ("a delivery numbered", "deliveries-numbered-in-order"),
     ("a delivery refused", "a-delivery-with-no-reader"),
-    ("a number after a prune", "a-number-after-a-prune"),
     ("a key held", "one-key-recorded-twice"),
+    (
+        "a later delivery under a held key passed over",
+        "a-later-delivery-under-a-held-key-is-passed-over",
+    ),
     ("a confirmation taken", "a-reader-confirms-by-its-key"),
     (
         "a confirmation at the position",
@@ -391,7 +444,7 @@ const THE_THINGS: [(&str, &str); 23] = [
         "an expired delivery confirmed",
         "an-expired-delivery-confirmed",
     ),
-    ("the number order", "pending-in-the-order-recorded"),
+    ("the store's order", "pending-in-the-order-recorded"),
     ("a name known", "a-name-stays-known"),
     ("a name not known", "an-expired-delivery-is-shown"),
     (
@@ -403,9 +456,8 @@ const THE_THINGS: [(&str, &str); 23] = [
         "a-delivery-not-done-while-a-reader-has-not-confirmed",
     ),
     ("a read after a position", "read-after-a-position"),
-    ("a prune", "a-prune-keeps-each-position"),
+    ("a prune", "a-prune-of-a-done-delivery"),
     ("a prune refused", "a-prune-of-a-delivery-not-done"),
-    ("an earlier log", "an-earlier-log-loses-nothing-pending"),
 ];
 
 #[test]
@@ -423,7 +475,7 @@ fn the_cases_named() {
         .iter()
         .map(|(name, ..)| name.to_string())
         .collect();
-    assert_eq!(names, named, "the pack's delivery cases are design 13's");
+    assert_eq!(names, named, "the pack's delivery cases are the design's");
     for (thing, name) in THE_THINGS {
         assert!(names.contains(name), "no case of {thing}: `{name}`");
     }
@@ -447,18 +499,31 @@ fn the_cases_named() {
 
 mod stores {
     //! The stores weir's tests hold to the cases: one of each spelling of
-    //! a delivery's records, and two that break it
-    //! (weir-delivery-alone-spells-a-deliverys-records).
+    //! a delivery's events, one whose numbers skip, and three that break it
+    //! (weir-delivery-alone-spells-a-deliverys-records,
+    //! a-reader-keeps-its-own-position).
 
     use std::cell::Cell;
     use std::convert::Infallible;
 
-    use weir_delivery::{json, rec, Record, Refusal, Store, Time};
+    use weir_delivery::{json, rec, Event, Number, Numbered, Refusal, Store, Time};
 
-    /// A store over a list of records.
+    /// `events` numbered by their place, from 1.
+    fn by_place(events: Vec<Event>) -> Vec<Numbered> {
+        events
+            .into_iter()
+            .enumerate()
+            .map(|(place, event)| Numbered {
+                number: Number::new(place as u64 + 1).unwrap(),
+                event,
+            })
+            .collect()
+    }
+
+    /// A store over a list of events, numbering each by its place.
     #[derive(Default)]
     pub struct List {
-        pub records: Vec<Record>,
+        pub events: Vec<Event>,
         pub adds: usize,
         pub reads: Cell<usize>,
     }
@@ -466,19 +531,19 @@ mod stores {
     impl Store for List {
         type Error = Infallible;
 
-        fn read(&self) -> Result<Vec<Record>, Infallible> {
+        fn read(&self) -> Result<Vec<Numbered>, Infallible> {
             self.reads.set(self.reads.get() + 1);
-            Ok(self.records.clone())
+            Ok(by_place(self.events.clone()))
         }
 
-        fn add(&mut self, records: &[Record]) -> Result<(), Infallible> {
+        fn add(&mut self, events: &[Event]) -> Result<(), Infallible> {
             self.adds += 1;
-            self.records.extend_from_slice(records);
+            self.events.extend_from_slice(events);
             Ok(())
         }
     }
 
-    /// A store over recutils text, as on a shared branch.
+    /// A store over recutils text, numbering each event by its place.
     #[derive(Default)]
     pub struct Recutils {
         pub text: String,
@@ -487,23 +552,24 @@ mod stores {
     impl Store for Recutils {
         type Error = Refusal;
 
-        fn read(&self) -> Result<Vec<Record>, Refusal> {
-            rec::read(&self.text)
+        fn read(&self) -> Result<Vec<Numbered>, Refusal> {
+            rec::read(&self.text).map(by_place)
         }
 
-        fn add(&mut self, records: &[Record]) -> Result<(), Refusal> {
-            if records.is_empty() {
+        fn add(&mut self, events: &[Event]) -> Result<(), Refusal> {
+            if events.is_empty() {
                 return Ok(());
             }
             if !self.text.is_empty() {
                 self.text.push('\n');
             }
-            self.text.push_str(&rec::write(records));
+            self.text.push_str(&rec::write(events));
             Ok(())
         }
     }
 
-    /// A store over JSON lines, as on a machine.
+    /// A store over JSON lines, each an event's arguments, numbering each
+    /// event by its place.
     #[derive(Default)]
     pub struct JsonLines {
         pub text: String,
@@ -512,12 +578,43 @@ mod stores {
     impl Store for JsonLines {
         type Error = Refusal;
 
-        fn read(&self) -> Result<Vec<Record>, Refusal> {
-            json::read_lines(&self.text)
+        fn read(&self) -> Result<Vec<Numbered>, Refusal> {
+            json::read_lines(&self.text).map(by_place)
         }
 
-        fn add(&mut self, records: &[Record]) -> Result<(), Refusal> {
-            self.text.push_str(&json::write_lines(records));
+        fn add(&mut self, events: &[Event]) -> Result<(), Refusal> {
+            self.text.push_str(&json::write_lines(events));
+            Ok(())
+        }
+    }
+
+    /// A store over a list of its own, numbering each event it adds 10 past
+    /// the one before, as a store numbers its other events between
+    /// deliveries.
+    #[derive(Default)]
+    pub struct Skipping {
+        pub events: Vec<Numbered>,
+        pub adds: usize,
+        pub reads: Cell<usize>,
+    }
+
+    impl Store for Skipping {
+        type Error = Infallible;
+
+        fn read(&self) -> Result<Vec<Numbered>, Infallible> {
+            self.reads.set(self.reads.get() + 1);
+            Ok(self.events.clone())
+        }
+
+        fn add(&mut self, events: &[Event]) -> Result<(), Infallible> {
+            self.adds += 1;
+            for event in events {
+                let last = self.events.last().map_or(0, |last| last.number.get());
+                self.events.push(Numbered {
+                    number: Number::new(last + 10).unwrap(),
+                    event: event.clone(),
+                });
+            }
             Ok(())
         }
     }
@@ -530,7 +627,7 @@ mod stores {
     impl Store for DropsExpired {
         type Error = Infallible;
 
-        fn read(&self) -> Result<Vec<Record>, Infallible> {
+        fn read(&self) -> Result<Vec<Numbered>, Infallible> {
             let cut = Time::parse("2026-11-10T00:00:00Z", "cut")
                 .unwrap()
                 .instant();
@@ -538,36 +635,60 @@ mod stores {
                 .0
                 .read()?
                 .into_iter()
-                .filter(|record| {
-                    !matches!(record, Record::Delivery(delivery)
+                .filter(|numbered| {
+                    !matches!(&numbered.event, Event::Delivery(delivery)
                         if delivery.expires_at().instant() < cut)
                 })
                 .collect())
         }
 
-        fn add(&mut self, records: &[Record]) -> Result<(), Infallible> {
-            self.0.add(records)
+        fn add(&mut self, events: &[Event]) -> Result<(), Infallible> {
+            self.0.add(events)
         }
     }
 
-    /// A store that adds no `weir-known/1` record.
+    /// A store that adds no `weir-known/1` event.
     #[derive(Default)]
     pub struct LosesKnownNames(pub List);
 
     impl Store for LosesKnownNames {
         type Error = Infallible;
 
-        fn read(&self) -> Result<Vec<Record>, Infallible> {
+        fn read(&self) -> Result<Vec<Numbered>, Infallible> {
             self.0.read()
         }
 
-        fn add(&mut self, records: &[Record]) -> Result<(), Infallible> {
-            let kept: Vec<Record> = records
+        fn add(&mut self, events: &[Event]) -> Result<(), Infallible> {
+            let kept: Vec<Event> = events
                 .iter()
-                .filter(|record| !matches!(record, Record::Known(_)))
+                .filter(|event| !matches!(event, Event::Known(_)))
                 .cloned()
                 .collect();
             self.0.add(&kept)
+        }
+    }
+
+    /// A store that numbers every event 1.
+    #[derive(Default)]
+    pub struct NumbersEveryOne(pub List);
+
+    impl Store for NumbersEveryOne {
+        type Error = Infallible;
+
+        fn read(&self) -> Result<Vec<Numbered>, Infallible> {
+            Ok(self
+                .0
+                .read()?
+                .into_iter()
+                .map(|numbered| Numbered {
+                    number: Number::new(1).unwrap(),
+                    ..numbered
+                })
+                .collect())
+        }
+
+        fn add(&mut self, events: &[Event]) -> Result<(), Infallible> {
+            self.0.add(events)
         }
     }
 }
@@ -597,17 +718,17 @@ fn verdict_of<'a>(
         .1
 }
 
-/// The JSON line of the first record of `format` in the case's file.
+/// The JSON line of the first event of `format` in the case's file.
 fn json_of(name: &str, file: &str, format: &str) -> String {
     let case = Pack::embedded()
         .case(Shape::Delivery, name)
         .expect("the case");
-    let records = weir_delivery::rec::read(case.text(file).unwrap()).unwrap();
-    let record = records
+    let events = weir_delivery::rec::read(case.text(file).unwrap()).unwrap();
+    let event = events
         .iter()
-        .find(|record| record.format() == format)
-        .expect("a record of the format");
-    weir_delivery::json::write(record)
+        .find(|event| event.format() == format)
+        .expect("an event of the format");
+    weir_delivery::json::write(event)
 }
 
 #[test]
@@ -626,6 +747,10 @@ fn the_cases_through_a_store_of_each_spelling() {
             "JSON lines",
             crate::conform_deliveries(&pack, stores::JsonLines::default),
         ),
+        (
+            "numbers that skip",
+            crate::conform_deliveries(&pack, stores::Skipping::default),
+        ),
     ] {
         assert_eq!(verdicts.len(), THE_CASES.len(), "{store}");
         let failed = failed(&verdicts);
@@ -642,7 +767,7 @@ fn a_store_that_drops_expired_deliveries() {
     let delivery = json_of(
         "an-expired-delivery-is-shown",
         "start.rec",
-        "weir-delivery/2",
+        "weir-delivery/3",
     );
     assert!(
         said.contains(&format!("not read back: {delivery}")),
@@ -685,26 +810,106 @@ fn a_store_implemented_outside_the_crate() {
         .case(Shape::Delivery, "a-reader-confirms-on-receipt")
         .unwrap();
     let case = read_delivery_case(&case).unwrap();
-    let mut store = stores::List::default();
+    let mut store = stores::Skipping::default();
     crate::run_delivery_case(&case, &mut store).unwrap();
     assert_eq!(
         store.adds, 2,
-        "the starting records, then what the call gave"
+        "the starting events, then what the call gave"
     );
     assert!(store.reads.get() >= 2, "read back after each add");
-    let formats: Vec<&str> = store
-        .records
+    let numbered: Vec<(u64, &str)> = store
+        .events
         .iter()
-        .map(weir_delivery::Record::format)
+        .map(|numbered| (numbered.number.get(), numbered.event.format()))
         .collect();
+    let start = case.start.len();
     assert_eq!(
-        formats[case.start.len()..],
-        ["weir-handover/1", "weir-confirmation/2", "weir-known/1"]
+        numbered[start..],
+        [
+            (10 * start as u64 + 10, "weir-handover/1"),
+            (10 * start as u64 + 20, "weir-confirmation/3"),
+            (10 * start as u64 + 30, "weir-known/1")
+        ]
     );
+}
+
+#[test]
+fn every_case_through_weirs_crate() {
     let verdicts = crate::conform_deliveries(&Pack::embedded(), stores::List::default);
     assert_eq!(verdicts.len(), THE_CASES.len());
     let failed = failed(&verdicts);
     assert!(failed.is_empty(), "every case:\n{}", failed.join("\n"));
+    for name in [
+        "pending-in-the-order-recorded",
+        "a-later-delivery-under-a-held-key-is-passed-over",
+        "a-later-key-passes-the-earlier",
+        "a-confirmation-at-the-position",
+        "deliver-at-the-position",
+        "read-after-a-position",
+        "a-prune-of-a-done-delivery",
+        "a-prune-of-a-delivery-not-done",
+    ] {
+        assert_eq!(verdict_of(&verdicts, name), &Ok(()), "{name}");
+    }
+}
+
+#[test]
+fn a_case_through_a_store_whose_numbers_skip() {
+    let case = Pack::embedded()
+        .case(Shape::Delivery, "read-after-a-position")
+        .unwrap();
+    let case = read_delivery_case(&case).unwrap();
+    assert_eq!(
+        case.call,
+        crate::Call::ReadAfter {
+            after: 1,
+            reader: Some("planner".into())
+        }
+    );
+    assert_eq!(
+        case.expected,
+        crate::Outcome::ReadAfter {
+            keys: vec!["place/7f3a/end/3".into()],
+            last: 3
+        }
+    );
+    let mut store = stores::Skipping::default();
+    crate::run_delivery_case(&case, &mut store).unwrap();
+    let numbers: Vec<u64> = store
+        .events
+        .iter()
+        .map(|numbered| numbered.number.get())
+        .collect();
+    assert_eq!(
+        numbers,
+        [10, 20, 30],
+        "read after 10, the last number 30 read back as 3"
+    );
+}
+
+#[test]
+fn a_store_whose_numbers_do_not_rise() {
+    let pack = Pack::embedded();
+    let verdicts = crate::conform_deliveries(&pack, stores::NumbersEveryOne::default);
+    assert_eq!(verdicts.len(), THE_CASES.len());
+    for (name, ..) in THE_CASES {
+        let case = read_delivery_case(&pack.case(Shape::Delivery, name).unwrap()).unwrap();
+        let added = match &case.expected {
+            crate::Outcome::Added(added) => added.len(),
+            _ => 0,
+        };
+        match verdict_of(&verdicts, name) {
+            Err(said) if case.start.len() + added >= 2 => assert!(
+                said.iter().any(|said| said.starts_with("`number`: ")),
+                "{name}: {said:#?}"
+            ),
+            Ok(()) if case.start.len() + added < 2 => {}
+            verdict => panic!(
+                "{name}, holding {} events: {verdict:?}",
+                case.start.len() + added
+            ),
+        }
+    }
 }
 
 #[test]
