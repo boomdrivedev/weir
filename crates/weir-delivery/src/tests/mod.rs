@@ -8,6 +8,7 @@ mod deliver;
 mod delivery;
 mod json;
 mod pending;
+mod properties;
 mod prune;
 mod read_after;
 mod rec;
