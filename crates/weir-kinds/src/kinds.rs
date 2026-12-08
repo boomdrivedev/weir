@@ -4,7 +4,7 @@ use std::time::Duration;
 use toml::{Table, Value};
 
 use crate::deliverable::{Deliverable, End};
-use crate::fields::{boolean, field, flag, key, strings, unnamed};
+use crate::fields::{boolean, field, flag, key, names, unnamed};
 use crate::identity::Identity;
 use crate::name::not_a_kinds_name;
 use crate::quiet;
@@ -626,13 +626,13 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
         );
         Vec::new()
     });
-    let makes = strings(stage, "makes", at, problems);
-    if makes.iter().any(String::is_empty) {
-        problems.refuse(
-            &field(at, "makes"),
-            "names a thing by an empty string, and each thing it makes has a name",
-        );
-    }
+    let makes = names(
+        stage,
+        "makes",
+        at,
+        problems,
+        "names a thing by an empty string, and each thing it makes has a name",
+    );
     let wait = boolean(stage, "wait", at, problems);
     let quiet = match stage.get("quiet") {
         None => None,
