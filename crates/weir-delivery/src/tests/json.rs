@@ -3,7 +3,9 @@
 //! (weir-delivery-alone-spells-a-deliverys-records,
 //! a-deliverys-records-name-four-formats).
 
-use crate::{json, Event, Reader};
+use serde_json::{Map, Value};
+
+use crate::{json, Delivery, Event, Key, Message, Reader, Span, Time};
 
 /// C.8's example in the current majors, one JSON line of each event.
 const C8: &str = r#"{"format": "weir-delivery/3", "key": "place/7f3a/end/2", "readers": ["planner"], "message": "construct ended: the change is written.", "recorded_at": "2026-11-08T10:02:00-05:00", "expires_at": "2026-11-15T10:02:00-05:00"}
@@ -140,4 +142,37 @@ fn a_line_out_of_its_format() {
     let refused = json::read_lines(&format!("{confirmation}\n\n{{}}\n")).unwrap_err();
     assert_eq!(refused.field, "format");
     assert!(refused.reason.ends_with("on line 3"), "{refused}");
+}
+
+#[test]
+fn a_deliverys_event_holds_no_number() {
+    let delivery: Event = Delivery::new(
+        Key::parse("place/7f3a/end/2").unwrap(),
+        Message::parse("construct ended: the change is written.").unwrap(),
+        vec![Reader::parse("planner").unwrap()],
+        Time::parse("2026-11-08T10:02:00-05:00", "at").unwrap(),
+        Span::seconds(604800).unwrap(),
+    )
+    .unwrap()
+    .into();
+    let line = json::write(&delivery);
+    assert!(
+        line.starts_with(r#"{"format": "weir-delivery/3", "#),
+        "{line}"
+    );
+    let object: Map<String, Value> = serde_json::from_str(&line).unwrap();
+    let mut fields: Vec<&str> = object.keys().map(String::as_str).collect();
+    fields.sort_unstable();
+    assert_eq!(
+        fields,
+        [
+            "expires_at",
+            "format",
+            "key",
+            "message",
+            "readers",
+            "recorded_at"
+        ],
+        "its arguments in its tool's store, and no `number`: {line}"
+    );
 }
