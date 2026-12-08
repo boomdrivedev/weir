@@ -1,0 +1,22 @@
+# A stage that proposes two kinds of claims, one that declares
+# `proposes = []` and one that leaves it out, each of the last two
+# proposing none
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+[kinds.study]
+
+[[kinds.study.stages]]
+name = "conclude"
+prompt = "prompts/study-conclude.md"
+conversation = true
+proposes = ["narrative", "decision"]
+
+[[kinds.study.stages]]
+name = "review"
+prompt = "prompts/study-review.md"
+conversation = true
+proposes = []
+
+[[kinds.study.stages]]
+name = "gather"
+prompt = "prompts/study-gather.md"
+deliverables = ["commits"]

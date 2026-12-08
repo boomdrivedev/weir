@@ -1,0 +1,10 @@
+# `proposes` on a kind's own table, which is no field the format names
+# there: it is a section of the kind, never read as its stages'
+# (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
+[kinds.study]
+proposes = ["decision"]
+
+[[kinds.study.stages]]
+name = "conclude"
+prompt = "prompts/study-conclude.md"
+conversation = true

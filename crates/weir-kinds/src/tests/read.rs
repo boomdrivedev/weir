@@ -6,8 +6,10 @@
 
 use std::time::Duration;
 
+use proptest::prelude::*;
+
 use super::common::read;
-use crate::toml::Table;
+use crate::toml::{Table, Value};
 use crate::{read_kinds, Deliverable, End, Repeat};
 
 fn table(text: &str) -> Table {
@@ -275,6 +277,102 @@ fn a_hibernate_on_a_kinds_table_is_a_section() {
     let draft = &talk.stages[0];
     assert_eq!(draft.name, "draft");
     assert_eq!(draft.hibernate, None);
+}
+
+// A stage reads the kinds of claims it proposes, as written, and none when
+// left out or declared empty
+// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+
+#[test]
+fn a_stage_reads_the_kinds_it_proposes() {
+    let study = &read("proposes.toml").unwrap().kinds["study"];
+    let proposes: Vec<_> = study
+        .stages
+        .iter()
+        .map(|s| (s.name.as_str(), s.proposes.clone()))
+        .collect();
+    assert_eq!(
+        proposes,
+        [
+            (
+                "conclude",
+                vec!["narrative".to_owned(), "decision".to_owned()]
+            ),
+            ("review", Vec::new()),
+            ("gather", Vec::new()),
+        ]
+    );
+    for stage in &study.stages {
+        assert!(stage.sections.is_empty(), "{}", stage.name);
+    }
+}
+
+#[test]
+fn any_stage_may_propose() {
+    // A conversation that waits and hibernates, and a stage that repeats,
+    // each propose: weir judges `proposes` against no other field of the
+    // stage (weir-resolves-no-kind-name-and-checks-no-agent-setting).
+    let study = &read("proposes-on-any-stage.toml").unwrap().kinds["study"];
+    let conclude = &study.stages[0];
+    assert_eq!(conclude.name, "conclude");
+    assert_eq!(conclude.end, End::Conversation);
+    assert!(conclude.wait);
+    assert_eq!(conclude.hibernate, Some(true));
+    assert_eq!(conclude.proposes, ["decision"]);
+    let build = &study.stages[1];
+    assert_eq!(build.name, "build");
+    assert_eq!(build.end, End::Deliverable(Deliverable::Tasks));
+    assert_eq!(build.repeat, Some(Repeat::PerTaskGroup));
+    assert_eq!(build.proposes, ["term"]);
+}
+
+#[test]
+fn a_proposes_on_a_kinds_table_is_a_section() {
+    // On a kind's table `proposes` is no field the format names, and is
+    // never read as its stages'
+    // (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
+    let study = &read("proposes-on-a-kind.toml").unwrap().kinds["study"];
+    assert_eq!(study.sections, table("proposes = [\"decision\"]"));
+    let conclude = &study.stages[0];
+    assert_eq!(conclude.name, "conclude");
+    assert!(conclude.proposes.is_empty());
+}
+
+// A name is held against no list of kinds of claims, and reads as written,
+// its case kept (weir-resolves-no-kind-name-and-checks-no-agent-setting,
+// a-rule-over-every-input-is-one-property-test).
+
+/// A declaration of one kind, `study`, with one conversation, `conclude`,
+/// whose `proposes` is `names`, each name quoted as TOML needs.
+fn proposing(names: &[String]) -> String {
+    let proposes = Value::Array(names.iter().cloned().map(Value::String).collect());
+    format!(
+        "[[kinds.study.stages]]\n\
+         name = \"conclude\"\n\
+         prompt = \"prompts/study-conclude.md\"\n\
+         conversation = true\n\
+         proposes = {proposes}\n"
+    )
+}
+
+#[test]
+fn a_kind_of_claim_the_format_does_not_know() {
+    let declaration = read_kinds(&proposing(&["ruling".to_owned(), "Decision".to_owned()]))
+        .expect("a kind of claim the format does not know is not refused");
+    assert_eq!(
+        declaration.kinds["study"].stages[0].proposes,
+        ["ruling", "Decision"]
+    );
+}
+
+proptest! {
+    #[test]
+    fn any_kind_of_claim_named_reads_as_written(
+        names in prop::collection::vec("(?s).{1,12}", 0..=6),
+    ) {
+        let declaration = read_kinds(&proposing(&names)).unwrap();
+        prop_assert_eq!(&declaration.kinds["study"].stages[0].proposes, &names);
+    }
 }
 
 // A deliverable is one of seven spellings.

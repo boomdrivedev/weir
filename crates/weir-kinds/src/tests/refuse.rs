@@ -356,6 +356,27 @@ fn a_hibernate_of_the_wrong_shape() {
 }
 
 #[test]
+fn a_proposes_of_the_wrong_shape() {
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+    let refusal = read("proposes-shapes.toml").unwrap_err();
+    let problem = |n: usize, reason: &str| Problem {
+        field: format!("kinds.study.stages[{n}].proposes"),
+        reason: reason.to_owned(),
+    };
+    assert_eq!(
+        refusal.problems,
+        [
+            problem(0, "must be an array of strings"),
+            problem(1, "must be an array of strings"),
+            problem(
+                2,
+                "names a kind of claim by an empty string, and each kind of claim it proposes has a name",
+            ),
+        ]
+    );
+}
+
+#[test]
 fn text_that_is_not_toml_is_refused() {
     let refusal = read_kinds("[[kinds.bump.stages]]\nname = \"code\"\nprompt = \n").unwrap_err();
     assert_eq!(refusal.problems.len(), 1);

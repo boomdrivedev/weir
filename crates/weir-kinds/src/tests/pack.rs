@@ -1,7 +1,8 @@
 //! The pack's kinds cases, `pack/kinds/<case>/case.toml`, each of one form:
 //! a declaration and the kinds it reads into, each with its landing fix and
-//! its bound where it names them, and each stage with its end, its repeat
-//! and its hibernate, and the statechart kinds it reads into, each with its
+//! its bound where it names them, and each stage with its end, its repeat,
+//! its hibernate and the kinds of claims it proposes, and the statechart
+//! kinds it reads into, each with its
 //! title, its regions and states and its states' parameters; a package held
 //! at an identity, laid out in two folders, and the kind, identity and
 //! content hash it reads into, checked against a lock where the case names
@@ -149,6 +150,11 @@ struct ExpectStage {
     /// leaves it out
     /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     hibernate: Option<bool>,
+    /// The kinds of claims it proposes, as written; empty where the case's
+    /// stage leaves it out
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+    #[serde(default)]
+    proposes: Vec<String>,
 }
 
 /// A statechart kind as its case writes it.
@@ -700,6 +706,22 @@ fn kind_differences(name: &str, kind: &Kind, expected: &ExpectKind) -> Vec<Strin
             "{name}: reads {kind_name}@{} with {stages:?}, and the case expects \
              {kind_name}@{} with {expected_stages:?}",
             kind.version, expected.version
+        ));
+    }
+    let proposes: Vec<(&str, &[String])> = kind
+        .stages
+        .iter()
+        .map(|stage| (stage.name.as_str(), stage.proposes.as_slice()))
+        .collect();
+    let expected_proposes: Vec<(&str, &[String])> = expected
+        .stages
+        .iter()
+        .map(|stage| (stage.name.as_str(), stage.proposes.as_slice()))
+        .collect();
+    if proposes != expected_proposes {
+        said.push(format!(
+            "{name}: reads {kind_name} with proposes {proposes:?}, and the case expects \
+             proposes {expected_proposes:?}"
         ));
     }
     let landing_fix = kind.landing_fix.as_ref().map(ToString::to_string);
@@ -1408,6 +1430,32 @@ stages = [{ name = "draft", end = "conversation", hibernate = true }]
     );
 }
 
+#[test]
+fn a_case_whose_stage_differs_in_what_it_proposes_is_named() {
+    // What a stage proposes is held against the stage read, a stage the case
+    // expects with `proposes` left out being one read proposing none.
+    let text = r#"
+satisfies = [53]
+declaration = """
+[[kinds.talk.stages]]
+name = "draft"
+prompt = "prompts/talk-draft.md"
+conversation = true
+"""
+
+[expect.kinds.talk]
+version = 1
+stages = [{ name = "draft", end = "conversation", proposes = ["decision"] }]
+"#;
+    let case = read_case("wrong-proposes", text).unwrap();
+    assert_eq!(
+        differences("wrong-proposes", &case),
+        [
+            r#"wrong-proposes: reads talk with proposes [("draft", [])], and the case expects proposes [("draft", ["decision"])]"#,
+        ]
+    );
+}
+
 /// A kind that lands with no stages names its landing fix and its bound,
 /// read with both as a declaration and as a package, and a kind with stages
 /// naming both is refused naming each
@@ -1566,4 +1614,39 @@ fn a_stage_that_hibernates_is_a_case_of_its_own() {
         "{name}"
     );
     assert_eq!(differences(name, &hibernates), Vec::<String>::new());
+}
+
+/// A stage that proposes and one that proposes none, a case of its own.
+#[test]
+fn a_stage_that_proposes_is_a_case_of_its_own() {
+    let name = "a-stage-that-proposes";
+    let proposes = case(name);
+    let cites: Vec<i64> = proposes
+        .satisfies
+        .iter()
+        .filter_map(toml::Value::as_integer)
+        .collect();
+    assert_eq!(cites, [53, 58]);
+    let kinds = declaration_expect(&proposes).kinds.as_ref().unwrap();
+    let expected: Vec<_> = kinds["study"]
+        .stages
+        .iter()
+        .map(|stage| (stage.name.as_str(), stage.proposes.clone()))
+        .collect();
+    assert_eq!(
+        expected,
+        [
+            ("gather", Vec::new()),
+            (
+                "conclude",
+                vec![
+                    "narrative".to_owned(),
+                    "decision".to_owned(),
+                    "invariant".to_owned()
+                ]
+            ),
+        ],
+        "{name}"
+    );
+    assert_eq!(differences(name, &proposes), Vec::<String>::new());
 }

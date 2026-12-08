@@ -16,6 +16,9 @@ weir-capture = { path = "../weir-capture" }
 weir-engine = { path = "../weir-engine" }
 
 [dev-dependencies]
+# Generates the inputs of the crate's property tests
+# (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
 serde.workspace = true
 tempfile.workspace = true
 

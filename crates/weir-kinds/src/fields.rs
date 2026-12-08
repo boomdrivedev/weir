@@ -1,5 +1,6 @@
 //! The readings every table of the format shares: a field's path, a flag,
-//! a list of strings, and the keys the format does not name.
+//! a list of strings, a list of names, and the keys the format does not
+//! name.
 
 use toml::{Table, Value};
 
@@ -60,6 +61,24 @@ pub(crate) fn strings(table: &Table, name: &str, at: &str, problems: &mut Proble
             Vec::new()
         }
     }
+}
+
+/// A list of names: [`strings`], then the field refused with the reason
+/// `empty` when a name in it is the empty string. Each field is refused at
+/// most once, so a list that is not of strings is refused for that alone
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+pub(crate) fn names(
+    table: &Table,
+    name: &str,
+    at: &str,
+    problems: &mut Problems,
+    empty: &str,
+) -> Vec<String> {
+    let names = strings(table, name, at, problems);
+    if names.iter().any(String::is_empty) {
+        problems.refuse(&field(at, name), empty);
+    }
+    names
 }
 
 /// Every key of `table` but those the format names, unread and as written
