@@ -10,7 +10,10 @@
 //! task on the tool's tracker owns the shutdown
 //! (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
 //! Shutdown returns only once the folder's locks are free, so the store
-//! can be opened again straight away.
+//! can be opened again straight away. An opening that meets LiveStore's
+//! lock still held, as a forked child's copy can keep it, waits for it as
+//! shutdown does, within the same bound
+//! (a-stores-open-looks-at-livestores-lock-as-its-end-does).
 //!
 //! A commit checks each of its events against the store as the cloud
 //! speaks it before LiveStore takes any of them, so that a fault is
@@ -66,15 +69,18 @@ pub const LOCAL: &str = "local";
 pub const HELD_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long shutdown waits for LiveStore to release the store's databases
-/// and its lock on the event log. After that, shutdown releases the
-/// store's own lock anyway and reports it. A clone of the store that the
-/// tool still holds keeps them open, and a child process forked meanwhile
-/// holds a copy of the lock until it starts its program.
+/// and its lock on the event log, and how long an opening waits for that
+/// lock where it finds it held. After that, shutdown releases the store's
+/// own lock anyway and reports it, and the opening refuses. A clone of the
+/// store that the tool still holds keeps them open, and a child process
+/// forked meanwhile holds a copy of the lock until it starts its program.
+/// On macOS, under heavy file syncs, the lock can stay held for up to about
+/// a second after that child starts its program, and after it has ended.
 pub const RELEASED_WITHIN: Duration = Duration::from_secs(5);
 
-/// How often shutdown checks again on what it waits for: on tokio's clock
-/// for the store's databases, and on the system clock for LiveStore's
-/// lock, which another process can hold.
+/// How often shutdown, or an opening, checks again on what it waits for:
+/// on tokio's clock for the store's databases, and on the system clock for
+/// LiveStore's lock, which another process can hold.
 const LOOKS_EVERY: Duration = Duration::from_millis(10);
 
 /// The longest store name the cloud accepts.
@@ -158,6 +164,16 @@ pub enum OpenError {
     },
     /// Another leader holds the store in this folder.
     Held(PathBuf),
+    /// LiveStore's lock on the event log was still held when the opening's
+    /// time ran out, as a child process that this process forked holds a
+    /// copy of it, or held one a moment ago. The opening released the
+    /// store's own lock.
+    LiveStoreHeld {
+        /// The store's folder.
+        folder: PathBuf,
+        /// How long the opening waited.
+        within: Duration,
+    },
     /// The folder, its lock or its client id could not be created or read.
     Folder {
         /// The store's folder.
@@ -196,6 +212,12 @@ impl fmt::Display for OpenError {
                 f,
                 "another leader holds the store at {}",
                 folder.display()
+            ),
+            OpenError::LiveStoreHeld { folder, within } => write!(
+                f,
+                "LiveStore's lock {EVENT_LOG_LOCK} in the store at {} was still held after {} seconds, so the store did not open",
+                folder.display(),
+                within.as_secs()
             ),
             OpenError::Folder { folder, why } => {
                 write!(f, "the store at {}: {why}", folder.display())
@@ -288,8 +310,8 @@ pub enum EndError {
     /// LiveStore's lock on the event log was still held when shutdown's
     /// time ran out. Either the tool still holds a clone of the store, or a
     /// child process forked by this process holds a copy of the lock and
-    /// has not yet started its program. Shutdown released the store's own
-    /// lock anyway.
+    /// has not yet started its program, or started it a moment ago.
+    /// Shutdown released the store's own lock anyway.
     Held {
         /// The store's folder.
         folder: PathBuf,
@@ -415,10 +437,20 @@ impl fmt::Debug for OpenStore {
 
 /// Opens a store on the current tokio runtime. It checks the name and the
 /// drive, creates the folder, takes the folder's lock without waiting,
-/// reads the client id or creates and saves one, and boots LiveStore's
-/// leader on the folder and the session. The task that owns shutdown runs
-/// on `tasks` and shuts the store when `stop` is cancelled or the tool
-/// shuts it, whichever comes first.
+/// waits until LiveStore's lock is free, reads the client id or creates
+/// and saves one, and boots LiveStore's leader on the folder and the
+/// session. The task that owns shutdown runs on `tasks` and shuts the
+/// store when `stop` is cancelled or the tool shuts it, whichever comes
+/// first.
+///
+/// LiveStore's leader takes its lock without waiting, and a child process
+/// forked while the store was last open can still hold a copy of it. So,
+/// while the folder's lock keeps a second leader out, the opening looks at
+/// LiveStore's lock as shutdown does, each look on the blocking pool as a
+/// task of `tasks`, for at most [`RELEASED_WITHIN`] on tokio's clock. At
+/// that bound, it unlocks the folder's lock, which releases it for every
+/// copy, and refuses with [`OpenError::LiveStoreHeld`]
+/// (a-stores-open-looks-at-livestores-lock-as-its-end-does).
 pub async fn open(
     opening: Opening,
     tasks: &TaskTracker,
@@ -455,6 +487,19 @@ pub(crate) async fn open_with(
     std::fs::create_dir_all(&folder)
         .map_err(|error| at(format!("its folder could not be made: {error}")))?;
     let lock = take_lock(&folder)?;
+    let livestores = free(tasks, folder.join(EVENT_LOG_LOCK));
+    if tokio::time::timeout(RELEASED_WITHIN, livestores)
+        .await
+        .is_err()
+    {
+        // If the unlock fails, the lock is released when its last
+        // descriptor closes.
+        let _ = lock.unlock();
+        return Err(OpenError::LiveStoreHeld {
+            folder,
+            within: RELEASED_WITHIN,
+        });
+    }
     let client_id = client_id(&folder)?;
 
     install_tls();
@@ -755,9 +800,10 @@ async fn end(
 ///
 /// While a check runs on the blocking pool, a paused tokio clock does not
 /// advance, just as a test's clock stands still while a real child process
-/// runs. So a test's clock does not jump past shutdown's time limit while a
-/// child holds a copy of the lock for a moment of real time. Each check
-/// returns within [`LOOKS_EVERY`], so none runs long past the limit.
+/// runs. So a test's clock does not jump past the time limit of shutdown or
+/// of an opening while a child holds a copy of the lock for a moment of
+/// real time. Each check returns within [`LOOKS_EVERY`], so none runs long
+/// past the limit.
 async fn free(tasks: &TaskTracker, path: PathBuf) {
     loop {
         let path = path.clone();

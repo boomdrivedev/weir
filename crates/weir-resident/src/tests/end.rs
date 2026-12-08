@@ -1,8 +1,9 @@
 //! A store's end returns once its folder's locks are free, so that the
 //! store opens again at once, though a child that the process forked holds
 //! a copy of its locks; and where LiveStore's lock is still held at the
-//! end's bound, the end says so, naming the folder (tool-stores). Each test
-//! runs in the kit. A forked child's wait runs on the kit's blocking pool,
+//! end's bound, the end says so, naming the folder. A store's open waits
+//! for LiveStore's lock where a child still holds it, and says so at its
+//! own bound (tool-stores). Each test runs in the kit. A forked child's wait runs on the kit's blocking pool,
 //! so the paused clock stands still while the child holds its copies, as
 //! it does while any real child runs, and the test moves it.
 
@@ -10,6 +11,7 @@ use std::fs::File;
 use std::io::{PipeWriter, Read as _, Write as _};
 use std::os::fd::AsRawFd as _;
 use std::os::unix::process::CommandExt as _;
+use std::path::PathBuf;
 use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -19,7 +21,10 @@ use std::time::Duration;
 use tokio::task::JoinHandle;
 
 use crate::kit::{self, Kit, Setup};
-use crate::store::{EndError, OpenStore, EVENT_LOG_LOCK, LEADER_LOCK, RELEASED_WITHIN};
+use crate::store::{
+    open, EndError, OpenError, OpenStore, Opening, EVENT_LOG_LOCK, LEADER_LOCK, LOCAL,
+    RELEASED_WITHIN,
+};
 use crate::tests::{test_store, test_store_spoken, written};
 
 /// The note that each test commits before the store's end.
@@ -122,11 +127,11 @@ impl Forked {
 }
 
 impl Drop for Forked {
-    /// A child that its test did not let go, as where the test failed, ends
-    /// all the same, without starting its program.
+    /// A child that its test did not release, as where the test failed,
+    /// goes on to its program all the same.
     fn drop(&mut self) {
         if self.status.is_some() {
-            let _ = self.go.write_all(&[END]);
+            let _ = self.go.write_all(&[GO]);
         }
     }
 }
@@ -214,6 +219,52 @@ async fn with_note(kit: &Kit) -> OpenStore {
     store
 }
 
+/// The kit's store, opened as [`Kit::store`] opens it, or the opening's
+/// refusal.
+async fn opened(kit: Kit) -> Result<OpenStore, OpenError> {
+    open(
+        Opening::new(
+            kit.state(),
+            kit::STORE,
+            LOCAL,
+            test_store(),
+            test_store_spoken(),
+        ),
+        kit.tasks().tracker(),
+        kit.tasks().token().child_token(),
+    )
+    .await
+}
+
+/// The kit's store with the note [`NOTE`], shut while a held child holds a
+/// copy of LiveStore's lock, so that the end lets `leader.lock` go at its
+/// bound and says so: the store's folder, and the child, which holds
+/// LiveStore's lock still.
+async fn ended_at_the_bound(kit: &Kit) -> (PathBuf, Forked) {
+    let store = with_note(kit).await;
+    let folder = store.folder().to_path_buf();
+    let child = Forked::hold().await;
+    let closing = tokio::spawn(async move { store.shut().await });
+    moved(&closing, RELEASED_WITHIN + Duration::from_secs(1)).await;
+    assert!(closing.is_finished(), "the end ran past its bound");
+    let refusal = closing.await.unwrap().expect_err("the end says so");
+    assert_eq!(
+        refusal,
+        EndError::Held {
+            folder: folder.clone(),
+            within: RELEASED_WITHIN,
+        }
+    );
+    assert_eq!(
+        refusal.to_string(),
+        format!(
+            "LiveStore's lock eventlog.db.lock in the store at {} was still held after 5 seconds, so the store's end let leader.lock go all the same",
+            folder.display()
+        )
+    );
+    (folder, child)
+}
+
 /// The text of the note [`NOTE`] in `store`.
 fn text(store: &OpenStore) -> String {
     let rows = store
@@ -276,32 +327,67 @@ fn a_forked_child_holds_the_stores_locks_across_its_end() {
 fn livestores_lock_still_held_at_the_bound() {
     kit::run(Setup::default(), |kit| async move {
         let _holding = HOLDING.lock().await;
-        let store = with_note(&kit).await;
-        let folder = store.folder().to_path_buf();
-        let child = Forked::hold().await;
-        let closing = tokio::spawn(async move { store.shut().await });
-        moved(&closing, RELEASED_WITHIN + Duration::from_secs(1)).await;
-        assert!(closing.is_finished(), "the end ran past its bound");
-        let refusal = closing.await.unwrap().expect_err("the end says so");
-        assert_eq!(
-            refusal,
-            EndError::Held {
-                folder: folder.clone(),
-                within: RELEASED_WITHIN,
-            }
+        let (folder, child) = ended_at_the_bound(&kit).await;
+        assert!(!free(&folder.join(EVENT_LOG_LOCK)), "LiveStore's lock");
+        assert!(free(&folder.join(LEADER_LOCK)), "the store's own lock");
+        child.release().await;
+        let again = kit.store(test_store(), test_store_spoken()).await;
+        assert_eq!(text(&again), "Milk.");
+        again.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_store_opened_while_a_child_holds_livestores_lock() {
+    kit::run(Setup::default(), |kit| async move {
+        let _holding = HOLDING.lock().await;
+        let (folder, child) = ended_at_the_bound(&kit).await;
+        let opening = tokio::spawn(opened(kit.clone()));
+        moved(&opening, Duration::from_secs(1)).await;
+        assert!(
+            !opening.is_finished(),
+            "the opening returned while a child held LiveStore's lock: {:?}",
+            opening.await.unwrap()
+        );
+        assert!(!free(&folder.join(EVENT_LOG_LOCK)), "LiveStore's lock");
+        assert!(
+            !free(&folder.join(LEADER_LOCK)),
+            "the opening holds the store's own lock while it waits"
+        );
+        child.release().await;
+        let again = opening.await.unwrap().unwrap();
+        assert_eq!(text(&again), "Milk.");
+        again.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn livestores_lock_still_held_at_the_opens_bound() {
+    kit::run(Setup::default(), |kit| async move {
+        let _holding = HOLDING.lock().await;
+        let (folder, child) = ended_at_the_bound(&kit).await;
+        let opening = tokio::spawn(opened(kit.clone()));
+        moved(&opening, RELEASED_WITHIN + Duration::from_secs(1)).await;
+        assert!(opening.is_finished(), "the opening ran past its bound");
+        let refusal = opening.await.unwrap().expect_err("the opening says so");
+        assert!(
+            matches!(
+                &refusal,
+                OpenError::LiveStoreHeld { folder: held, within }
+                    if *held == folder && *within == RELEASED_WITHIN
+            ),
+            "{refusal:?}"
         );
         assert_eq!(
             refusal.to_string(),
             format!(
-                "LiveStore's lock eventlog.db.lock in the store at {} was still held after 5 seconds, so the store's end let leader.lock go all the same",
+                "LiveStore's lock eventlog.db.lock in the store at {} was still held after 5 seconds, so the store did not open",
                 folder.display()
             )
         );
         assert!(!free(&folder.join(EVENT_LOG_LOCK)), "LiveStore's lock");
         assert!(free(&folder.join(LEADER_LOCK)), "the store's own lock");
-        // The child ends without starting its program, so that LiveStore's
-        // lock is free once it has ended.
-        child.end().await;
+        child.release().await;
         let again = kit.store(test_store(), test_store_spoken()).await;
         assert_eq!(text(&again), "Milk.");
         again.shut().await.unwrap();
