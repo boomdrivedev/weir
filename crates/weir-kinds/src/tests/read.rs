@@ -305,6 +305,25 @@ fn a_stage_reads_the_kinds_it_proposes() {
     }
 }
 
+#[test]
+fn any_stage_may_propose() {
+    // A conversation that waits and hibernates, and a stage that repeats,
+    // each propose: weir judges `proposes` against no other field of the
+    // stage (weir-resolves-no-kind-name-and-checks-no-agent-setting).
+    let study = &read("proposes-on-any-stage.toml").unwrap().kinds["study"];
+    let conclude = &study.stages[0];
+    assert_eq!(conclude.name, "conclude");
+    assert_eq!(conclude.end, End::Conversation);
+    assert!(conclude.wait);
+    assert_eq!(conclude.hibernate, Some(true));
+    assert_eq!(conclude.proposes, ["decision"]);
+    let build = &study.stages[1];
+    assert_eq!(build.name, "build");
+    assert_eq!(build.end, End::Deliverable(Deliverable::Tasks));
+    assert_eq!(build.repeat, Some(Repeat::PerTaskGroup));
+    assert_eq!(build.proposes, ["term"]);
+}
+
 // A deliverable is one of seven spellings.
 
 #[test]
