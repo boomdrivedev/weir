@@ -1,15 +1,42 @@
 //! The crate's tests of its logic, as units: each starts no process, no
 //! git and no network (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+use crate::{Event, Number, Numbered};
+
 mod confirm;
 mod deliver;
 mod delivery;
 mod json;
 mod pending;
-mod properties;
 mod prune;
 mod read_after;
 mod rec;
 mod record;
 mod text;
-mod upgrade;
+
+/// `event` numbered `number`, as a store gives it.
+fn at(number: u64, event: impl Into<Event>) -> Numbered {
+    Numbered {
+        number: Number::new(number).unwrap(),
+        event: event.into(),
+    }
+}
+
+/// `events` numbered by their place, from 1, as a store numbering its
+/// events one apart gives them.
+fn numbered(events: impl IntoIterator<Item = Event>) -> Vec<Numbered> {
+    events
+        .into_iter()
+        .enumerate()
+        .map(|(place, event)| at(place as u64 + 1, event))
+        .collect()
+}
+
+/// `events` with `add` committed after them, each numbered one past the
+/// last, as a store numbering its events one apart commits them.
+fn commit(events: &mut Vec<Numbered>, add: impl IntoIterator<Item = Event>) {
+    for event in add {
+        let next = events.last().map_or(1, |last| last.number.get() + 1);
+        events.push(at(next, event));
+    }
+}

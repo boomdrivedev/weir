@@ -1,12 +1,12 @@
-//! A delivery's records are four, `weir-delivery/2`, `weir-handover/1`,
-//! `weir-confirmation/2` and `weir-known/1`. A message keeps its lines, and
+//! A delivery's events are four, `weir-delivery/3`, `weir-handover/1`,
+//! `weir-confirmation/3` and `weir-known/1`. A message keeps its lines, and
 //! a delivery's expiry is its recorded time plus its span
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-deliverys-records-name-four-formats,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 
 use crate::{
-    Confirmation, Delivery, Handover, Key, Known, Message, Number, Reader, Record, Span, Time, Way,
+    Confirmation, Delivery, Event, Handover, Key, Known, Message, Reader, Span, Time, Way,
 };
 
 fn key() -> Key {
@@ -24,7 +24,6 @@ fn at(text: &str) -> Time {
 fn delivery(message: &str, readers: &[&str], recorded_at: &str, span: u64) -> Delivery {
     Delivery::new(
         key(),
-        Number::new(1).unwrap(),
         Message::parse(message).unwrap(),
         readers.iter().map(|name| reader(name)).collect(),
         at(recorded_at),
@@ -35,7 +34,7 @@ fn delivery(message: &str, readers: &[&str], recorded_at: &str, span: u64) -> De
 
 #[test]
 fn each_record_names_its_format() {
-    let records: [Record; 4] = [
+    let events: [Event; 4] = [
         delivery(
             "construct ended: the change is written.",
             &["planner"],
@@ -52,7 +51,6 @@ fn each_record_names_its_format() {
         .into(),
         Confirmation {
             key: key(),
-            number: Number::new(1).unwrap(),
             reader: reader("planner"),
             at: at("2026-11-08T10:40:12-05:00"),
         }
@@ -64,11 +62,11 @@ fn each_record_names_its_format() {
         .into(),
     ];
     assert_eq!(
-        records.each_ref().map(Record::format),
+        events.each_ref().map(Event::format),
         [
-            "weir-delivery/2",
+            "weir-delivery/3",
             "weir-handover/1",
-            "weir-confirmation/2",
+            "weir-confirmation/3",
             "weir-known/1"
         ]
     );
@@ -103,7 +101,6 @@ fn a_delivery_out_of_its_shape() {
     let refused = |readers: Vec<Reader>| {
         Delivery::new(
             key(),
-            Number::new(1).unwrap(),
             Message::parse("x").unwrap(),
             readers,
             at("2026-11-08T10:02:00-05:00"),
@@ -121,7 +118,6 @@ fn a_delivery_out_of_its_shape() {
     assert!(twice.reason.contains("`planner` twice"), "{twice}");
     let past = Delivery::new(
         key(),
-        Number::new(1).unwrap(),
         Message::parse("x").unwrap(),
         vec![reader("planner")],
         at("9999-12-31T23:59:59Z"),

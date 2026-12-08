@@ -1,27 +1,28 @@
-//! The store seam: a deliverer's store of records, held to the pack
-//! through its two calls alone
-//! (weir-delivery-alone-spells-a-deliverys-records). weir implements it for
-//! no store; a deliverer implements it over its own, which lies wherever
-//! that deliverer keeps it
-//! (the-delivery-calls-are-functions-over-records-and-times).
+//! The store seam: a deliverer's store, held to the pack through its two
+//! calls alone (weir-delivery-alone-spells-a-deliverys-records). weir
+//! implements it for no store; a deliverer implements it over its own,
+//! whose events each name `v<N>.<Name>` in its schema
+//! (every-tools-records-for-a-drive-are-its-livestore-store,
+//! the-delivery-calls-are-functions-over-records-and-times).
 
 use std::fmt::Display;
 
-use crate::record::Record;
+use crate::event::{Event, Numbered};
 
-/// A deliverer's store of delivery records.
+/// A deliverer's store of delivery events.
 pub trait Store {
     /// Why a read or an add failed, in words the pack shows.
     type Error: Display;
 
-    /// Every record the store holds, in the order added, each as it was
-    /// given. Reading changes nothing.
-    fn read(&self) -> Result<Vec<Record>, Self::Error>;
-
-    /// Holds `records` after the others, in the order given: every one or
-    /// none, saying why where it failed. A store drops no record but those
-    /// `prune` leaves out, so each reader's position and the log's last
-    /// number stay
+    /// Every event the store holds, in its settled order, each as it was
+    /// given with its number there, the numbers rising
+    /// (a-reader-keeps-its-own-position). Reading changes nothing. A store
+    /// drops no event from what it reads
     /// (a-prune-keeps-each-readers-position-and-the-logs-last-number).
-    fn add(&mut self, records: &[Record]) -> Result<(), Self::Error>;
+    fn read(&self) -> Result<Vec<Numbered>, Self::Error>;
+
+    /// Commits `events` after the others, in the order given: every one or
+    /// none, saying why where it failed. The store numbers them after every
+    /// event it holds.
+    fn add(&mut self, events: &[Event]) -> Result<(), Self::Error>;
 }

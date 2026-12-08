@@ -1,20 +1,21 @@
 //! `pending`: the deliveries pending for each reader, read from a store's
-//! records and a time alone
+//! events and a time alone; and `read_after`, the deliveries after a
+//! position of a reader with storage of its own
 //! (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 //! a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown,
 //! an-answer-of-what-is-pending-says-whether-the-readers-name-is-known,
+//! a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
 //! the-delivery-calls-are-functions-over-records-and-times).
 
 use std::collections::HashMap;
 
 use crate::calls::Refusal;
+use crate::event::{Delivery, Handover, Numbered, Position};
 use crate::log::Log;
-use crate::record::{Confirmation, Delivery, Handover, Record};
-use crate::text::{Key, Reader, Time};
+use crate::text::{Key, Number, Reader, Time};
 
 /// What `pending` gives: each reader with a delivery pending after its
-/// position, every delivery done, each reader's position and the log's last
-/// number.
+/// position, every delivery done, and each reader's position.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pending {
     /// Each reader with a delivery pending, in the order of the first
@@ -23,13 +24,11 @@ pub struct Pending {
     /// The key of each delivery every one of whose readers has its
     /// position at or after it, in number order.
     pub done: Vec<Key>,
-    /// Each reader's position the records hold, its `weir-confirmation/2`,
-    /// in the order its confirmation was added
-    /// (a-deliverys-number-and-its-readers-position-are-written-in-its-records).
-    pub positions: Vec<Confirmation>,
-    /// The log's last number: the highest number a delivery or a
-    /// confirmation of the records holds, 0 where none does.
-    pub last: u64,
+    /// Each reader's position the events hold, by the number of the
+    /// delivery its confirmation names, in the order its confirmation was
+    /// added
+    /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+    pub positions: Vec<Position>,
 }
 
 /// One reader and every delivery naming it after its position.
@@ -37,7 +36,7 @@ pub struct Pending {
 pub struct PendingReader {
     /// The reader, as its deliverer names it.
     pub reader: Reader,
-    /// Whether a `weir-known/1` record names it: whether a reader has ever
+    /// Whether a `weir-known/1` event names it: whether a reader has ever
     /// confirmed under this name
     /// (an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
     pub known: bool,
@@ -49,45 +48,47 @@ pub struct PendingReader {
 /// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PendingDelivery {
-    /// The delivery, numbered, as every call reads it.
+    /// Its number in the store's settled order.
+    pub number: Number,
+    /// The delivery.
     pub delivery: Delivery,
     /// Whether the time asked at is at or after its `expires_at`
     /// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
     pub expired: bool,
-    /// Each handover record of it to this reader, in the order added.
+    /// Each handover of it to this reader, in the order added.
     pub handovers: Vec<Handover>,
 }
 
 /// `pending`: every delivery naming each reader after that reader's position,
-/// expired at `now` or not, in number order, with its handover records to that
-/// reader and whether the reader's name is known; every delivery done;
-/// each reader's position; and the log's last number. Every delivery
-/// naming a reader with no position is pending for it, and nothing after a
-/// reader's position is left out
+/// expired at `now` or not, in number order, each with its number and its
+/// handovers to that reader, and whether the reader's name is known; every
+/// delivery done; and each reader's position. Every delivery naming a reader
+/// with no position is pending for it, and nothing after a reader's
+/// position is left out
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
-/// It reads the first delivery under each key alone
-/// (a-second-record-under-a-held-key-returns-the-delivery-that-stands),
-/// and the earlier majors numbered in their order
-/// (an-earlier-logs-positions-end-each-readers-unbroken-run). It is
-/// refused naming `now` when it is not a time, and `number` where the
-/// records hold two deliveries under one number and two keys. It reads
-/// each record once and looks each reader's position and each delivery's
-/// handover records up by key and reader, so its cost grows with the records, not
-/// with their square.
-pub fn pending(records: &[Record], now: &str) -> Result<Pending, Refusal> {
+/// It counts each delivery at the number its store gives it
+/// (a-reader-keeps-its-own-position), and reads the first delivery under
+/// each key alone
+/// (a-delivery-is-recorded-once-per-key-and-never-changes). It is refused
+/// naming `now` when it is not a time, and `number` where the events'
+/// numbers do not rise. It reads each event once and looks each reader's
+/// position and each delivery's handovers up by key and reader, so its cost
+/// grows with the events, not with their square.
+pub fn pending(events: &[Numbered], now: &str) -> Result<Pending, Refusal> {
     let now = Time::parse(now, "now")?;
-    let log = Log::read(records)?;
+    let log = Log::read(events)?;
     let mut readers: Vec<PendingReader> = Vec::new();
     let mut place: HashMap<&Reader, usize> = HashMap::new();
     let mut done = Vec::new();
-    for delivery in log.deliveries() {
+    for (number, delivery) in log.deliveries() {
         let mut every_reader_confirmed = true;
         for reader in delivery.readers() {
-            if log.confirmed(delivery, reader).is_some() {
+            if log.confirmed(number, reader).is_some() {
                 continue;
             }
             every_reader_confirmed = false;
             let pending = PendingDelivery {
+                number,
                 delivery: delivery.clone(),
                 expired: now.instant() >= delivery.expires_at().instant(),
                 handovers: log
@@ -115,55 +116,56 @@ pub fn pending(records: &[Record], now: &str) -> Result<Pending, Refusal> {
     Ok(Pending {
         readers,
         done,
-        positions: log.positions().cloned().collect(),
-        last: log.last(),
+        positions: log.positions().to_vec(),
     })
 }
 
-/// What `read_after` gives: each delivery after a position, and the log's last
+/// What `read_after` gives: each delivery after a position, and the last
 /// number, which a reader with storage of its own saves as its position
 /// with its act on them
 /// (a-reader-with-storage-reads-the-log-after-its-position-through-read-after).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadAfter {
-    /// Each delivery numbered after the position given, naming the reader
-    /// where one was given, in number order, numbered as every call reads
-    /// it.
-    pub deliveries: Vec<Delivery>,
-    /// The log's last number: the highest number a delivery or a
-    /// confirmation of the records holds, 0 where none does.
+    /// Each delivery numbered after the number given, naming the reader
+    /// where one was given, in number order, each with its number.
+    pub deliveries: Vec<Numbered<Delivery>>,
+    /// The number of the last event given after the number given, or the
+    /// number given where none lies after it.
     pub last: u64,
 }
 
-/// `read_after`: every delivery numbered after `after`, in number order, naming
-/// `reader` where one is given, and the log's last number, for a reader
-/// with storage of its own, which keeps its position in its own store
+/// `read_after`: every delivery numbered after `after`, in number order,
+/// each with its number, naming `reader` where one is given, and the last
+/// number: that of the last event given after `after`, or `after` where none
+/// lies after it. It is for a reader with storage of its own, which keeps
+/// its position in its own store
 /// (a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
 /// a-reader-keeps-its-own-position). It adds nothing and holds no
-/// position. It reads the first delivery under each key alone, and the
-/// earlier majors numbered in their order
-/// (an-earlier-logs-positions-end-each-readers-unbroken-run). It is
-/// refused naming `reader` when the reader is out of its shape, and
-/// `number` where the records hold two deliveries under one number and
-/// two keys.
+/// position. It reads the first delivery under each key alone
+/// (a-delivery-is-recorded-once-per-key-and-never-changes). It is refused
+/// naming `reader` when the reader is out of its shape, and `number` where
+/// the events' numbers do not rise.
 pub fn read_after(
-    records: &[Record],
+    events: &[Numbered],
     after: u64,
     reader: Option<&str>,
 ) -> Result<ReadAfter, Refusal> {
     let reader = reader.map(Reader::parse).transpose()?;
-    let log = Log::read(records)?;
+    let log = Log::read(events)?;
     let deliveries = log
         .after(after)
-        .filter(|delivery| {
+        .filter(|(_, delivery)| {
             reader
                 .as_ref()
                 .is_none_or(|reader| delivery.readers().contains(reader))
         })
-        .cloned()
+        .map(|(number, delivery)| Numbered {
+            number,
+            event: delivery.clone(),
+        })
         .collect();
     Ok(ReadAfter {
         deliveries,
-        last: log.last(),
+        last: log.last().max(after),
     })
 }
