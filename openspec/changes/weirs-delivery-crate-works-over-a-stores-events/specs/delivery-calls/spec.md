@@ -1,0 +1,161 @@
+## MODIFIED Requirements
+
+### Requirement: The calls are functions over the records their caller passes
+
+`record`, `deliver`, `confirm`, `pending`, `read_after` and `prune` SHALL each answer from the events, the arguments and the times their caller passes, and from nothing else: no clock, file, store or environment. A call SHALL write no event: it returns the events to add, or names the deliveries to drop. The same events, arguments and times SHALL always give the same answer (`the-delivery-calls-are-functions-over-records-and-times`).
+
+#### Scenario: A call made twice
+- **WHEN** `pending` is called twice with the same events and the same time
+- **THEN** both answers are equal, and the events passed are unchanged
+
+### Requirement: record returns the delivery to add
+
+`record` SHALL take the events, a key, a message, the readers, a time and a span in seconds, and SHALL return the one `weir-delivery/3` event to add, holding no number, `recorded_at` the time given and `expires_at` that time and the span. Its number SHALL be the one its store gives it.
+
+#### Scenario: A delivery recorded for two readers
+- **WHEN** `record` is called with no events, the key `place/7f3a/end/2`, readers `planner` and `reviewer`, the time `2026-11-08T10:02:00-05:00` and a span of 604800
+- **THEN** it returns one `weir-delivery/3` event, naming both readers in that order, recorded at that time and expiring at `2026-11-15T10:02:00-05:00`
+
+#### Scenario: Deliveries numbered in order
+- **WHEN** `record` is called with events holding deliveries numbered 4 and 9, under a key neither holds, and its store numbers the event it returns 12
+- **THEN** `pending` over the three events gives the new delivery at 12, after the other two
+
+### Requirement: record holds a key once
+
+Where the events hold a delivery under the key, `record` SHALL add nothing and return the delivery that stands under it, with its number, whatever the later call carries (101; core.47).
+
+#### Scenario: One key recorded twice (S24)
+- **WHEN** `record` is called with events holding a delivery numbered 3 under `place/7f3a/end/2`, the same key and another message
+- **THEN** it adds nothing and returns the delivery numbered 3, with its first message
+
+### Requirement: pending gives every delivery a reader has not confirmed
+
+`pending` SHALL take the events and a time, and SHALL give each reader every delivery naming it whose number lies after that reader's position, in number order, each with its number and each handover of it to that reader. Every delivery naming a reader with no position SHALL be pending for it. It SHALL leave out nothing after a reader's position (`a-reader-keeps-its-own-position`).
+
+#### Scenario: Deliveries in the order recorded
+- **WHEN** the events hold three deliveries for `planner`, recorded in the order `c`, `a`, `b` and so numbered 2, 5 and 9 by the store
+- **THEN** `pending` gives them to `planner` in the order `c`, `a`, `b`, at 2, 5 and 9
+
+#### Scenario: A delivery one reader has confirmed
+- **WHEN** the events hold a delivery numbered 1 for `planner` and `reviewer`, and a confirmation of its key by `planner` alone, so `planner`'s position is at 1
+- **THEN** `pending` gives the delivery pending for `reviewer`, not for `planner`, and does not list it done
+
+#### Scenario: A later key passes the earlier
+- **WHEN** the events hold deliveries numbered 3 and 5 for `planner`, and `planner`'s confirmation of 5's key
+- **THEN** `pending` gives `planner` neither delivery, and lists both done
+
+### Requirement: confirm returns the confirmation to add
+
+`confirm` SHALL take the events, a key, a reader and a time, and SHALL return a `weir-confirmation/3` event to add, holding the key and no number: the reader's position moves to the number of the delivery under the key. Where no `weir-known/1` event names the reader, it SHALL return one beside it, `known_at` the time given. It SHALL confirm an expired delivery as one not expired.
+
+#### Scenario: A reader confirms by its key
+- **WHEN** `confirm` is called for `planner` on the delivery numbered 2, which names it, the name not yet known
+- **THEN** it returns a `weir-confirmation/3` holding that delivery's key and a `weir-known/1` event for `planner`, and `pending` over the events with them added gives `planner`'s position at 2
+
+#### Scenario: An expired delivery confirmed
+- **WHEN** `confirm` is called for `planner` after the delivery's expiry
+- **THEN** it returns the confirmation, and `pending` over the events with it added gives the delivery to `planner` no more
+
+### Requirement: A reader confirms on receipt in the call that delivers to it
+
+Where the reader confirms on receipt, `deliver` SHALL return, after the handover, what `confirm` returns for that reader in the same answer, so the reader's position moves to that delivery.
+
+#### Scenario: A reader that confirms on receipt
+- **WHEN** `deliver` is called for the delivery numbered 1, pending for `reviewer`, a name no reader has confirmed under, by `session-start`, confirming on receipt
+- **THEN** it returns a `weir-handover/1`, a `weir-confirmation/3` holding the delivery's key and a `weir-known/1` event, in that order
+
+### Requirement: A deliverer's store is a seam of two calls
+
+`weir-delivery` SHALL define the store a deliverer implements as two calls: `read`, giving every event the store holds in its settled order, each with its number there; and `add`, committing the events given after the others, every one or none, each saying why where it failed, which the store numbers after every event it holds. A store SHALL drop no event from what `read` gives. `weir-delivery` SHALL implement no store.
+
+#### Scenario: A store implemented outside the crate
+- **WHEN** a test implements the store over a list of its own, numbering each event it adds 10 past the one before
+- **THEN** the pack's run takes it as a store, adding to it and reading it back
+
+### Requirement: read_after gives a reader with storage the deliveries after its position
+
+`read_after` SHALL take the events, a number, and a reader or none, and SHALL give every delivery numbered after that number, in number order, each with its number, naming the reader where one is given, and the last number: that of the last event given after that number, or that number where none lies after it. It SHALL add nothing and hold no position. It SHALL refuse a reader out of its shape (`reader`).
+
+#### Scenario: A read after a position
+- **WHEN** `read_after` is called after 1 for `planner`, over deliveries numbered 1 and 3 for `planner` and 2 for `reviewer`
+- **THEN** it gives the delivery numbered 3 alone, and the last number 3
+
+#### Scenario: A read after a position for every reader
+- **WHEN** `read_after` is called after 1 with no reader, over the same deliveries
+- **THEN** it gives the deliveries numbered 2 and 3, in that order, and the last number 3
+
+#### Scenario: A read after the last event
+- **WHEN** `read_after` is called after 3 for `planner`, over the same deliveries
+- **THEN** it gives no delivery, and the last number 3
+
+## ADDED Requirements
+
+### Requirement: Every call counts each event at the number its store gives it
+
+Every call SHALL take each event with its number in its store's settled order, and SHALL count a delivery at that number, whatever numbers lie between. It SHALL make no number. It SHALL refuse events whose numbers do not rise in the order given, or a number of 0, naming `number` (`a-reader-keeps-its-own-position`).
+
+#### Scenario: Numbers that skip
+- **WHEN** `pending` is called over deliveries numbered 4 and 9 for `planner`, and `planner`'s confirmation of 4's key numbered 11
+- **THEN** it gives `planner`'s position at 4, and the delivery numbered 9 pending for `planner`
+
+#### Scenario: A number given twice
+- **WHEN** `pending` is called over two events each numbered 2
+- **THEN** it is refused naming `number` and 2
+
+### Requirement: Every call reads the first delivery under a key
+
+Every call SHALL read the first delivery under each key in the store's order as the delivery under it, and SHALL pass over a later delivery under that key, such as two `record` calls made before either delivery reached the store's order give (`a-delivery-is-recorded-once-per-key-and-never-changes`).
+
+#### Scenario: Two deliveries under one key
+- **WHEN** `pending` is called over deliveries numbered 2 and 4, both under `place/7f3a/end/2` for `planner`, the second with another message
+- **THEN** it gives `planner` the delivery numbered 2 alone, with its first message
+
+### Requirement: A confirmation moves a position only to a delivery before it
+
+Every call SHALL read a confirmation as moving its reader's position only where its key names a delivery numbered before the confirmation that names its reader, and SHALL pass over any other confirmation, which moves no position.
+
+#### Scenario: A confirmation by a reader the delivery does not name
+- **WHEN** `pending` is called over a delivery numbered 1 to `planner` and a confirmation of its key by `reviewer` numbered 2
+- **THEN** it gives `reviewer` no position, and the delivery pending for `planner`
+
+### Requirement: pending gives each reader's position
+
+`pending` SHALL give each reader's position that the events hold, by the number of the delivery its confirmation names, that key and when it was confirmed, in the order its confirmation was added.
+
+#### Scenario: A position given
+- **WHEN** `pending` is called over deliveries numbered 1 to 3, and `planner`'s confirmations of 1's key at `2026-11-08T10:40:12-05:00` and of 2's key at `2026-11-08T11:00:00-05:00`
+- **THEN** it gives `planner`'s position at 2, by 2's key, at `2026-11-08T11:00:00-05:00`
+
+### Requirement: prune names the done deliveries a deliverer's tables drop
+
+`prune` SHALL take the events and the keys of done deliveries, and SHALL give each delivery under a key given, by its key and its number, in number order: those its deliverer's tables drop. It SHALL drop no event, and the store's log keeps every event, so each reader's position stays (`a-prune-keeps-each-readers-position-and-the-logs-last-number`).
+
+#### Scenario: A prune of a done delivery
+- **WHEN** `prune` is called for the key of the delivery numbered 5, done, to `planner` alone, whose confirmations of 4's key and then 5's the events hold
+- **THEN** it gives that delivery's key and the number 5, and `pending` over the same events gives `planner`'s position at 5
+
+## REMOVED Requirements
+
+### Requirement: pending gives each reader's position and the log's last number
+**Reason**: A delivery's number is its place in its store's settled order, so the crate keeps no log and no last number of its own (`a-deliverys-records-name-four-formats`).
+**Migration**: `pending` gives each reader's position (pending gives each reader's position). A reader with storage saves the last number `read_after` gives.
+
+### Requirement: The log's last number is the highest its records hold
+**Reason**: The store numbers every event, and its log keeps every event, so no number is given twice (`a-prune-keeps-each-readers-position-and-the-logs-last-number`).
+**Migration**: Every call counts each event at the number its store gives it.
+
+### Requirement: prune keeps each position and the log's last number
+**Reason**: A prune drops done deliveries from a deliverer's tables, never from its store's log, which keeps every event (`a-prune-keeps-each-readers-position-and-the-logs-last-number`).
+**Migration**: `prune` names the done deliveries a deliverer's tables drop, by key and number.
+
+### Requirement: Every call reads an earlier log numbered in its order
+**Reason**: No tool reads a delivery log of an earlier form (`flumes-and-sluices-inboxes-share-one-delivery-form-and-one-crate-in-weir`).
+**Migration**: A breaking release of a deliverer starts with no state.
+
+### Requirement: A reader's position in an earlier log is the end of its unbroken run
+**Reason**: No tool reads a delivery log of an earlier form (`flumes-and-sluices-inboxes-share-one-delivery-form-and-one-crate-in-weir`).
+**Migration**: A breaking release of a deliverer starts with no state.
+
+### Requirement: upgrade gives an earlier log in the current majors
+**Reason**: No tool reads a delivery log of an earlier form, so no log is upgraded (`flumes-and-sluices-inboxes-share-one-delivery-form-and-one-crate-in-weir`).
+**Migration**: A breaking release of a deliverer starts with no state.
