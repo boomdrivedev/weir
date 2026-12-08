@@ -6,8 +6,10 @@
 
 use std::time::Duration;
 
+use proptest::prelude::*;
+
 use super::common::read;
-use crate::toml::Table;
+use crate::toml::{Table, Value};
 use crate::{read_kinds, Deliverable, End, Repeat};
 
 fn table(text: &str) -> Table {
@@ -322,6 +324,43 @@ fn any_stage_may_propose() {
     assert_eq!(build.end, End::Deliverable(Deliverable::Tasks));
     assert_eq!(build.repeat, Some(Repeat::PerTaskGroup));
     assert_eq!(build.proposes, ["term"]);
+}
+
+// A name is held against no list of kinds of claims, and reads as written,
+// its case kept (weir-resolves-no-kind-name-and-checks-no-agent-setting,
+// a-rule-over-every-input-is-one-property-test).
+
+/// A declaration of one kind, `study`, with one conversation, `conclude`,
+/// whose `proposes` is `names`, each name quoted as TOML needs.
+fn proposing(names: &[String]) -> String {
+    let proposes = Value::Array(names.iter().cloned().map(Value::String).collect());
+    format!(
+        "[[kinds.study.stages]]\n\
+         name = \"conclude\"\n\
+         prompt = \"prompts/study-conclude.md\"\n\
+         conversation = true\n\
+         proposes = {proposes}\n"
+    )
+}
+
+#[test]
+fn a_kind_of_claim_the_format_does_not_know() {
+    let declaration = read_kinds(&proposing(&["ruling".to_owned(), "Decision".to_owned()]))
+        .expect("a kind of claim the format does not know is not refused");
+    assert_eq!(
+        declaration.kinds["study"].stages[0].proposes,
+        ["ruling", "Decision"]
+    );
+}
+
+proptest! {
+    #[test]
+    fn any_kind_of_claim_named_reads_as_written(
+        names in prop::collection::vec("(?s).{1,12}", 0..=6),
+    ) {
+        let declaration = read_kinds(&proposing(&names)).unwrap();
+        prop_assert_eq!(&declaration.kinds["study"].stages[0].proposes, &names);
+    }
 }
 
 // A deliverable is one of seven spellings.
