@@ -499,8 +499,9 @@ fn the_cases_named() {
 
 mod stores {
     //! The stores weir's tests hold to the cases: one of each spelling of
-    //! a delivery's events, and two that break it
-    //! (weir-delivery-alone-spells-a-deliverys-records).
+    //! a delivery's events, one whose numbers skip, and three that break it
+    //! (weir-delivery-alone-spells-a-deliverys-records,
+    //! a-reader-keeps-its-own-position).
 
     use std::cell::Cell;
     use std::convert::Infallible;
@@ -587,6 +588,37 @@ mod stores {
         }
     }
 
+    /// A store over a list of its own, numbering each event it adds 10 past
+    /// the one before, as a store numbers its other events between
+    /// deliveries.
+    #[derive(Default)]
+    pub struct Skipping {
+        pub events: Vec<Numbered>,
+        pub adds: usize,
+        pub reads: Cell<usize>,
+    }
+
+    impl Store for Skipping {
+        type Error = Infallible;
+
+        fn read(&self) -> Result<Vec<Numbered>, Infallible> {
+            self.reads.set(self.reads.get() + 1);
+            Ok(self.events.clone())
+        }
+
+        fn add(&mut self, events: &[Event]) -> Result<(), Infallible> {
+            self.adds += 1;
+            for event in events {
+                let last = self.events.last().map_or(0, |last| last.number.get());
+                self.events.push(Numbered {
+                    number: Number::new(last + 10).unwrap(),
+                    event: event.clone(),
+                });
+            }
+            Ok(())
+        }
+    }
+
     /// A store that leaves out of its reads every delivery expiring before
     /// 2026-11-10T00:00:00Z.
     #[derive(Default)]
@@ -633,6 +665,30 @@ mod stores {
                 .cloned()
                 .collect();
             self.0.add(&kept)
+        }
+    }
+
+    /// A store that numbers every event 1.
+    #[derive(Default)]
+    pub struct NumbersEveryOne(pub List);
+
+    impl Store for NumbersEveryOne {
+        type Error = Infallible;
+
+        fn read(&self) -> Result<Vec<Numbered>, Infallible> {
+            Ok(self
+                .0
+                .read()?
+                .into_iter()
+                .map(|numbered| Numbered {
+                    number: Number::new(1).unwrap(),
+                    ..numbered
+                })
+                .collect())
+        }
+
+        fn add(&mut self, events: &[Event]) -> Result<(), Infallible> {
+            self.0.add(events)
         }
     }
 }
@@ -691,6 +747,10 @@ fn the_cases_through_a_store_of_each_spelling() {
             "JSON lines",
             crate::conform_deliveries(&pack, stores::JsonLines::default),
         ),
+        (
+            "numbers that skip",
+            crate::conform_deliveries(&pack, stores::Skipping::default),
+        ),
     ] {
         assert_eq!(verdicts.len(), THE_CASES.len(), "{store}");
         let failed = failed(&verdicts);
@@ -707,7 +767,7 @@ fn a_store_that_drops_expired_deliveries() {
     let delivery = json_of(
         "an-expired-delivery-is-shown",
         "start.rec",
-        "weir-delivery/2",
+        "weir-delivery/3",
     );
     assert!(
         said.contains(&format!("not read back: {delivery}")),
@@ -750,26 +810,106 @@ fn a_store_implemented_outside_the_crate() {
         .case(Shape::Delivery, "a-reader-confirms-on-receipt")
         .unwrap();
     let case = read_delivery_case(&case).unwrap();
-    let mut store = stores::List::default();
+    let mut store = stores::Skipping::default();
     crate::run_delivery_case(&case, &mut store).unwrap();
     assert_eq!(
         store.adds, 2,
-        "the starting records, then what the call gave"
+        "the starting events, then what the call gave"
     );
     assert!(store.reads.get() >= 2, "read back after each add");
-    let formats: Vec<&str> = store
+    let numbered: Vec<(u64, &str)> = store
         .events
         .iter()
-        .map(weir_delivery::Event::format)
+        .map(|numbered| (numbered.number.get(), numbered.event.format()))
         .collect();
+    let start = case.start.len();
     assert_eq!(
-        formats[case.start.len()..],
-        ["weir-handover/1", "weir-confirmation/2", "weir-known/1"]
+        numbered[start..],
+        [
+            (10 * start as u64 + 10, "weir-handover/1"),
+            (10 * start as u64 + 20, "weir-confirmation/3"),
+            (10 * start as u64 + 30, "weir-known/1")
+        ]
     );
+}
+
+#[test]
+fn every_case_through_weirs_crate() {
     let verdicts = crate::conform_deliveries(&Pack::embedded(), stores::List::default);
     assert_eq!(verdicts.len(), THE_CASES.len());
     let failed = failed(&verdicts);
     assert!(failed.is_empty(), "every case:\n{}", failed.join("\n"));
+    for name in [
+        "pending-in-the-order-recorded",
+        "a-later-delivery-under-a-held-key-is-passed-over",
+        "a-later-key-passes-the-earlier",
+        "a-confirmation-at-the-position",
+        "deliver-at-the-position",
+        "read-after-a-position",
+        "a-prune-of-a-done-delivery",
+        "a-prune-of-a-delivery-not-done",
+    ] {
+        assert_eq!(verdict_of(&verdicts, name), &Ok(()), "{name}");
+    }
+}
+
+#[test]
+fn a_case_through_a_store_whose_numbers_skip() {
+    let case = Pack::embedded()
+        .case(Shape::Delivery, "read-after-a-position")
+        .unwrap();
+    let case = read_delivery_case(&case).unwrap();
+    assert_eq!(
+        case.call,
+        crate::Call::ReadAfter {
+            after: 1,
+            reader: Some("planner".into())
+        }
+    );
+    assert_eq!(
+        case.expected,
+        crate::Outcome::ReadAfter {
+            keys: vec!["place/7f3a/end/3".into()],
+            last: 3
+        }
+    );
+    let mut store = stores::Skipping::default();
+    crate::run_delivery_case(&case, &mut store).unwrap();
+    let numbers: Vec<u64> = store
+        .events
+        .iter()
+        .map(|numbered| numbered.number.get())
+        .collect();
+    assert_eq!(
+        numbers,
+        [10, 20, 30],
+        "read after 10, the last number 30 read back as 3"
+    );
+}
+
+#[test]
+fn a_store_whose_numbers_do_not_rise() {
+    let pack = Pack::embedded();
+    let verdicts = crate::conform_deliveries(&pack, stores::NumbersEveryOne::default);
+    assert_eq!(verdicts.len(), THE_CASES.len());
+    for (name, ..) in THE_CASES {
+        let case = read_delivery_case(&pack.case(Shape::Delivery, name).unwrap()).unwrap();
+        let added = match &case.expected {
+            crate::Outcome::Added(added) => added.len(),
+            _ => 0,
+        };
+        match verdict_of(&verdicts, name) {
+            Err(said) if case.start.len() + added >= 2 => assert!(
+                said.iter().any(|said| said.starts_with("`number`: ")),
+                "{name}: {said:#?}"
+            ),
+            Ok(()) if case.start.len() + added < 2 => {}
+            verdict => panic!(
+                "{name}, holding {} events: {verdict:?}",
+                case.start.len() + added
+            ),
+        }
+    }
 }
 
 #[test]
