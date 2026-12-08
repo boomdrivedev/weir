@@ -156,7 +156,12 @@ pub struct Stage {
     /// What it makes besides its deliverable, each by its name as written,
     /// in the order written; none when left out.
     pub makes: Vec<String>,
-    /// The kinds of claims it proposes, each by its name as written.
+    /// The kinds of claims it proposes, each by its name as written, in the
+    /// order written; none when left out or declared empty
+    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+    /// Which kinds of claims there are, and what a stage that proposes
+    /// does, are its reader's
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub proposes: Vec<String>,
     /// Whether it waits on its caller's word; false when left out.
     pub wait: bool,
