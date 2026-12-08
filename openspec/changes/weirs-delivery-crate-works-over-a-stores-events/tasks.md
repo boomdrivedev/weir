@@ -22,7 +22,7 @@ family (`weirs-code-names-no-tool-of-the-family-and-no-source`,
 - [x] 1.6 `read_after` gives the number given as its last number where no event lies after it (design D4): `src/tests/read_after.rs` holds "A read after the last event". True when `devenv shell -- moon run delivery:test-files -- tests::read_after::a_read_after_the_last_event` passes.
 - [x] 1.7 `prune` names the done deliveries by key and number and drops no event (design D3): `src/tests/prune.rs` holds "A prune of a done delivery". True when `devenv shell -- moon run delivery:test-files -- tests::prune::a_prune_of_a_done_delivery` passes.
 - [x] 1.8 The store's numbers change no answer but its numbers, and a prune names only done deliveries, each one property over generated calls and numberings that skip (`a-rule-over-every-input-is-one-property-test`): `src/tests/properties.rs` holds `the_stores_numbers_change_no_answer` and `a_prune_names_only_done_deliveries`. True when `devenv shell -- moon run delivery:test-files -- tests::properties` passes.
-- [ ] 1.9 `weir-delivery` passes its lint: `src/tests/properties.rs` walks the keys of its numbers with `numbers.keys()` (`clippy::for_kv_map`). True when `devenv shell -- moon run delivery:lint` passes.
+- [x] 1.9 `weir-delivery` passes its lint: `src/tests/properties.rs` walks the keys of its numbers with `numbers.keys()` (`clippy::for_kv_map`). True when `devenv shell -- moon run delivery:lint` passes.
 
 ## 2. The pack runs the cases over a store's numbered events
 

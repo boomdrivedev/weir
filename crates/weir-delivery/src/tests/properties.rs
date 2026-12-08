@@ -313,7 +313,7 @@ proptest! {
         let expected: Vec<(&str, Number)> =
             done.iter().map(|key| (*key, numbers[*key])).collect();
         prop_assert_eq!(named, expected, "each done delivery, at its number, in number order");
-        for (key, _) in &numbers {
+        for key in numbers.keys() {
             let alone = prune(&store.events, &[key.as_str()]);
             if done.contains(&key.as_str()) {
                 prop_assert!(alone.is_ok(), "{} is done: {:?}", key, alone);
