@@ -646,7 +646,7 @@ fn differences(expected: &[Event], read: &[Numbered]) -> Vec<String> {
     differences_said(
         expected,
         &read,
-        |event| json::write(event),
+        json::write,
         [
             "not read back",
             "not expected",
