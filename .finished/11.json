@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 11,
+  "branch": "bolt/weirs-deliveries-are-events-of-a-store",
+  "head": "2954a6df97214a8085c9be244f283f8e4285a1fb",
+  "from": {
+    "agent": "change/weirs-delivery-crate-works-over-a-stores-events",
+    "worktree": "change/weirs-delivery-crate-works-over-a-stores-events",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-delivery-crate-works-over-a-stores-events",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T20:40:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "16f0bd3b4878bad7626138680b57ec18766c1434",
+    "on": "d30fa6549133043236e8f835b2386a3bcf8b29b5",
+    "submissions": [
+      11
+    ]
+  },
+  "result": "passed",
+  "landed_as": "637e7b57289da754e2dc28eaf5a406cd9ed00363",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 57000
+}

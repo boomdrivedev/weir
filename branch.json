@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-deliveries-are-events-of-a-store",
+  "log": "sluice/log@1",
+  "base": "637e7b57289da754e2dc28eaf5a406cd9ed00363",
+  "verified": true,
+  "covered_by": {
+    "at": "637e7b57289da754e2dc28eaf5a406cd9ed00363",
+    "result": "passed",
+    "ran": 15,
+    "replayed": 42
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "637e7b57289da754e2dc28eaf5a406cd9ed00363",
+  "kept": "2026-12-08T20:42:10Z"
+}
