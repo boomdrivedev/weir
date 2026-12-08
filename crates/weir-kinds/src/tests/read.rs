@@ -277,6 +277,34 @@ fn a_hibernate_on_a_kinds_table_is_a_section() {
     assert_eq!(draft.hibernate, None);
 }
 
+// A stage reads the kinds of claims it proposes, as written, and none when
+// left out or declared empty
+// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+
+#[test]
+fn a_stage_reads_the_kinds_it_proposes() {
+    let study = &read("proposes.toml").unwrap().kinds["study"];
+    let proposes: Vec<_> = study
+        .stages
+        .iter()
+        .map(|s| (s.name.as_str(), s.proposes.clone()))
+        .collect();
+    assert_eq!(
+        proposes,
+        [
+            (
+                "conclude",
+                vec!["narrative".to_owned(), "decision".to_owned()]
+            ),
+            ("review", Vec::new()),
+            ("gather", Vec::new()),
+        ]
+    );
+    for stage in &study.stages {
+        assert!(stage.sections.is_empty(), "{}", stage.name);
+    }
+}
+
 // A deliverable is one of seven spellings.
 
 #[test]

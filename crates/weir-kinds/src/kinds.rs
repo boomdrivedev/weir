@@ -42,7 +42,7 @@ const DECLARING_FIELDS: [&str; 8] = [
 ];
 
 /// The fields of a stage the format names; every other key is a section.
-const STAGE_FIELDS: [&str; 13] = [
+const STAGE_FIELDS: [&str; 14] = [
     "name",
     "prompt",
     "standing",
@@ -50,6 +50,7 @@ const STAGE_FIELDS: [&str; 13] = [
     "conversation",
     "agents",
     "makes",
+    "proposes",
     "wait",
     "quiet",
     "on_fail",
@@ -155,6 +156,8 @@ pub struct Stage {
     /// What it makes besides its deliverable, each by its name as written,
     /// in the order written; none when left out.
     pub makes: Vec<String>,
+    /// The kinds of claims it proposes, each by its name as written.
+    pub proposes: Vec<String>,
     /// Whether it waits on its caller's word; false when left out.
     pub wait: bool,
     /// How long its agent may be quiet before the stage is stuck, one whole
@@ -633,6 +636,13 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
         problems,
         "names a thing by an empty string, and each thing it makes has a name",
     );
+    let proposes = names(
+        stage,
+        "proposes",
+        at,
+        problems,
+        "names a kind of claim by an empty string, and each kind of claim it proposes has a name",
+    );
     let wait = boolean(stage, "wait", at, problems);
     let quiet = match stage.get("quiet") {
         None => None,
@@ -688,6 +698,7 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
         end,
         agents,
         makes,
+        proposes,
         wait,
         quiet,
         on_fail,
