@@ -1,8 +1,7 @@
 # A delivery each of whose readers has its position at it, by its
-# confirmation of the delivery's key and number
-# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
-# a-deliverys-number-and-its-readers-position-are-written-in-its-records), is pending
-# for no reader and is done: its deliverer may prune it
+# confirmation of the delivery's key
+# (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position),
+# is pending for no reader and is done: its deliverer's tables may drop it
 # (a-prune-keeps-each-readers-position-and-the-logs-last-number).
 satisfies = [107]
 done = ["place/7f3a/end/2"]

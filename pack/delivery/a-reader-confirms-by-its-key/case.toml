@@ -1,9 +1,9 @@
 # A reader confirms a delivery by its key, its name not yet known: the
-# weir-confirmation/2 holding the delivery's key and number, where the
-# reader's position moves
+# weir-confirmation/3 holding the delivery's key and no number, so the
+# reader's position moves to that delivery's number in the store's order
 # (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
-# a-deliverys-number-and-its-readers-position-are-written-in-its-records), and the
-# weir-known/1 that makes its name known.
+# a-deliverys-records-name-four-formats), and the weir-known/1 that makes
+# its name known.
 satisfies = [102, 106]
 
 [call.confirm]

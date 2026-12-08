@@ -291,7 +291,7 @@ fn a_case_out_of_its_shape() {
 
 /// The delivery cases: each case's name, its call, the outcome it names
 /// and the clauses it cites.
-const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
+const THE_CASES: [(&str, &str, &str, &[u32]); 26] = [
     (
         "a-delivery-recorded-for-two-readers",
         "record",
@@ -303,6 +303,12 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
     ("a-delivery-with-no-message", "record", "refused", &[100]),
     ("a-span-of-no-seconds", "record", "refused", &[104]),
     ("one-key-recorded-twice", "record", "held", &[101]),
+    (
+        "a-later-delivery-under-a-held-key-is-passed-over",
+        "pending",
+        "pending",
+        &[101, 105],
+    ),
     (
         "a-reader-confirms-by-its-key",
         "confirm",
@@ -378,8 +384,6 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
         "pending",
         &[107],
     ),
-    ("deliveries-numbered-in-order", "record", "added", &[100]),
-    ("a-number-after-a-prune", "record", "added", &[100, 107]),
     (
         "a-later-key-passes-the-earlier",
         "pending",
@@ -387,14 +391,8 @@ const THE_CASES: [(&str, &str, &str, &[u32]); 28] = [
         &[102, 105, 107],
     ),
     ("read-after-a-position", "read_after", "read_after", &[105]),
-    ("a-prune-keeps-each-position", "prune", "kept", &[107]),
+    ("a-prune-of-a-done-delivery", "prune", "prune", &[107]),
     ("a-prune-of-a-delivery-not-done", "prune", "refused", &[107]),
-    (
-        "an-earlier-log-loses-nothing-pending",
-        "pending",
-        "pending",
-        &[100, 102, 105],
-    ),
 ];
 
 fn outcome(outcome: &crate::Outcome) -> &'static str {
@@ -411,12 +409,14 @@ fn outcome(outcome: &crate::Outcome) -> &'static str {
 
 /// Each thing that the statement's section on deliveries names, and the
 /// case that holds it.
-const THE_THINGS: [(&str, &str); 23] = [
+const THE_THINGS: [(&str, &str); 21] = [
     ("a delivery recorded", "a-delivery-recorded-for-two-readers"),
-    ("a delivery numbered", "deliveries-numbered-in-order"),
     ("a delivery refused", "a-delivery-with-no-reader"),
-    ("a number after a prune", "a-number-after-a-prune"),
     ("a key held", "one-key-recorded-twice"),
+    (
+        "a later delivery under a held key passed over",
+        "a-later-delivery-under-a-held-key-is-passed-over",
+    ),
     ("a confirmation taken", "a-reader-confirms-by-its-key"),
     (
         "a confirmation at the position",
@@ -444,7 +444,7 @@ const THE_THINGS: [(&str, &str); 23] = [
         "an expired delivery confirmed",
         "an-expired-delivery-confirmed",
     ),
-    ("the number order", "pending-in-the-order-recorded"),
+    ("the store's order", "pending-in-the-order-recorded"),
     ("a name known", "a-name-stays-known"),
     ("a name not known", "an-expired-delivery-is-shown"),
     (
@@ -456,9 +456,8 @@ const THE_THINGS: [(&str, &str); 23] = [
         "a-delivery-not-done-while-a-reader-has-not-confirmed",
     ),
     ("a read after a position", "read-after-a-position"),
-    ("a prune", "a-prune-keeps-each-position"),
+    ("a prune", "a-prune-of-a-done-delivery"),
     ("a prune refused", "a-prune-of-a-delivery-not-done"),
-    ("an earlier log", "an-earlier-log-loses-nothing-pending"),
 ];
 
 #[test]
@@ -476,7 +475,7 @@ fn the_cases_named() {
         .iter()
         .map(|(name, ..)| name.to_string())
         .collect();
-    assert_eq!(names, named, "the pack's delivery cases are design 13's");
+    assert_eq!(names, named, "the pack's delivery cases are the design's");
     for (thing, name) in THE_THINGS {
         assert!(names.contains(name), "no case of {thing}: `{name}`");
     }

@@ -1,7 +1,0 @@
-format: weir-delivery/2
-key: place/7f3a/end/6
-number: 6
-reader: planner
-message: construct ended: the change is written.
-recorded_at: 2026-11-08T11:30:00-05:00
-expires_at: 2026-11-15T11:30:00-05:00
