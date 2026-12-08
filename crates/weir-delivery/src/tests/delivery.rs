@@ -1,5 +1,6 @@
 //! A delivery's events are four, `weir-delivery/3`, `weir-handover/1`,
-//! `weir-confirmation/3` and `weir-known/1`. A message keeps its lines, and
+//! `weir-confirmation/3` and `weir-known/1`, named `Delivery`, `Handover`,
+//! `Confirmation` and `Known` in their tool's store. A message keeps its lines, and
 //! a delivery's expiry is its recorded time plus its span
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-deliverys-records-name-four-formats,
@@ -125,4 +126,33 @@ fn a_delivery_out_of_its_shape() {
     )
     .unwrap_err();
     assert_eq!(past.field, "span");
+}
+
+#[test]
+fn the_four_names() {
+    let events: [Event; 4] = [
+        delivery("m", &["planner"], "2026-11-08T10:02:00-05:00", 60).into(),
+        Handover {
+            key: key(),
+            reader: reader("planner"),
+            by: Way::parse("notice").unwrap(),
+            at: at("2026-11-08T10:02:05-05:00"),
+        }
+        .into(),
+        Confirmation {
+            key: key(),
+            reader: reader("planner"),
+            at: at("2026-11-08T10:40:12-05:00"),
+        }
+        .into(),
+        Known {
+            reader: reader("planner"),
+            known_at: at("2026-11-08T10:40:12-05:00"),
+        }
+        .into(),
+    ];
+    assert_eq!(
+        events.each_ref().map(Event::name),
+        ["Delivery", "Handover", "Confirmation", "Known"]
+    );
 }
