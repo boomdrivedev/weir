@@ -62,12 +62,5 @@ None.
   and no other setting of it.
 - `pack/clauses.toml` is unchanged: the case cites clauses the index
   already holds.
-- `crates/weir-resident/src/tests/end.rs`: the test
-  `livestores_lock_still_held_at_the_bound` waits until LiveStore's lock
-  is free before it opens the store again. Another test's child, forked
-  while the store was open, can hold a copy of the lock after the test's
-  own child lets go
-  (`a-stores-end-looks-at-livestores-lock-on-the-blocking-pool`). The
-  store's code is unchanged.
 - flume reads `Stage::proposes` when it moves its pin of `weir-kinds`
   past this change. That work is flume's.

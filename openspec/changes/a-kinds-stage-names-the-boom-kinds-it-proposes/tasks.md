@@ -11,10 +11,9 @@ cite no claim whose name holds a tool's name, such as
 `weirs-test-code-names-no-tool-either`). A test named for a scenario
 holds the kinds spec's scenario of that name. Each check runs the tests
 named after `--` through the kinds project's `test-files` task, which
-passes them to `cargo test -p weir-kinds`, or the kinds project's lint;
-group 3's check runs the resident project's tests whole. The verify
-stage runs the checks of the moon projects that the change touches,
-`kinds`, `resident` and `root`, once every task is done.
+passes them to `cargo test -p weir-kinds`, or the kinds project's lint.
+The verify stage runs the checks of the moon projects that the change
+touches, `kinds` and `root`, once every task is done.
 
 ## 1. read-kinds reads a stage's proposes
 
@@ -31,7 +30,3 @@ stage runs the checks of the moon projects that the change touches,
 - [x] 2.1 In `crates/weir-kinds/src/tests/pack.rs`, have `ExpectStage` read `proposes: Vec<String>` with `#[serde(default)]`, empty where the case's stage leaves it out, its doc citing `a-kind-declaration-is-checked-whole-and-refused-naming-the-field`. Have `kind_differences` give a difference of its own when the stages read, each as its name with what it proposes, differ from those the case expects: `<case>: reads <kind> with proposes [...], and the case expects proposes [...]`, each list of `(name, proposes)` pairs in `{:?}`. The four-part tuple and its difference stay as they are (design 5; `every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises`). Add the test `a_case_whose_stage_differs_in_what_it_proposes_is_named`. It reads, from text, a case `wrong-proposes` citing 53 whose declaration gives `talk` one stage, `draft`, a conversation declaring no `proposes`, and whose expectation gives `draft` `proposes = ["decision"]`. It asserts the case's differences are exactly `wrong-proposes: reads talk with proposes [("draft", [])], and the case expects proposes [("draft", ["decision"])]`. True when `devenv shell -- moon run kinds:test-files -- a_case_whose_stage_differs_in` passes, running both it and `a_case_whose_stage_differs_in_its_hibernate_is_named`, whose words are unchanged.
 - [x] 2.2 Add `pack/kinds/a-stage-that-proposes/case.toml` as design 5 writes it, citing 53 and 58, its comment saying a stage names the kinds of claims it proposes, as written, and a stage that names none proposes none, its meaning the reader's, citing `a-kind-declaration-is-checked-whole-and-refused-naming-the-field` and `weir-resolves-no-kind-name-and-checks-no-agent-setting` (design 5; `every-pack-case-is-one-folder-under-its-shape-and-cites-what-it-exercises`). Add the test `a_stage_that_proposes_is_a_case_of_its_own` to `src/tests/pack.rs`. It reads the case, asserts it cites 53 and 58, its expected stages propose none for `gather` and `["narrative", "decision", "invariant"]` for `conclude`, and its differences none. True when `devenv shell -- moon run kinds:test-files -- a_stage_that_proposes_is_a_case_of_its_own` passes.
 - [x] 2.3 Hold every kinds case of the pack as it says, the cases written before this change, none of which declares `proposes`, among them. True when `devenv shell -- moon run kinds:test-files -- every_kinds_case_is_answered_as_it_says` passes.
-
-## 3. The whole checks
-
-- [x] 3.1 Have `livestores_lock_still_held_at_the_bound` in `crates/weir-resident/src/tests/end.rs` open the store again only once LiveStore's lock is free. Once its child lets go, the test waits on the kit's blocking pool until no one holds `eventlog.db.lock`, looking every 10 milliseconds on the system's clock for at most 5 seconds, and fails naming the lock if it is still held then. Another test's child, forked while the store was open, holds a copy of the lock until it starts its program, so the lock can still be held after the test's own child lets go. That made `resident:test` fail in the verify report (`a-stores-end-looks-at-livestores-lock-on-the-blocking-pool`). The store's code is unchanged. True when `devenv shell -- moon run resident:test` passes.
