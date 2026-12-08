@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 23,
+  "branch": "bolt/a-stage-names-the-boom-kinds-it-proposes",
+  "head": "fe63c9b326478fce1b23b8100d5405124fdfc780",
+  "from": {
+    "agent": "change/a-kinds-stage-names-the-boom-kinds-it-proposes",
+    "worktree": "change/a-kinds-stage-names-the-boom-kinds-it-proposes",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--a-kinds-stage-names-the-boom-kinds-it-proposes",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T17:32:46Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "0b73adc855aa8bf98a2fc70b1c97b265eb3713b1",
+    "on": "f8c1eb815258f36c91aaba31f5bd7fc20c09037f",
+    "submissions": [
+      23
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ddc8bf1f7dbd44dbd55f909ade933e38a225ca68",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 108000
+}

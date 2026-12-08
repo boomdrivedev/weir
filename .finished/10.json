@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 10,
+  "branch": "bolt/a-stage-names-the-boom-kinds-it-proposes",
+  "head": "3721ce58a4b155b7a0c9022104f70394f683bb58",
+  "from": {
+    "agent": "boomdrive-planner",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-08T17:21:44Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "5ab0567c0bf7989a5903d91569df91cfc9f4f0b2",
+    "on": "7660469906bc7b549767a5588cadc6bc7f32cb34",
+    "submissions": [
+      10
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f8c1eb815258f36c91aaba31f5bd7fc20c09037f",
+  "trace": "00-5d92470fefb28280adc1cf81fbdb938a-d7360092677a8de8-01",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 27000
+}

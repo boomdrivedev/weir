@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-stage-names-the-boom-kinds-it-proposes",
+  "log": "sluice/log@1",
+  "base": "ddc8bf1f7dbd44dbd55f909ade933e38a225ca68",
+  "verified": true,
+  "covered_by": {
+    "at": "ddc8bf1f7dbd44dbd55f909ade933e38a225ca68",
+    "result": "passed",
+    "ran": 51,
+    "replayed": 0
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "ddc8bf1f7dbd44dbd55f909ade933e38a225ca68",
+  "kept": "2026-12-08T17:35:47Z"
+}
