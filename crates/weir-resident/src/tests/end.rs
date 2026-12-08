@@ -49,15 +49,19 @@ const ROUNDS: usize = 3;
 /// of.
 const LOCKS: usize = 32;
 
-/// One test at a time holds forked children, so that no two tests'
-/// children each hold a copy of the other's pipe and wait on it.
+/// One test at a time holds forked children, so that no test's held child
+/// holds a copy of the locks of another of these tests' stores.
 static HOLDING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// A child forked from the test's process and held between its fork and
-/// the start of its program. Until then, it holds a copy of each
-/// descriptor that the process had open when it forked, the locks of an
-/// open store among them, as each child that the process starts does for
-/// a moment.
+/// the start of its program. Until then, it holds a copy of each file that
+/// the process had open when it forked, the locks of an open store among
+/// them, as each child that the process starts does for a moment.
+///
+/// The child is held for longer than a moment, so at once it closes its
+/// copy of each socket and pipe but its own. A connection or a pipe of
+/// another test in the process then closes when that test closes it, and
+/// not when the child goes on.
 ///
 /// On macOS, a lock taken with `flock` can stay held after a child that
 /// held a copy of its descriptor starts its program, and after that child
@@ -77,11 +81,25 @@ impl Forked {
         let (holds_fd, waits_fd, go_fd) = (holds.as_raw_fd(), waits.as_raw_fd(), go.as_raw_fd());
         let status = tokio::task::spawn_blocking(move || {
             let mut command = Command::new("true");
-            // SAFETY: between its fork and the start of its program, the
-            // child calls only close, write, read and _exit, each safe there.
+            // SAFETY: getdtablesize reads the process's limit. Between its
+            // fork and the start of its program, the child calls only close,
+            // fstat, write, read and _exit, each safe there.
+            let most = unsafe { libc::getdtablesize() };
             unsafe {
                 command.pre_exec(move || {
                     libc::close(go_fd);
+                    for fd in 3..most {
+                        if fd == holds_fd || fd == waits_fd {
+                            continue;
+                        }
+                        let mut stat: libc::stat = std::mem::zeroed();
+                        if libc::fstat(fd, &raw mut stat) == 0 {
+                            let kind = stat.st_mode & libc::S_IFMT;
+                            if kind == libc::S_IFSOCK || kind == libc::S_IFIFO {
+                                libc::close(fd);
+                            }
+                        }
+                    }
                     let byte = 1u8;
                     libc::write(holds_fd, (&raw const byte).cast(), 1);
                     let mut byte = 0u8;
