@@ -11,6 +11,9 @@ use std::io::{PipeWriter, Read as _, Write as _};
 use std::os::fd::AsRawFd as _;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, ExitStatus};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
 use std::time::Duration;
 
 use tokio::task::JoinHandle;
@@ -22,6 +25,25 @@ use crate::tests::{test_store, test_store_spoken, written};
 /// The note that each test commits before the store's end.
 const NOTE: &str = "note-00000001";
 
+/// The byte that lets a held child go on to its program.
+const GO: u8 = 1;
+
+/// The byte that lets a held child end without starting its program.
+const END: u8 = 2;
+
+/// How many threads write and sync files while
+/// [`each_lock_is_free_once_the_child_holding_it_has_ended`] runs.
+const SYNCING: usize = 8;
+
+/// How many children [`each_lock_is_free_once_the_child_holding_it_has_ended`]
+/// holds and ends, one after another.
+const ROUNDS: usize = 3;
+
+/// How many locks each child of
+/// [`each_lock_is_free_once_the_child_holding_it_has_ended`] holds a copy
+/// of.
+const LOCKS: usize = 32;
+
 /// One test at a time holds forked children, so that no two tests'
 /// children each hold a copy of the other's pipe and wait on it.
 static HOLDING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -31,6 +53,12 @@ static HOLDING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// descriptor that the process had open when it forked, the locks of an
 /// open store among them, as each child that the process starts does for
 /// a moment.
+///
+/// On macOS, a lock taken with `flock` can stay held after a child that
+/// held a copy of its descriptor starts its program, and after that child
+/// has ended, for up to a second while other threads of the process sync
+/// files, as the suite's other tests do. A child that ends without starting
+/// its program leaves the lock free once it has ended.
 struct Forked {
     go: PipeWriter,
     status: Option<JoinHandle<std::io::Result<ExitStatus>>>,
@@ -45,7 +73,7 @@ impl Forked {
         let status = tokio::task::spawn_blocking(move || {
             let mut command = Command::new("true");
             // SAFETY: between its fork and the start of its program, the
-            // child calls only close, write and read, each safe there.
+            // child calls only close, write, read and _exit, each safe there.
             unsafe {
                 command.pre_exec(move || {
                     libc::close(go_fd);
@@ -53,6 +81,9 @@ impl Forked {
                     libc::write(holds_fd, (&raw const byte).cast(), 1);
                     let mut byte = 0u8;
                     libc::read(waits_fd, (&raw mut byte).cast(), 1);
+                    if byte != GO {
+                        libc::_exit(0);
+                    }
                     Ok(())
                 });
             }
@@ -71,8 +102,19 @@ impl Forked {
     }
 
     /// Lets the child go on to its program, and waits on it.
-    async fn release(mut self) {
-        self.go.write_all(&[1]).expect("the child let go");
+    async fn release(self) {
+        self.let_go(GO).await;
+    }
+
+    /// Lets the child end without starting its program, and waits on it,
+    /// so that each lock it held a copy of is free once this returns.
+    async fn end(self) {
+        self.let_go(END).await;
+    }
+
+    /// Sends the child `how`, [`GO`] or [`END`], and waits on it.
+    async fn let_go(mut self, how: u8) {
+        self.go.write_all(&[how]).expect("the child let go");
         let status = self.status.take().expect("the child's wait");
         let status = status.await.expect("the wait's task").expect("the child");
         assert!(status.success(), "{status}");
@@ -80,11 +122,74 @@ impl Forked {
 }
 
 impl Drop for Forked {
-    /// A child that its test did not let go, as where the test failed, goes
-    /// on to its program all the same.
+    /// A child that its test did not let go, as where the test failed, ends
+    /// all the same, without starting its program.
     fn drop(&mut self) {
         if self.status.is_some() {
-            let _ = self.go.write_all(&[1]);
+            let _ = self.go.write_all(&[END]);
+        }
+    }
+}
+
+/// Threads that each write a file and sync it, and take and let go a lock
+/// of their own, again and again, in a scratch folder, until the value is
+/// dropped. It counts the syncs.
+struct Syncing {
+    stop: Arc<AtomicBool>,
+    synced: Arc<(Mutex<usize>, Condvar)>,
+    threads: Vec<thread::JoinHandle<()>>,
+    _folder: tempfile::TempDir,
+}
+
+impl Syncing {
+    /// Starts `count` threads.
+    fn start(count: usize) -> Syncing {
+        let folder = tempfile::TempDir::new().expect("the syncing folder");
+        let stop = Arc::new(AtomicBool::new(false));
+        let synced = Arc::new((Mutex::new(0), Condvar::new()));
+        let threads = (0..count)
+            .map(|at| {
+                let path = folder.path().join(format!("{at}.bin"));
+                let lock = folder.path().join(format!("{at}.lock"));
+                let (stop, synced) = (stop.clone(), synced.clone());
+                thread::spawn(move || {
+                    while !stop.load(Ordering::Relaxed) {
+                        let mut file = File::create(&path).expect("a file to sync");
+                        file.write_all(&[0; 4096]).expect("a write");
+                        file.sync_all().expect("a sync");
+                        let lock = File::create(&lock).expect("a lock");
+                        let _ = lock.try_lock();
+                        *synced.0.lock().expect("the count") += 1;
+                        synced.1.notify_all();
+                    }
+                })
+            })
+            .collect();
+        Syncing {
+            stop,
+            synced,
+            threads,
+            _folder: folder,
+        }
+    }
+
+    /// Returns once the threads have synced `more` times since the call.
+    fn synced(&self, more: usize) {
+        let (count, changed) = &*self.synced;
+        let count = count.lock().expect("the count");
+        let from = *count;
+        let _count = changed
+            .wait_while(count, |count| *count < from + more)
+            .expect("the count");
+    }
+}
+
+impl Drop for Syncing {
+    /// Stops each thread and waits for it.
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        for thread in self.threads.drain(..) {
+            let _ = thread.join();
         }
     }
 }
@@ -194,9 +299,51 @@ fn livestores_lock_still_held_at_the_bound() {
         );
         assert!(!free(&folder.join(EVENT_LOG_LOCK)), "LiveStore's lock");
         assert!(free(&folder.join(LEADER_LOCK)), "the store's own lock");
-        child.release().await;
+        // The child ends without starting its program, so that LiveStore's
+        // lock is free once it has ended.
+        child.end().await;
         let again = kit.store(test_store(), test_store_spoken()).await;
         assert_eq!(text(&again), "Milk.");
         again.shut().await.unwrap();
+    });
+}
+
+/// Each lock that a held child holds a copy of is free once the child has
+/// ended, [`LOCKS`] locks to a child and child after child, while
+/// [`SYNCING`] threads of the process write and sync files, as the suite's
+/// other tests do with their stores. Each child is let go once the threads
+/// have synced while it holds its copies.
+#[test]
+fn each_lock_is_free_once_the_child_holding_it_has_ended() {
+    kit::run(Setup::default(), |kit| async move {
+        let _holding = HOLDING.lock().await;
+        let syncing = Syncing::start(SYNCING);
+        for round in 0..ROUNDS {
+            let paths: Vec<_> = (0..LOCKS)
+                .map(|at| kit.state().join(format!("{round}-{at}.lock")))
+                .collect();
+            let locks: Vec<_> = paths
+                .iter()
+                .map(|path| {
+                    let lock = File::create(path).unwrap();
+                    lock.try_lock().unwrap();
+                    lock
+                })
+                .collect();
+            let child = Forked::hold().await;
+            drop(locks);
+            assert!(
+                paths.iter().all(|path| !free(path)),
+                "round {round}: the child holds each lock"
+            );
+            syncing.synced(SYNCING);
+            child.end().await;
+            let held: Vec<_> = paths.iter().filter(|path| !free(path)).collect();
+            assert!(
+                held.is_empty(),
+                "round {round}: {} of {LOCKS} locks were still held once their child had ended",
+                held.len()
+            );
+        }
     });
 }
