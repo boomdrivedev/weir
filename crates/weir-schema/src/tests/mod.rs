@@ -4,18 +4,21 @@
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod calls;
+mod change_names;
 mod check;
 mod closed;
 mod events;
 mod first_release;
 mod greetings;
 mod keywords;
+mod later_release;
 mod limits;
 mod notes;
 mod permission;
 mod references;
 mod release_tags;
 mod released_folder;
+mod released_versions;
 mod rust;
 mod versions;
 mod whole;
