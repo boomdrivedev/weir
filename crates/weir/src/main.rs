@@ -17,7 +17,11 @@
 //! gen` writes a store's Rust and TypeScript from its schema, or with
 //! `--calls` a schema of calls', and `weir schema check` fails where a
 //! folder differs from what it writes
-//! (each-stores-events-have-one-schema-and-one-generator).
+//! (each-stores-events-have-one-schema-and-one-generator). With
+//! `--released`, `weir schema check` also fails where a version that a
+//! release carries differs from its folder at the first release that
+//! carries it, the releases read from the tags of the git repository that
+//! holds the schema (a-released-schema-version-never-changes).
 
 mod conform;
 
@@ -383,6 +387,15 @@ fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
 /// one a line, and exits 1. A schema refused is named a refusal a line, and
 /// a TypeScript node could not write in one line, each exiting 1 with no
 /// file written; a schema's folder that cannot be read is named, exiting 2.
+///
+/// check takes `--released`, and needs it, `--rust` or `--typescript`; gen
+/// takes no `--released`. With it, check reads and checks the schema as
+/// without it, then holds each version that a release carries to its
+/// folder at the first release that carries it, and names each change on
+/// standard error, a line each after the folders' differences, exiting 1
+/// (a-released-schema-version-never-changes). A schema refused runs no
+/// released check, and a folder whose repository's releases cannot be read
+/// is named in one line, exiting 2.
 fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let command = format!("schema {action}");
     let mut schema = None;
