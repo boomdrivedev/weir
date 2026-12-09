@@ -87,6 +87,11 @@ pub enum Failure {
     Generate(GenerateError),
     /// A file could not be written.
     Write(PathBuf, io::Error),
+    /// The releases of the git repository that holds the schema's folder
+    /// could not be read: the folder lies in no repository, git could not
+    /// be run, or a release's tree could not be read. It names the folder,
+    /// with git's words.
+    Repository(PathBuf, String),
 }
 
 impl fmt::Display for Failure {
@@ -101,6 +106,11 @@ impl fmt::Display for Failure {
             Failure::Write(path, error) => {
                 write!(f, "{} cannot be written: {error}", path.display())
             }
+            Failure::Repository(path, words) => write!(
+                f,
+                "{}: the releases of the git repository that holds it cannot be read: {words}",
+                path.display()
+            ),
         }
     }
 }

@@ -45,6 +45,14 @@ impl Tree {
         self
     }
 
+    /// Each file of the tree, by its path in the folder, in path order.
+    pub(crate) fn files(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        self.entries.iter().filter_map(|(path, entry)| match entry {
+            Entry::File(bytes) => Some((path.as_str(), bytes.as_slice())),
+            Entry::Folder => None,
+        })
+    }
+
     fn parents(&mut self, path: &str) {
         let mut at = 0;
         while let Some(slash) = path[at..].find('/') {
@@ -89,8 +97,7 @@ impl fmt::Display for ReadError {
 impl std::error::Error for ReadError {}
 
 /// Reads the schema's folder at `dir` into a [`Tree`]: every folder and
-/// file beneath it, each by its path in the folder. It is the one function
-/// of the crate that touches the disk; it checks nothing.
+/// file beneath it, each by its path in the folder. It checks nothing.
 pub fn read_schema(dir: &Path) -> Result<Tree, ReadError> {
     let mut tree = Tree::new();
     read_folder(dir, "", &mut tree)?;

@@ -1,6 +1,6 @@
 [package]
 name = "weir-schema"
-description = "A store's schema, closed JSON Schema in one folder for each version, read and checked whole, and the generator that writes from it the Rust event types of LiveStore's Rust client, with each version's files, the lists of versions and of events or bodies and the check of a value against its version through weir-instance, and the TypeScript events in Effect Schema with their permissions, with the check that fails where what is committed differs"
+description = "A store's schema, closed JSON Schema in one folder for each version, read and checked whole, and the generator that writes from it the Rust event types of LiveStore's Rust client, with each version's files, the lists of versions and of events or bodies and the check of a value against its version through weir-instance, and the TypeScript events in Effect Schema with their permissions, with the check that fails where what is committed differs, and the released check that holds each version a release carries to the folder of the first release that carries it, through the release tags of the git repository that holds the schema"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,6 +17,8 @@ proc-macro2.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
+# The released check's rule over every history is one property test.
+proptest.workspace = true
 # LiveStore's Rust client, at the workspace's revision: the tests build
 # the generated Rust against it and check each event's name.
 livestore-schema.workspace = true

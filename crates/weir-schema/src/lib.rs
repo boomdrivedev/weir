@@ -19,12 +19,22 @@
 //! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
 //! Its check writes nothing, and fails where what a folder holds differs
 //! from what it would write.
+//!
+//! Its released check holds each version of a store's schema that a
+//! release carries to the folder that the first release to carry it had,
+//! byte for byte, and names each difference by its version, its event and
+//! that release (a-released-schema-version-never-changes). A release is a
+//! tag `v<major>.<minor>.<patch>` of the git repository that holds the
+//! schema's folder, read through the `git` on the caller's `PATH`
+//! (weir-schema-holds-each-released-version-to-its-first-release-tag-through-git).
 #![deny(missing_docs)]
 
 mod check;
 mod compare;
 mod document;
+mod git;
 mod json;
+mod released;
 mod rust;
 mod tree;
 mod typescript;
@@ -35,6 +45,7 @@ use std::fmt;
 pub use check::{check_schema, Event, Form, Refusal, Schema, Version};
 pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outputs};
 pub use document::documents;
+pub use released::{released, Change, ChangeKind, Released, ReleasedVersion};
 pub use rust::rust;
 pub use typescript::typescript;
 
