@@ -166,3 +166,57 @@ fn an_annotated_tag() {
     fs::write(root.join(event(1, "NoteWritten")), EDITED).unwrap();
     assert_eq!(lines(&released(&schema).unwrap()), [CHANGED]);
 }
+
+#[test]
+fn gits_environment_names_another_repository() {
+    let _one = one_at_a_time();
+    let repo = repository();
+    commit(repo.path(), &[(&event(1, "NoteWritten"), WRITTEN)], "notes");
+    git(repo.path(), &["tag", "v0.1.0"]);
+    let decoy = repository();
+    commit(
+        decoy.path(),
+        &[
+            (&event(1, "NoteWritten"), EDITED),
+            (&event(2, "NoteArchived"), EDITED),
+        ],
+        "decoy",
+    );
+    git(decoy.path(), &["tag", "v0.2.0"]);
+
+    let git_dir = decoy.path().join(".git");
+    std::env::set_var("GIT_DIR", &git_dir);
+    std::env::set_var("GIT_INDEX_FILE", git_dir.join("index"));
+    let held = released(&repo.path().join(SCHEMA));
+    std::env::remove_var("GIT_DIR");
+    std::env::remove_var("GIT_INDEX_FILE");
+
+    let held = held.unwrap();
+    assert_eq!(compared(&held), [(1, "v0.1.0")]);
+    assert_eq!(lines(&held), Vec::<String>::new());
+}
+
+#[test]
+fn a_folder_in_no_repository() {
+    let _one = one_at_a_time();
+    let folder = tempfile::tempdir().unwrap();
+    let schema = folder.path().join("schema");
+    fs::create_dir_all(schema.join("v1")).unwrap();
+    fs::write(schema.join("v1/NoteWritten.schema.json"), WRITTEN).unwrap();
+
+    // git looks for no repository above the temporary folder.
+    let ceiling = folder.path().canonicalize().unwrap();
+    std::env::set_var("GIT_CEILING_DIRECTORIES", &ceiling);
+    let answer = released(&schema);
+    std::env::remove_var("GIT_CEILING_DIRECTORIES");
+
+    let failure = answer.expect_err("a folder in no repository");
+    let Failure::Repository(path, words) = &failure else {
+        panic!("not named as in no repository: {failure:?}");
+    };
+    assert_eq!(path, &schema);
+    assert!(words.contains("not a git repository"), "{words}");
+    let line = failure.to_string();
+    assert!(line.contains(&schema.display().to_string()), "{line}");
+    assert!(!line.contains('\n'), "{line}");
+}
