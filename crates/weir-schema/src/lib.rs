@@ -24,6 +24,7 @@
 mod check;
 mod compare;
 mod document;
+mod git;
 mod json;
 mod released;
 mod rust;
@@ -36,7 +37,7 @@ use std::fmt;
 pub use check::{check_schema, Event, Form, Refusal, Schema, Version};
 pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outputs};
 pub use document::documents;
-pub use released::{Change, ChangeKind, Released, ReleasedVersion};
+pub use released::{released, Change, ChangeKind, Released, ReleasedVersion};
 pub use rust::rust;
 pub use typescript::typescript;
 

@@ -5,9 +5,12 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::Path;
 
 use crate::check::{event_stem, version_number, SHARED};
-use crate::tree::Tree;
+use crate::compare::Failure;
+use crate::git;
+use crate::tree::{read_schema, Tree};
 
 /// A release's tag, `v<major>.<minor>.<patch>`, with its three numbers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,4 +211,22 @@ pub(crate) fn hold(now: &Tree, releases: &[Release]) -> Released {
         }
     }
     answer
+}
+
+/// Holds each version of the store's schema at `schema_dir` that a release
+/// carries to its folder at the first release that carries it, byte for
+/// byte, and writes nothing. A release is a tag `v<major>.<minor>.<patch>`
+/// of the git repository that holds the folder, read through the `git` on
+/// the caller's `PATH`, at the path the folder has in it now
+/// (a-released-schema-version-never-changes,
+/// weir-schema-holds-each-released-version-to-its-first-release-tag-through-git).
+/// It judges no keyword: the schema's form is `check_schema`'s. A folder
+/// that cannot be read is [`Failure::Read`]; one in no repository, a `git`
+/// that cannot be run, or a release whose tree cannot be read, is
+/// [`Failure::Repository`].
+pub fn released(schema_dir: &Path) -> Result<Released, Failure> {
+    let now = read_schema(schema_dir).map_err(Failure::Read)?;
+    let releases = git::releases(schema_dir)
+        .map_err(|words| Failure::Repository(schema_dir.to_path_buf(), words))?;
+    Ok(hold(&now, &releases))
 }
