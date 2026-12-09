@@ -7,6 +7,7 @@ mod calls;
 mod check;
 mod closed;
 mod events;
+mod first_release;
 mod greetings;
 mod keywords;
 mod limits;
@@ -20,6 +21,7 @@ mod whole;
 
 use serde_json::json;
 
+use crate::released::{Release, Released, Tag};
 use crate::{check_schema, Form, Refusal, Schema, Tree};
 
 /// An event's file that keeps the form, naming `permission`.
@@ -63,4 +65,26 @@ fn names(refusals: &[Refusal], file: &str, pointer: &str) -> bool {
     refusals
         .iter()
         .any(|refusal| refusal.file == file && refusal.pointer == pointer)
+}
+
+/// The release tagged `tag`, whose schema's folder is `tree`.
+fn release(tag: &str, tree: Tree) -> Release {
+    Release {
+        tag: Tag::parse(tag).unwrap(),
+        tree,
+    }
+}
+
+/// Each difference of the released check, as the line it writes.
+fn lines(released: &Released) -> Vec<String> {
+    released.changes.iter().map(ToString::to_string).collect()
+}
+
+/// Each version the released check compared, with its first release.
+fn compared(released: &Released) -> Vec<(u32, &str)> {
+    released
+        .versions
+        .iter()
+        .map(|version| (version.number, version.release.as_str()))
+        .collect()
 }

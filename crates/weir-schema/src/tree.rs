@@ -45,6 +45,14 @@ impl Tree {
         self
     }
 
+    /// Each file of the tree, by its path in the folder, in path order.
+    pub(crate) fn files(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        self.entries.iter().filter_map(|(path, entry)| match entry {
+            Entry::File(bytes) => Some((path.as_str(), bytes.as_slice())),
+            Entry::Folder => None,
+        })
+    }
+
     fn parents(&mut self, path: &str) {
         let mut at = 0;
         while let Some(slash) = path[at..].find('/') {
