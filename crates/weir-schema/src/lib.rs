@@ -25,6 +25,7 @@ mod check;
 mod compare;
 mod document;
 mod json;
+mod released;
 mod rust;
 mod tree;
 mod typescript;

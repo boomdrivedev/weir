@@ -18,7 +18,7 @@ events are `NoteWritten` and `NoteArchived`.
 
 ## 1. weir-schema reads a release from its tag
 
-- [ ] 1.1 `crates/weir-schema/Cargo.toml` takes `proptest.workspace = true` among its dev-dependencies. `crates/weir-schema/src/released.rs` is a new module of the crate, declared in `src/lib.rs`. It gives the crate-private parse of design D2, which reads a tag as a release only where it is `v<major>.<minor>.<patch>` with no leading zero, and orders releases by their three numbers. `src/tests/release_tags.rs` holds one table test, `the_tags_read_as_releases`, with the cases of "Releases ordered by their numbers" and "Tags that are no release". True when `devenv shell -- moon run schema:test-files -- tests::release_tags::` passes.
+- [x] 1.1 `crates/weir-schema/Cargo.toml` takes `proptest.workspace = true` among its dev-dependencies. `crates/weir-schema/src/released.rs` is a new module of the crate, declared in `src/lib.rs`. It gives the crate-private parse of design D2, which reads a tag as a release only where it is `v<major>.<minor>.<patch>` with no leading zero, and orders releases by their three numbers. `src/tests/release_tags.rs` holds one table test, `the_tags_read_as_releases`, with the cases of "Releases ordered by their numbers" and "Tags that are no release". True when `devenv shell -- moon run schema:test-files -- tests::release_tags::` passes.
 
 ## 2. weir-schema holds each released version to its first release
 

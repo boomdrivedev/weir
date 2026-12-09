@@ -13,6 +13,7 @@ mod limits;
 mod notes;
 mod permission;
 mod references;
+mod release_tags;
 mod rust;
 mod versions;
 mod whole;
