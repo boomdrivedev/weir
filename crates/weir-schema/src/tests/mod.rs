@@ -18,6 +18,7 @@ mod permission;
 mod references;
 mod release_tags;
 mod released_folder;
+mod released_property;
 mod released_versions;
 mod rust;
 mod versions;
