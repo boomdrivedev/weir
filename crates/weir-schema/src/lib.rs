@@ -19,6 +19,14 @@
 //! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
 //! Its check writes nothing, and fails where what a folder holds differs
 //! from what it would write.
+//!
+//! Its released check holds each version of a store's schema that a
+//! release carries to the folder that the first release to carry it had,
+//! byte for byte, and names each difference by its version, its event and
+//! that release (a-released-schema-version-never-changes). A release is a
+//! tag `v<major>.<minor>.<patch>` of the git repository that holds the
+//! schema's folder, read through the `git` on the caller's `PATH`
+//! (weir-schema-holds-each-released-version-to-its-first-release-tag-through-git).
 #![deny(missing_docs)]
 
 mod check;

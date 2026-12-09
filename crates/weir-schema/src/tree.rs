@@ -97,8 +97,7 @@ impl fmt::Display for ReadError {
 impl std::error::Error for ReadError {}
 
 /// Reads the schema's folder at `dir` into a [`Tree`]: every folder and
-/// file beneath it, each by its path in the folder. It is the one function
-/// of the crate that touches the disk; it checks nothing.
+/// file beneath it, each by its path in the folder. It checks nothing.
 pub fn read_schema(dir: &Path) -> Result<Tree, ReadError> {
     let mut tree = Tree::new();
     read_folder(dir, "", &mut tree)?;
