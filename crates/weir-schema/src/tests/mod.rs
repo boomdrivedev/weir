@@ -15,6 +15,7 @@ mod notes;
 mod permission;
 mod references;
 mod release_tags;
+mod released_folder;
 mod rust;
 mod versions;
 mod whole;
