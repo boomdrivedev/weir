@@ -47,8 +47,9 @@ fn usage() -> String {
          weir schema gen <schema> [--calls] [--rust <dir>] [--typescript <dir>]\n      \
          write a store's Rust and its TypeScript, the latter by node, from its schema,\n      \
          or with --calls a schema of calls' Rust and TypeScript\n  \
-         weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>]\n      \
-         name each file where a folder differs from what weir schema gen writes\n",
+         weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>] [--released]\n      \
+         name each file where a folder differs from what weir schema gen writes,\n      \
+         and with --released each change to a version since the first release that carries it\n",
         signals_folder::HELP
     )
 }
@@ -80,7 +81,8 @@ enum Exit {
     /// error.
     Failed,
     /// `weir check` could not read its declaration, or `weir schema` its
-    /// schema's folder, and named it.
+    /// schema's folder or the releases of the repository that holds it, and
+    /// named it.
     NotRead,
     /// The command line asked for no command weir has.
     Usage,
@@ -387,10 +389,12 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let mut rust = None;
     let mut typescript = None;
     let mut form = weir_schema::Form::Store;
+    let mut released = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match *arg {
             "--calls" => form = weir_schema::Form::Calls,
+            "--released" if action == "check" => released = true,
             "--rust" => match args.next() {
                 Some(dir) => rust = Some(PathBuf::from(dir)),
                 None => return Exit::Usage,
@@ -407,7 +411,7 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let Some(schema) = schema else {
         return Exit::Usage;
     };
-    if rust.is_none() && typescript.is_none() {
+    if rust.is_none() && typescript.is_none() && !released {
         return Exit::Usage;
     }
     let outputs = weir_schema::Outputs {
@@ -418,18 +422,33 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let done = if action == "gen" {
         weir_schema::generate(&schema, &outputs).map(|()| Vec::new())
     } else {
-        weir_schema::check(&schema, &outputs)
+        weir_schema::check(&schema, &outputs).and_then(|differences| {
+            let mut lines: Vec<String> = differences.iter().map(ToString::to_string).collect();
+            if released {
+                let held = weir_schema::released(&schema)?;
+                lines.extend(held.changes.iter().map(ToString::to_string));
+            }
+            Ok(lines)
+        })
     };
     match done {
-        Ok(differences) if differences.is_empty() => Exit::Done,
-        Ok(differences) => {
-            for difference in differences {
-                let _ = writeln!(err, "weir {command}: {difference}");
+        Ok(lines) if lines.is_empty() => Exit::Done,
+        Ok(lines) => {
+            for line in lines {
+                let _ = writeln!(err, "weir {command}: {line}");
             }
             Exit::Failed
         }
         Err(weir_schema::Failure::Read(error)) => {
             let _ = writeln!(err, "weir {command}: {error}");
+            Exit::NotRead
+        }
+        Err(failure @ weir_schema::Failure::Repository(..)) => {
+            let _ = writeln!(
+                err,
+                "weir {command}: {}",
+                failure.to_string().replace('\n', " ")
+            );
             Exit::NotRead
         }
         Err(weir_schema::Failure::Refused(refusals)) => {

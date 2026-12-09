@@ -91,3 +91,40 @@ fn schema_check_names_a_folder_not_there() {
     assert_eq!(output.status.code(), Some(2));
     assert!(!rust.exists());
 }
+
+#[test]
+fn usage_no_check_named() {
+    for args in [
+        &["schema", "check", "schema"][..],
+        &["schema", "check", "schema", "--calls"],
+    ] {
+        let output = weir(args);
+        let usage = text(&output.stderr);
+        assert!(usage.starts_with("usage:"), "{args:?}");
+        assert!(
+            usage.contains(
+                "weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>] [--released]"
+            ),
+            "{args:?}: {usage}"
+        );
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+    }
+}
+
+#[test]
+fn usage_the_released_check_asked_of_gen() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    let rust = scratch.path().join("events");
+    let output = weir(&[
+        "schema",
+        "gen",
+        schema.to_str().unwrap(),
+        "--rust",
+        rust.to_str().unwrap(),
+        "--released",
+    ]);
+    assert!(text(&output.stderr).starts_with("usage:"));
+    assert_eq!(output.status.code(), Some(2));
+    assert!(!rust.exists(), "gen made the Rust's folder");
+}
