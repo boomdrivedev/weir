@@ -51,6 +51,10 @@ release as the line, so that the fix which returns version 1 passes.
 
 ## Decisions
 
+D1 to D6 are one decision in Boom,
+`weir-schema-holds-each-released-version-to-its-first-release-tag-through-git@ae5e16e28997`,
+proposed. Each doc comment of the check names it.
+
 ### D1. The check lives in weir-schema, beside check
 
 `weir-schema` gives `released(schema_dir: &Path) -> Result<Released,
