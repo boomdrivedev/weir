@@ -16,6 +16,7 @@ mod references;
 mod rust;
 mod stable_folder;
 mod stable_names;
+mod stable_property;
 mod stable_versions;
 mod versions;
 mod whole;
