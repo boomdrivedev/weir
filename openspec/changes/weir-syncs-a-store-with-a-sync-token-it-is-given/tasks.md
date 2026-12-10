@@ -32,8 +32,8 @@ of the test's own, and with `attached` left `None`.
 
 ## 3. The maker check takes the principal given
 
-- [ ] 3.1 Add `an_event_made_by_the_principal_given` to `src/tests/backend.rs`, with `spoken_with_maker` and a maker's field that names `principal-1`. True when `devenv shell -- moon run resident:test-files -- an_event_made_by_the_principal_given` passes.
-- [ ] 3.2 Add `an_event_made_by_another_than_the_principal_given` to `src/tests/backend.rs`, whose maker's field names the host `hst-21fe31dfa154a261626bf854046fd227`, and which looks for that value in the refusal's words. True when `devenv shell -- moon run resident:test-files -- an_event_made_by_another_than_the_principal_given` passes.
+- [x] 3.1 Add `an_event_made_by_the_principal_given` to `src/tests/backend.rs`, with `spoken_with_maker` and a maker's field that names `principal-1`. True when `devenv shell -- moon run resident:test-files -- an_event_made_by_the_principal_given` passes.
+- [x] 3.2 Add `an_event_made_by_another_than_the_principal_given` to `src/tests/backend.rs`, whose maker's field names the host `hst-21fe31dfa154a261626bf854046fd227`, and which looks for that value in the refusal's words. True when `devenv shell -- moon run resident:test-files -- an_event_made_by_another_than_the_principal_given` passes.
 
 ## Workflow follow-up
 

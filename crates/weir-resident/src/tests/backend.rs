@@ -423,3 +423,48 @@ fn an_event_made_by_another() {
 fn a_store_with_no_backend_checks_no_maker() {
     committed("local", ANOTHER).unwrap();
 }
+
+/// The commit of the tests' `v1.NoteWritten` whose maker's field, `text`,
+/// holds `maker`, to `notes_<drive>` of the drive [`NAMED`], opened with
+/// the maker's `Spoken` and a sync of the test's own as [`PRINCIPAL`],
+/// whose source refuses each ask, so that the store reaches no network.
+fn committed_given(maker: &str) -> Result<(), CommitError> {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Refusing::default());
+        let store = given_notes(state.path(), NAMED, spoken_with_maker(), tokens, &tasks)
+            .await
+            .unwrap();
+        assert!(
+            matches!(store.backend(), Backend::Given { principal, .. } if principal == PRINCIPAL),
+            "{:?}",
+            store.backend()
+        );
+        let committed = store.commit(vec![note("note-1", maker).into()]).await;
+        store.shut().await.unwrap();
+        committed
+    })
+}
+
+#[test]
+fn an_event_made_by_the_principal_given() {
+    committed_given(PRINCIPAL).unwrap();
+}
+
+#[test]
+fn an_event_made_by_another_than_the_principal_given() {
+    let refusal = committed_given(HOST).expect_err("the commit is refused");
+    match &refusal {
+        CommitError::Unfit { why, .. } => assert_eq!(
+            why,
+            &Unfit::Maker {
+                field: "text".to_string()
+            }
+        ),
+        other => panic!("{other:?}"),
+    }
+    let words = refusal.to_string();
+    assert!(words.contains("`text`"), "{words}");
+    assert!(!words.contains(HOST), "{words}");
+}
