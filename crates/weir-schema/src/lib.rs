@@ -19,6 +19,15 @@
 //! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
 //! Its check writes nothing, and fails where what a folder holds differs
 //! from what it would write.
+//!
+//! Its stable check, which a promotion to stable runs, holds each version
+//! that the stable release before carries to that release's folder, file
+//! for file and byte for byte, and names each difference
+//! (a-released-schema-version-never-changes). The caller names the stable
+//! release before as a revision of the git repository that holds the
+//! schema's folder, and the check reads that release's folder through git;
+//! it reads no tag, channel or network, and writes nothing
+//! (weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 #![deny(missing_docs)]
 
 mod check;
