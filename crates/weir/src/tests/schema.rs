@@ -91,3 +91,85 @@ fn schema_check_names_a_folder_not_there() {
     assert_eq!(output.status.code(), Some(2));
     assert!(!rust.exists());
 }
+
+/// A schema whose one event keeps the form, its file holding `title`.
+fn notes_schema(dir: &Path, title: &str) {
+    std::fs::create_dir_all(dir.join("v1")).unwrap();
+    std::fs::write(
+        dir.join("v1/NoteWritten.schema.json"),
+        format!(
+            r#"{{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "{title}",
+  "x-permission": "note.write",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text"],
+  "properties": {{"text": {{"type": "string"}}}}
+}}
+"#
+        ),
+    )
+    .unwrap();
+}
+
+/// Whether the usage names `--stable <revision>` on the line of `weir
+/// schema check`.
+fn usage_names_stable(stderr: &str) -> bool {
+    stderr.starts_with("usage:")
+        && stderr.lines().any(|line| {
+            line.contains("weir schema check <schema>") && line.contains("--stable <revision>")
+        })
+}
+
+#[test]
+fn usage_no_check_named() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    notes_schema(&schema, "a note written");
+    let output = weir(&["schema", "check", schema.to_str().unwrap()]);
+    assert!(
+        usage_names_stable(text(&output.stderr)),
+        "{}",
+        text(&output.stderr)
+    );
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn usage_the_stable_check_asked_of_gen() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    notes_schema(&schema, "a note written");
+    let rust = scratch.path().join("events");
+    let output = weir(&[
+        "schema",
+        "gen",
+        schema.to_str().unwrap(),
+        "--rust",
+        rust.to_str().unwrap(),
+        "--stable",
+        "v0.1.0",
+    ]);
+    assert!(
+        usage_names_stable(text(&output.stderr)),
+        "{}",
+        text(&output.stderr)
+    );
+    assert!(!rust.exists(), "gen made the Rust's folder");
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn usage_the_stable_check_with_no_revision() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    notes_schema(&schema, "a note written");
+    let output = weir(&["schema", "check", schema.to_str().unwrap(), "--stable"]);
+    assert!(
+        usage_names_stable(text(&output.stderr)),
+        "{}",
+        text(&output.stderr)
+    );
+    assert_eq!(output.status.code(), Some(2));
+}
