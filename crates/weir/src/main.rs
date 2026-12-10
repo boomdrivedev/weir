@@ -17,7 +17,12 @@
 //! gen` writes a store's Rust and TypeScript from its schema, or with
 //! `--calls` a schema of calls', and `weir schema check` fails where a
 //! folder differs from what it writes
-//! (each-stores-events-have-one-schema-and-one-generator).
+//! (each-stores-events-have-one-schema-and-one-generator). With `--stable
+//! <revision>`, `weir schema check` also holds each version that the
+//! stable release before, the revision named, carries to that release's
+//! folder, and fails on each difference, as a promotion to stable runs it
+//! (a-released-schema-version-never-changes,
+//! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 
 mod conform;
 
@@ -47,8 +52,9 @@ fn usage() -> String {
          weir schema gen <schema> [--calls] [--rust <dir>] [--typescript <dir>]\n      \
          write a store's Rust and its TypeScript, the latter by node, from its schema,\n      \
          or with --calls a schema of calls' Rust and TypeScript\n  \
-         weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>]\n      \
-         name each file where a folder differs from what weir schema gen writes\n",
+         weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>] [--stable <revision>]\n      \
+         name each file where a folder differs from what weir schema gen writes, and with\n      \
+         --stable each file of a version the stable release <revision> carries that differs from it\n",
         signals_folder::HELP
     )
 }
@@ -381,16 +387,30 @@ fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
 /// one a line, and exits 1. A schema refused is named a refusal a line, and
 /// a TypeScript node could not write in one line, each exiting 1 with no
 /// file written; a schema's folder that cannot be read is named, exiting 2.
+///
+/// check alone takes `--stable <revision>`, the stable release before as a
+/// revision of the git repository that holds the schema's folder. Once the
+/// schema is read and accepted, check also names each file of a version
+/// that the stable release carries which differs from that release's
+/// folder, one a line after the other check's, and exits 1 where any
+/// does; a repository or a revision it cannot read is named in one line,
+/// exiting 2 (a-released-schema-version-never-changes,
+/// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let command = format!("schema {action}");
     let mut schema = None;
     let mut rust = None;
     let mut typescript = None;
+    let mut stable = None;
     let mut form = weir_schema::Form::Store;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match *arg {
             "--calls" => form = weir_schema::Form::Calls,
+            "--stable" if action == "check" => match args.next() {
+                Some(revision) => stable = Some(*revision),
+                None => return Exit::Usage,
+            },
             "--rust" => match args.next() {
                 Some(dir) => rust = Some(PathBuf::from(dir)),
                 None => return Exit::Usage,
@@ -407,7 +427,7 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let Some(schema) = schema else {
         return Exit::Usage;
     };
-    if rust.is_none() && typescript.is_none() {
+    if rust.is_none() && typescript.is_none() && stable.is_none() {
         return Exit::Usage;
     }
     let outputs = weir_schema::Outputs {
@@ -416,9 +436,9 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
         typescript: typescript.as_deref(),
     };
     let done = if action == "gen" {
-        weir_schema::generate(&schema, &outputs).map(|()| Vec::new())
+        weir_schema::generate(&schema, &outputs).map(|()| Vec::<String>::new())
     } else {
-        weir_schema::check(&schema, &outputs)
+        checked(&schema, &outputs, stable)
     };
     match done {
         Ok(differences) if differences.is_empty() => Exit::Done,
@@ -438,8 +458,38 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
             }
             Exit::Failed
         }
+        Err(failure @ weir_schema::Failure::Repository { .. }) => {
+            let _ = writeln!(
+                err,
+                "weir {command}: {}",
+                failure.to_string().replace('\n', " ")
+            );
+            Exit::NotRead
+        }
         Err(failure) => failed(&command, &failure.to_string(), err),
     }
+}
+
+/// `weir schema check`'s differences, each as its line: those of the
+/// check, over the folders `outputs` names, which may be none, then, where
+/// `stable` names the stable release before, those of the stable check,
+/// which runs only once the schema is read and accepted
+/// (a-released-schema-version-never-changes,
+/// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+fn checked(
+    schema: &Path,
+    outputs: &weir_schema::Outputs,
+    stable: Option<&str>,
+) -> Result<Vec<String>, weir_schema::Failure> {
+    let mut lines: Vec<String> = weir_schema::check(schema, outputs)?
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    if let Some(release) = stable {
+        let held = weir_schema::stable(schema, release)?;
+        lines.extend(held.changes.iter().map(ToString::to_string));
+    }
+    Ok(lines)
 }
 
 /// Says on standard error, in one line, why the command did not finish.

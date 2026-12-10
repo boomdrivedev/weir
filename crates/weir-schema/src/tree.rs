@@ -54,6 +54,21 @@ impl Tree {
         }
     }
 
+    /// Each file beneath the folder at `folder`, at any depth, by its path
+    /// below it, in path order.
+    pub(crate) fn files_in(&self, folder: &str) -> BTreeMap<&str, &[u8]> {
+        self.entries
+            .iter()
+            .filter_map(|(path, entry)| {
+                let below = path.strip_prefix(folder)?.strip_prefix('/')?;
+                match entry {
+                    Entry::File(bytes) => Some((below, bytes.as_slice())),
+                    Entry::Folder => None,
+                }
+            })
+            .collect()
+    }
+
     /// The entries directly in the folder at `folder`, or in the schema's
     /// folder itself where `folder` is empty, by name, in name order.
     pub fn children(&self, folder: &str) -> Vec<(&str, &Entry)> {
@@ -89,8 +104,7 @@ impl fmt::Display for ReadError {
 impl std::error::Error for ReadError {}
 
 /// Reads the schema's folder at `dir` into a [`Tree`]: every folder and
-/// file beneath it, each by its path in the folder. It is the one function
-/// of the crate that touches the disk; it checks nothing.
+/// file beneath it, each by its path in the folder. It checks nothing.
 pub fn read_schema(dir: &Path) -> Result<Tree, ReadError> {
     let mut tree = Tree::new();
     read_folder(dir, "", &mut tree)?;
