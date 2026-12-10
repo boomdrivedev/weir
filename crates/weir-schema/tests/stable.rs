@@ -191,3 +191,27 @@ fn reads_a_commit_given_by_its_id() {
         )]
     );
 }
+
+#[test]
+fn reads_when_gits_environment_names_another_repository() {
+    let repository = Repository::new();
+    repository.write("v1/NoteWritten.schema.json", &event("a note written"));
+    repository.commit("the notes' schema");
+    repository.git(&["tag", "v0.1.0"]);
+    let other = Repository::new();
+    other.write("v1/NoteWritten.schema.json", &event("another note"));
+    other.write("v2/NoteWritten.schema.json", &event("another note"));
+    other.commit("another schema");
+    other.git(&["tag", "v0.1.0"]);
+    let git_dir = other.root.join(".git");
+
+    std::env::set_var("GIT_DIR", &git_dir);
+    std::env::set_var("GIT_INDEX_FILE", git_dir.join("index"));
+    let answer = stable(&repository.schema(), "v0.1.0");
+    std::env::remove_var("GIT_DIR");
+    std::env::remove_var("GIT_INDEX_FILE");
+
+    let answer = answer.unwrap_or_else(|failure| panic!("failed: {failure}"));
+    assert_eq!(answer.versions, [1], "the check read the other repository");
+    assert_eq!(lines(&answer), Vec::<String>::new());
+}
