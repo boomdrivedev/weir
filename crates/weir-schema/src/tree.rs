@@ -54,6 +54,21 @@ impl Tree {
         }
     }
 
+    /// Each file beneath the folder at `folder`, at any depth, by its path
+    /// below it, in path order.
+    pub(crate) fn files_in(&self, folder: &str) -> BTreeMap<&str, &[u8]> {
+        self.entries
+            .iter()
+            .filter_map(|(path, entry)| {
+                let below = path.strip_prefix(folder)?.strip_prefix('/')?;
+                match entry {
+                    Entry::File(bytes) => Some((below, bytes.as_slice())),
+                    Entry::Folder => None,
+                }
+            })
+            .collect()
+    }
+
     /// The entries directly in the folder at `folder`, or in the schema's
     /// folder itself where `folder` is empty, by name, in name order.
     pub fn children(&self, folder: &str) -> Vec<(&str, &Entry)> {

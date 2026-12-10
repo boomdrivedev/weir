@@ -26,6 +26,7 @@ mod compare;
 mod document;
 mod json;
 mod rust;
+mod stable;
 mod tree;
 mod typescript;
 
@@ -36,6 +37,7 @@ pub use check::{check_schema, Event, Form, Refusal, Schema, Version};
 pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outputs};
 pub use document::documents;
 pub use rust::rust;
+pub use stable::{Change, Changed, Stable};
 pub use typescript::typescript;
 
 /// The files the generator writes into one folder: each file's contents by

@@ -117,7 +117,7 @@ impl Event {
 }
 
 /// The file of the definitions a version's events share.
-const SHARED: &str = "shared.schema.json";
+pub(crate) const SHARED: &str = "shared.schema.json";
 
 /// The ending of an event's or a body's file.
 const EVENT_FILE: &str = ".schema.json";
@@ -955,7 +955,7 @@ fn is_permission(permission: &str) -> bool {
 
 /// The name of the event whose file is `file`, `<Name>.schema.json`: a
 /// capital letter, then letters and digits.
-fn event_stem(file: &str) -> Option<&str> {
+pub(crate) fn event_stem(file: &str) -> Option<&str> {
     let stem = file.strip_suffix(EVENT_FILE)?;
     let mut chars = stem.chars();
     (chars.next()?.is_ascii_uppercase() && chars.all(|c| c.is_ascii_alphanumeric())).then_some(stem)
@@ -963,7 +963,7 @@ fn event_stem(file: &str) -> Option<&str> {
 
 /// The number of a version's folder, `v<N>`: a whole number from 1, with no
 /// leading zero.
-fn version_number(name: &str) -> Option<u32> {
+pub(crate) fn version_number(name: &str) -> Option<u32> {
     let digits = name.strip_prefix('v')?;
     if digits.is_empty() || digits.starts_with('0') || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
