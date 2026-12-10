@@ -1,6 +1,9 @@
 //! `weir schema gen` and `weir schema check` over a schema refused, or
-//! given no output or no folder: the command's `run`, in this process,
-//! which runs no `node` on these paths.
+//! given no output or no folder, and `weir schema check --stable` over git
+//! repositories made in temporary folders, each git run of the tests' own
+//! with the host's git configuration shut out: the command's `run`, in this
+//! process, which runs no `node` on these paths
+//! (a-released-schema-version-never-changes).
 
 use std::path::Path;
 
@@ -170,6 +173,161 @@ fn usage_the_stable_check_with_no_revision() {
         usage_names_stable(text(&output.stderr)),
         "{}",
         text(&output.stderr)
+    );
+    assert_eq!(output.status.code(), Some(2));
+}
+
+/// Runs git in `dir`, as the test's own identity, with the host's git
+/// configuration shut out and nothing signed; fails the test with git's
+/// words where git fails.
+fn git(dir: &Path, args: &[&str]) {
+    let mut command = std::process::Command::new("git");
+    command
+        .args(["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_SYSTEM", "/dev/null")
+        .env("GIT_AUTHOR_NAME", "Notes Test")
+        .env("GIT_AUTHOR_EMAIL", "notes@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Notes Test")
+        .env("GIT_COMMITTER_EMAIL", "notes@example.invalid")
+        .env("LC_ALL", "C");
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_QUARANTINE_PATH",
+    ] {
+        command.env_remove(name);
+    }
+    let output = command
+        .output()
+        .unwrap_or_else(|error| panic!("git is not on PATH: {error}"));
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A git repository in a temporary folder whose tag `v0.1.0` holds the
+/// notes' schema at `schema`, and the schema's folder.
+fn released() -> (tempfile::TempDir, std::path::PathBuf) {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path();
+    git(root, &["init", "-q", "-b", "main"]);
+    let schema = root.join("schema");
+    notes_schema(&schema, "a note written");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "the notes' schema"]);
+    git(root, &["tag", "v0.1.0"]);
+    (scratch, schema)
+}
+
+/// `weir schema check <schema> [extra...] --stable <revision>`.
+fn stable_check(schema: &Path, extra: &[&str], revision: &str) -> super::common::Output {
+    let mut args = vec!["schema", "check", schema.to_str().unwrap()];
+    args.extend_from_slice(extra);
+    args.extend(["--stable", revision]);
+    weir(&args)
+}
+
+#[test]
+fn stable_carried_versions_as_the_stable_release_held_them() {
+    let (_scratch, schema) = released();
+    let output = stable_check(&schema, &[], "v0.1.0");
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn stable_a_carried_event_changed() {
+    let (_scratch, schema) = released();
+    notes_schema(&schema, "a note, written");
+    let output = stable_check(&schema, &[], "v0.1.0");
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(
+        lines,
+        ["weir schema check: v1.NoteWritten: changed since the stable release v0.1.0"]
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn stable_both_checks_fail() {
+    let (scratch, schema) = released();
+    notes_schema(&schema, "a note, written");
+    let rust = scratch.path().join("events");
+    let generated = weir(&[
+        "schema",
+        "gen",
+        schema.to_str().unwrap(),
+        "--rust",
+        rust.to_str().unwrap(),
+    ]);
+    assert_eq!(
+        generated.status.code(),
+        Some(0),
+        "{}",
+        text(&generated.stderr)
+    );
+    let path = rust.join("v1.rs");
+    let mut bytes = std::fs::read(&path).unwrap();
+    let last = bytes.len() - 2;
+    bytes[last] ^= 1;
+    std::fs::write(&path, &bytes).unwrap();
+    let output = stable_check(&schema, &["--rust", rust.to_str().unwrap()], "v0.1.0");
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].contains("v1.rs"), "{lines:?}");
+    assert_eq!(
+        lines[1],
+        "weir schema check: v1.NoteWritten: changed since the stable release v0.1.0"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn stable_a_schema_refused_with_stable() {
+    let (_scratch, schema) = released();
+    refused_schema(&schema);
+    let output = stable_check(&schema, &[], "v0.1.0");
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].contains("v1/NoteWritten.schema.json") && lines[0].contains("/x-permission"),
+        "{lines:?}"
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn stable_a_schema_in_no_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let schema = scratch.path().join("schema");
+    notes_schema(&schema, "a note written");
+    let output = stable_check(&schema, &[], "v0.1.0");
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains(schema.to_str().unwrap()), "{lines:?}");
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn stable_a_revision_the_repository_does_not_hold() {
+    let (_scratch, schema) = released();
+    let output = stable_check(&schema, &[], "v9.9.9");
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].contains(schema.to_str().unwrap()) && lines[0].contains("v9.9.9"),
+        "{lines:?}"
     );
     assert_eq!(output.status.code(), Some(2));
 }
