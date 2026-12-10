@@ -4,10 +4,22 @@
 //! store's sync health, how a failed pull or push is tried again, the
 //! watch on LiveStore's backend, and the TLS setup for the sync's socket.
 //!
-//! A store syncs only with its own object in the cloud, and only while
-//! `host.toml` names the store's drive. Otherwise it has no backend and
-//! nothing leaves the host
-//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//! A store syncs only with its own object in the cloud, through one of two
+//! ways that its tool gives when it opens the store: `host.toml`, while
+//! the file names the store's drive, with sync tokens that the host's key
+//! asks for; or a sync of the tool's own, the cloud's origin, the
+//! principal as which it syncs and a source of sync tokens, with no
+//! `host.toml` and no key. Otherwise, and for the drive `local`, it has no
+//! backend and nothing leaves the host
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+//! a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
+//!
+//! weir asks the tool's source for a token only where the token that the
+//! sync holds is due, as `weir-attach` asks the cloud for an attached host
+//! (a-sync-token-is-renewed-five-minutes-before-its-end). A failure of
+//! either source is kept by one rule: the cloud's refusal of the ask stops
+//! the asks for an hour, and each other failure fails its own connection
+//! alone (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
 //!
 //! The watch wraps the backend of a store's sync, passes each call to it,
 //! and keeps the last failure of a connection, of an item of a pull, of a
@@ -72,23 +84,44 @@ pub enum Backend {
         /// (an-agent-acts-as-a-principal-of-its-own).
         host: String,
     },
+    /// The store's object in the cloud at `origin`, synced with the sync
+    /// tokens that its tool gives, as `principal`, with no `host.toml`
+    /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity,
+    /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    Given {
+        /// The cloud's origin, as the tool gives it.
+        origin: Origin,
+        /// The principal as which the cloud takes the tool's tokens, as
+        /// the tool names it (an-agent-acts-as-a-principal-of-its-own).
+        principal: String,
+    },
 }
 
 /// Where a store's sync gets its tokens: the seam between the sync and the
-/// cloud. Before each connection, the sync awaits its ask on the store's
-/// runtime, as a future and not as a blocking task, with the store's id,
-/// the token the sync already holds, and the store's halt, which is set
-/// once the store shuts, so the shut ends an ask in flight
-/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
+/// cloud. A store syncs through `host.toml`, whose source is
+/// [`AttachedTokens`], or through the sync that its tool gives, whose
+/// source is the tool's own. Before each connection, the sync awaits its
+/// ask on the store's runtime, as a future and not as a blocking task,
+/// with the store's id, the token the sync already holds, and the store's
+/// halt, which is set once the store shuts, so the shut ends an ask in
+/// flight (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 /// a-halt-can-be-awaited-on-tokios-notify). The ask is a boxed future, so
 /// a source of tokens stays a trait object.
+///
+/// weir asks a tool's own source only where the token that the sync holds
+/// is due, or is for another store, and refuses a token that the source
+/// gives for another store
+/// (a-sync-token-is-renewed-five-minutes-before-its-end).
 pub trait Tokens: Send + Sync {
     /// A sync token for the store `store_id`, given `held`, the token the
     /// sync already holds, ended at once by `halt`. On failure, the error
-    /// is the one `weir-attach` returns, whose message contains no part of
-    /// a token, a statement or a key. If the error is the cloud's refusal
-    /// of the ask, the sync asks for no token for [`REFUSAL_KEPT_FOR`];
-    /// any other error leaves LiveStore's backoff to ask again.
+    /// is a `weir-attach` error, whose message contains no part of a
+    /// token, a statement or a key; a tool's own source gives the cloud's
+    /// typed refusal of its ask as [`Failure::Refused`]. Both sources'
+    /// failures are kept by one rule: if the error is the cloud's refusal
+    /// of the ask, the sync asks for no token for [`REFUSAL_KEPT_FOR`]; any
+    /// other error leaves LiveStore's backoff to ask again
+    /// (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
     fn token<'a>(
         &'a self,
         store_id: &'a str,
@@ -158,6 +191,60 @@ impl Tokens for AttachedTokens {
     }
 }
 
+/// The source of a store's sync tokens that a sync of the tool's own
+/// gives, as the store's sync asks it: the tool's source, asked only where
+/// the token that the sync holds is due. Where the held token is for the
+/// store and not due by [`SyncToken::due`] at the system clock's time, it
+/// gives that token back and asks the tool's source nothing. Otherwise it
+/// asks the tool's source, giving the held token and the store's halt. So
+/// weir keeps the rule of when a token is renewed, as `weir-attach` keeps
+/// it for an attached host, and no tool writes it again
+/// (a-sync-token-is-renewed-five-minutes-before-its-end).
+///
+/// A token that the tool's source gives for another store fails the ask
+/// with [`CallError::Given`], in words that name both stores and no part of
+/// the token, as `weir-attach` refuses the Worker's token of another store.
+/// So the sync holds no such token, keeps no refusal, and asks again at the
+/// next connection.
+pub(crate) struct GivenTokens {
+    tokens: Arc<dyn Tokens>,
+}
+
+impl GivenTokens {
+    /// The tool's source `tokens`, asked only where the held token is due.
+    pub(crate) fn new(tokens: Arc<dyn Tokens>) -> GivenTokens {
+        GivenTokens { tokens }
+    }
+}
+
+impl Tokens for GivenTokens {
+    fn token<'a>(
+        &'a self,
+        store_id: &'a str,
+        held: Option<SyncToken>,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<SyncToken, CallError>> + Send + 'a>> {
+        match held {
+            Some(held) if held.store() == store_id && !held.due(OffsetDateTime::now_utc()) => {
+                Box::pin(std::future::ready(Ok(held)))
+            }
+            held => {
+                let asked = self.tokens.token(store_id, held, halt);
+                Box::pin(async move {
+                    let given = asked.await?;
+                    if given.store() != store_id {
+                        return Err(CallError::Given(format!(
+                            "the tool's source gave a sync token of the store {}, and the ask was for {store_id}",
+                            given.store()
+                        )));
+                    }
+                    Ok(given)
+                })
+            }
+        }
+    }
+}
+
 /// What a tool on an attached host passes when it opens a store: the path
 /// of `host.toml`, which names the drives that sync, and where the store's
 /// sync tokens come from.
@@ -177,21 +264,72 @@ impl fmt::Debug for Attached {
     }
 }
 
-/// The backend for a store of the drive `drive`. It is the cloud's object
-/// at `host.toml`'s origin, synced as the host that the file attaches,
-/// when the file names the drive. There is no
-/// backend when no `host.toml` path is given, when no file is at the path,
-/// or when the file names only other drives. A `host.toml` that cannot be
-/// read makes the open fail, naming the file and each problem. The drive
-/// `local` never syncs, so opening one of its stores does not read
-/// `host.toml` at all and gives no backend
+/// What a tool passes when it opens a store with a sync of its own, in
+/// place of `host.toml`: the cloud's origin, the principal as which the
+/// cloud takes the tool's tokens, and where the store's sync tokens come
+/// from. weir reads no `host.toml` and no key for it
+/// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity,
+/// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+#[derive(Clone)]
+pub struct Given {
+    /// The cloud's origin.
+    pub origin: Origin,
+    /// The principal as which the cloud takes the tool's tokens, against
+    /// which the commit checks each event that names its maker
+    /// (an-agent-acts-as-a-principal-of-its-own).
+    pub principal: String,
+    /// Where the store's sync tokens come from.
+    pub tokens: Arc<dyn Tokens>,
+}
+
+impl fmt::Debug for Given {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Given")
+            .field("origin", &self.origin)
+            .field("principal", &self.principal)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The backend for a store of the drive `drive`, opened with `attached`,
+/// the path of `host.toml`, or with `given`, a sync of the tool's own. An
+/// opening that gives both is refused, naming both, as a store syncs
+/// through one of them. The drive `local` never syncs, so opening one of
+/// its stores reads no `host.toml` and gives no backend
 /// (an-unattached-host-keeps-one-drive-of-its-own-named-local).
+///
+/// With `given`, the backend is the cloud's object at its origin, synced
+/// as its principal, and no `host.toml` is read
+/// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
+///
+/// With `attached`, it is the cloud's object at `host.toml`'s origin,
+/// synced as the host that the file attaches, when the file names the
+/// drive. There is no backend when no file is at the path, or when the
+/// file names only other drives. A `host.toml` that cannot be read makes
+/// the open fail, naming the file and each problem
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive). With
+/// neither, there is no backend.
 pub(crate) fn backend_of(
     drive: &DriveId,
     attached: Option<&Attached>,
+    given: Option<&Given>,
 ) -> Result<Backend, OpenError> {
-    let Some(attached) = attached.filter(|_| !drive.is_local()) else {
-        return Ok(Backend::None);
+    let attached = match (attached, given) {
+        (Some(attached), Some(given)) => {
+            return Err(OpenError::AttachedAndGiven {
+                host_toml: attached.host_toml.clone(),
+                origin: given.origin.clone(),
+            })
+        }
+        _ if drive.is_local() => return Ok(Backend::None),
+        (None, Some(given)) => {
+            return Ok(Backend::Given {
+                origin: given.origin.clone(),
+                principal: given.principal.clone(),
+            })
+        }
+        (None, None) => return Ok(Backend::None),
+        (Some(attached), None) => attached,
     };
     match read_attachment(&attached.host_toml).map_err(OpenError::Attachment)? {
         Some(attachment)
@@ -226,7 +364,12 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// The leader's sync options for a store with the backend `backend`, with
 /// the memory of its sync's health where the backend is the cloud's
 /// object, or a refusal naming the cloud's origin when its address does
-/// not parse.
+/// not parse. `tokens` is the source of the store's sync tokens that its
+/// opening gives: `host.toml`'s, or the tool's own, which the sync asks
+/// through [`GivenTokens`], so only where the token it holds is due
+/// (a-sync-token-is-renewed-five-minutes-before-its-end). Both backends
+/// sync alike, at the same address, under the same retries, watch and
+/// memory of the health.
 ///
 /// Where the leader stops on a fault of its own, such as a materializer
 /// that fails or a disk that is full, it records the cause, whatever the
@@ -259,37 +402,40 @@ pub(crate) fn leader_sync(
     halt: &Halt,
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
 ) -> Result<(SyncOptions, Option<Arc<Memory>>), OpenError> {
-    Ok(match (backend, tokens) {
-        (Backend::Cloud { origin, .. }, Some(tokens)) => {
-            let memory = Memory::new(halt);
+    let (origin, tokens) = match (backend, tokens) {
+        (Backend::Cloud { origin, .. }, Some(tokens)) => (origin, tokens),
+        (Backend::Given { origin, .. }, Some(tokens)) => (
+            origin,
+            Arc::new(GivenTokens::new(tokens)) as Arc<dyn Tokens>,
+        ),
+        _ => {
             let sync = SyncOptions {
-                backend: Some(watched(
-                    memory.clone(),
-                    tried_again(make(
-                        url_of(origin)?.as_str(),
-                        ClientOptions {
-                            upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
-                            connect_timeout: Some(TRY_FOR),
-                            ..ClientOptions::default()
-                        },
-                    )),
-                )),
-                live_pull: Some(true),
-                initial_sync: InitialSyncOptions::Skip,
                 on_sync_error: OnSyncError::Shutdown,
-                on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
                 ..SyncOptions::default()
             };
-            (sync, Some(memory))
+            return Ok((sync, None));
         }
-        _ => (
-            SyncOptions {
-                on_sync_error: OnSyncError::Shutdown,
-                ..SyncOptions::default()
-            },
-            None,
-        ),
-    })
+    };
+    let memory = Memory::new(halt);
+    let sync = SyncOptions {
+        backend: Some(watched(
+            memory.clone(),
+            tried_again(make(
+                url_of(origin)?.as_str(),
+                ClientOptions {
+                    upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
+                    connect_timeout: Some(TRY_FOR),
+                    ..ClientOptions::default()
+                },
+            )),
+        )),
+        live_pull: Some(true),
+        initial_sync: InitialSyncOptions::Skip,
+        on_sync_error: OnSyncError::Shutdown,
+        on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
+        ..SyncOptions::default()
+    };
+    Ok((sync, Some(memory)))
 }
 
 /// The backend that `make` makes, changed so that the leader can stop with

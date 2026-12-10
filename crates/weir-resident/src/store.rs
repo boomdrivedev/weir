@@ -36,11 +36,12 @@ use livestore_sync_cf::transport::ClientOptions;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+use weir_attach::Origin;
 use weir_bounded::Halt;
 
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{Memory, SyncHealth};
-use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend};
+use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given};
 
 /// The folder in the tool's state that holds its stores, one subfolder per
 /// store, named by the store's id.
@@ -162,6 +163,17 @@ pub enum OpenError {
         /// Why the address could not be formed.
         why: String,
     },
+    /// The tool gave both the path of a `host.toml` and a sync of its own,
+    /// and a store syncs through one of them
+    /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity,
+    /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    /// Nothing was made and no lock was taken.
+    AttachedAndGiven {
+        /// The path of `host.toml` that the tool gave.
+        host_toml: PathBuf,
+        /// The cloud's origin of the sync that the tool gave.
+        origin: Origin,
+    },
     /// Another leader holds the store in this folder.
     Held(PathBuf),
     /// LiveStore's lock on the event log was still held when the opening's
@@ -207,6 +219,11 @@ impl fmt::Display for OpenError {
             OpenError::Origin { origin, why } => write!(
                 f,
                 "the cloud's origin `{origin}` gives no address of a store's sync: {why}"
+            ),
+            OpenError::AttachedAndGiven { host_toml, origin } => write!(
+                f,
+                "the store did not open, as its tool gave both the host.toml at {} and a sync of its own with the cloud at {origin}, and a store syncs through one of them",
+                host_toml.display()
             ),
             OpenError::Held(folder) => write!(
                 f,
@@ -354,14 +371,20 @@ pub struct Opening {
     /// its maker.
     pub spoken: Spoken,
     /// The path of `host.toml` and where the store's sync tokens come
-    /// from, or `None` for a tool that never syncs.
+    /// from, or `None` for a tool that never syncs through `host.toml`.
     pub attached: Option<Attached>,
+    /// A sync of the tool's own, in place of `host.toml`: the cloud's
+    /// origin, the principal as which the store syncs, and where its sync
+    /// tokens come from, or `None` for a tool that gives none. An opening
+    /// that gives both this and `attached` is refused
+    /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
+    pub given: Option<Given>,
 }
 
 impl Opening {
     /// An opening of the store `name` for the drive `drive`, in the state
     /// folder `state`, with the schema `schema`, the store as the cloud
-    /// speaks it `spoken`, and no `host.toml`.
+    /// speaks it `spoken`, no `host.toml` and no sync of the tool's own.
     pub fn new(
         state: &Path,
         name: &str,
@@ -376,6 +399,7 @@ impl Opening {
             schema,
             spoken,
             attached: None,
+            given: None,
         }
     }
 }
@@ -390,8 +414,9 @@ pub struct OpenStore {
     client_id: String,
     backend: Backend,
     spoken: Spoken,
-    /// The host of its backend in the cloud, as which it syncs, or none
-    /// with no backend.
+    /// The principal as which it syncs with its backend in the cloud: the
+    /// host that `host.toml` attaches, or the principal that its tool
+    /// gives. None with no backend.
     principal: Option<String>,
     health: Option<HealthSources>,
     parts: Parts,
@@ -471,13 +496,17 @@ pub(crate) async fn open_with(
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
     let id = store_id(&name, &drive);
-    let backend = backend_of(&drive, opening.attached.as_ref())?;
+    let backend = backend_of(&drive, opening.attached.as_ref(), opening.given.as_ref())?;
     let principal = match &backend {
         Backend::Cloud { host, .. } => Some(host.clone()),
+        Backend::Given { principal, .. } => Some(principal.clone()),
         Backend::None => None,
     };
     let halt = Halt::default();
-    let tokens = opening.attached.map(|attached| attached.tokens);
+    let tokens = opening
+        .attached
+        .map(|attached| attached.tokens)
+        .or(opening.given.map(|given| given.tokens));
     let (sync, memory) = leader_sync(&backend, &id, tokens, &halt, make)?;
     let folder = opening.state.join(STORES).join(&id);
     let at = |why: String| OpenError::Folder {
