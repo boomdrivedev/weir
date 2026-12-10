@@ -4,10 +4,22 @@
 //! store's sync health, how a failed pull or push is tried again, the
 //! watch on LiveStore's backend, and the TLS setup for the sync's socket.
 //!
-//! A store syncs only with its own object in the cloud, and only while
-//! `host.toml` names the store's drive. Otherwise it has no backend and
-//! nothing leaves the host
-//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//! A store syncs only with its own object in the cloud, through one of two
+//! ways that its tool gives when it opens the store: `host.toml`, while
+//! the file names the store's drive, with sync tokens that the host's key
+//! asks for; or a sync of the tool's own, the cloud's origin, the
+//! principal as which it syncs and a source of sync tokens, with no
+//! `host.toml` and no key. Otherwise, and for the drive `local`, it has no
+//! backend and nothing leaves the host
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+//! a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
+//!
+//! weir asks the tool's source for a token only where the token that the
+//! sync holds is due, as `weir-attach` asks the cloud for an attached host
+//! (a-sync-token-is-renewed-five-minutes-before-its-end). A failure of
+//! either source is kept by one rule: the cloud's refusal of the ask stops
+//! the asks for an hour, and each other failure fails its own connection
+//! alone (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
 //!
 //! The watch wraps the backend of a store's sync, passes each call to it,
 //! and keeps the last failure of a connection, of an item of a pull, of a
@@ -86,20 +98,30 @@ pub enum Backend {
 }
 
 /// Where a store's sync gets its tokens: the seam between the sync and the
-/// cloud. Before each connection, the sync awaits its ask on the store's
-/// runtime, as a future and not as a blocking task, with the store's id,
-/// the token the sync already holds, and the store's halt, which is set
-/// once the store shuts, so the shut ends an ask in flight
-/// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
+/// cloud. A store syncs through `host.toml`, whose source is
+/// [`AttachedTokens`], or through the sync that its tool gives, whose
+/// source is the tool's own. Before each connection, the sync awaits its
+/// ask on the store's runtime, as a future and not as a blocking task,
+/// with the store's id, the token the sync already holds, and the store's
+/// halt, which is set once the store shuts, so the shut ends an ask in
+/// flight (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 /// a-halt-can-be-awaited-on-tokios-notify). The ask is a boxed future, so
 /// a source of tokens stays a trait object.
+///
+/// weir asks a tool's own source only where the token that the sync holds
+/// is due, or is for another store, and refuses a token that the source
+/// gives for another store
+/// (a-sync-token-is-renewed-five-minutes-before-its-end).
 pub trait Tokens: Send + Sync {
     /// A sync token for the store `store_id`, given `held`, the token the
     /// sync already holds, ended at once by `halt`. On failure, the error
-    /// is the one `weir-attach` returns, whose message contains no part of
-    /// a token, a statement or a key. If the error is the cloud's refusal
-    /// of the ask, the sync asks for no token for [`REFUSAL_KEPT_FOR`];
-    /// any other error leaves LiveStore's backoff to ask again.
+    /// is a `weir-attach` error, whose message contains no part of a
+    /// token, a statement or a key; a tool's own source gives the cloud's
+    /// typed refusal of its ask as [`Failure::Refused`]. Both sources'
+    /// failures are kept by one rule: if the error is the cloud's refusal
+    /// of the ask, the sync asks for no token for [`REFUSAL_KEPT_FOR`]; any
+    /// other error leaves LiveStore's backoff to ask again
+    /// (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
     fn token<'a>(
         &'a self,
         store_id: &'a str,
