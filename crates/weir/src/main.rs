@@ -17,7 +17,12 @@
 //! gen` writes a store's Rust and TypeScript from its schema, or with
 //! `--calls` a schema of calls', and `weir schema check` fails where a
 //! folder differs from what it writes
-//! (each-stores-events-have-one-schema-and-one-generator).
+//! (each-stores-events-have-one-schema-and-one-generator). With `--stable
+//! <revision>`, `weir schema check` also holds each version that the
+//! stable release before, the revision named, carries to that release's
+//! folder, and fails on each difference, as a promotion to stable runs it
+//! (a-released-schema-version-never-changes,
+//! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 
 mod conform;
 
@@ -382,6 +387,15 @@ fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
 /// one a line, and exits 1. A schema refused is named a refusal a line, and
 /// a TypeScript node could not write in one line, each exiting 1 with no
 /// file written; a schema's folder that cannot be read is named, exiting 2.
+///
+/// check alone takes `--stable <revision>`, the stable release before as a
+/// revision of the git repository that holds the schema's folder. Once the
+/// schema is read and accepted, check also names each file of a version
+/// that the stable release carries which differs from that release's
+/// folder, one a line after the other check's, and exits 1 where any
+/// does; a repository or a revision it cannot read is named in one line,
+/// exiting 2 (a-released-schema-version-never-changes,
+/// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let command = format!("schema {action}");
     let mut schema = None;
