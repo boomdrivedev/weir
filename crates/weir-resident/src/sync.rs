@@ -178,6 +178,12 @@ impl Tokens for AttachedTokens {
 /// weir keeps the rule of when a token is renewed, as `weir-attach` keeps
 /// it for an attached host, and no tool writes it again
 /// (a-sync-token-is-renewed-five-minutes-before-its-end).
+///
+/// A token that the tool's source gives for another store fails the ask
+/// with [`CallError::Given`], in words that name both stores and no part of
+/// the token, as `weir-attach` refuses the Worker's token of another store.
+/// So the sync holds no such token, keeps no refusal, and asks again at the
+/// next connection.
 pub(crate) struct GivenTokens {
     tokens: Arc<dyn Tokens>,
 }
@@ -200,7 +206,19 @@ impl Tokens for GivenTokens {
             Some(held) if held.store() == store_id && !held.due(OffsetDateTime::now_utc()) => {
                 Box::pin(std::future::ready(Ok(held)))
             }
-            held => self.tokens.token(store_id, held, halt),
+            held => {
+                let asked = self.tokens.token(store_id, held, halt);
+                Box::pin(async move {
+                    let given = asked.await?;
+                    if given.store() != store_id {
+                        return Err(CallError::Given(format!(
+                            "the tool's source gave a sync token of the store {}, and the ask was for {store_id}",
+                            given.store()
+                        )));
+                    }
+                    Ok(given)
+                })
+            }
         }
     }
 }

@@ -361,6 +361,33 @@ impl Tokens for Ending {
     }
 }
 
+/// A token source that gives the token `secret-token-of-another`, of
+/// `notes_other`, valid for fifteen minutes, at each ask, whatever store it
+/// is asked for, and counts its asks.
+#[derive(Default)]
+struct OfAnother(AtomicUsize);
+
+impl OfAnother {
+    /// The token it gives.
+    const TOKEN: &'static str = "secret-token-of-another";
+
+    fn asks(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl Tokens for OfAnother {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            OfAnother::TOKEN,
+            "notes_other",
+            ends,
+        ))))
+    }
+}
+
 /// Opens `notes_<drive>` in `state` with a sync of the test's own at
 /// `origin`, as `principal-1`, with `tokens` as the tool's source of
 /// tokens, and with no `host.toml`.
@@ -1114,6 +1141,29 @@ fn a_given_token_due() {
         assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
         assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-2"));
         assert_eq!(upgrades[2].authorization.as_deref(), Some("Bearer token-2"));
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_given_token_of_another_store() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Holds).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(OfAnother::default());
+        let store = given_synced(state.path(), &server.origin, tokens.clone(), &tasks).await;
+        within(|| tokens.asks() >= 2, "the ask of the next connection").await;
+        let sync = once(&store, "the failed ask", |sync| sync.last_error.is_some()).await;
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains("notes_other"), "{failure:?}");
+        assert!(failure.words.contains(STORE), "{failure:?}");
+        assert!(!failure.words.contains(OfAnother::TOKEN), "{failure:?}");
+        assert_eq!(sync.token_refusal, None);
+        let shown = format!("{:?}", store.health());
+        assert!(!shown.contains(OfAnother::TOKEN), "{shown}");
+        assert_eq!(server.upgrades(), vec![], "an upgrade reached the server");
+        assert!(store.store().is_some(), "the store did not stay open");
         store.shut().await.unwrap();
     });
 }
