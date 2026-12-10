@@ -1,0 +1,114 @@
+# stable-schema-versions Specification
+
+## Purpose
+The check that a tool's promotion to stable runs over its store's schema: it holds each version that the stable release before carries to that release's folder, and names each difference by its version, its event and the stable release.
+
+## Requirements
+
+### Requirement: Only the versions the stable release before carries are compared
+
+The check SHALL compare each version that the stable release before carries: each folder `v<N>` that holds a file, in the schema's folder at the stable release's revision, at the path the schema's folder has in its repository now. It SHALL compare no other version, and no entry of the schema's folder that is no version.
+
+#### Scenario: A version that only beta releases carry
+- **WHEN** the stable release before holds `v1` alone, and the schema's folder holds `v1` as that release held it and a `v2` that changed since a beta release
+- **THEN** the check passes, and compares version 1 alone
+
+#### Scenario: No version carried
+- **WHEN** the stable release before holds no schema's folder at the path the schema's folder has now
+- **THEN** the check passes, and compares no version
+
+#### Scenario: A file beside the versions
+- **WHEN** the stable release before holds `v1` and a file `README.md` beside it, and the schema's folder holds `v1` as that release held it and a changed `README.md`
+- **THEN** the check passes
+
+### Requirement: Each carried version keeps the stable release's folder
+
+The check SHALL compare, byte for byte, each file under each carried version's folder with the file at the same path at the stable release before. It SHALL fail on each file added, removed or changed, and on a carried version that the schema's folder no longer holds. It SHALL pass where each carried version's folder holds what it held at the stable release before.
+
+#### Scenario: Alike
+- **WHEN** `v1` holds, file for file and byte for byte, what it held at `v0.1.0`, the stable release before
+- **THEN** the check passes
+
+#### Scenario: An event changed
+- **WHEN** `v1/NoteWritten.schema.json` differs from the file at `v0.1.0`, the stable release before
+- **THEN** the check fails, naming the event `v1.NoteWritten` as changed, and `v0.1.0`
+
+#### Scenario: An event added
+- **WHEN** `v1/NoteArchived.schema.json` is in the schema's folder, and `v0.1.0`, the stable release before, holds no such file
+- **THEN** the check fails, naming version 1, the event `v1.NoteArchived` as added, and `v0.1.0`
+
+#### Scenario: An event removed
+- **WHEN** `v0.1.0`, the stable release before, holds `v1/NoteArchived.schema.json`, and the schema's folder holds no such file
+- **THEN** the check fails, naming version 1, the event `v1.NoteArchived` as removed, and `v0.1.0`
+
+#### Scenario: The shared definitions changed
+- **WHEN** `v1/shared.schema.json` differs from the file at `v0.1.0`, the stable release before
+- **THEN** the check fails, naming version 1, its shared definitions as changed, and `v0.1.0`
+
+#### Scenario: A carried version removed
+- **WHEN** `v0.1.0`, the stable release before, holds `v1`, and the schema's folder holds no `v1`
+- **THEN** the check fails once for version 1, naming it as removed and `v0.1.0`
+
+### Requirement: The check passes exactly where each carried version is as the stable release held it
+
+For every stable release's folder and every schema's folder, the check SHALL give no difference exactly where each version that the stable release's folder holds is, in the schema's folder, file for file and byte for byte as that release held it.
+
+#### Scenario: Any two folders
+- **WHEN** weir's property test generates a stable release's folder and a schema's folder, each holding some versions of some files, and runs the check over them
+- **THEN** the check gives no difference exactly where each version of the stable release's folder is in the schema's folder as that release held it
+
+### Requirement: Each difference names its file in the terms of the schema
+
+Each difference SHALL name an event's file by the event's name, `v<N>.<Name>`, the file `shared.schema.json` as its version's shared definitions, and any other file by its path in its version's folder. Each SHALL name the stable release before as its caller gave it. The check SHALL give its differences in the order of their versions' numbers, then of their files' names.
+
+#### Scenario: Differences in order
+- **WHEN** `v2/NoteWritten.schema.json`, `v1/shared.schema.json` and `v1/notes.txt` each differ from the files at `v0.3.0`, the stable release before, which holds `v1` and `v2`
+- **THEN** the check gives three differences, in order: the shared definitions of version 1, `v1/notes.txt`, and the event `v2.NoteWritten`, each naming `v0.3.0`
+
+### Requirement: The check gives each version it compared
+
+With its differences, the check SHALL give each version that the stable release before carries, in the order of the versions' numbers, so that its caller can say what it held the schema's folder to.
+
+#### Scenario: The versions compared
+- **WHEN** the stable release before holds `v1` and `v2`, and the schema's folder holds `v1`, `v2` and `v3`
+- **THEN** the check gives versions 1 and 2, and not version 3
+
+### Requirement: The check reads the stable release from the repository that holds the schema's folder
+
+The check SHALL read the stable release before at the revision its caller gives, from the git repository that holds the schema's folder, at the path the folder has in that repository, whatever git's environment names as the repository, its work tree or its index. It SHALL read only that local repository, reach no network and write nothing.
+
+#### Scenario: A schema's folder below the repository's root
+- **WHEN** the schema's folder is `crates/notes/schema` in a repository whose revision `v0.1.0` holds `crates/notes/schema/v1`
+- **THEN** the check compares `v1` with its folder at `v0.1.0`
+
+#### Scenario: A release commit off the main branch
+- **WHEN** the revision given is the tag `v0.1.0`, which names a commit that no branch holds
+- **THEN** the check reads the schema's folder from the tree of that commit
+
+#### Scenario: An annotated tag
+- **WHEN** the revision given is `v0.1.0`, an annotated tag
+- **THEN** the check reads the schema's folder from the tree of the commit the tag names
+
+#### Scenario: A commit given by its id
+- **WHEN** the revision given is the full id of the commit that the tag `v0.1.0` names
+- **THEN** the check compares as it does for `v0.1.0`, and names the stable release by the id
+
+#### Scenario: git's environment names another repository
+- **WHEN** the check runs with `GIT_DIR` and `GIT_INDEX_FILE` naming another repository's
+- **THEN** it reads the stable release from the repository that holds the schema's folder
+
+### Requirement: A repository or a revision that cannot be read is named
+
+The check SHALL fail, naming the schema's folder, the revision and why, where the folder lies in no git repository, where `git` cannot be run, where the revision names no commit of the repository, or where git cannot read the revision's tree. It SHALL give no difference then.
+
+#### Scenario: A folder in no repository
+- **WHEN** the check runs over a schema's folder that lies in no git repository
+- **THEN** it fails, naming the folder, and gives no difference
+
+#### Scenario: A revision that names no commit
+- **WHEN** the check runs with the revision `v9.9.9`, which the repository does not hold
+- **THEN** it fails, naming the folder and `v9.9.9`, and gives no difference
+
+#### Scenario: A revision written as an option
+- **WHEN** the check runs with the revision `--output=x`
+- **THEN** it fails, naming the folder and `--output=x`, gives no difference, and writes no file

@@ -87,6 +87,19 @@ pub enum Failure {
     Generate(GenerateError),
     /// A file could not be written.
     Write(PathBuf, io::Error),
+    /// The stable check could not read the stable release before from the
+    /// repository that holds the schema's folder: the folder lies in no
+    /// repository, git cannot be run, the revision names no commit, or the
+    /// commit's tree cannot be read
+    /// (weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+    Repository {
+        /// The schema's folder, as the caller named it.
+        folder: PathBuf,
+        /// The revision of the stable release before, as the caller gave it.
+        revision: String,
+        /// Why, in git's words where git gave some.
+        why: String,
+    },
 }
 
 impl fmt::Display for Failure {
@@ -101,6 +114,15 @@ impl fmt::Display for Failure {
             Failure::Write(path, error) => {
                 write!(f, "{} cannot be written: {error}", path.display())
             }
+            Failure::Repository {
+                folder,
+                revision,
+                why,
+            } => write!(
+                f,
+                "{}: the stable release {revision} cannot be read: {why}",
+                folder.display()
+            ),
         }
     }
 }
