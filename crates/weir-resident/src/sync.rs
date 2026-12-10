@@ -169,6 +169,42 @@ impl Tokens for AttachedTokens {
     }
 }
 
+/// The source of a store's sync tokens that a sync of the tool's own
+/// gives, as the store's sync asks it: the tool's source, asked only where
+/// the token that the sync holds is due. Where the held token is for the
+/// store and not due by [`SyncToken::due`] at the system clock's time, it
+/// gives that token back and asks the tool's source nothing. Otherwise it
+/// asks the tool's source, giving the held token and the store's halt. So
+/// weir keeps the rule of when a token is renewed, as `weir-attach` keeps
+/// it for an attached host, and no tool writes it again
+/// (a-sync-token-is-renewed-five-minutes-before-its-end).
+pub(crate) struct GivenTokens {
+    tokens: Arc<dyn Tokens>,
+}
+
+impl GivenTokens {
+    /// The tool's source `tokens`, asked only where the held token is due.
+    pub(crate) fn new(tokens: Arc<dyn Tokens>) -> GivenTokens {
+        GivenTokens { tokens }
+    }
+}
+
+impl Tokens for GivenTokens {
+    fn token<'a>(
+        &'a self,
+        store_id: &'a str,
+        held: Option<SyncToken>,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<SyncToken, CallError>> + Send + 'a>> {
+        match held {
+            Some(held) if held.store() == store_id && !held.due(OffsetDateTime::now_utc()) => {
+                Box::pin(std::future::ready(Ok(held)))
+            }
+            held => self.tokens.token(store_id, held, halt),
+        }
+    }
+}
+
 /// What a tool on an attached host passes when it opens a store: the path
 /// of `host.toml`, which names the drives that sync, and where the store's
 /// sync tokens come from.
@@ -288,7 +324,12 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// The leader's sync options for a store with the backend `backend`, with
 /// the memory of its sync's health where the backend is the cloud's
 /// object, or a refusal naming the cloud's origin when its address does
-/// not parse.
+/// not parse. `tokens` is the source of the store's sync tokens that its
+/// opening gives: `host.toml`'s, or the tool's own, which the sync asks
+/// through [`GivenTokens`], so only where the token it holds is due
+/// (a-sync-token-is-renewed-five-minutes-before-its-end). Both backends
+/// sync alike, at the same address, under the same retries, watch and
+/// memory of the health.
 ///
 /// Where the leader stops on a fault of its own, such as a materializer
 /// that fails or a disk that is full, it records the cause, whatever the
@@ -321,37 +362,40 @@ pub(crate) fn leader_sync(
     halt: &Halt,
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
 ) -> Result<(SyncOptions, Option<Arc<Memory>>), OpenError> {
-    Ok(match (backend, tokens) {
-        (Backend::Cloud { origin, .. }, Some(tokens)) => {
-            let memory = Memory::new(halt);
+    let (origin, tokens) = match (backend, tokens) {
+        (Backend::Cloud { origin, .. }, Some(tokens)) => (origin, tokens),
+        (Backend::Given { origin, .. }, Some(tokens)) => (
+            origin,
+            Arc::new(GivenTokens::new(tokens)) as Arc<dyn Tokens>,
+        ),
+        _ => {
             let sync = SyncOptions {
-                backend: Some(watched(
-                    memory.clone(),
-                    tried_again(make(
-                        url_of(origin)?.as_str(),
-                        ClientOptions {
-                            upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
-                            connect_timeout: Some(TRY_FOR),
-                            ..ClientOptions::default()
-                        },
-                    )),
-                )),
-                live_pull: Some(true),
-                initial_sync: InitialSyncOptions::Skip,
                 on_sync_error: OnSyncError::Shutdown,
-                on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
                 ..SyncOptions::default()
             };
-            (sync, Some(memory))
+            return Ok((sync, None));
         }
-        _ => (
-            SyncOptions {
-                on_sync_error: OnSyncError::Shutdown,
-                ..SyncOptions::default()
-            },
-            None,
-        ),
-    })
+    };
+    let memory = Memory::new(halt);
+    let sync = SyncOptions {
+        backend: Some(watched(
+            memory.clone(),
+            tried_again(make(
+                url_of(origin)?.as_str(),
+                ClientOptions {
+                    upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
+                    connect_timeout: Some(TRY_FOR),
+                    ..ClientOptions::default()
+                },
+            )),
+        )),
+        live_pull: Some(true),
+        initial_sync: InitialSyncOptions::Skip,
+        on_sync_error: OnSyncError::Shutdown,
+        on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
+        ..SyncOptions::default()
+    };
+    Ok((sync, Some(memory)))
 }
 
 /// The backend that `make` makes, changed so that the leader can stop with

@@ -48,7 +48,7 @@ use super::health::once;
 use super::{note, runtime, schema, spoken, Asked, HOST};
 use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
-use crate::sync::{headers, url_of, Attached, Backend, Tokens, REFUSAL_KEPT_FOR};
+use crate::sync::{headers, url_of, Attached, Backend, Given, Tokens, REFUSAL_KEPT_FOR};
 
 /// The drive of the tests' stores.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -321,6 +321,26 @@ async fn synced_with(
     write_attachment(&host_toml, &attachment(origin, &[DRIVE])).unwrap();
     let mut opening = Opening::new(state, "notes", DRIVE, schema, spoken());
     opening.attached = Some(Attached { host_toml, tokens });
+    open(opening, tasks, CancellationToken::new())
+        .await
+        .expect("the store opens")
+}
+
+/// Opens `notes_<drive>` in `state` with a sync of the test's own at
+/// `origin`, as `principal-1`, with `tokens` as the tool's source of
+/// tokens, and with no `host.toml`.
+async fn given_synced(
+    state: &Path,
+    origin: &str,
+    tokens: Arc<dyn Tokens>,
+    tasks: &TaskTracker,
+) -> OpenStore {
+    let mut opening = Opening::new(state, "notes", DRIVE, schema(), spoken());
+    opening.given = Some(Given {
+        origin: Origin::of_address(origin).unwrap(),
+        principal: "principal-1".to_string(),
+        tokens,
+    });
     open(opening, tasks, CancellationToken::new())
         .await
         .expect("the store opens")
@@ -1026,6 +1046,22 @@ fn a_token_ask_that_reaches_no_cloud() {
         assert_eq!(sync.token_refusal, None);
         let failure = sync.last_error.unwrap();
         assert!(failure.words.contains(UNREACHED), "{failure:?}");
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_given_token_not_due() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Closes(4401)).await;
+        let tasks = TaskTracker::new();
+        let tokens = Giving::new(&["token-1", "token-2"]);
+        let store = given_synced(state.path(), &server.origin, tokens.clone(), &tasks).await;
+        let upgrades = server.upgrades_once(2).await;
+        assert_eq!(tokens.asks(), vec![(STORE.to_string(), None)]);
+        assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
+        assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-1"));
         store.shut().await.unwrap();
     });
 }

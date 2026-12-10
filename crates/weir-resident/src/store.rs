@@ -503,7 +503,10 @@ pub(crate) async fn open_with(
         Backend::None => None,
     };
     let halt = Halt::default();
-    let tokens = opening.attached.map(|attached| attached.tokens);
+    let tokens = opening
+        .attached
+        .map(|attached| attached.tokens)
+        .or(opening.given.map(|given| given.tokens));
     let (sync, memory) = leader_sync(&backend, &id, tokens, &halt, make)?;
     let folder = opening.state.join(STORES).join(&id);
     let at = |why: String| OpenError::Folder {
