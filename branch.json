@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-syncs-a-store-with-a-given-token",
+  "log": "sluice/log@1",
+  "base": "d10b1dcd078ca80170ab75ecc3f1728c296a28df",
+  "verified": true,
+  "covered_by": {
+    "at": "d10b1dcd078ca80170ab75ecc3f1728c296a28df",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 52
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "d10b1dcd078ca80170ab75ecc3f1728c296a28df",
+  "kept": "2026-12-10T17:28:12Z"
+}

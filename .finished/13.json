@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 13,
+  "branch": "bolt/weir-syncs-a-store-with-a-given-token",
+  "head": "4f8d8828e31e7475a33d1304b594f4faa0510f8c",
+  "from": {
+    "agent": "change/weir-syncs-a-store-with-a-sync-token-it-is-given",
+    "worktree": "change/weir-syncs-a-store-with-a-sync-token-it-is-given",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-syncs-a-store-with-a-sync-token-it-is-given",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-10T17:27:05Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "d12a0e17c6300fdbfb2bda9f25e41c29d3d0f747",
+    "on": "47487cc3b530ca373cf59ae531976bc45a1774e3",
+    "submissions": [
+      13
+    ]
+  },
+  "result": "passed",
+  "landed_as": "d10b1dcd078ca80170ab75ecc3f1728c296a28df",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 44000
+}
