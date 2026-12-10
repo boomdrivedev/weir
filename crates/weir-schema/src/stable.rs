@@ -5,9 +5,12 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::Path;
 
 use crate::check::{event_stem, version_number, SHARED};
-use crate::tree::{Entry, Tree};
+use crate::compare::Failure;
+use crate::release::read_release;
+use crate::tree::{read_schema, Entry, Tree};
 
 /// The answer of the stable check: each version that the stable release
 /// before carries, and each way the schema's folder differs from it
@@ -159,4 +162,27 @@ pub(crate) fn hold(now: &Tree, carried: &Tree, release: &str) -> Stable {
         }
     }
     stable
+}
+
+/// Holds the schema's folder at `schema_dir`, the release that is
+/// promoted, to the stable release before it, which `release` names as a
+/// revision of the git repository that holds the folder: a tag, a branch
+/// or a commit's id. Each version that the stable release carries at the
+/// folder's path in that repository keeps its folder there, file for file
+/// and byte for byte; no other version is compared. It reads only that
+/// local repository, and writes nothing
+/// (a-released-schema-version-never-changes,
+/// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+///
+/// A folder that cannot be read is [`Failure::Read`]. Where the folder lies
+/// in no git repository, git cannot be run, `release` names no commit, or
+/// its tree cannot be read, it is [`Failure::Repository`], with no change.
+pub fn stable(schema_dir: &Path, release: &str) -> Result<Stable, Failure> {
+    let now = read_schema(schema_dir).map_err(Failure::Read)?;
+    let carried = read_release(schema_dir, release).map_err(|why| Failure::Repository {
+        folder: schema_dir.to_path_buf(),
+        revision: release.to_string(),
+        why,
+    })?;
+    Ok(hold(&now, &carried, release))
 }
