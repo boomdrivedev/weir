@@ -48,7 +48,9 @@ use super::health::once;
 use super::{note, runtime, schema, spoken, Asked, HOST};
 use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
-use crate::sync::{headers, url_of, Attached, Backend, Given, Tokens, REFUSAL_KEPT_FOR};
+use crate::sync::{
+    headers, url_of, Attached, Backend, Given, GivenTokens, Tokens, REFUSAL_KEPT_FOR,
+};
 
 /// The drive of the tests' stores.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -1165,5 +1167,35 @@ fn a_given_token_of_another_store() {
         assert_eq!(server.upgrades(), vec![], "an upgrade reached the server");
         assert!(store.store().is_some(), "the store did not stay open");
         store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_tools_source_whose_ask_the_cloud_refuses() {
+    paused().block_on(async {
+        let tokens = Failing::new(|| {
+            failed(Failure::Refused {
+                status: 401,
+                refused: "unregistered".into(),
+                words: "The principal is not registered.".into(),
+            })
+        });
+        let halt = Halt::default();
+        let provider = headers(
+            STORE,
+            Arc::new(GivenTokens::new(tokens.clone())),
+            &halt,
+            Memory::new(&halt),
+        );
+        let words = failed_connections(&provider, 3).await;
+        assert_eq!(
+            tokens.asks(),
+            1,
+            "the tool's source was asked again at once"
+        );
+        for words in &words {
+            assert!(words.contains(STORE), "{words}");
+            assert!(words.contains("`unregistered`"), "{words}");
+        }
     });
 }
