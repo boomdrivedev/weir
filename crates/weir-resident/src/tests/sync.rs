@@ -326,6 +326,41 @@ async fn synced_with(
         .expect("the store opens")
 }
 
+/// A token source that gives `token-<n>` for its n-th ask, which ends the
+/// minutes on that `ends` gives for it, the last of them for each later
+/// ask, and records the held token of each ask.
+struct Ending {
+    ends: Vec<i64>,
+    asks: Mutex<Vec<Option<String>>>,
+}
+
+impl Ending {
+    fn new(ends: &[i64]) -> Arc<Ending> {
+        Arc::new(Ending {
+            ends: ends.to_vec(),
+            asks: Mutex::default(),
+        })
+    }
+
+    fn asks(&self) -> Vec<Option<String>> {
+        self.asks.lock().unwrap().clone()
+    }
+}
+
+impl Tokens for Ending {
+    fn token<'a>(&'a self, store_id: &'a str, held: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        let mut asks = self.asks.lock().unwrap();
+        let minutes = self.ends[asks.len().min(self.ends.len() - 1)];
+        asks.push(held.map(|held| held.token().to_string()));
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(minutes);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            &format!("token-{}", asks.len()),
+            store_id,
+            ends,
+        ))))
+    }
+}
+
 /// Opens `notes_<drive>` in `state` with a sync of the test's own at
 /// `origin`, as `principal-1`, with `tokens` as the tool's source of
 /// tokens, and with no `host.toml`.
@@ -1062,6 +1097,23 @@ fn a_given_token_not_due() {
         assert_eq!(tokens.asks(), vec![(STORE.to_string(), None)]);
         assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
         assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-1"));
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_given_token_due() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Closes(4401)).await;
+        let tasks = TaskTracker::new();
+        let tokens = Ending::new(&[4, 15]);
+        let store = given_synced(state.path(), &server.origin, tokens.clone(), &tasks).await;
+        let upgrades = server.upgrades_once(3).await;
+        assert_eq!(tokens.asks(), vec![None, Some("token-1".to_string())]);
+        assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
+        assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-2"));
+        assert_eq!(upgrades[2].authorization.as_deref(), Some("Bearer token-2"));
         store.shut().await.unwrap();
     });
 }
