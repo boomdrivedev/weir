@@ -72,6 +72,17 @@ pub enum Backend {
         /// (an-agent-acts-as-a-principal-of-its-own).
         host: String,
     },
+    /// The store's object in the cloud at `origin`, synced with the sync
+    /// tokens that its tool gives, as `principal`, with no `host.toml`
+    /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity,
+    /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    Given {
+        /// The cloud's origin, as the tool gives it.
+        origin: Origin,
+        /// The principal as which the cloud takes the tool's tokens, as
+        /// the tool names it (an-agent-acts-as-a-principal-of-its-own).
+        principal: String,
+    },
 }
 
 /// Where a store's sync gets its tokens: the seam between the sync and the
@@ -177,21 +188,72 @@ impl fmt::Debug for Attached {
     }
 }
 
-/// The backend for a store of the drive `drive`. It is the cloud's object
-/// at `host.toml`'s origin, synced as the host that the file attaches,
-/// when the file names the drive. There is no
-/// backend when no `host.toml` path is given, when no file is at the path,
-/// or when the file names only other drives. A `host.toml` that cannot be
-/// read makes the open fail, naming the file and each problem. The drive
-/// `local` never syncs, so opening one of its stores does not read
-/// `host.toml` at all and gives no backend
+/// What a tool passes when it opens a store with a sync of its own, in
+/// place of `host.toml`: the cloud's origin, the principal as which the
+/// cloud takes the tool's tokens, and where the store's sync tokens come
+/// from. weir reads no `host.toml` and no key for it
+/// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity,
+/// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+#[derive(Clone)]
+pub struct Given {
+    /// The cloud's origin.
+    pub origin: Origin,
+    /// The principal as which the cloud takes the tool's tokens, against
+    /// which the commit checks each event that names its maker
+    /// (an-agent-acts-as-a-principal-of-its-own).
+    pub principal: String,
+    /// Where the store's sync tokens come from.
+    pub tokens: Arc<dyn Tokens>,
+}
+
+impl fmt::Debug for Given {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Given")
+            .field("origin", &self.origin)
+            .field("principal", &self.principal)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The backend for a store of the drive `drive`, opened with `attached`,
+/// the path of `host.toml`, or with `given`, a sync of the tool's own. An
+/// opening that gives both is refused, naming both, as a store syncs
+/// through one of them. The drive `local` never syncs, so opening one of
+/// its stores reads no `host.toml` and gives no backend
 /// (an-unattached-host-keeps-one-drive-of-its-own-named-local).
+///
+/// With `given`, the backend is the cloud's object at its origin, synced
+/// as its principal, and no `host.toml` is read
+/// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
+///
+/// With `attached`, it is the cloud's object at `host.toml`'s origin,
+/// synced as the host that the file attaches, when the file names the
+/// drive. There is no backend when no file is at the path, or when the
+/// file names only other drives. A `host.toml` that cannot be read makes
+/// the open fail, naming the file and each problem
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive). With
+/// neither, there is no backend.
 pub(crate) fn backend_of(
     drive: &DriveId,
     attached: Option<&Attached>,
+    given: Option<&Given>,
 ) -> Result<Backend, OpenError> {
-    let Some(attached) = attached.filter(|_| !drive.is_local()) else {
-        return Ok(Backend::None);
+    let attached = match (attached, given) {
+        (Some(attached), Some(given)) => {
+            return Err(OpenError::AttachedAndGiven {
+                host_toml: attached.host_toml.clone(),
+                origin: given.origin.clone(),
+            })
+        }
+        _ if drive.is_local() => return Ok(Backend::None),
+        (None, Some(given)) => {
+            return Ok(Backend::Given {
+                origin: given.origin.clone(),
+                principal: given.principal.clone(),
+            })
+        }
+        (None, None) => return Ok(Backend::None),
+        (Some(attached), None) => attached,
     };
     match read_attachment(&attached.host_toml).map_err(OpenError::Attachment)? {
         Some(attachment)

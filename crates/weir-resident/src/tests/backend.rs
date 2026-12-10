@@ -268,6 +268,7 @@ fn committed(drive: &str, maker: &str) -> Result<(), CommitError> {
             .unwrap();
         let synced_as = match store.backend() {
             Backend::Cloud { host, .. } => Some(host.as_str()),
+            Backend::Given { principal, .. } => Some(principal.as_str()),
             Backend::None => None,
         };
         assert_eq!(synced_as, (drive == NAMED).then_some(HOST));

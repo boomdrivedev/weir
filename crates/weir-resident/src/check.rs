@@ -115,9 +115,10 @@ impl std::error::Error for Unfit {}
 
 /// Checks the event `name` with `args` of the store's client `client_id`
 /// against the store as the cloud speaks it, `spoken`, with `principal`,
-/// the host that the store syncs as, or none for a store with no backend.
-/// It checks in the order of the store's object and gives the first
-/// failure:
+/// the principal that the store syncs as, the host that `host.toml`
+/// attaches or the principal that its tool gives, or none for a store with
+/// no backend. It checks in the order of the store's object and gives the
+/// first failure:
 ///
 /// 1. the size of the one pull answer of sync-cf that would carry the
 ///    event alone, within livestore-sync-cf's `MAX_TRANSPORT_PAYLOAD_BYTES`;
