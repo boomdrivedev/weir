@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use weir_schema::{stable, Stable};
+use weir_schema::{stable, Failure, Stable};
 
 /// The variables that would point git at another repository than the one
 /// a test names.
@@ -214,4 +214,76 @@ fn reads_when_gits_environment_names_another_repository() {
     let answer = answer.unwrap_or_else(|failure| panic!("failed: {failure}"));
     assert_eq!(answer.versions, [1], "the check read the other repository");
     assert_eq!(lines(&answer), Vec::<String>::new());
+}
+
+/// The failure of the stable check over the schema's folder at `schema`,
+/// which must name the folder and `release`, and its line.
+fn refused(schema: &Path, release: &str) -> String {
+    let failure = match stable(schema, release) {
+        Ok(stable) => panic!("not refused: {stable:#?}"),
+        Err(failure) => failure,
+    };
+    let Failure::Repository {
+        folder, revision, ..
+    } = &failure
+    else {
+        panic!("another failure: {failure:#?}");
+    };
+    assert_eq!(folder, schema);
+    assert_eq!(revision, release);
+    let line = failure.to_string();
+    assert!(!line.contains('\n'), "{line}");
+    assert!(line.contains(&schema.display().to_string()), "{line}");
+    assert!(line.contains(release), "{line}");
+    line
+}
+
+/// Each entry under `folder`, `.git` among them, by its path.
+fn entries(folder: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![folder.to_path_buf()];
+    while let Some(path) = stack.pop() {
+        if path.is_dir() {
+            for entry in std::fs::read_dir(&path).unwrap() {
+                stack.push(entry.unwrap().path());
+            }
+        }
+        found.push(path);
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn names_a_folder_in_no_repository() {
+    let folder = tempfile::tempdir().unwrap();
+    let schema = folder.path().join("schema");
+    std::fs::create_dir_all(schema.join("v1")).unwrap();
+    std::fs::write(
+        schema.join("v1/NoteWritten.schema.json"),
+        event("a note written"),
+    )
+    .unwrap();
+    let line = refused(&schema, "v0.1.0");
+    assert!(line.contains("not a git repository"), "{line}");
+}
+
+#[test]
+fn names_a_revision_that_names_no_commit() {
+    let repository = Repository::new();
+    repository.write("v1/NoteWritten.schema.json", &event("a note written"));
+    repository.commit("the notes' schema");
+    repository.git(&["tag", "v0.1.0"]);
+    refused(&repository.schema(), "v9.9.9");
+}
+
+#[test]
+fn names_a_revision_written_as_an_option() {
+    let repository = Repository::new();
+    repository.write("v1/NoteWritten.schema.json", &event("a note written"));
+    repository.commit("the notes' schema");
+    repository.git(&["tag", "v0.1.0"]);
+    let before = entries(&repository.root);
+    refused(&repository.schema(), "--output=x");
+    assert_eq!(entries(&repository.root), before, "a file was made");
 }
