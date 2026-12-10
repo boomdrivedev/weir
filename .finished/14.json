@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 14,
+  "branch": "bolt/a-stable-store-format-never-changes",
+  "head": "11a0a65d8980e3fdef3ccc50036785b820a94255",
+  "from": {
+    "agent": "change/a-promotion-to-stable-refuses-a-changed-schema-version",
+    "worktree": "change/a-promotion-to-stable-refuses-a-changed-schema-version",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--a-promotion-to-stable-refuses-a-changed-schema-version",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-10T18:54:28Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "5882a57264318e6922ca55f5c2042df0e028ce00",
+    "on": "f06753b0dcf01838a9064d120dfe9dbb1be4b287",
+    "submissions": [
+      14
+    ]
+  },
+  "result": "passed",
+  "landed_as": "182324028855cc2ce5138dcc65e35cd381e6bb0c",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 126000
+}
