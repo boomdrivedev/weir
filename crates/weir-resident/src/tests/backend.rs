@@ -1,8 +1,9 @@
 //! A store's backend follows host.toml, a host.toml that does not read
-//! refuses the opening of a drive other than `local`, and a store with no
-//! backend opens no connection (store-sync). An event that names its maker
-//! names the host as which its store syncs, and a store with no backend
-//! checks no maker (commit-checks).
+//! refuses the opening of a drive other than `local`, a store syncs as its
+//! tool gives, an opening gives host.toml or a sync and never both, and a
+//! store with no backend opens no connection (store-sync). An event that
+//! names its maker names the principal as which its store syncs, and a
+//! store with no backend checks no maker (commit-checks).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,7 +20,7 @@ use weir_bounded::Halt;
 use super::{note, runtime, schema, spoken, spoken_with_maker, Asked, ANOTHER, HOST};
 use crate::check::Unfit;
 use crate::store::{open, CommitError, OpenError, OpenStore, Opening};
-use crate::sync::{Attached, Backend, Tokens};
+use crate::sync::{Attached, Backend, Given, Tokens};
 
 /// A drive of the cloud that host.toml names.
 const NAMED: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -155,6 +156,124 @@ fn a_host_that_is_not_attached() {
     assert_eq!(asks, 0);
 }
 
+/// The principal as which a store that its tool gives a sync syncs.
+const PRINCIPAL: &str = "principal-1";
+
+/// The origin of the cloud of the tests' `host.toml` and of the tests'
+/// own sync.
+fn cloud() -> Origin {
+    Origin::of_address("https://cloud.example").unwrap()
+}
+
+/// A sync of the test's own with the cloud at [`cloud`], as [`PRINCIPAL`],
+/// whose sync tokens come from `tokens`.
+fn given(tokens: Arc<Refusing>) -> Given {
+    Given {
+        origin: cloud(),
+        principal: PRINCIPAL.to_string(),
+        tokens,
+    }
+}
+
+/// Opens `notes_<drive>` in `state` with `spoken` and a sync of the test's
+/// own whose tokens come from `tokens`, and with no `host.toml`.
+async fn given_notes(
+    state: &Path,
+    drive: &str,
+    spoken: crate::check::Spoken,
+    tokens: Arc<Refusing>,
+    tasks: &TaskTracker,
+) -> Result<OpenStore, OpenError> {
+    let mut opening = Opening::new(state, "notes", drive, schema(), spoken);
+    opening.given = Some(given(tokens));
+    open(opening, tasks, CancellationToken::new()).await
+}
+
+#[test]
+fn a_drive_given_a_sync() {
+    let state = tempfile::tempdir().unwrap();
+    let tokens = Arc::new(Refusing::default());
+    let backend = runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let store = given_notes(state.path(), NAMED, spoken(), tokens.clone(), &tasks)
+            .await
+            .unwrap();
+        let backend = store.backend().clone();
+        store.shut().await.unwrap();
+        backend
+    });
+    assert_eq!(
+        backend,
+        Backend::Given {
+            origin: cloud(),
+            principal: PRINCIPAL.to_string(),
+        }
+    );
+}
+
+#[test]
+fn the_drive_local_given_a_sync() {
+    let state = tempfile::tempdir().unwrap();
+    let tokens = Arc::new(Refusing::default());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let store = given_notes(state.path(), "local", spoken(), tokens.clone(), &tasks)
+            .await
+            .unwrap();
+        assert_eq!(store.backend(), &Backend::None);
+        assert!(
+            store.leader().unwrap().sync_backend().is_none(),
+            "a backend was made"
+        );
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        store.shut().await.unwrap();
+    });
+    assert_eq!(
+        tokens.0.load(Ordering::SeqCst),
+        0,
+        "a sync token was asked for"
+    );
+}
+
+#[test]
+fn an_opening_that_gives_both() {
+    let state = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = host_toml(scratch.path(), &[NAMED]);
+    let (attached, given_tokens) = (Arc::new(Refusing::default()), Arc::new(Refusing::default()));
+    let refusal = runtime().block_on(async {
+        let mut opening = Opening::new(state.path(), "notes", NAMED, schema(), spoken());
+        opening.attached = Some(Attached {
+            host_toml: path.clone(),
+            tokens: attached.clone(),
+        });
+        opening.given = Some(given(given_tokens.clone()));
+        open(opening, &TaskTracker::new(), CancellationToken::new())
+            .await
+            .expect_err("the opening is refused")
+    });
+    match &refusal {
+        OpenError::AttachedAndGiven { host_toml, origin } => {
+            assert_eq!(host_toml, &path);
+            assert_eq!(origin, &cloud());
+        }
+        other => panic!("{other:?}"),
+    }
+    let words = refusal.to_string();
+    assert!(words.contains(&path.display().to_string()), "{words}");
+    assert!(words.contains("https://cloud.example"), "{words}");
+    assert_eq!(
+        std::fs::read_dir(state.path()).unwrap().count(),
+        0,
+        "a folder was made"
+    );
+    assert_eq!(attached.0.load(Ordering::SeqCst), 0);
+    assert_eq!(given_tokens.0.load(Ordering::SeqCst), 0);
+}
+
 /// The path of a `host.toml` in `scratch` that names `drives` and the
 /// format `weir-attachment/2`, which weir does not read.
 fn later_host_toml(scratch: &Path, drives: &[&str]) -> PathBuf {
@@ -268,6 +387,7 @@ fn committed(drive: &str, maker: &str) -> Result<(), CommitError> {
             .unwrap();
         let synced_as = match store.backend() {
             Backend::Cloud { host, .. } => Some(host.as_str()),
+            Backend::Given { principal, .. } => Some(principal.as_str()),
             Backend::None => None,
         };
         assert_eq!(synced_as, (drive == NAMED).then_some(HOST));
@@ -302,4 +422,49 @@ fn an_event_made_by_another() {
 #[test]
 fn a_store_with_no_backend_checks_no_maker() {
     committed("local", ANOTHER).unwrap();
+}
+
+/// The commit of the tests' `v1.NoteWritten` whose maker's field, `text`,
+/// holds `maker`, to `notes_<drive>` of the drive [`NAMED`], opened with
+/// the maker's `Spoken` and a sync of the test's own as [`PRINCIPAL`],
+/// whose source refuses each ask, so that the store reaches no network.
+fn committed_given(maker: &str) -> Result<(), CommitError> {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(Refusing::default());
+        let store = given_notes(state.path(), NAMED, spoken_with_maker(), tokens, &tasks)
+            .await
+            .unwrap();
+        assert!(
+            matches!(store.backend(), Backend::Given { principal, .. } if principal == PRINCIPAL),
+            "{:?}",
+            store.backend()
+        );
+        let committed = store.commit(vec![note("note-1", maker).into()]).await;
+        store.shut().await.unwrap();
+        committed
+    })
+}
+
+#[test]
+fn an_event_made_by_the_principal_given() {
+    committed_given(PRINCIPAL).unwrap();
+}
+
+#[test]
+fn an_event_made_by_another_than_the_principal_given() {
+    let refusal = committed_given(HOST).expect_err("the commit is refused");
+    match &refusal {
+        CommitError::Unfit { why, .. } => assert_eq!(
+            why,
+            &Unfit::Maker {
+                field: "text".to_string()
+            }
+        ),
+        other => panic!("{other:?}"),
+    }
+    let words = refusal.to_string();
+    assert!(words.contains("`text`"), "{words}");
+    assert!(!words.contains(HOST), "{words}");
 }

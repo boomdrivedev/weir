@@ -48,7 +48,9 @@ use super::health::once;
 use super::{note, runtime, schema, spoken, Asked, HOST};
 use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
-use crate::sync::{headers, url_of, Attached, Backend, Tokens, REFUSAL_KEPT_FOR};
+use crate::sync::{
+    headers, url_of, Attached, Backend, Given, GivenTokens, Tokens, REFUSAL_KEPT_FOR,
+};
 
 /// The drive of the tests' stores.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -321,6 +323,88 @@ async fn synced_with(
     write_attachment(&host_toml, &attachment(origin, &[DRIVE])).unwrap();
     let mut opening = Opening::new(state, "notes", DRIVE, schema, spoken());
     opening.attached = Some(Attached { host_toml, tokens });
+    open(opening, tasks, CancellationToken::new())
+        .await
+        .expect("the store opens")
+}
+
+/// A token source that gives `token-<n>` for its n-th ask, which ends the
+/// minutes on that `ends` gives for it, the last of them for each later
+/// ask, and records the held token of each ask.
+struct Ending {
+    ends: Vec<i64>,
+    asks: Mutex<Vec<Option<String>>>,
+}
+
+impl Ending {
+    fn new(ends: &[i64]) -> Arc<Ending> {
+        Arc::new(Ending {
+            ends: ends.to_vec(),
+            asks: Mutex::default(),
+        })
+    }
+
+    fn asks(&self) -> Vec<Option<String>> {
+        self.asks.lock().unwrap().clone()
+    }
+}
+
+impl Tokens for Ending {
+    fn token<'a>(&'a self, store_id: &'a str, held: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        let mut asks = self.asks.lock().unwrap();
+        let minutes = self.ends[asks.len().min(self.ends.len() - 1)];
+        asks.push(held.map(|held| held.token().to_string()));
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(minutes);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            &format!("token-{}", asks.len()),
+            store_id,
+            ends,
+        ))))
+    }
+}
+
+/// A token source that gives the token `secret-token-of-another`, of
+/// `notes_other`, valid for fifteen minutes, at each ask, whatever store it
+/// is asked for, and counts its asks.
+#[derive(Default)]
+struct OfAnother(AtomicUsize);
+
+impl OfAnother {
+    /// The token it gives.
+    const TOKEN: &'static str = "secret-token-of-another";
+
+    fn asks(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl Tokens for OfAnother {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            OfAnother::TOKEN,
+            "notes_other",
+            ends,
+        ))))
+    }
+}
+
+/// Opens `notes_<drive>` in `state` with a sync of the test's own at
+/// `origin`, as `principal-1`, with `tokens` as the tool's source of
+/// tokens, and with no `host.toml`.
+async fn given_synced(
+    state: &Path,
+    origin: &str,
+    tokens: Arc<dyn Tokens>,
+    tasks: &TaskTracker,
+) -> OpenStore {
+    let mut opening = Opening::new(state, "notes", DRIVE, schema(), spoken());
+    opening.given = Some(Given {
+        origin: Origin::of_address(origin).unwrap(),
+        principal: "principal-1".to_string(),
+        tokens,
+    });
     open(opening, tasks, CancellationToken::new())
         .await
         .expect("the store opens")
@@ -1027,5 +1111,91 @@ fn a_token_ask_that_reaches_no_cloud() {
         let failure = sync.last_error.unwrap();
         assert!(failure.words.contains(UNREACHED), "{failure:?}");
         store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_given_token_not_due() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Closes(4401)).await;
+        let tasks = TaskTracker::new();
+        let tokens = Giving::new(&["token-1", "token-2"]);
+        let store = given_synced(state.path(), &server.origin, tokens.clone(), &tasks).await;
+        let upgrades = server.upgrades_once(2).await;
+        assert_eq!(tokens.asks(), vec![(STORE.to_string(), None)]);
+        assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
+        assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-1"));
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_given_token_due() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Closes(4401)).await;
+        let tasks = TaskTracker::new();
+        let tokens = Ending::new(&[4, 15]);
+        let store = given_synced(state.path(), &server.origin, tokens.clone(), &tasks).await;
+        let upgrades = server.upgrades_once(3).await;
+        assert_eq!(tokens.asks(), vec![None, Some("token-1".to_string())]);
+        assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
+        assert_eq!(upgrades[1].authorization.as_deref(), Some("Bearer token-2"));
+        assert_eq!(upgrades[2].authorization.as_deref(), Some("Bearer token-2"));
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_given_token_of_another_store() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Holds).await;
+        let tasks = TaskTracker::new();
+        let tokens = Arc::new(OfAnother::default());
+        let store = given_synced(state.path(), &server.origin, tokens.clone(), &tasks).await;
+        within(|| tokens.asks() >= 2, "the ask of the next connection").await;
+        let sync = once(&store, "the failed ask", |sync| sync.last_error.is_some()).await;
+        let failure = sync.last_error.unwrap();
+        assert!(failure.words.contains("notes_other"), "{failure:?}");
+        assert!(failure.words.contains(STORE), "{failure:?}");
+        assert!(!failure.words.contains(OfAnother::TOKEN), "{failure:?}");
+        assert_eq!(sync.token_refusal, None);
+        let shown = format!("{:?}", store.health());
+        assert!(!shown.contains(OfAnother::TOKEN), "{shown}");
+        assert_eq!(server.upgrades(), vec![], "an upgrade reached the server");
+        assert!(store.store().is_some(), "the store did not stay open");
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_tools_source_whose_ask_the_cloud_refuses() {
+    paused().block_on(async {
+        let tokens = Failing::new(|| {
+            failed(Failure::Refused {
+                status: 401,
+                refused: "unregistered".into(),
+                words: "The principal is not registered.".into(),
+            })
+        });
+        let halt = Halt::default();
+        let provider = headers(
+            STORE,
+            Arc::new(GivenTokens::new(tokens.clone())),
+            &halt,
+            Memory::new(&halt),
+        );
+        let words = failed_connections(&provider, 3).await;
+        assert_eq!(
+            tokens.asks(),
+            1,
+            "the tool's source was asked again at once"
+        );
+        for words in &words {
+            assert!(words.contains(STORE), "{words}");
+            assert!(words.contains("`unregistered`"), "{words}");
+        }
     });
 }
