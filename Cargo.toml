@@ -38,6 +38,10 @@
 #   crates/weir-instance   the one check of an event or a body against
 #                          the JSON Schema of its version, which the
 #                          generated Rust calls
+#   crates/weir-sign       a person's act signed at the machine with their
+#                          security key through ssh-keygen, and the check
+#                          of that signature, in the namespace its caller
+#                          gives
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
 #                          the host's key in its credential store, and
 #                          the calls to the cloud's Worker the key signs
@@ -67,6 +71,7 @@ members = [
   "crates/weir-instance",
   "crates/weir-attach",
   "crates/weir-resident",
+  "crates/weir-sign",
 ]
 
 [workspace.package]
@@ -109,6 +114,14 @@ proc-macro2 = "1.0.106"
 # weir-attach's host key: pure Rust Ed25519 of the dalek project, a key
 # from 32 bytes, signing, strict verifying, and its key wiped on drop.
 ed25519-dalek = "2"
+# weir-sign's reading and check of an SSH signature by a security key:
+# sk-ssh-ed25519 through the dalek project's Ed25519, and
+# sk-ecdsa-sha2-nistp256 through RustCrypto's P-256.
+ssh-key = { version = "0.6.7", features = ["ed25519", "p256"] }
+# The curve of an sk-ecdsa-sha2-nistp256 key, which weir-sign's tests sign
+# with as an authenticator does: the release that ssh-key's p256 feature
+# takes, so a build holds one copy.
+p256 = { version = "=0.13.2", default-features = false, features = ["ecdsa"] }
 # The operating system's random source, for a host's key and each
 # statement's nonce, and nothing else.
 getrandom = "0.3"
