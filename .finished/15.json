@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 15,
+  "branch": "bolt/weir-signs-and-checks-a-persons-act",
+  "head": "fc9f939a2d23e56c79db81c57e07ced17ea61c56",
+  "from": {
+    "agent": "chore/one-weir-crate-signs-and-checks-a-persons-act",
+    "worktree": "chore/one-weir-crate-signs-and-checks-a-persons-act",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--one-weir-crate-signs-and-checks-a-persons-act",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-11T19:41:18Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "c7b9ff6dc66755e454be141fb6053f3296ff8b94",
+    "on": "8bbaccff2b3c6ca5a5a0a570ebd45794c8fc8e86",
+    "submissions": [
+      15
+    ]
+  },
+  "result": "passed",
+  "landed_as": "d5da36f4b510fbcf53affc390229ce25875069af",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 127000,
+  "span": "00-0be0d4a4901477499c7605baa168f230-4ba830b218169e43-01"
+}
