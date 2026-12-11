@@ -1,7 +1,7 @@
 //! The test schema of calls, the bodies of a greeting's ask and its answer
 //! in one version, which uses a required and a left-out property, a shared
 //! definition, a pattern, a length limit and a text enum
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! (each-stores-events-have-one-schema-and-one-generator).
 
 use std::path::PathBuf;
 

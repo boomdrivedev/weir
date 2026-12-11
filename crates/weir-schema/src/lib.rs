@@ -20,6 +20,14 @@
 //! Its check writes nothing, and fails where what a folder holds differs
 //! from what it would write.
 //!
+//! It reads a published schema's folder as it stands: beside the version
+//! folders, the file `marks.json`, which marks each version beta or
+//! stable. It checks the marks with the rest of the schema, in the form
+//! the cloud publishes, and gives each version its mark, so a tool reads
+//! the marks of the versions it writes through it. A mark changes nothing
+//! that the generator writes
+//! (weir-schema-reads-a-published-schemas-marks-and-writes-nothing-from-them).
+//!
 //! Its stable check, which a promotion to stable runs, holds each version
 //! that the stable release before carries to that release's folder, file
 //! for file and byte for byte, and names each difference
@@ -34,6 +42,7 @@ mod check;
 mod compare;
 mod document;
 mod json;
+mod marks;
 mod release;
 mod rust;
 mod stable;
@@ -46,6 +55,7 @@ use std::fmt;
 pub use check::{check_schema, Event, Form, Refusal, Schema, Version};
 pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outputs};
 pub use document::documents;
+pub use marks::Mark;
 pub use rust::rust;
 pub use stable::{stable, Change, Changed, Stable};
 pub use typescript::typescript;

@@ -1,16 +1,44 @@
-//! The calls' bodies, defined by the JSON Schemas in the crate's `schema`
-//! folder: each is closed to unknown fields and carries the limits that
-//! the Worker checks
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! The calls' bodies, defined by the published schema of calls
+//! `calls/host` at the commit weir pins, whose folder weir's shell names in
+//! `WEIR_PUBLISHED_SCHEMAS`: each is closed to unknown fields and carries
+//! the limits that the Worker checks
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
+//! The tests read the pinned copy, and fail outside weir's shell.
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
-use weir_schema::{check_schema, read_schema, Form, Schema};
+use weir_schema::{check_schema, read_schema, Form, Mark, Schema};
 
-/// The folder of the crate's call schemas.
+use crate::bodies::VERSION;
+
+/// The variable that names the folder of the published schemas at the
+/// commit weir pins.
+const PUBLISHED: &str = "WEIR_PUBLISHED_SCHEMAS";
+
+/// The folder of the calls' schema, `calls/host` of the published schemas
+/// that `published` names, or why there is none, naming the variable.
+fn calls_in(published: Option<OsString>) -> Result<PathBuf, String> {
+    const SETS: &str =
+        "weir's shell sets it to the folder of the published schemas at the commit weir pins";
+    let Some(published) = published.filter(|published| !published.is_empty()) else {
+        return Err(format!("{PUBLISHED} is not set: {SETS}"));
+    };
+    let folder = PathBuf::from(&published).join("calls/host");
+    if folder.is_dir() {
+        Ok(folder)
+    } else {
+        Err(format!(
+            "{PUBLISHED} names {}, which holds no calls/host: {SETS}",
+            PathBuf::from(published).display()
+        ))
+    }
+}
+
+/// The folder of the calls' schema in the pinned published copy.
 pub(crate) fn folder() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schema")
+    calls_in(std::env::var_os(PUBLISHED)).unwrap_or_else(|why| panic!("{why}"))
 }
 
 /// The crate's call schemas, read and checked by weir's generator.
@@ -333,6 +361,61 @@ fn the_committed_rust() {
     assert_eq!(
         named,
         Vec::<String>::new(),
-        "`weir schema gen crates/weir-attach/schema --calls --rust crates/weir-attach/src/bodies` writes it again"
+        "`weir schema gen \"$WEIR_PUBLISHED_SCHEMAS/calls/host\" --calls --rust crates/weir-attach/src/bodies` writes it again"
+    );
+}
+
+#[test]
+fn the_published_folder_where_the_variable_names_none() {
+    let unset = calls_in(None).unwrap_err();
+    assert_eq!(
+        unset,
+        "WEIR_PUBLISHED_SCHEMAS is not set: weir's shell sets it to the folder of the published schemas at the commit weir pins"
+    );
+    let scratch = tempfile::tempdir().unwrap();
+    let empty = calls_in(Some(scratch.path().into())).unwrap_err();
+    assert_eq!(
+        empty,
+        format!(
+            "WEIR_PUBLISHED_SCHEMAS names {}, which holds no calls/host: weir's shell sets it to the folder of the published schemas at the commit weir pins",
+            scratch.path().display()
+        )
+    );
+}
+
+#[test]
+fn the_version_written_is_stable() {
+    let marks: Vec<(u32, Option<Mark>)> = schema()
+        .versions
+        .iter()
+        .map(|version| (version.number, version.mark))
+        .collect();
+    assert!(
+        marks.contains(&(VERSION, Some(Mark::Stable))),
+        "the pinned copy does not mark version {VERSION} stable: {marks:?}"
+    );
+}
+
+#[test]
+fn the_crates_folder() {
+    let mut found = Vec::new();
+    let mut folders = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR"))];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.file_type().unwrap().is_dir() {
+                if name == "schema" {
+                    found.push(entry.path());
+                }
+                folders.push(entry.path());
+            } else if name.ends_with(".schema.json") {
+                found.push(entry.path());
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "the crate holds a copy of a schema: {found:?}"
     );
 }

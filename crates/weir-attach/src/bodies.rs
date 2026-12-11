@@ -1,11 +1,12 @@
 //! The calls' request and answer bodies: Rust types that weir's generator
-//! writes from the JSON Schemas in the crate's `schema` folder
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! writes from the published schema of calls `calls/host`, at the commit
+//! weir pins, whose folder weir's shell names in `WEIR_PUBLISHED_SCHEMAS`
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 //!
-//! `weir schema gen crates/weir-attach/schema --calls --rust
-//! crates/weir-attach/src/bodies` writes the folder `bodies`: the types,
-//! each body's file and the check of a body against its version, which
-//! holds it through weir's one check
+//! `weir schema gen "$WEIR_PUBLISHED_SCHEMAS/calls/host" --calls --rust
+//! crates/weir-attach/src/bodies`, run in weir's shell, writes the folder
+//! `bodies` again: the types, each body's file and the check of a body
+//! against its version, which holds it through weir's one check
 //! (weir-instance-holds-the-one-check-of-a-value-against-its-version). The
 //! crate holds no schema file and no checker of its own: `check` holds a
 //! body through the generated `check`, and gives its refusal in the words a
@@ -22,8 +23,15 @@ pub(crate) use written::v1;
 use serde_json::Value;
 use weir_instance::Refused;
 
+/// The version of the calls whose bodies the crate sends and reads, and
+/// under whose path it calls the Worker: one that the pinned published
+/// copy marks stable, which a test holds
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks). The types it
+/// names are the version's own, `v1`.
+pub(crate) const VERSION: u32 = 1;
+
 /// A version 1 request or answer body. Each has its own file in the
-/// crate's schema.
+/// version of the published schema of calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Body {
     AttachRequest,
@@ -79,13 +87,13 @@ impl Body {
 /// failing location and the keyword that failed there, and none of the
 /// value itself, since a body may contain a code or a token.
 pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
-    let name = format!("v1.{}", body.name());
+    let name = format!("v{VERSION}.{}", body.name());
     let failures = match written::check(&name, value) {
         Ok(()) => return Ok(()),
         Err(Refused::Failed { failures, .. }) => failures,
         Err(fault) => {
             return Err(format!(
-                "{}'s schema of version 1 does not build: {fault}",
+                "{}'s schema of version {VERSION} does not build: {fault}",
                 body.name()
             ))
         }
@@ -104,7 +112,7 @@ pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
     places.sort();
     places.dedup();
     Err(format!(
-        "{} is not of its schema of version 1: {}",
+        "{} is not of its schema of version {VERSION}: {}",
         body.name(),
         places.join(", ")
     ))

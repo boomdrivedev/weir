@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  inputs,
   ...
 }:
 
@@ -282,6 +283,11 @@ in
   # (tools-at-their-pinned-versions). The version is read from .prototools,
   # which stays the one file that names it.
   env.RUSTUP_TOOLCHAIN = (builtins.fromTOML (builtins.readFile ./.prototools)).rust;
+
+  # The folder of the published schemas at the commit devenv.yaml pins,
+  # read only in the Nix store: each schema weir builds from is read there
+  # (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
+  env.WEIR_PUBLISHED_SCHEMAS = "${inputs.schemas}";
 
   # The versions .prototools lists, installed on entering the shell, before
   # enterShell activates them. A task, not part of enterShell: the script

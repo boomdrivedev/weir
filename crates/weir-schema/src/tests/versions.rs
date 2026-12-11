@@ -1,4 +1,5 @@
-//! A store's schema is a folder of version folders
+//! A store's schema is a folder of version folders, and at most the
+//! marks of a published schema beside them
 //! (each-stores-schema-is-closed-json-schema-one-folder-per-version).
 
 use super::{accepted, event, names, refused};
@@ -15,6 +16,44 @@ fn two_versions() {
         .map(|version| version.number)
         .collect();
     assert_eq!(numbers, [1, 2]);
+}
+
+#[test]
+fn root_two_versions_and_their_marks() {
+    let tree = Tree::new()
+        .file("v2/NoteWritten.schema.json", event("note.write"))
+        .file("v1/NoteWritten.schema.json", event("note.write"))
+        .file(
+            "marks.json",
+            r#"[{"version": 1, "mark": "stable"}, {"version": 2, "mark": "beta"}]"#,
+        );
+    let numbers: Vec<u32> = accepted(&tree)
+        .versions
+        .iter()
+        .map(|version| version.number)
+        .collect();
+    assert_eq!(numbers, [1, 2]);
+}
+
+#[test]
+fn root_marks_in_a_folder() {
+    let tree = Tree::new()
+        .file("v1/NoteWritten.schema.json", event("note.write"))
+        .folder("marks.json");
+    let refusals = refused(&tree);
+    assert!(names(&refusals, "marks.json", ""), "{refusals:#?}");
+    assert_eq!(refusals.len(), 1, "{refusals:#?}");
+}
+
+#[test]
+fn root_marks_and_no_version() {
+    let refusals = refused(&Tree::new().file("marks.json", "[]"));
+    assert_eq!(refusals.len(), 1, "{refusals:#?}");
+    assert_eq!(refusals[0].file, ".");
+    assert!(
+        refusals[0].reason.contains("holds no version"),
+        "{refusals:#?}"
+    );
 }
 
 #[test]

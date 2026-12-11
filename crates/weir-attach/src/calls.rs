@@ -6,9 +6,10 @@
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
-//! Each call posts a JSON body to `<origin>/host/v1/<call>` through one
-//! `reqwest` client built for that call and dropped with it. The client
-//! follows no redirect, so a 3xx answer is read as any other status. It
+//! Each call posts a JSON body to `<origin>/host/v<N>/<call>`, `<N>` the
+//! version of the calls that `bodies::VERSION` gives, through one `reqwest`
+//! client built for that call and dropped with it. The client follows no
+//! redirect, so a 3xx answer is read as any other status. It
 //! takes no proxy, from the environment or the system, since the crate
 //! reads no environment. It keeps no idle connection, so the task that
 //! drives a connection on the caller's runtime ends with the call's last
@@ -63,7 +64,7 @@
 //!
 //! Each request body is checked against its version 1 schema before it is
 //! sent, and each answer before it is read
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). No error
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published). No error
 //! contains a code, a statement, a signature, a token, a header, an
 //! upload's URL or a download's URL, and the crate prints nothing
 //! (no-record-of-weirs-holds-a-secret).
@@ -85,7 +86,7 @@ use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{Attachment, Drive};
-use crate::bodies::{check, v1, Body};
+use crate::bodies::{check, v1, Body, VERSION};
 use crate::downloads::FileDownloads;
 use crate::error::{Call, CallError, Failure};
 use crate::files::StoreFile;
@@ -402,7 +403,11 @@ impl<'a> Ask<'a> {
     /// Sends the request, its timeout `limit`, and reads the answer chunk
     /// by chunk, failing past 64 KiB.
     async fn send(&self, authorization: &HeaderValue) -> Result<Answered, Failure> {
-        let url = format!("{}/host/v1/{}", self.origin.as_str(), self.call.path());
+        let url = format!(
+            "{}/host/v{VERSION}/{}",
+            self.origin.as_str(),
+            self.call.path()
+        );
         let failure = |error: reqwest::Error| failure_of(&error, self.limit);
         let mut response = self
             .client

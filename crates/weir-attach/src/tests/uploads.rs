@@ -2,7 +2,7 @@
 //! its schema, and weir reads the answer as each file asked, in the order
 //! asked, sending no file's bytes
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host,
-//! a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins,
+//! each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published,
 //! no-record-of-weirs-holds-a-secret).
 
 use std::path::PathBuf;

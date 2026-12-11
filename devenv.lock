@@ -95,7 +95,25 @@
         "devenv": "devenv",
         "git-hooks": "git-hooks",
         "nixpkgs": "nixpkgs",
+        "schemas": "schemas",
         "treefmt-nix": "treefmt-nix"
+      }
+    },
+    "schemas": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797020927,
+        "narHash": "sha256-tHW/laWKmjnqskgYuOdVdRHrCBJYHFPV5QV/K2orHbM=",
+        "owner": "boomdrivedev",
+        "repo": "schemas",
+        "rev": "3713d3138a934704e357f70c646e2c693f96c8ba",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boomdrivedev",
+        "repo": "schemas",
+        "rev": "3713d3138a934704e357f70c646e2c693f96c8ba",
+        "type": "github"
       }
     },
     "treefmt-nix": {

@@ -31,9 +31,14 @@ tasks:
   # real systemd-creds and touch none of the host's keychains. The task is a script, so it takes
   # no arguments after `--` and always runs the whole suite (see
   # .moon/workspace.yml).
+  # The tests read the calls' schema from the pinned published copy, whose
+  # folder in the Nix store WEIR_PUBLISHED_SCHEMAS names. The copy lies
+  # outside the workspace, so the variable stands for its files: the store
+  # path holds their hash, and the task's key changes when they do
+  # (a-test-tasks-key-changes-only-with-what-its-tests-read).
   test:
     script: 'cargo test -p weir-attach'
-    inputs: *inputs
+    inputs: ['/crates/weir-attach/**/*', '/crates/weir-schema/**/*', '/crates/weir-bounded/**/*', '/crates/weir-instance/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '$WEIR_PUBLISHED_SCHEMAS']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # Not a check: it has no layer tag, is never cached and never runs in CI.

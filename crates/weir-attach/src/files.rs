@@ -6,7 +6,7 @@
 //! cloud's). Each call's request and answer bodies are its own in the
 //! version 1 schema, and their files share the generated `v1::Fingerprint`
 //! and `v1::Size`
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 //!
 //! The words of a refusal here name the call and a file's place in the ask,
 //! and never an upload's or a download's URL
@@ -17,7 +17,7 @@ use crate::error::{Call, CallError};
 
 /// The most files one ask names, for uploads and for downloads alike: the
 /// bound that the Worker checks for each call and each request's schema
-/// holds (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). A
+/// holds (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published). A
 /// caller cuts its files into asks of this many.
 pub const FILES_PER_ASK: usize = 64;
 
