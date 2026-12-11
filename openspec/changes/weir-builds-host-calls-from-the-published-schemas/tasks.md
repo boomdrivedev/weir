@@ -16,7 +16,7 @@ doc, test or fixture names a tool of the family.
 
 ## 1. weir pins the published copy
 
-- [ ] 1.1 `devenv.yaml` holds the input `schemas`, its `url`
+- [x] 1.1 `devenv.yaml` holds the input `schemas`, its `url`
   `github:boomdrivedev/schemas/3713d3138a934704e357f70c646e2c693f96c8ba`
   and `flake: false`, and `devenv.lock` holds it at that commit with its
   hash (design decision 1). `devenv.nix` takes `inputs` and sets
