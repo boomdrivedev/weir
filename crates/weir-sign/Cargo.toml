@@ -1,0 +1,29 @@
+[package]
+name = "weir-sign"
+description = "A person's act signed at the machine with their security key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key alone, SHA-512, the key it is held to, the signature over the act and the person present"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ssh-key.workspace = true
+
+[dev-dependencies]
+# The tests' keys, made in software from seeds, sign as an authenticator
+# does: an sk-ssh-ed25519 key through ed25519-dalek, an
+# sk-ecdsa-sha2-nistp256 key through p256, each over SHA-256 hashes.
+ed25519-dalek.workspace = true
+p256.workspace = true
+sha2.workspace = true
+# Armors a signature that a test writes byte by byte.
+base64.workspace = true
+# The check over every act and namespace as one property test
+# (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
+tempfile.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

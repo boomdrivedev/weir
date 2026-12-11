@@ -43,6 +43,7 @@ projects:
   resident: 'crates/weir-resident'
   schema: 'crates/weir-schema'
   schema-effect: 'packages/schema-effect'
+  sign: 'crates/weir-sign'
   signals: 'crates/weir-signals'
   weir: 'crates/weir'
   root: '.'
