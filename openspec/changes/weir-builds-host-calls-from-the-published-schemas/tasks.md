@@ -87,7 +87,7 @@ doc, test or fixture names a tool of the family.
 
 ## 3. weir-attach builds from the pinned calls/host
 
-- [ ] 3.1 `crates/weir-attach/schema/` is gone. `src/tests/schema.rs`
+- [x] 3.1 `crates/weir-attach/schema/` is gone. `src/tests/schema.rs`
   reads the schema of calls from `$WEIR_PUBLISHED_SCHEMAS/calls/host`,
   and fails, naming the variable and saying that weir's shell sets it,
   where the variable is not set or its folder holds no `calls/host`.
