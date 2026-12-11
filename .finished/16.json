@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 16,
+  "branch": "bolt/weir-builds-from-the-published-schemas",
+  "head": "397d40e9ea05f6c59b656da29a788ce0ec9460d3",
+  "from": {
+    "agent": "change/weir-builds-host-calls-from-the-published-schemas",
+    "worktree": "change/weir-builds-host-calls-from-the-published-schemas",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-builds-host-calls-from-the-published-schemas",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-11T22:25:42Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "6dc83dda513bea8a1e81c1217419c309219ac2cc",
+    "on": "86909aa49389f25fa1438ba1ca1f2e6954c9fd28",
+    "submissions": [
+      16
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e0a9e2f99aea66c61b78f5b6215160feaf47b9d9",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 138000,
+  "span": "00-00004b843793c13404dfe14f97a9e823-ee9902bcac862420-01"
+}
