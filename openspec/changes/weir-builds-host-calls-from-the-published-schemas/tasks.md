@@ -100,7 +100,7 @@ doc, test or fixture names a tool of the family.
   the test reads the pinned copy (design decisions 5 and 6). True when
   `devenv shell -- moon run attach:test-files -- tests::schema::`
   passes.
-- [ ] 3.2 `src/bodies.rs` gives `VERSION`, `1`, the version of the calls
+- [x] 3.2 `src/bodies.rs` gives `VERSION`, `1`, the version of the calls
   whose bodies the crate sends and reads. `bodies::check` names each
   body `v{VERSION}.<Name>`, and `src/calls.rs` posts to
   `<origin>/host/v{VERSION}/<call>` (design decision 5).

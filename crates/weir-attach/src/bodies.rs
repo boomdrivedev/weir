@@ -22,6 +22,13 @@ pub(crate) use written::v1;
 use serde_json::Value;
 use weir_instance::Refused;
 
+/// The version of the calls whose bodies the crate sends and reads, and
+/// under whose path it calls the Worker: one that the pinned published
+/// copy marks stable, which a test holds
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks). The types it
+/// names are the version's own, `v1`.
+pub(crate) const VERSION: u32 = 1;
+
 /// A version 1 request or answer body. Each has its own file in the
 /// crate's schema.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,13 +86,13 @@ impl Body {
 /// failing location and the keyword that failed there, and none of the
 /// value itself, since a body may contain a code or a token.
 pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
-    let name = format!("v1.{}", body.name());
+    let name = format!("v{VERSION}.{}", body.name());
     let failures = match written::check(&name, value) {
         Ok(()) => return Ok(()),
         Err(Refused::Failed { failures, .. }) => failures,
         Err(fault) => {
             return Err(format!(
-                "{}'s schema of version 1 does not build: {fault}",
+                "{}'s schema of version {VERSION} does not build: {fault}",
                 body.name()
             ))
         }
@@ -104,7 +111,7 @@ pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
     places.sort();
     places.dedup();
     Err(format!(
-        "{} is not of its schema of version 1: {}",
+        "{} is not of its schema of version {VERSION}: {}",
         body.name(),
         places.join(", ")
     ))

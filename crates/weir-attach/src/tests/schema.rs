@@ -9,7 +9,9 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
-use weir_schema::{check_schema, read_schema, Form, Schema};
+use weir_schema::{check_schema, read_schema, Form, Mark, Schema};
+
+use crate::bodies::VERSION;
 
 /// The variable that names the folder of the published schemas at the
 /// commit weir pins.
@@ -378,5 +380,18 @@ fn the_published_folder_where_the_variable_names_none() {
             "WEIR_PUBLISHED_SCHEMAS names {}, which holds no calls/host: weir's shell sets it to the folder of the published schemas at the commit weir pins",
             scratch.path().display()
         )
+    );
+}
+
+#[test]
+fn the_version_written_is_stable() {
+    let marks: Vec<(u32, Option<Mark>)> = schema()
+        .versions
+        .iter()
+        .map(|version| (version.number, version.mark))
+        .collect();
+    assert!(
+        marks.contains(&(VERSION, Some(Mark::Stable))),
+        "the pinned copy does not mark version {VERSION} stable: {marks:?}"
     );
 }
