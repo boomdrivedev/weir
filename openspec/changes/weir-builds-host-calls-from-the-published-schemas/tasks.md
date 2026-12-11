@@ -115,7 +115,7 @@ doc, test or fixture names a tool of the family.
   file whose name ends in `.schema.json`. True when
   `devenv shell -- moon run attach:test-files -- tests::schema::the_crates_folder`
   passes.
-- [ ] 3.4 Each comment of weir-attach that names
+- [x] 3.4 Each comment of weir-attach that names
   `a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins`, in
   `src/bodies.rs`, `src/calls.rs`, `src/files.rs` and
   `src/tests/{bodies,calls,downloads,schema,uploads}.rs`, names

@@ -64,7 +64,7 @@
 //!
 //! Each request body is checked against its version 1 schema before it is
 //! sent, and each answer before it is read
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). No error
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published). No error
 //! contains a code, a statement, a signature, a token, a header, an
 //! upload's URL or a download's URL, and the crate prints nothing
 //! (no-record-of-weirs-holds-a-secret).

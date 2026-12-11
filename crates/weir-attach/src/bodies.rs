@@ -1,11 +1,12 @@
 //! The calls' request and answer bodies: Rust types that weir's generator
-//! writes from the JSON Schemas in the crate's `schema` folder
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! writes from the published schema of calls `calls/host`, at the commit
+//! weir pins, whose folder weir's shell names in `WEIR_PUBLISHED_SCHEMAS`
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 //!
-//! `weir schema gen crates/weir-attach/schema --calls --rust
-//! crates/weir-attach/src/bodies` writes the folder `bodies`: the types,
-//! each body's file and the check of a body against its version, which
-//! holds it through weir's one check
+//! `weir schema gen "$WEIR_PUBLISHED_SCHEMAS/calls/host" --calls --rust
+//! crates/weir-attach/src/bodies`, run in weir's shell, writes the folder
+//! `bodies` again: the types, each body's file and the check of a body
+//! against its version, which holds it through weir's one check
 //! (weir-instance-holds-the-one-check-of-a-value-against-its-version). The
 //! crate holds no schema file and no checker of its own: `check` holds a
 //! body through the generated `check`, and gives its refusal in the words a
@@ -30,7 +31,7 @@ use weir_instance::Refused;
 pub(crate) const VERSION: u32 = 1;
 
 /// A version 1 request or answer body. Each has its own file in the
-/// crate's schema.
+/// version of the published schema of calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Body {
     AttachRequest,
