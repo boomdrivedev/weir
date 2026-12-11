@@ -27,8 +27,8 @@ Before any program runs, `weir-sign` SHALL read the key's public half from `<key
 Where its caller names a program that gives the key's passphrase, `weir-sign` SHALL run `ssh-keygen` with `SSH_ASKPASS` set to that program and `SSH_ASKPASS_REQUIRE` set to `force`, and SHALL never read the passphrase. Where its caller names none, it SHALL set neither.
 
 #### Scenario: With a passphrase program and with none
-- **WHEN** a signer signs once with the passphrase program `<folder>/askpass` named, and once with none, each from an environment that sets neither variable
-- **THEN** the first run's program sees `SSH_ASKPASS=<folder>/askpass` and `SSH_ASKPASS_REQUIRE=force`, and the second sees neither
+- **WHEN** a signer signs once with the passphrase program `<folder>/askpass` named, and once with none
+- **THEN** the first run's program sees `SSH_ASKPASS=<folder>/askpass` and `SSH_ASKPASS_REQUIRE=force`, and the second sees each of the two as its caller's environment holds it
 
 ### Requirement: A program that did not sign is refused with its words
 
