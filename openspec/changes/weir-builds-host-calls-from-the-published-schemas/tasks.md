@@ -37,14 +37,14 @@ doc, test or fixture names a tool of the family.
   True when
   `devenv shell -- moon run schema:test-files -- tests::versions::root_`
   passes.
-- [ ] 2.2 The crate exports `Mark`, with `Beta` and `Stable`, and
+- [x] 2.2 The crate exports `Mark`, with `Beta` and `Stable`, and
   `Version` gives `mark`, its entry's mark in `marks.json`, or none
   where the root holds no `marks.json` (design decision 3). A new module
   `src/tests/marks.rs` holds "The marks read" and "No marks", each test
   prefixed `gives_`. True when
   `devenv shell -- moon run schema:test-files -- tests::marks::gives_`
   passes.
-- [ ] 2.3 `check_schema` refuses each break of the marks' form, naming
+- [x] 2.3 `check_schema` refuses each break of the marks' form, naming
   `marks.json` and the JSON Pointer of decision 3's table, and the
   version where the table names it. `src/tests/marks.rs` holds one
   table test, `each_refusal`, with one case for each scenario of the
