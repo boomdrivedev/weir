@@ -53,7 +53,7 @@ doc, test or fixture names a tool of the family.
   (`wrong-input-is-one-table-of-cases-for-each-input`). True when
   `devenv shell -- moon run schema:test-files -- tests::marks::each_refusal`
   passes.
-- [ ] 2.4 The marks are checked with the schema whole: their refusals
+- [x] 2.4 The marks are checked with the schema whole: their refusals
   come with the other files' at once, and nothing is generated from a
   schema whose marks are refused. `src/tests/whole.rs` holds "A refused
   mark beside a refused event". True when
