@@ -110,7 +110,7 @@ doc, test or fixture names a tool of the family.
   `devenv shell -- moon run attach:test-files -- tests::schema::the_version_written_is_stable`
   and `devenv shell -- moon run attach:test-files -- tests::calls::`
   pass.
-- [ ] 3.3 `src/tests/schema.rs` holds "The crate's folder", which reads
+- [x] 3.3 `src/tests/schema.rs` holds "The crate's folder", which reads
   every entry of the crate's folder and finds no folder `schema` and no
   file whose name ends in `.schema.json`. True when
   `devenv shell -- moon run attach:test-files -- tests::schema::the_crates_folder`

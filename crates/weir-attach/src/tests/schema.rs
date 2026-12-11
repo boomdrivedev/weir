@@ -395,3 +395,27 @@ fn the_version_written_is_stable() {
         "the pinned copy does not mark version {VERSION} stable: {marks:?}"
     );
 }
+
+#[test]
+fn the_crates_folder() {
+    let mut found = Vec::new();
+    let mut folders = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR"))];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.file_type().unwrap().is_dir() {
+                if name == "schema" {
+                    found.push(entry.path());
+                }
+                folders.push(entry.path());
+            } else if name.ends_with(".schema.json") {
+                found.push(entry.path());
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "the crate holds a copy of a schema: {found:?}"
+    );
+}
