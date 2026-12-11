@@ -67,7 +67,7 @@ doc, test or fixture names a tool of the family.
   that the emitter reads, byte for byte. True when
   `devenv shell -- moon run schema:test-files -- tests::rust::one_schema_three_sets_of_marks`
   passes.
-- [ ] 2.6 `src/lib.rs`'s crate doc says that the crate reads a
+- [x] 2.6 `src/lib.rs`'s crate doc says that the crate reads a
   published schema's marks beside its versions, gives each version's
   mark and writes nothing from it, and each new public item has its doc.
   Each comment of the crate that names

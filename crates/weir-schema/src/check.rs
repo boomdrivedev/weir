@@ -47,7 +47,7 @@ impl fmt::Display for Refusal {
 /// name a permission, or a schema of calls, whose files are the bodies of a
 /// tool's calls and name none. A schema of calls is read by every rule of a
 /// store's schema but the permission
-/// (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+/// (each-stores-events-have-one-schema-and-one-generator).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Form {
     /// A store's schema: each file of a version is an event.

@@ -2,7 +2,7 @@
 //! serde_json and weir-instance alone: each body reads its examples and
 //! writes them back, refuses a field its schema does not name, and is held
 //! to its version by the generated `check`
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins,
+//! (each-stores-events-have-one-schema-and-one-generator,
 //! weir-instance-holds-the-one-check-of-a-value-against-its-version).
 
 // The generated Rust as weir-schema wrote it, which its tests hold byte for

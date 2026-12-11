@@ -2,7 +2,7 @@
 //! document, LiveStore's `Event` derive on each event, and weir's
 //! `SchemaType` impls for each other type. The Rust of a schema of calls
 //! is typify's types alone, with no LiveStore item
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins). Each
+//! (each-stores-events-have-one-schema-and-one-generator). Each
 //! version's module of either form holds the text of its files, and
 //! `mod.rs` lists the versions and the events or bodies and gives the
 //! check of a value against its version through weir-instance, so a
