@@ -59,7 +59,7 @@ doc, test or fixture names a tool of the family.
   mark beside a refused event". True when
   `devenv shell -- moon run schema:test-files -- tests::whole::a_refused_mark_beside_a_refused_event`
   passes.
-- [ ] 2.5 A mark changes nothing that the generator writes (design
+- [x] 2.5 A mark changes nothing that the generator writes (design
   decision 4). `src/tests/rust.rs` holds "One schema, three sets of
   marks", over the test schema of notes copied into three folders: one
   with no `marks.json`, one that marks each version beta and one that

@@ -1,5 +1,7 @@
 //! The Rust holds one module for each version
-//! (each-stores-events-have-one-schema-and-one-generator).
+//! (each-stores-events-have-one-schema-and-one-generator), and a version's
+//! mark changes none of it
+//! (weir-schema-reads-a-published-schemas-marks-and-writes-nothing-from-them).
 
 use super::notes::notes;
 use crate::rust;
@@ -96,4 +98,30 @@ fn a_version_added() {
             "V3NoteWritten"
         ]
     );
+}
+
+#[test]
+fn one_schema_three_sets_of_marks() {
+    let scratch = tempfile::tempdir().unwrap();
+    let marks = [
+        None,
+        Some(r#"[{"version": 1, "mark": "beta"}, {"version": 2, "mark": "beta"}]"#),
+        Some(r#"[{"version": 1, "mark": "stable"}, {"version": 2, "mark": "stable"}]"#),
+    ];
+    let written: Vec<(crate::Files, String)> = marks
+        .iter()
+        .enumerate()
+        .map(|(index, marks)| {
+            let schema = scratch.path().join(index.to_string());
+            super::notes::copy(&super::notes::fixtures().join("schema"), &schema);
+            if let Some(marks) = marks {
+                std::fs::write(schema.join("marks.json"), marks).unwrap();
+            }
+            let tree = crate::read_schema(&schema).unwrap();
+            let schema = crate::check_schema(&tree, crate::Form::Store).unwrap();
+            (rust(&schema).unwrap(), crate::documents(&schema))
+        })
+        .collect();
+    assert_eq!(written[1], written[0], "each version marked beta");
+    assert_eq!(written[2], written[0], "each version marked stable");
 }
