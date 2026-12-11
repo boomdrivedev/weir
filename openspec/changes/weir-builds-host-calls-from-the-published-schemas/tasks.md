@@ -29,7 +29,7 @@ doc, test or fixture names a tool of the family.
 
 ## 2. weir-schema reads a published schema's marks
 
-- [ ] 2.1 `check_schema` takes the file `marks.json` at the schema's
+- [x] 2.1 `check_schema` takes the file `marks.json` at the schema's
   root beside the version folders, refuses a folder of that name, and
   still refuses a root that holds no version (design decision 3).
   `src/tests/versions.rs` holds "Two versions and their marks", "Marks
