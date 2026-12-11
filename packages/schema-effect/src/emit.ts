@@ -2,7 +2,7 @@
 // version's document, by Effect's own import of JSON Schema and its own
 // printing of Schema source, in LiveStore's events, or, for a
 // schema of calls, as plain Effect Schema
-// (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+// (each-stores-events-have-one-schema-and-one-generator).
 
 import { SchemaRepresentation } from "effect";
 

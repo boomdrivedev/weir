@@ -77,7 +77,7 @@ doc, test or fixture names a tool of the family.
   `each-stores-events-have-one-schema-and-one-generator` in its place
   (design decision 7). True when
   `devenv shell -- moon run schema:lint schema:format` passes.
-- [ ] 2.7 The comments of `packages/schema-effect/src/emit.ts` and
+- [x] 2.7 The comments of `packages/schema-effect/src/emit.ts` and
   `packages/schema-effect/test/calls.test.ts` that name
   `a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins` name
   `each-stores-events-have-one-schema-and-one-generator` in its place,
