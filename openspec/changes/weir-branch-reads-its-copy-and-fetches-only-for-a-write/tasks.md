@@ -15,7 +15,7 @@ from design.md, design.md holds.
 
 ## 1. The fetch into the copy
 
-- [ ] 1.1 `Step` holds `Fetch`, shown as `fetch`. `keeper.rs` holds
+- [x] 1.1 `Step` holds `Fetch`, shown as `fetch`. `keeper.rs` holds
   `Remote`, with `new`, `with_halt` and `branch`, and `Remote::fetch`,
   which runs the keeper's one fetch: one try of `git fetch --quiet
   --prune --no-tags --no-write-fetch-head` through `Git::reach`, with a

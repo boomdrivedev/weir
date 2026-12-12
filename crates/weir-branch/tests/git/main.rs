@@ -10,6 +10,7 @@
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod common;
+mod copy;
 mod environment;
 mod helpers;
 mod land;

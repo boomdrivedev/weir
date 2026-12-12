@@ -48,21 +48,13 @@ pub struct Branch {
 
 impl Branch {
     /// The branch `name` on the remote at `url`, through the bare cache at
-    /// `cache`, made when it is missing.
+    /// `cache`, made when it is missing: `Remote::new(cache, url).branch(name)`.
     pub fn remote(
         name: impl Into<String>,
         cache: impl Into<PathBuf>,
         url: impl Into<String>,
     ) -> Branch {
-        Branch {
-            name: name.into(),
-            place: Place::Remote {
-                cache: cache.into(),
-                url: url.into(),
-            },
-            limit: weir_bounded::TRY_FOR,
-            halt: Halt::default(),
-        }
+        Remote::new(cache, url).branch(name)
     }
 
     /// The branch `name` of the repository whose git directory is
@@ -123,6 +115,146 @@ impl Branch {
             check_url(url).map_err(|reason| ("url", reason))?;
         }
         Ok(())
+    }
+}
+
+/// A remote and its copy: the bare cache at `cache`, the caller's folder,
+/// which holds the branches of the remote at `url` that the last fetch of
+/// each brought, under `refs/weir/`, and in which commits are made and the
+/// writers' lock lies. A read of the copy makes no call to the remote; a
+/// fetch alone brings the remote's tips into it
+/// (sluice-host-alone-fetches-and-only-when-an-act-asks). Each try of a
+/// call that reaches the remote ends at `weir-bounded`'s limit, which no
+/// caller sets, or at its caller's halt, whichever comes first
+/// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Two
+/// remotes are equal when their copies, addresses and limits are and their
+/// halts share one flag.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Remote {
+    cache: PathBuf,
+    url: String,
+    pub(crate) limit: Duration,
+    pub(crate) halt: Halt,
+}
+
+impl Remote {
+    /// The remote at `url`, through the bare cache at `cache`, made by the
+    /// first fetch or write that finds it missing.
+    pub fn new(cache: impl Into<PathBuf>, url: impl Into<String>) -> Remote {
+        Remote {
+            cache: cache.into(),
+            url: url.into(),
+            limit: weir_bounded::TRY_FOR,
+            halt: Halt::default(),
+        }
+    }
+
+    /// This remote given its caller's `halt`: each try of a fetch from it,
+    /// and of a write's push or fetch on a branch of it, ends at the
+    /// remote's limit or at that halt, whichever comes first, and one begun
+    /// with it set runs no git
+    /// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+    /// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+    pub fn with_halt(self, halt: Halt) -> Remote {
+        Remote { halt, ..self }
+    }
+
+    /// The branch `name` of this remote, through its copy, with its limit
+    /// and its halt.
+    pub fn branch(&self, name: impl Into<String>) -> Branch {
+        Branch {
+            name: name.into(),
+            place: Place::Remote {
+                cache: self.cache.clone(),
+                url: self.url.clone(),
+            },
+            limit: self.limit,
+            halt: self.halt.clone(),
+        }
+    }
+
+    /// The copy's git directory.
+    pub fn cache(&self) -> &Path {
+        &self.cache
+    }
+
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// Brings into the copy, in one call to the remote, the remote's tip of
+    /// each branch in `names` and of every branch under each prefix in
+    /// `prefixes`, a prefix being a branch's name followed by `/`. The
+    /// copy, a bare repository, is made where it is missing. Once the fetch
+    /// ends, the copy holds each branch it covers at the remote's tip, holds
+    /// none it covers that the remote no longer holds, and holds every
+    /// other branch as it was; a name also brings each branch whose name
+    /// begins with it. A branch the remote lacks fails no fetch. A fetch of
+    /// no name and no prefix runs no git and makes no copy. A name, a prefix
+    /// or an address git cannot be handed is refused before git runs, and a
+    /// fetch that git refuses, or that stops at its limit or its caller's
+    /// halt, fails, each at [`Step::Fetch`]
+    /// (sluice-host-alone-fetches-and-only-when-an-act-asks,
+    /// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+    /// no-record-of-weirs-holds-a-secret).
+    pub fn fetch(&self, names: &[&str], prefixes: &[&str]) -> Result<(), Failure> {
+        fetch(self, names, prefixes)
+    }
+}
+
+/// The one fetch of the crate, [`Remote::fetch`]'s and a write's after a
+/// refused push: one try of `git fetch --prune` through `weir-bounded`,
+/// with a pattern refspec for each name and each prefix. git's `*` matches
+/// the empty string, so `l/main*` brings `l/main`; a pattern matching
+/// nothing fails no fetch; and `--prune` removes each ref of the copy that
+/// a pattern matches and the remote no longer holds, leaving the others.
+pub(crate) fn fetch(remote: &Remote, names: &[&str], prefixes: &[&str]) -> Result<(), Failure> {
+    let refused = |reason: String| Failure::new(Step::Fetch, reason);
+    for name in names {
+        check_name(name).map_err(refused)?;
+    }
+    for prefix in prefixes {
+        check_prefix(prefix).map_err(refused)?;
+    }
+    check_url(&remote.url).map_err(refused)?;
+    if names.is_empty() && prefixes.is_empty() {
+        return Ok(());
+    }
+    make_cache(&remote.cache, Step::Fetch)?;
+    let mut args = vec![
+        "fetch".to_string(),
+        "--quiet".to_string(),
+        "--prune".to_string(),
+        "--no-tags".to_string(),
+        "--no-write-fetch-head".to_string(),
+        "--".to_string(),
+        remote.url.clone(),
+    ];
+    args.extend(
+        names
+            .iter()
+            .chain(prefixes)
+            .map(|covered| format!("+refs/heads/{covered}*:refs/weir/{covered}*")),
+    );
+    let fetched = Git::new(&remote.cache)
+        .reach(&args, &remote.url, remote.limit, &remote.halt)
+        .map_err(refused)?;
+    if fetched.ok() {
+        Ok(())
+    } else {
+        Err(refused(fetched.said()))
+    }
+}
+
+/// A prefix of branches' names: a name git can be handed followed by one
+/// `/`.
+fn check_prefix(prefix: &str) -> Result<(), String> {
+    match prefix.strip_suffix('/') {
+        Some(name) => check_name(name).map_err(|reason| {
+            format!("the prefix `{prefix}` is no branch's name followed by `/`: {reason}")
+        }),
+        None => Err(format!("the prefix `{prefix}` does not end with `/`")),
     }
 }
 
@@ -212,6 +344,11 @@ pub(crate) fn check_path(path: &str) -> Result<(), String> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Read,
+    /// The fetch of branches into a remote's copy, [`Remote::fetch`]'s or a
+    /// write's after a refused push, which leaves the copy holding each
+    /// branch it covers at the remote's tip. A fetch refused before git
+    /// runs, or that git refuses, stops or halts, fails here.
+    Fetch,
     Lock,
     Check,
     Commit,
@@ -222,6 +359,7 @@ impl fmt::Display for Step {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Step::Read => "read",
+            Step::Fetch => "fetch",
             Step::Lock => "lock",
             Step::Check => "check",
             Step::Commit => "commit",
@@ -439,7 +577,7 @@ pub(crate) fn read_tip(branch: &Branch) -> Result<Option<Tip>, Failure> {
             }
         }
         Place::Remote { cache, url } => {
-            make_cache(cache)?;
+            make_cache(cache, Step::Read)?;
             let git = Git::new(cache);
             let refspec = format!("+{}:{}", branch.head_ref(), branch.cache_ref());
             let fetched = git
@@ -486,20 +624,27 @@ pub(crate) fn read_tip(branch: &Branch) -> Result<Option<Tip>, Failure> {
     }))
 }
 
-/// Makes the bare cache in its folder when it holds no repository yet.
-fn make_cache(cache: &Path) -> Result<(), Failure> {
+/// Makes the bare cache, and its folder, when it holds no repository yet,
+/// a failure failing `step`. A config the folder holds already stays.
+pub(crate) fn make_cache(cache: &Path, step: Step) -> Result<(), Failure> {
     if cache.join("HEAD").is_file() {
         return Ok(());
     }
+    std::fs::create_dir_all(cache).map_err(|error| {
+        Failure::new(
+            step,
+            format!("the cache {} could not be made: {error}", cache.display()),
+        )
+    })?;
     let made = Git::new(cache)
         .run(&["init", "--quiet", "--bare"], None)
-        .map_err(|said| Failure::new(Step::Read, said))?;
+        .map_err(|said| Failure::new(step, said))?;
     // Another reader on this machine may have made it meanwhile.
     if made.ok() || cache.join("HEAD").is_file() {
         Ok(())
     } else {
         Err(Failure::new(
-            Step::Read,
+            step,
             format!(
                 "the cache {} could not be made: {}",
                 cache.display(),
