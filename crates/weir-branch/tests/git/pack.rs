@@ -25,7 +25,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use time::format_description::well_known::Rfc3339;
-use weir_branch::{write, Ask, Branch, Files, Tip, WriteError, Written, LOCK};
+use weir_branch::{write, Ask, Branch, Files, Remote, Tip, WriteError, Written, LOCK};
 
 use super::common::{bare, commits_since, land, message, now, parents, recfix_says, tip};
 
@@ -317,7 +317,15 @@ fn run_case(name: &str, case: &Case) -> Result<(), String> {
         // The remote is the bare repository in this case's folder, reached
         // by its path: nothing is fetched from or pushed to another place.
         assert!(Path::new(url).starts_with(folder.path()));
-        Branch::remote("inbox", folder.path().join("cache"), url)
+        let remote = Remote::new(folder.path().join("cache"), url);
+        remote
+            .fetch(&["inbox"], &[])
+            .map_err(|failure| format!("pack/branch/{name}: {failure}"))?;
+        for after in case.after_fetch.iter().flatten() {
+            let rule = rule(&after.add, &after.append, "").unwrap();
+            land_formed(&repo, &rule, &after.what, &after.who);
+        }
+        remote.branch("inbox")
     } else {
         Branch::local("inbox", &repo)
     };
@@ -448,16 +456,21 @@ fn run_case(name: &str, case: &Case) -> Result<(), String> {
     }
 }
 
-/// Lands another machine's write on the branch `inbox` of `repo`, formed by
-/// its rule from the files at the branch's tip now; nothing lands when the
-/// rule writes nothing or refuses.
+/// Lands another machine's meanwhile write on the branch `inbox` of `repo`.
 fn land_meanwhile(repo: &Path, meanwhile: &Meanwhile) {
-    let at = tip(repo, "inbox").map(|at| super::common::files(repo, &at));
     let rule = rule(&meanwhile.add, &meanwhile.append, "").unwrap();
+    land_formed(repo, &rule, &meanwhile.what, &meanwhile.who);
+}
+
+/// Lands another machine's write on the branch `inbox` of `repo`, formed by
+/// `rule` from the files at the branch's tip now; nothing lands when the
+/// rule writes nothing or refuses.
+fn land_formed(repo: &Path, rule: &Rule<'_>, what: &str, who: &str) {
+    let at = tip(repo, "inbox").map(|at| super::common::files(repo, &at));
     let formed = rule.form(|path| Ok(at.as_ref().and_then(|files| files.get(path).cloned())));
     if let Ok(files) = formed {
         if !files.is_empty() {
-            land(repo, "inbox", &files, &meanwhile.what, &meanwhile.who);
+            land(repo, "inbox", &files, what, who);
         }
     }
 }
@@ -465,11 +478,25 @@ fn land_meanwhile(repo: &Path, meanwhile: &Meanwhile) {
 // Running the cases
 
 #[test]
-fn a_remote_case() {
+fn the_copy_holds_the_start() {
     let text = fs::read_to_string(pack().join("lands-on-the-tip-read/case.toml")).unwrap();
     let case = read_case("lands-on-the-tip-read", &text).unwrap();
     assert!(case.remote);
+    assert!(case.after_fetch.is_none());
+    // Formed on the start, which the copy holds, and landed on its first
+    // try, its one parent the start: run_case holds it to each.
+    assert_eq!(case.expect.write[0].tries, 1);
     run_case("lands-on-the-tip-read", &case).unwrap();
+}
+
+#[test]
+fn a_write_on_a_copy_behind_its_remote() {
+    let text = fs::read_to_string(pack().join("a-copy-behind-the-remote/case.toml")).unwrap();
+    let case = read_case("a-copy-behind-the-remote", &text).unwrap();
+    assert!(case.remote);
+    assert_eq!(case.after_fetch.as_ref().map(Vec::len), Some(1));
+    assert_eq!(case.expect.write[0].tries, 2);
+    run_case("a-copy-behind-the-remote", &case).unwrap();
 }
 
 #[test]

@@ -32,7 +32,7 @@ use serde::Deserialize;
 const PROTOCOL: std::ops::RangeInclusive<u32> = 44..=50;
 
 /// The cases the pack holds at least.
-const NAMED: [&str; 11] = [
+const NAMED: [&str; 12] = [
     "lands-on-the-tip-read",
     "first-write-makes-the-branch",
     "two-writes-from-one-tip",
@@ -44,6 +44,7 @@ const NAMED: [&str; 11] = [
     "recfix-refuses-a-record",
     "a-held-lock-let-go",
     "a-stale-lock-broken",
+    "a-copy-behind-the-remote",
 ];
 
 #[derive(Clone, Debug, Deserialize)]

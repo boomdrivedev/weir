@@ -152,7 +152,7 @@ from design.md, design.md holds.
   with no remote". True when
   `devenv shell -- moon run branch:test-files -- --lib tests::pack::`
   passes.
-- [ ] 4.2 `tests/git/pack.rs`'s runner fetches a remote case's `inbox`
+- [x] 4.2 `tests/git/pack.rs`'s runner fetches a remote case's `inbox`
   into the writer's copy through `Remote::fetch` after it seeds the
   start, then lands each `after_fetch` write with git's plumbing, then
   asks for the writes, and its module doc says so.
