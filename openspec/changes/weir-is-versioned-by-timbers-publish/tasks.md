@@ -14,7 +14,7 @@ family.
 
 ## 1. No manifest names a version
 
-- [ ] 1.1 `Cargo.toml`'s `[workspace.package]` holds `edition` and
+- [x] 1.1 `Cargo.toml`'s `[workspace.package]` holds `edition` and
   `license` and no `version`, and the `[package]` table of each of the
   17 crates under `crates/` holds no `version` key (design decision 1).
   `Cargo.lock` keeps each crate at Cargo's `0.0.0` (design decision 2).

@@ -1,6 +1,5 @@
 [package]
 name = "weir-adapters"
-version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "The built-in adapters: the folder drop and the meeting file, which speak the capture contract like any adapter, and the signals-folder import, whose lines a host's import operation alone writes."
