@@ -65,7 +65,7 @@ family.
 
 ## 3. weir's notes
 
-- [ ] 3.1 `cliff.toml` at the root holds git-cliff's `[changelog]` and
+- [x] 3.1 `cliff.toml` at the root holds git-cliff's `[changelog]` and
   `[git]` tables as design decision 6 gives them, from timber's own
   `cliff.toml`, with each commit's link
   `https://github.com/boomdrivedev/weir/commit/<id>`. It names no
