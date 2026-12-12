@@ -16,7 +16,7 @@ are `example` and `other`, and the passkey's address is `drive.example`.
 
 ## 1. The crate's dependencies
 
-- [ ] 1.1 `crates/weir-sign/Cargo.toml` takes `p256`, `sha2` and `base64` under `[dependencies]` from `[workspace.dependencies]`, out of `[dev-dependencies]`, each with a comment that says what the check uses it for, and its `description` says that the check takes a security key's signature or a passkey's in OpenSSH's webauthn form (design 5). The comments above `ssh-key` and `p256` in the root `Cargo.toml` say that weir-sign verifies a passkey's signature with `p256`. `Cargo.lock` does not change. True when `devenv shell -- moon run sign:typecheck` passes.
+- [x] 1.1 `crates/weir-sign/Cargo.toml` takes `p256`, `sha2` and `base64` under `[dependencies]` from `[workspace.dependencies]`, out of `[dev-dependencies]`, each with a comment that says what the check uses it for, and its `description` says that the check takes a security key's signature or a passkey's in OpenSSH's webauthn form (design 5). The comments above `ssh-key` and `p256` in the root `Cargo.toml` say that weir-sign verifies a passkey's signature with `p256`. `Cargo.lock` does not change. True when `devenv shell -- moon run sign:typecheck` passes.
 
 ## 2. A passkey's signature
 
