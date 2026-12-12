@@ -1,0 +1,86 @@
+# The licences that leave weir free to be MIT OR Apache-2.0
+# (each-tool-is-licensed-mit-or-apache-2-0), and cargo-deny's settings for
+# the licence of each crate that weir's build resolves, which
+# root:lint-licenses checks with `cargo deny check licenses` over the
+# workspace (a-tools-dependencies-leave-its-license-free;
+# the-gates-use-cargo-deny-ast-grep-and-gitleaks). A crate passes when its
+# licence, or one side of an OR in it, is on the list below; a crate with
+# no licence, or with only a licence that is not on the list, such as
+# GPL-3.0 or LGPL-2.1, fails the lint. schema-effect:lint-licenses holds
+# the packages that weir-schema's emitter bundles to the same list.
+# The list is boom's.
+
+# Every target and every feature, so a crate that only one platform, a
+# feature or a test takes is read too.
+[graph]
+all-features = true
+
+[licenses]
+version = 2
+allow = [
+  "Apache-2.0",
+  "BSD-3-Clause",
+  # Mozilla's root certificates, data that webpki-roots holds.
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "Unicode-3.0",
+  "Zlib",
+]
+# A licence read from a file, where a crate names none, counts only when
+# the reader is sure of it.
+confidence-threshold = 0.93
+
+# MPL-2.0 for version-ranges alone, which typify takes through typespace
+# and codespace in weir-schema's build, and so in the weir binary. Its
+# copyleft holds for that crate's own files and binds no file it does not
+# cover, so it leaves weir free to be MIT OR Apache-2.0. Allowed by name,
+# as sluice allows it for uluru and headwater for this crate, so a second
+# crate under MPL-2.0 fails the lint until a change names it
+# (weirs-license-check-allows-mpl-2-0-only-for-a-crate-it-names).
+[[licenses.exceptions]]
+crate = "version-ranges"
+allow = ["MPL-2.0"]
+
+# LiveStore's crates, from afterthought/livestore-contrib at the revision
+# that Cargo.lock names, name no licence in their manifests. The
+# repository's LICENSE, three folders above each crate, is Apache-2.0, so
+# each is clarified to Apache-2.0 by that file, with its xxHash32. A
+# clarification holds while the file is there: cargo-deny 0.20.2 compares
+# no hash.
+
+[[licenses.clarify]]
+crate = "livestore"
+expression = "Apache-2.0"
+license-files = [{ path = "../../../LICENSE", hash = 0x9a38e0b0 }]
+
+[[licenses.clarify]]
+crate = "livestore-core"
+expression = "Apache-2.0"
+license-files = [{ path = "../../../LICENSE", hash = 0x9a38e0b0 }]
+
+[[licenses.clarify]]
+crate = "livestore-macros"
+expression = "Apache-2.0"
+license-files = [{ path = "../../../LICENSE", hash = 0x9a38e0b0 }]
+
+[[licenses.clarify]]
+crate = "livestore-schema"
+expression = "Apache-2.0"
+license-files = [{ path = "../../../LICENSE", hash = 0x9a38e0b0 }]
+
+[[licenses.clarify]]
+crate = "livestore-sqlite"
+expression = "Apache-2.0"
+license-files = [{ path = "../../../LICENSE", hash = 0x9a38e0b0 }]
+
+[[licenses.clarify]]
+crate = "livestore-sync"
+expression = "Apache-2.0"
+license-files = [{ path = "../../../LICENSE", hash = 0x9a38e0b0 }]
+
+[[licenses.clarify]]
+crate = "livestore-sync-cf"
+expression = "Apache-2.0"
+license-files = [{ path = "../../../LICENSE", hash = 0x9a38e0b0 }]
