@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 use weir_bounded::Halt;
 
-use crate::keeper::Branch;
+use crate::keeper::{Branch, Remote};
 
 /// The silent remote's address.
 pub(crate) const URL: &str = "ssh://silent.invalid/inbox.git";
@@ -55,18 +55,29 @@ impl Silent {
         Silent { folder, cache }
     }
 
+    /// The silent remote, through the cache, its try's limit 300 ms.
+    pub(crate) fn remote(&self) -> Remote {
+        let mut remote = Remote::new(&self.cache, URL);
+        remote.limit = Duration::from_millis(300);
+        remote
+    }
+
+    /// The silent remote, through the cache, at the family's limit, given
+    /// `halt`.
+    pub(crate) fn remote_halted_by(&self, halt: Halt) -> Remote {
+        Remote::new(&self.cache, URL).with_halt(halt)
+    }
+
     /// The branch `inbox` on the silent remote, through the cache, its
     /// try's limit 300 ms.
     pub(crate) fn branch(&self) -> Branch {
-        let mut branch = Branch::remote("inbox", &self.cache, URL);
-        branch.limit = Duration::from_millis(300);
-        branch
+        self.remote().branch("inbox")
     }
 
     /// The branch `inbox` on the silent remote, through the cache, at the
     /// family's limit, given `halt`.
     pub(crate) fn branch_halted_by(&self, halt: Halt) -> Branch {
-        Branch::remote("inbox", &self.cache, URL).with_halt(halt)
+        self.remote_halted_by(halt).branch("inbox")
     }
 
     /// Whether the silent remote was called: its script wrote its process

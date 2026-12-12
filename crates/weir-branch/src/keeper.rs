@@ -768,10 +768,10 @@ mod tests {
     #[test]
     fn a_remote_that_never_answers_a_fetch() {
         let silent = Silent::new();
-        // Ended at the branch's own limit, which its words name, and not
+        // Ended at the remote's own limit, which its words name, and not
         // by the remote: the limit ended it.
-        let failure = read(&silent.branch()).unwrap_err();
-        assert_eq!(failure.step, Step::Read, "{failure}");
+        let failure = silent.remote().fetch(&["inbox"], &[]).unwrap_err();
+        assert_eq!(failure.step, Step::Fetch, "{failure}");
         for named in ["git fetch", silent::URL, "300ms"] {
             assert!(failure.said.contains(named), "{named} unnamed: {failure}");
         }
@@ -810,11 +810,13 @@ mod tests {
     fn a_halt_ends_a_fetch_its_remote_never_answers() {
         let silent = Silent::new();
         let halt = Halt::default();
-        let branch = silent.branch_halted_by(halt.clone());
+        let remote = silent.remote_halted_by(halt.clone());
         // Stopped as its caller asked, and not at its limit: the halt ended it.
-        let read = silent::halted_after(&halt, Duration::from_millis(300), || read(&branch));
-        let failure = read.unwrap_err();
-        assert_eq!(failure.step, Step::Read, "{failure}");
+        let fetched = silent::halted_after(&halt, Duration::from_millis(300), || {
+            remote.fetch(&["inbox"], &[])
+        });
+        let failure = fetched.unwrap_err();
+        assert_eq!(failure.step, Step::Fetch, "{failure}");
         for named in ["git fetch", silent::URL, "was stopped as its caller asked"] {
             assert!(failure.said.contains(named), "{named} unnamed: {failure}");
         }
@@ -828,12 +830,15 @@ mod tests {
     }
 
     #[test]
-    fn a_read_begun_with_its_halt_set_reaches_no_remote() {
+    fn a_fetch_begun_with_its_halt_set_reaches_no_remote() {
         let silent = Silent::new();
         let halt = Halt::default();
         halt.halt();
-        let failure = read(&silent.branch_halted_by(halt)).unwrap_err();
-        assert_eq!(failure.step, Step::Read, "{failure}");
+        let failure = silent
+            .remote_halted_by(halt)
+            .fetch(&["inbox"], &[])
+            .unwrap_err();
+        assert_eq!(failure.step, Step::Fetch, "{failure}");
         for named in ["git fetch", "was stopped as its caller asked"] {
             assert!(failure.said.contains(named), "{named} unnamed: {failure}");
         }

@@ -45,7 +45,7 @@ from design.md, design.md holds.
   (`wrong-input-is-one-table-of-cases-for-each-input`). True when
   `devenv shell -- moon run branch:test-files -- --lib tests::fetch::`
   passes.
-- [ ] 1.3 `src/silent.rs` gives the silent remote as a `Remote` too, at
+- [x] 1.3 `src/silent.rs` gives the silent remote as a `Remote` too, at
   its 300 ms limit and given a halt. `keeper.rs`'s tests hold "A remote
   that never answers a fetch", which now fetches the branch through
   `Remote::fetch` and fails at `Step::Fetch`, "A halt ends a fetch its
