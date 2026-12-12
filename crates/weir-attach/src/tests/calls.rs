@@ -1,6 +1,6 @@
 //! A sync token request and a forge token request each send their one
 //! field under a fresh statement, and every body sent passes its schema
-//! (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 
 use std::time::Duration;
 

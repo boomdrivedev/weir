@@ -6,6 +6,7 @@ use std::fmt;
 
 use serde_json::Value;
 
+use crate::marks::{marks, Mark, MARKS};
 use crate::tree::{Entry, Tree};
 
 /// One way a schema breaks its form: the file, the JSON Pointer of the
@@ -23,7 +24,7 @@ pub struct Refusal {
 }
 
 impl Refusal {
-    fn new(file: &str, pointer: &str, reason: impl Into<String>) -> Self {
+    pub(crate) fn new(file: &str, pointer: &str, reason: impl Into<String>) -> Self {
         Self {
             file: file.to_string(),
             pointer: pointer.to_string(),
@@ -46,7 +47,7 @@ impl fmt::Display for Refusal {
 /// name a permission, or a schema of calls, whose files are the bodies of a
 /// tool's calls and name none. A schema of calls is read by every rule of a
 /// store's schema but the permission
-/// (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+/// (each-stores-events-have-one-schema-and-one-generator).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Form {
     /// A store's schema: each file of a version is an event.
@@ -89,6 +90,10 @@ pub struct Version {
     /// The text of its `shared.schema.json`, as the folder holds it, where
     /// it has one: what the generated Rust's check reads.
     pub shared_text: Option<String>,
+    /// Its mark, beta or stable, where the schema's folder holds
+    /// `marks.json`: its entry's. None where the folder holds no marks. No
+    /// output of the generator reads it.
+    pub mark: Option<Mark>,
 }
 
 /// One event of a version, or one body of a schema of calls, the file
@@ -175,8 +180,10 @@ const GREATEST_INTEGER: u64 = 9_007_199_254_740_991;
 pub fn check_schema(tree: &Tree, form: Form) -> Result<Schema, Vec<Refusal>> {
     let mut refusals = Vec::new();
     let mut versions = Vec::new();
+    let mut marked = None;
     for (name, entry) in tree.children("") {
         match (version_number(name), entry) {
+            (None, Entry::File(bytes)) if name == MARKS => marked = Some(bytes),
             (Some(number), Entry::Folder) => {
                 versions.push(version(tree, form, name, number, &mut refusals));
             }
@@ -188,7 +195,7 @@ pub fn check_schema(tree: &Tree, form: Form) -> Result<Schema, Vec<Refusal>> {
             (None, _) => refusals.push(Refusal::new(
                 name,
                 "",
-                "is no version: a schema's folder holds only the folders v1, v2 and on, with no leading zero",
+                "is no version: a schema's folder holds only the folders v1, v2 and on, with no leading zero, and at most the file marks.json",
             )),
         }
     }
@@ -196,6 +203,13 @@ pub fn check_schema(tree: &Tree, form: Form) -> Result<Schema, Vec<Refusal>> {
         refusals.push(Refusal::new(".", "", "holds no version"));
     }
     versions.sort_by_key(|version| version.number);
+    if let Some(bytes) = marked {
+        let folders: Vec<u32> = versions.iter().map(|version| version.number).collect();
+        let marked = marks(bytes, &folders, &mut refusals);
+        for version in &mut versions {
+            version.mark = marked.get(&version.number).copied();
+        }
+    }
     if form == Form::Store {
         one_variant_each(&versions, &mut refusals);
     }
@@ -322,6 +336,7 @@ fn version(
         events,
         shared,
         shared_text,
+        mark: None,
     }
 }
 
@@ -912,7 +927,7 @@ fn escape(name: &str) -> String {
 }
 
 /// A file's JSON, or its refusal.
-fn json(file: &str, bytes: &[u8], refusals: &mut Vec<Refusal>) -> Option<Value> {
+pub(crate) fn json(file: &str, bytes: &[u8], refusals: &mut Vec<Refusal>) -> Option<Value> {
     match serde_json::from_slice(bytes) {
         Ok(value) => Some(value),
         Err(error) => {

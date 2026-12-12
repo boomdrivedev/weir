@@ -1,5 +1,6 @@
 //! Each body is checked against its version 1 JSON Schema, which the
-//! generated Rust holds (a-hosts-calls-have-one-schema-in-weir-that-the-cloud-pins).
+//! generated Rust holds
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 
 use serde_json::{json, Value};
 
