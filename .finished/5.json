@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 5,
+  "branch": "main",
+  "head": "e59128ec4c032dc47978b52667dbc316306f8d04",
+  "from": {
+    "agent": "bolt/weirs-spec-rules-check-the-archive",
+    "worktree": "pull/71",
+    "head": "bolt/weirs-spec-rules-check-the-archive"
+  },
+  "submitted": "2026-12-06T02:48:46Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "e492abb74894b4699c26b881b52538b8ec381854",
+    "on": "f8dd15dc95e3dcfaf1e2115d540331ced834dd07",
+    "submissions": [
+      5
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c0fed8bcd28acf94644106b2144ea464b9630446",
+  "subject": "bolt/weirs-spec-rules-check-the-archive",
+  "under_test_ms": 24000
+}

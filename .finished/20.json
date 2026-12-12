@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 20,
+  "branch": "main",
+  "head": "c7a0f2ac8eb2548155990b6f1d21bbc0bbb48a8b",
+  "from": {
+    "agent": "bolt/weir-shows-a-refused-push-with-a-stores-sync-health",
+    "worktree": "pull/80",
+    "head": "bolt/weir-shows-a-refused-push-with-a-stores-sync-health"
+  },
+  "submitted": "2026-12-07T16:43:43Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "8cccba8b90dff3f696137f772e34e55e2038cfff",
+    "on": "e11092127c0bb0e299916b708240f92cf3fd63b6",
+    "submissions": [
+      20
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e92852f0eefa91fdb04bb8840d3cdf20cfbba5c5",
+  "subject": "bolt/weir-shows-a-refused-push-with-a-stores-sync-health",
+  "under_test_ms": 31000
+}

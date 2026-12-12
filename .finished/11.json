@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 11,
+  "branch": "main",
+  "head": "06e594ce751040cd5730cc70acfdd66417e43ab5",
+  "from": {
+    "agent": "bolt/weir-describes-the-file-uploads-call",
+    "worktree": "pull/75",
+    "head": "bolt/weir-describes-the-file-uploads-call"
+  },
+  "submitted": "2026-12-07T04:15:49Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "200ea7bb3cc619699f6afaeb83364a68d126f364",
+    "on": "08916d6ad051bdb2a828a2107f71f9fc2602fdbe",
+    "submissions": [
+      11
+    ]
+  },
+  "result": "passed",
+  "landed_as": "dda81e6b16b7e02bfd4b2694e5a41795c1d8d304",
+  "subject": "bolt/weir-describes-the-file-uploads-call",
+  "under_test_ms": 26000
+}

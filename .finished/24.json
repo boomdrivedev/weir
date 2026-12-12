@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 24,
+  "branch": "main",
+  "head": "ddc8bf1f7dbd44dbd55f909ade933e38a225ca68",
+  "from": {
+    "agent": "bolt/a-stage-names-the-boom-kinds-it-proposes",
+    "worktree": "pull/83",
+    "head": "bolt/a-stage-names-the-boom-kinds-it-proposes"
+  },
+  "submitted": "2026-12-08T18:22:32Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "570ff58d773c57938ea489fef24b9f3776a12789",
+    "on": "3721ce58a4b155b7a0c9022104f70394f683bb58",
+    "submissions": [
+      24
+    ]
+  },
+  "result": "passed",
+  "landed_as": "d30fa6549133043236e8f835b2386a3bcf8b29b5",
+  "subject": "bolt/a-stage-names-the-boom-kinds-it-proposes",
+  "under_test_ms": 30000
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 7,
+  "branch": "main",
+  "head": "c5cd6bcc8cc900128a65083a86092c38142d2db5",
+  "from": {
+    "agent": "bolt/weirs-attach-and-resident-code-reads-plainly",
+    "worktree": "pull/72",
+    "head": "bolt/weirs-attach-and-resident-code-reads-plainly"
+  },
+  "submitted": "2026-12-07T01:11:38Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "3408a7fe581f5edc8ea5bfac1240049af5f045fa",
+    "on": "c0fed8bcd28acf94644106b2144ea464b9630446",
+    "submissions": [
+      7
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ce09ce64c9b60dffff90be10672421f97e9c8ab6",
+  "subject": "bolt/weirs-attach-and-resident-code-reads-plainly",
+  "under_test_ms": 26000
+}
