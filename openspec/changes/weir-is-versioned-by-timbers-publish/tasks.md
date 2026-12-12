@@ -20,7 +20,7 @@ family.
   `Cargo.lock` keeps each crate at Cargo's `0.0.0` (design decision 2).
   True when `devenv shell -- moon run root:lint-toml bounded:typecheck`
   passes.
-- [ ] 1.2 The root's `package.json` and
+- [x] 1.2 The root's `package.json` and
   `packages/schema-effect/package.json` hold no `"version"` (design
   decision 1), and `pnpm-lock.yaml` stays as it is. True when
   `devenv shell -- moon run root:lint-json root:install` passes.
