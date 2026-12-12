@@ -61,7 +61,7 @@ the family.
 
 ## 2. The run
 
-- [ ] 2.1 A new `src/run.rs`, exported as `pub mod run`, gives `Run`
+- [x] 2.1 A new `src/run.rs`, exported as `pub mod run`, gives `Run`
   and `Run::start(state, name, version, clock, log)`, with the log a
   `Box<dyn Write + Send>`, which does design decision 4's steps in their
   order: it refuses a run older than the record, or a record that does
@@ -79,7 +79,7 @@ the family.
   test prefixed `start_`. True when
   `devenv shell -- moon run resident:test-files -- tests::run::start_`
   passes.
-- [ ] 2.2 `src/run.rs` gives `Why`, with `Idle`, `TakeOver`, `Asked`,
+- [x] 2.2 `src/run.rs` gives `Why`, with `Idle`, `TakeOver`, `Asked`,
   `Signal` and `Error`, and `Run::end(self, why)`, which writes the one
   line of design decision 8's table and then removes `resident/run`.
   Every line that the module writes is the time of the run's clock in
@@ -90,7 +90,7 @@ the family.
   each test prefixed `end_`. True when
   `devenv shell -- moon run resident:test-files -- tests::run::end_`
   passes.
-- [ ] 2.3 `Run::start` writes, before it raises the record, the line
+- [x] 2.3 `Run::start` writes, before it raises the record, the line
   for a last run whose mark is still there: its version, its process id
   and its start time, or that its mark does not read and why (design
   decision 7). `src/tests/run.rs` holds "A run that was killed", which
@@ -102,7 +102,7 @@ the family.
   True when
   `devenv shell -- moon run resident:test-files -- tests::run::last_run_`
   passes.
-- [ ] 2.4 `src/run.rs` gives `Ask`, with `TakeOver { version }` and
+- [x] 2.4 `src/run.rs` gives `Ask`, with `TakeOver { version }` and
   `End { version, pid }`, and `Run::answer(&self, &Ask)`, which gives
   the `Why` for `Run::end` or a `Refused` against the newer of the run's
   version and the record, as design decision 6 says. `src/tests/run.rs`
@@ -111,14 +111,14 @@ the family.
   whose ask to end passes", each test prefixed `answer_`. True when
   `devenv shell -- moon run resident:test-files -- tests::run::answer_`
   passes.
-- [ ] 2.5 `src/tests/run.rs` holds the property test "Every older
+- [x] 2.5 `src/tests/run.rs` holds the property test "Every older
   client", through `proptest`: for a client of any version older than a
   run's, with any record or none, `reach` gives `Use`, and `Run::answer`
   refuses the client's ask to take over and its ask to end. The test is
   named `older_every_older_client`. True when
   `devenv shell -- moon run resident:test-files -- tests::run::older_`
   passes.
-- [ ] 2.6 The doc of `src/run.rs` and of each of its public items says
+- [x] 2.6 The doc of `src/run.rs` and of each of its public items says
   what it does, naming `a-resident-writes-why-it-ends`,
   `an-older-client-never-ends-a-newer-resident` and
   `the-service-manager-starts-each-resident` where it rests on them.

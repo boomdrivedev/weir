@@ -28,6 +28,7 @@ mod ids;
 #[cfg(feature = "kit")]
 mod kit;
 mod names;
+mod run;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;
