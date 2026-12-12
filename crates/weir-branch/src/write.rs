@@ -6,6 +6,13 @@
 //! a-write-is-one-commit-pushed-with-its-expected-tip,
 //! the-writers-lock-keeps-one-machines-writers-in-turn,
 //! every-writes-commit-names-what-it-did-and-who-asked).
+//!
+//! On a remote, the tip read is the one the copy holds, read with no call;
+//! the push is the write's first call to the remote, and it fetches its
+//! branch into the copy, in the one fetch that a caller's fetch makes too,
+//! only after the remote refuses the push. A landed write leaves the copy
+//! at its commit, so the next write from the copy forms on it with no fetch
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks).
 
 use std::fmt;
 use std::time::Duration;
@@ -243,6 +250,15 @@ fn check_ask(branch: &Branch, ask: &Ask<'_>) -> Result<(), WriteError> {
 /// read: the files it adds or replaces, each with its full new text, none
 /// for nothing to write, or `Err` naming why the caller refuses it there.
 /// On a moved branch `form` is called again with the new tip.
+///
+/// A branch on a remote is read from its copy, made where it is missing,
+/// with no call to the remote: a copy that no fetch has made reads as no
+/// tip. Each try pushes with the tip read as the expected old value. Only
+/// after the remote refuses a push does the write fetch the branch alone
+/// into the copy, a fetch refused, stopped or halted failing the write at
+/// [`Step::Fetch`], and read the copy again
+/// (sluice-host-alone-fetches-and-only-when-an-act-asks,
+/// a-write-lands-only-on-the-tip-it-was-checked-on).
 pub fn write<F>(branch: &Branch, ask: &Ask<'_>, form: F) -> Result<Written, WriteError>
 where
     F: FnMut(Option<&Tip>) -> Result<Files, String>,

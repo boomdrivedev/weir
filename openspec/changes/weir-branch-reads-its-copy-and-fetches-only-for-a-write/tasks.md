@@ -128,7 +128,7 @@ from design.md, design.md holds.
   for a halted push. True when
   `devenv shell -- moon run branch:test-files -- --lib write::tests::`
   passes.
-- [ ] 3.3 The crate doc of `src/lib.rs`, the module doc of `src/write.rs`
+- [x] 3.3 The crate doc of `src/lib.rs`, the module doc of `src/write.rs`
   and `write`'s doc say that a read gives the copy's tip with no call,
   that one fetch brings named branches and prefixes into the copy, and
   that a write fetches only after a refused push, naming
