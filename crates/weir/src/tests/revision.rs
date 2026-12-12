@@ -7,7 +7,7 @@
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 #[path = "../../build/revision.rs"]
-mod revision;
+mod build;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ fn canonical(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 /// Each file the build watches in `dir`'s checkout, and what it holds,
 /// `None` where it is missing.
 fn held(dir: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
-    revision::watched(dir)
+    build::watched(dir)
         .into_iter()
         .map(|path| {
             let bytes = fs::read(&path).ok();
@@ -67,10 +67,7 @@ fn builds_again(dir: &Path, step: impl FnOnce()) {
         runs_again(&before),
         "the step wrote none of the files the build watches: {before:?}"
     );
-    assert_eq!(
-        revision::chosen(None, dir),
-        git(dir, &["rev-parse", "HEAD"])
-    );
+    assert_eq!(build::chosen(None, dir), git(dir, &["rev-parse", "HEAD"]));
 }
 
 #[test]
@@ -78,11 +75,11 @@ fn revision_a_build_in_a_checkout() {
     let scratch = checkout();
     let head = git(scratch.path(), &["rev-parse", "HEAD"]);
     assert_eq!(head.len(), 40, "{head}");
-    assert_eq!(revision::chosen(None, scratch.path()), head);
+    assert_eq!(build::chosen(None, scratch.path()), head);
     // The build runs in the crate's folder, below the checkout's root.
     let crate_dir = scratch.path().join("crates/weir");
     fs::create_dir_all(&crate_dir).unwrap();
-    assert_eq!(revision::chosen(None, &crate_dir), head);
+    assert_eq!(build::chosen(None, &crate_dir), head);
 }
 
 #[test]
@@ -91,21 +88,21 @@ fn revision_a_revision_given() {
     let first = git(scratch.path(), &["rev-parse", "HEAD"]);
     let second = commit(scratch.path(), "the second commit");
     assert_ne!(first, second);
-    assert_eq!(revision::chosen(Some(&first), scratch.path()), first);
+    assert_eq!(build::chosen(Some(&first), scratch.path()), first);
 }
 
 #[test]
 fn revision_an_empty_revision_given() {
     let scratch = checkout();
     let head = git(scratch.path(), &["rev-parse", "HEAD"]);
-    assert_eq!(revision::chosen(Some(""), scratch.path()), head);
+    assert_eq!(build::chosen(Some(""), scratch.path()), head);
 }
 
 #[test]
 fn revision_no_checkout() {
     let scratch = tempfile::tempdir().unwrap();
-    assert_eq!(revision::head(scratch.path()), None);
-    assert_eq!(revision::chosen(None, scratch.path()), "unknown");
+    assert_eq!(build::head(scratch.path()), None);
+    assert_eq!(build::chosen(None, scratch.path()), "unknown");
 }
 
 /// HEAD names a branch wherever git holds it: as a file of its own, packed
@@ -116,7 +113,7 @@ fn revision_a_commit_on_the_branch_builds_the_line_again() {
     let scratch = checkout();
     let dir = scratch.path();
     assert_eq!(
-        canonical(revision::watched(dir)),
+        canonical(build::watched(dir)),
         canonical(vec![
             dir.join(".git/HEAD"),
             dir.join(".git/refs/heads/main")
@@ -159,7 +156,7 @@ fn revision_a_commit_on_the_branch_builds_the_line_again() {
             "main",
         ],
     );
-    assert_eq!(revision::watched(&unit).len(), 2);
+    assert_eq!(build::watched(&unit).len(), 2);
     builds_again(&unit, || {
         commit(&unit, "the linked worktree's commit");
     });
@@ -171,7 +168,7 @@ fn revision_a_detached_head() {
     let dir = scratch.path();
     git(dir, &["checkout", "-q", "--detach"]);
     assert_eq!(
-        canonical(revision::watched(dir)),
+        canonical(build::watched(dir)),
         canonical(vec![dir.join(".git/HEAD")])
     );
     builds_again(dir, || {

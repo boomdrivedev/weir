@@ -12,6 +12,7 @@ mod import;
 mod names;
 mod revision;
 mod schema;
+mod version;
 
 /// The example host's bank, taken in so that its tests run with the
 /// command's.

@@ -42,7 +42,7 @@ family.
   True when
   `devenv shell -- moon run weir:test-files -- tests::revision::revision_`
   passes.
-- [ ] 2.2 `crates/weir/build.rs` includes `build/revision.rs` by
+- [x] 2.2 `crates/weir/build.rs` includes `build/revision.rs` by
   `#[path]` and gives the crate `WEIR_REVISION`, the revision chosen
   from the build's `WEIR_REVISION` and the crate's folder, and
   `WEIR_BUILD`, what `$RUSTC -V` prints, then ` for ` and `$TARGET`. It
