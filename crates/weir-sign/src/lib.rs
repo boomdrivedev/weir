@@ -24,6 +24,7 @@
 mod check;
 mod key;
 mod keygen;
+mod passkey;
 
 pub use check::{signing_key, verify, Refusal};
 pub use key::{
@@ -31,6 +32,7 @@ pub use key::{
     Signer, TYPES,
 };
 pub use keygen::SshKeygen;
+pub use passkey::{form, signed_data, Form, PASSKEY};
 /// A public key, as the check and the signer take it.
 pub use ssh_key::PublicKey;
 
