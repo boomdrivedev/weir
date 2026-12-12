@@ -8,7 +8,7 @@ use proptest::prelude::*;
 use ssh_key::{HashAlg, SshSig};
 
 use super::soft::{Assertion, Made, SoftKey, ABSENT, PRESENT};
-use crate::{verify, PublicKey, Refusal};
+use crate::{signing_key, verify, PublicKey, Refusal};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;
 
@@ -243,6 +243,15 @@ fn a_signature_whose_s_is_above_half_the_curves_order() {
     assert_ne!(low, high);
     assert_eq!(verify("example", &cy.public_key(), ACT, &low), Ok(()));
     assert_eq!(verify("example", &cy.public_key(), ACT, &high), Ok(()));
+}
+
+#[test]
+fn the_key_a_passkeys_signature_names() {
+    let cy = SoftKey::new(Made::Passkey, 5);
+    let named = signing_key(&cy.sign("example", ACT)).expect("a signer named");
+    assert_eq!(named, cy.public_key());
+    assert_eq!(named.comment(), "");
+    assert_eq!(signing_key("a signature\n"), None);
 }
 
 proptest! {
