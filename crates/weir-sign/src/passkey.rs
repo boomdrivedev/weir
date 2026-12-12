@@ -3,14 +3,25 @@
 //! writes from the passkey's WebAuthn assertion (PROTOCOL.u2f,
 //! `ssh-ecdsa-sk.c`). `ssh-key` 0.6 does not read it, so the crate reads
 //! it in its own code (every-tool-takes-a-passkey-and-both-security-key-types).
-//! It also gives a signature's form, and the challenge that a passkey
-//! signs for an act.
+//! It checks it as `ssh-keygen -Y verify` does, and gives a signature's
+//! form and the challenge that a passkey signs for an act.
 
-use base64::engine::general_purpose::STANDARD;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine as _;
+use p256::ecdsa::signature::Verifier as _;
+use sha2::{Digest as _, Sha256};
 use ssh_key::{HashAlg, PublicKey, SshSig};
 
+use crate::check::{Refusal, USER_PRESENT};
 use crate::key::TYPES;
+
+/// The attested data bit of a passkey's flags, which OpenSSH refuses in a
+/// signature.
+const ATTESTED_DATA: u8 = 0x40;
+
+/// The extension data bit of a passkey's flags, set exactly where the
+/// signature carries extensions.
+const EXTENSION_DATA: u8 = 0x80;
 
 /// The algorithm of a passkey's signature in OpenSSH's form: an
 /// `sk-ecdsa-sha2-nistp256@openssh.com` key's signature made through
@@ -59,6 +70,91 @@ pub(crate) fn signing_key(signature: &str) -> Option<PublicKey> {
     let blob = dearmor(signature).ok()?;
     let envelope = Envelope::read(&blob, false).ok()?;
     PublicKey::from_bytes(envelope.public_key).ok()
+}
+
+/// Verifies a passkey's armored signature over `act` by `key`, in
+/// `namespace`, as `ssh-keygen -Y verify` does (`ssh-ecdsa-sk.c`): the
+/// envelope and the passkey's signature read whole, the namespace,
+/// SHA-512 and the key, as a security key's; then the flags, the origin
+/// and the client data, whose challenge is [`signed_data`] of `act` in
+/// `namespace`; then the ECDSA signature over the application's hash, the
+/// flags, the counter, the extensions and the client data's hash; and
+/// last the user-presence flag (a-person-signs-each-act-with-the-key-itself).
+/// Refuses at the first check that fails, in that order.
+pub(crate) fn verify(
+    namespace: &str,
+    key: &PublicKey,
+    act: &[u8],
+    signature: &str,
+) -> Result<(), Refusal> {
+    let not_ssh = |why: String| Refusal::NotSsh { why };
+    let blob = dearmor(signature).map_err(not_ssh)?;
+    let envelope = Envelope::read(&blob, true).map_err(not_ssh)?;
+    let passkey = Passkey::read(envelope.signature).map_err(not_ssh)?;
+    let signer = PublicKey::from_bytes(envelope.public_key)
+        .map_err(|error| not_ssh(format!("its key is not an SSH key: {error}")))?;
+    if envelope.namespace != namespace.as_bytes() {
+        return Err(Refusal::Namespace {
+            found: String::from_utf8_lossy(envelope.namespace).into_owned(),
+            asked: namespace.to_owned(),
+        });
+    }
+    if envelope.hash != HashAlg::Sha512.as_str().as_bytes() {
+        return Err(Refusal::Hash {
+            found: String::from_utf8_lossy(envelope.hash).into_owned(),
+        });
+    }
+    if signer.key_data() != key.key_data() {
+        return Err(Refusal::AnotherKey);
+    }
+    if passkey.flags & ATTESTED_DATA != 0 {
+        return Err(Refusal::AttestedData);
+    }
+    if (passkey.flags & EXTENSION_DATA != 0) == passkey.extensions.is_empty() {
+        return Err(Refusal::Extensions);
+    }
+    if passkey.origin.contains(&b'"') {
+        return Err(Refusal::Origin);
+    }
+    let challenge = signed_data(namespace, act).ok_or(Refusal::ClientData)?;
+    let mut begins = br#"{"type":"webauthn.get","challenge":""#.to_vec();
+    begins.extend_from_slice(URL_SAFE_NO_PAD.encode(challenge).as_bytes());
+    begins.extend_from_slice(br#"","origin":""#);
+    begins.extend_from_slice(passkey.origin);
+    begins.push(b'"');
+    if !passkey.client_data.starts_with(&begins) {
+        return Err(Refusal::ClientData);
+    }
+    let does_not_verify = |why: String| Refusal::DoesNotVerify { why };
+    // A curve's error in `ssh-key`'s words, so a passkey's signature that
+    // does not verify is refused as a security key's is.
+    let crypto =
+        |error: p256::ecdsa::Error| does_not_verify(ssh_key::Error::from(error).to_string());
+    let held = key
+        .key_data()
+        .sk_ecdsa_p256()
+        .ok_or_else(|| does_not_verify(format!("a passkey's key is of type {}", TYPES[1])))?;
+    let verifying_key =
+        p256::ecdsa::VerifyingKey::from_sec1_bytes(held.ec_point().as_bytes()).map_err(crypto)?;
+    let ecdsa = p256::ecdsa::Signature::from_scalars(
+        scalar(passkey.r, "ECDSA r").map_err(does_not_verify)?,
+        scalar(passkey.s, "ECDSA s").map_err(does_not_verify)?,
+    )
+    .map_err(crypto)?;
+    // What the authenticator signed: the application's hash, the flags,
+    // the counter, the extensions and the client data's hash. p256
+    // verifies an `s` above half the curve's order, as OpenSSL does under
+    // OpenSSH, so a browser's signature verifies whichever `s` it holds.
+    let mut message = Sha256::digest(held.application().as_bytes()).to_vec();
+    message.push(passkey.flags);
+    message.extend_from_slice(&passkey.counter.to_be_bytes());
+    message.extend_from_slice(passkey.extensions);
+    message.extend_from_slice(&Sha256::digest(passkey.client_data));
+    verifying_key.verify(&message, &ecdsa).map_err(crypto)?;
+    if passkey.flags & USER_PRESENT == 0 {
+        return Err(Refusal::NotPresent);
+    }
+    Ok(())
 }
 
 /// A reader of SSH's wire encoding (RFC 4251): a byte, a `uint32` and a
