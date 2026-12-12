@@ -12,8 +12,9 @@ binary names its revision and its build, never a version
 (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree@07614aabced1`).
 
 weir's tree still names `0.0.0`: `[workspace.package]` gives it to each
-crate, and both `package.json` files name it. `weir --version` prints
-`weir 0.0.0`. weir keeps no `cliff.toml`, the template that timber's
+crate, and both `package.json` files name it. clap's answer to `weir
+--version` is `weir 0.0.0`, and the binary, which hands the flag to no
+parser, prints its usage. weir keeps no `cliff.toml`, the template that timber's
 publish renders a version's notes under, and the file whose outputs say
 whether a repository takes a release commit
 (`a-release-commit-is-an-option-that-writes-only-git-cliffs-outputs@f9ee780abce3`).
@@ -55,7 +56,8 @@ None.
 - `Cargo.toml`, the manifest of each of the 17 crates under `crates/`,
   `package.json` and `packages/schema-effect/package.json`.
 - `crates/weir`: `build.rs` and `build/revision.rs`, the version line in
-  `src/main.rs`, and unit tests of the line and of the revision, the
+  `src/main.rs` with `run`'s hand of `--version` and `-V` to the parser,
+  and unit tests of the line and of the revision, the
   latter over git repositories made in temporary folders.
 - `cliff.toml`, which treefmt's taplo lays out and `root:lint-toml`
   lints.

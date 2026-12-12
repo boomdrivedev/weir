@@ -9,8 +9,10 @@ See proposal.md for why. Today:
   root's `package.json` and `packages/schema-effect/package.json` each
   hold `"version": "0.0.0"`. Both packages are private.
 - `crates/weir/src/main.rs` declares `#[command(name = "weir", version,
-  ...)]`, so clap prints `CARGO_PKG_VERSION`: `weir 0.0.0`. No other
-  code of weir reads a package's version.
+  ...)]`, so clap's answer to `--version` is `CARGO_PKG_VERSION`:
+  `weir 0.0.0`. `run` hands only `weir check` to clap, so `weir
+  --version` prints the usage and exits 2. No other code of weir reads a
+  package's version.
 - weir has no tag, no `cliff.toml`, no `.config/timber.toml` and no
   workflow.
 - timber and millpond already print their revision and their build.
@@ -119,8 +121,10 @@ between a given revision, HEAD and `unknown`. `build.rs` includes it by
 
 `src/main.rs` declares `version = VERSION_LINE`, where
 `VERSION_LINE` is `concat!("revision ", env!("WEIR_REVISION"), ",
-built by ", env!("WEIR_BUILD"))`. clap prints `weir <VERSION_LINE>` for
-both `--version` and `-V`.
+built by ", env!("WEIR_BUILD"))`. clap answers `weir <VERSION_LINE>` for
+both `--version` and `-V`. `run` hands either flag alone to the parser,
+as it hands `weir check`, and writes the parser's answer on standard
+output with exit 0.
 
 Not taken: a version compiled in from `CARGO_PKG_VERSION` or from the
 publish. The build never knows the version that it becomes.
