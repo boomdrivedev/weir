@@ -3786,6 +3786,7 @@ dependencies = [
  "livestore-sync-cf",
  "nix 0.31.4",
  "process-wrap",
+ "proptest",
  "reqwest",
  "rustls",
  "serde",
