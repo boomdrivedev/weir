@@ -284,6 +284,24 @@ pub(crate) fn fetch(remote: &Remote, names: &[&str], prefixes: &[&str]) -> Resul
     }
 }
 
+/// Fetches `branch` alone into its copy, through the one fetch, with the
+/// branch's limit and halt: a write's fetch after a refused push. A branch
+/// with no remote has no copy, and fetches nothing.
+pub(crate) fn fetch_branch(branch: &Branch) -> Result<(), Failure> {
+    match &branch.place {
+        Place::Remote { cache, url } => {
+            let remote = Remote {
+                cache: cache.clone(),
+                url: url.clone(),
+                limit: branch.limit,
+                halt: branch.halt.clone(),
+            };
+            fetch(&remote, &[&branch.name], &[])
+        }
+        Place::Local { .. } => Ok(()),
+    }
+}
+
 /// A prefix of branches' names: a name git can be handed followed by one
 /// `/`.
 fn check_prefix(prefix: &str) -> Result<(), String> {

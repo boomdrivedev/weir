@@ -282,6 +282,11 @@ where
         said: failure.said,
         broke: broke.clone(),
     };
+    if let keeper::Place::Remote { cache, .. } = branch.place() {
+        // Made under the lock, so that two writers of this machine never
+        // run `git init` in one folder at once.
+        keeper::make_cache(cache, Step::Read).map_err(failed)?;
+    }
     let mut tip = keeper::read_tip(branch).map_err(failed)?;
     let mut tries = 0;
     loop {
@@ -344,6 +349,9 @@ where
                 }))
             }
             Moved::Refused(said) => {
+                // Only a refused push fetches, and the branch alone
+                // (sluice-host-alone-fetches-and-only-when-an-act-asks).
+                keeper::fetch_branch(branch).map_err(failed)?;
                 let fresh = keeper::read_tip(branch).map_err(failed)?;
                 if fresh.as_ref().map(Tip::commit) == at.as_deref() {
                     return Err(WriteError::Failed {

@@ -95,7 +95,7 @@ from design.md, design.md holds.
 
 ## 3. The write
 
-- [ ] 3.1 `write` makes the copy where it is missing, takes the lock,
+- [x] 3.1 `write` makes the copy where it is missing, takes the lock,
   reads the copy's tip, and pushes each try with the tip read as the
   lease. After a refused push, a branch on a remote fetches that branch
   alone through the keeper's one fetch, then reads the copy; a failed
