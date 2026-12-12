@@ -9,9 +9,12 @@ use ssh_key::{Algorithm, HashAlg, PublicKey};
 
 use crate::check::Refusal;
 
-/// The two key types that sign a person's act: security keys, whose
-/// signatures carry the authenticator's user-presence flag
-/// (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
+/// The two key types that sign a person's act, whose signatures carry the
+/// authenticator's user-presence flag: a security key is of either, and a
+/// passkey's key is of the second, whose application is the address the
+/// passkey is bound to
+/// (every-tool-takes-a-passkey-and-both-security-key-types,
+/// weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
 pub const TYPES: [&str; 2] = [
     "sk-ssh-ed25519@openssh.com",
     "sk-ecdsa-sha2-nistp256@openssh.com",
