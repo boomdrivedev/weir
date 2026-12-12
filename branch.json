@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-branch-reads-its-copy",
+  "log": "sluice/log@1",
+  "base": "e4b746e26e80556052c7b0ac6f92daa3e9925402",
+  "verified": true,
+  "covered_by": {
+    "at": "e4b746e26e80556052c7b0ac6f92daa3e9925402",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 58
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "e4b746e26e80556052c7b0ac6f92daa3e9925402",
+  "kept": "2026-12-12T18:07:33Z"
+}
