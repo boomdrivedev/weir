@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 35,
+  "branch": "bolt/weir-is-released-by-timbers-publish",
+  "head": "f22acd10c4f5753b9fe56456024cef857d7e970f",
+  "from": {
+    "agent": "fix/weir-is-released-by-timbers-publish-1",
+    "worktree": "fix/weir-is-released-by-timbers-publish-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-is-released-by-timbers-publish-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T22:19:16Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4428d300561d29427968b14a6c0cba888cf2d90a",
+    "on": "062859585624d5a2e13e880efa07b1035cf6d434",
+    "submissions": [
+      35
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3ddf16974253e5626f35420807b7851b74d5531f",
+  "drive": "local",
+  "under_test_ms": 143000,
+  "span": "00-6889ec607d5f5e61e8b46be5753d143f-501c5f31e964d1de-01"
+}

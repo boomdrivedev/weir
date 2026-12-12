@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-is-released-by-timbers-publish",
+  "log": "sluice/log@1",
+  "base": "3ddf16974253e5626f35420807b7851b74d5531f",
+  "verified": true,
+  "covered_by": {
+    "at": "3ddf16974253e5626f35420807b7851b74d5531f",
+    "result": "passed",
+    "ran": 60,
+    "replayed": 2
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "3ddf16974253e5626f35420807b7851b74d5531f",
+  "kept": "2026-12-12T22:22:09Z"
+}
