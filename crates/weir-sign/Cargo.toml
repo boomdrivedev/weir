@@ -1,7 +1,6 @@
 [package]
 name = "weir-sign"
 description = "A person's act signed at the machine with their security key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key alone, SHA-512, the key it is held to, the signature over the act and the person present"
-version.workspace = true
 edition.workspace = true
 license.workspace = true
 
