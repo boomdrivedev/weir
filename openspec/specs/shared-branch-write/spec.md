@@ -9,15 +9,27 @@ one tip (statement 44 to 48, 50, 78 to 80; C.3).
 
 ### Requirement: A branch is read at one tip
 
-Reading a branch SHALL give the commit it stands at, or that it has no tip when the branch does not exist, and every file at that commit SHALL be readable whole from it however the branch moves after (78, 80). Reading SHALL change nothing on the branch (I7).
+Reading a branch SHALL give the commit it stands at, or that it has no tip when the branch does not exist, and every file at that commit SHALL be readable whole from it however the branch moves after (78, 80). A branch on a remote SHALL be read at the tip its copy holds, with no call to the remote, and a copy that no fetch has made SHALL read as no tip. Reading SHALL change nothing on the branch or in the copy (I7).
 
 #### Scenario: A tip read stays readable
-- **WHEN** a writer reads a branch at commit A, and another write then moves it to B
-- **THEN** every file at A still reads as it stood at A, and the branch stands at B
+- **WHEN** a writer reads a branch at commit A, another write then moves it to B, and, on a remote, a fetch then brings B into the copy
+- **THEN** every file at A still reads as it stood at A, and the branch reads at B
 
 #### Scenario: A branch that does not exist
 - **WHEN** a writer reads a branch the repository does not hold
 - **THEN** the read gives no tip and no files, and the repository holds no new branch
+
+#### Scenario: A read makes no call
+- **WHEN** a branch on a remote that never answers is read, and its copy holds the branch at A
+- **THEN** the read gives A, and the remote is never called
+
+#### Scenario: A copy behind its remote
+- **WHEN** a branch's copy holds it at A, and another machine moves the remote's branch to B
+- **THEN** a read gives A, and after a fetch of the branch a read gives B
+
+#### Scenario: A copy that no fetch has made
+- **WHEN** a branch on a remote is read before any fetch has made its copy
+- **THEN** the read gives no tip, makes no copy and makes no call to the remote
 
 ### Requirement: A write is formed against the tip read and checked there
 
@@ -61,7 +73,7 @@ The branch SHALL be moved to the write's commit only while it stands at the tip 
 
 ### Requirement: A moved branch has the write formed again on the new tip
 
-When the branch has moved since the tip read, the protocol SHALL read the new tip and form the write again there, every check made again on it, then move the branch from that tip (44, 46; C.3 step 5; core.26). Two writers' writes from one tip SHALL never both land on it (45, 80).
+When a move is refused and the branch has moved since the tip read, the protocol SHALL read the new tip, on a remote after one fetch of the branch into its copy, and form the write again there, every check made again on it, then move the branch from that tip (44, 46; C.3 step 5; core.26). Two writers' writes from one tip SHALL never both land on it (45, 80).
 
 #### Scenario: Two writes from one tip both land, one after the other
 - **WHEN** two writers read one branch at A, the first lands its write, and the second's push is refused
@@ -89,7 +101,7 @@ The protocol SHALL form a write again on a moved branch at most as many times as
 
 ### Requirement: A push refused while the branch stands still is a failure, not a replay
 
-When a push is refused and a fresh read finds the branch still at the tip the write was formed against, the protocol SHALL report the write failed with git's words and SHALL not form it again (44).
+When a push is refused and a fresh read, on a remote after one fetch of the branch into its copy, finds the branch still at the tip the write was formed against, the protocol SHALL report the write failed with git's words and SHALL not form it again (44).
 
 #### Scenario: A remote that refuses every push
 - **WHEN** a write is pushed to a remote that refuses it for a reason other than the branch having moved
@@ -125,19 +137,11 @@ The protocol SHALL refuse a remote whose address holds a password, naming the ad
 
 ### Requirement: Each call to the remote is one try to its limit
 
-The protocol SHALL run each git call that reaches a branch's remote, the fetch of its tip, the listing that says whether a branch not fetched exists, and the push, as one try through `weir-bounded` to `TRY_FOR`, ended at that limit with everything it started (69, C.3 as amended at blueprints ad3a1ae; core.53). Every git call that reaches no remote SHALL run to its end as before.
+The protocol SHALL run each git call that reaches a remote, the fetch into the copy and the push, as one try through `weir-bounded` to `TRY_FOR`, ended at that limit with everything it started (69, C.3 as amended at blueprints ad3a1ae; core.53). No call of the protocol SHALL list the remote's branches. Every git call that reaches no remote SHALL run to its end as before.
 
 #### Scenario: A remote that never answers a fetch
-- **WHEN** a branch's remote takes the call and never answers, and the branch's limit is 300 ms
-- **THEN** reading the branch fails at the read step in under five seconds, naming `git fetch`, the remote's address and `300ms`, and the process the call started is gone
-
-### Requirement: A stopped read fails the write and lets its lock go
-
-A stopped fetch or listing SHALL fail the read at its read step, and the write that read it, and the machine's writers' lock SHALL be let go as on any failure (49; C.3 as amended at blueprints ad3a1ae; core.28, core.53).
-
-#### Scenario: A write whose remote never answers
-- **WHEN** a write is asked of a branch whose remote never answers, and the branch's limit is 300 ms
-- **THEN** the write fails at the read step naming the stopped fetch, and the machine's writers' lock is let go
+- **WHEN** a remote takes the call and never answers, its limit is 300 ms, and a fetch of a branch is asked
+- **THEN** the fetch fails at the fetch step in under five seconds, naming `git fetch`, the remote's address and `300ms`, and the process the call started is gone
 
 ### Requirement: A stopped push fails the write and is never replayed
 
@@ -149,31 +153,11 @@ A stopped push SHALL fail the write at its move step. It is no refusal: the prot
 
 ### Requirement: A stopped call's failure names its call, its remote and its limit
 
-A stopped call's failure SHALL be git's last line on standard error and `; `, where git wrote one, then `weir-bounded`'s words naming `git fetch`, `git ls-remote` or `git push`, the remote's address and the limit. Its standard output SHALL never be read as an answer (C.3 as amended at blueprints ad3a1ae; core.3, core.53).
+A stopped call's failure SHALL be git's last line on standard error and `; `, where git wrote one, then `weir-bounded`'s words naming `git fetch` or `git push`, the remote's address and the limit. Its standard output SHALL never be read as an answer (C.3 as amended at blueprints ad3a1ae; core.3, core.53).
 
 #### Scenario: A stopped call's failure follows git's last line
 - **WHEN** a stopped fetch's git wrote two lines on standard error, the last `fatal: x`, and then a stopped fetch's git wrote nothing there
 - **THEN** the first failure is `fatal: x; ` then the stopped call's words, and the second is the words alone
-
-### Requirement: A read or a write ends its tries at its caller's halt
-
-A branch SHALL be given its caller's halt by `with_halt`, and each try of a read or a write of that branch, the fetch, the listing and the push, SHALL take that halt beside its limit and end at whichever comes first. A branch given no halt SHALL run as before (C.3; record 0008 as amended 2026-11-12; core.53).
-
-#### Scenario: A halt ends a fetch its remote never answers
-- **WHEN** a branch's remote takes the call and never answers, the branch's limit is the family's, and its caller's halt is set 300 ms after the read begins
-- **THEN** reading the branch fails at the read step in under five seconds, naming `git fetch`, the remote's address and that its caller asked it stopped, and naming no limit, and the process the call started is gone
-
-#### Scenario: A read begun with its halt set reaches no remote
-- **WHEN** a branch whose remote never answers is read with its caller's halt already set
-- **THEN** the read fails at the read step, naming `git fetch` and that its caller asked it stopped, and the remote was never called
-
-### Requirement: A halted read fails the write and lets its lock go
-
-A halted fetch or listing SHALL fail the read at its read step, and the write that read it, and the machine's writers' lock SHALL be let go as on any failure (49; C.3; record 0008 as amended 2026-11-12; core.28, core.53).
-
-#### Scenario: A write halted while it reads lets its lock go
-- **WHEN** a write is asked of a branch whose remote never answers, the branch's limit is the family's, and its caller's halt is set 300 ms after the write begins
-- **THEN** the write fails at the read step in under five seconds, naming the halted fetch, and the machine's writers' lock is let go
 
 ### Requirement: A halted push fails the write and is never replayed
 
@@ -193,8 +177,60 @@ A branch with no remote makes no try, and its calls SHALL run to their end whate
 
 ### Requirement: A halted call's failure names its call and its remote
 
-A halted call's failure SHALL be git's last line on standard error and `; `, where git wrote one, then `weir-bounded`'s words for a halted call naming `git fetch`, `git ls-remote` or `git push` and the remote's address. Its standard output SHALL never be read as an answer (C.3; record 0008 as amended 2026-11-12; core.3, core.53).
+A halted call's failure SHALL be git's last line on standard error and `; `, where git wrote one, then `weir-bounded`'s words for a halted call naming `git fetch` or `git push` and the remote's address. Its standard output SHALL never be read as an answer (C.3; record 0008 as amended 2026-11-12; core.3, core.53).
 
 #### Scenario: A halted call's failure follows git's last line
 - **WHEN** a halted push's git wrote two lines on standard error, the last `fatal: x`, and then a halted push's git wrote nothing there
 - **THEN** the first failure is `fatal: x; ` then the halted call's words, and the second is the words alone
+
+### Requirement: A write makes no call before its push
+
+A write to a branch on a remote SHALL form on the tip that its copy holds and push with that tip as the expected old value, and SHALL make no call to the remote before the push. It SHALL fetch the branch into its copy only after the remote refuses the push. A write that lands on its first try SHALL make one call to the remote, the push.
+
+#### Scenario: A write on a copy at the remote's tip
+- **WHEN** a writer's copy holds the branch at A, the remote's branch stands at A, and the writer asks for a write
+- **THEN** the write lands on A on its first try, and the remote is called once, by the push
+
+#### Scenario: A write on a copy behind its remote
+- **WHEN** a writer's copy holds the branch at A, another machine has moved the remote's branch to B, and the writer asks for a write
+- **THEN** the write is formed on A, its push is refused, one fetch brings B into the copy, and the write is formed again on B and lands there: it is tried twice, and the remote is called three times
+
+#### Scenario: A first write on a copy that no fetch has made
+- **WHEN** no fetch has made the writer's copy, the remote holds no branch of the name, and the writer asks for a write
+- **THEN** the copy is made, the write lands as the branch's first commit on its first try, and the remote is called once, by the push
+
+### Requirement: A landed write leaves the copy at its commit
+
+Once a write lands on a branch on a remote, the writer's copy SHALL hold the branch at the write's commit, so that the next write from that copy forms on it with no fetch.
+
+#### Scenario: Two writes in turn from one copy
+- **WHEN** a writer lands a write on a branch whose copy stands at the remote's tip, and then asks for a second write
+- **THEN** the second write is formed on the first write's commit, each lands on its first try, and the remote is called twice, by the two pushes
+
+### Requirement: A stopped fetch fails the write and frees its lock
+
+A fetch that a write makes after a refused push, and that stops at its limit, SHALL fail the write at its fetch step, naming the stopped fetch, and the machine's writers' lock SHALL be freed as on any failure (49; core.28, core.53).
+
+#### Scenario: A write whose fetch is never answered
+- **WHEN** a write's push is refused because the remote's branch has moved, the remote then never answers the write's fetch, and the remote's limit is 300 ms
+- **THEN** the write fails at the fetch step, naming `git fetch`, the remote's address and `300ms`, the machine's writers' lock is freed, and the process the fetch started is gone
+
+### Requirement: A fetch or a write ends its tries at its caller's halt
+
+A remote and a branch SHALL each be given its caller's halt, and each try of a fetch, or of a write's push or fetch, SHALL take that halt beside its limit and end at whichever comes first. A fetch begun with its halt set SHALL run no git. A remote or a branch given no halt SHALL run as before (C.3; record 0008 as amended 2026-11-12; core.53).
+
+#### Scenario: A halt ends a fetch its remote never answers
+- **WHEN** a remote takes the call and never answers, its limit is the family's, and its caller's halt is set 300 ms after a fetch of a branch begins
+- **THEN** the fetch fails at the fetch step in under five seconds, naming `git fetch`, the remote's address and that its caller asked it stopped, and naming no limit, and the process the call started is gone
+
+#### Scenario: A fetch begun with its halt set reaches no remote
+- **WHEN** a fetch of a branch on a remote that never answers is asked with its caller's halt already set
+- **THEN** the fetch fails at the fetch step, naming `git fetch` and that its caller asked it stopped, and the remote was never called
+
+### Requirement: A halted fetch fails the write and frees its lock
+
+A fetch that a write makes after a refused push, and that its caller's halt ends, SHALL fail the write at its fetch step, naming the halted fetch, and the machine's writers' lock SHALL be freed as on any failure (49; record 0008 as amended 2026-11-12; core.28, core.53).
+
+#### Scenario: A write halted while it fetches frees its lock
+- **WHEN** a write's push is refused because the remote's branch has moved, the remote then never answers the write's fetch, the remote's limit is the family's, and its caller's halt is set 300 ms after the write begins
+- **THEN** the write fails at the fetch step in under five seconds, naming the halted fetch, and the machine's writers' lock is freed
