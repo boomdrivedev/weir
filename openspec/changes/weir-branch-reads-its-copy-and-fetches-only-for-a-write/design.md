@@ -170,8 +170,11 @@ runs no git.
 
 ### 4. A write reads the copy and fetches only after a refused push
 
-`write` makes the copy where it is missing, takes the lock, and reads
-the copy's tip. Each try forms, checks, commits and pushes with that tip
+`write` makes the copy's folder where it is missing, takes the lock in
+it, makes the copy with `git init --bare` where it is missing, and reads
+the copy's tip. The copy is made under the lock: where two writers of
+one machine run `git init` in one folder at once, one of them fails on
+the template files the other copied. Each try forms, checks, commits and pushes with that tip
 as the lease. On `Moved::Refused`, a branch on a remote fetches that
 branch alone (decision 2, one name), then reads the copy. Where the tip
 read then equals the lease, the write fails at the move step with the
