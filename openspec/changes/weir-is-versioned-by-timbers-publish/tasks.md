@@ -27,7 +27,7 @@ family.
 
 ## 2. weir names its revision and its build
 
-- [ ] 2.1 `crates/weir/build/revision.rs` gives the commit that a
+- [x] 2.1 `crates/weir/build/revision.rs` gives the commit that a
   folder's checkout is at, the files whose change moves it (HEAD's, and
   the file of the branch that HEAD names, each by `git rev-parse
   --path-format=absolute --git-path`), and the revision chosen: a given
