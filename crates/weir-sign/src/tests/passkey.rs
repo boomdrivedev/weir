@@ -3,8 +3,10 @@
 //! (every-tool-takes-a-passkey-and-both-security-key-types,
 //! wrong-input-is-one-table-of-cases-for-each-input).
 
-use super::soft::{Made, SoftKey};
-use crate::{form, Form};
+use ssh_key::{HashAlg, SshSig};
+
+use super::soft::{Assertion, Made, SoftKey};
+use crate::{form, signed_data, verify, Form};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;
 
@@ -41,4 +43,24 @@ fn the_form_of_each_signature() {
     for (case, signature, answer) in cases {
         assert_eq!(form(&signature), answer, "{case}");
     }
+}
+
+#[test]
+fn the_challenge_of_an_act() {
+    let challenge = signed_data("example", ACT).expect("the challenge of an act in example");
+    assert_eq!(
+        challenge,
+        SshSig::signed_data("example", HashAlg::Sha512, ACT).unwrap()
+    );
+    assert_eq!(signed_data("", ACT), None);
+    let cy = SoftKey::new(Made::Passkey, 5);
+    let signature = cy.sign_as(
+        "example",
+        ACT,
+        &Assertion {
+            challenge: Some(challenge),
+            ..Assertion::default()
+        },
+    );
+    assert_eq!(verify("example", &cy.public_key(), ACT, &signature), Ok(()));
 }
