@@ -174,6 +174,19 @@ let
     }
   );
 
+  # cargo-deny, which root:lint-licenses runs over the license of each
+  # crate that the workspace's build resolves, by deny.toml
+  # (a-tools-dependencies-leave-its-license-free,
+  # the-gates-use-cargo-deny-ast-grep-and-gitleaks): nixpkgs' build as
+  # devenv.lock gives it, asserted to be this release, boom's and flume's,
+  # and held to it on PATH by check-toolchain.sh
+  # (tools-at-their-pinned-versions).
+  cargoDenyVersion = "0.20.2";
+  cargoDeny =
+    assert lib.assertMsg (pkgs.cargo-deny.version == cargoDenyVersion)
+      "devenv.lock's nixpkgs gives cargo-deny ${pkgs.cargo-deny.version}, devenv.nix pins ${cargoDenyVersion}";
+    pkgs.cargo-deny;
+
   # devenv's own script that makes the files it declares, Claude Code's
   # among them, run from the repository's root.
   writeFiles = ''
@@ -218,6 +231,8 @@ in
     # with the root's one biome.json: treefmt's formatter of both, the
     # root's lint-json, and the TypeScript part's format and lint tasks.
     pkgs.biome
+    # The license check of the crates, root:lint-licenses.
+    cargoDeny
   ];
 
   # The commit hooks' config (.pre-commit-config.yaml) is linked at the top of
