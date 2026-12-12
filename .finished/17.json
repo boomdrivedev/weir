@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 17,
+  "branch": "bolt/weir-is-licensed",
+  "head": "bd7ea0012cc065bdab9dc170d29c5ed8f891a2f5",
+  "from": {
+    "agent": "chore/weir-is-licensed-mit-or-apache-2-0",
+    "worktree": "chore/weir-is-licensed-mit-or-apache-2-0",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-is-licensed-mit-or-apache-2-0",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T19:41:32Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "bce8bbdb86a3c772e71720e24e497644240259cc",
+    "on": "966eb7f14525c12def9af3320b90912ef1aa7659",
+    "submissions": [
+      17
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e499f6cff5555d39206208cec6d52ed8d2ea8fbb",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 122000,
+  "span": "00-a70c80b18551f15421243df2225760aa-ab23a0caf2bdd58f-01"
+}

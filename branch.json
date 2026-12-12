@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-is-licensed",
+  "log": "sluice/log@1",
+  "base": "e499f6cff5555d39206208cec6d52ed8d2ea8fbb",
+  "verified": true,
+  "covered_by": {
+    "at": "e499f6cff5555d39206208cec6d52ed8d2ea8fbb",
+    "result": "passed",
+    "ran": 62,
+    "replayed": 0
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "e499f6cff5555d39206208cec6d52ed8d2ea8fbb",
+  "kept": "2026-12-12T19:43:49Z"
+}
