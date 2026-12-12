@@ -81,7 +81,7 @@ from design.md, design.md holds.
   and
   `devenv shell -- moon run branch:test-files -- --lib keeper::tests::a_read_makes_no_call`
   pass.
-- [ ] 2.2 `Remote::branches` gives, in name order, each branch of the
+- [x] 2.2 `Remote::branches` gives, in name order, each branch of the
   copy under a prefix, through `git for-each-ref` on the copy, with no
   call to the remote; a copy whose folder holds no `HEAD` file lists
   none and runs no git; a prefix that 1.2 refuses is refused at

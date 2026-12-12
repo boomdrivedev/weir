@@ -205,6 +205,39 @@ impl Remote {
     pub fn fetch(&self, names: &[&str], prefixes: &[&str]) -> Result<(), Failure> {
         fetch(self, names, prefixes)
     }
+
+    /// The name of each branch the copy holds under `prefix`, a branch's
+    /// name followed by `/`, in name order: those the last fetch of each
+    /// brought or the last write from the copy landed, with no call to the
+    /// remote. A copy that no fetch has made lists none, and runs no git. A
+    /// prefix or an address git cannot be handed is refused at
+    /// [`Step::Read`], as is a copy git cannot list
+    /// (sluice-host-alone-fetches-and-only-when-an-act-asks).
+    pub fn branches(&self, prefix: &str) -> Result<Vec<String>, Failure> {
+        let failed = |said: String| Failure::new(Step::Read, said);
+        check_prefix(prefix).map_err(failed)?;
+        check_url(&self.url).map_err(failed)?;
+        if !self.cache.join("HEAD").is_file() {
+            return Ok(Vec::new());
+        }
+        // A pattern that ends with `/` matches each ref under it, and git
+        // gives them in refname order.
+        let listed = Git::new(&self.cache)
+            .text(
+                &[
+                    "for-each-ref",
+                    "--format=%(refname)",
+                    &format!("refs/weir/{prefix}"),
+                ],
+                None,
+            )
+            .map_err(failed)?;
+        Ok(listed
+            .lines()
+            .filter_map(|reference| reference.strip_prefix("refs/weir/"))
+            .map(str::to_string)
+            .collect())
+    }
 }
 
 /// The one fetch of the crate, [`Remote::fetch`]'s and a write's after a
