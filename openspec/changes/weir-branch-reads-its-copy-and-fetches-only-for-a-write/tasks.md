@@ -57,7 +57,7 @@ from design.md, design.md holds.
 
 ## 2. The read of the copy and its listing
 
-- [ ] 2.1 `read` of a branch on a remote runs `rev-parse` on the copy's
+- [x] 2.1 `read` of a branch on a remote runs `rev-parse` on the copy's
   `refs/weir/<name>` and calls no remote; a copy whose folder holds no
   `HEAD` file reads as no tip and is not made. The listing
   `git ls-remote` is gone from the crate (design decision 1). `read`'s

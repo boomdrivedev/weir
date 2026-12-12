@@ -1,11 +1,15 @@
 //! The branch's keeper: reading a branch at one tip, the files at that tip,
-//! and moving the branch from the tip read to the next.
+//! fetching a remote's branches into its copy, and moving the branch from
+//! the tip read to the next.
 //!
 //! A branch lies on a remote, reached from a bare cache the caller names,
-//! or in a repository with no remote. Reading a remote fetches its tip into
-//! the cache's `refs/weir/<branch>` and changes nothing on the branch; a
-//! tip once read stays readable whole from the cache however the branch
-//! moves after.
+//! its copy, or in a repository with no remote. A fetch brings the
+//! remote's tips of the branches it covers into the copy's
+//! `refs/weir/<branch>`, in one call; a read gives the tip that the last
+//! fetch brought, or that the last write from the copy landed, with no
+//! call to the remote, and a copy that no fetch has made reads as no tip
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks). A tip once read
+//! stays readable whole from the copy however the branch moves after.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -70,11 +74,11 @@ impl Branch {
         }
     }
 
-    /// This branch given its caller's `halt`: each try of a read or a write
-    /// of it, the fetch, the listing and the push, ends at the branch's
-    /// limit or at that halt, whichever comes first, and one begun with it
-    /// set runs no git. A branch with no remote makes no try, and its calls
-    /// run to their end whatever its halt says
+    /// This branch given its caller's `halt`: each try of a write of it, the
+    /// push and the fetch after a refused push, ends at the branch's limit
+    /// or at that halt, whichever comes first, and one begun with it set
+    /// runs no git. A read makes no try. A branch with no remote makes no
+    /// try, and its calls run to their end whatever its halt says
     /// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
     /// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
     pub fn with_halt(self, halt: Halt) -> Branch {
@@ -537,90 +541,41 @@ impl Tip {
 }
 
 /// Reads `branch`: the commit it stands at, or none when it does not exist.
-/// A remote's tip is fetched into the cache, made with
-/// `git init --bare` when it is missing; nothing on the branch changes. The
-/// fetch, and the listing that says whether a branch not fetched exists,
-/// are each one try to the branch's limit or its caller's halt, whichever
-/// comes first, a stopped or halted one failing the read
-/// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
-/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+/// A branch on a remote is read at the tip its copy holds, the one the last
+/// fetch of it brought or the last write from the copy landed, with no call
+/// to the remote; a copy that no fetch has made reads as no tip, and is not
+/// made. Nothing on the branch or in the copy changes
+/// (sluice-host-alone-fetches-and-only-when-an-act-asks).
 pub fn read(branch: &Branch) -> Result<Option<Tip>, Failure> {
     branch
         .check()
         .map_err(|(_, reason)| Failure::new(Step::Read, reason))?;
-    if let Place::Remote { cache, .. } = &branch.place {
-        std::fs::create_dir_all(cache).map_err(|error| {
-            Failure::new(
-                Step::Read,
-                format!("the cache {} could not be made: {error}", cache.display()),
-            )
-        })?;
-    }
     read_tip(branch)
 }
 
-/// [`read`], the name and address checked and the cache's folder made.
+/// [`read`], the name and address checked.
 pub(crate) fn read_tip(branch: &Branch) -> Result<Option<Tip>, Failure> {
     let failed = |said: String| Failure::new(Step::Read, said);
-    let commit = match &branch.place {
-        Place::Local { git_dir } => {
-            let ran = Git::new(git_dir)
-                .run(
-                    &["rev-parse", "--verify", "--quiet", &branch.head_ref()],
-                    None,
-                )
-                .map_err(failed)?;
-            match ran.code {
-                Some(0) => Some(ran.text()),
-                Some(1) if ran.out.is_empty() => None,
-                _ => return Err(failed(ran.said())),
+    let (git_dir, reference) = match &branch.place {
+        Place::Local { git_dir } => (git_dir, branch.head_ref()),
+        Place::Remote { cache, .. } => {
+            if !cache.join("HEAD").is_file() {
+                return Ok(None);
             }
-        }
-        Place::Remote { cache, url } => {
-            make_cache(cache, Step::Read)?;
-            let git = Git::new(cache);
-            let refspec = format!("+{}:{}", branch.head_ref(), branch.cache_ref());
-            let fetched = git
-                .reach(
-                    &[
-                        "fetch",
-                        "--quiet",
-                        "--no-tags",
-                        "--no-write-fetch-head",
-                        "--",
-                        url,
-                        &refspec,
-                    ],
-                    url,
-                    branch.limit,
-                    &branch.halt,
-                )
-                .map_err(failed)?;
-            if fetched.ok() {
-                Some(
-                    git.text(&["rev-parse", "--verify", &branch.cache_ref()], None)
-                        .map_err(failed)?,
-                )
-            } else {
-                let listed = git
-                    .reach(
-                        &["ls-remote", "--exit-code", "--", url, &branch.head_ref()],
-                        url,
-                        branch.limit,
-                        &branch.halt,
-                    )
-                    .map_err(failed)?;
-                match listed.code {
-                    Some(2) => None,
-                    Some(0) => return Err(failed(fetched.said())),
-                    _ => return Err(failed(listed.said())),
-                }
-            }
+            (cache, branch.cache_ref())
         }
     };
-    Ok(commit.map(|commit| Tip {
+    let ran = Git::new(git_dir)
+        .run(&["rev-parse", "--verify", "--quiet", &reference], None)
+        .map_err(failed)?;
+    let commit = match ran.code {
+        Some(0) => ran.text(),
+        Some(1) if ran.out.is_empty() => return Ok(None),
+        _ => return Err(failed(ran.said())),
+    };
+    Ok(Some(Tip {
         commit,
-        git_dir: branch.git_dir().to_path_buf(),
+        git_dir: git_dir.to_path_buf(),
     }))
 }
 
@@ -788,6 +743,18 @@ mod tests {
         let tree = git.text(&["mktree"], Some(b"")).expect("the empty tree");
         git.text(&["commit-tree", &tree, "-m", "a write"], None)
             .expect("a commit of the empty tree")
+    }
+
+    #[test]
+    fn a_read_makes_no_call() {
+        let silent = Silent::new();
+        let commit = an_empty_commit(&silent);
+        Git::new(silent.cache())
+            .text(&["update-ref", "refs/weir/inbox", &commit], None)
+            .expect("the copy holds the branch");
+        let tip = read(&silent.branch()).unwrap().expect("a tip");
+        assert_eq!(tip.commit(), commit);
+        assert!(!silent.was_called(), "the silent remote was called");
     }
 
     #[test]
