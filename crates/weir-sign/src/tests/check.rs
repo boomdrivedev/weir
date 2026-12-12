@@ -231,7 +231,7 @@ fn each_refusal() {
 proptest! {
     #[test]
     fn every_act_in_every_namespace(
-        made in prop_oneof![Just(Made::Ed25519Sk), Just(Made::EcdsaSk)],
+        made in prop_oneof![Just(Made::Ed25519Sk), Just(Made::EcdsaSk), Just(Made::Passkey)],
         seed in 1u8..=254,
         act in proptest::collection::vec(any::<u8>(), 0..256),
         other_act in proptest::collection::vec(any::<u8>(), 0..256),
@@ -242,13 +242,17 @@ proptest! {
         let key = SoftKey::new(made, seed);
         let signature = key.sign(&namespace, &act);
         prop_assert_eq!(verify(&namespace, &key.public_key(), &act, &signature), Ok(()));
-        prop_assert!(
-            matches!(
-                verify(&namespace, &key.public_key(), &other_act, &signature),
-                Err(Refusal::DoesNotVerify { .. })
-            ),
-            "taken over another act"
-        );
+        // A passkey's signature names its act in its client data's
+        // challenge, which the check reads before the signature verifies.
+        let over_another_act = verify(&namespace, &key.public_key(), &other_act, &signature);
+        if made == Made::Passkey {
+            prop_assert_eq!(over_another_act, Err(Refusal::ClientData), "taken over another act");
+        } else {
+            prop_assert!(
+                matches!(over_another_act, Err(Refusal::DoesNotVerify { .. })),
+                "taken over another act"
+            );
+        }
         prop_assert_eq!(
             verify(&other_namespace, &key.public_key(), &act, &signature),
             Err(Refusal::Namespace { found: namespace.clone(), asked: other_namespace.clone() })
