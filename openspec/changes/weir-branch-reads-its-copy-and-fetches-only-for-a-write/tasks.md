@@ -33,7 +33,7 @@ from design.md, design.md holds.
   of nothing", each reading the copy's refs with `common::refs`. True
   when `devenv shell -- moon run branch:test-files -- --test git copy::`
   passes.
-- [ ] 1.2 A fetch refuses, before git runs and at `Step::Fetch`, a name
+- [x] 1.2 A fetch refuses, before git runs and at `Step::Fetch`, a name
   that `check_name` refuses, a prefix that is not such a name followed
   by one `/`, and an address that `check_url` refuses, each refusal
   naming what it refuses and never a password. A new module
