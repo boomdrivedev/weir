@@ -62,6 +62,10 @@ livestore-sync = { workspace = true, features = ["testing"] }
 serde.workspace = true
 reqwest.workspace = true
 uuid.workspace = true
+# The property tests of a resident's versions: their order, the record of
+# the newest never lowered, and an older client never ending a newer
+# resident (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
 
 [lib]
 doctest = false

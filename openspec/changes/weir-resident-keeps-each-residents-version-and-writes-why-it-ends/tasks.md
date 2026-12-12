@@ -16,7 +16,7 @@ the family.
 
 ## 1. Versions
 
-- [ ] 1.1 `crates/weir-resident/Cargo.toml` takes `proptest` from the
+- [x] 1.1 `crates/weir-resident/Cargo.toml` takes `proptest` from the
   workspace among its dev-dependencies, with a comment that says what
   it is for. A new `src/version.rs`, exported as `pub mod version`,
   gives `Version`: three `u64`s, read by `Version::parse` from text such
@@ -28,7 +28,7 @@ the family.
   as text, each test prefixed `order_`. True when
   `devenv shell -- moon run resident:test-files -- tests::version::order_`
   passes.
-- [ ] 1.2 `src/version.rs` gives `Newest`, the version and the
+- [x] 1.2 `src/version.rs` gives `Newest`, the version and the
   executable that `resident/newest` names, and reads the record from a
   state folder: none where it is not there, and `Unread`, naming the
   file and what is wrong, where its first field is not `format`, its
@@ -41,7 +41,7 @@ the family.
   each test prefixed `record_`. True when
   `devenv shell -- moon run resident:test-files -- tests::version::record_`
   passes.
-- [ ] 1.3 `src/version.rs` gives `Reach`, with `Use`, `TakeOver`,
+- [x] 1.3 `src/version.rs` gives `Reach`, with `Use`, `TakeOver`,
   `Start` and `StartNone`, and `reach(state, own, answered)`, which
   reads the record and decides as design decision 5's table, and
   `Refused`, whose words are design decision 4's. `src/tests/version.rs`
@@ -51,7 +51,7 @@ the family.
   when
   `devenv shell -- moon run resident:test-files -- tests::version::reach_`
   passes.
-- [ ] 1.4 The doc of `src/version.rs` and of each of its public items
+- [x] 1.4 The doc of `src/version.rs` and of each of its public items
   says what it does, naming
   `an-older-client-never-ends-a-newer-resident`,
   `a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`

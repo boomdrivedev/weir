@@ -31,6 +31,7 @@ mod names;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;
+mod version;
 #[cfg(feature = "kit")]
 mod wait;
 
