@@ -6,11 +6,15 @@
 //! A case is data alone, so any implementation of the protocol runs it the
 //! same way: a runner makes a bare repository standing for the remote, or
 //! for a repository with no remote, in a temporary folder, seeds the
-//! branch `inbox` with the case's start, places the lock the case names,
-//! asks for each write in turn, lands each meanwhile write itself with
-//! git's plumbing after the writer's read, and compares each outcome and
-//! its tries, every commit after the start and the last tip's files with
-//! what the case expects.
+//! branch `inbox` with the case's start, and, where the branch has a
+//! remote, fetches `inbox` into the writer's copy once and then lands each
+//! write the case lands after that fetch with git's plumbing, so the
+//! copy's tip is the start and the remote's may be past it
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks). It then places
+//! the lock the case names, asks for each write in turn, lands each
+//! meanwhile write itself with git's plumbing after the writer's read, and
+//! compares each outcome and its tries, every commit after the start and
+//! the last tip's files with what the case expects.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -33,9 +37,21 @@ struct Case {
     bound: Option<u32>,
     stale_after_seconds: u64,
     start: Option<BTreeMap<String, String>>,
+    after_fetch: Option<Vec<AfterFetch>>,
     lock: Option<StartLock>,
     write: Vec<CaseWrite>,
     expect: Expect,
+}
+
+/// A write another machine lands on the remote after the copy's fetch,
+/// before the case's first write.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AfterFetch {
+    who: String,
+    what: String,
+    add: Option<Add>,
+    append: Option<Append>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -174,6 +190,21 @@ fn read_case(name: &str, text: &str) -> Result<Case, String> {
     }
     if case.write.is_empty() {
         return Err(format!("{at}: no write is asked for"));
+    }
+    if let Some(after_fetch) = &case.after_fetch {
+        if !case.remote {
+            return Err(format!(
+                "{at}: `after_fetch` names writes landed after the copy's fetch, and the \
+                 branch has no remote"
+            ));
+        }
+        for (n, after) in after_fetch.iter().enumerate() {
+            rule(
+                &after.add,
+                &after.append,
+                &format!("{at}: after_fetch {}", n + 1),
+            )?;
+        }
     }
     if case.expect.write.len() != case.write.len() {
         return Err(format!(

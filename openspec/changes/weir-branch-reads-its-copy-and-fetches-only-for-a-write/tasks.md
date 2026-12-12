@@ -144,7 +144,7 @@ from design.md, design.md holds.
 
 ## 4. The pack's cases
 
-- [ ] 4.1 The case format holds `after_fetch`, an array of writes, each
+- [x] 4.1 The case format holds `after_fetch`, an array of writes, each
   with `who`, `what` and one of `add` and `append`, read by
   `src/tests/pack.rs` and by `tests/git/pack.rs`. A case with no remote
   that holds it fails the read, naming the case and `after_fetch`
