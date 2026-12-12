@@ -2,9 +2,10 @@
 //! reached with no network. Its address is an `ssh://` one, and the
 //! cache's `core.sshCommand` a script that writes its process id to a file
 //! in the test's folder and then becomes a `sleep 60`; `ssh.variant` is
-//! `simple`, so git runs it once, with no probe. A halt set mid-call is
-//! set from a thread the test makes, never the crate
-//! (no-crate-keeps-state-or-outlives-its-call).
+//! `simple`, so git runs it once, with no probe. A form of it takes a push
+//! instead, so that a write's push is refused at once and its fetch is never
+//! answered. A halt set mid-call is set from a thread the test makes, never
+//! the crate (no-crate-keeps-state-or-outlives-its-call).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 use weir_bounded::Halt;
 
+use crate::git::{Git, REDIRECTS};
 use crate::keeper::{Branch, Remote};
 
 /// The silent remote's address.
@@ -27,18 +29,24 @@ pub(crate) struct Silent {
 }
 
 impl Silent {
+    /// The silent remote, which answers no call.
     pub(crate) fn new() -> Silent {
+        Silent::made(false)
+    }
+
+    /// The silent remote that takes a push: its script runs
+    /// `git receive-pack` on a bare repository in the test's folder, whose
+    /// `inbox` the cache does not hold, so a write's push is refused at
+    /// once. It never answers a fetch.
+    pub(crate) fn taking_pushes() -> Silent {
+        Silent::made(true)
+    }
+
+    fn made(pushes: bool) -> Silent {
         let folder = tempfile::tempdir().expect("a temporary folder");
         let cache = folder.path().join("cache.git");
         let script = folder.path().join("silent.sh");
         let pid = folder.path().join("pid");
-        fs::write(
-            &script,
-            format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 60\n", pid.display()),
-        )
-        .expect("the silent remote's script");
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755))
-            .expect("the script made runnable");
         let git = |args: &[&str]| {
             let ran = Command::new("git")
                 .args(args)
@@ -47,6 +55,32 @@ impl Silent {
                 .expect("git runs");
             assert!(ran.status.success(), "git {args:?}: {ran:?}");
         };
+        let mut text = "#!/bin/sh\n".to_string();
+        if pushes {
+            let remote = folder.path().join("remote.git");
+            git(&["init", "--quiet", "--bare", remote.to_str().expect("UTF-8")]);
+            let seeded = Git::new(&remote)
+                .env("GIT_AUTHOR_NAME", "a test")
+                .env("GIT_AUTHOR_EMAIL", "test@example.org")
+                .env("GIT_COMMITTER_NAME", "a test")
+                .env("GIT_COMMITTER_EMAIL", "test@example.org");
+            let tree = seeded.text(&["mktree"], Some(b"")).expect("the empty tree");
+            let commit = seeded
+                .text(&["commit-tree", &tree, "-m", "another's write"], None)
+                .expect("a commit of the empty tree");
+            seeded
+                .text(&["update-ref", "refs/heads/inbox", &commit], None)
+                .expect("the remote's inbox");
+            text.push_str(&format!(
+                "unset {}\ncase \"$*\" in\n*git-receive-pack*) exec git receive-pack '{}' ;;\nesac\n",
+                REDIRECTS.join(" "),
+                remote.display()
+            ));
+        }
+        text.push_str(&format!("echo $$ > '{}'\nexec sleep 60\n", pid.display()));
+        fs::write(&script, text).expect("the silent remote's script");
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755))
+            .expect("the script made runnable");
         let dir = cache.to_str().expect("a UTF-8 folder");
         git(&["init", "--quiet", "--bare", dir]);
         let command = format!("'{}'", script.display());

@@ -114,7 +114,7 @@ from design.md, design.md holds.
   `devenv shell -- moon run branch:test-files -- --test git lock::` and
   `devenv shell -- moon run branch:test-files -- --test git write::`
   pass.
-- [ ] 3.2 `src/silent.rs` gains a form of the silent remote whose
+- [x] 3.2 `src/silent.rs` gains a form of the silent remote whose
   script runs `git-receive-pack` on a bare repository in the test's
   folder, whose `inbox` the copy does not hold, for a push, and never
   answers a fetch (design decision 6). `write.rs`'s tests hold "A write

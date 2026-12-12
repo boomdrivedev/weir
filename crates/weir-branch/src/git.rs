@@ -21,7 +21,7 @@ use weir_bounded::{Halt, Stopped};
 
 /// The variables that would point git at another repository, index or
 /// object store than the one named.
-const REDIRECTS: [&str; 7] = [
+pub(crate) const REDIRECTS: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",
