@@ -212,6 +212,9 @@ tag.
 
 ## Claims
 
+This design's own choices, decisions 1 to 6, are proposed to Boom as
+`weir-names-no-version-in-its-tree-and-takes-no-release-commit@09658014d532`.
+
 This design relies on:
 
 - `no-file-of-a-tree-carries-a-version@05cb6ae7f0ac`, with the
