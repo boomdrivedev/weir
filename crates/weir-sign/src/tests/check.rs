@@ -228,6 +228,23 @@ fn each_refusal() {
     }
 }
 
+#[test]
+fn a_signature_whose_s_is_above_half_the_curves_order() {
+    let cy = SoftKey::new(Made::Passkey, 5);
+    let low = cy.sign_as("example", ACT, &Assertion::default());
+    let high = cy.sign_as(
+        "example",
+        ACT,
+        &Assertion {
+            order_less_s: true,
+            ..Assertion::default()
+        },
+    );
+    assert_ne!(low, high);
+    assert_eq!(verify("example", &cy.public_key(), ACT, &low), Ok(()));
+    assert_eq!(verify("example", &cy.public_key(), ACT, &high), Ok(()));
+}
+
 proptest! {
     #[test]
     fn every_act_in_every_namespace(
