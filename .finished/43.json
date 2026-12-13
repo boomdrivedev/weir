@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 43,
+  "branch": "bolt/weir-takes-every-kind-of-a-persons-key",
+  "head": "47d702a67a6a039db00b9b5043688a64d436d24b",
+  "from": {
+    "agent": "fix/weir-takes-every-kind-of-a-persons-key-1",
+    "worktree": "fix/weir-takes-every-kind-of-a-persons-key-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-takes-every-kind-of-a-persons-key-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-13T19:45:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "91d50380c4061ad5a0535396a47626502b00c4d3",
+    "on": "ee0166492c33e35768e8569cad31e95094ae37ae",
+    "submissions": [
+      43
+    ]
+  },
+  "result": "passed",
+  "landed_as": "9cd6cd036c37ecccfa72fea4d5f49a6d09d81b24",
+  "drive": "local",
+  "under_test_ms": 107000,
+  "span": "00-8a3976ea8582e7df3b24af7acd51fc7b-944e588ae6da5b64-01"
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-takes-every-kind-of-a-persons-key",
+  "log": "sluice/log@1",
+  "base": "9cd6cd036c37ecccfa72fea4d5f49a6d09d81b24",
+  "verified": true,
+  "covered_by": {
+    "at": "9cd6cd036c37ecccfa72fea4d5f49a6d09d81b24",
+    "result": "passed",
+    "ran": 55,
+    "replayed": 7
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "9cd6cd036c37ecccfa72fea4d5f49a6d09d81b24",
+  "kept": "2026-12-13T19:47:16Z"
+}

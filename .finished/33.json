@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 33,
+  "branch": "bolt/weir-takes-every-kind-of-a-persons-key",
+  "head": "ac0fa7ce8877ea879c8a46eb3d01e261666b7c2a",
+  "from": {
+    "agent": "change/weir-sign-takes-a-passkey-and-both-security-key-types",
+    "worktree": "change/weir-sign-takes-a-passkey-and-both-security-key-types",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-sign-takes-a-passkey-and-both-security-key-types",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T21:55:14Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "cc25c770509e5c2cd449c46ca6b0046920d6d5c8",
+    "on": "966eb7f14525c12def9af3320b90912ef1aa7659",
+    "submissions": [
+      33
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ee0166492c33e35768e8569cad31e95094ae37ae",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 27000,
+  "span": "00-147455a059a9cf251ad3a5986c4975c7-7d7dbb21472a7397-01"
+}
