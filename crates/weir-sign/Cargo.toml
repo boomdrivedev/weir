@@ -1,21 +1,27 @@
 [package]
 name = "weir-sign"
-description = "A person's act signed at the machine with their security key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key alone, SHA-512, the key it is held to, the signature over the act and the person present"
+description = "A person's act signed at the machine with their security key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key's signature or a passkey's in OpenSSH's webauthn form, by a key of a security key's type, SHA-512, the key it is held to, the signature over the act and the person present"
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 ssh-key.workspace = true
+# Verifies a passkey's ECDSA signature over the authenticator's data, which
+# ssh-key does not read in OpenSSH's webauthn form.
+p256.workspace = true
+# The SHA-256 of a passkey's application and of its client data, in the
+# data that the passkey signs.
+sha2.workspace = true
+# Reads an armored passkey's signature, and writes the base64url challenge
+# that its client data names.
+base64.workspace = true
 
 [dev-dependencies]
 # The tests' keys, made in software from seeds, sign as an authenticator
 # does: an sk-ssh-ed25519 key through ed25519-dalek, an
-# sk-ecdsa-sha2-nistp256 key through p256, each over SHA-256 hashes.
+# sk-ecdsa-sha2-nistp256 key and a passkey through p256, each over SHA-256
+# hashes.
 ed25519-dalek.workspace = true
-p256.workspace = true
-sha2.workspace = true
-# Armors a signature that a test writes byte by byte.
-base64.workspace = true
 # The check over every act and namespace as one property test
 # (a-rule-over-every-input-is-one-property-test).
 proptest.workspace = true

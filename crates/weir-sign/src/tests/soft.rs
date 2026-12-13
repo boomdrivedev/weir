@@ -1,11 +1,14 @@
 //! The tests' keys: security keys of both types made in software from a
 //! seed, signing as an authenticator does with the flags a test chooses,
-//! and plain `ssh-ed25519` keys for the refusals. Each signature is
-//! written byte by byte in OpenSSH's format (PROTOCOL.sshsig,
-//! PROTOCOL.u2f), as `ssh-keygen -Y sign` writes it.
+//! passkeys signing as a browser's passkey does, and plain `ssh-ed25519`
+//! keys for the refusals. Each signature is written byte by byte in
+//! OpenSSH's format (PROTOCOL.sshsig, PROTOCOL.u2f), as `ssh-keygen -Y
+//! sign` writes a security key's and a page writes a passkey's, with no
+//! call to the code under test.
 
 use std::path::{Path, PathBuf};
 
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use ed25519_dalek::Signer as _;
 use sha2::{Digest as _, Sha256};
@@ -21,6 +24,13 @@ pub const ABSENT: u8 = 0x00;
 /// ed25519-sk` or `-t ecdsa-sk` names.
 const APPLICATION: &str = "ssh:";
 
+/// The address that the tests' passkeys are bound to, their keys'
+/// application.
+pub const ADDRESS: &str = "drive.example";
+
+/// The algorithm of a passkey's signature in OpenSSH's form.
+const WEBAUTHN: &str = "webauthn-sk-ecdsa-sha2-nistp256@openssh.com";
+
 /// The signature counter of every signature the tests make.
 const COUNTER: u32 = 1;
 
@@ -33,6 +43,57 @@ pub enum Made {
     Ed25519Sk,
     /// A security key, `sk-ecdsa-sha2-nistp256@openssh.com`.
     EcdsaSk,
+    /// A passkey: an `sk-ecdsa-sha2-nistp256@openssh.com` key whose
+    /// application is [`ADDRESS`], signing as a browser's passkey does, in
+    /// OpenSSH's webauthn form.
+    Passkey,
+}
+
+/// The parts of a passkey's signature that a test sets, to make a
+/// signature of any kind. By default, what a page writes from a browser's
+/// passkey: the client data of `webauthn.get` whose challenge is the
+/// signed data of the act and whose origin is the address's, the same
+/// origin in the signature, no extensions, nothing added or trailing, and
+/// the ECDSA signature's `s` the lower of the two.
+#[derive(Clone, Debug)]
+pub struct Assertion {
+    /// The client data's type.
+    pub kind: String,
+    /// The bytes whose base64url the client data names as its challenge,
+    /// the signed data of the act where none.
+    pub challenge: Option<Vec<u8>>,
+    /// The client data's origin.
+    pub client_origin: String,
+    /// The signature's origin field.
+    pub origin: String,
+    /// The authenticator's extensions.
+    pub extensions: Vec<u8>,
+    /// Text added to the end of the client data after the passkey signed
+    /// it.
+    pub added: String,
+    /// Bytes written after the signature's last field.
+    pub trailing: Vec<u8>,
+    /// Whether the ECDSA signature's `s` is written as the curve's order
+    /// less `s`.
+    pub order_less_s: bool,
+    /// The key that the envelope names, the passkey's own where none.
+    pub named: Option<PublicKey>,
+}
+
+impl Default for Assertion {
+    fn default() -> Self {
+        Assertion {
+            kind: "webauthn.get".to_owned(),
+            challenge: None,
+            client_origin: format!("https://{ADDRESS}"),
+            origin: format!("https://{ADDRESS}"),
+            extensions: Vec::new(),
+            added: String::new(),
+            trailing: Vec::new(),
+            order_less_s: false,
+            named: None,
+        }
+    }
 }
 
 /// A key made in software from a seed, signing with the flags it holds.
@@ -82,6 +143,10 @@ impl SoftKey {
                 self.ecdsa().verifying_key().to_encoded_point(false),
                 APPLICATION,
             )),
+            Made::Passkey => KeyData::SkEcdsaSha2NistP256(SkEcdsaSha2NistP256::new(
+                self.ecdsa().verifying_key().to_encoded_point(false),
+                ADDRESS,
+            )),
         };
         PublicKey::new(data, "")
     }
@@ -110,9 +175,13 @@ impl SoftKey {
     /// The armored SSH signature of `act` in `namespace`, hashed with
     /// `hash`.
     pub fn sign_hashed(&self, namespace: &str, hash: HashAlg, act: &[u8]) -> String {
+        if self.made == Made::Passkey {
+            return self.sign_passkey(namespace, hash, act, &Assertion::default());
+        }
         let signed = SshSig::signed_data(namespace, hash, act).unwrap();
         let mut inner = Vec::new();
         match self.made {
+            Made::Passkey => unreachable!("a passkey signs in its own form"),
             Made::Plain => {
                 put_string(&mut inner, b"ssh-ed25519");
                 put_string(&mut inner, &self.ed25519().sign(&signed).to_bytes());
@@ -136,6 +205,57 @@ impl SoftKey {
             }
         }
         envelope(&self.public_key(), namespace, hash, &inner)
+    }
+
+    /// The armored SSH signature of `act` in `namespace`, hashed with
+    /// SHA-512, that a passkey makes with `assertion`'s parts.
+    pub fn sign_as(&self, namespace: &str, act: &[u8], assertion: &Assertion) -> String {
+        assert_eq!(self.made, Made::Passkey, "only a passkey signs as one");
+        self.sign_passkey(namespace, HashAlg::Sha512, act, assertion)
+    }
+
+    /// A passkey's signature in OpenSSH's webauthn form (PROTOCOL.u2f,
+    /// `ssh-ecdsa-sk.c`): the client data that the browser signs, then
+    /// the ECDSA signature over the address's hash, the flags, the
+    /// counter, the extensions and the client data's hash.
+    fn sign_passkey(
+        &self,
+        namespace: &str,
+        hash: HashAlg,
+        act: &[u8],
+        assertion: &Assertion,
+    ) -> String {
+        let signed = SshSig::signed_data(namespace, hash, act).unwrap();
+        let challenge = assertion.challenge.as_deref().unwrap_or(&signed);
+        let mut client_data = format!(
+            r#"{{"type":"{}","challenge":"{}","origin":"{}","crossOrigin":false}}"#,
+            assertion.kind,
+            URL_SAFE_NO_PAD.encode(challenge),
+            assertion.client_origin
+        );
+        let mut data = Sha256::digest(ADDRESS.as_bytes()).to_vec();
+        self.put_flags_and_counter(&mut data);
+        data.extend_from_slice(&assertion.extensions);
+        data.extend_from_slice(&Sha256::digest(client_data.as_bytes()));
+        let signature: p256::ecdsa::Signature = self.ecdsa().sign(&data);
+        let low = signature.normalize_s().unwrap_or(signature);
+        let (r, s) = low.split_scalars();
+        let s = if assertion.order_less_s { -s } else { s };
+        client_data.push_str(&assertion.added);
+
+        let mut ecdsa = Vec::new();
+        put_mpint(&mut ecdsa, &p256::FieldBytes::from(r));
+        put_mpint(&mut ecdsa, &p256::FieldBytes::from(s));
+        let mut inner = Vec::new();
+        put_string(&mut inner, WEBAUTHN.as_bytes());
+        put_string(&mut inner, &ecdsa);
+        self.put_flags_and_counter(&mut inner);
+        put_string(&mut inner, assertion.origin.as_bytes());
+        put_string(&mut inner, client_data.as_bytes());
+        put_string(&mut inner, &assertion.extensions);
+        inner.extend_from_slice(&assertion.trailing);
+        let named = assertion.named.clone().unwrap_or_else(|| self.public_key());
+        envelope(&named, namespace, hash, &inner)
     }
 
     /// What an authenticator signs over `signed`: the application's hash,
