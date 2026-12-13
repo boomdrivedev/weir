@@ -209,7 +209,7 @@ from design.md, design.md holds.
   changed". True when
   `devenv shell -- moon run weir:test-files -- tests::schema::compare_`
   passes.
-- [ ] 4.2 A repository `<owner>/<name>` reads as
+- [x] 4.2 A repository `<owner>/<name>` reads as
   `https://github.com/<owner>/<name>.git`, one that holds `://` as
   written, and any other is refused with exit 2; a `<set>` ending in
   `@beta` or `@stable` is that branch of the repository before the last

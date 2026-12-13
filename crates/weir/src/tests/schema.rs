@@ -436,3 +436,185 @@ fn compare_a_folder_it_cannot_read() {
     assert!(lines[0].contains(missing.to_str().unwrap()), "{lines:?}");
     assert_eq!(output.status.code(), Some(2));
 }
+
+#[test]
+fn repositories_refused() {
+    let scratch = tempfile::tempdir().unwrap();
+    let candidate = scratch.path().join("candidate");
+    set_folder(
+        &candidate,
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+    );
+    let candidate = candidate.to_str().unwrap();
+    let neither = |repository: &str| {
+        format!(
+            "the repository `{repository}` is neither `<owner>/<name>` on GitHub \
+             nor a git address holding `://`"
+        )
+    };
+    let cases = [
+        ("schemas", neither("schemas")),
+        ("a/b/c", neither("a/b/c")),
+        ("../schemas", neither("../schemas")),
+        (
+            "https://user:secret@example.invalid/schemas.git",
+            "the remote's address `https://user@example.invalid/schemas.git` holds a password: \
+             a remote is reached through git's credential helpers"
+                .to_string(),
+        ),
+    ];
+    for (repository, words) in cases {
+        let stable = format!("{repository}@stable");
+        for (command, args) in [
+            (
+                "schema compare",
+                vec!["schema", "compare", "--stable", &stable, candidate],
+            ),
+            (
+                "schema publish",
+                vec![
+                    "schema",
+                    "publish",
+                    "--repository",
+                    repository,
+                    "--branch",
+                    "beta",
+                    "--version",
+                    "v1.9.0",
+                    "--digest",
+                    "sha256:ab12",
+                    "--asked-by",
+                    "a test",
+                    candidate,
+                ],
+            ),
+            (
+                "schema published",
+                vec![
+                    "schema",
+                    "published",
+                    "--repository",
+                    repository,
+                    "--branch",
+                    "beta",
+                ],
+            ),
+        ] {
+            let output = weir(&args);
+            assert_eq!(
+                text(&output.stderr),
+                format!("weir {command}: {words}\n"),
+                "{command} {repository}"
+            );
+            assert!(!text(&output.stderr).contains("secret"));
+            assert_eq!(text(&output.stdout), "", "{command} {repository}");
+            assert_eq!(output.status.code(), Some(2), "{command} {repository}");
+        }
+    }
+}
+
+#[test]
+fn githubs_repository() {
+    assert_eq!(
+        crate::repository_address("boomdrivedev/schemas"),
+        Ok("https://github.com/boomdrivedev/schemas.git".to_string())
+    );
+}
+
+/// A bare repository at `remote.git` in `scratch`, and its address.
+fn bare_remote(scratch: &Path) -> (std::path::PathBuf, String) {
+    git(scratch, &["init", "-q", "--bare", "remote.git"]);
+    let remote = scratch.join("remote.git");
+    let address = format!("file://{}", remote.display());
+    (remote, address)
+}
+
+/// Lands `files` on `branch` of the bare repository `remote` as one whole
+/// write whose message is `what`, as another machine would; gives the
+/// commit.
+fn land(remote: &Path, branch: &str, files: &[(&str, &str)], what: &str) -> String {
+    let files: weir_branch::Files = files
+        .iter()
+        .map(|(path, text)| (path.to_string(), text.to_string()))
+        .collect();
+    let ask = weir_branch::Ask {
+        what,
+        who: "another machine",
+        bound: None,
+        stale_after: std::time::Duration::from_secs(60),
+        clock: &time::OffsetDateTime::now_utc,
+    };
+    match weir_branch::write_whole(&weir_branch::Branch::local(branch, remote), &ask, |_| {
+        Ok(files.clone())
+    }) {
+        Ok(weir_branch::Written::Landed(landed)) => landed.commit,
+        other => panic!("not landed: {other:?}"),
+    }
+}
+
+#[test]
+fn compare_the_head_of_a_remotes_stable_branch() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    let a = land(
+        &remote,
+        "stable",
+        &files,
+        "publish the schema set of v1.8.3 from the archive sha256:0a0a",
+    );
+    let candidate = scratch.path().join("candidate");
+    set_folder(&candidate, &files);
+    set_folder(
+        &candidate,
+        &[("stores/notes/v2/NoteWritten.schema.json", OTHER)],
+    );
+
+    let output = weir(&[
+        "schema",
+        "compare",
+        "--stable",
+        &format!("{address}@stable"),
+        candidate.to_str().unwrap(),
+    ]);
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(
+        text(&output.stdout),
+        format!("compared 1 version of the stable set {address}@stable at {a}, and none changed\n")
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn compare_a_remote_with_no_stable_branch() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    land(
+        &remote,
+        "beta",
+        &files,
+        "publish the schema set of v1.8.3 from the archive sha256:0a0a",
+    );
+    let candidate = scratch.path().join("candidate");
+    set_folder(&candidate, &files);
+
+    let output = weir(&[
+        "schema",
+        "compare",
+        "--stable",
+        &format!("{address}@stable"),
+        candidate.to_str().unwrap(),
+    ]);
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(
+        text(&output.stdout),
+        format!(
+            "compared no version of the stable set {address}@stable, \
+             which the remote does not hold, and none changed\n"
+        )
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
