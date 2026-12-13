@@ -6,8 +6,8 @@ use std::fs;
 use std::path::Path;
 
 use super::common::{
-    all_commits, ask, at, git, header, left_in, message, now, parents, seed, working, write_of,
-    Stage,
+    all_commits, ask, at, fetch, git, header, left_in, message, now, parents, seed, working,
+    write_of, Stage,
 };
 use weir_branch::{write, Branch, Files, Halt, Landed, Nothing, WriteError, Written};
 
@@ -118,6 +118,7 @@ fn a_check_refuses_the_write_at_the_tip() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let branch = stage.branch("cache");
     let refused = write(
         &branch,
@@ -163,6 +164,7 @@ fn nothing_to_write() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let written = write(
         &stage.branch("cache"),
         &ask("take release/acme/v1", "operator@two", &now),
@@ -197,6 +199,7 @@ fn a_record_recfix_refuses() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let refused = write(
         &stage.branch("cache"),
         &ask("move release/acme/v1#1", "curation@two", &now),
@@ -262,6 +265,7 @@ fn a_path_no_write_may_add() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     for (path, held) in [
         ("../outside", "`..`"),
         ("inbox//x", "empty segment"),

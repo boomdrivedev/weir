@@ -1,6 +1,5 @@
 [package]
 name = "weir-signals"
-version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "The inbox: its signals, moves, batches, items, briefs and sends in recutils, where each lies, every write checked at the tip it is formed on, and the import operation."

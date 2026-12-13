@@ -2,21 +2,30 @@
 //! reads it and writes it, so that no write is lost and no two writes move
 //! the branch from one tip (a-write-lands-only-on-the-tip-it-was-checked-on).
 //!
-//! A write is formed by its caller against the tip read, checked there,
-//! made one commit through a temporary index touching no working copy, and
-//! landed only while the branch still stands at that tip; a moved branch
-//! has it formed again on the new tip, up to the writer's bound. A lock in
-//! the git directory keeps one machine's writers in turn and never stands
-//! in for the move from the tip read.
+//! A branch on a remote is read from its copy, the bare cache the caller
+//! names: a read gives the tip the copy holds, with no call to the remote,
+//! and one fetch brings the branches a caller names, and every branch under
+//! the prefixes it names, into the copy in one call
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks).
 //!
-//! The crate keeps nothing between calls: the branch, its cache, the bound,
+//! A write is formed by its caller against the copy's tip, checked there,
+//! made one commit through a temporary index touching no working copy, and
+//! pushed with that tip as the expected old value, so it lands only while
+//! the branch still stands at it. It makes no call before the push, and
+//! fetches its branch only after the remote refuses the push; a moved
+//! branch then has it formed again on the new tip, up to the writer's
+//! bound (a-write-lands-only-on-the-tip-it-was-checked-on). A lock in the
+//! git directory keeps one machine's writers in turn and never stands in
+//! for the move from the tip read.
+//!
+//! The crate keeps nothing between calls: the branch, its copy, the bound,
 //! the lock's stale age and the clock are the caller's to hand in. It runs
 //! git and `recfix` for the write it was asked to make, each ended before
 //! the call returns (no-crate-keeps-state-or-outlives-its-call). Each try of
-//! git's that reaches the remote, the fetch, the listing and the push, is
-//! ended at `weir-bounded`'s limit or at its caller's halt, whichever comes
-//! first, with everything it started; a try begun with its halt set runs no
-//! git (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
+//! git's that reaches the remote, the fetch and the push, is ended at
+//! `weir-bounded`'s limit or at its caller's halt, whichever comes first,
+//! with everything it started; a try begun with its halt set runs no git
+//! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
 //! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
 mod commit;
@@ -28,7 +37,7 @@ mod recfix;
 mod silent;
 pub mod write;
 
-pub use keeper::{read, Branch, Failure, Files, Place, Step, Tip, TipError};
+pub use keeper::{read, Branch, Failure, Files, Place, Remote, Step, Tip, TipError};
 pub use lock::{Broken, LOCK};
 pub use weir_bounded::Halt;
 pub use write::{write, Ask, Landed, Nothing, WriteError, Written, BOUND};
