@@ -81,7 +81,7 @@ from design.md, design.md holds.
   inside a version". True when
   `devenv shell -- moon run schema:test-files -- --lib tests::set_schemas::`
   passes.
-- [ ] 2.3 `set.rs` gains `compare_sets(stable, name, candidate)`, which
+- [x] 2.3 `set.rs` gains `compare_sets(stable, name, candidate)`, which
   holds each schema of `stable` to the candidate's tree at its path
   through `stable::hold`, an empty tree where the candidate lacks the
   schema, and gives a `SetCompare`: each schema and version compared,

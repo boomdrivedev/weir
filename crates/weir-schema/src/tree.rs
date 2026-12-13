@@ -69,6 +69,20 @@ impl Tree {
             .collect()
     }
 
+    /// The tree of the folder at `folder`: each entry beneath it, by its path
+    /// below it; an empty tree where it holds none.
+    pub(crate) fn subtree(&self, folder: &str) -> Tree {
+        let entries = self
+            .entries
+            .iter()
+            .filter_map(|(path, entry)| {
+                let below = path.strip_prefix(folder)?.strip_prefix('/')?;
+                Some((below.to_string(), entry.clone()))
+            })
+            .collect();
+        Tree { entries }
+    }
+
     /// The entries directly in the folder at `folder`, or in the schema's
     /// folder itself where `folder` is empty, by name, in name order.
     pub fn children(&self, folder: &str) -> Vec<(&str, &Entry)> {

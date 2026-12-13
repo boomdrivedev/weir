@@ -1,0 +1,109 @@
+//! The set compare: each version of each schema of the stable set held to
+//! the candidate, and each change of one named
+//! (a-released-schema-version-never-changes,
+//! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+
+use super::{event, event_with};
+use crate::{compare_sets, Set, SetCompare, Tree};
+
+const STABLE: &str = "the stable one";
+
+/// `stores/notes` versions 1 and 2, with a `marks.json` and a `LICENSE`
+/// beside them.
+fn notes() -> Tree {
+    Tree::new()
+        .file(
+            "stores/notes/v1/NoteWritten.schema.json",
+            event("note.write"),
+        )
+        .file(
+            "stores/notes/v2/NoteWritten.schema.json",
+            event("note.write"),
+        )
+        .file("stores/notes/marks.json", "{\"1\": \"stable\"}")
+        .file("LICENSE", "a licence\n")
+}
+
+/// A changed event's file.
+fn changed() -> Vec<u8> {
+    event_with(|schema| schema["required"] = serde_json::json!([]))
+}
+
+/// The answer as text: each difference's line, and the versions compared.
+fn said(compared: &SetCompare) -> (Vec<String>, String) {
+    let lines = compared.changes.iter().map(ToString::to_string).collect();
+    let versions: Vec<String> = compared
+        .versions
+        .iter()
+        .map(|(schema, number)| format!("{schema} v{number}"))
+        .collect();
+    (lines, versions.join(", "))
+}
+
+#[test]
+fn each_kind_of_difference() {
+    let cases: Vec<(&str, Tree, Tree, &[&str], &str)> = vec![
+        (
+            "Stable versions kept, new versions and schemas added",
+            notes(),
+            notes()
+                .file("stores/notes/v3/NoteWritten.schema.json", changed())
+                .file("stores/tasks/v1/TaskAdded.schema.json", event("task.add")),
+            &[],
+            "stores/notes v1, stores/notes v2",
+        ),
+        (
+            "A file beside the versions changed",
+            notes(),
+            notes()
+                .file("stores/notes/marks.json", "{\"1\": \"stable\", \"2\": \"stable\"}")
+                .file("LICENSE", "another licence\n"),
+            &[],
+            "stores/notes v1, stores/notes v2",
+        ),
+        (
+            "An event changed",
+            notes(),
+            notes().file("stores/notes/v1/NoteWritten.schema.json", changed()),
+            &["stores/notes: v1.NoteWritten: changed since the stable set the stable one"],
+            "stores/notes v1, stores/notes v2",
+        ),
+        (
+            "An event added to a stable version",
+            notes(),
+            notes().file("stores/notes/v1/NoteArchived.schema.json", event("note.write")),
+            &["stores/notes: v1.NoteArchived: added to version 1 since the stable set the stable one"],
+            "stores/notes v1, stores/notes v2",
+        ),
+        (
+            "A stable version dropped",
+            notes(),
+            Tree::new().file("stores/notes/v2/NoteWritten.schema.json", event("note.write")),
+            &["stores/notes: version 1: removed, though the stable set the stable one carries it"],
+            "stores/notes v1, stores/notes v2",
+        ),
+        (
+            "A stable schema dropped",
+            Tree::new()
+                .file("calls/host/v1/Hello.schema.json", event("host.call"))
+                .file("calls/host/v2/Hello.schema.json", event("host.call")),
+            notes(),
+            &[
+                "calls/host: version 1: removed, though the stable set the stable one carries it",
+                "calls/host: version 2: removed, though the stable set the stable one carries it",
+            ],
+            "calls/host v1, calls/host v2",
+        ),
+    ];
+    for (scenario, stable, candidate, lines, versions) in cases {
+        let compared = compare_sets(&Set::new(stable), STABLE, &Set::new(candidate));
+        assert_eq!(
+            said(&compared),
+            (
+                lines.iter().map(ToString::to_string).collect(),
+                versions.to_string()
+            ),
+            "{scenario}"
+        );
+    }
+}

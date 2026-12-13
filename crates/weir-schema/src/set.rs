@@ -3,9 +3,11 @@
 //! (schema-set, weir-checks-and-publishes-each-schema-set).
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::path::Path;
 
 use crate::check::version_number;
+use crate::stable::{hold, Change};
 use crate::tree::{read_schema, Entry, ReadError, Tree};
 
 /// A schema set as read: every file of it, and each schema it holds, by
@@ -100,4 +102,64 @@ fn walk(tree: &Tree, folder: &str, schemas: &mut Vec<String>) {
 /// beneath it, and each schema they hold. It checks nothing.
 pub fn read_set(dir: &Path) -> Result<Set, ReadError> {
     read_schema(dir).map(Set::new)
+}
+
+/// The answer of the set compare: each version of each schema of the
+/// stable set that it compared, and each way the candidate differs from
+/// them (a-released-schema-version-never-changes).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SetCompare {
+    /// Each schema of the stable set, by its path, with each of its
+    /// versions' numbers: in the order of the schemas' paths, then of the
+    /// versions' numbers.
+    pub versions: Vec<(String, u32)>,
+    /// Each difference, in the order of the schemas' paths, then in the
+    /// order the stable check gives a schema's. None means each version of
+    /// the stable set is in the candidate as the stable set held it.
+    pub changes: Vec<SetChange>,
+}
+
+/// One way the candidate differs from a version of a schema of the stable
+/// set.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetChange {
+    /// The schema, by its path in the set.
+    pub schema: String,
+    /// The change, as the stable check names it, its release the stable
+    /// set's name.
+    pub change: Change,
+}
+
+impl fmt::Display for SetChange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: ", self.schema)?;
+        self.change.say(f, "the stable set")
+    }
+}
+
+/// Holds `candidate` to `stable`, the stable set its caller names `name`:
+/// each version of each schema of `stable` is held to the candidate's
+/// folder at the same schema's path, an empty one where the candidate
+/// holds none there, file for file and byte for byte, as the stable check
+/// holds one schema's. No version that only the candidate holds is
+/// compared, and no file that lies in no version
+/// (a-released-schema-version-never-changes,
+/// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+pub fn compare_sets(stable: &Set, name: &str, candidate: &Set) -> SetCompare {
+    let mut compared = SetCompare::default();
+    for schema in stable.schemas() {
+        let carried = stable.tree().subtree(schema);
+        let now = candidate.tree().subtree(schema);
+        let held = hold(&now, &carried, name);
+        compared
+            .versions
+            .extend(held.versions.iter().map(|number| (schema.clone(), *number)));
+        compared
+            .changes
+            .extend(held.changes.into_iter().map(|change| SetChange {
+                schema: schema.clone(),
+                change,
+            }));
+    }
+    compared
 }

@@ -58,7 +58,7 @@ pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outp
 pub use document::documents;
 pub use marks::Mark;
 pub use rust::rust;
-pub use set::{read_set, Set};
+pub use set::{compare_sets, read_set, Set, SetChange, SetCompare};
 pub use stable::{stable, Change, Changed, Stable};
 pub use typescript::typescript;
 
