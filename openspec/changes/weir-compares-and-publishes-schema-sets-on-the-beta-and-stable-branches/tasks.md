@@ -244,7 +244,7 @@ from design.md, design.md holds.
   and "A version that no beta set held". True when
   `devenv shell -- moon run weir:test-files -- tests::schema::publish_`
   passes.
-- [ ] 4.4 `weir schema published --repository <repository> --branch
+- [x] 4.4 `weir schema published --repository <repository> --branch
   <beta|stable>` fetches the branch, runs `published`, and writes the
   version and a line break on standard output and exits 0, writes
   nothing and exits 0 where the remote lacks the branch, names the

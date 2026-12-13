@@ -779,3 +779,94 @@ fn publish_a_version_that_no_beta_set_held() {
     assert_eq!(remote_tip(&remote, "stable"), Some(a));
     assert_eq!(output.status.code(), Some(1));
 }
+
+/// `weir schema published` of `branch` of the remote at `address`.
+fn published_of(address: &str, branch: &str) -> super::common::Output {
+    weir(&[
+        "schema",
+        "published",
+        "--repository",
+        address,
+        "--branch",
+        branch,
+    ])
+}
+
+#[test]
+fn published_the_version_a_branch_holds() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    land(
+        &remote,
+        "beta",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        "publish the schema set of v1.9.0 from the archive sha256:ab12",
+    );
+
+    let output = published_of(&address, "beta");
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(text(&output.stdout), "v1.9.0\n");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn published_a_branch_the_remote_lacks() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    land(
+        &remote,
+        "beta",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        BEFORE,
+    );
+
+    let output = published_of(&address, "stable");
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn published_a_head_that_no_publish_made() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let commit = land(
+        &remote,
+        "beta",
+        &[("LICENSE", "a licence\n")],
+        "add the license",
+    );
+
+    let output = published_of(&address, "beta");
+
+    assert_eq!(
+        text(&output.stderr),
+        format!(
+            "weir schema published: the commit {commit} is no publish of a schema set: \
+             its message begins `add the license`\n"
+        )
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn published_a_remote_that_cannot_be_fetched() {
+    let scratch = tempfile::tempdir().unwrap();
+    let address = format!("file://{}", scratch.path().join("missing").display());
+
+    let output = published_of(&address, "beta");
+
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with(&format!(
+            "weir schema published: the fetch of `beta` from `{address}` failed: "
+        )),
+        "{lines:?}"
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(2));
+}
