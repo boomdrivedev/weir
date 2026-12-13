@@ -344,10 +344,13 @@ fn check_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A remote's address: never one holding a password, which would reach a
-/// command line (no-record-of-weirs-holds-a-secret). The refusal names the
-/// address without it.
-pub(crate) fn check_url(url: &str) -> Result<(), String> {
+/// A remote's address as every read, fetch and write checks it before git
+/// runs: not empty, beginning with no `-`, holding no line break, and never
+/// holding a password, which would reach a command line
+/// (no-record-of-weirs-holds-a-secret). The refusal names the address
+/// without the password. A caller that names an address to a person before
+/// its first call checks it here.
+pub fn check_url(url: &str) -> Result<(), String> {
     if url.is_empty() {
         return Err("the remote's address is empty".to_string());
     }
@@ -473,6 +476,31 @@ pub struct Tip {
 impl Tip {
     pub fn commit(&self) -> &str {
         &self.commit
+    }
+
+    /// The message of the commit this tip stands at, as git holds it: the
+    /// text after the commit's headers and the blank line that ends them,
+    /// read from the copy or the repository with no call to the remote
+    /// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+    /// A message that is not UTF-8 fails at [`Step::Read`].
+    pub fn message(&self) -> Result<String, Failure> {
+        let failed = |said: String| {
+            Failure::new(
+                Step::Read,
+                format!("the message of {} could not be read: {said}", self.commit),
+            )
+        };
+        let ran = Git::new(&self.git_dir)
+            .run(&["cat-file", "commit", &self.commit], None)
+            .map_err(failed)?;
+        if !ran.ok() {
+            return Err(failed(ran.said()));
+        }
+        let text = String::from_utf8(ran.out).map_err(|_| failed("it is not UTF-8".to_string()))?;
+        match text.split_once("\n\n") {
+            Some((_, message)) => Ok(message.to_string()),
+            None => Ok(String::new()),
+        }
     }
 
     /// The text of the file at `path` at this tip, or none when it holds
@@ -602,6 +630,28 @@ pub fn read(branch: &Branch) -> Result<Option<Tip>, Failure> {
         .check()
         .map_err(|(_, reason)| Failure::new(Step::Read, reason))?;
     read_tip(branch)
+}
+
+/// The history of `branch`: each commit that its tip reaches, once each,
+/// in git's topological order, the tip first, each as a [`Tip`] whose
+/// files read as they stood at it. A branch on a remote is read from its
+/// copy with no call to the remote, and a branch with no tip, or whose
+/// copy no fetch has made, gives none
+/// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+pub fn history(branch: &Branch) -> Result<Vec<Tip>, Failure> {
+    let Some(tip) = read(branch)? else {
+        return Ok(Vec::new());
+    };
+    let listed = Git::new(&tip.git_dir)
+        .text(&["rev-list", "--topo-order", &tip.commit], None)
+        .map_err(|said| Failure::new(Step::Read, said))?;
+    Ok(listed
+        .lines()
+        .map(|commit| Tip {
+            commit: commit.to_string(),
+            git_dir: tip.git_dir.clone(),
+        })
+        .collect())
 }
 
 /// [`read`], the name and address checked.

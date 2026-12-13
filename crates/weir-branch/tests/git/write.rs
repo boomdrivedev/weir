@@ -2,12 +2,10 @@
 //! it (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote).
 
 use std::cell::Cell;
-use std::fs;
-use std::path::Path;
 
 use super::common::{
     all_commits, ask, at, fetch, git, header, left_in, message, now, parents, seed, working,
-    write_of, Stage,
+    working_state, write_of, Stage,
 };
 use weir_branch::{write, Branch, Files, Halt, Landed, Nothing, WriteError, Written};
 
@@ -296,28 +294,6 @@ fn a_path_no_write_may_add() {
 }
 
 // The commit
-
-/// Every file of a working tree but its git directory, and its index.
-fn working_state(tree: &Path) -> Vec<(String, Vec<u8>)> {
-    let mut found = Vec::new();
-    let mut stack = vec![tree.to_path_buf()];
-    while let Some(path) = stack.pop() {
-        if path.is_dir() {
-            if path.ends_with(".git") {
-                continue;
-            }
-            for entry in fs::read_dir(&path).unwrap() {
-                stack.push(entry.unwrap().path());
-            }
-        } else {
-            found.push((path.display().to_string(), fs::read(&path).unwrap()));
-        }
-    }
-    let index = tree.join(".git/index");
-    found.push((index.display().to_string(), fs::read(&index).unwrap()));
-    found.sort();
-    found
-}
 
 #[test]
 fn only_the_writes_files_change() {

@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use super::common::{bare, fetch, land_raw, refs, seed, tip, Stage};
-use weir_branch::{read, Branch, Step};
+use super::common::{ask, bare, fetch, land_raw, now, refs, seed, tip, write_of, Stage};
+use weir_branch::{read, write, Branch, Step, Written};
 
 fn remote_branch(folder: &Path, remote: &Path) -> Branch {
     Branch::remote(
@@ -205,4 +205,24 @@ fn a_repository_that_is_not_one_fails_the_read() {
     ))
     .unwrap_err();
     assert_eq!(failure.step, Step::Read, "{failure}");
+}
+
+#[test]
+fn a_writes_message_read_back() {
+    let stage = Stage::new();
+    let remote = stage.counted("copy");
+    let branch = remote.branch("inbox");
+    let written = write(&branch, &ask("add a record", "a test", &now), |_| {
+        Ok(write_of(&[("inbox/a.txt", "a\n")]))
+    })
+    .unwrap();
+    let Written::Landed(landed) = written else {
+        panic!("not landed: {written:?}");
+    };
+    let calls = stage.calls();
+
+    let at = read(&branch).unwrap().expect("a tip");
+    assert_eq!(at.commit(), landed.commit);
+    assert_eq!(at.message().unwrap(), "add a record\n\nAsked-by: a test\n");
+    assert_eq!(stage.calls(), calls, "the read called the remote");
 }

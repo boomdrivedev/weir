@@ -12,7 +12,14 @@
 //! branch into the copy, in the one fetch that a caller's fetch makes too,
 //! only after the remote refuses the push. A landed write leaves the copy
 //! at its commit, so the next write from the copy forms on it with no fetch
-//! (sluice-host-alone-fetches-and-only-when-an-act-asks).
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks,
+//! weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+//!
+//! A whole write shares every try of a write, the lock, the copy's tip, the
+//! lease, the fetch after a refused push, the bound, `recfix` and the path
+//! checks; its caller gives the whole new tree, and its commit's tree holds
+//! exactly those files, for a branch whose every commit is one whole
+//! artifact (a-write-is-one-commit-pushed-with-its-expected-tip).
 
 use std::fmt;
 use std::time::Duration;
@@ -235,12 +242,23 @@ fn one_line(field: &'static str, value: &str) -> Result<(), WriteError> {
     Ok(())
 }
 
+impl Ask<'_> {
+    /// What the ask names checked as a write checks it before anything is
+    /// read or run: what it does and who asked, each one line and not
+    /// empty, or [`WriteError::Asked`] naming the field and why. A caller
+    /// that must refuse an ask before its own first call checks it here
+    /// (every-writes-commit-names-what-it-did-and-who-asked).
+    pub fn check(&self) -> Result<(), WriteError> {
+        one_line("what", self.what)?;
+        one_line("who", self.who)
+    }
+}
+
 /// The ask checked before anything is read or run
 /// (every-writes-commit-names-what-it-did-and-who-asked,
 /// no-record-of-weirs-holds-a-secret).
 fn check_ask(branch: &Branch, ask: &Ask<'_>) -> Result<(), WriteError> {
-    one_line("what", ask.what)?;
-    one_line("who", ask.who)?;
+    ask.check()?;
     branch
         .check()
         .map_err(|(field, reason)| WriteError::Asked { field, reason })
@@ -263,6 +281,28 @@ pub fn write<F>(branch: &Branch, ask: &Ask<'_>, form: F) -> Result<Written, Writ
 where
     F: FnMut(Option<&Tip>) -> Result<Files, String>,
 {
+    run(branch, ask, form, false)
+}
+
+/// Writes `branch` as [`write`] does, but `form` gives the whole new tree:
+/// the commit's tree holds exactly the files it gives, none of the tip's
+/// kept, and none still means nothing to write. Its paths are held against
+/// each other alone. It is for a branch whose every commit is one whole
+/// artifact; a branch of records keeps [`write`], which never removes a
+/// file (a-write-is-one-commit-pushed-with-its-expected-tip,
+/// a-write-lands-only-on-the-tip-it-was-checked-on).
+pub fn write_whole<F>(branch: &Branch, ask: &Ask<'_>, form: F) -> Result<Written, WriteError>
+where
+    F: FnMut(Option<&Tip>) -> Result<Files, String>,
+{
+    run(branch, ask, form, true)
+}
+
+/// A write or a whole write, from the ask's check to its end.
+fn run<F>(branch: &Branch, ask: &Ask<'_>, form: F, whole: bool) -> Result<Written, WriteError>
+where
+    F: FnMut(Option<&Tip>) -> Result<Files, String>,
+{
     check_ask(branch, ask)?;
     if let keeper::Place::Remote { cache, .. } = branch.place() {
         std::fs::create_dir_all(cache).map_err(|error| WriteError::Failed {
@@ -279,7 +319,7 @@ where
             said: failure.said,
             broke: None,
         })?;
-    tries(branch, ask, form, broke)
+    tries(branch, ask, form, whole, broke)
 }
 
 /// Every try of the write, from the first read to its end.
@@ -287,6 +327,7 @@ fn tries<F>(
     branch: &Branch,
     ask: &Ask<'_>,
     mut form: F,
+    whole: bool,
     broke: Option<Broken>,
 ) -> Result<Written, WriteError>
 where
@@ -341,6 +382,7 @@ where
             branch.git_dir(),
             tip.as_ref(),
             &files,
+            whole,
             ask.what,
             ask.who,
             (ask.clock)(),

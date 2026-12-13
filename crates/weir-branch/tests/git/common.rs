@@ -479,3 +479,25 @@ pub fn left_in(folder: &Path, prefix: &str) -> Vec<String> {
         .filter(|name| name.starts_with(prefix))
         .collect()
 }
+
+/// Every file of a working tree but its git directory, and its index.
+pub fn working_state(tree: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut found = Vec::new();
+    let mut stack = vec![tree.to_path_buf()];
+    while let Some(path) = stack.pop() {
+        if path.is_dir() {
+            if path.ends_with(".git") {
+                continue;
+            }
+            for entry in std::fs::read_dir(&path).unwrap() {
+                stack.push(entry.unwrap().path());
+            }
+        } else {
+            found.push((path.display().to_string(), std::fs::read(&path).unwrap()));
+        }
+    }
+    let index = tree.join(".git/index");
+    found.push((index.display().to_string(), std::fs::read(&index).unwrap()));
+    found.sort();
+    found
+}

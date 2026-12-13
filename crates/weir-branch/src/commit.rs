@@ -1,7 +1,9 @@
 //! A write made one commit, on the tip read, through a temporary index in
 //! a folder removed when the commit is made, touching no working tree: its
 //! tree the tip's with the write's files added or replaced and nothing else
-//! changed, its message naming what it did and who asked
+//! changed, or, for a whole write, whose index starts empty, exactly the
+//! write's files, for a branch whose every commit is one whole artifact;
+//! its message naming what it did and who asked
 //! (a-write-is-one-commit-pushed-with-its-expected-tip,
 //! every-writes-commit-names-what-it-did-and-who-asked).
 //!
@@ -55,11 +57,14 @@ fn git_date(when: OffsetDateTime) -> String {
     )
 }
 
-/// Makes `files` one commit on `tip` in `git_dir`, and gives the commit.
+/// Makes `files` one commit on `tip` in `git_dir`, and gives the commit:
+/// its tree the tip's with `files` added or replaced, or, for a `whole`
+/// write, exactly `files`.
 pub(crate) fn make(
     git_dir: &Path,
     tip: Option<&Tip>,
     files: &Files,
+    whole: bool,
     what: &str,
     who: &str,
     when: OffsetDateTime,
@@ -88,21 +93,28 @@ pub(crate) fn make(
         .env("GIT_COMMITTER_EMAIL", "")
         .env("GIT_COMMITTER_DATE", date.as_str());
 
-    match tip {
-        Some(tip) => git.text(&["read-tree", tip.commit()], None),
-        None => git.text(&["read-tree", "--empty"], None),
-    }
-    .map_err(failed)?;
-    let listed = git.run(&["ls-files", "-z"], None).map_err(failed)?;
-    if !listed.ok() {
-        return Err(failed(listed.said()));
-    }
-    let held: BTreeSet<String> = listed
-        .out
-        .split(|&byte| byte == 0)
-        .filter(|path| !path.is_empty())
-        .map(|path| String::from_utf8_lossy(path).into_owned())
-        .collect();
+    // A whole write's index starts empty, so its tree holds its files
+    // alone, and its paths are held against each other alone.
+    let held = match tip.filter(|_| !whole) {
+        Some(tip) => {
+            git.text(&["read-tree", tip.commit()], None)
+                .map_err(failed)?;
+            let listed = git.run(&["ls-files", "-z"], None).map_err(failed)?;
+            if !listed.ok() {
+                return Err(failed(listed.said()));
+            }
+            listed
+                .out
+                .split(|&byte| byte == 0)
+                .filter(|path| !path.is_empty())
+                .map(|path| String::from_utf8_lossy(path).into_owned())
+                .collect()
+        }
+        None => {
+            git.text(&["read-tree", "--empty"], None).map_err(failed)?;
+            BTreeSet::new()
+        }
+    };
     check_places(&held, files)?;
 
     let mut entries = Vec::new();
@@ -132,8 +144,9 @@ pub(crate) fn make(
 }
 
 /// Refuses a path of the write that would take a folder's place, or a
-/// file's as its folder, among the tip's files and the write's own; git's
-/// index would drop the file it displaced, and a write never removes one
+/// file's as its folder, among the tip's files and the write's own, the
+/// tip's none for a whole write; git's index would drop the file it
+/// displaced, and a write never removes one
 /// (a-capture-a-signal-and-a-move-never-change).
 fn check_places(held: &BTreeSet<String>, files: &Files) -> Result<(), NotMade> {
     let all: BTreeSet<&str> = held
