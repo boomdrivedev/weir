@@ -165,7 +165,7 @@ from design.md, design.md holds.
   files as another version". True when
   `devenv shell -- moon run schema:test-files -- --test sets publish_`
   passes.
-- [ ] 3.5 For `Stable`, `publish`'s `form` runs `compare_sets` against
+- [x] 3.5 For `Stable`, `publish`'s `form` runs `compare_sets` against
   `set_at`'s set of the tip it is handed and the beta check, and refuses
   with each line where either fails, so a moved `stable` is compared on
   the tip the write lands on (design decision 7). `tests/sets.rs` holds,

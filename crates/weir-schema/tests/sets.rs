@@ -11,6 +11,7 @@
 //! the crate's sets is a unit in `src`, starting no process
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -565,4 +566,175 @@ fn publish_the_same_files_as_another_version() {
         first_line(&stage.remote, &commit),
         "publish the schema set of v1.9.0 from the archive sha256:ab12"
     );
+}
+
+// A publish onto stable
+
+/// The lines of a refused publish, or a failure where it was not refused.
+fn refused(published: Result<Published, PublishError>) -> Vec<String> {
+    match published {
+        Err(refused @ PublishError::Refused { .. }) => refused.lines(),
+        other => panic!("not refused: {other:?}"),
+    }
+}
+
+#[test]
+fn stable_a_stable_version_changed() {
+    let stage = Stage::new();
+    let a = stage.land(
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [("stores/notes/v1/NoteWritten.schema.json", OTHER)];
+    stage.land("beta", &files, &published_as("v1.9.0", "sha256:ab12"));
+
+    let lines = refused(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Stable,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(
+        lines,
+        [format!(
+            "stores/notes: v1.NoteWritten: changed since the stable set stable at {a}"
+        )]
+    );
+    assert_eq!(tip(&stage.remote, "stable"), Some(a));
+}
+
+#[test]
+fn stable_a_version_that_no_beta_set_held() {
+    let stage = Stage::new();
+    stage.land(
+        "beta",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let a = stage.land(
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v3/NoteWritten.schema.json", NOTE),
+    ];
+
+    let lines = refused(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Stable,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(
+        lines,
+        ["stores/notes: version 3: no set of the beta branch held it with these files"]
+    );
+    assert_eq!(tip(&stage.remote, "stable"), Some(a));
+}
+
+#[test]
+fn stable_a_stable_branch_that_moved() {
+    let stage = Stage::new();
+    stage.land(
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v2/NoteWritten.schema.json", OTHER),
+    ];
+    stage.land("beta", &files, &published_as("v1.9.0", "sha256:ab12"));
+    // Another machine, through a copy of its own that holds `stable` at A.
+    let other = Remote::new(
+        stage.folder.path().join("other"),
+        stage.remote.to_str().expect("a UTF-8 path"),
+    );
+    other.fetch(&["stable"], &[]).unwrap();
+    let b = RefCell::new(None);
+    // The clock is first read as the publish takes the writers' lock, after
+    // its fetch and before it reads the copy: the other machine's set lands
+    // there, so the copy holds `stable` at A while the remote stands at B.
+    let clock = || {
+        if b.borrow().is_none() {
+            let files: weir_branch::Files = [
+                ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+                ("stores/notes/v2/NoteWritten.schema.json", NOTE),
+            ]
+            .iter()
+            .map(|(path, text)| (path.to_string(), text.to_string()))
+            .collect();
+            let what = published_as("v1.8.4", "sha256:0b0b");
+            let ask = Ask {
+                what: &what,
+                who: "another machine",
+                bound: None,
+                stale_after: Duration::from_secs(60),
+                clock: &now,
+            };
+            match write_whole(&other.branch("stable"), &ask, |_| Ok(files.clone())) {
+                Ok(Written::Landed(landed)) => *b.borrow_mut() = Some(landed.commit),
+                landed => panic!("the other machine's set did not land: {landed:?}"),
+            }
+        }
+        now()
+    };
+    let ask = PublishAsk {
+        version: "v1.9.0",
+        digest: "sha256:ab12",
+        who: "a test",
+        stale_after: Duration::from_secs(60),
+        clock: &clock,
+    };
+
+    let published = publish(
+        &stage.counted("copy"),
+        SetBranch::Stable,
+        &set(&files),
+        &ask,
+    );
+
+    let b = b.take().expect("the other machine's set landed");
+    assert_eq!(
+        refused(published),
+        [format!(
+            "stores/notes: v2.NoteWritten: changed since the stable set stable at {b}"
+        )]
+    );
+    assert_eq!(
+        stage.calls(),
+        ["upload-pack", "receive-pack", "upload-pack"]
+    );
+    assert_eq!(tip(&stage.remote, "stable"), Some(b));
+}
+
+#[test]
+fn stable_a_publish_onto_stable_through_a_new_copy() {
+    let stage = Stage::new();
+    let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    let beta = stage.land("beta", &files, &published_as("v1.9.0", "sha256:ab12"));
+    let copy = stage.counted("copy");
+    assert!(!copy.cache().join("HEAD").exists(), "a fetch made the copy");
+    let ask = PublishAsk {
+        version: "v1.9.0",
+        digest: "sha256:ab12",
+        who: "a test",
+        stale_after: Duration::from_secs(60),
+        clock: &now,
+    };
+
+    let commit = landed(publish(&copy, SetBranch::Stable, &set(&files), &ask));
+
+    assert_eq!(stage.calls(), ["upload-pack", "receive-pack"]);
+    assert_eq!(tip(&stage.remote, "stable"), Some(commit));
+    assert_eq!(git(copy.cache(), &["rev-parse", "refs/weir/beta"]), beta);
 }
