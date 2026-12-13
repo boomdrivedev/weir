@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 38,
+  "branch": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches",
+  "head": "adb4e43fee1fcc43e2f2e98d4f79a2282c3639df",
+  "from": {
+    "agent": "change/weir-compares-and-publishes-schema-sets-on-the-beta-and-stable-branches",
+    "worktree": "change/weir-compares-and-publishes-schema-sets-on-the-beta-and-stable-branches",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-compares-and-publishes-schema-sets-on-the-beta-and-stable-branches",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-13T05:01:38Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "620ffdfd609dd73da81e0986c4e620bb8ca3a06c",
+    "on": "38f48aac7f712982a6a56aab911750bc377361b5",
+    "submissions": [
+      38
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7e53494e8eac4a487069b8a8f38d01d59ca22da0",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 18000,
+  "span": "00-76520793bf21593cfad40136f30d37a2-5b5e9e15bfebe493-01"
+}

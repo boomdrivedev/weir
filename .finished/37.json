@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 37,
+  "branch": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches",
+  "head": "8904798324944e0867299a357b3f7e8370e53e3c",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-13T04:16:31Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "b39e91953375746aaae3c5724a14793c3f532726",
+    "on": "62f9caac58d90d457050c5d1f9bf5190542ed157",
+    "submissions": [
+      37
+    ]
+  },
+  "result": "passed",
+  "landed_as": "38f48aac7f712982a6a56aab911750bc377361b5",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 19000,
+  "span": "00-6d31b53ceabaf0ec0bfd1f6a9c67442a-2b7a988ddfaf529e-01"
+}
