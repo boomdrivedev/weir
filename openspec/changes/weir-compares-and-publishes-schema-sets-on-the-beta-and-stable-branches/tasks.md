@@ -71,7 +71,7 @@ from design.md, design.md holds.
   decision 14). True when
   `devenv shell -- moon run schema:typecheck root:lint-toml root:lint-yaml`
   passes.
-- [ ] 2.2 A new module `src/set.rs`, declared in `src/lib.rs`, reads a
+- [x] 2.2 A new module `src/set.rs`, declared in `src/lib.rs`, reads a
   set's schemas from a `Tree`: each folder, outside a version's folder,
   that directly holds a folder `v<N>` with a file, by its path, with
   each such version and the files beneath it, through

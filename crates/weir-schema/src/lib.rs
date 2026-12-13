@@ -45,6 +45,7 @@ mod json;
 mod marks;
 mod release;
 mod rust;
+mod set;
 mod stable;
 mod tree;
 mod typescript;
@@ -57,6 +58,7 @@ pub use compare::{check, compare, generate, Difference, Failure, How, Kind, Outp
 pub use document::documents;
 pub use marks::Mark;
 pub use rust::rust;
+pub use set::{read_set, Set};
 pub use stable::{stable, Change, Changed, Stable};
 pub use typescript::typescript;
 
