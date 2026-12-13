@@ -184,7 +184,7 @@ from design.md, design.md holds.
   publish", "No branch" and "A commit that no publish made". True when
   `devenv shell -- moon run schema:test-files -- --test sets published_`
   passes.
-- [ ] 3.7 The crate doc of `src/lib.rs` and the module doc of
+- [x] 3.7 The crate doc of `src/lib.rs` and the module doc of
   `src/set.rs` say what a set is, that the compare holds each stable
   version and the beta check each version of a stable set, and that a
   publish is one whole write checked on the tip it lands on, naming

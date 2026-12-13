@@ -36,6 +36,21 @@
 //! schema's folder, and the check reads that release's folder through git;
 //! it reads no tag, channel or network, and writes nothing
 //! (weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+//!
+//! It reads a schema set, the schemas of one version of their publisher:
+//! each folder of the set that holds version folders `v<N>` is a schema,
+//! read from a folder or from the tip of a branch in a remote's copy
+//! (weir-checks-and-publishes-each-schema-set). Its set compare holds each
+//! version of each schema of a stable set to a candidate set, as the
+//! stable check holds one schema's, and names each change
+//! (a-released-schema-version-never-changes). Its beta check holds each
+//! version of a candidate stable set to the history of the `beta` branch,
+//! some set of which held it with the same files
+//! (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
+//! A publish commits a set onto the `beta` or the `stable` branch as one
+//! whole write of the shared-branch protocol, and onto `stable` runs the
+//! set compare and the beta check on the tip it lands on
+//! (a-write-lands-only-on-the-tip-it-was-checked-on).
 #![deny(missing_docs)]
 
 mod check;

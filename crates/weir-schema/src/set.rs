@@ -1,6 +1,25 @@
 //! A schema set: the schemas of one version of their publisher, each a
 //! folder of the set that holds version folders `v<N>`, read from a folder
+//! or from the tip of a branch in a remote's copy
 //! (schema-set, weir-checks-and-publishes-each-schema-set).
+//!
+//! The set compare holds each version of each schema of a stable set to a
+//! candidate, file for file and byte for byte, through the stable check's
+//! hold of one schema's versions; a version that only the candidate holds
+//! is not compared (a-released-schema-version-never-changes). The beta
+//! check holds each version of a candidate stable set to the history of
+//! the `beta` branch: some commit of it held that schema's version with the
+//! same files
+//! (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
+//!
+//! A publish is one whole write of the shared-branch protocol, a commit
+//! whose tree is exactly the set and whose message names the set's version
+//! and its archive's digest. Onto `stable` it runs the set compare and the
+//! beta check in the write's form, so a moved branch is compared again on
+//! the tip the write lands on
+//! (a-write-lands-only-on-the-tip-it-was-checked-on). Every read is of the
+//! copy, with no call; a publish alone fetches, once, before its push
+//! (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -379,7 +398,7 @@ pub enum PublishError {
         not_held: Vec<NotHeld>,
     },
     /// The write did not land.
-    Write(WriteError),
+    Write(Box<WriteError>),
 }
 
 impl PublishError {
@@ -488,7 +507,7 @@ fn checked(
     one_word("digest", ask.digest)?;
     write.check().map_err(|error| match error {
         WriteError::Asked { field, reason } => PublishError::Asked { field, reason },
-        other => PublishError::Write(other),
+        other => PublishError::Write(Box::new(other)),
     })?;
     Ok(files)
 }
@@ -580,7 +599,7 @@ pub fn publish(
         Ok(Written::Nothing(nothing)) => Ok(Published::Held { at: nothing.at }),
         Err(error) => match (error, caught.into_inner()) {
             (WriteError::Refused { .. }, Some(caught)) => Err(caught),
-            (error, _) => Err(PublishError::Write(error)),
+            (error, _) => Err(PublishError::Write(Box::new(error))),
         },
     }
 }

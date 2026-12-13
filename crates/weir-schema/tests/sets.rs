@@ -557,7 +557,10 @@ fn publish_the_same_files_as_another_version() {
         "sha256:ab12",
     ));
 
-    assert_eq!(parents(&stage.remote, &commit), [first.clone()]);
+    assert_eq!(
+        parents(&stage.remote, &commit),
+        std::slice::from_ref(&first)
+    );
     assert_eq!(
         git(&stage.remote, &["rev-parse", &format!("{commit}^{{tree}}")]),
         git(&stage.remote, &["rev-parse", &format!("{first}^{{tree}}")])
