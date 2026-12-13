@@ -137,7 +137,7 @@ from design.md, design.md holds.
   branch". True when
   `devenv shell -- moon run schema:test-files -- --test sets beta_`
   passes.
-- [ ] 3.3 `set.rs` gains `publish(remote, branch, set, ask)`, where the
+- [x] 3.3 `set.rs` gains `publish(remote, branch, set, ask)`, where the
   branch is `Beta` or `Stable` and the ask holds the version, the
   digest, who asked, the lock's stale age and the clock. It refuses,
   before any call, a set that holds no version, a file that is not

@@ -59,8 +59,8 @@ pub use document::documents;
 pub use marks::Mark;
 pub use rust::rust;
 pub use set::{
-    beta_check, compare_sets, read_set, set_at, BranchError, Head, NotHeld, Set, SetChange,
-    SetCompare,
+    beta_check, compare_sets, publish, read_set, set_at, BranchError, Head, NotHeld, PublishAsk,
+    PublishError, Published, Set, SetBranch, SetChange, SetCompare,
 };
 pub use stable::{stable, Change, Changed, Stable};
 pub use typescript::typescript;

@@ -242,12 +242,23 @@ fn one_line(field: &'static str, value: &str) -> Result<(), WriteError> {
     Ok(())
 }
 
+impl Ask<'_> {
+    /// What the ask names checked as a write checks it before anything is
+    /// read or run: what it does and who asked, each one line and not
+    /// empty, or [`WriteError::Asked`] naming the field and why. A caller
+    /// that must refuse an ask before its own first call checks it here
+    /// (every-writes-commit-names-what-it-did-and-who-asked).
+    pub fn check(&self) -> Result<(), WriteError> {
+        one_line("what", self.what)?;
+        one_line("who", self.who)
+    }
+}
+
 /// The ask checked before anything is read or run
 /// (every-writes-commit-names-what-it-did-and-who-asked,
 /// no-record-of-weirs-holds-a-secret).
 fn check_ask(branch: &Branch, ask: &Ask<'_>) -> Result<(), WriteError> {
-    one_line("what", ask.what)?;
-    one_line("who", ask.who)?;
+    ask.check()?;
     branch
         .check()
         .map_err(|(field, reason)| WriteError::Asked { field, reason })

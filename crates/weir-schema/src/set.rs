@@ -2,9 +2,14 @@
 //! folder of the set that holds version folders `v<N>`, read from a folder
 //! (schema-set, weir-checks-and-publishes-each-schema-set).
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
+use std::time::Duration;
+
+use time::OffsetDateTime;
+use weir_branch::{Ask, Remote, Tip, WriteError, Written};
 
 use crate::check::version_number;
 use crate::stable::{hold, Change};
@@ -210,7 +215,7 @@ impl std::error::Error for BranchError {}
 
 /// The set that the files at `tip` hold. A file that is not UTF-8 fails,
 /// naming the file and the tip, since a branch's files are text.
-fn set_of(tip: &weir_branch::Tip) -> Result<Set, BranchError> {
+fn set_of(tip: &Tip) -> Result<Set, BranchError> {
     let files = tip.files("").map_err(BranchError::File)?;
     Ok(Set::new(
         files
@@ -293,4 +298,289 @@ pub fn beta_check(
         }
     }
     Ok(wanted)
+}
+
+/// The branch of a schema set's repository that a publish writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetBranch {
+    /// `beta`, whose versions may change from one set to the next.
+    Beta,
+    /// `stable`, whose versions never change once a set holds them
+    /// (a-released-schema-version-never-changes).
+    Stable,
+}
+
+impl SetBranch {
+    /// The branch's name.
+    pub fn name(self) -> &'static str {
+        match self {
+            SetBranch::Beta => "beta",
+            SetBranch::Stable => "stable",
+        }
+    }
+}
+
+/// A publish asked for: the version of the set and the digest of the
+/// archive it came from, each one word as its caller gives it, who asked,
+/// the age past which the writers' lock is stale, and the clock the
+/// commit and the lock are dated by
+/// (every-writes-commit-names-what-it-did-and-who-asked,
+/// no-crate-keeps-state-or-outlives-its-call).
+pub struct PublishAsk<'a> {
+    /// The set's version, as its caller names it.
+    pub version: &'a str,
+    /// The digest of the archive the set came from, as its caller names it.
+    pub digest: &'a str,
+    /// Who asked.
+    pub who: &'a str,
+    /// The age past which the writers' lock is stale.
+    pub stale_after: Duration,
+    /// The clock.
+    pub clock: &'a dyn Fn() -> OffsetDateTime,
+}
+
+/// A publish that ended well.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Published {
+    /// The set landed as this commit.
+    Landed(String),
+    /// The branch's head, at `at`, already holds the set as the same
+    /// version from the same digest, and nothing was written.
+    Held {
+        /// The commit the branch stands at.
+        at: Option<String>,
+    },
+}
+
+/// A publish that did not land, the branch unmoved by it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PublishError {
+    /// The set or the ask, refused before anything was read or called:
+    /// the field and why.
+    Asked {
+        /// `set`, `version`, `digest`, `who` or `what`.
+        field: &'static str,
+        /// Why.
+        reason: String,
+    },
+    /// The fetch of the branches into the copy failed.
+    Fetch(weir_branch::Failure),
+    /// The copy could not be read: a tip's set or message, or the history
+    /// of `beta`.
+    Read(BranchError),
+    /// A publish onto `stable` refused at the tip `at`: each difference
+    /// from the set there, and each version that no set of `beta` held.
+    Refused {
+        /// The commit `stable` stood at, none where it had no tip.
+        at: Option<String>,
+        /// Each difference from the set at `at`.
+        changes: Vec<SetChange>,
+        /// Each version that no set of `beta` held with the same files.
+        not_held: Vec<NotHeld>,
+    },
+    /// The write did not land.
+    Write(WriteError),
+}
+
+impl PublishError {
+    /// Its words, one line each: each difference and each version not
+    /// held of a refusal, or the one line of any other.
+    pub fn lines(&self) -> Vec<String> {
+        match self {
+            PublishError::Refused {
+                changes, not_held, ..
+            } => changes
+                .iter()
+                .map(ToString::to_string)
+                .chain(not_held.iter().map(ToString::to_string))
+                .collect(),
+            other => vec![other.to_string().replace('\n', " ")],
+        }
+    }
+}
+
+impl fmt::Display for PublishError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PublishError::Asked { field, reason } => write!(
+                f,
+                "the publish was refused before anything ran: `{field}`: {reason}"
+            ),
+            PublishError::Fetch(failure) => failure.fmt(f),
+            PublishError::Read(error) => error.fmt(f),
+            PublishError::Refused {
+                at,
+                changes,
+                not_held,
+            } => {
+                let at = match at {
+                    Some(commit) => format!("the tip {commit}"),
+                    None => "no tip".to_string(),
+                };
+                write!(
+                    f,
+                    "the publish was refused at {at}: {} changes of a stable version, \
+                     and {} versions that no set of the beta branch held",
+                    changes.len(),
+                    not_held.len()
+                )
+            }
+            PublishError::Write(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for PublishError {}
+
+/// The first line of a publish's message: what its write did.
+fn what(version: &str, digest: &str) -> String {
+    format!("publish the schema set of {version} from the archive {digest}")
+}
+
+/// The version and the digest that a publish's message names on its first
+/// line, or none where the first line is no publish's.
+fn named(message: &str) -> Option<(&str, &str)> {
+    let line = message.lines().next()?;
+    let (version, digest) = line
+        .strip_prefix("publish the schema set of ")?
+        .split_once(" from the archive ")?;
+    let word = |part: &str| !part.is_empty() && !part.contains(char::is_whitespace);
+    (word(version) && word(digest)).then_some((version, digest))
+}
+
+/// A version or a digest: one word, not empty, beginning with no `-`.
+fn one_word(field: &'static str, value: &str) -> Result<(), PublishError> {
+    let asked = |reason: String| Err(PublishError::Asked { field, reason });
+    if value.is_empty() {
+        return asked("is empty".to_string());
+    }
+    if value.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        return asked(format!("{value:?} holds a space or a line break"));
+    }
+    if value.starts_with('-') {
+        return asked(format!("{value:?} begins with `-`"));
+    }
+    Ok(())
+}
+
+/// The set's files as text, once the set and the ask pass: refused where
+/// the set holds no version, a file of it is not UTF-8, the version or the
+/// digest is no one word, or who asked is not as a write takes it.
+fn checked(
+    set: &Set,
+    ask: &PublishAsk<'_>,
+    write: &Ask<'_>,
+) -> Result<weir_branch::Files, PublishError> {
+    let refused = |reason: String| PublishError::Asked {
+        field: "set",
+        reason,
+    };
+    if set.is_empty() {
+        return Err(refused("holds no version".to_string()));
+    }
+    let mut files = weir_branch::Files::new();
+    for (path, bytes) in set.tree().all_files() {
+        let text = String::from_utf8(bytes.to_vec())
+            .map_err(|_| refused(format!("the file `{path}` is not UTF-8")))?;
+        files.insert(path.to_string(), text);
+    }
+    one_word("version", ask.version)?;
+    one_word("digest", ask.digest)?;
+    write.check().map_err(|error| match error {
+        WriteError::Asked { field, reason } => PublishError::Asked { field, reason },
+        other => PublishError::Write(other),
+    })?;
+    Ok(files)
+}
+
+/// Publishes `set` onto `branch` of the remote that `remote` reaches
+/// through its copy, as one whole write of the shared-branch protocol:
+/// one commit whose tree holds exactly the set's files, whose message's
+/// first line names the version and the digest as given, landing only on
+/// the tip it was formed on (weir-checks-and-publishes-each-schema-set,
+/// a-write-lands-only-on-the-tip-it-was-checked-on).
+///
+/// It refuses the set and the ask before any call. Then it fetches the
+/// branch, and `beta` too for [`SetBranch::Stable`], into the copy in one
+/// call. Formed on each tip, it writes nothing where the tip's message
+/// names the same version and digest and its files are the set's. Onto
+/// `stable` it runs, at each try, the set compare against the set at the
+/// tip and the beta check against `beta`'s history, read once since `beta`
+/// only grows, and is refused with each line where either fails
+/// (a-released-schema-version-never-changes,
+/// a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta,
+/// weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+pub fn publish(
+    remote: &Remote,
+    branch: SetBranch,
+    set: &Set,
+    ask: &PublishAsk<'_>,
+) -> Result<Published, PublishError> {
+    let what = what(ask.version, ask.digest);
+    let write = Ask {
+        what: &what,
+        who: ask.who,
+        bound: None,
+        stale_after: ask.stale_after,
+        clock: ask.clock,
+    };
+    let files = checked(set, ask, &write)?;
+    let names: &[&str] = match branch {
+        SetBranch::Beta => &["beta"],
+        SetBranch::Stable => &["stable", "beta"],
+    };
+    remote.fetch(names, &[]).map_err(PublishError::Fetch)?;
+    let not_held = match branch {
+        SetBranch::Beta => Vec::new(),
+        SetBranch::Stable => beta_check(set, &remote.branch("beta")).map_err(PublishError::Read)?,
+    };
+
+    // Why the form refused the write, which the protocol carries as words.
+    let caught = RefCell::new(None);
+    let form = |tip: Option<&Tip>| {
+        let refuse = |error: PublishError| {
+            let said = error.to_string();
+            *caught.borrow_mut() = Some(error);
+            Err(said)
+        };
+        if let Some(tip) = tip {
+            let message = match tip.message() {
+                Ok(message) => message,
+                Err(failure) => return refuse(PublishError::Read(BranchError::Read(failure))),
+            };
+            if named(&message) == Some((ask.version, ask.digest)) {
+                match tip.files("") {
+                    Ok(held) if held == files => return Ok(weir_branch::Files::new()),
+                    Ok(_) => {}
+                    Err(error) => return refuse(PublishError::Read(BranchError::File(error))),
+                }
+            }
+        }
+        if branch == SetBranch::Stable {
+            let (head, name) = match tip {
+                Some(tip) => match set_of(tip) {
+                    Ok(head) => (head, format!("stable at {}", tip.commit())),
+                    Err(error) => return refuse(PublishError::Read(error)),
+                },
+                None => (Set::default(), "stable".to_string()),
+            };
+            let changes = compare_sets(&head, &name, set).changes;
+            if !changes.is_empty() || !not_held.is_empty() {
+                return refuse(PublishError::Refused {
+                    at: tip.map(|tip| tip.commit().to_string()),
+                    changes,
+                    not_held: not_held.clone(),
+                });
+            }
+        }
+        Ok(files.clone())
+    };
+    match weir_branch::write_whole(&remote.branch(branch.name()), &write, form) {
+        Ok(Written::Landed(landed)) => Ok(Published::Landed(landed.commit)),
+        Ok(Written::Nothing(nothing)) => Ok(Published::Held { at: nothing.at }),
+        Err(error) => match (error, caught.into_inner()) {
+            (WriteError::Refused { .. }, Some(caught)) => Err(caught),
+            (error, _) => Err(PublishError::Write(error)),
+        },
+    }
 }

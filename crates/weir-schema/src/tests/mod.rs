@@ -15,6 +15,7 @@ mod notes;
 mod permission;
 mod references;
 mod rust;
+mod set_ask;
 mod set_compare;
 mod set_property;
 mod set_schemas;

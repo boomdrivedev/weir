@@ -69,6 +69,17 @@ impl Tree {
             .collect()
     }
 
+    /// Every file of the tree, by its path, in path order.
+    pub(crate) fn all_files(&self) -> BTreeMap<&str, &[u8]> {
+        self.entries
+            .iter()
+            .filter_map(|(path, entry)| match entry {
+                Entry::File(bytes) => Some((path.as_str(), bytes.as_slice())),
+                Entry::Folder => None,
+            })
+            .collect()
+    }
+
     /// The tree of the folder at `folder`: each entry beneath it, by its path
     /// below it; an empty tree where it holds none.
     pub(crate) fn subtree(&self, folder: &str) -> Tree {
