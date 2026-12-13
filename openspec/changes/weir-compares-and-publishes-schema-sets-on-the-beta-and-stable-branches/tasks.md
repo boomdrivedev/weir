@@ -40,7 +40,7 @@ from design.md, design.md holds.
   write's message read back". True when
   `devenv shell -- moon run branch:test-files -- --test git read::a_writes_message_read_back`
   passes.
-- [ ] 1.3 `keeper.rs` gains `history(branch)`, exported from `lib.rs`:
+- [x] 1.3 `keeper.rs` gains `history(branch)`, exported from `lib.rs`:
   each commit that the copy's tip reaches, by `git rev-list
   --topo-order`, the tip first, each a `Tip`; a branch with no tip
   gives none, and no call reaches the remote (design decision 6). A

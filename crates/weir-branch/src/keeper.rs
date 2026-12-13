@@ -629,6 +629,28 @@ pub fn read(branch: &Branch) -> Result<Option<Tip>, Failure> {
     read_tip(branch)
 }
 
+/// The history of `branch`: each commit that its tip reaches, once each,
+/// in git's topological order, the tip first, each as a [`Tip`] whose
+/// files read as they stood at it. A branch on a remote is read from its
+/// copy with no call to the remote, and a branch with no tip, or whose
+/// copy no fetch has made, gives none
+/// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+pub fn history(branch: &Branch) -> Result<Vec<Tip>, Failure> {
+    let Some(tip) = read(branch)? else {
+        return Ok(Vec::new());
+    };
+    let listed = Git::new(&tip.git_dir)
+        .text(&["rev-list", "--topo-order", &tip.commit], None)
+        .map_err(|said| Failure::new(Step::Read, said))?;
+    Ok(listed
+        .lines()
+        .map(|commit| Tip {
+            commit: commit.to_string(),
+            git_dir: tip.git_dir.clone(),
+        })
+        .collect())
+}
+
 /// [`read`], the name and address checked.
 pub(crate) fn read_tip(branch: &Branch) -> Result<Option<Tip>, Failure> {
     let failed = |said: String| Failure::new(Step::Read, said);

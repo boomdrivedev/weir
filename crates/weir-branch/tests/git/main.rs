@@ -14,6 +14,7 @@ mod common;
 mod copy;
 mod environment;
 mod helpers;
+mod history;
 mod land;
 mod lock;
 mod pack;
