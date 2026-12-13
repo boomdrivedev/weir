@@ -1,6 +1,10 @@
 //! `weir schema gen` and `weir schema check`: the built binary run over the
 //! test schema, its TypeScript by the `node` on its `PATH`, its Rust with
 //! none (weir-schema-gen-builds-on-typify-and-effects-own-json-schema-import).
+//! `weir schema publish`: the built binary run against a bare repository
+//! through a `file://` address, its temporary folder its own
+//! (weir-checks-and-publishes-each-schema-set,
+//! no-crate-keeps-state-or-outlives-its-call).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -344,4 +348,67 @@ fn schema_calls_read_as_a_stores_is_refused() {
     }
     assert!(!rust.exists(), "gen made the Rust's folder");
     assert_eq!(output.status.code(), Some(1));
+}
+
+/// Each entry of `folder`, by name.
+fn entries(folder: &Path) -> Vec<String> {
+    std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+#[test]
+fn a_publish_leaves_its_temporary_folder_as_it_found_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let remote = scratch.path().join("remote.git");
+    let mut init = Command::new("git");
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_QUARANTINE_PATH",
+    ] {
+        init.env_remove(name);
+    }
+    let made = init
+        .args(["init", "--quiet", "--bare"])
+        .arg(&remote)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", text(&made.stderr));
+    let address = format!("file://{}", remote.display());
+    let set = scratch.path().join("set/stores/notes/v1");
+    std::fs::create_dir_all(&set).unwrap();
+    std::fs::write(set.join("NoteWritten.schema.json"), "{}\n").unwrap();
+    let temporary = scratch.path().join("tmp");
+    std::fs::create_dir(&temporary).unwrap();
+
+    // Once landing a set on beta, once refused on stable, whose version
+    // the copy finds on beta with other files.
+    for (branch, version, exit) in [("beta", "v1.9.0", 0), ("stable", "v1.9.1", 1)] {
+        if branch == "stable" {
+            std::fs::write(set.join("NoteWritten.schema.json"), "{\"a\": 1}\n").unwrap();
+        }
+        let output = Command::new(env!("CARGO_BIN_EXE_weir"))
+            .args([
+                "schema",
+                "publish",
+                "--repository",
+                &address,
+                "--branch",
+                branch,
+            ])
+            .args(["--version", version, "--digest", "sha256:ab12"])
+            .args(["--asked-by", "a test"])
+            .arg(scratch.path().join("set"))
+            .env("TMPDIR", &temporary)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(exit), "{}", text(&output.stderr));
+        assert_eq!(entries(&temporary), Vec::<String>::new(), "{branch}");
+    }
 }

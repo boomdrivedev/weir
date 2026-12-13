@@ -18,6 +18,15 @@
 //! git directory keeps one machine's writers in turn and never stands in
 //! for the move from the tip read.
 //!
+//! A whole write is one write whose commit's tree holds exactly the files
+//! its caller gives, none of the tip's kept, for a branch whose every
+//! commit is one whole artifact; it is formed, checked, landed and replayed
+//! as every write is, and a branch of records keeps the write that adds or
+//! replaces files alone (a-write-is-one-commit-pushed-with-its-expected-tip).
+//! A tip's commit message and a branch's history, each commit its tip
+//! reaches, are read from the copy with no call to the remote
+//! (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+//!
 //! The crate keeps nothing between calls: the branch, its copy, the bound,
 //! the lock's stale age and the clock are the caller's to hand in. It runs
 //! git and `recfix` for the write it was asked to make, each ended before
@@ -37,10 +46,12 @@ mod recfix;
 mod silent;
 pub mod write;
 
-pub use keeper::{read, Branch, Failure, Files, Place, Remote, Step, Tip, TipError};
+pub use keeper::{
+    check_url, history, read, Branch, Failure, Files, Place, Remote, Step, Tip, TipError,
+};
 pub use lock::{Broken, LOCK};
 pub use weir_bounded::Halt;
-pub use write::{write, Ask, Landed, Nothing, WriteError, Written, BOUND};
+pub use write::{write, write_whole, Ask, Landed, Nothing, WriteError, Written, BOUND};
 
 #[cfg(test)]
 mod tests;
