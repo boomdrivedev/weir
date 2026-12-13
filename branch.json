@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends",
+  "log": "sluice/log@1",
+  "base": "fbd974924067044e01c75114b1cc12d376b93d85",
+  "verified": true,
+  "covered_by": {
+    "at": "fbd974924067044e01c75114b1cc12d376b93d85",
+    "result": "passed",
+    "ran": 55,
+    "replayed": 7
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "fbd974924067044e01c75114b1cc12d376b93d85",
+  "kept": "2026-12-13T19:48:12Z"
+}

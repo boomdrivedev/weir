@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 32,
+  "branch": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends",
+  "head": "d0c845c25bac6a141f34d14dc5181e0b7ba308ad",
+  "from": {
+    "agent": "change/weir-resident-keeps-each-residents-version-and-writes-why-it-ends",
+    "worktree": "change/weir-resident-keeps-each-residents-version-and-writes-why-it-ends",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-resident-keeps-each-residents-version-and-writes-why-it-ends",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-12T21:17:01Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "87532b4aa40150ef669b5dab51810f1b6f56ddd7",
+    "on": "966eb7f14525c12def9af3320b90912ef1aa7659",
+    "submissions": [
+      32
+    ]
+  },
+  "result": "passed",
+  "landed_as": "9c740aad279261d14bfbdf18b555c79ee5365dec",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 29000,
+  "span": "00-240d6ef0fbd4f335883e57584562dfad-48f6211f2b160344-01"
+}

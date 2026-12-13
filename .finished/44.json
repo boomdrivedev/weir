@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 44,
+  "branch": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends",
+  "head": "e97e41079a985cd3c2417e1d676620c5d2082088",
+  "from": {
+    "agent": "fix/weir-resident-keeps-the-newest-and-says-why-it-ends-1",
+    "worktree": "fix/weir-resident-keeps-the-newest-and-says-why-it-ends-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-resident-keeps-the-newest-and-says-why-it-ends-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-13T19:45:55Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ad3a7e31cc16401683364b20c3b6f6a3291af96b",
+    "on": "9c740aad279261d14bfbdf18b555c79ee5365dec",
+    "submissions": [
+      44
+    ]
+  },
+  "result": "passed",
+  "landed_as": "fbd974924067044e01c75114b1cc12d376b93d85",
+  "drive": "local",
+  "under_test_ms": 110000,
+  "span": "00-ed92888a7fd5f3a352843294cfae6e4a-87f19fe94fc54df1-01"
+}
