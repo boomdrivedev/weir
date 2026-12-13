@@ -176,7 +176,7 @@ from design.md, design.md holds.
   then a push. True when
   `devenv shell -- moon run schema:test-files -- --test sets stable_`
   passes.
-- [ ] 3.6 `set.rs` gains `published(branch)`, which reads the copy's tip
+- [x] 3.6 `set.rs` gains `published(branch)`, which reads the copy's tip
   and its message: the version and the digest that its first line
   names, none where the copy holds no such branch, or a failure naming
   the commit where the first line is no publish's (design decision 8).

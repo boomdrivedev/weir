@@ -584,3 +584,39 @@ pub fn publish(
         },
     }
 }
+
+/// What the commit at a branch's head names: the version of the set it
+/// published and the digest of the archive the set came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Publication {
+    /// The commit.
+    pub commit: String,
+    /// The version, as the publish was given it.
+    pub version: String,
+    /// The digest, as the publish was given it.
+    pub digest: String,
+}
+
+/// Reads the version and the digest that the commit at `branch`'s tip in
+/// its copy names on its message's first line, with no call to the remote
+/// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+/// A branch the copy does not hold names none; a tip whose first line is
+/// no publish's fails, naming the commit.
+pub fn published(branch: &weir_branch::Branch) -> Result<Option<Publication>, BranchError> {
+    let Some(tip) = weir_branch::read(branch).map_err(BranchError::Read)? else {
+        return Ok(None);
+    };
+    let message = tip.message().map_err(BranchError::Read)?;
+    let commit = tip.commit().to_string();
+    match named(&message) {
+        Some((version, digest)) => Ok(Some(Publication {
+            commit,
+            version: version.to_string(),
+            digest: digest.to_string(),
+        })),
+        None => Err(BranchError::NotPublished {
+            commit,
+            line: message.lines().next().unwrap_or_default().to_string(),
+        }),
+    }
+}

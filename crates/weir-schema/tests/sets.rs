@@ -19,8 +19,8 @@ use std::time::Duration;
 use time::OffsetDateTime;
 use weir_branch::{write_whole, Ask, Branch, Remote, Written};
 use weir_schema::{
-    beta_check, compare_sets, publish, set_at, PublishAsk, PublishError, Published, Set, SetBranch,
-    Tree,
+    beta_check, compare_sets, publish, published, set_at, BranchError, Publication, PublishAsk,
+    PublishError, Published, Set, SetBranch, Tree,
 };
 
 /// The variables that would point git at another repository than the one
@@ -737,4 +737,66 @@ fn stable_a_publish_onto_stable_through_a_new_copy() {
     assert_eq!(stage.calls(), ["upload-pack", "receive-pack"]);
     assert_eq!(tip(&stage.remote, "stable"), Some(commit));
     assert_eq!(git(copy.cache(), &["rev-parse", "refs/weir/beta"]), beta);
+}
+
+// The version a branch's head names
+
+/// What `branch`'s head names, read from a copy fetched just before,
+/// finding no call made by the read.
+fn head_names(stage: &Stage, branch: &str) -> Result<Option<Publication>, BranchError> {
+    let copy = stage.counted("copy");
+    copy.fetch(&[branch], &[]).unwrap();
+    let calls = stage.calls();
+    let named = published(&copy.branch(branch));
+    assert_eq!(stage.calls(), calls, "the read called the remote");
+    named
+}
+
+#[test]
+fn published_after_a_publish() {
+    let stage = Stage::new();
+    let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    let commit = landed(publish_through(
+        &stage,
+        "one",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(
+        head_names(&stage, "beta"),
+        Ok(Some(Publication {
+            commit,
+            version: "v1.9.0".to_string(),
+            digest: "sha256:ab12".to_string(),
+        }))
+    );
+}
+
+#[test]
+fn published_no_branch() {
+    let stage = Stage::new();
+    stage.land(
+        "beta",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.9.0", "sha256:ab12"),
+    );
+    assert_eq!(head_names(&stage, "stable"), Ok(None));
+}
+
+#[test]
+fn published_a_commit_that_no_publish_made() {
+    let stage = Stage::new();
+    let commit = stage.land("beta", &[("LICENSE", "a licence\n")], "add the license");
+
+    let failed = head_names(&stage, "beta").unwrap_err();
+
+    assert_eq!(
+        failed.to_string(),
+        format!(
+            "the commit {commit} is no publish of a schema set: its message begins `add the license`"
+        )
+    );
 }
