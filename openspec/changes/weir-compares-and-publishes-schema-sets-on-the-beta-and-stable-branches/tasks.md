@@ -229,7 +229,7 @@ from design.md, design.md holds.
   and
   `devenv shell -- moon run weir:test-files -- tests::schema::compare_`
   pass.
-- [ ] 4.3 `weir schema publish --repository <repository> --branch
+- [x] 4.3 `weir schema publish --repository <repository> --branch
   <beta|stable> --version <version> --digest <digest> --asked-by <who>
   <folder>` reads the folder's set and runs `publish` with the clock
   `OffsetDateTime::now_utc` and a lock's stale age of sixty seconds: it

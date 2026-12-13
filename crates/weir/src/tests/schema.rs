@@ -618,3 +618,164 @@ fn compare_a_remote_with_no_stable_branch() {
     );
     assert_eq!(output.status.code(), Some(0));
 }
+
+/// What git printed in the bare repository `remote`, trimmed.
+fn git_out(remote: &Path, args: &[&str]) -> String {
+    let mut command = std::process::Command::new("git");
+    command.arg("--git-dir").arg(remote).args(args);
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_QUARANTINE_PATH",
+    ] {
+        command.env_remove(name);
+    }
+    let output = command.output().expect("git ran");
+    String::from_utf8(output.stdout).unwrap().trim().to_string()
+}
+
+/// The commit `branch` of `remote` stands at, or none.
+fn remote_tip(remote: &Path, branch: &str) -> Option<String> {
+    let listed = git_out(
+        remote,
+        &[
+            "for-each-ref",
+            "--format=%(objectname)",
+            &format!("refs/heads/{branch}"),
+        ],
+    );
+    (!listed.is_empty()).then_some(listed)
+}
+
+/// `weir schema publish` of the set in `folder` onto `branch` of the
+/// remote at `address`, as `v1.9.0` from `sha256:ab12`.
+fn publish_folder(address: &str, branch: &str, folder: &Path) -> super::common::Output {
+    weir(&[
+        "schema",
+        "publish",
+        "--repository",
+        address,
+        "--branch",
+        branch,
+        "--version",
+        "v1.9.0",
+        "--digest",
+        "sha256:ab12",
+        "--asked-by",
+        "a test",
+        folder.to_str().unwrap(),
+    ])
+}
+
+const BEFORE: &str = "publish the schema set of v1.8.3 from the archive sha256:0a0a";
+
+#[test]
+fn publish_a_set_published_to_beta() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let folder = scratch.path().join("set");
+    set_folder(
+        &folder,
+        &[
+            ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+            ("LICENSE", "a licence\n"),
+        ],
+    );
+
+    let output = publish_folder(&address, "beta", &folder);
+
+    assert_eq!(text(&output.stderr), "");
+    let commit = remote_tip(&remote, "beta").expect("beta made");
+    assert_eq!(
+        text(&output.stdout),
+        format!("published v1.9.0 onto beta as {commit}\n")
+    );
+    assert_eq!(
+        git_out(&remote, &["ls-tree", "-r", "--name-only", &commit]),
+        "LICENSE\nstores/notes/v1/NoteWritten.schema.json"
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn publish_the_same_set_published_again() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let folder = scratch.path().join("set");
+    set_folder(
+        &folder,
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+    );
+    let first = publish_folder(&address, "beta", &folder);
+    assert_eq!(first.status.code(), Some(0), "{}", text(&first.stderr));
+    let commit = remote_tip(&remote, "beta").expect("beta made");
+
+    let output = publish_folder(&address, "beta", &folder);
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(
+        text(&output.stdout),
+        format!("beta already holds v1.9.0 at {commit}\n")
+    );
+    assert_eq!(remote_tip(&remote, "beta"), Some(commit));
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn publish_a_stable_version_changed() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let a = land(
+        &remote,
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        BEFORE,
+    );
+    let changed = [("stores/notes/v1/NoteWritten.schema.json", OTHER)];
+    land(&remote, "beta", &changed, BEFORE);
+    let folder = scratch.path().join("set");
+    set_folder(&folder, &changed);
+
+    let output = publish_folder(&address, "stable", &folder);
+
+    assert_eq!(
+        text(&output.stderr),
+        format!(
+            "weir schema publish: stores/notes: v1.NoteWritten: changed since the stable set \
+             stable at {a}\n"
+        )
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(remote_tip(&remote, "stable"), Some(a));
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn publish_a_version_that_no_beta_set_held() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let held = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    land(&remote, "beta", &held, BEFORE);
+    let a = land(&remote, "stable", &held, BEFORE);
+    let folder = scratch.path().join("set");
+    set_folder(&folder, &held);
+    set_folder(
+        &folder,
+        &[("stores/notes/v3/NoteWritten.schema.json", NOTE)],
+    );
+
+    let output = publish_folder(&address, "stable", &folder);
+
+    assert_eq!(
+        text(&output.stderr),
+        "weir schema publish: stores/notes: version 3: no set of the beta branch held it \
+         with these files\n"
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(remote_tip(&remote, "stable"), Some(a));
+    assert_eq!(output.status.code(), Some(1));
+}
