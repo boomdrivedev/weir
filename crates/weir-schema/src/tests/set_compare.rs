@@ -107,3 +107,30 @@ fn each_kind_of_difference() {
         );
     }
 }
+
+#[test]
+fn two_schemas_differ() {
+    let stable = Tree::new()
+        .file(
+            "stores/notes/v1/NoteWritten.schema.json",
+            event("note.write"),
+        )
+        .file("calls/host/v1/Hello.schema.json", event("host.call"))
+        .file("calls/host/v2/Hello.schema.json", event("host.call"));
+    let candidate = stable
+        .clone()
+        .file("stores/notes/v1/NoteWritten.schema.json", changed())
+        .file("calls/host/v2/Hello.schema.json", changed());
+    let compared = compare_sets(&Set::new(stable), STABLE, &Set::new(candidate));
+    assert_eq!(
+        said(&compared),
+        (
+            vec![
+                "calls/host: v2.Hello: changed since the stable set the stable one".to_string(),
+                "stores/notes: v1.NoteWritten: changed since the stable set the stable one"
+                    .to_string(),
+            ],
+            "calls/host v1, calls/host v2, stores/notes v1".to_string()
+        )
+    );
+}

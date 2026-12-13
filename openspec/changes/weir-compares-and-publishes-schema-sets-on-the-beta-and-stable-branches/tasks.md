@@ -96,7 +96,7 @@ from design.md, design.md holds.
   with its expected lines and versions as text. True when
   `devenv shell -- moon run schema:test-files -- --lib tests::set_compare::each_kind_of_difference`
   passes.
-- [ ] 2.4 `compare_sets` gives its differences, and its versions
+- [x] 2.4 `compare_sets` gives its differences, and its versions
   compared, in the order of the schemas' paths, then in `hold`'s order
   within a schema. `src/tests/set_compare.rs` holds "Two schemas
   differ". True when
