@@ -1,7 +1,9 @@
 //! A write made one commit, on the tip read, through a temporary index in
 //! a folder removed when the commit is made, touching no working tree: its
 //! tree the tip's with the write's files added or replaced and nothing else
-//! changed, its message naming what it did and who asked
+//! changed, or, for a whole write, whose index starts empty, exactly the
+//! write's files, for a branch whose every commit is one whole artifact;
+//! its message naming what it did and who asked
 //! (a-write-is-one-commit-pushed-with-its-expected-tip,
 //! every-writes-commit-names-what-it-did-and-who-asked).
 //!

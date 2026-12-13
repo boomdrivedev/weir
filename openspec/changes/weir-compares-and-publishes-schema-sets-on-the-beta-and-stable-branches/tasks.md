@@ -49,7 +49,7 @@ from design.md, design.md holds.
   `tests/git/common.rs`, finding no call made by the read. True when
   `devenv shell -- moon run branch:test-files -- --test git history::`
   passes.
-- [ ] 1.4 The crate doc of `src/lib.rs`, the module docs of
+- [x] 1.4 The crate doc of `src/lib.rs`, the module docs of
   `src/write.rs` and `src/commit.rs`, and the docs of `write_whole`,
   `Tip::message` and `history` say that a whole write's tree holds
   exactly its files, for a branch whose every commit is one whole

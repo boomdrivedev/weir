@@ -12,7 +12,14 @@
 //! branch into the copy, in the one fetch that a caller's fetch makes too,
 //! only after the remote refuses the push. A landed write leaves the copy
 //! at its commit, so the next write from the copy forms on it with no fetch
-//! (sluice-host-alone-fetches-and-only-when-an-act-asks).
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks,
+//! weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+//!
+//! A whole write shares every try of a write, the lock, the copy's tip, the
+//! lease, the fetch after a refused push, the bound, `recfix` and the path
+//! checks; its caller gives the whole new tree, and its commit's tree holds
+//! exactly those files, for a branch whose every commit is one whole
+//! artifact (a-write-is-one-commit-pushed-with-its-expected-tip).
 
 use std::fmt;
 use std::time::Duration;
