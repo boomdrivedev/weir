@@ -34,7 +34,7 @@ from design.md, design.md holds.
   paths collide" and "A whole write with nothing to write". True when
   `devenv shell -- moon run branch:test-files -- --test git whole::`
   passes.
-- [ ] 1.2 `Tip::message` gives the commit's message as git holds it,
+- [x] 1.2 `Tip::message` gives the commit's message as git holds it,
   read with `git cat-file commit` from the tip's git directory, with no
   call to the remote (design decision 6). `tests/git/read.rs` holds "A
   write's message read back". True when

@@ -475,6 +475,31 @@ impl Tip {
         &self.commit
     }
 
+    /// The message of the commit this tip stands at, as git holds it: the
+    /// text after the commit's headers and the blank line that ends them,
+    /// read from the copy or the repository with no call to the remote
+    /// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+    /// A message that is not UTF-8 fails at [`Step::Read`].
+    pub fn message(&self) -> Result<String, Failure> {
+        let failed = |said: String| {
+            Failure::new(
+                Step::Read,
+                format!("the message of {} could not be read: {said}", self.commit),
+            )
+        };
+        let ran = Git::new(&self.git_dir)
+            .run(&["cat-file", "commit", &self.commit], None)
+            .map_err(failed)?;
+        if !ran.ok() {
+            return Err(failed(ran.said()));
+        }
+        let text = String::from_utf8(ran.out).map_err(|_| failed("it is not UTF-8".to_string()))?;
+        match text.split_once("\n\n") {
+            Some((_, message)) => Ok(message.to_string()),
+            None => Ok(String::new()),
+        }
+    }
+
     /// The text of the file at `path` at this tip, or none when it holds
     /// no file there.
     pub fn file(&self, path: &str) -> Result<Option<String>, TipError> {
