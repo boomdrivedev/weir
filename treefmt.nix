@@ -14,8 +14,10 @@
     # Written by cargo, devenv and pnpm in their own layouts.
     "*.lock"
     "pnpm-lock.yaml"
-    # The license text, kept as issued.
-    "LICENSE"
+    # The two license texts, each kept as issued
+    # (each-tool-is-licensed-mit-or-apache-2-0).
+    "LICENSE-MIT"
+    "LICENSE-APACHE"
     # A list in gitignore syntax, which no formatter reads.
     ".gitignore"
     # The pack's cases compare these byte for byte, so no formatter may

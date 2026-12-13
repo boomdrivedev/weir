@@ -1,0 +1,69 @@
+# The writer's copy holds the start, and another machine lands a write on
+# the remote after the copy's fetch. The write is formed on the copy's tip
+# and its push is refused; one fetch brings the other machine's commit into
+# the copy, and the write, formed again there, lands
+# (a-write-lands-only-on-the-tip-it-was-checked-on,
+# sluice-host-alone-fetches-and-only-when-an-act-asks). Both writes stand.
+satisfies = [44, 79]
+remote = true
+stale_after_seconds = 60
+
+[start]
+"inbox/captures/release/acme/v0/capture.rec" = """
+format: weir-capture/1
+key: release/acme/v0
+source: releases
+"""
+
+[[after_fetch]]
+who = "curation@two"
+what = "propose item-1"
+
+[after_fetch.add]
+path = "inbox/items/item-1/item.rec"
+text = """
+format: weir-item/1
+name: item-1
+by: curation@two
+"""
+
+[[write]]
+who = "host@one"
+what = "take release/acme/v1"
+
+[write.add]
+path = "inbox/captures/release/acme/v1/capture.rec"
+text = """
+format: weir-capture/1
+key: release/acme/v1
+source: releases
+"""
+
+[[expect.write]]
+outcome = "landed"
+tries = 2
+
+[[expect.commit]]
+what = "propose item-1"
+asked_by = "curation@two"
+
+[[expect.commit]]
+what = "take release/acme/v1"
+asked_by = "host@one"
+
+[expect.tip]
+"inbox/captures/release/acme/v0/capture.rec" = """
+format: weir-capture/1
+key: release/acme/v0
+source: releases
+"""
+"inbox/captures/release/acme/v1/capture.rec" = """
+format: weir-capture/1
+key: release/acme/v1
+source: releases
+"""
+"inbox/items/item-1/item.rec" = """
+format: weir-item/1
+name: item-1
+by: curation@two
+"""
