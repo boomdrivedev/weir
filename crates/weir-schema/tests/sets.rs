@@ -17,7 +17,10 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 use weir_branch::{write_whole, Ask, Branch, Remote, Written};
-use weir_schema::{beta_check, compare_sets, set_at, Set, Tree};
+use weir_schema::{
+    beta_check, compare_sets, publish, set_at, PublishAsk, PublishError, Published, Set, SetBranch,
+    Tree,
+};
 
 /// The variables that would point git at another repository than the one
 /// named.
@@ -347,5 +350,219 @@ fn beta_no_beta_branch() {
             "stores/notes: version 1: no set of the beta branch held it with these files",
             "stores/notes: version 2: no set of the beta branch held it with these files",
         ]
+    );
+}
+
+// The publish
+
+/// The commit `branch` of `git_dir` stands at, or none.
+fn tip(git_dir: &Path, branch: &str) -> Option<String> {
+    let listed = git(
+        git_dir,
+        &[
+            "for-each-ref",
+            "--format=%(objectname)",
+            &format!("refs/heads/{branch}"),
+        ],
+    );
+    (!listed.is_empty()).then_some(listed)
+}
+
+/// Each file at `commit` of `git_dir`, by path, with its text.
+fn files_at(git_dir: &Path, commit: &str) -> Vec<(String, String)> {
+    let listed = git(git_dir, &["ls-tree", "-r", "--name-only", commit]);
+    listed
+        .lines()
+        .map(|path| {
+            let text = git(git_dir, &["cat-file", "blob", &format!("{commit}:{path}")]);
+            (path.to_string(), format!("{text}\n"))
+        })
+        .collect()
+}
+
+/// The parents of `commit`, in order.
+fn parents(git_dir: &Path, commit: &str) -> Vec<String> {
+    let line = git(git_dir, &["rev-list", "--parents", "-n", "1", commit]);
+    line.split(' ').skip(1).map(str::to_string).collect()
+}
+
+/// The first line of `commit`'s message.
+fn first_line(git_dir: &Path, commit: &str) -> String {
+    git(git_dir, &["log", "-1", "--format=%s", commit])
+}
+
+/// A publish's first line, as a set landed by another machine names it.
+fn published_as(version: &str, digest: &str) -> String {
+    format!("publish the schema set of {version} from the archive {digest}")
+}
+
+/// Publishes `set` onto `branch` as `version` from `digest` through the
+/// stage's copy `copy`.
+fn publish_through(
+    stage: &Stage,
+    copy: &str,
+    branch: SetBranch,
+    set: &Set,
+    version: &str,
+    digest: &str,
+) -> Result<Published, PublishError> {
+    let ask = PublishAsk {
+        version,
+        digest,
+        who: "a test",
+        stale_after: Duration::from_secs(60),
+        clock: &now,
+    };
+    publish(&stage.counted(copy), branch, set, &ask)
+}
+
+/// Each file of `files`, by path, with its text, in path order.
+fn sorted(files: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut files: Vec<(String, String)> = files
+        .iter()
+        .map(|(path, text)| (path.to_string(), text.to_string()))
+        .collect();
+    files.sort();
+    files
+}
+
+fn landed(published: Result<Published, PublishError>) -> String {
+    match published {
+        Ok(Published::Landed(commit)) => commit,
+        other => panic!("not landed: {other:?}"),
+    }
+}
+
+#[test]
+fn publish_a_set_replaces_the_set_before() {
+    let stage = Stage::new();
+    let before = stage.land(
+        "beta",
+        &[
+            ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+            ("stores/old/v1/OldWritten.schema.json", NOTE),
+        ],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v2/NoteWritten.schema.json", OTHER),
+        ("LICENSE", "a licence\n"),
+    ];
+
+    let commit = landed(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(tip(&stage.remote, "beta"), Some(commit.clone()));
+    assert_eq!(parents(&stage.remote, &commit), [before]);
+    assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
+    assert_eq!(
+        first_line(&stage.remote, &commit),
+        "publish the schema set of v1.9.0 from the archive sha256:ab12"
+    );
+}
+
+#[test]
+fn publish_the_first_set_of_a_branch() {
+    let stage = Stage::new();
+    let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+
+    let commit = landed(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(tip(&stage.remote, "beta"), Some(commit.clone()));
+    assert!(parents(&stage.remote, &commit).is_empty());
+    assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
+}
+
+#[test]
+fn publish_a_beta_version_changes() {
+    let stage = Stage::new();
+    let before = stage.land(
+        "beta",
+        &[("stores/notes/v2/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [("stores/notes/v2/NoteWritten.schema.json", OTHER)];
+
+    let commit = landed(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(parents(&stage.remote, &commit), [before]);
+    assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
+}
+
+#[test]
+fn publish_the_same_set_again() {
+    let stage = Stage::new();
+    let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    let first = landed(publish_through(
+        &stage,
+        "one",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    let again = publish_through(
+        &stage,
+        "two",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    );
+
+    assert_eq!(
+        again,
+        Ok(Published::Held {
+            at: Some(first.clone())
+        })
+    );
+    assert_eq!(tip(&stage.remote, "beta"), Some(first));
+}
+
+#[test]
+fn publish_the_same_files_as_another_version() {
+    let stage = Stage::new();
+    let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    let first = stage.land("beta", &files, &published_as("v1.8.3", "sha256:ab12"));
+
+    let commit = landed(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(parents(&stage.remote, &commit), [first.clone()]);
+    assert_eq!(
+        git(&stage.remote, &["rev-parse", &format!("{commit}^{{tree}}")]),
+        git(&stage.remote, &["rev-parse", &format!("{first}^{{tree}}")])
+    );
+    assert_eq!(
+        first_line(&stage.remote, &commit),
+        "publish the schema set of v1.9.0 from the archive sha256:ab12"
     );
 }

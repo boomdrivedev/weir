@@ -152,7 +152,7 @@ from design.md, design.md holds.
   when
   `devenv shell -- moon run schema:test-files -- --lib tests::set_ask::each_refusal_of_a_set_or_an_ask`
   passes.
-- [ ] 3.4 Once the set and the ask pass, `publish` fetches the branch,
+- [x] 3.4 Once the set and the ask pass, `publish` fetches the branch,
   and `beta` too for `Stable`, through `Remote::fetch` in one call, and
   lands the set through `write_whole` with the `what` `publish the
   schema set of <version> from the archive <digest>`. Its `form` gives
