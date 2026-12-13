@@ -1,6 +1,5 @@
 [package]
 name = "weir-branch"
-version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "The shared-branch write protocol over git: a remote's branches read from its copy with no call and fetched into it in one call, a write formed against the copy's tip, checked there, one commit with no working copy, landing only on that tip, and the lock that keeps one machine's writers in turn."
