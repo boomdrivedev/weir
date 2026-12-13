@@ -63,7 +63,7 @@ from design.md, design.md holds.
 
 ## 2. weir-schema: a set and its compare
 
-- [ ] 2.1 `crates/weir-schema/Cargo.toml` takes `weir-branch = { path =
+- [x] 2.1 `crates/weir-schema/Cargo.toml` takes `weir-branch = { path =
   "../weir-branch" }` and `time.workspace = true` among its
   dependencies. `crates/weir-schema/moon.yml` gains `dependsOn:
   [branch]`, and its tasks' inputs gain `/crates/weir-branch/**/*` and
