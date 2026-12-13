@@ -40,7 +40,7 @@ pub mod write;
 pub use keeper::{read, Branch, Failure, Files, Place, Remote, Step, Tip, TipError};
 pub use lock::{Broken, LOCK};
 pub use weir_bounded::Halt;
-pub use write::{write, Ask, Landed, Nothing, WriteError, Written, BOUND};
+pub use write::{write, write_whole, Ask, Landed, Nothing, WriteError, Written, BOUND};
 
 #[cfg(test)]
 mod tests;

@@ -263,6 +263,28 @@ pub fn write<F>(branch: &Branch, ask: &Ask<'_>, form: F) -> Result<Written, Writ
 where
     F: FnMut(Option<&Tip>) -> Result<Files, String>,
 {
+    run(branch, ask, form, false)
+}
+
+/// Writes `branch` as [`write`] does, but `form` gives the whole new tree:
+/// the commit's tree holds exactly the files it gives, none of the tip's
+/// kept, and none still means nothing to write. Its paths are held against
+/// each other alone. It is for a branch whose every commit is one whole
+/// artifact; a branch of records keeps [`write`], which never removes a
+/// file (a-write-is-one-commit-pushed-with-its-expected-tip,
+/// a-write-lands-only-on-the-tip-it-was-checked-on).
+pub fn write_whole<F>(branch: &Branch, ask: &Ask<'_>, form: F) -> Result<Written, WriteError>
+where
+    F: FnMut(Option<&Tip>) -> Result<Files, String>,
+{
+    run(branch, ask, form, true)
+}
+
+/// A write or a whole write, from the ask's check to its end.
+fn run<F>(branch: &Branch, ask: &Ask<'_>, form: F, whole: bool) -> Result<Written, WriteError>
+where
+    F: FnMut(Option<&Tip>) -> Result<Files, String>,
+{
     check_ask(branch, ask)?;
     if let keeper::Place::Remote { cache, .. } = branch.place() {
         std::fs::create_dir_all(cache).map_err(|error| WriteError::Failed {
@@ -279,7 +301,7 @@ where
             said: failure.said,
             broke: None,
         })?;
-    tries(branch, ask, form, broke)
+    tries(branch, ask, form, whole, broke)
 }
 
 /// Every try of the write, from the first read to its end.
@@ -287,6 +309,7 @@ fn tries<F>(
     branch: &Branch,
     ask: &Ask<'_>,
     mut form: F,
+    whole: bool,
     broke: Option<Broken>,
 ) -> Result<Written, WriteError>
 where
@@ -341,6 +364,7 @@ where
             branch.git_dir(),
             tip.as_ref(),
             &files,
+            whole,
             ask.what,
             ask.who,
             (ask.clock)(),

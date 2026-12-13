@@ -20,7 +20,7 @@ from design.md, design.md holds.
 
 ## 1. weir-branch: the whole write, a tip's message, a branch's history
 
-- [ ] 1.1 `commit::make` takes whether the write is whole: a whole
+- [x] 1.1 `commit::make` takes whether the write is whole: a whole
   write's index starts from `read-tree --empty`, so the commit's tree
   holds exactly its files, and `check_places` holds its paths against
   each other alone. `write.rs` gains `write_whole(branch, ask, form)`,
