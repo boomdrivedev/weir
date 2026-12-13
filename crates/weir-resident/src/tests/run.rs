@@ -1,0 +1,570 @@
+//! A resident's run, as units in a scratch state folder with no process
+//! started: its start against the record of the newest version, its mark,
+//! its answer to a client's ask, and its end with its one line. A test
+//! that reads a line's time runs the run's clock on a paused
+//! current-thread runtime, and each test's log is a shared buffer
+//! (resident-versions, resident-ends,
+//! an-older-client-never-ends-a-newer-resident,
+//! a-resident-writes-why-it-ends,
+//! a-rule-over-every-input-is-one-property-test,
+//! wrong-input-is-one-table-of-cases-for-each-input).
+
+use std::collections::BTreeMap;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use proptest::prelude::*;
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
+
+use crate::run::{Ask, Run, StartError, Why};
+use crate::tasks::Clock;
+use crate::version::{reach, Newest, Reach, Version};
+
+/// The time at which most tests' runs start.
+const FIVE: &str = "2026-12-12T05:00:00Z";
+
+/// The name that the tests' tool gives its resident.
+const NAME: &str = "tool host";
+
+/// A log that the test reads back, shared by each run of the test.
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Log {
+    /// What the log holds.
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+
+    /// The log's lines.
+    fn lines(&self) -> Vec<String> {
+        self.text().lines().map(str::to_string).collect()
+    }
+
+    /// The words of the log's last line, after the time and the name.
+    fn last_words(&self) -> String {
+        let lines = self.lines();
+        let last = lines.last().expect("a line in the log");
+        let (_, words) = last
+            .split_once(&format!(" {NAME}: "))
+            .expect("a line with the name");
+        words.to_string()
+    }
+}
+
+/// Runs `test` on a paused current-thread runtime, with a clock that
+/// reads `at` while the test runs.
+fn at<T>(at: &str, test: impl FnOnce(Clock) -> T) -> T {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let at = OffsetDateTime::parse(at, &Rfc3339).unwrap();
+    runtime.block_on(async move { test(Clock::starting(at)) })
+}
+
+/// The version that `text` writes, which a test knows is one.
+fn v(text: &str) -> Version {
+    Version::parse(text).expect("a version")
+}
+
+/// A scratch state folder.
+fn state() -> tempfile::TempDir {
+    tempfile::tempdir().expect("a scratch state folder")
+}
+
+/// Writes `text` as the file `name` of `resident/` in `state`.
+fn resident_file(state: &Path, name: &str, text: &str) -> PathBuf {
+    let folder = state.join("resident");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join(name);
+    std::fs::write(&file, text).unwrap();
+    file
+}
+
+/// Writes the record of `version`, run as `/opt/tool/<version>/bin/tool`.
+fn newest(state: &Path, version: &str) -> PathBuf {
+    resident_file(
+        state,
+        "newest",
+        &format!(
+            "format: weir-newest/1\nversion: {version}\nprogram: /opt/tool/{version}/bin/tool\n"
+        ),
+    )
+}
+
+/// The version that the record in `state` names, or none.
+fn recorded(state: &Path) -> Option<Version> {
+    Newest::read(state)
+        .expect("a record that reads")
+        .map(|newest| newest.version)
+}
+
+/// Each file of `resident/` in `state`, with what it holds.
+fn files(state: &Path) -> BTreeMap<String, String> {
+    std::fs::read_dir(state.join("resident"))
+        .map(|entries| {
+            entries
+                .map(|entry| entry.unwrap().path())
+                .map(|path| {
+                    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                    (name, std::fs::read_to_string(&path).unwrap())
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Starts the run of `version` of the tests' resident in `state`, its
+/// log `log`.
+fn start(state: &Path, version: &str, clock: Clock, log: &Log) -> Result<Run, StartError> {
+    Run::start(state, NAME, version, clock, Box::new(log.clone()))
+}
+
+/// A run's end when idle.
+fn idle() -> Why {
+    Why::Idle(Duration::from_secs(600))
+}
+
+#[test]
+fn start_a_newer_run_raises_the_record() {
+    let state = state();
+    let log = Log::default();
+    let clock = Clock::system();
+    let run = start(state.path(), "0.39.0", clock, &log).unwrap();
+    run.end(idle()).unwrap();
+    start(state.path(), "0.40.0", clock, &log).unwrap();
+    assert_eq!(
+        Newest::read(state.path()),
+        Ok(Some(Newest {
+            version: v("0.40.0"),
+            program: Some(std::env::current_exe().unwrap()),
+        }))
+    );
+}
+
+#[test]
+fn start_a_run_of_no_version() {
+    let state = state();
+    let file = newest(state.path(), "0.40.0");
+    let before = std::fs::read_to_string(&file).unwrap();
+    start(state.path(), "dev", Clock::system(), &Log::default()).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+}
+
+#[test]
+fn start_an_older_run_is_refused() {
+    at(FIVE, |clock| {
+        let state = state();
+        let log = Log::default();
+        let file = newest(state.path(), "0.39.0");
+        let before = files(state.path());
+        let refused = start(state.path(), "0.37.0", clock, &log).unwrap_err();
+        let words = format!(
+            "0.37.0 is older than 0.39.0, which has run as this resident \
+             (/opt/tool/0.39.0/bin/tool): run 0.39.0 or newer, or remove {} \
+             to run 0.37.0 on purpose",
+            file.display()
+        );
+        assert!(matches!(refused, StartError::Refused(_)), "{refused:?}");
+        assert_eq!(refused.to_string(), format!("starts no resident: {words}"));
+        assert_eq!(
+            log.lines(),
+            [format!(
+                "2026-12-12T05:00:00Z {NAME}: starts no resident: {words}"
+            )]
+        );
+        assert_eq!(files(state.path()), before, "a file of the state changed");
+    });
+}
+
+#[test]
+fn start_a_person_removes_the_record() {
+    let state = state();
+    let file = newest(state.path(), "0.39.0");
+    std::fs::remove_file(file).unwrap();
+    start(state.path(), "0.37.0", Clock::system(), &Log::default()).unwrap();
+    assert_eq!(recorded(state.path()), Some(v("0.37.0")));
+}
+
+#[test]
+fn start_each_record_that_does_not_read() {
+    let cases = [
+        ("", "it holds no field"),
+        (
+            "version: 0.39.0\n",
+            "its first field is `version`, not `format`",
+        ),
+        (
+            "format: weir-newest/2\nversion: 0.39.0\n",
+            "its format is `weir-newest/2`, not `weir-newest/1`",
+        ),
+        (
+            "format: weir-newest/1\nprogram: /opt/tool\n",
+            "it names no version",
+        ),
+        (
+            "format: weir-newest/1\nversion: dev\n",
+            "its version `dev` is no version",
+        ),
+    ];
+    for (text, why) in cases {
+        let state = state();
+        let file = resident_file(state.path(), "newest", text);
+        let answer = match start(state.path(), "0.39.0", Clock::system(), &Log::default()) {
+            Ok(run) => format!("starts {run:?}"),
+            Err(error) => error.to_string(),
+        };
+        assert_eq!(
+            answer,
+            format!(
+                "starts no resident: the record {} does not read: {why}; \
+                 remove it to start a resident",
+                file.display()
+            ),
+            "the record {text:?}"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    }
+}
+
+#[test]
+fn start_the_mark_of_a_run_that_runs() {
+    at(FIVE, |clock| {
+        let state = state();
+        let _run = start(state.path(), "0.39.0", clock, &Log::default()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(state.path().join("resident/run")).unwrap(),
+            format!(
+                "format: weir-run/1\npid: {}\nversion: 0.39.0\nstarted: 2026-12-12T05:00:00Z\n",
+                std::process::id()
+            )
+        );
+    });
+}
+
+#[test]
+fn start_a_state_folder_that_is_gone() {
+    let scratch = state();
+    let gone = scratch.path().join("gone");
+    match start(&gone, "0.39.0", Clock::system(), &Log::default()) {
+        Err(StartError::Io { path, .. }) => assert_eq!(path, gone),
+        other => panic!("the start gave {other:?}"),
+    }
+    assert!(!gone.exists(), "the start made the state folder");
+}
+
+proptest! {
+    #[test]
+    fn start_any_order_of_runs(
+        runs in prop::collection::vec(prop::option::of((0..3u64, 0..3u64, 0..3u64)), 1..10),
+    ) {
+        let state = state();
+        let log = Log::default();
+        let mut newest: Option<Version> = None;
+        for run in runs {
+            let text = run.map_or("dev".to_string(), |(a, b, c)| Version::new(a, b, c).to_string());
+            let own = Version::parse(&text);
+            let started = start(state.path(), &text, Clock::system(), &log);
+            let older = matches!((own, newest), (Some(own), Some(newest)) if own < newest);
+            prop_assert_eq!(started.is_err(), older, "the start of {}", text);
+            if let Ok(run) = started {
+                run.end(idle()).unwrap();
+            }
+            newest = newest.max(own);
+            prop_assert_eq!(recorded(state.path()), newest, "after the run of {}", text);
+        }
+    }
+}
+
+#[test]
+fn end_each_reason_to_end() {
+    let cases = [
+        (idle(), "ends: idle for 600s"),
+        (Why::TakeOver(v("0.40.0")), "ends: 0.40.0 takes over"),
+        (
+            Why::Asked {
+                version: Some(v("0.39.0")),
+                pid: 4242,
+            },
+            "ends: asked to end by 0.39.0, pid 4242",
+        ),
+        (
+            Why::Asked {
+                version: None,
+                pid: 4242,
+            },
+            "ends: asked to end by a client of no version, pid 4242",
+        ),
+        (
+            Why::Signal(nix::sys::signal::Signal::SIGTERM as i32),
+            "ends: signal SIGTERM",
+        ),
+        (
+            Why::Error("the store's folder is gone".to_string()),
+            "ends: error: the store's folder is gone",
+        ),
+    ];
+    for (why, words) in cases {
+        let state = state();
+        let log = Log::default();
+        let run = start(state.path(), "0.39.0", Clock::system(), &log).unwrap();
+        run.end(why.clone()).unwrap();
+        assert_eq!(log.last_words(), words, "the end {why:?}");
+    }
+}
+
+#[test]
+fn end_one_line_for_each_run() {
+    let state = state();
+    let log = Log::default();
+    let run = start(state.path(), "0.39.0", Clock::system(), &log).unwrap();
+    run.end(idle()).unwrap();
+    assert_eq!(log.lines().len(), 1, "{:?}", log.lines());
+    assert!(
+        !state.path().join("resident/run").exists(),
+        "the run's mark is still there"
+    );
+}
+
+#[test]
+fn end_a_lines_form() {
+    at("2026-12-12T05:53:31.250Z", |clock| {
+        let state = state();
+        let log = Log::default();
+        let run = start(state.path(), "0.39.0", clock, &log).unwrap();
+        run.end(Why::Error("the store's folder\nis gone".to_string()))
+            .unwrap();
+        assert_eq!(
+            log.text(),
+            "2026-12-12T05:53:31Z tool host: ends: error: the store's folder is gone\n"
+        );
+    });
+}
+
+#[test]
+fn last_run_a_run_that_was_killed() {
+    at(FIVE, |clock| {
+        let state = state();
+        let log = Log::default();
+        let killed = start(state.path(), "0.39.0", clock, &log).unwrap();
+        drop(killed);
+        start(state.path(), "0.39.0", clock, &log).unwrap();
+        assert_eq!(
+            log.lines(),
+            [format!(
+                "2026-12-12T05:00:00Z {NAME}: the last run, of 0.39.0, pid {}, \
+                 started 2026-12-12T05:00:00Z, ended with no line",
+                std::process::id()
+            )]
+        );
+    });
+}
+
+#[test]
+fn last_run_a_run_that_wrote_its_line() {
+    let state = state();
+    let log = Log::default();
+    let run = start(state.path(), "0.39.0", Clock::system(), &log).unwrap();
+    run.end(Why::TakeOver(v("0.40.0"))).unwrap();
+    start(state.path(), "0.40.0", Clock::system(), &log).unwrap();
+    assert_eq!(log.lines().len(), 1, "{:?}", log.lines());
+    assert_eq!(log.last_words(), "ends: 0.40.0 takes over");
+}
+
+#[test]
+fn last_run_a_mark_that_does_not_read() {
+    let state = state();
+    let log = Log::default();
+    resident_file(
+        state.path(),
+        "run",
+        "format: weir-run/2\npid: 4242\nversion: 0.39.0\nstarted: 2026-12-12T05:00:00Z\n",
+    );
+    start(state.path(), "0.39.0", Clock::system(), &log).unwrap();
+    assert_eq!(log.lines().len(), 1, "{:?}", log.lines());
+    assert_eq!(
+        log.last_words(),
+        "the last run ended with no line, and its mark does not read: \
+         its format is `weir-run/2`, not `weir-run/1`"
+    );
+}
+
+#[test]
+fn last_run_marks_that_do_not_read() {
+    let unread = "the last run ended with no line, and its mark does not read: ";
+    let cases = [
+        ("", format!("{unread}it holds no field")),
+        (
+            "pid: 4242\n",
+            format!("{unread}its first field is `pid`, not `format`"),
+        ),
+        (
+            "format: weir-run/2\npid: 4242\nstarted: 2026-12-12T05:00:00Z\n",
+            format!("{unread}its format is `weir-run/2`, not `weir-run/1`"),
+        ),
+        (
+            "format: weir-run/1\nstarted: 2026-12-12T05:00:00Z\n",
+            format!("{unread}it names no pid"),
+        ),
+        (
+            "format: weir-run/1\npid: many\nstarted: 2026-12-12T05:00:00Z\n",
+            format!("{unread}its pid `many` is no process id"),
+        ),
+        (
+            "format: weir-run/1\npid: 4242\n",
+            format!("{unread}it names no start"),
+        ),
+        (
+            "format: weir-run/1\npid: 4242\nversion: dev\nstarted: 2026-12-12T05:00:00Z\n",
+            format!("{unread}its version `dev` is no version"),
+        ),
+        (
+            "format: weir-run/1\npid: 4242\nstarted: 2026-12-12T05:00:00Z\n",
+            "the last run, of no version, pid 4242, started 2026-12-12T05:00:00Z, \
+             ended with no line"
+                .to_string(),
+        ),
+    ];
+    for (text, words) in cases {
+        let state = state();
+        let log = Log::default();
+        resident_file(state.path(), "run", text);
+        start(state.path(), "0.39.0", Clock::system(), &log).unwrap();
+        assert_eq!(log.last_words(), words, "the mark {text:?}");
+    }
+}
+
+/// A run of `0.39.0`, which raises the record to `0.39.0`.
+fn run_of_0_39(state: &Path) -> Run {
+    start(state, "0.39.0", Clock::system(), &Log::default()).unwrap()
+}
+
+#[test]
+fn answer_a_newer_client_takes_over() {
+    let state = state();
+    let run = run_of_0_39(state.path());
+    assert_eq!(recorded(state.path()), Some(v("0.39.0")));
+    let ask = Ask::TakeOver {
+        version: "0.40.0".to_string(),
+    };
+    assert_eq!(run.answer(&ask), Ok(Why::TakeOver(v("0.40.0"))));
+}
+
+#[test]
+fn answer_asks_to_take_over_that_are_refused() {
+    let state = state();
+    let run = run_of_0_39(state.path());
+    let cases = [
+        (
+            "0.38.0",
+            "a take-over by 0.38.0 is refused: it is not newer than 0.39.0",
+        ),
+        (
+            "0.39.0",
+            "a take-over by 0.39.0 is refused: it is not newer than 0.39.0",
+        ),
+        (
+            "dev",
+            "a take-over by a client of no version is refused: it is not newer than 0.39.0",
+        ),
+    ];
+    for (client, words) in cases {
+        let ask = Ask::TakeOver {
+            version: client.to_string(),
+        };
+        let answer = match run.answer(&ask) {
+            Ok(why) => format!("passes as {why:?}"),
+            Err(refused) => refused.to_string(),
+        };
+        assert_eq!(answer, words, "the client {client}");
+    }
+}
+
+#[test]
+fn answer_an_older_client_asks_a_newer_resident_to_end() {
+    let state = state();
+    let run = run_of_0_39(state.path());
+    let ask = Ask::End {
+        version: "0.37.0".to_string(),
+        pid: 4242,
+    };
+    let answer = match run.answer(&ask) {
+        Ok(why) => format!("passes as {why:?}"),
+        Err(refused) => refused.to_string(),
+    };
+    assert_eq!(
+        answer,
+        "an end asked by 0.37.0, pid 4242, is refused: it is older than 0.39.0"
+    );
+}
+
+#[test]
+fn answer_clients_whose_ask_to_end_passes() {
+    let state = state();
+    let run = run_of_0_39(state.path());
+    assert_eq!(recorded(state.path()), Some(v("0.39.0")));
+    for client in ["0.39.0", "0.40.0", "dev"] {
+        let ask = Ask::End {
+            version: client.to_string(),
+            pid: 4242,
+        };
+        assert_eq!(
+            run.answer(&ask),
+            Ok(Why::Asked {
+                version: Version::parse(client),
+                pid: 4242,
+            }),
+            "the client {client}"
+        );
+    }
+}
+
+/// A version of three small numbers, so that draws often meet.
+fn small() -> impl Strategy<Value = Version> {
+    (0..4u64, 0..4u64, 0..4u64).prop_map(|(a, b, c)| Version::new(a, b, c))
+}
+
+proptest! {
+    #[test]
+    fn older_every_older_client(
+        client in small(),
+        resident in small(),
+        record in prop::option::of(small()),
+    ) {
+        prop_assume!(client < resident);
+        let state = state();
+        if let Some(record) = record.filter(|record| *record <= resident) {
+            newest(state.path(), &record.to_string());
+        }
+        let run = start(state.path(), &resident.to_string(), Clock::system(), &Log::default())
+            .expect("a run of the newest version");
+        match record {
+            Some(record) => {
+                newest(state.path(), &record.to_string());
+            }
+            None => std::fs::remove_file(Newest::file(state.path())).unwrap(),
+        }
+        let (client, resident) = (client.to_string(), resident.to_string());
+        prop_assert_eq!(reach(state.path(), &client, Some(&resident)), Reach::Use);
+        let take_over = Ask::TakeOver { version: client.clone() };
+        prop_assert!(run.answer(&take_over).is_err(), "{} took over from {}", client, resident);
+        let end = Ask::End { version: client.clone(), pid: 4242 };
+        prop_assert!(run.answer(&end).is_err(), "{} ended {}", client, resident);
+    }
+}

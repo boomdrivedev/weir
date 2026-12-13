@@ -1,0 +1,458 @@
+//! What a resident alone does with its version and its end: its run's
+//! start, refused where the tool is older than the newest version that
+//! has run; its answer to a client's ask to take over or to end; and its
+//! end, with the one line of why it ends in its log
+//! (an-older-client-never-ends-a-newer-resident,
+//! a-resident-writes-why-it-ends).
+//!
+//! A run is marked in `resident/run` while it runs. A run that ends with
+//! no line, as one that the service manager kills does, leaves its mark,
+//! and the next start writes that the last run ended with no line
+//! (the-service-manager-starts-each-resident).
+//!
+//! The tool gives its resident's name, its state folder, its version as
+//! text, its clock and its log, and calls these parts from its own socket
+//! code, which stays the tool's.
+
+use std::fmt;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use nix::sys::signal::Signal;
+use time::{OffsetDateTime, UtcOffset};
+
+use crate::tasks::Clock;
+use crate::version::{self, one_line, write_whole, Newest, Unraised, Version};
+
+/// The file in [`version::FOLDER`] that marks the run while it runs.
+pub const FILE: &str = "run";
+
+/// The format and major of a run's mark
+/// (every-record-names-its-format-and-major).
+pub const FORMAT: &str = "weir-run/1";
+
+/// A resident's run, from its start to its end: its state folder, its
+/// name, its version, the newest version that has run, its clock and its
+/// log.
+pub struct Run {
+    state: PathBuf,
+    name: String,
+    version: Option<Version>,
+    newest: Option<Version>,
+    clock: Clock,
+    log: Box<dyn Write + Send>,
+}
+
+impl fmt::Debug for Run {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Run")
+            .field("state", &self.state)
+            .field("name", &self.name)
+            .field("version", &self.version)
+            .field("newest", &self.newest)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Run {
+    /// Starts the run of the resident that the tool names `name`, of the
+    /// version that the text `version` writes, in the state folder
+    /// `state`, once the tool holds its resident's lock. The run's clock
+    /// is `clock`, and its log is `log`, the tool's standard error or a
+    /// file. In order, it:
+    ///
+    /// 1. refuses the start where the record of the newest version names
+    ///    a newer version or does not read, writing `starts no resident:`
+    ///    and the refusal to the log, and changing no file
+    ///    (an-older-client-never-ends-a-newer-resident);
+    /// 2. writes the line for a last run whose mark is still there, which
+    ///    ended with no line (a-resident-writes-why-it-ends);
+    /// 3. raises the record to the run's version and executable, where the
+    ///    run has a version;
+    /// 4. writes the run's mark `resident/run` whole: its format, its
+    ///    process id, its version where it has one, and its start time.
+    ///
+    /// It makes `resident/` in a state folder that stands, and never makes
+    /// the state folder.
+    pub fn start(
+        state: &Path,
+        name: &str,
+        version: &str,
+        clock: Clock,
+        mut log: Box<dyn Write + Send>,
+    ) -> Result<Run, StartError> {
+        let own = Version::parse(version);
+        let recorded =
+            version::admit(state, own).map_err(|refused| refuse(&mut log, clock, name, refused))?;
+        let mark = state.join(version::FOLDER).join(FILE);
+        let last = match Mark::read(&mark) {
+            Ok(None) => None,
+            Ok(Some(mark)) => Some(mark.to_string()),
+            Err(why) => Some(format!(
+                "the last run ended with no line, and its mark does not read: {why}"
+            )),
+        };
+        if let Some(last) = last {
+            write_line(&mut log, clock, name, &last).map_err(StartError::Log)?;
+        }
+        if let Some(own) = own {
+            let raised = Newest {
+                version: own,
+                program: std::env::current_exe().ok(),
+            };
+            match raised.raise(state) {
+                Ok(_) => {}
+                Err(Unraised::Unread(unread)) => {
+                    let refused = version::Refused::Unread(unread);
+                    return Err(refuse(&mut log, clock, name, refused));
+                }
+                Err(Unraised::Io { path, error }) => return Err(StartError::Io { path, error }),
+            }
+        }
+        let started = clock.now();
+        let marked = Mark {
+            pid: std::process::id(),
+            version: own,
+            started: utc(started),
+        };
+        version::folder(state)
+            .and_then(|_| write_whole(&mark, marked.bytes().as_bytes()))
+            .map_err(|(path, error)| StartError::Io { path, error })?;
+        Ok(Run {
+            state: state.to_path_buf(),
+            name: name.to_string(),
+            version: own,
+            newest: recorded.map(|newest| newest.version).max(own),
+            clock,
+            log,
+        })
+    }
+
+    /// The answer to a client's ask: the [`Why`] that the tool passes to
+    /// [`Run::end`], or why the ask is refused, against the newer of the
+    /// run's version and the record's
+    /// (an-older-client-never-ends-a-newer-resident). A take-over passes
+    /// only where the client is newer than the run, so a client of no
+    /// version or of the run's version takes over from none. A run's
+    /// start raised the record to the run's version, or refused it, so a
+    /// client newer than a run of a version is not older than the record.
+    /// An end passes unless the client is older than the run or the
+    /// record, so a client of no version can end a run.
+    pub fn answer(&self, ask: &Ask) -> Result<Why, Refused> {
+        match ask {
+            Ask::TakeOver { version } => match (Version::parse(version), self.version) {
+                (Some(client), Some(run)) if client > run => Ok(Why::TakeOver(client)),
+                (client, run) => Err(Refused::TakeOver { client, run }),
+            },
+            Ask::End { version, pid } => {
+                let client = Version::parse(version);
+                match (client, self.version.max(self.newest)) {
+                    (Some(client), Some(newer)) if client < newer => Err(Refused::End {
+                        client,
+                        pid: *pid,
+                        newer,
+                    }),
+                    _ => Ok(Why::Asked {
+                        version: client,
+                        pid: *pid,
+                    }),
+                }
+            }
+        }
+    }
+
+    /// Ends the run: writes the one line of why it ends to the log, then
+    /// removes the run's mark (a-resident-writes-why-it-ends). Where the
+    /// log does not take the line, the mark stays, so the next start says
+    /// that this run ended with no line. A restart in place ends its run
+    /// with [`Why::TakeOver`] before its exec.
+    pub fn end(mut self, why: Why) -> Result<(), EndError> {
+        write_line(
+            &mut self.log,
+            self.clock,
+            &self.name,
+            &format!("ends: {why}"),
+        )
+        .map_err(EndError::Log)?;
+        let mark = self.state.join(version::FOLDER).join(FILE);
+        match std::fs::remove_file(&mark) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(EndError::Io { path: mark, error }),
+        }
+    }
+}
+
+/// Why a run's start failed.
+#[derive(Debug)]
+pub enum StartError {
+    /// The tool is older than the newest version that has run, or the
+    /// record of that version does not read: it starts no resident.
+    Refused(version::Refused),
+    /// A file or a folder of the state folder could not be written or
+    /// made.
+    Io {
+        /// The file or the folder, or the state folder where it is gone.
+        path: PathBuf,
+        /// What went wrong.
+        error: io::Error,
+    },
+    /// The log did not take the line for the last run.
+    Log(io::Error),
+}
+
+impl fmt::Display for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StartError::Refused(refused) => write!(f, "starts no resident: {refused}"),
+            StartError::Io { path, error } => write!(f, "{}: {error}", path.display()),
+            StartError::Log(error) => write!(f, "the log did not take a line: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for StartError {}
+
+/// Why a run's end failed.
+#[derive(Debug)]
+pub enum EndError {
+    /// The log did not take the line of why the run ends, and the run's
+    /// mark stays.
+    Log(io::Error),
+    /// The run's mark could not be removed.
+    Io {
+        /// The mark's file.
+        path: PathBuf,
+        /// What went wrong.
+        error: io::Error,
+    },
+}
+
+impl fmt::Display for EndError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            EndError::Log(error) => write!(f, "the log did not take a line: {error}"),
+            EndError::Io { path, error } => write!(f, "{}: {error}", path.display()),
+        }
+    }
+}
+
+impl std::error::Error for EndError {}
+
+/// Why a resident's run ends, as its one line names it
+/// (a-resident-writes-why-it-ends).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// No client came for the limit.
+    Idle(Duration),
+    /// A client of the newer version takes over.
+    TakeOver(Version),
+    /// A client asked the run to end: its version, or none, and its
+    /// process id.
+    Asked {
+        /// The client's version, or none.
+        version: Option<Version>,
+        /// The client's process id.
+        pid: u32,
+    },
+    /// The signal of this number came.
+    Signal(i32),
+    /// An error, in its words.
+    Error(String),
+}
+
+impl fmt::Display for Why {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Why::Idle(limit) => write!(f, "idle for {}s", limit.as_secs()),
+            Why::TakeOver(version) => write!(f, "{version} takes over"),
+            Why::Asked {
+                version: Some(version),
+                pid,
+            } => write!(f, "asked to end by {version}, pid {pid}"),
+            Why::Asked { version: None, pid } => {
+                write!(f, "asked to end by a client of no version, pid {pid}")
+            }
+            Why::Signal(number) => match Signal::try_from(*number) {
+                Ok(signal) => write!(f, "signal {}", signal.as_str()),
+                Err(_) => write!(f, "signal {number}"),
+            },
+            Why::Error(words) => write!(f, "error: {words}"),
+        }
+    }
+}
+
+/// A client's ask of a resident, with the client's version as its
+/// `hello` or its ask carries it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ask {
+    /// Take over from the resident.
+    TakeOver {
+        /// The client's version, as text.
+        version: String,
+    },
+    /// End the resident.
+    End {
+        /// The client's version, as text.
+        version: String,
+        /// The client's process id, as the tool's socket reads it.
+        pid: u32,
+    },
+}
+
+/// Why a resident refuses a client's ask
+/// (an-older-client-never-ends-a-newer-resident).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// A take-over by a client that is not shown newer than the run.
+    TakeOver {
+        /// The client's version, or none.
+        client: Option<Version>,
+        /// The run's version, or none.
+        run: Option<Version>,
+    },
+    /// An end that a client older than the run or the record asks for.
+    End {
+        /// The client's version.
+        client: Version,
+        /// The client's process id.
+        pid: u32,
+        /// The newer of the run's version and the record's.
+        newer: Version,
+    },
+}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Refused::TakeOver { client, run } => {
+                match client {
+                    Some(client) => write!(f, "a take-over by {client} is refused")?,
+                    None => f.write_str("a take-over by a client of no version is refused")?,
+                }
+                match run {
+                    Some(run) => write!(f, ": it is not newer than {run}"),
+                    None => f.write_str(": it is not newer than this resident, of no version"),
+                }
+            }
+            Refused::End { client, pid, newer } => write!(
+                f,
+                "an end asked by {client}, pid {pid}, is refused: it is older than {newer}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// The mark of a run, `resident/run`: its process id, its version where
+/// it has one, and its start time.
+struct Mark {
+    pid: u32,
+    version: Option<Version>,
+    started: String,
+}
+
+impl Mark {
+    /// The mark's bytes, recutils, its format first.
+    fn bytes(&self) -> String {
+        let mut text = format!("format: {FORMAT}\npid: {}\n", self.pid);
+        if let Some(version) = self.version {
+            text.push_str(&format!("version: {version}\n"));
+        }
+        text.push_str(&format!("started: {}\n", self.started));
+        text
+    }
+
+    /// The mark in `file`: none where it is not there, and what is wrong
+    /// where it does not read.
+    fn read(file: &Path) -> Result<Option<Mark>, String> {
+        let text = match std::fs::read_to_string(file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.to_string()),
+        };
+        let (mut pid, mut version, mut started) = (None, None, None);
+        for (name, value) in version::fields(&text, FORMAT)? {
+            match name {
+                "pid" => pid = Some(value),
+                "version" => version = Some(value),
+                "started" => started = Some(value),
+                _ => {}
+            }
+        }
+        let pid = match pid {
+            None => return Err("it names no pid".to_string()),
+            Some(pid) => pid
+                .parse()
+                .map_err(|_| format!("its pid `{pid}` is no process id"))?,
+        };
+        let version = match version {
+            None => None,
+            Some(text) => Some(
+                Version::parse(text)
+                    .ok_or_else(|| format!("its version `{text}` is no version"))?,
+            ),
+        };
+        let started = started.ok_or_else(|| "it names no start".to_string())?;
+        Ok(Some(Mark {
+            pid,
+            version,
+            started: started.to_string(),
+        }))
+    }
+}
+
+impl fmt::Display for Mark {
+    /// The line for the last run that this mark marks, which ended with
+    /// no line.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the last run, of ")?;
+        match self.version {
+            Some(version) => write!(f, "{version}")?,
+            None => f.write_str("no version")?,
+        }
+        write!(
+            f,
+            ", pid {}, started {}, ended with no line",
+            self.pid, self.started
+        )
+    }
+}
+
+/// The start's refusal `refused`, written to `log` as the line
+/// `starts no resident:` and its words. The refusal is the start's answer,
+/// which the tool says itself where the log does not take the line.
+fn refuse(log: &mut dyn Write, clock: Clock, name: &str, refused: version::Refused) -> StartError {
+    let _ = write_line(log, clock, name, &format!("starts no resident: {refused}"));
+    StartError::Refused(refused)
+}
+
+/// Writes one line to `log`: the time of `clock` in UTC to the second, a
+/// space, the resident's name `name`, `: ` and `words`, each line break a
+/// space, with one write and a flush.
+fn write_line(log: &mut dyn Write, clock: Clock, name: &str, words: &str) -> io::Result<()> {
+    let line = format!(
+        "{} {}: {}\n",
+        utc(clock.now()),
+        one_line(name),
+        one_line(words)
+    );
+    log.write_all(line.as_bytes())?;
+    log.flush()
+}
+
+/// `at` in UTC to the second, as `2026-12-12T05:53:31Z`.
+fn utc(at: OffsetDateTime) -> String {
+    let at = at.to_offset(UtcOffset::UTC);
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        at.year(),
+        u8::from(at.month()),
+        at.day(),
+        at.hour(),
+        at.minute(),
+        at.second()
+    )
+}
