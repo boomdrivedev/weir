@@ -8,7 +8,7 @@ use std::sync::Barrier;
 use std::thread;
 use std::time::Duration;
 
-use super::common::{ask, at, commits_since, left_in, now, parents, seed, write_of, Stage};
+use super::common::{ask, at, commits_since, fetch, left_in, now, parents, seed, write_of, Stage};
 use time::format_description::well_known::Rfc3339;
 use weir_branch::{write, Branch, Broken, Landed, WriteError, Written, LOCK};
 
@@ -42,6 +42,7 @@ fn two_writers_on_one_machine() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let barrier = Barrier::new(2);
     let landed: Vec<Landed> = thread::scope(|scope| {
         let writers: Vec<_> = ["operator@one", "curation@one"]
@@ -101,6 +102,7 @@ fn many_writers_on_one_machine_each_land_on_the_last() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let barrier = Barrier::new(4);
     let tries: Vec<u32> = thread::scope(|scope| {
         let writers: Vec<_> = (0..4)
@@ -149,6 +151,7 @@ fn the_lock_is_let_go_after_a_refusal() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let cache = stage.cache("cache");
     let refused = write(
         &stage.branch("cache"),
@@ -176,6 +179,7 @@ fn the_lock_is_let_go_on_every_end() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let branch = stage.branch("cache");
     let cache = stage.cache("cache");
     let asked = ask("x", "operator@one", &now);
@@ -359,6 +363,8 @@ fn another_machine_writes_while_the_lock_is_held() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("one"));
+    fetch(&stage.branch("two"));
     let tried = Cell::new(0);
     let b = Cell::new(None);
     let first = landed(
