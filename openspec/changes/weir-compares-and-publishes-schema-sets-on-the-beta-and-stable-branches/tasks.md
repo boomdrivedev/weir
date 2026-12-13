@@ -273,7 +273,7 @@ from design.md, design.md holds.
   and the folder is empty after each run. True when
   `devenv shell -- moon run weir:test-files -- --test cli schema::a_publish_leaves_its_temporary_folder_as_it_found_it`
   passes.
-- [ ] 4.7 `crates/weir/src/main.rs`'s crate doc and the docs of the new
+- [x] 4.7 `crates/weir/src/main.rs`'s crate doc and the docs of the new
   functions say what `compare`, `publish` and `published` do, naming
   `weir-checks-and-publishes-each-schema-set`, and that a push reaches
   the remote through git's credential helpers alone, naming

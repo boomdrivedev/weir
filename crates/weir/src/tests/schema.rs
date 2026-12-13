@@ -3,7 +3,11 @@
 //! repositories made in temporary folders, each git run of the tests' own
 //! with the host's git configuration shut out: the command's `run`, in this
 //! process, which runs no `node` on these paths
-//! (a-released-schema-version-never-changes).
+//! (a-released-schema-version-never-changes). `weir schema compare`,
+//! `weir schema publish` and `weir schema published` over folders and bare
+//! repositories reached at `file://` addresses, their refusals and their
+//! usage each one table (weir-checks-and-publishes-each-schema-set,
+//! wrong-input-is-one-table-of-cases-for-each-input).
 
 use std::path::Path;
 
