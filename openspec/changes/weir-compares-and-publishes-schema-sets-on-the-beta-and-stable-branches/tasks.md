@@ -126,7 +126,7 @@ from design.md, design.md holds.
   the read, and "No stable branch". True when
   `devenv shell -- moon run schema:test-files -- --test sets head_`
   passes.
-- [ ] 3.2 `set.rs` gains the beta check, over a candidate and the
+- [x] 3.2 `set.rs` gains the beta check, over a candidate and the
   `beta` branch's history read through `weir_branch::history`: each
   version of each schema of the candidate passes where some commit
   holds that schema's version with the same files, and each other

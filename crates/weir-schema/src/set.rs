@@ -232,3 +232,65 @@ pub fn set_at(branch: &weir_branch::Branch) -> Result<Head, BranchError> {
         None => Ok(Head::default()),
     }
 }
+
+/// A version of a candidate stable set that no commit of the `beta`
+/// branch held with the same files
+/// (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotHeld {
+    /// The schema, by its path in the set.
+    pub schema: String,
+    /// The number of the version.
+    pub version: u32,
+}
+
+impl fmt::Display for NotHeld {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}: version {}: no set of the beta branch held it with these files",
+            self.schema, self.version
+        )
+    }
+}
+
+/// Holds each version of each schema of `candidate`, a set to be marked
+/// stable, to the history of `beta` in its copy, read with no call to the
+/// remote: a version passes where some commit of that history holds the
+/// same schema's version, file for file and byte for byte, and each other
+/// gives one [`NotHeld`], in the order of the schemas' paths, then of the
+/// versions' numbers. A branch the copy does not hold holds none
+/// (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta,
+/// weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+pub fn beta_check(
+    candidate: &Set,
+    beta: &weir_branch::Branch,
+) -> Result<Vec<NotHeld>, BranchError> {
+    let mut wanted: Vec<NotHeld> = candidate
+        .schemas()
+        .iter()
+        .flat_map(|schema| {
+            candidate
+                .versions(schema)
+                .into_iter()
+                .map(|version| NotHeld {
+                    schema: schema.clone(),
+                    version,
+                })
+        })
+        .collect();
+    if wanted.is_empty() {
+        return Ok(wanted);
+    }
+    for tip in weir_branch::history(beta).map_err(BranchError::Read)? {
+        let held = set_of(&tip)?;
+        wanted.retain(|version| {
+            let folder = format!("{}/v{}", version.schema, version.version);
+            held.tree().files_in(&folder) != candidate.files(&version.schema, version.version)
+        });
+        if wanted.is_empty() {
+            break;
+        }
+    }
+    Ok(wanted)
+}

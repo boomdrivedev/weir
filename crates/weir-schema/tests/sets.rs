@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 use weir_branch::{write_whole, Ask, Branch, Remote, Written};
-use weir_schema::{compare_sets, set_at, Set, Tree};
+use weir_schema::{beta_check, compare_sets, set_at, Set, Tree};
 
 /// The variables that would point git at another repository than the one
 /// named.
@@ -246,4 +246,106 @@ fn head_no_stable_branch() {
     assert_eq!(compared.changes, []);
     assert_eq!(compared.versions, []);
     assert!(git(&stage.remote, &["for-each-ref", "refs/heads/stable"]).is_empty());
+}
+
+// The beta check
+
+const OTHER: &str = "{\"type\": \"string\"}\n";
+
+/// The beta check's lines for `candidate`, over the remote's `beta` in a
+/// copy fetched just before, finding no call made by the check.
+fn beta_lines(stage: &Stage, candidate: &Set) -> Vec<String> {
+    let copy = stage.counted("copy");
+    copy.fetch(&["beta"], &[]).unwrap();
+    let calls = stage.calls();
+    let not_held = beta_check(candidate, &copy.branch("beta")).unwrap();
+    assert_eq!(stage.calls(), calls, "the beta check called the remote");
+    not_held.iter().map(ToString::to_string).collect()
+}
+
+#[test]
+fn beta_held_by_an_older_beta_set() {
+    let stage = Stage::new();
+    stage.land(
+        "beta",
+        &[("stores/notes/v2/NoteWritten.schema.json", NOTE)],
+        "an older beta set",
+    );
+    stage.land(
+        "beta",
+        &[("stores/notes/v2/NoteWritten.schema.json", OTHER)],
+        "the beta set at the head",
+    );
+    let candidate = set(&[("stores/notes/v2/NoteWritten.schema.json", NOTE)]);
+    assert_eq!(beta_lines(&stage, &candidate), Vec::<String>::new());
+}
+
+#[test]
+fn beta_held_only_with_other_files() {
+    let stage = Stage::new();
+    stage.land(
+        "beta",
+        &[("stores/notes/v2/NoteWritten.schema.json", OTHER)],
+        "a beta set",
+    );
+    stage.land(
+        "beta",
+        &[
+            ("stores/notes/v2/NoteWritten.schema.json", OTHER),
+            ("stores/notes/v2/NoteArchived.schema.json", NOTE),
+        ],
+        "another beta set",
+    );
+    let candidate = set(&[("stores/notes/v2/NoteWritten.schema.json", NOTE)]);
+    assert_eq!(
+        beta_lines(&stage, &candidate),
+        ["stores/notes: version 2: no set of the beta branch held it with these files"]
+    );
+}
+
+#[test]
+fn beta_a_version_of_a_set_that_beta_never_held_whole() {
+    let stage = Stage::new();
+    stage.land(
+        "beta",
+        &[
+            ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+            ("stores/notes/v2/NoteWritten.schema.json", OTHER),
+        ],
+        "a beta set",
+    );
+    stage.land(
+        "beta",
+        &[
+            ("stores/notes/v1/NoteWritten.schema.json", OTHER),
+            ("stores/notes/v2/NoteWritten.schema.json", NOTE),
+        ],
+        "another beta set",
+    );
+    let candidate = set(&[
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v2/NoteWritten.schema.json", NOTE),
+    ]);
+    assert_eq!(beta_lines(&stage, &candidate), Vec::<String>::new());
+}
+
+#[test]
+fn beta_no_beta_branch() {
+    let stage = Stage::new();
+    stage.land(
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        "a stable set",
+    );
+    let candidate = set(&[
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v2/NoteWritten.schema.json", NOTE),
+    ]);
+    assert_eq!(
+        beta_lines(&stage, &candidate),
+        [
+            "stores/notes: version 1: no set of the beta branch held it with these files",
+            "stores/notes: version 2: no set of the beta branch held it with these files",
+        ]
+    );
 }
