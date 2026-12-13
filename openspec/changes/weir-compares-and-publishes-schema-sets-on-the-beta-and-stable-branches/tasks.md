@@ -102,7 +102,7 @@ from design.md, design.md holds.
   differ". True when
   `devenv shell -- moon run schema:test-files -- --lib tests::set_compare::two_schemas_differ`
   passes.
-- [ ] 2.5 A new module `src/tests/set_property.rs` holds the proptest
+- [x] 2.5 A new module `src/tests/set_property.rs` holds the proptest
   `any_two_sets`: over a generated stable set and a generated candidate,
   some built from the stable set, `compare_sets` gives no difference
   exactly where each version of each schema of the stable set is in the
