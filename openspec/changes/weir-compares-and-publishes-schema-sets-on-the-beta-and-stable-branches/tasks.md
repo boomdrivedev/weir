@@ -256,7 +256,7 @@ from design.md, design.md holds.
   fetched". True when
   `devenv shell -- moon run weir:test-files -- tests::schema::published_`
   passes.
-- [ ] 4.5 The usage names the three commands, each with its options,
+- [x] 4.5 The usage names the three commands, each with its options,
   and each command prints it and exits 2 where an option it needs or
   the folder is missing, an option it does not take is given, or the
   branch is neither `beta` nor `stable`, calling no remote.

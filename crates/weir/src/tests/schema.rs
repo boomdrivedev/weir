@@ -870,3 +870,153 @@ fn published_a_remote_that_cannot_be_fetched() {
     assert_eq!(text(&output.stdout), "");
     assert_eq!(output.status.code(), Some(2));
 }
+
+#[test]
+fn set_commands_usage() {
+    let publish = |leave_out: &str| {
+        let mut args = vec!["schema", "publish"];
+        for (option, value) in [
+            ("--repository", "boomdrivedev/schemas"),
+            ("--branch", "beta"),
+            ("--version", "v1.9.0"),
+            ("--digest", "sha256:ab12"),
+            ("--asked-by", "a test"),
+        ] {
+            if option != leave_out {
+                args.extend([option, value]);
+            }
+        }
+        if leave_out != "<folder>" {
+            args.push("set");
+        }
+        args
+    };
+    let mut cases: Vec<(String, Vec<&str>)> = vec![
+        (
+            "compare with no --stable".to_string(),
+            vec!["schema", "compare", "candidate"],
+        ),
+        (
+            "published with no --branch".to_string(),
+            vec![
+                "schema",
+                "published",
+                "--repository",
+                "boomdrivedev/schemas",
+            ],
+        ),
+        (
+            "published onto main".to_string(),
+            vec![
+                "schema",
+                "published",
+                "--repository",
+                "boomdrivedev/schemas",
+                "--branch",
+                "main",
+            ],
+        ),
+        (
+            "compare with no folder".to_string(),
+            vec![
+                "schema",
+                "compare",
+                "--stable",
+                "boomdrivedev/schemas@stable",
+            ],
+        ),
+        (
+            "compare with --stable and no set".to_string(),
+            vec!["schema", "compare", "candidate", "--stable"],
+        ),
+        (
+            "compare with an option it does not take".to_string(),
+            vec![
+                "schema",
+                "compare",
+                "--stable",
+                "stable",
+                "candidate",
+                "--branch",
+                "beta",
+            ],
+        ),
+        (
+            "compare with two folders".to_string(),
+            vec!["schema", "compare", "--stable", "stable", "one", "two"],
+        ),
+        (
+            "published with no --repository".to_string(),
+            vec!["schema", "published", "--branch", "beta"],
+        ),
+        (
+            "published with a folder".to_string(),
+            vec![
+                "schema",
+                "published",
+                "--repository",
+                "boomdrivedev/schemas",
+                "--branch",
+                "beta",
+                "set",
+            ],
+        ),
+        (
+            "publish onto main".to_string(),
+            vec![
+                "schema",
+                "publish",
+                "--repository",
+                "boomdrivedev/schemas",
+                "--branch",
+                "main",
+                "--version",
+                "v1.9.0",
+                "--digest",
+                "sha256:ab12",
+                "--asked-by",
+                "a test",
+                "set",
+            ],
+        ),
+        (
+            "publish with --version twice".to_string(),
+            vec![
+                "schema",
+                "publish",
+                "--repository",
+                "boomdrivedev/schemas",
+                "--branch",
+                "beta",
+                "--version",
+                "v1.9.0",
+                "--version",
+                "v1.9.1",
+                "--digest",
+                "sha256:ab12",
+                "--asked-by",
+                "a test",
+                "set",
+            ],
+        ),
+    ];
+    for leave_out in [
+        "--repository",
+        "--branch",
+        "--version",
+        "--digest",
+        "--asked-by",
+        "<folder>",
+    ] {
+        cases.push((format!("publish with no {leave_out}"), publish(leave_out)));
+    }
+    for (case, args) in cases {
+        let output = weir(&args);
+        assert_eq!(
+            (output.status.code(), text(&output.stderr)),
+            (Some(2), crate::usage().as_str()),
+            "{case}"
+        );
+        assert_eq!(text(&output.stdout), "", "{case}");
+    }
+}
