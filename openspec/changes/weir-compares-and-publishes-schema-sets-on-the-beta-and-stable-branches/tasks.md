@@ -113,7 +113,7 @@ from design.md, design.md holds.
 
 ## 3. weir-schema: a set on a branch, the beta check and the publish
 
-- [ ] 3.1 `set.rs` gains `set_at(branch)`, which reads the set at the
+- [x] 3.1 `set.rs` gains `set_at(branch)`, which reads the set at the
   copy's tip through `weir_branch::read` and `Tip::files("")`, with the
   tip's commit: a branch the copy does not hold gives no commit and an
   empty set, and a file that is not UTF-8 fails, naming the file and

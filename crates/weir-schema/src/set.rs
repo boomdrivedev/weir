@@ -163,3 +163,72 @@ pub fn compare_sets(stable: &Set, name: &str, candidate: &Set) -> SetCompare {
     }
     compared
 }
+
+/// The set at a branch's tip in its copy: the tip's commit, none where the
+/// copy holds no such branch, and the set its files hold, one that holds
+/// no version where there is no tip.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Head {
+    /// The commit the copy's branch stands at.
+    pub commit: Option<String>,
+    /// The set at that commit.
+    pub set: Set,
+}
+
+/// Why a branch's set, its history or its head's names could not be read
+/// from its copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BranchError {
+    /// The copy could not be read.
+    Read(weir_branch::Failure),
+    /// A file at a tip could not be read as text, named with the tip.
+    File(weir_branch::TipError),
+    /// The first line of the message of the commit at the branch's tip is
+    /// no publish's.
+    NotPublished {
+        /// The commit.
+        commit: String,
+        /// Its message's first line.
+        line: String,
+    },
+}
+
+impl fmt::Display for BranchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            BranchError::Read(failure) => failure.fmt(f),
+            BranchError::File(error) => error.fmt(f),
+            BranchError::NotPublished { commit, line } => write!(
+                f,
+                "the commit {commit} is no publish of a schema set: its message begins `{line}`"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for BranchError {}
+
+/// The set that the files at `tip` hold. A file that is not UTF-8 fails,
+/// naming the file and the tip, since a branch's files are text.
+fn set_of(tip: &weir_branch::Tip) -> Result<Set, BranchError> {
+    let files = tip.files("").map_err(BranchError::File)?;
+    Ok(Set::new(
+        files
+            .into_iter()
+            .fold(Tree::new(), |tree, (path, text)| tree.file(&path, text)),
+    ))
+}
+
+/// Reads the set at `branch`'s tip in its copy, with no call to the remote
+/// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+/// A branch the copy does not hold gives no commit and a set that holds no
+/// version.
+pub fn set_at(branch: &weir_branch::Branch) -> Result<Head, BranchError> {
+    match weir_branch::read(branch).map_err(BranchError::Read)? {
+        Some(tip) => Ok(Head {
+            commit: Some(tip.commit().to_string()),
+            set: set_of(&tip)?,
+        }),
+        None => Ok(Head::default()),
+    }
+}
