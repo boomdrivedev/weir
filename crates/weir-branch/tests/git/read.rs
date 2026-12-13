@@ -1,9 +1,10 @@
 //! Reading a branch at one tip, on a remote and on a branch with no
-//! remote.
+//! remote. A branch on a remote is read from its copy, with no call to
+//! the remote (sluice-host-alone-fetches-and-only-when-an-act-asks).
 
 use std::path::Path;
 
-use super::common::{bare, land_raw, refs, seed, tip};
+use super::common::{bare, fetch, land_raw, refs, seed, tip, Stage};
 use weir_branch::{read, Branch, Step};
 
 fn remote_branch(folder: &Path, remote: &Path) -> Branch {
@@ -35,6 +36,7 @@ fn a_tip_read_stays_readable() {
             "start",
             "operator@one",
         );
+        fetch(&branch);
         let at_a = read(&branch).unwrap().expect("a tip");
         assert_eq!(at_a.commit(), a);
 
@@ -51,6 +53,7 @@ fn a_tip_read_stays_readable() {
             "moved",
             "curation@two",
         );
+        fetch(&branch);
 
         assert_eq!(
             at_a.file("inbox/moves/moves.rec").unwrap().as_deref(),
@@ -81,24 +84,50 @@ fn a_branch_that_does_not_exist() {
         assert_eq!(read(&branch).unwrap(), None, "{branch:?}");
         assert_eq!(refs(&repo), before);
     }
-    // The cache was made, and holds no ref for the branch.
-    assert_eq!(refs(&folder.path().join("cache")), "");
+    assert!(!folder.path().join("cache").exists(), "a copy was made");
 }
 
 #[test]
-fn a_remote_read_fetches_into_the_cache_made_when_missing() {
-    let folder = tempfile::tempdir().unwrap();
-    let remote = bare(folder.path(), "remote.git");
-    let a = seed(&remote, "inbox", &[("a", "a\n")], "start", "operator@one");
-    let branch = remote_branch(folder.path(), &remote);
-    assert!(!folder.path().join("cache").exists());
+fn a_copy_behind_its_remote() {
+    let stage = Stage::new();
+    let a = seed(
+        &stage.remote,
+        "inbox",
+        &[("a", "a\n")],
+        "start",
+        "operator@one",
+    );
+    let branch = stage.branch("copy");
+    fetch(&branch);
+    let b = seed(
+        &stage.remote,
+        "inbox",
+        &[("b", "b\n")],
+        "moved",
+        "curation@two",
+    );
 
-    read(&branch).unwrap();
+    assert_eq!(read(&branch).unwrap().expect("a tip").commit(), a);
+    fetch(&branch);
+    assert_eq!(read(&branch).unwrap().expect("a tip").commit(), b);
+}
 
-    let cache = folder.path().join("cache");
-    assert!(cache.join("HEAD").is_file(), "no cache made");
-    assert_eq!(refs(&cache), format!("{a} refs/weir/inbox"));
-    assert_eq!(branch.git_dir(), cache);
+#[test]
+fn a_copy_that_no_fetch_has_made() {
+    let stage = Stage::new();
+    seed(
+        &stage.remote,
+        "inbox",
+        &[("a", "a\n")],
+        "start",
+        "operator@one",
+    );
+    let remote = stage.counted("copy");
+
+    assert_eq!(read(&remote.branch("inbox")).unwrap(), None);
+
+    assert!(!remote.cache().join("HEAD").exists(), "a copy was made");
+    assert_eq!(stage.calls(), Vec::<String>::new());
 }
 
 #[test]
@@ -116,6 +145,7 @@ fn a_file_that_is_not_utf8_is_named() {
         "operator@one",
     );
     for branch in both(folder.path(), &repo) {
+        fetch(&branch);
         let at = read(&branch).unwrap().unwrap();
         let error = at.file("inbox/latin1.txt").unwrap_err();
         assert_eq!(error.path, "inbox/latin1.txt");
@@ -165,10 +195,14 @@ fn a_repository_that_is_not_one_fails_the_read() {
     let folder = tempfile::tempdir().unwrap();
     let failure = read(&Branch::local("inbox", folder.path().join("none"))).unwrap_err();
     assert_eq!(failure.step, Step::Read);
+    // A copy whose `HEAD` file is no repository's.
+    let copy = folder.path().join("cache");
+    std::fs::create_dir_all(&copy).unwrap();
+    std::fs::write(copy.join("HEAD"), "this is no repository\n").unwrap();
     let failure = read(&remote_branch(
         folder.path(),
         &folder.path().join("none.git"),
     ))
     .unwrap_err();
-    assert_eq!(failure.step, Step::Read);
+    assert_eq!(failure.step, Step::Read, "{failure}");
 }

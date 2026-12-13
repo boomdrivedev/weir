@@ -6,6 +6,13 @@
 //! a-write-is-one-commit-pushed-with-its-expected-tip,
 //! the-writers-lock-keeps-one-machines-writers-in-turn,
 //! every-writes-commit-names-what-it-did-and-who-asked).
+//!
+//! On a remote, the tip read is the one the copy holds, read with no call;
+//! the push is the write's first call to the remote, and it fetches its
+//! branch into the copy, in the one fetch that a caller's fetch makes too,
+//! only after the remote refuses the push. A landed write leaves the copy
+//! at its commit, so the next write from the copy forms on it with no fetch
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks).
 
 use std::fmt;
 use std::time::Duration;
@@ -243,6 +250,15 @@ fn check_ask(branch: &Branch, ask: &Ask<'_>) -> Result<(), WriteError> {
 /// read: the files it adds or replaces, each with its full new text, none
 /// for nothing to write, or `Err` naming why the caller refuses it there.
 /// On a moved branch `form` is called again with the new tip.
+///
+/// A branch on a remote is read from its copy, made where it is missing,
+/// with no call to the remote: a copy that no fetch has made reads as no
+/// tip. Each try pushes with the tip read as the expected old value. Only
+/// after the remote refuses a push does the write fetch the branch alone
+/// into the copy, a fetch refused, stopped or halted failing the write at
+/// [`Step::Fetch`], and read the copy again
+/// (sluice-host-alone-fetches-and-only-when-an-act-asks,
+/// a-write-lands-only-on-the-tip-it-was-checked-on).
 pub fn write<F>(branch: &Branch, ask: &Ask<'_>, form: F) -> Result<Written, WriteError>
 where
     F: FnMut(Option<&Tip>) -> Result<Files, String>,
@@ -282,6 +298,11 @@ where
         said: failure.said,
         broke: broke.clone(),
     };
+    if let keeper::Place::Remote { cache, .. } = branch.place() {
+        // Made under the lock, so that two writers of this machine never
+        // run `git init` in one folder at once.
+        keeper::make_cache(cache, Step::Read).map_err(failed)?;
+    }
     let mut tip = keeper::read_tip(branch).map_err(failed)?;
     let mut tries = 0;
     loop {
@@ -344,6 +365,9 @@ where
                 }))
             }
             Moved::Refused(said) => {
+                // Only a refused push fetches, and the branch alone
+                // (sluice-host-alone-fetches-and-only-when-an-act-asks).
+                keeper::fetch_branch(branch).map_err(failed)?;
                 let fresh = keeper::read_tip(branch).map_err(failed)?;
                 if fresh.as_ref().map(Tip::commit) == at.as_deref() {
                     return Err(WriteError::Failed {
@@ -370,10 +394,9 @@ mod tests {
     use super::*;
     use crate::lock::LOCK;
     use crate::silent::{self, Silent};
+    use std::time::Instant;
 
-    #[test]
-    fn a_write_whose_remote_never_answers() {
-        let silent = Silent::new();
+    fn a_write(branch: &Branch) -> Result<Written, WriteError> {
         let clock = || OffsetDateTime::UNIX_EPOCH;
         let ask = Ask {
             what: "a write",
@@ -382,22 +405,30 @@ mod tests {
             stale_after: Duration::from_secs(60),
             clock: &clock,
         };
-        let refused = write(&silent.branch(), &ask, |_| {
+        write(branch, &ask, |_| {
             Ok(Files::from([(
                 "inbox/a.rec".to_string(),
                 "format: x\n".to_string(),
             )]))
         })
-        .unwrap_err();
-        let words = weir_bounded::stopped("git fetch", silent::URL, Duration::from_millis(300));
-        match &refused {
+    }
+
+    /// The write failed at `step`, its words ending with `words`.
+    fn failed_at(refused: &WriteError, step: Step, words: &str) {
+        match refused {
             WriteError::Failed {
-                step: Step::Read,
-                said,
-                ..
-            } => assert!(said.ends_with(&words), "{refused}"),
-            _ => panic!("not a failed read: {refused}"),
+                step: failed, said, ..
+            } if *failed == step => assert!(said.ends_with(words), "{refused}"),
+            _ => panic!("not a failed {step}: {refused}"),
         }
+    }
+
+    #[test]
+    fn a_write_whose_remote_never_answers() {
+        let silent = Silent::new();
+        let refused = a_write(&silent.branch()).unwrap_err();
+        let words = weir_bounded::stopped("git push", silent::URL, Duration::from_millis(300));
+        failed_at(&refused, Step::Move, &words);
         assert!(
             !silent.cache().join(LOCK).exists(),
             "the writers' lock is held"
@@ -406,41 +437,63 @@ mod tests {
     }
 
     #[test]
-    fn a_write_halted_while_it_reads_lets_its_lock_go() {
+    fn a_write_halted_while_it_pushes_frees_its_lock() {
         let silent = Silent::new();
         let halt = weir_bounded::Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
-        let clock = || OffsetDateTime::UNIX_EPOCH;
-        let ask = Ask {
-            what: "a write",
-            who: "a test",
-            bound: None,
-            stale_after: Duration::from_secs(60),
-            clock: &clock,
-        };
         // Stopped as its caller asked, which its words say: the halt ended it.
-        let written = silent::halted_after(&halt, Duration::from_millis(300), || {
-            write(&branch, &ask, |_| {
-                Ok(Files::from([(
-                    "inbox/a.rec".to_string(),
-                    "format: x\n".to_string(),
-                )]))
-            })
-        });
+        let written = silent::halted_after(&halt, Duration::from_millis(300), || a_write(&branch));
         let refused = written.unwrap_err();
-        let words = weir_bounded::halted("git fetch", silent::URL);
-        match &refused {
-            WriteError::Failed {
-                step: Step::Read,
-                said,
-                ..
-            } => assert!(said.ends_with(&words), "{refused}"),
-            _ => panic!("not a failed read: {refused}"),
-        }
+        failed_at(
+            &refused,
+            Step::Move,
+            &weir_bounded::halted("git push", silent::URL),
+        );
         assert!(
             !silent.cache().join(LOCK).exists(),
             "the writers' lock is held"
         );
         assert!(silent.called_is_gone(), "the call's process is left");
+    }
+
+    #[test]
+    fn a_write_whose_fetch_is_never_answered() {
+        let silent = Silent::taking_pushes();
+        // The push is refused, the remote's `inbox` having moved; the fetch
+        // after it is ended at the remote's own limit, which its words name.
+        let refused = a_write(&silent.branch()).unwrap_err();
+        let words = weir_bounded::stopped("git fetch", silent::URL, Duration::from_millis(300));
+        failed_at(&refused, Step::Fetch, &words);
+        assert!(
+            !silent.cache().join(LOCK).exists(),
+            "the writers' lock is held"
+        );
+        assert!(silent.called_is_gone(), "the fetch's process is left");
+    }
+
+    #[test]
+    fn a_write_halted_while_it_fetches_frees_its_lock() {
+        let silent = Silent::taking_pushes();
+        let halt = weir_bounded::Halt::default();
+        let branch = silent.branch_halted_by(halt.clone());
+        let began = Instant::now();
+        // Stopped as its caller asked, which its words say: the halt ended it.
+        let written = silent::halted_after(&halt, Duration::from_millis(300), || a_write(&branch));
+        assert!(
+            began.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            began.elapsed()
+        );
+        let refused = written.unwrap_err();
+        failed_at(
+            &refused,
+            Step::Fetch,
+            &weir_bounded::halted("git fetch", silent::URL),
+        );
+        assert!(
+            !silent.cache().join(LOCK).exists(),
+            "the writers' lock is held"
+        );
+        assert!(silent.called_is_gone(), "the fetch's process is left");
     }
 }
