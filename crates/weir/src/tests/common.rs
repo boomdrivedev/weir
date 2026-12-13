@@ -1,6 +1,10 @@
 //! The command run as a unit: `run` over its arguments, its standard
 //! output and error written into memory, with the status the process
 //! would exit with, so a test reads it as it reads a process's output.
+//! And git, run by a test over a repository it made in a temporary folder,
+//! with the host's git configuration shut out.
+
+use std::path::Path;
 
 /// What a run of the command wrote, and how it would exit.
 pub struct Output {
@@ -27,4 +31,42 @@ pub fn weir(args: &[&str]) -> Output {
         stdout,
         stderr,
     }
+}
+
+/// Runs git in `dir`, as the test's own identity, with the host's git
+/// configuration shut out and nothing signed, and gives what it printed,
+/// trimmed; fails the test with git's words where git fails.
+pub fn git(dir: &Path, args: &[&str]) -> String {
+    let mut command = std::process::Command::new("git");
+    command
+        .args(["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_SYSTEM", "/dev/null")
+        .env("GIT_AUTHOR_NAME", "Weir Test")
+        .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Weir Test")
+        .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+        .env("LC_ALL", "C");
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_QUARANTINE_PATH",
+    ] {
+        command.env_remove(name);
+    }
+    let output = command
+        .output()
+        .unwrap_or_else(|error| panic!("git is not on PATH: {error}"));
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
 }

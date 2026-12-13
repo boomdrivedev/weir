@@ -69,8 +69,33 @@ tasks:
     inputs: ['/**/*.json', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
+  # The licence of each crate that the workspace's build resolves, for
+  # every target and every feature, against the list deny.toml holds, by
+  # the cargo-deny devenv.nix pins: it fails a crate with no licence, or
+  # with only a licence off the list, so no dependency binds weir's own
+  # licence, MIT OR Apache-2.0 (a-tools-dependencies-leave-its-license-free,
+  # the-gates-use-cargo-deny-ast-grep-and-gitleaks). It reads the
+  # manifests and the lock and builds nothing. cargo fetches a locked
+  # crate its cache lacks, another platform's among them, as each crate's
+  # cargo task does, and --locked keeps it from writing Cargo.lock. The
+  # packages weir-schema's emitter bundles are schema-effect:lint-licenses'.
+  lint-licenses:
+    command: 'cargo deny --locked --workspace --config deny.toml check licenses'
+    inputs: ['/deny.toml', '/Cargo.toml', '/Cargo.lock', '/crates/*/Cargo.toml', '@group(ignored)', '/devenv.nix', '/devenv.lock', '/.prototools']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # root:lint-licenses' cases, each a scratch workspace of its own whose
+  # crate takes a path crate under a licence on deny.toml's list or off
+  # it, by a feature or for another platform among them, read by
+  # cargo-deny with the tree's deny.toml (check-licenses-cases.sh).
+  lint-licenses-cases:
+    command: 'sh check-licenses-cases.sh'
+    inputs: ['/deny.toml', '/check-licenses-cases.sh', '/devenv.nix', '/devenv.lock', '/.prototools']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
-  # and node and pnpm the releases it pins, on whichever host runs the gate
+  # node and pnpm the releases it pins, and cargo-deny the release
+  # devenv.nix pins, on whichever host runs the gate
   # (tools-at-their-pinned-versions). It reads the tools it checks
   # from outside the tree, so it never replays.
   toolchain:

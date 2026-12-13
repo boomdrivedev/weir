@@ -5,10 +5,12 @@
 # Each check is tagged with its layer too, which agents and people run by
 # hand and no gate requires:
 #   check-fast    format, the lint of the shell, Nix, YAML, TOML and
-#                 JSON, a new place's first commit through the hooks, the
-#                 toolchain's pins, the specs read strictly, each open
-#                 change as it would archive, and each crate's format,
-#                 lint, typecheck and tests: seconds
+#                 JSON, the licence of each crate and of each package the
+#                 emitter bundles, with their cases, a new place's first
+#                 commit through the hooks, the toolchain's pins, the
+#                 specs read strictly, each open change as it would
+#                 archive, and each crate's format, lint, typecheck and
+#                 tests: seconds
 # Each crate is a project of its own, holding its own checks
 # (each-part-is-a-moon-project); the root holds what spans the tree. No
 # task reads a Markdown file of the tree's own but OpenSpec's validation

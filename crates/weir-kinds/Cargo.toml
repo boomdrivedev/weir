@@ -1,6 +1,5 @@
 [package]
 name = "weir-kinds"
-version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "The kind format, read and checked: a declaration's kinds, their stages and deliverables, and an elaboration kind's section; a kind's identity, its package and content hash, and a lock of kinds."

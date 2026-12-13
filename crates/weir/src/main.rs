@@ -23,6 +23,9 @@
 //! folder, and fails on each difference, as a promotion to stable runs it
 //! (a-released-schema-version-never-changes,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+//! `weir --version` and `weir -V` name the revision the binary was built
+//! from and the build that made it, and no version
+//! (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
 
 mod conform;
 
@@ -59,8 +62,17 @@ fn usage() -> String {
     )
 }
 
+/// What `weir --version` prints after the name: the revision and the
+/// build that the build script gives.
+const VERSION_LINE: &str = concat!(
+    "revision ",
+    env!("WEIR_REVISION"),
+    ", built by ",
+    env!("WEIR_BUILD")
+);
+
 #[derive(Parser)]
-#[command(name = "weir", version, about = "The weir command line")]
+#[command(name = "weir", version = VERSION_LINE, about = "The weir command line")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -112,10 +124,12 @@ fn main() -> ExitCode {
 
 /// The command `args` name, writing to `out` and `err` as the process's
 /// standard output and error, and the usage on `err` where `args` name no
-/// command. `weir check` is read by its parser; a built-in adapter's
-/// arguments and the import's are read by hand, the few a host appends.
+/// command. `weir check`, `--version` and `-V` are read by its parser; a
+/// built-in adapter's arguments and the import's are read by hand, the few
+/// a host appends.
 fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let exit = match args {
+        [flag @ ("--version" | "-V")] => version(flag, out),
         ["check", ..] => {
             let words = std::iter::once("weir").chain(args.iter().copied());
             match Cli::parse_from(words).command {
@@ -134,6 +148,18 @@ fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
         let _ = write!(err, "{}", usage());
     }
     exit
+}
+
+/// `weir --version` and `weir -V`: the parser's answer, the line that
+/// names the binary's revision and its build, on `out`.
+fn version(flag: &str, out: &mut dyn Write) -> Exit {
+    match Cli::try_parse_from(["weir", flag]) {
+        Err(answer) if answer.kind() == clap::error::ErrorKind::DisplayVersion => {
+            let _ = write!(out, "{answer}");
+            Exit::Done
+        }
+        _ => Exit::Usage,
+    }
 }
 
 /// `weir check`: the kinds listed on standard output and exit 0; each

@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use super::common::{ask, bare, now, refs, seed, tip, write_of};
-use weir_branch::{read, write, Branch, Written};
+use weir_branch::{read, write, Branch, Remote, Written};
 
 /// Every file under `folder`, with its bytes.
 fn snapshot(folder: &Path) -> Vec<(String, Vec<u8>)> {
@@ -43,6 +43,9 @@ fn git_reads_and_writes_only_the_git_directory_named() {
 
     let cache = folder.path().join("cache");
     let remote_branch = Branch::remote("inbox", &cache, remote.to_str().unwrap());
+    Remote::new(&cache, remote.to_str().unwrap())
+        .fetch(&["inbox"], &[])
+        .unwrap();
     let at = read(&remote_branch).unwrap().unwrap();
     assert_eq!(at.commit(), a);
     assert_eq!(at.file("a").unwrap().as_deref(), Some("a\n"));
