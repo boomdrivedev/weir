@@ -266,7 +266,7 @@ from design.md, design.md holds.
   exit and standard error compared with its expected text. True when
   `devenv shell -- moon run weir:test-files -- tests::schema::set_commands_usage`
   passes.
-- [ ] 4.6 `crates/weir/tests/cli/schema.rs` holds "A publish leaves its
+- [x] 4.6 `crates/weir/tests/cli/schema.rs` holds "A publish leaves its
   temporary folder as it found it": the built binary runs `weir schema
   publish` against a `file://` remote with `TMPDIR` naming an empty
   folder, set for the child alone, once landing a set and once refused,
