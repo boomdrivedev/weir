@@ -23,6 +23,18 @@
 //! folder, and fails on each difference, as a promotion to stable runs it
 //! (a-released-schema-version-never-changes,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
+//!
+//! `weir schema compare --stable <set> <folder>` holds each version of a
+//! stable schema set, a folder or the head of a repository's `beta` or
+//! `stable` branch, to the set in a folder; `weir schema publish` commits a
+//! folder's set onto a repository's `beta` or `stable` branch, onto
+//! `stable` only where each stable version is kept and some set of `beta`
+//! held each version; and `weir schema published` names the version that a
+//! branch's head holds (weir-checks-and-publishes-each-schema-set). Each
+//! reads a remote through a copy in a temporary folder that one fetch
+//! fills, removed as the run ends. weir takes no token: a push reaches the
+//! remote through git's credential helpers alone, which its caller sets up
+//! (no-record-of-weirs-holds-a-secret).
 
 mod conform;
 
@@ -54,7 +66,17 @@ fn usage() -> String {
          or with --calls a schema of calls' Rust and TypeScript\n  \
          weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>] [--stable <revision>]\n      \
          name each file where a folder differs from what weir schema gen writes, and with\n      \
-         --stable each file of a version the stable release <revision> carries that differs from it\n",
+         --stable each file of a version the stable release <revision> carries that differs from it\n  \
+         weir schema compare --stable <set> <folder>\n      \
+         hold each version of the stable set <set>, a folder or <repository>@beta or\n      \
+         <repository>@stable, to the set in <folder>, naming each that changed or went\n  \
+         weir schema publish --repository <repository> --branch <beta|stable> --version <version>\n      \
+         --digest <digest> --asked-by <who> <folder>\n      \
+         commit the set in <folder> onto the branch, onto stable only where each stable\n      \
+         version is kept and some set of beta held each version\n  \
+         weir schema published --repository <repository> --branch <beta|stable>\n      \
+         print the version that the branch's head names\n  \
+         <repository> is <owner>/<name> on GitHub, or a git address holding ://\n",
         signals_folder::HELP
     )
 }
@@ -128,6 +150,9 @@ fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
         ["import", "signals", rest @ ..] => import_signals(rest, out, err),
         ["conform", rest @ ..] => conform(rest, out, err),
         ["schema", action @ ("gen" | "check"), rest @ ..] => schema(action, rest, err),
+        ["schema", "compare", rest @ ..] => schema_compare(rest, out, err),
+        ["schema", "publish", rest @ ..] => schema_publish(rest, out, err),
+        ["schema", "published", rest @ ..] => schema_published(rest, out, err),
         _ => Exit::Usage,
     };
     if exit == Exit::Usage {
@@ -490,6 +515,307 @@ fn checked(
         lines.extend(held.changes.iter().map(ToString::to_string));
     }
     Ok(lines)
+}
+
+/// The address of a repository as written: `<owner>/<name>`, each part of
+/// letters, digits, `.`, `_` and `-` and neither `.` nor `..`, is GitHub's,
+/// and one that holds `://` is that git address as written, once
+/// weir-branch's check of an address takes it, which refuses one holding a
+/// password and names it without the password
+/// (weir-checks-and-publishes-each-schema-set,
+/// no-record-of-weirs-holds-a-secret). `Err` says why any other is refused.
+fn repository_address(repository: &str) -> Result<String, String> {
+    if repository.contains("://") {
+        weir_branch::check_url(repository)?;
+        return Ok(repository.to_string());
+    }
+    let part = |part: &str| {
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c))
+    };
+    match repository.split_once('/') {
+        Some((owner, name)) if part(owner) && part(name) => {
+            Ok(format!("https://github.com/{owner}/{name}.git"))
+        }
+        _ => Err(format!(
+            "the repository `{repository}` is neither `<owner>/<name>` on GitHub \
+             nor a git address holding `://`"
+        )),
+    }
+}
+
+/// A remote reached through a copy in a new folder under the system's
+/// temporary folder, which is removed when the copy is dropped, however
+/// the run ends (no-crate-keeps-state-or-outlives-its-call).
+struct Copy {
+    remote: weir_branch::Remote,
+    _folder: tempfile::TempDir,
+}
+
+impl Copy {
+    /// A copy of the remote at `address`, which no fetch has made yet.
+    fn of(address: &str) -> Result<Copy, String> {
+        let folder = tempfile::Builder::new()
+            .prefix("weir-schema.")
+            .tempdir()
+            .map_err(|error| format!("no temporary folder for the copy: {error}"))?;
+        Ok(Copy {
+            remote: weir_branch::Remote::new(folder.path().join("copy"), address),
+            _folder: folder,
+        })
+    }
+}
+
+/// A fetch that failed, naming the branches and the address, which holds
+/// no password once [`repository_address`] took it.
+fn fetch_failed(branches: &[&str], address: &str, failure: &weir_branch::Failure) -> String {
+    let names: Vec<String> = branches.iter().map(|name| format!("`{name}`")).collect();
+    format!(
+        "the fetch of {} from `{address}` failed: {}",
+        names.join(" and "),
+        failure.said
+    )
+}
+
+/// Reads the options of a schema set command: each of `options` takes one
+/// value, given once, and one argument that is no option is the folder
+/// where `folder` is asked for. `None` for a usage: an option not taken,
+/// given twice or with no value, or a second folder.
+#[allow(clippy::type_complexity)]
+fn set_options<'a>(
+    args: &[&'a str],
+    options: &[&str],
+    folder: bool,
+) -> Option<(Vec<Option<&'a str>>, Option<&'a str>)> {
+    let mut values = vec![None; options.len()];
+    let mut given = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        if let Some(at) = options.iter().position(|option| option == arg) {
+            let value = args.next()?;
+            if values[at].replace(*value).is_some() {
+                return None;
+            }
+        } else if arg.starts_with("--") || !folder || given.is_some() {
+            return None;
+        } else {
+            given = Some(*arg);
+        }
+    }
+    Some((values, given))
+}
+
+/// `beta` or `stable`, the branches a schema set lies on.
+fn set_branch(name: &str) -> Option<weir_schema::SetBranch> {
+    match name {
+        "beta" => Some(weir_schema::SetBranch::Beta),
+        "stable" => Some(weir_schema::SetBranch::Stable),
+        _ => None,
+    }
+}
+
+/// `weir schema compare --stable <set> <folder>`: holds each version of
+/// the stable set to the set in `<folder>`, writing nothing to either
+/// (weir-checks-and-publishes-each-schema-set,
+/// a-released-schema-version-never-changes). `<set>` ending with `@beta`
+/// or `@stable` is that branch of the repository before the last `@`,
+/// fetched into a temporary copy in one call and read at its head, the
+/// stable set named by the repository, the branch and the head's commit;
+/// any other is a folder. One line on standard output naming the stable set
+/// and how many versions it compared, exit 0; each difference on standard
+/// error, exit 1; a folder it cannot read, a repository it refuses, or a
+/// fetch or a read of the copy that fails, named in one line, exit 2.
+fn schema_compare(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
+    let command = "schema compare";
+    let Some((values, Some(folder))) = set_options(args, &["--stable"], true) else {
+        return Exit::Usage;
+    };
+    let [Some(stable)] = values[..] else {
+        return Exit::Usage;
+    };
+    let not_read = |why: &str, err: &mut dyn Write| {
+        let _ = writeln!(err, "weir {command}: {}", why.replace('\n', " "));
+        Exit::NotRead
+    };
+    let candidate = match weir_schema::read_set(Path::new(folder)) {
+        Ok(set) => set,
+        Err(error) => return not_read(&error.to_string(), err),
+    };
+    let held = match stable.rsplit_once('@') {
+        Some((repository, branch @ ("beta" | "stable"))) => {
+            stable_head(repository, branch).map_err(|why| not_read(&why, err))
+        }
+        _ => weir_schema::read_set(Path::new(stable))
+            .map(|set| (set, stable.to_string()))
+            .map_err(|error| not_read(&error.to_string(), err)),
+    };
+    let (stable, name) = match held {
+        Ok(held) => held,
+        Err(exit) => return exit,
+    };
+    let compared = weir_schema::compare_sets(&stable, &name, &candidate);
+    if compared.changes.is_empty() {
+        let versions = match compared.versions.len() {
+            0 => "no version".to_string(),
+            1 => "1 version".to_string(),
+            n => format!("{n} versions"),
+        };
+        let line = format!("compared {versions} of the stable set {name}, and none changed");
+        return print(command, std::iter::once(line), out, err);
+    }
+    for change in &compared.changes {
+        let _ = writeln!(err, "weir {command}: {change}");
+    }
+    Exit::Failed
+}
+
+/// The set at the head of `branch` of `repository`, fetched into a
+/// temporary copy in one call and read there, and its name: the
+/// repository, the branch and the head's commit.
+fn stable_head(repository: &str, branch: &str) -> Result<(weir_schema::Set, String), String> {
+    let address = repository_address(repository)?;
+    let copy = Copy::of(&address)?;
+    copy.remote
+        .fetch(&[branch], &[])
+        .map_err(|failure| fetch_failed(&[branch], &address, &failure))?;
+    let head =
+        weir_schema::set_at(&copy.remote.branch(branch)).map_err(|error| error.to_string())?;
+    let name = match &head.commit {
+        Some(commit) => format!("{repository}@{branch} at {commit}"),
+        None => format!("{repository}@{branch}, which the remote does not hold"),
+    };
+    Ok((head.set, name))
+}
+
+/// `weir schema publish --repository <repository> --branch <beta|stable>
+/// --version <version> --digest <digest> --asked-by <who> <folder>`:
+/// commits the set in `<folder>` onto the branch as one whole write,
+/// checked onto `stable` on the tip it lands on, through a temporary copy
+/// that one fetch fills, with the machine's clock and a lock stale after
+/// sixty seconds (weir-checks-and-publishes-each-schema-set,
+/// a-write-lands-only-on-the-tip-it-was-checked-on). The push reaches the
+/// remote through git's credential helpers alone
+/// (no-record-of-weirs-holds-a-secret). One line on standard output naming
+/// the commit and the version, or that the branch already holds the
+/// version, exit 0; each difference, each version not held on `beta`, or
+/// why the set, the ask or the write was refused, on standard error, exit
+/// 1; a folder it cannot read, a repository it refuses, or a fetch or a
+/// read of the copy that fails, named in one line, exit 2.
+fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
+    let command = "schema publish";
+    let options = [
+        "--repository",
+        "--branch",
+        "--version",
+        "--digest",
+        "--asked-by",
+    ];
+    let Some((values, Some(folder))) = set_options(args, &options, true) else {
+        return Exit::Usage;
+    };
+    let [Some(repository), Some(branch), Some(version), Some(digest), Some(who)] = values[..]
+    else {
+        return Exit::Usage;
+    };
+    let Some(branch) = set_branch(branch) else {
+        return Exit::Usage;
+    };
+    let not_read = |why: &str, err: &mut dyn Write| {
+        let _ = writeln!(err, "weir {command}: {}", why.replace('\n', " "));
+        Exit::NotRead
+    };
+    let address = match repository_address(repository) {
+        Ok(address) => address,
+        Err(why) => return not_read(&why, err),
+    };
+    let set = match weir_schema::read_set(Path::new(folder)) {
+        Ok(set) => set,
+        Err(error) => return not_read(&error.to_string(), err),
+    };
+    let copy = match Copy::of(&address) {
+        Ok(copy) => copy,
+        Err(why) => return not_read(&why, err),
+    };
+    let ask = weir_schema::PublishAsk {
+        version,
+        digest,
+        who,
+        stale_after: std::time::Duration::from_secs(60),
+        clock: &time::OffsetDateTime::now_utc,
+    };
+    match weir_schema::publish(&copy.remote, branch, &set, &ask) {
+        Ok(weir_schema::Published::Landed(commit)) => {
+            let line = format!("published {version} onto {} as {commit}", branch.name());
+            print(command, std::iter::once(line), out, err)
+        }
+        Ok(weir_schema::Published::Held { at }) => {
+            let at = at.map(|commit| format!(" at {commit}")).unwrap_or_default();
+            let line = format!("{} already holds {version}{at}", branch.name());
+            print(command, std::iter::once(line), out, err)
+        }
+        Err(weir_schema::PublishError::Fetch(failure)) => {
+            let branches: &[&str] = match branch {
+                weir_schema::SetBranch::Beta => &["beta"],
+                weir_schema::SetBranch::Stable => &["stable", "beta"],
+            };
+            not_read(&fetch_failed(branches, &address, &failure), err)
+        }
+        Err(weir_schema::PublishError::Read(error)) => not_read(&error.to_string(), err),
+        Err(refused) => {
+            for line in refused.lines() {
+                let _ = writeln!(err, "weir {command}: {line}");
+            }
+            Exit::Failed
+        }
+    }
+}
+
+/// `weir schema published --repository <repository> --branch
+/// <beta|stable>`: fetches the branch into a temporary copy in one call,
+/// and writes the version that its head's commit names and a line break on
+/// standard output, exit 0; nothing where the remote holds no such branch,
+/// exit 0; the commit on standard error where no publish made it, exit 1; a
+/// repository it refuses, or a fetch or a read of the copy that fails,
+/// named in one line, exit 2 (weir-checks-and-publishes-each-schema-set).
+fn schema_published(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
+    let command = "schema published";
+    let Some((values, None)) = set_options(args, &["--repository", "--branch"], false) else {
+        return Exit::Usage;
+    };
+    let [Some(repository), Some(branch)] = values[..] else {
+        return Exit::Usage;
+    };
+    let Some(branch) = set_branch(branch) else {
+        return Exit::Usage;
+    };
+    let not_read = |why: &str, err: &mut dyn Write| {
+        let _ = writeln!(err, "weir {command}: {}", why.replace('\n', " "));
+        Exit::NotRead
+    };
+    let address = match repository_address(repository) {
+        Ok(address) => address,
+        Err(why) => return not_read(&why, err),
+    };
+    let copy = match Copy::of(&address) {
+        Ok(copy) => copy,
+        Err(why) => return not_read(&why, err),
+    };
+    let name = branch.name();
+    if let Err(failure) = copy.remote.fetch(&[name], &[]) {
+        return not_read(&fetch_failed(&[name], &address, &failure), err);
+    }
+    match weir_schema::published(&copy.remote.branch(name)) {
+        Ok(Some(publication)) => print(command, std::iter::once(publication.version), out, err),
+        Ok(None) => Exit::Done,
+        Err(error @ weir_schema::BranchError::NotPublished { .. }) => {
+            failed(command, &error.to_string(), err)
+        }
+        Err(error) => not_read(&error.to_string(), err),
+    }
 }
 
 /// Says on standard error, in one line, why the command did not finish.

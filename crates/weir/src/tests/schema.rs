@@ -331,3 +331,108 @@ fn stable_a_revision_the_repository_does_not_hold() {
     );
     assert_eq!(output.status.code(), Some(2));
 }
+
+// The schema set commands
+
+const NOTE: &str = "{\"type\": \"object\"}\n";
+const OTHER: &str = "{\"type\": \"string\"}\n";
+
+/// A folder at `dir` holding `files`, each path with its text.
+fn set_folder(dir: &Path, files: &[(&str, &str)]) {
+    for (path, text) in files {
+        let path = dir.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+}
+
+#[test]
+fn compare_each_stable_version_kept() {
+    let scratch = tempfile::tempdir().unwrap();
+    let stable = scratch.path().join("stable");
+    let candidate = scratch.path().join("candidate");
+    let kept = [
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v2/NoteWritten.schema.json", NOTE),
+    ];
+    set_folder(&stable, &kept);
+    set_folder(&candidate, &kept);
+    set_folder(
+        &candidate,
+        &[("stores/notes/v3/NoteWritten.schema.json", OTHER)],
+    );
+    let stable = stable.to_str().unwrap();
+
+    let output = weir(&[
+        "schema",
+        "compare",
+        "--stable",
+        stable,
+        candidate.to_str().unwrap(),
+    ]);
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(
+        text(&output.stdout),
+        format!("compared 2 versions of the stable set {stable}, and none changed\n")
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn compare_a_stable_event_changed() {
+    let scratch = tempfile::tempdir().unwrap();
+    let stable = scratch.path().join("stable");
+    let candidate = scratch.path().join("candidate");
+    set_folder(
+        &stable,
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+    );
+    set_folder(
+        &candidate,
+        &[("stores/notes/v1/NoteWritten.schema.json", OTHER)],
+    );
+    let stable = stable.to_str().unwrap();
+
+    let output = weir(&[
+        "schema",
+        "compare",
+        "--stable",
+        stable,
+        candidate.to_str().unwrap(),
+    ]);
+
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(
+        text(&output.stderr),
+        format!(
+            "weir schema compare: stores/notes: v1.NoteWritten: changed since the stable set \
+             {stable}\n"
+        )
+    );
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn compare_a_folder_it_cannot_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let candidate = scratch.path().join("candidate");
+    set_folder(
+        &candidate,
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+    );
+    let missing = scratch.path().join("missing");
+
+    let output = weir(&[
+        "schema",
+        "compare",
+        "--stable",
+        missing.to_str().unwrap(),
+        candidate.to_str().unwrap(),
+    ]);
+
+    let lines: Vec<&str> = text(&output.stderr).lines().collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains(missing.to_str().unwrap()), "{lines:?}");
+    assert_eq!(output.status.code(), Some(2));
+}

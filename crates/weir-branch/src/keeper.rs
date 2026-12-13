@@ -344,10 +344,13 @@ fn check_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A remote's address: never one holding a password, which would reach a
-/// command line (no-record-of-weirs-holds-a-secret). The refusal names the
-/// address without it.
-pub(crate) fn check_url(url: &str) -> Result<(), String> {
+/// A remote's address as every read, fetch and write checks it before git
+/// runs: not empty, beginning with no `-`, holding no line break, and never
+/// holding a password, which would reach a command line
+/// (no-record-of-weirs-holds-a-secret). The refusal names the address
+/// without the password. A caller that names an address to a person before
+/// its first call checks it here.
+pub fn check_url(url: &str) -> Result<(), String> {
     if url.is_empty() {
         return Err("the remote's address is empty".to_string());
     }

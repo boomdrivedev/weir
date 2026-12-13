@@ -199,7 +199,7 @@ from design.md, design.md holds.
 
 ## 4. The weir command
 
-- [ ] 4.1 `weir schema compare --stable <set> <folder>`, with `<set>` a
+- [x] 4.1 `weir schema compare --stable <set> <folder>`, with `<set>` a
   folder: it reads both sets, runs `compare_sets`, writes one line on
   standard output naming the stable set and the number of versions
   compared and exits 0, or writes each difference on standard error and
