@@ -67,7 +67,9 @@ pub use files::{StoreFile, FILES_PER_ASK};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
-pub use secret::{NamePart, Secret, SecretName, MOST_SECRET_BYTES};
+pub use secret::{
+    keep_secret_and_read_back, NamePart, Secret, SecretName, SecretStore, MOST_SECRET_BYTES,
+};
 pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::CallLabels;
 pub use systemd::SystemdCreds;

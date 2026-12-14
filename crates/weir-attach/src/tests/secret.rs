@@ -8,7 +8,10 @@ use std::path::Path;
 
 use base64::Engine;
 
-use crate::{KeyError, NamePart, Secret, SecretName, MOST_SECRET_BYTES};
+use crate::{
+    keep_secret_and_read_back, KeyError, NamePart, Secret, SecretName, SecretStore,
+    MOST_SECRET_BYTES,
+};
 
 /// The folder of the tool `example` that the spec's scenarios name.
 pub(crate) const FOLDER: &str = "/Users/example/.config/example";
@@ -119,4 +122,45 @@ fn a_secrets_debug_form() {
             assert!(!debug.contains(&encoding), "{debug} holds {encoding}");
         }
     }
+}
+
+/// A store that keeps a secret without error but then gives whatever it
+/// was set up to give.
+struct LyingStore(Option<Secret>);
+
+impl SecretStore for LyingStore {
+    fn keep_secret(&self, _: &SecretName, _: &Secret) -> Result<(), KeyError> {
+        Ok(())
+    }
+
+    fn read_secret(&self, _: &SecretName) -> Result<Option<Secret>, KeyError> {
+        Ok(self.0.clone())
+    }
+}
+
+#[test]
+fn a_store_that_does_not_give_the_secret_back() {
+    let name = sign_in(Path::new(FOLDER));
+    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+    let cut = Secret::new(NO_CREDENTIAL[..8].to_vec()).unwrap();
+    for store in [LyingStore(Some(cut)), LyingStore(None)] {
+        let error = keep_secret_and_read_back(&name, &secret, &store).unwrap_err();
+        assert_eq!(
+            error,
+            KeyError::SecretNotGivenBack {
+                folder: FOLDER.into(),
+                tool: "example".into(),
+                name: "sign-in".into(),
+            }
+        );
+        let said = error.to_string();
+        for part in ["example", "sign-in", FOLDER] {
+            assert!(said.contains(part), "{said}");
+        }
+        for encoding in encodings(NO_CREDENTIAL) {
+            assert!(!said.contains(&encoding), "{said}");
+        }
+    }
+    let honest = LyingStore(Some(secret.clone()));
+    keep_secret_and_read_back(&name, &secret, &honest).unwrap();
 }

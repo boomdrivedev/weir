@@ -160,3 +160,35 @@ impl fmt::Debug for Secret {
         f.write_str("Secret(..)")
     }
 }
+
+/// A store that keeps one tool's secret under each name: the macOS
+/// keychain, or on Linux the user's `systemd-creds`. It is `Send` and
+/// `Sync`, as a [`crate::KeyStore`] is. Its methods are named apart from a
+/// key's, so a type that is both stores calls each with no qualified path.
+pub trait SecretStore: Send + Sync {
+    /// Keeps `secret` under `name`, replacing any secret already there.
+    fn keep_secret(&self, name: &SecretName, secret: &Secret) -> Result<(), KeyError>;
+
+    /// The secret kept under `name`. `Ok(None)` when there is none, which
+    /// is not an error.
+    fn read_secret(&self, name: &SecretName) -> Result<Option<Secret>, KeyError>;
+}
+
+/// Keeps `secret` under `name` in `store`, then reads it back, and refuses
+/// where the store gives another secret or none, so a store that cuts or
+/// drops a secret is found before its tool relies on it.
+pub fn keep_secret_and_read_back(
+    name: &SecretName,
+    secret: &Secret,
+    store: &dyn SecretStore,
+) -> Result<(), KeyError> {
+    store.keep_secret(name, secret)?;
+    match store.read_secret(name)? {
+        Some(read) if read == *secret => Ok(()),
+        _ => Err(KeyError::SecretNotGivenBack {
+            folder: name.folder().to_path_buf(),
+            tool: name.tool().to_string(),
+            name: name.name().to_string(),
+        }),
+    }
+}
