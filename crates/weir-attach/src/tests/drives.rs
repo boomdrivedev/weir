@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use crate::{is_drive_id, read_own_drives, AttachmentError, OwnDrive, OwnDrives, Refusal};
+use crate::{
+    is_drive_id, read_host_drives, read_own_drives, AttachmentError, DriveAccount, HostDrives,
+    OwnDrive, OwnDrives, Refusal,
+};
 
 /// Writes `text` to `name` under `folder`, making its folders, and gives
 /// its path.
@@ -198,5 +201,194 @@ fn own_the_other_refusals() {
     ];
     for (text, keys) in cases {
         assert_eq!(own_refused(text), keys, "{text}");
+    }
+}
+
+/// The text of an account's `host.toml` for the account `account`, with
+/// `rest` after weir's top-level keys: its drives and any tool's key.
+pub(crate) fn account_text(account: &str, rest: &str) -> String {
+    format!(
+        "format = \"weir-attachment/1\"\n\
+         host_id = \"hst-21fe31dfa154a261626bf854046fd227\"\n\
+         account_id = \"{account}\"\n\
+         cloud_origin = \"https://cloud.example\"\n\
+         {rest}"
+    )
+}
+
+/// Writes the `host.toml` of the account `account` in `folder`, with
+/// `rest` after weir's top-level keys, and gives its path.
+pub(crate) fn account(folder: &Path, account: &str, rest: &str) -> PathBuf {
+    written(
+        folder,
+        &format!("accounts/{account}/host.toml"),
+        &account_text(account, rest),
+    )
+}
+
+/// The `[[drives]]` table of the drive `id`, with `rest` in it.
+pub(crate) fn drive(id: &str, rest: &str) -> String {
+    format!("\n[[drives]]\nid = \"{id}\"\n{rest}")
+}
+
+/// The ids of the drives that `drives` lists, in its order.
+pub(crate) fn ids(drives: &HostDrives) -> Vec<&str> {
+    drives
+        .drives
+        .iter()
+        .map(|drive| drive.id.as_str())
+        .collect()
+}
+
+/// The keys of each refusal of the file of `error`, which must name `path`.
+fn unread_keys(error: &AttachmentError, path: &Path) -> Vec<String> {
+    match error {
+        AttachmentError::Refused { path: at, refusals } => {
+            assert_eq!(at, path);
+            refusals.iter().map(|refusal| refusal.key.clone()).collect()
+        }
+        other => panic!("not refused: {other:?}"),
+    }
+}
+
+#[test]
+fn listed_an_empty_folder() {
+    let scratch = tempfile::tempdir().unwrap();
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(ids(&drives), Vec::<&str>::new());
+    assert_eq!(drives.default_drive, None);
+    assert!(drives.unread.is_empty(), "{:?}", drives.unread);
+    assert_eq!(drives.own, scratch.path().join("host.toml"));
+}
+
+#[test]
+fn listed_an_accounts_folder_with_no_host_toml() {
+    let scratch = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(scratch.path().join("accounts/acct-1")).unwrap();
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(ids(&drives), Vec::<&str>::new());
+    assert!(drives.unread.is_empty(), "{:?}", drives.unread);
+}
+
+#[test]
+fn listed_two_accounts_and_the_hosts_own_drives() {
+    let scratch = tempfile::tempdir().unwrap();
+    let second = account(scratch.path(), "acct-2", &drive("d2", ""));
+    let first = account(
+        scratch.path(),
+        "acct-1",
+        &drive("d1", "stores = [\"notes\"]\n"),
+    );
+    written(
+        scratch.path(),
+        "host.toml",
+        &format!(
+            "format = \"weir-host-drives/1\"\ndefault_drive = \"d3\"\n{}",
+            drive("d3", "")
+        ),
+    );
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert!(drives.unread.is_empty(), "{:?}", drives.unread);
+    assert_eq!(ids(&drives), ["d1", "d2", "d3"]);
+    assert_eq!(drives.default_drive.as_deref(), Some("d3"));
+    let [d1, d2, d3] = &drives.drives[..] else {
+        unreachable!()
+    };
+    assert_eq!(
+        d1.account,
+        Some(DriveAccount {
+            host_toml: first,
+            account_id: "acct-1".into(),
+            stores: Some(vec!["notes".into()]),
+        })
+    );
+    assert_eq!(
+        d2.account,
+        Some(DriveAccount {
+            host_toml: second,
+            account_id: "acct-2".into(),
+            stores: None,
+        })
+    );
+    assert_eq!(d3.account, None);
+    assert!(d1.syncs("notes") && !d1.syncs("ledger"));
+    assert!(d2.syncs("notes") && d2.syncs("ledger"));
+    assert!(!d3.syncs("notes") && !d3.syncs("ledger"));
+}
+
+#[test]
+fn listed_a_drive_that_has_joined_an_account() {
+    let scratch = tempfile::tempdir().unwrap();
+    let first = account(scratch.path(), "acct-1", &drive("d1", ""));
+    written(
+        scratch.path(),
+        "host.toml",
+        &format!("format = \"weir-host-drives/1\"\n{}", drive("d1", "")),
+    );
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(ids(&drives), ["d1"]);
+    let account = drives.drives[0].account.as_ref().unwrap();
+    assert_eq!(account.host_toml, first);
+    assert_eq!(account.account_id, "acct-1");
+}
+
+#[test]
+fn listed_two_accounts_that_name_one_drive() {
+    let scratch = tempfile::tempdir().unwrap();
+    let first = account(scratch.path(), "acct-1", &drive("d1", ""));
+    account(scratch.path(), "acct-2", &drive("d1", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(ids(&drives), ["d1"]);
+    assert_eq!(drives.drives[0].account.as_ref().unwrap().host_toml, first);
+}
+
+#[test]
+fn listed_an_accounts_file_of_a_later_format() {
+    let scratch = tempfile::tempdir().unwrap();
+    let text =
+        account_text("acct-1", &drive("d1", "")).replace("weir-attachment/1", "weir-attachment/2");
+    let first = written(scratch.path(), "accounts/acct-1/host.toml", &text);
+    account(scratch.path(), "acct-2", &drive("d2", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(ids(&drives), ["d2"]);
+    let [unread] = &drives.unread[..] else {
+        panic!("{:?}", drives.unread)
+    };
+    assert_eq!(unread_keys(unread, &first), ["format"]);
+}
+
+#[test]
+fn listed_the_hosts_own_file_that_does_not_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let own = written(
+        scratch.path(),
+        "host.toml",
+        &format!(
+            "format = \"weir-host-drives/2\"\ndefault_drive = \"d1\"\n{}",
+            drive("d1", "")
+        ),
+    );
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(ids(&drives), Vec::<&str>::new());
+    assert_eq!(drives.default_drive, None);
+    let [unread] = &drives.unread[..] else {
+        panic!("{:?}", drives.unread)
+    };
+    assert_eq!(unread_keys(unread, &own), ["format"]);
+}
+
+#[test]
+fn listed_an_accounts_folder_that_is_a_file() {
+    let scratch = tempfile::tempdir().unwrap();
+    let accounts = written(scratch.path(), "accounts", "");
+    match read_host_drives(scratch.path()) {
+        Err(error @ AttachmentError::Io { .. }) => {
+            let AttachmentError::Io { path, .. } = &error else {
+                unreachable!()
+            };
+            assert_eq!(path, &accounts);
+            assert!(error.to_string().contains("accounts"), "{error}");
+        }
+        other => panic!("not refused: {other:?}"),
     }
 }

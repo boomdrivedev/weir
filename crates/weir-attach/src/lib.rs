@@ -63,7 +63,8 @@ pub use attachment::{
 pub use calls::{attach, ForgeToken};
 pub use downloads::{file_downloads, Download, FileDownload, FileDownloads};
 pub use drives::{
-    is_drive_id, read_own_drives, OwnDrive, OwnDrives, ACCOUNTS, HOST_TOML, OWN_FORMAT,
+    is_drive_id, read_host_drives, read_own_drives, DriveAccount, HostDrives, KeptDrive, OwnDrive,
+    OwnDrives, Repository, ACCOUNTS, HOST_TOML, OWN_FORMAT,
 };
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};

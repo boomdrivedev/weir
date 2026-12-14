@@ -62,10 +62,14 @@ impl Drive {
     /// it, or where it gives no `stores`
     /// (a-drive-that-gives-no-stores-holds-every-store).
     pub fn holds(&self, store: &str) -> bool {
-        self.stores
-            .as_ref()
-            .is_none_or(|stores| stores.iter().any(|name| name == store))
+        holds(self.stores.as_deref(), store)
     }
+}
+
+/// Whether a drive whose `stores` are `stores` holds the store `store`
+/// (a-drive-that-gives-no-stores-holds-every-store).
+pub(crate) fn holds(stores: Option<&[String]>, store: &str) -> bool {
+    stores.is_none_or(|stores| stores.iter().any(|name| name == store))
 }
 
 /// One problem with a `host.toml`: the key at fault, and why.
