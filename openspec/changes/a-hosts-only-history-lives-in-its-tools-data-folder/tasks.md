@@ -40,7 +40,7 @@ names a tool (`weirs-code-names-no-tool-of-the-family-and-no-source`,
 
 ## 6. The change's specs
 
-- [ ] 6.1 The change's delta specs, `tool-stores` and `resident-test-kit`, archive cleanly into the tree's specs, each requirement as the archive writes it 500 characters or fewer. True when `devenv shell -- moon run root:changes` passes.
+- [x] 6.1 The change's delta specs, `tool-stores` and `resident-test-kit`, archive cleanly into the tree's specs, each requirement as the archive writes it 500 characters or fewer. True when `devenv shell -- moon run root:changes` passes.
 
 ## Workflow follow-up
 
