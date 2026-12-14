@@ -22,8 +22,7 @@ use tokio::task::JoinHandle;
 
 use crate::kit::{self, Kit, Setup};
 use crate::store::{
-    open, EndError, OpenError, OpenStore, Opening, EVENT_LOG_LOCK, LEADER_LOCK, LOCAL,
-    RELEASED_WITHIN,
+    open, EndError, OpenError, OpenStore, Opening, EVENT_LOG_LOCK, LEADER_LOCK, RELEASED_WITHIN,
 };
 use crate::tests::{test_store, test_store_spoken, written};
 
@@ -244,7 +243,7 @@ async fn opened(kit: Kit) -> Result<OpenStore, OpenError> {
         Opening::new(
             kit.state(),
             kit::STORE,
-            LOCAL,
+            kit::DRIVE,
             test_store(),
             test_store_spoken(),
         ),

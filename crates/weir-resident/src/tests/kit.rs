@@ -36,7 +36,6 @@ mod base {
 
 mod store {
     use super::*;
-    use crate::store::LOCAL;
     use crate::sync::Backend;
     use crate::tests::{test_store, test_store_spoken, written};
 
@@ -44,7 +43,7 @@ mod store {
     fn opens_a_store_that_never_syncs() {
         kit::run(Setup::default(), |kit| async move {
             let store = kit.store(test_store(), test_store_spoken()).await;
-            assert_eq!(store.id(), format!("{}_{LOCAL}", kit::STORE));
+            assert_eq!(store.id(), format!("{}_local", kit::STORE));
             assert!(
                 matches!(store.backend(), Backend::None),
                 "{:?}",
