@@ -16,6 +16,9 @@ toml.workspace = true
 # result.
 [dev-dependencies]
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
+# Generates the inputs of the crate's property tests
+# (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
 
 [lib]
 doctest = false

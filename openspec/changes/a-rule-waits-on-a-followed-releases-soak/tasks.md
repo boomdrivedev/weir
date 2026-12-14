@@ -21,7 +21,7 @@ holds.
 
 ## 1. The soaks of a capture
 
-- [ ] 1.1 `crates/weir-policy/Cargo.toml` takes `proptest.workspace =
+- [x] 1.1 `crates/weir-policy/Cargo.toml` takes `proptest.workspace =
   true` among its `[dev-dependencies]`, as `weir-kinds` and
   `weir-delivery` do (design decision 10). True when
   `devenv shell -- moon run policy:typecheck root:lint-toml` passes.

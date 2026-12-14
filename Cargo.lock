@@ -3766,6 +3766,7 @@ name = "weir-policy"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "proptest",
  "serde",
  "serde_json",
  "toml",
