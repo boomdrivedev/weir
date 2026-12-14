@@ -218,8 +218,12 @@ pub(crate) fn host_id_of(public: &[u8; 32]) -> String {
     id
 }
 
-/// Why weir could not make, store or read a host's key. No error contains
-/// any byte of a key.
+/// Why weir could not make, store or read a host's key, or name, keep or
+/// read a tool's secret. One type serves both, as both are kept in one
+/// credential store through the same runs
+/// (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+/// No error contains any byte of a key or of a secret
+/// (no-record-of-weirs-holds-a-secret).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyError {
     /// The operating system's random source returned no bytes.

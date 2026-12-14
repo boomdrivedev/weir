@@ -11,6 +11,15 @@
 //! [`MOST_SECRET_BYTES`] bytes, held in memory that is wiped when it
 //! drops, and no error or debug form holds a byte of one
 //! (no-record-of-weirs-holds-a-secret).
+//!
+//! [`secret_store_for`] gives the store of each operating system: the
+//! macOS keychain, reached through `/usr/bin/security` alone
+//! (the-hosts-key-is-read-through-macos-own-security), or on Linux a
+//! credential that the user's `systemd-creds` of systemd 256 or later
+//! encrypts, as for the host's key
+//! (weir-attach-keeps-a-hosts-key-on-linux-beside-its-host-toml). Any other
+//! operating system keeps no secret. Each keep is read back before a tool
+//! relies on it, through [`keep_secret_and_read_back`].
 
 use std::fmt;
 use std::path::{Path, PathBuf};

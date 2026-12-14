@@ -1,16 +1,23 @@
 //! Where a host's key is stored: the [`KeyStore`] trait, the store for
 //! each operating system, and the macOS keychain, reached only through
 //! macOS's own `/usr/bin/security`
-//! (the-hosts-key-is-read-through-macos-own-security). On Linux the key is
-//! a credential that the user's `systemd-creds` encrypts, in
-//! [`crate::SystemdCreds`].
+//! (the-hosts-key-is-read-through-macos-own-security). The keychain keeps a
+//! tool's secret beside the key, as a [`crate::SecretStore`], through the
+//! same runs: the item's service is `weir-attach.<tool>.<name>`, its
+//! account the digest of the tool's folder, and it holds the secret in
+//! standard base64 with padding
+//! (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+//! On Linux the key and a secret are each a credential that the user's
+//! `systemd-creds` encrypts, in [`crate::SystemdCreds`].
 //!
 //! A keychain item's access list trusts the program that created it. An
 //! item that `/usr/bin/security` created can therefore be read back by it
-//! without a prompt, whichever version of a tool runs it. The key is
-//! written to the standard input of `security -i`, never placed on a
-//! command line (no-record-of-weirs-holds-a-secret), and is read from its
-//! standard output into memory that is wiped. Each run is waited on until
+//! without a prompt, whichever version of a tool runs it. The key or the
+//! secret is written to the standard input of `security -i`, never placed
+//! on a command line (no-record-of-weirs-holds-a-secret), and is read from
+//! its standard output into memory that is wiped. `security -i` reads 4096
+//! bytes of a line whole, and the bounds of a secret's names and length
+//! keep each line within it for a keychain at any path that macOS opens. Each run is waited on until
 //! it ends, without a thread (no-crate-keeps-state-or-outlives-its-call).
 //! An error names the run and its exit status, never any of its input or
 //! output. A call to the cloud runs the read on its caller's runtime, once

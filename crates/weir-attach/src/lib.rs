@@ -1,6 +1,7 @@
 //! A host's attachment to the cloud. Every tool reads and writes the
 //! attachment through this crate, which also keeps the host's key and
-//! signs the host's calls (a-host-has-no-runner).
+//! signs the host's calls (a-host-has-no-runner), and keeps each tool's
+//! named secrets beside the key.
 //!
 //! - `host.toml`, at the path the caller gives, records the host's id, its
 //!   account, the cloud's origin and the drives the host serves. Tools may
@@ -9,6 +10,14 @@
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
 //!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+//! - A tool's named secret, such as a person's sign-in to a service that
+//!   the tool reads, of 1 to 2048 bytes, is kept in the same credential
+//!   store beside the host's key, under three parts its caller gives: the
+//!   absolute path of the tool's folder, the tool's name and the secret's
+//!   name. It is given back under those three parts alone
+//!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+//!   No file in the clear, error or debug form holds a byte of one
+//!   (no-record-of-weirs-holds-a-secret).
 //! - The crate makes the five version 1 calls to the cloud's Worker:
 //!   attach, sync token, forge token, file uploads and file downloads. The
 //!   first three are signed by the host's key; the file uploads and file

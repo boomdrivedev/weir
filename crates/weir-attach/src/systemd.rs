@@ -1,7 +1,7 @@
-//! The Linux store of a host's key: a credential that the user's
-//! `systemd-creds` encrypts, systemd 256 or later, which binds it to the
-//! host's own key, to its TPM where it has one, and to the user
-//! (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+//! The Linux store of a host's key and of a tool's secret: a credential
+//! that the user's `systemd-creds` encrypts, systemd 256 or later, which
+//! binds it to the host's own key, to its TPM where it has one, and to the
+//! user (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 //!
 //! The credential is named `weir-attach.<account>`
 //! (a-hosts-key-is-kept-under-the-path-of-its-host-toml), and lies in the
@@ -12,10 +12,17 @@
 //! (weir-attach-keeps-a-hosts-key-on-linux-beside-its-host-toml,
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
-//! The key's 64 hex digits reach `systemd-creds` on its standard input and
-//! come back on its standard output, never in an argument, and are read
-//! into memory that is wiped. `systemd-creds` writes the credential file
-//! itself, so no file in the clear holds the key. Each run is waited on
+//! A tool's secret is the credential `weir-attach.<tool>.<name>`, in the
+//! folder `credstore.encrypted` inside the tool's folder, so its place
+//! follows from the three parts of its name alone
+//! (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+//! A key and a secret share the runs of `encrypt` and `decrypt`.
+//!
+//! The key's 64 hex digits, or the secret's bytes as they are, reach
+//! `systemd-creds` on its standard input and come back on its standard
+//! output, never in an argument, and are read into memory that is wiped.
+//! `systemd-creds` writes the credential file itself, so no file in the
+//! clear holds the key or the secret. Each run is waited on
 //! until it ends, without a thread. An error names the run and why it
 //! failed, never any of its input or output
 //! (no-record-of-weirs-holds-a-secret).

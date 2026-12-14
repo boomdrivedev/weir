@@ -28,7 +28,7 @@ test's secret is random bytes, or fixed bytes that are no credential
 ## 4. The store of each operating system
 
 - [x] 4.1 `secret_store` and `secret_store_for(os)` give the keychain for `macos`, open `SystemdCreds::for_user` for `linux`, and refuse any other operating system with `NoStore`, as decision 3 gives them; `src/lib.rs` exports both. The words of `NoStore` name a host's key and a tool's secret, the macOS keychain and `systemd-creds`, and `another_operating_system` in `src/tests/keychain.rs` compares the new words. `src/tests/secret.rs` gains `another_operating_system_keeps_no_secret`, which asks for `freebsd`'s store of secrets in a scratch folder and finds no file written. True when `devenv shell -- moon run attach:test-files -- another_operating_system` passes.
-- [ ] 4.2 The crate's docs say that weir keeps a tool's named secret beside the host's key: the doc of `src/lib.rs`, of `src/secret.rs`, `src/keychain.rs` and `src/systemd.rs`, and of `KeyError` in `src/key.rs`, each naming the claims it rests on, and `crates/weir-attach/Cargo.toml`'s `description`. No doc names a tool of the family. True when `devenv shell -- moon run attach:test-files -- tests::names` passes and `devenv shell -- moon run attach:lint` passes.
+- [x] 4.2 The crate's docs say that weir keeps a tool's named secret beside the host's key: the doc of `src/lib.rs`, of `src/secret.rs`, `src/keychain.rs` and `src/systemd.rs`, and of `KeyError` in `src/key.rs`, each naming the claims it rests on, and `crates/weir-attach/Cargo.toml`'s `description`. No doc names a tool of the family. True when `devenv shell -- moon run attach:test-files -- tests::names` passes and `devenv shell -- moon run attach:lint` passes.
 
 ## Workflow follow-up
 
