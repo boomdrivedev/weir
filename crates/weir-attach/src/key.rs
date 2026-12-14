@@ -307,15 +307,15 @@ impl fmt::Display for KeyError {
             ),
             KeyError::NoSystemdCreds(why) => write!(
                 f,
-                "systemd-creds could not be run ({why}): on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+                "systemd-creds could not be run ({why}): on Linux weir keeps a host's key and a tool's secret as credentials that systemd-creds of systemd {LEAST} or later encrypts"
             ),
             KeyError::OldSystemd(found) => write!(
                 f,
-                "systemd-creds is of systemd {found}: on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+                "systemd-creds is of systemd {found}: on Linux weir keeps a host's key and a tool's secret as credentials that systemd-creds of systemd {LEAST} or later encrypts"
             ),
             KeyError::NoSystemdVersion => write!(
                 f,
-                "systemd-creds --version names no systemd version: on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+                "systemd-creds --version names no systemd version: on Linux weir keeps a host's key and a tool's secret as credentials that systemd-creds of systemd {LEAST} or later encrypts"
             ),
             KeyError::NoKeychain(path) => write!(
                 f,
