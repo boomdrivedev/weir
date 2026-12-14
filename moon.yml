@@ -149,6 +149,16 @@ tasks:
     inputs: ['/devenv.nix', '/devenv.yaml', '/devenv.lock', '/treefmt.nix', '/.versionrc']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
+  # timber's policy for weir, .config/timber.toml, holds to the spec
+  # versioning: one component, weir, that packs no output, over what a
+  # build of weir reads, with the prefix v and the family's bump
+  # (check-release.sh; a-version-belongs-to-a-declared-component). It is
+  # no format, lint or type check, so the gate does not run it.
+  release:
+    command: 'sh check-release.sh'
+    inputs: ['/.config/timber.toml', '/check-release.sh', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
   # check-release.sh's answer over each case of release-cases/, the policy
   # that holds and each kind of break of timber's policy for weir, compared
   # byte for byte with the case's said.txt, so each kind of answer it gives

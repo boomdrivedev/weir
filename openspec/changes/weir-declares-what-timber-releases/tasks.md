@@ -66,7 +66,7 @@ every task is done.
 
 ## 2. timber's policy for weir
 
-- [ ] 2.1 `.config/timber.toml` declares what design decisions 1 to 4
+- [x] 2.1 `.config/timber.toml` declares what design decisions 1 to 4
   give: one `[[component]]` with `name = "weir"`, `outputs = []`,
   `paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**"]` and
   `prefix = "v"`, with no `projections`, no `[build.outputs]` and no
