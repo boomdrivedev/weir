@@ -1,6 +1,7 @@
-//! A kit runs its test on a paused clock, with a scratch state folder that
-//! goes with it, a store that never syncs, the scripted child call, and a
-//! limit on the system's clock (resident-test-kit).
+//! A kit runs its test on a paused clock, with a scratch data folder and
+//! state folder that go with it, a store that never syncs and lies in the
+//! data folder, the scripted child call, and a limit on the system's clock
+//! (resident-test-kit).
 
 use std::time::Duration;
 
@@ -29,6 +30,17 @@ mod base {
             std::fs::write(&file, "a test's file").unwrap();
             assert_eq!(std::fs::read_to_string(&file).unwrap(), "a test's file");
             kit.state().to_path_buf()
+        });
+        assert!(!folder.exists(), "{} is still there", folder.display());
+    }
+
+    #[test]
+    fn the_data_folder_goes_with_the_kit() {
+        let folder = kit::run(Setup::default(), |kit| async move {
+            let file = kit.data().join("written");
+            std::fs::write(&file, "a test's file").unwrap();
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "a test's file");
+            kit.data().to_path_buf()
         });
         assert!(!folder.exists(), "{} is still there", folder.display());
     }
