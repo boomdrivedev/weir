@@ -13,7 +13,7 @@ use weir_attach::Origin;
 use super::backend::{given, host_toml, Refusing};
 use super::commit::notes_of;
 use super::{folders, note, runtime, schema, spoken, HOST};
-use crate::store::{open, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK, STORES};
+use crate::store::{open, Folders, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK, STORES};
 use crate::sync::{Attached, Backend};
 
 /// A drive of the cloud.
@@ -29,12 +29,34 @@ fn notes_of_the_drive() -> String {
 
 /// Opens `notes_local` with the folders of `root`.
 async fn notes(root: &Path, tasks: &TaskTracker) -> Result<OpenStore, OpenError> {
+    notes_in(&folders(root), tasks).await
+}
+
+/// Opens `notes_local` with `folders`.
+async fn notes_in(folders: &Folders, tasks: &TaskTracker) -> Result<OpenStore, OpenError> {
     open(
-        Opening::new(&folders(root), "notes", "local", schema(), spoken()),
+        Opening::new(folders, "notes", "local", schema(), spoken()),
         tasks,
         CancellationToken::new(),
     )
     .await
+}
+
+/// Makes `notes_local` in `stores/` of `folder`, through an opening whose
+/// data folder and state folder are both `folder`, with the note `id`,
+/// and shuts it, as an earlier opening leaves a store in a folder.
+fn written_in(folder: &Path, id: &str, text: &str) {
+    let only = Folders {
+        data: folder.to_path_buf(),
+        state: folder.to_path_buf(),
+    };
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let store = notes_in(&only, &tasks).await.expect("the store opens");
+        assert_eq!(store.folder(), folder.join(STORES).join("notes_local"));
+        store.commit(vec![note(id, text).into()]).await.unwrap();
+        store.shut().await.unwrap();
+    });
 }
 
 /// The `host.toml` at `path`, with a source of tokens that refuses each
@@ -293,4 +315,25 @@ fn a_drive_that_joins_the_cloud() {
         again.shut().await.unwrap();
     });
     not_there(&folders.state.join(STORES).join(notes_of_the_drive()));
+}
+
+#[test]
+fn a_store_that_lies_in_the_state_folder() {
+    let root = tempfile::tempdir().unwrap();
+    let folders = folders(root.path());
+    written_in(&folders.state, "note-1", "Milk.");
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let store = notes_in(&folders, &tasks).await.expect("the store opens");
+        assert_eq!(
+            store.folder(),
+            folders.state.join(STORES).join("notes_local")
+        );
+        assert_eq!(
+            notes_of(&store.store().unwrap()),
+            vec![row("note-1", "Milk.")]
+        );
+        store.shut().await.unwrap();
+    });
+    not_there(&folders.data.join(STORES).join("notes_local"));
 }
