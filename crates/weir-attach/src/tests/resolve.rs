@@ -1,0 +1,165 @@
+//! Which drive a tool takes, against a list of the host's drives built in
+//! the test or read from a scratch folder
+//! (a-tool-takes-the-named-drive-else-its-repositorys-else-the-default,
+//! weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive).
+
+use std::path::PathBuf;
+
+use proptest::prelude::*;
+
+use crate::{DriveAsk, DriveFrom, HostDrives, KeptDrive, Repository, TakenDrive};
+
+/// A listed drive of the host's own file, with its name and the
+/// repositories it keeps.
+fn kept(id: &str, name: Option<&str>, repositories: &[&str]) -> KeptDrive {
+    KeptDrive {
+        id: id.into(),
+        name: name.map(Into::into),
+        repositories: repositories
+            .iter()
+            .map(|address| Repository {
+                address: address.to_string(),
+                was: Vec::new(),
+            })
+            .collect(),
+        account: None,
+    }
+}
+
+/// The host's drives `drives`, with the default `default`, as a host's own
+/// file that reads gives them, and no file that does not read.
+fn listed(drives: Vec<KeptDrive>, default: Option<&str>) -> HostDrives {
+    HostDrives {
+        own: PathBuf::from("/host/host.toml"),
+        own_read: true,
+        default_drive: default.map(Into::into),
+        drives,
+        unread: Vec::new(),
+    }
+}
+
+/// The drive taken for `ask`, which must be taken: its id and which of the
+/// four gave it.
+fn take(drives: &HostDrives, ask: DriveAsk<'_>) -> (String, DriveFrom) {
+    let TakenDrive { id, from, kept } = drives.take_drive(&ask).unwrap();
+    if let Some(kept) = kept {
+        assert_eq!(kept.id, id);
+    }
+    (id, from)
+}
+
+#[test]
+fn taken_each_of_the_four() {
+    let drives = listed(
+        vec![
+            kept("d1", None, &[]),
+            kept("d2", None, &[]),
+            kept("d3", None, &["example/notes"]),
+            kept("d4", None, &[]),
+        ],
+        Some("d4"),
+    );
+    let asks = [
+        (Some("d1"), Some("d2"), Some("example/notes")),
+        (None, Some("d2"), Some("example/notes")),
+        (None, None, Some("example/notes")),
+        (None, None, None),
+    ];
+    let expected = [
+        ("d1", DriveFrom::Named),
+        ("d2", DriveFrom::Variable),
+        ("d3", DriveFrom::Repository),
+        ("d4", DriveFrom::Default),
+    ];
+    for ((named, variable, repository), (id, from)) in asks.into_iter().zip(expected) {
+        let ask = DriveAsk {
+            named,
+            variable,
+            repository,
+        };
+        let taken = drives.take_drive(&ask).unwrap();
+        assert_eq!(taken.id, id, "{ask:?}");
+        assert_eq!(taken.from, from, "{ask:?}");
+        let index = drives.drives.iter().position(|d| d.id == id).unwrap();
+        assert_eq!(taken.kept.as_ref(), Some(&drives.drives[index]), "{ask:?}");
+    }
+}
+
+#[test]
+fn taken_past_an_empty_name() {
+    let drives = listed(vec![kept("d2", None, &[])], None);
+    let ask = DriveAsk {
+        named: Some(""),
+        variable: Some("d2"),
+        repository: None,
+    };
+    assert_eq!(take(&drives, ask), ("d2".into(), DriveFrom::Variable));
+}
+
+/// One of a name or a variable that a tool can give: missing, empty, a
+/// listed drive's id, or a listed drive's name.
+fn a_drive() -> impl Strategy<Value = Option<String>> {
+    prop_oneof![
+        Just(None),
+        Just(Some(String::new())),
+        (1..=4usize).prop_map(|n| Some(format!("d{n}"))),
+        (1..=4usize).prop_map(|n| Some(format!("drive-{n}"))),
+    ]
+}
+
+/// A repository that a tool can give: missing, empty, or one that a listed
+/// drive keeps.
+fn a_repository() -> impl Strategy<Value = Option<String>> {
+    prop_oneof![
+        Just(None),
+        Just(Some(String::new())),
+        (1..=4usize).prop_map(|n| Some(format!("example/repo-{n}"))),
+    ]
+}
+
+/// The id of the listed drive that `given` names, by its id or its name.
+fn id_of(given: &str) -> String {
+    given.replace("drive-", "d")
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    /// The drive of the first one given and not empty, in the order name,
+    /// variable, repository, else the default
+    /// (a-rule-over-every-input-is-one-property-test).
+    #[test]
+    fn taken_first_one_given_for_every_ask(
+        named in a_drive(),
+        variable in a_drive(),
+        repository in a_repository(),
+        default in 1..=4usize,
+    ) {
+        let drives = listed(
+            (1..=4)
+                .map(|n| {
+                    let name = format!("drive-{n}");
+                    let address = format!("example/repo-{n}");
+                    kept(&format!("d{n}"), Some(&name), &[&address])
+                })
+                .collect(),
+            Some(&format!("d{default}")),
+        );
+        let ask = DriveAsk {
+            named: named.as_deref(),
+            variable: variable.as_deref(),
+            repository: repository.as_deref(),
+        };
+        let filled = |value: &Option<String>| value.clone().filter(|v| !v.is_empty());
+        let expected = if let Some(named) = filled(&named) {
+            (id_of(&named), DriveFrom::Named)
+        } else if let Some(variable) = filled(&variable) {
+            (id_of(&variable), DriveFrom::Variable)
+        } else if let Some(repository) = filled(&repository) {
+            (repository.replace("example/repo-", "d"), DriveFrom::Repository)
+        } else {
+            (format!("d{default}"), DriveFrom::Default)
+        };
+        prop_assert_eq!(take(&drives, ask), expected, "{:?}", ask);
+    }
+}

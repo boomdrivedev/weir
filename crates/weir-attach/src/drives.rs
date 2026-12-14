@@ -269,6 +269,9 @@ const REGISTERED_REPOSITORIES: &str = "registered_repositories";
 pub struct HostDrives {
     /// The host's own `host.toml`, at the top of the folder, read or not.
     pub own: PathBuf,
+    /// Whether the host's own `host.toml` is there and reads. Where it is
+    /// there and does not read, it is in [`HostDrives::unread`].
+    pub own_read: bool,
     /// The id of the host's default drive, as the host's own file names it.
     pub default_drive: Option<String>,
     /// Each drive that the host keeps, each once: each account's drives,
@@ -398,8 +401,10 @@ pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
     }
     let own = folder.join(HOST_TOML);
     let mut default_drive = None;
+    let mut own_read = false;
     match read_own_drives(&own) {
         Ok(Some(drives)) => {
+            own_read = true;
             default_drive = drives.default_drive;
             for drive in drives.drives {
                 keep(KeptDrive {
@@ -422,6 +427,7 @@ pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
     }
     Ok(HostDrives {
         own,
+        own_read,
         default_drive,
         drives,
         unread,
