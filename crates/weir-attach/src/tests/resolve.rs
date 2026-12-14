@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use proptest::prelude::*;
 
-use crate::{DriveAsk, DriveFrom, HostDrives, KeptDrive, Repository, TakenDrive};
+use crate::{DriveAsk, DriveError, DriveFrom, HostDrives, KeptDrive, Repository, TakenDrive};
 
 /// A listed drive of the host's own file, with its name and the
 /// repositories it keeps.
@@ -162,4 +162,93 @@ proptest! {
         };
         prop_assert_eq!(take(&drives, ask), expected, "{:?}", ask);
     }
+}
+
+/// The ask of a tool that names `named` alone.
+fn naming(named: &str) -> DriveAsk<'_> {
+    DriveAsk {
+        named: Some(named),
+        ..DriveAsk::default()
+    }
+}
+
+#[test]
+fn named_a_drive_named_by_its_name() {
+    let drives = listed(vec![kept("0193-c2", Some("work"), &[])], None);
+    let taken = drives.take_drive(&naming("work")).unwrap();
+    assert_eq!(taken.id, "0193-c2");
+    assert_eq!(taken.from, DriveFrom::Named);
+    assert_eq!(taken.kept.as_ref(), Some(&drives.drives[0]));
+}
+
+#[test]
+fn named_an_id_before_a_name() {
+    let drives = listed(
+        vec![kept("work", None, &[]), kept("0193-c2", Some("work"), &[])],
+        None,
+    );
+    let taken = drives.take_drive(&naming("work")).unwrap();
+    assert_eq!(taken.id, "work");
+    assert_eq!(taken.kept.as_ref(), Some(&drives.drives[0]));
+}
+
+#[test]
+fn named_one_name_for_two_drives() {
+    let drives = listed(
+        vec![kept("d1", Some("work"), &[]), kept("d2", Some("work"), &[])],
+        None,
+    );
+    let error = drives.take_drive(&naming("work")).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::OneNameTwoDrives {
+            from: DriveFrom::Named,
+            name: "work".into(),
+            ids: vec!["d1".into(), "d2".into()],
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "the drive `work` was named, and the host lists 2 drives of that name, `d1` and `d2`: name the drive by its id"
+    );
+    let variable = DriveAsk {
+        variable: Some("work"),
+        ..DriveAsk::default()
+    };
+    assert_eq!(
+        drives.take_drive(&variable).unwrap_err().to_string(),
+        "the variable named the drive `work`, and the host lists 2 drives of that name, `d1` and `d2`: name the drive by its id"
+    );
+}
+
+#[test]
+fn named_an_id_that_the_host_does_not_list() {
+    let drives = listed(Vec::new(), None);
+    let id = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    let taken = drives.take_drive(&naming(id)).unwrap();
+    assert_eq!(
+        taken,
+        TakenDrive {
+            id: id.into(),
+            from: DriveFrom::Named,
+            kept: None,
+        }
+    );
+}
+
+#[test]
+fn named_a_name_that_is_no_drives_id() {
+    let drives = listed(vec![kept("d1", Some("work"), &[])], None);
+    let error = drives.take_drive(&naming("my work")).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::NotADrive {
+            from: DriveFrom::Named,
+            text: "my work".into(),
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "the drive `my work` was named, and the host lists no drive of that id or that name, and `my work` is not a drive's id, which is letters, digits, `-` and `_`"
+    );
 }
