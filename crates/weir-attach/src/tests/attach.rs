@@ -7,7 +7,7 @@ use weir_bounded::Halt;
 use super::key::rfc_8032_key;
 use super::statement::{example, verifies};
 use super::worker::{Answer, Worker};
-use crate::{attach, CallError, Drive, Failure};
+use crate::{attach, write_attachment, CallError, Drive, Failure};
 
 /// The attach code the tests use: in the form the Worker accepts, and not
 /// a real credential.
@@ -119,11 +119,13 @@ async fn an_attach_answered() {
         [
             Drive {
                 id: "7c9e6679-7425-40de-944b-e07fc1f90ae7".into(),
-                name: Some("atlas".into())
+                name: Some("atlas".into()),
+                stores: None,
             },
             Drive {
                 id: "16fd2706-8baf-433b-82eb-8c7fada847da".into(),
-                name: Some("boreas".into())
+                name: Some("boreas".into()),
+                stores: None,
             },
         ]
     );
@@ -150,4 +152,31 @@ async fn another_host_named() {
     );
     let words = error.to_string();
     assert!(words.contains(other) && words.contains(HOST), "{words}");
+}
+
+#[tokio::test]
+async fn stores_none_from_an_attach() {
+    let worker = Worker::start(vec![answered(HOST)]);
+    let attachment = attach(
+        &example(),
+        &worker.origin,
+        CODE,
+        &rfc_8032_key(),
+        "studio",
+        &Halt::default(),
+    )
+    .await
+    .unwrap();
+    assert!(attachment.drives.iter().all(|drive| drive.stores.is_none()));
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    write_attachment(&path, &attachment).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text.matches("[[drives]]").count(), 2, "{text}");
+    assert!(
+        !text
+            .lines()
+            .any(|line| line.trim_start().starts_with("stores")),
+        "{text}"
+    );
 }

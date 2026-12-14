@@ -7,7 +7,7 @@
 //!
 //! [`run`] runs a test on a runtime of one thread with tokio's clock
 //! paused, and gives it a [`Kit`]: a scratch state folder with a data
-//! folder in it, the edge's clock, the tasks, a store that never syncs,
+//! folder in it, the edge's clock, the tasks, a store with no backend,
 //! opened with the two folders so that it lies in the data folder, the
 //! children, the scripted child call and the servers it starts. The data
 //! folder is `data/` of the state folder, so it goes wherever the state
@@ -36,7 +36,7 @@ use weir_bounded::span;
 
 use crate::check::Spoken;
 use crate::children::{Call, Child, Children, Watcher};
-use crate::store::{open, Folders, OpenStore, Opening, LOCAL};
+use crate::store::{open, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
 pub(crate) mod live;
@@ -66,6 +66,10 @@ pub const STORE: &str = "kit";
 /// The kit's data folder in its state folder. No file that the kit or the
 /// resident keeps in a state folder has this name.
 const DATA: &str = "data";
+
+/// The drive of the kit's store. The kit opens it with no `host.toml` and
+/// no sync of its own, so it has no backend.
+pub const DRIVE: &str = "local";
 
 /// 2026-01-01T00:00:00Z, the start time of a test whose setup gives none.
 const NEW_YEAR: i64 = 1_767_225_600;
@@ -212,8 +216,10 @@ impl Kit {
     }
 
     /// The store of `schema`, as the cloud speaks it `spoken`, opened with
-    /// the kit's data folder and state folder for the drive `local` through
-    /// the opening a tool takes, so that it never syncs, lies in
+    /// the kit's data folder and state folder for the drive [`DRIVE`]
+    /// through the opening a tool takes, with no `host.toml` and no sync of
+    /// its own, so that it has no backend, as a store of any drive opened
+    /// so has (a-drive-is-the-same-with-or-without-the-cloud), lies in
     /// `stores/kit_local/` of the kit's data folder, and each commit to it
     /// is checked against `spoken`. It shuts at the kit's end.
     pub async fn store(&self, schema: Arc<Schema>, spoken: Spoken) -> OpenStore {
@@ -222,7 +228,7 @@ impl Kit {
             state: self.state().to_path_buf(),
         };
         open(
-            Opening::new(&folders, STORE, LOCAL, schema, spoken),
+            Opening::new(&folders, STORE, DRIVE, schema, spoken),
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )

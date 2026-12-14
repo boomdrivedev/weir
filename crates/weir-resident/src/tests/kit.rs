@@ -48,7 +48,7 @@ mod base {
 
 mod store {
     use super::*;
-    use crate::store::{LOCAL, STORES};
+    use crate::store::STORES;
     use crate::sync::Backend;
     use crate::tests::{test_store, test_store_spoken, written};
 
@@ -56,7 +56,7 @@ mod store {
     fn opens_a_store_that_never_syncs() {
         kit::run(Setup::default(), |kit| async move {
             let store = kit.store(test_store(), test_store_spoken()).await;
-            assert_eq!(store.id(), format!("{}_{LOCAL}", kit::STORE));
+            assert_eq!(store.id(), format!("{}_local", kit::STORE));
             assert!(
                 matches!(store.backend(), Backend::None),
                 "{:?}",
@@ -83,7 +83,7 @@ mod store {
     fn the_kits_store_lies_in_its_data_folder() {
         kit::run(Setup::default(), |kit| async move {
             let store = kit.store(test_store(), test_store_spoken()).await;
-            let id = format!("{}_{LOCAL}", kit::STORE);
+            let id = format!("{}_{}", kit::STORE, kit::DRIVE);
             assert_eq!(store.folder(), kit.data().join(STORES).join(&id));
             let elsewhere = kit.state().join(STORES).join(&id);
             assert!(!elsewhere.exists(), "{} is there", elsewhere.display());

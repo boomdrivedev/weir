@@ -3,8 +3,17 @@
 //! signs the host's calls (a-host-has-no-runner).
 //!
 //! - `host.toml`, at the path the caller gives, records the host's id, its
-//!   account, the cloud's origin and the drives the host serves. Tools may
-//!   add their own keys beside these. The file holds no secret.
+//!   account, the cloud's origin and the drives the host serves, with the
+//!   stores that the cloud keeps for each. Tools may add their own keys
+//!   beside these. The file holds no secret.
+//! - The crate reads the host's own `host.toml`, which lists each drive
+//!   that no account holds and names the default drive, lists every drive
+//!   that the host keeps from the folder that its caller gives, each once,
+//!   and takes each tool's drive from that list: the drive it names, else
+//!   its variable's, else the drive that keeps its repository, else the
+//!   default (weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive,
+//!   host-toml-lists-every-drive-the-host-keeps,
+//!   a-tool-takes-the-named-drive-else-its-repositorys-else-the-default).
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
@@ -43,12 +52,14 @@
 mod attachment;
 mod calls;
 mod downloads;
+mod drives;
 mod error;
 mod files;
 mod key;
 mod keychain;
 mod origin;
 mod policy;
+mod resolve;
 mod socket;
 mod statement;
 mod systemd;
@@ -61,11 +72,16 @@ pub use attachment::{
 };
 pub use calls::{attach, ForgeToken};
 pub use downloads::{file_downloads, Download, FileDownload, FileDownloads};
+pub use drives::{
+    is_drive_id, read_host_drives, read_own_drives, DriveAccount, HostDrives, KeptDrive, OwnDrive,
+    OwnDrives, Repository, ACCOUNTS, HOST_TOML, OWN_FORMAT,
+};
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
+pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
 pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::CallLabels;
 pub use systemd::SystemdCreds;
