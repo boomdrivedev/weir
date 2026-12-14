@@ -1,0 +1,6 @@
+# The policy of the spec versioning, with no [version].
+[[component]]
+name = "weir"
+outputs = []
+paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**"]
+prefix = "v"

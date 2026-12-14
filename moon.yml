@@ -149,3 +149,13 @@ tasks:
     inputs: ['/devenv.nix', '/devenv.yaml', '/devenv.lock', '/treefmt.nix', '/.versionrc']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
+  # check-release.sh's answer over each case of release-cases/, the policy
+  # that holds and each kind of break of timber's policy for weir, compared
+  # byte for byte with the case's said.txt, so each kind of answer it gives
+  # is one case (check-release-cases.sh;
+  # wrong-input-is-one-table-of-cases-for-each-input).
+  release-cases:
+    command: 'sh check-release-cases.sh'
+    inputs: ['/check-release.sh', '/check-release-cases.sh', '/release-cases/**/*', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}

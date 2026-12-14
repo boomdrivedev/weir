@@ -36,7 +36,7 @@ every task is done.
   `tools-at-their-pinned-versions`. True when
   `devenv shell -- shellcheck check-release.sh` and
   `devenv shell -- treefmt --ci check-release.sh` pass.
-- [ ] 1.2 `release-cases/` holds the nine cases of design decision 6,
+- [x] 1.2 `release-cases/` holds the nine cases of design decision 6,
   one folder each, named as its table names them: each folder's
   `timber.toml` is its policy whole, the policy of the spec in
   `a-policy-that-holds` with the one break of its row in each other
