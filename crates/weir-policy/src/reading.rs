@@ -5,8 +5,12 @@
 //! `event_at` as facts its source stated under their own names
 //! (a-fact-is-a-name-with-values-of-one-of-three-sorts), the read facts a reader
 //! gave where there are some, and the facts joined from them both by the
-//! people list as it stands. Neither reading reads a clock or changes
-//! anything: the time is its caller's
+//! people list as it stands; the capture's age, from its `event_at`; and
+//! the capture's soaks, which are no facts
+//! (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
+//! reading answers a rule that moves now or waits until a later instant,
+//! and a capture that answers a wait is read by its waiting rule alone. No
+//! reading reads a clock or changes anything: the time is its caller's
 //! (no-crate-keeps-state-or-outlives-its-call,
 //! a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
 
@@ -50,9 +54,11 @@ impl Stated<'_> {
 
 /// What a reading of a policy gives: the first rule, in the policy's
 /// order, whose match holds now, which moves the signal, or whose match
-/// holds at a later instant, which waits until then. A rule that waits
-/// stops the reading, so no rule after it reads the capture while it
-/// waits.
+/// holds at a later instant, which waits until then
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
+/// rule that waits stops the reading, so no rule after it reads the
+/// capture while it waits; its host keeps the wait, and weir reads no
+/// clock after the take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer<'a> {
     /// The rule's match holds now: its move is formed.
@@ -137,10 +143,11 @@ impl Policy {
     /// The rule named `rule`, read alone over a capture that answers its
     /// wait: over its stated facts, those joined from them and its soaks,
     /// with no read fact, at `now`, with when its match holds; or none
-    /// where the policy holds no rule of that name. The capture's host kept
-    /// the wait the rule answered at the take, and offers the capture again
-    /// once it is due, naming the rule; no other rule of the policy reads
-    /// it.
+    /// where the policy holds no rule of that name
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    /// The capture's host kept the wait the rule answered at the take, and
+    /// offers the capture again once it is due, naming the rule; no other
+    /// rule of the policy reads it, so it moves, waits again or ends.
     pub fn for_wait(
         &self,
         rule: &str,

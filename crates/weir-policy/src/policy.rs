@@ -126,8 +126,60 @@ pub enum Match {
     },
     /// `{ older = "<span>" }`: the capture's age past a span.
     Older(Span),
-    /// `{ installation = "<name>", soak_time = "<span>" }`: the
-    /// installation's soak of the version past a span.
+    /// `{ installation = "<name>", soak_time = "<span>" }` holds once the
+    /// installation has run the version, or a later one, for the span, with
+    /// no failed apply and no move back
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    ///
+    /// | key | value | default |
+    /// |---|---|---|
+    /// | `installation` | the name of one installation of the publisher, as the publisher names it | none: a soak names one |
+    /// | `soak_time` | a span: a whole number and `m`, `h` or `d`, as `"30m"`, `"48h"` or `"2d"`; a day is twenty-four hours | none: a soak gives one |
+    ///
+    /// - The publisher's follow states when each soak started, for each
+    ///   installation that it shows its followers. A soak holds at that
+    ///   start plus its `soak_time`, and from then on.
+    /// - A rule is read when its capture is taken. Where the soak has not
+    ///   passed then, the rule makes no move yet: it waits until the time it
+    ///   holds at, and the version is read again then. The rule alone reads
+    ///   it again. Where the soak holds then, the rule moves the signal.
+    ///   Where the soak ended, by a failed apply or a move back, the rule
+    ///   drops the signal and says so. Where a new soak started, the rule
+    ///   waits again.
+    /// - A rule that waits stops the reading: no rule after it reads the
+    ///   capture.
+    /// - An installation that runs no version at or after this one when the
+    ///   capture is taken has no soak, and the rule does not hold.
+    /// - Several installations are several soaks under `all`, and the rule
+    ///   waits for the last of them. Under `any`, it waits for the first.
+    /// - Under `not`, a soak is read when the capture is taken, and never
+    ///   waits.
+    ///
+    /// Example: update patches and minors a day after production runs them,
+    /// and majors a week after both production installations run them.
+    ///
+    /// ```toml
+    /// [[rules]]
+    /// name = "patches-after-production"
+    /// when = { all = [
+    ///   { fact = "level", in = ["patch", "minor"] },
+    ///   { installation = "production", soak_time = "1d" },
+    /// ] }
+    /// kind = "update"
+    /// repository = "acme/web"
+    /// priority = "low"
+    ///
+    /// [[rules]]
+    /// name = "majors-after-production"
+    /// when = { all = [
+    ///   { fact = "level", is = "major" },
+    ///   { installation = "production-us", soak_time = "7d" },
+    ///   { installation = "production-eu", soak_time = "7d" },
+    /// ] }
+    /// kind = "update"
+    /// repository = "acme/web"
+    /// priority = "normal"
+    /// ```
     Soak {
         /// The installation, as its publisher names it.
         installation: String,
@@ -136,7 +188,12 @@ pub enum Match {
     },
 }
 
-/// When a match holds: now, at a later instant, or at no time.
+/// When a match holds: now, at a later instant, or at no time
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
+/// match is read once, as its capture is taken; one that holds at a later
+/// instant is a rule's wait, which the capture's host keeps and answers by
+/// offering the capture again once it is due, and weir reads no clock in
+/// between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Holds {
     /// At the time given, or before it.
@@ -230,7 +287,8 @@ impl Match {
     /// where a part does, and else at the earliest time of its parts, or at
     /// no time, so an `any` of none holds at no time; `not` holds now where
     /// its match does not hold now, and at no time otherwise. It reads
-    /// nothing but its arguments.
+    /// nothing but its arguments: the time is its caller's, and a later
+    /// instant it answers is the caller's to keep as a wait.
     pub fn holds(&self, facts: &Facts, soaks: &Soaks, now: Timestamp) -> Holds {
         match self {
             Match::All(matches) => {
