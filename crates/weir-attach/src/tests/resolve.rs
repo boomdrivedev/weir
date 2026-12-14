@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use super::drives::{account, drive, written};
+use super::drives::{account, account_text, drive, written};
 use crate::{
     read_host_drives, DriveAsk, DriveError, DriveFrom, HostDrives, KeptDrive, Repository,
     TakenDrive,
@@ -416,5 +416,98 @@ fn default_with_no_own_file() {
             "no drive was named, and no repository was given, and the host keeps no default drive: write {} with `format = \"weir-host-drives/1\"` and a `default_drive`",
             own.display()
         )
+    );
+}
+
+/// The `host.toml` of `acct-1` in `folder`, naming the format
+/// `weir-attachment/2`, which weir does not read, and its path.
+fn later_format(folder: &Path) -> PathBuf {
+    written(
+        folder,
+        "accounts/acct-1/host.toml",
+        &account_text("acct-1", &drive("d1", "")).replace("weir-attachment/1", "weir-attachment/2"),
+    )
+}
+
+/// The words of the refusal of the file at `path`, of the format
+/// `weir-attachment/2`.
+fn later_format_words(path: &Path) -> String {
+    format!(
+        "{}: format: is `weir-attachment/2`, and weir reads `weir-attachment/1`",
+        path.display()
+    )
+}
+
+#[test]
+fn unread_a_named_drive_beside_a_file_that_does_not_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let first = later_format(scratch.path());
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let error = drives.take_drive(&naming("d1")).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::Unread {
+            from: DriveFrom::Named,
+            asked: Some("d1".into()),
+            unread: vec![later_format_words(&first)],
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "the drive `d1` was named, and no host.toml of the host that reads lists it, beside a host.toml that does not read:\n{}",
+            later_format_words(&first)
+        )
+    );
+}
+
+#[test]
+fn unread_a_listed_drive_beside_a_file_that_does_not_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    later_format(scratch.path());
+    let second = account(scratch.path(), "acct-2", &drive("d2", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let taken = drives.take_drive(&naming("d2")).unwrap();
+    assert_eq!(taken.id, "d2");
+    assert_eq!(taken.from, DriveFrom::Named);
+    assert_eq!(taken.kept.unwrap().account.unwrap().host_toml, second);
+}
+
+#[test]
+fn unread_a_repository_beside_a_file_that_does_not_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let first = later_format(scratch.path());
+    own_file(scratch.path(), Some("d2"), &drive("d2", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let error = drives.take_drive(&running_in("example/notes")).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::Unread {
+            from: DriveFrom::Repository,
+            asked: Some("example/notes".into()),
+            unread: vec![later_format_words(&first)],
+        }
+    );
+    assert!(
+        error.to_string().ends_with(&later_format_words(&first)),
+        "{error}"
+    );
+}
+
+/// The default too is refused where weir finds it in no file that reads.
+#[test]
+fn unread_the_default_beside_a_file_that_does_not_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let first = later_format(scratch.path());
+    own_file(scratch.path(), Some("d1"), "");
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let error = drives.take_drive(&NOTHING).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::Unread {
+            from: DriveFrom::Default,
+            asked: Some("d1".into()),
+            unread: vec![later_format_words(&first)],
+        }
     );
 }
