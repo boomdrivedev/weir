@@ -61,7 +61,7 @@ use weir_attach::{
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::health::Memory;
-use crate::store::{DriveId, OpenError};
+use crate::store::{DriveId, OpenError, StoreName};
 use crate::tasks::Panicked;
 
 /// How long a store's sync keeps the cloud's refusal of its sync token, and
@@ -291,12 +291,12 @@ impl fmt::Debug for Given {
     }
 }
 
-/// The backend for a store of the drive `drive`, opened with `attached`,
-/// the path of `host.toml`, or with `given`, a sync of the tool's own. An
-/// opening that gives both is refused, naming both, as a store syncs
-/// through one of them. The drive `local` never syncs, so opening one of
-/// its stores reads no `host.toml` and gives no backend
-/// (an-unattached-host-keeps-one-drive-of-its-own-named-local).
+/// The backend for the store `name` of the drive `drive`, opened with
+/// `attached`, the path of `host.toml`, or with `given`, a sync of the
+/// tool's own. An opening that gives both is refused, naming both, as a
+/// store syncs through one of them. Every drive takes its backend by the
+/// same rule, whatever its id
+/// (a-drive-is-the-same-with-or-without-the-cloud).
 ///
 /// With `given`, the backend is the cloud's object at its origin, synced
 /// as its principal, and no `host.toml` is read
@@ -304,12 +304,16 @@ impl fmt::Debug for Given {
 ///
 /// With `attached`, it is the cloud's object at `host.toml`'s origin,
 /// synced as the host that the file attaches, when the file names the
-/// drive. There is no backend when no file is at the path, or when the
-/// file names only other drives. A `host.toml` that cannot be read makes
-/// the open fail, naming the file and each problem
-/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive). With
+/// drive and the drive holds the store: where its `stores` names the store,
+/// or where it gives no `stores`
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+/// a-drive-that-gives-no-stores-holds-every-store). There is no backend
+/// when no file is at the path, when the file names only other drives, or
+/// when the drive does not hold the store. A `host.toml` that cannot be
+/// read makes the open fail, naming the file and each problem. With
 /// neither, there is no backend.
 pub(crate) fn backend_of(
+    name: &StoreName,
     drive: &DriveId,
     attached: Option<&Attached>,
     given: Option<&Given>,
@@ -335,7 +339,7 @@ pub(crate) fn backend_of(
             if attachment
                 .drives
                 .iter()
-                .any(|named| named.id == drive.as_str()) =>
+                .any(|named| named.id == drive.as_str() && named.holds(name.as_str())) =>
         {
             Ok(Backend::Cloud {
                 origin: attachment.cloud_origin,

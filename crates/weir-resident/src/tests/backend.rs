@@ -1,7 +1,10 @@
-//! A store's backend follows host.toml, a host.toml that does not read
-//! refuses the opening of a drive other than `local`, a store syncs as its
-//! tool gives, an opening gives host.toml or a sync and never both, and a
-//! store with no backend opens no connection (store-sync). An event that
+//! A store's backend follows host.toml where the file names its drive and
+//! the drive holds the store, a host.toml that does not read refuses the
+//! opening of a store of any drive, a store of any drive syncs as its tool
+//! gives, an opening gives host.toml or a sync and never both, and a store
+//! with no backend opens no connection (store-sync,
+//! a-drive-is-the-same-with-or-without-the-cloud,
+//! a-drive-that-gives-no-stores-holds-every-store). An event that
 //! names its maker names the principal as which its store syncs, and a
 //! store with no backend checks no maker (commit-checks).
 
@@ -136,11 +139,45 @@ fn a_drive_that_host_toml_names() {
 
 #[test]
 fn the_drive_local_on_an_attached_host() {
-    for drives in [&[NAMED][..], &["local"][..]] {
-        let (backend, asks) = backend("local", |scratch| host_toml(scratch, drives));
-        assert_eq!(backend, Backend::None, "{drives:?}");
-        assert_eq!(asks, 0);
-    }
+    let (backend, _) = backend("local", |scratch| host_toml(scratch, &[OTHER, "local"]));
+    assert_eq!(
+        backend,
+        Backend::Cloud {
+            origin: cloud(),
+            host: HOST.to_string(),
+        }
+    );
+}
+
+/// The path of a `host.toml` in `scratch` that attaches a host serving the
+/// drive [`NAMED`], whose `stores` are `stores`, to `https://cloud.example`.
+fn host_toml_holding(scratch: &Path, stores: &[&str]) -> PathBuf {
+    let path = scratch.join("host.toml");
+    let mut attachment = attachment("https://cloud.example", &[NAMED]);
+    attachment.drives[0].stores = Some(stores.iter().map(|store| store.to_string()).collect());
+    write_attachment(&path, &attachment).unwrap();
+    path
+}
+
+#[test]
+fn a_drive_that_holds_the_store() {
+    let (backend, _) = backend(NAMED, |scratch| {
+        host_toml_holding(scratch, &["ledger", "notes"])
+    });
+    assert_eq!(
+        backend,
+        Backend::Cloud {
+            origin: cloud(),
+            host: HOST.to_string(),
+        }
+    );
+}
+
+#[test]
+fn a_drive_that_does_not_hold_the_store() {
+    let (backend, asks) = backend(NAMED, |scratch| host_toml_holding(scratch, &["ledger"]));
+    assert_eq!(backend, Backend::None);
+    assert_eq!(asks, 0, "a sync token was asked for");
 }
 
 #[test]
@@ -192,19 +229,8 @@ async fn given_notes(
 
 #[test]
 fn a_drive_given_a_sync() {
-    let state = tempfile::tempdir().unwrap();
-    let tokens = Arc::new(Refusing::default());
-    let backend = runtime().block_on(async {
-        let tasks = TaskTracker::new();
-        let store = given_notes(state.path(), NAMED, spoken(), tokens.clone(), &tasks)
-            .await
-            .unwrap();
-        let backend = store.backend().clone();
-        store.shut().await.unwrap();
-        backend
-    });
     assert_eq!(
-        backend,
+        given_backend(NAMED),
         Backend::Given {
             origin: cloud(),
             principal: PRINCIPAL.to_string(),
@@ -212,30 +238,30 @@ fn a_drive_given_a_sync() {
     );
 }
 
-#[test]
-fn the_drive_local_given_a_sync() {
+/// The backend that opening `notes_<drive>` in a scratch state folder
+/// with a sync of the test's own gives.
+fn given_backend(drive: &str) -> Backend {
     let state = tempfile::tempdir().unwrap();
     let tokens = Arc::new(Refusing::default());
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let store = given_notes(state.path(), "local", spoken(), tokens.clone(), &tasks)
+        let store = given_notes(state.path(), drive, spoken(), tokens, &tasks)
             .await
             .unwrap();
-        assert_eq!(store.backend(), &Backend::None);
-        assert!(
-            store.leader().unwrap().sync_backend().is_none(),
-            "a backend was made"
-        );
-        store
-            .commit(vec![note("note-1", "Milk.").into()])
-            .await
-            .unwrap();
+        let backend = store.backend().clone();
         store.shut().await.unwrap();
-    });
+        backend
+    })
+}
+
+#[test]
+fn the_drive_local_given_a_sync() {
     assert_eq!(
-        tokens.0.load(Ordering::SeqCst),
-        0,
-        "a sync token was asked for"
+        given_backend("local"),
+        Backend::Given {
+            origin: cloud(),
+            principal: PRINCIPAL.to_string(),
+        }
     );
 }
 
@@ -289,16 +315,18 @@ fn later_host_toml(scratch: &Path, drives: &[&str]) -> PathBuf {
     path
 }
 
-#[test]
-fn a_host_toml_of_a_later_format() {
+/// The opening of `notes_<drive>` beside a `host.toml` of the format
+/// `weir-attachment/2` that names `drives`, which must be refused, naming
+/// the file and its `format`, with no folder made and no token asked for.
+fn refused_beside_a_later_format(drive: &str, drives: &[&str]) {
     let state = tempfile::tempdir().unwrap();
     let scratch = tempfile::tempdir().unwrap();
-    let path = later_host_toml(scratch.path(), &[NAMED]);
+    let path = later_host_toml(scratch.path(), drives);
     let tokens = Arc::new(Refusing::default());
     let refusal = runtime().block_on(async {
         notes_of(
             state.path(),
-            NAMED,
+            drive,
             &path,
             tokens.clone(),
             &TaskTracker::new(),
@@ -331,11 +359,14 @@ fn a_host_toml_of_a_later_format() {
 }
 
 #[test]
+fn a_host_toml_of_a_later_format() {
+    refused_beside_a_later_format(NAMED, &[NAMED]);
+}
+
+#[test]
 fn the_drive_local_beside_a_host_toml_that_does_not_read() {
     for drives in [&[NAMED][..], &["local"][..]] {
-        let (backend, asks) = backend("local", |scratch| later_host_toml(scratch, drives));
-        assert_eq!(backend, Backend::None, "{drives:?}");
-        assert_eq!(asks, 0);
+        refused_beside_a_later_format("local", drives);
     }
 }
 

@@ -488,7 +488,12 @@ pub(crate) async fn open_with(
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
     let id = store_id(&name, &drive);
-    let backend = backend_of(&drive, opening.attached.as_ref(), opening.given.as_ref())?;
+    let backend = backend_of(
+        &name,
+        &drive,
+        opening.attached.as_ref(),
+        opening.given.as_ref(),
+    )?;
     let principal = match &backend {
         Backend::Cloud { host, .. } => Some(host.clone()),
         Backend::Given { principal, .. } => Some(principal.clone()),
