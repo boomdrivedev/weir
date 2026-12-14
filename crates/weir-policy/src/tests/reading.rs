@@ -2,7 +2,7 @@
 //! as it lands is read by rules on stated facts alone
 //! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome, take-reads-the-policy-in-the-captures-write).
 
-use crate::{Answer, Facts, People, Policy, Priority, Soaks, Stated};
+use crate::{Answer, Facts, Holds, People, Policy, Priority, Soaks, Stated};
 use jiff::Timestamp;
 use serde_json::json;
 
@@ -357,4 +357,50 @@ fn a_rule_on_a_soak_waits_as_a_capture_lands() {
             until: at("2026-12-17T09:00:00Z"),
         })
     );
+}
+
+/// The scenarios' policy of a wait: `the-rest` first, then
+/// `after-production`.
+fn waiting_policy() -> Policy {
+    policy(&format!("{THE_REST}{AFTER_PRODUCTION}"))
+}
+
+/// The name and the answer of the rule read for a wait on `rule`.
+fn waiting<'a>(policy: &'a Policy, rule: &str, soaks: &Soaks) -> Option<(&'a str, Holds)> {
+    let facts = Facts::new();
+    policy
+        .for_wait(
+            rule,
+            &soaking(&facts, soaks),
+            &People::default(),
+            at("2026-12-17T09:00:00Z"),
+        )
+        .map(|(rule, holds)| (rule.name.as_str(), holds))
+}
+
+#[test]
+fn the_waiting_rule_holds() {
+    let policy = waiting_policy();
+    let soaks = soaks(json!({"production": "2026-12-15T09:00:00Z"}));
+    assert_eq!(
+        waiting(&policy, "after-production", &soaks),
+        Some(("after-production", Holds::Now))
+    );
+}
+
+#[test]
+fn the_waiting_rule_holds_at_no_time() {
+    let policy = waiting_policy();
+    // `the-rest`, first in order, holds over any capture, and is not read.
+    assert_eq!(
+        waiting(&policy, "after-production", &Soaks::new()),
+        Some(("after-production", Holds::Never))
+    );
+}
+
+#[test]
+fn a_rule_the_policy_no_longer_holds() {
+    let policy = waiting_policy();
+    let soaks = soaks(json!({"production": "2026-12-15T09:00:00Z"}));
+    assert_eq!(waiting(&policy, "gone", &soaks), None);
 }

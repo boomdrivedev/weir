@@ -100,7 +100,7 @@ holds.
   `a_rule_on_a_soak_waits_as_a_capture_lands`. True when
   `devenv shell -- moon run policy:test-files -- tests::reading::`
   passes.
-- [ ] 3.2 `Policy::for_wait(rule, capture, people, now)` reads the one
+- [x] 3.2 `Policy::for_wait(rule, capture, people, now)` reads the one
   rule of that name over the capture's stated facts, the facts joined
   from them and its soaks, with no read fact, and gives the rule with
   its `Holds`, or none where the policy holds no rule of that name

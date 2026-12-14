@@ -133,6 +133,26 @@ impl Policy {
             now,
         )
     }
+
+    /// The rule named `rule`, read alone over a capture that answers its
+    /// wait: over its stated facts, those joined from them and its soaks,
+    /// with no read fact, at `now`, with when its match holds; or none
+    /// where the policy holds no rule of that name. The capture's host kept
+    /// the wait the rule answered at the take, and offers the capture again
+    /// once it is due, naming the rule; no other rule of the policy reads
+    /// it.
+    pub fn for_wait(
+        &self,
+        rule: &str,
+        capture: &Stated,
+        people: &People,
+        now: Timestamp,
+    ) -> Option<(&Rule, Holds)> {
+        let rule = self.rules().iter().find(|held| held.name == rule)?;
+        let mut facts = capture.with_own_fields();
+        facts.extend(&people.join(capture.facts, &Facts::new()));
+        Some((rule, rule.when.holds(&facts, capture.soaks, now)))
+    }
 }
 
 impl Rule {
