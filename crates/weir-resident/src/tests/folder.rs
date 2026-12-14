@@ -1,16 +1,18 @@
 //! A store lies in its own folder of its tool's data folder or state
 //! folder, a new store lies in the data folder unless the cloud is its
-//! backend, one leader holds it, and it keeps its client id in its folder
-//! (tool-stores).
+//! backend, a store opens where it lies, one leader holds it, and it
+//! keeps its client id in its folder (tool-stores).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+use weir_attach::Origin;
 
 use super::backend::{given, host_toml, Refusing};
-use super::{folders, note, runtime, schema, spoken};
+use super::commit::notes_of;
+use super::{folders, note, runtime, schema, spoken, HOST};
 use crate::store::{open, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK, STORES};
 use crate::sync::{Attached, Backend};
 
@@ -36,7 +38,9 @@ async fn notes(root: &Path, tasks: &TaskTracker) -> Result<OpenStore, OpenError>
 }
 
 /// The `host.toml` at `path`, with a source of tokens that refuses each
-/// ask, so that the store's sync reaches no network.
+/// ask, so that the store's sync reaches no network. Its origin, where
+/// [`host_toml`] writes it, is `https://cloud.example`, which no server
+/// answers.
 fn attached(path: &Path) -> Attached {
     Attached {
         host_toml: path.to_path_buf(),
@@ -58,6 +62,21 @@ fn made(root: &Path, with: impl FnOnce(&mut Opening)) -> PathBuf {
         store.shut().await.unwrap();
         folder
     })
+}
+
+/// Opens `notes_<DRIVE>` with the folders of `root` and the `host.toml`
+/// at `path`.
+async fn drive_notes(root: &Path, path: &Path, tasks: &TaskTracker) -> OpenStore {
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
+    opening.attached = Some(attached(path));
+    open(opening, tasks, CancellationToken::new())
+        .await
+        .expect("the store opens")
+}
+
+/// The note `id` with the text `text`, as [`notes_of`] reads it.
+fn row(id: &str, text: &str) -> (String, String) {
+    (id.to_string(), text.to_string())
 }
 
 /// Fails the test where `folder` is there.
@@ -239,4 +258,39 @@ fn a_drive_given_a_sync() {
     );
     assert!(folder.is_dir(), "{} is not there", folder.display());
     not_there(&folders.data.join(STORES).join(notes_of_the_drive()));
+}
+
+#[test]
+fn a_drive_that_joins_the_cloud() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    let folders = folders(root.path());
+    let folder = folders.data.join(STORES).join(notes_of_the_drive());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let first = drive_notes(root.path(), &path, &tasks).await;
+        assert_eq!(first.backend(), &Backend::None);
+        first
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        first.shut().await.unwrap();
+        assert_eq!(host_toml(scratch.path(), &[DRIVE]), path);
+        let again = drive_notes(root.path(), &path, &tasks).await;
+        assert_eq!(again.folder(), folder);
+        assert_eq!(
+            again.backend(),
+            &Backend::Cloud {
+                origin: Origin::of_address("https://cloud.example").unwrap(),
+                host: HOST.to_string(),
+            }
+        );
+        assert_eq!(
+            notes_of(&again.store().unwrap()),
+            vec![row("note-1", "Milk.")]
+        );
+        again.shut().await.unwrap();
+    });
+    not_there(&folders.state.join(STORES).join(notes_of_the_drive()));
 }
