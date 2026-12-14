@@ -7,10 +7,13 @@
 //! - **The store** ([`store`], [`sync`], [`health`]): the one way that a
 //!   tool opens its store for a drive on its host, led by one process, and
 //!   its sync with the store's object in the cloud, while `host.toml` names
-//!   its drive or through a sync that the tool gives of its own, the
-//!   cloud's origin, its principal and its source of sync tokens
+//!   its drive and the drive holds the store, or through a sync that the
+//!   tool gives of its own, the cloud's origin, its principal and its
+//!   source of sync tokens, for every drive alike
 //!   (a-tool-opens-its-store-for-a-drive-through-weir-resident,
 //!   a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+//!   a-drive-is-the-same-with-or-without-the-cloud,
+//!   a-drive-that-gives-no-stores-holds-every-store,
 //!   a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
 //!   The store's events and its client id lie in its folder, and no secret
 //!   lies in a file, a line or a log. An open store answers its sync's
