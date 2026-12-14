@@ -48,7 +48,7 @@ mod base {
 
 mod store {
     use super::*;
-    use crate::store::LOCAL;
+    use crate::store::{LOCAL, STORES};
     use crate::sync::Backend;
     use crate::tests::{test_store, test_store_spoken, written};
 
@@ -76,6 +76,17 @@ mod store {
                 .unwrap();
             assert_eq!(rows[0]["text"], "Milk.");
             assert!(store.folder().starts_with(kit.state()));
+        });
+    }
+
+    #[test]
+    fn the_kits_store_lies_in_its_data_folder() {
+        kit::run(Setup::default(), |kit| async move {
+            let store = kit.store(test_store(), test_store_spoken()).await;
+            let id = format!("{}_{LOCAL}", kit::STORE);
+            assert_eq!(store.folder(), kit.data().join(STORES).join(&id));
+            let elsewhere = kit.state().join(STORES).join(&id);
+            assert!(!elsewhere.exists(), "{} is there", elsewhere.display());
         });
     }
 }

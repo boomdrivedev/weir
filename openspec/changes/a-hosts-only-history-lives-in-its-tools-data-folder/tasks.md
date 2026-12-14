@@ -36,7 +36,7 @@ names a tool (`weirs-code-names-no-tool-of-the-family-and-no-source`,
 ## 5. The kit's data folder
 
 - [x] 5.1 Add `tests::kit::base::the_data_folder_goes_with_the_kit`: a file that the test writes in `kit.data()` is there for the test, and the folder is gone after the kit's end (resident-test-kit, "The data folder of a kit"). True when `devenv shell -- moon run resident:test-files -- tests::kit::base::the_data_folder_goes_with_the_kit` passes.
-- [ ] 5.2 Add `tests::kit::store::the_kits_store_lies_in_its_data_folder`: the kit's store's folder is `stores/kit_local/` of `kit.data()`, and `kit.state()` holds no `stores/kit_local` (resident-test-kit, "The kit's store lies in its data folder"). True when `devenv shell -- moon run resident:test-files -- tests::kit::store::the_kits_store_lies_in_its_data_folder` passes.
+- [x] 5.2 Add `tests::kit::store::the_kits_store_lies_in_its_data_folder`: the kit's store's folder is `stores/kit_local/` of `kit.data()`, and `kit.state()` holds no `stores/kit_local` (resident-test-kit, "The kit's store lies in its data folder"). True when `devenv shell -- moon run resident:test-files -- tests::kit::store::the_kits_store_lies_in_its_data_folder` passes.
 
 ## 6. The change's specs
 
