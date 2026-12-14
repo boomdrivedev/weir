@@ -66,7 +66,7 @@ holds.
   each with the facts, soaks and times of its scenario. True when
   `devenv shell -- moon run policy:test-files -- tests::matching::`
   passes.
-- [ ] 2.2 `src/tests/matching.rs` holds one property test,
+- [x] 2.2 `src/tests/matching.rs` holds one property test,
   `a_soak_holds_exactly_from_its_start_plus_its_span`, that generates a
   start, an offset to spell it with, a span and the time given, and
   finds that a soak over the spelled start holds now exactly where the

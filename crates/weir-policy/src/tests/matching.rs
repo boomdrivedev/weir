@@ -5,7 +5,9 @@
 //! a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
 
 use crate::{Facts, Holds, Match, People, Policy, Soaks, Span, Value};
-use jiff::Timestamp;
+use jiff::tz::{Offset, TimeZone};
+use jiff::{SignedDuration, Timestamp};
+use proptest::prelude::*;
 use serde_json::json;
 
 /// The match a rule's `when` spells.
@@ -265,4 +267,40 @@ fn not_around_a_soak_is_read_now() {
         Match::Not(Box::new(soak("production", "1d"))).holds(&facts, &soaks, now()),
         Holds::Never
     );
+}
+
+proptest! {
+    // A start spelled with any offset, a span of any unit, and a time given
+    // at, just before, just after, long before or long after the start plus
+    // the span (a-rule-over-every-input-is-one-property-test).
+    #[test]
+    fn a_soak_holds_exactly_from_its_start_plus_its_span(
+        start in 946_684_800_i64..4_102_444_800,
+        offset in -1439_i32..=1439,
+        count in 0_i64..=100_000,
+        unit in prop::sample::select(vec!['m', 'h', 'd']),
+        past in prop_oneof![
+            Just(0_i64),
+            Just(-1_i64),
+            Just(1_i64),
+            -10_000_000_000_i64..1_000_000_000,
+        ],
+    ) {
+        let start = Timestamp::from_second(start).expect("a start");
+        let zone = TimeZone::fixed(Offset::from_seconds(offset * 60).expect("an offset"));
+        let spelled = start.to_zoned(zone).strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
+        let soaks = Soaks::stated(&json!({ "production": spelled })).expect("stated soaks");
+        let span = Span::parse(&format!("{count}{unit}")).expect("a span");
+        let due = start.checked_add(span.duration()).expect("a due time");
+        let now = due
+            .checked_add(SignedDuration::from_secs(past))
+            .expect("a time given");
+        let holds = Match::Soak {
+            installation: "production".into(),
+            soak_time: span,
+        }
+        .holds(&Facts::new(), &soaks, now);
+        let expected = if now >= due { Holds::Now } else { Holds::At(due) };
+        prop_assert_eq!(holds, expected, "{} at {}", spelled, now);
+    }
 }
