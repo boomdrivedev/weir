@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 57,
+  "branch": "bolt/a-hosts-only-history-is-kept-in-its-data-folder",
+  "head": "cce342fed2c1d6150c06067a1daae06d20386a1e",
+  "from": {
+    "agent": "fix/a-hosts-only-history-is-kept-in-its-data-folder-1",
+    "worktree": "fix/a-hosts-only-history-is-kept-in-its-data-folder-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--a-hosts-only-history-is-kept-in-its-data-folder-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-14T19:03:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "0c3fa28aa7b5b17fba700ef5e98f84f7d1b2fbf2",
+    "on": "9282e41efae45d1cb9698f9d0c4dd7bfb442498b",
+    "submissions": [
+      57
+    ]
+  },
+  "result": "passed",
+  "landed_as": "0b10bbb87e37800e50ac13bbb91740e93fcb082c",
+  "drive": "local",
+  "under_test_ms": 24000,
+  "span": "00-b4b823d9402eeb7de838dbd0e2fc469e-4820af2dc0897637-01"
+}

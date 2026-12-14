@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-hosts-only-history-is-kept-in-its-data-folder",
+  "log": "sluice/log@1",
+  "base": "0b10bbb87e37800e50ac13bbb91740e93fcb082c",
+  "verified": true,
+  "covered_by": {
+    "at": "0b10bbb87e37800e50ac13bbb91740e93fcb082c",
+    "result": "passed",
+    "ran": 0,
+    "replayed": 10
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "0b10bbb87e37800e50ac13bbb91740e93fcb082c",
+  "kept": "2026-12-14T19:03:57Z"
+}
