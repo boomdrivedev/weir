@@ -252,3 +252,57 @@ fn named_a_name_that_is_no_drives_id() {
         "the drive `my work` was named, and the host lists no drive of that id or that name, and `my work` is not a drive's id, which is letters, digits, `-` and `_`"
     );
 }
+
+/// The ask of a tool that runs in `repository` and names no drive.
+fn running_in(repository: &str) -> DriveAsk<'_> {
+    DriveAsk {
+        repository: Some(repository),
+        ..DriveAsk::default()
+    }
+}
+
+#[test]
+fn repository_by_an_earlier_name() {
+    let mut d1 = kept("d1", None, &["example/notes"]);
+    d1.repositories[0].was = vec!["other/notes".into()];
+    let drives = listed(vec![d1], None);
+    assert_eq!(
+        take(&drives, running_in("Other/Notes")),
+        ("d1".into(), DriveFrom::Repository)
+    );
+}
+
+#[test]
+fn repository_that_two_drives_keep() {
+    let drives = listed(
+        vec![
+            kept("d1", None, &["example/notes"]),
+            kept("d2", None, &["example/notes"]),
+        ],
+        Some("d1"),
+    );
+    let error = drives.take_drive(&running_in("example/notes")).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::TwoDrivesKeep {
+            repository: "example/notes".into(),
+            ids: vec!["d1".into(), "d2".into()],
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "no drive was named, and the host lists 2 drives that keep `example/notes`, `d1` and `d2`: name the drive"
+    );
+}
+
+#[test]
+fn repository_that_no_drive_keeps() {
+    let drives = listed(
+        vec![kept("d1", None, &["example/notes"]), kept("d2", None, &[])],
+        Some("d2"),
+    );
+    assert_eq!(
+        take(&drives, running_in("example/site")),
+        ("d2".into(), DriveFrom::Default)
+    );
+}
