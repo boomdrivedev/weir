@@ -31,7 +31,7 @@ names a tool (`weirs-code-names-no-tool-of-the-family-and-no-source`,
 
 ## 4. An opening that cannot look for a store's folder is refused
 
-- [ ] 4.1 Add `tests::folder::a_data_folder_whose_stores_is_a_file`: with a file named `stores` in the data folder, the opening of `notes_<drive>` with a `host.toml` that names `<drive>` is refused with `OpenError::Folder`, naming `<data>/stores/notes_<drive>`, and the state folder holds no `stores/notes_<drive>`. True when `devenv shell -- moon run resident:test-files -- tests::folder::a_data_folder_whose_stores_is_a_file` passes.
+- [x] 4.1 Add `tests::folder::a_data_folder_whose_stores_is_a_file`: with a file named `stores` in the data folder, the opening of `notes_<drive>` with a `host.toml` that names `<drive>` is refused with `OpenError::Folder`, naming `<data>/stores/notes_<drive>`, and the state folder holds no `stores/notes_<drive>`. True when `devenv shell -- moon run resident:test-files -- tests::folder::a_data_folder_whose_stores_is_a_file` passes.
 
 ## 5. The kit's data folder
 

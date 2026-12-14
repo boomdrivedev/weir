@@ -1,7 +1,8 @@
 //! A store lies in its own folder of its tool's data folder or state
 //! folder, a new store lies in the data folder unless the cloud is its
-//! backend, a store opens where it lies, one leader holds it, and it
-//! keeps its client id in its folder (tool-stores).
+//! backend, a store opens where it lies, an opening that cannot look for
+//! a store's folder is refused, one leader holds it, and it keeps its
+//! client id in its folder (tool-stores).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -377,4 +378,35 @@ fn a_store_that_lies_in_both_folders() {
         store.shut().await.unwrap();
     });
     assert_eq!(bytes_under(&beside), kept);
+}
+
+#[test]
+fn a_data_folder_whose_stores_is_a_file() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = host_toml(scratch.path(), &[DRIVE]);
+    let folders = folders(root.path());
+    std::fs::create_dir_all(&folders.data).unwrap();
+    std::fs::write(folders.data.join(STORES), "not a folder").unwrap();
+    let refusal = runtime().block_on(async {
+        let mut opening = Opening::new(&folders, "notes", DRIVE, schema(), spoken());
+        opening.attached = Some(attached(&path));
+        open(opening, &TaskTracker::new(), CancellationToken::new())
+            .await
+            .expect_err("the opening is refused")
+    });
+    let looked = folders.data.join(STORES).join(notes_of_the_drive());
+    match &refusal {
+        OpenError::Folder { folder, why } => {
+            assert_eq!(folder, &looked);
+            assert!(
+                why.starts_with("weir could not tell whether the store is there: "),
+                "{why}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    let words = refusal.to_string();
+    assert!(words.contains(&looked.display().to_string()), "{words}");
+    not_there(&folders.state.join(STORES).join(notes_of_the_drive()));
 }
