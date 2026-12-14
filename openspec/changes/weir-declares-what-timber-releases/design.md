@@ -316,8 +316,10 @@ Every other case's `timber.toml` is TOML, which taplo formats and
 ### 8. The claim
 
 Decisions 1 to 6 are proposed to Boom as one decision that binds weir,
-`weir-is-one-timber-component-over-what-a-build-of-weir-reads`, with
-this design as its origin. It waits for the person's accept.
+`weir-is-one-timber-component-over-what-a-build-of-weir-reads@04b8e9d98e5b`,
+with this design as its origin and
+`a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it@d130dd4a3ec3`
+as its cause. It waits for the person's accept.
 
 ## Risks / Trade-offs
 
