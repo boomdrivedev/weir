@@ -71,6 +71,7 @@ pub(crate) fn attachment(origin: &str, drives: &[&str]) -> Attachment {
             .map(|id| Drive {
                 id: id.to_string(),
                 name: None,
+                stores: None,
             })
             .collect(),
         tools: Default::default(),

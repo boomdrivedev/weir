@@ -4,7 +4,9 @@
 //! The file records its format, the host's id, its account, the cloud's
 //! origin and the drives the host serves, and holds no secret
 //! (each-key-of-host-toml-names-what-it-holds). Those top-level keys are
-//! weir's, and a drive's table allows no keys beyond `id` and `name`. Any
+//! weir's, and a drive's table holds `id`, `name` and `stores`, the stores
+//! that the cloud keeps for the drive, and no other key
+//! (a-drive-that-gives-no-stores-holds-every-store). Any
 //! other top-level key belongs to a tool: reading returns it unchanged, and
 //! writing puts it after weir's keys.
 
@@ -49,6 +51,21 @@ pub struct Drive {
     pub id: String,
     /// The drive's name, if the cloud gave one.
     pub name: Option<String>,
+    /// The names of the stores that the cloud keeps for the drive, where
+    /// the file gives them. `None` holds every store, and an empty list
+    /// none (a-drive-that-gives-no-stores-holds-every-store).
+    pub stores: Option<Vec<String>>,
+}
+
+impl Drive {
+    /// Whether the drive holds the store `store`: where its `stores` names
+    /// it, or where it gives no `stores`
+    /// (a-drive-that-gives-no-stores-holds-every-store).
+    pub fn holds(&self, store: &str) -> bool {
+        self.stores
+            .as_ref()
+            .is_none_or(|stores| stores.iter().any(|name| name == store))
+    }
 }
 
 /// One problem with a `host.toml`: the key at fault, and why.
@@ -225,8 +242,8 @@ pub(crate) fn parse(text: &str) -> Result<Attachment, Vec<Refusal>> {
     }
 }
 
-/// Parses the `drives` array. Each drive is a table with an `id` and an
-/// optional `name`, and nothing else.
+/// Parses the `drives` array. Each drive is a table with an `id`, an
+/// optional `name` and optional `stores`, and nothing else.
 fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec<Drive>> {
     let tables = match value {
         None => {
@@ -282,17 +299,47 @@ fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec
                 None
             }
         };
+        let stores = match table.remove("stores") {
+            None => None,
+            Some(value) => match texts(value) {
+                Ok(stores) => Some(stores),
+                Err(reason) => {
+                    refusals.push(Refusal::new(&format!("{at}.stores"), reason));
+                    None
+                }
+            },
+        };
         for key in table.keys() {
             refusals.push(Refusal::new(
                 &format!("{at}.{key}"),
-                "is no key of a drive, which holds `id` and `name` alone",
+                "is no key of a drive, which holds `id`, `name` and `stores` alone",
             ));
         }
         if let Some(id) = id {
-            drives.push(Drive { id, name });
+            drives.push(Drive { id, name, stores });
         }
     }
     (refusals.len() == before).then_some(drives)
+}
+
+/// The texts of an array of text, or why `value` is not one.
+pub(crate) fn texts(value: toml::Value) -> Result<Vec<String>, String> {
+    let toml::Value::Array(items) = value else {
+        return Err(format!(
+            "is {}, and weir reads an array of text",
+            kind(&value)
+        ));
+    };
+    items
+        .into_iter()
+        .map(|item| match item {
+            toml::Value::String(text) => Ok(text),
+            other => Err(format!(
+                "holds {}, and weir reads an array of text",
+                kind(&other)
+            )),
+        })
+        .collect()
 }
 
 /// Whether `text` is a host's id: `hst-` followed by 32 lowercase hex
@@ -307,7 +354,7 @@ pub(crate) fn is_host_id(text: &str) -> bool {
 }
 
 /// The type of a TOML value, as an error message describes it.
-fn kind(value: &toml::Value) -> &'static str {
+pub(crate) fn kind(value: &toml::Value) -> &'static str {
     match value {
         toml::Value::String(_) => "text",
         toml::Value::Integer(_) => "a whole number",
@@ -436,6 +483,8 @@ pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
         id: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stores: Option<&'a [String]>,
     }
     let written = Written {
         format: FORMAT,
@@ -448,6 +497,7 @@ pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
             .map(|drive| WrittenDrive {
                 id: &drive.id,
                 name: drive.name.as_deref(),
+                stores: drive.stores.as_deref(),
             })
             .collect(),
         tools: &attachment.tools,
