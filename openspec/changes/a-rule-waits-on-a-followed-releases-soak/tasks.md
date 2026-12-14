@@ -16,7 +16,8 @@ rests on, by the names design.md gives
 names a tool of the family or a source
 (`weirs-test-code-names-no-tool-either`): installations, rules and keys
 are plain examples, such as `production`, `after-production` and
-`release/x/1.4.1`. Where a task's words differ from design.md, design.md
+`release/x/1.4.1`, and a doc never names a claim whose name holds a
+tool's name, but says that claim's point in plain words. Where a task's words differ from design.md, design.md
 holds.
 
 ## 1. The soaks of a capture
@@ -116,8 +117,12 @@ holds.
   several soaks under `all` and `any`, a soak under `not`, and its
   example rules. The docs of `Holds`, `Answer`, `Match::holds`,
   `Policy::for_wait` and `Soaks` say their point and name
-  `a-soak-names-an-installation-and-a-duration-in-timber-and-weir` and
-  `a-rules-soak-waits-as-a-row-in-millpond`. `src/lib.rs`'s crate doc
+  `a-soak-names-an-installation-and-a-duration-in-timber-and-weir`;
+  those of `Holds`, `Answer`, `Match::holds` and `Policy::for_wait` say
+  in plain words that weir answers the instant a rule holds at and reads
+  no clock after the take, and that the capture's host keeps the wait
+  and offers the capture again once it is due, naming the rule, which
+  alone reads it. `src/lib.rs`'s crate doc
   and `src/reading.rs`'s module doc name a capture's soaks beside its
   facts and age. True when
   `devenv shell -- moon run policy:lint policy:format` passes.
@@ -187,9 +192,14 @@ holds.
   passes.
 - [ ] 4.5 The docs of `Taken::rule_wait`, `RuleWait`, `RuleMove`'s
   signal, `Offer`'s `soaks` and `wait`, and `Capture`'s soaks and wait
-  say their point and name `a-rules-soak-waits-as-a-row-in-millpond`;
-  `take_offer`'s doc names a rule that waits and a capture that answers
-  a wait. True when
+  say their point and name
+  `a-soak-names-an-installation-and-a-duration-in-timber-and-weir`;
+  those of a wait say in plain words that the take hands the instant
+  the rule holds at, that the capture's host keeps the wait in its own
+  store and offers the capture again once it is due, naming the rule and
+  the signal that waits, and that only that rule reads it, with no clock
+  read after the take. `take_offer`'s doc names a rule that waits and a
+  capture that answers a wait. True when
   `devenv shell -- moon run capture:lint capture:format` passes.
 - [ ] 4.6 No file of weir-capture names a tool of the family, the
   changed modules among them. True when
@@ -206,7 +216,9 @@ holds.
   naming `wait`, a capture that answers a wait, naming `wait_signal`,
   and a rule's move of any signal but `<key>#1`, naming `signal`, and
   writes nothing for it (design decision 8); its doc names
-  `a-rules-soak-waits-as-a-row-in-millpond`. `src/tests/rules.rs` holds
+  `a-soak-names-an-installation-and-a-duration-in-timber-and-weir` and
+  says in plain words that each tool's own store keeps a rule's wait, so
+  the inbox's layout keeps none. `src/tests/rules.rs` holds
   `a_capture_given_with_a_rules_wait`, `a_capture_that_answers_a_wait`
   and `a_rules_move_of_another_captures_signal`. True when
   `devenv shell -- moon run signals:test-files -- tests::rules::`
