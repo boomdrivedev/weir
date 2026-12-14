@@ -17,6 +17,7 @@ mod policy;
 mod refusals;
 mod retry;
 mod schema;
+mod secret;
 mod socket;
 mod sources;
 mod statement;
