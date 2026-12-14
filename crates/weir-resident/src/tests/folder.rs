@@ -3,6 +3,7 @@
 //! backend, a store opens where it lies, one leader holds it, and it
 //! keeps its client id in its folder (tool-stores).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -99,6 +100,21 @@ async fn drive_notes(root: &Path, path: &Path, tasks: &TaskTracker) -> OpenStore
 /// The note `id` with the text `text`, as [`notes_of`] reads it.
 fn row(id: &str, text: &str) -> (String, String) {
     (id.to_string(), text.to_string())
+}
+
+/// Each file under `folder`, by its path, with its bytes.
+fn bytes_under(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut files = BTreeMap::new();
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files.extend(bytes_under(&path));
+        } else {
+            let bytes = std::fs::read(&path).unwrap();
+            files.insert(path, bytes);
+        }
+    }
+    files
 }
 
 /// Fails the test where `folder` is there.
@@ -336,4 +352,29 @@ fn a_store_that_lies_in_the_state_folder() {
         store.shut().await.unwrap();
     });
     not_there(&folders.data.join(STORES).join("notes_local"));
+}
+
+#[test]
+fn a_store_that_lies_in_both_folders() {
+    let root = tempfile::tempdir().unwrap();
+    let folders = folders(root.path());
+    written_in(&folders.data, "n1", "In the data folder.");
+    written_in(&folders.state, "n2", "In the state folder.");
+    let beside = folders.state.join(STORES).join("notes_local");
+    let kept = bytes_under(&beside);
+    assert!(!kept.is_empty(), "{} holds no file", beside.display());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let store = notes_in(&folders, &tasks).await.expect("the store opens");
+        assert_eq!(
+            store.folder(),
+            folders.data.join(STORES).join("notes_local")
+        );
+        assert_eq!(
+            notes_of(&store.store().unwrap()),
+            vec![row("n1", "In the data folder.")]
+        );
+        store.shut().await.unwrap();
+    });
+    assert_eq!(bytes_under(&beside), kept);
 }
