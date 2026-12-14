@@ -45,7 +45,7 @@ holds.
 
 ## 2. A match answers when it holds
 
-- [ ] 2.1 `Match` gains `Soak { installation, soak_time }`, and
+- [x] 2.1 `Match` gains `Soak { installation, soak_time }`, and
   `Holds` answers `Now`, `At(<instant>)` or `Never`.
   `Match::holds(facts, soaks, now)` answers as design decisions 3 and 4
   say: a soak at its start plus its span, that time included, and at no

@@ -17,6 +17,7 @@ use weir_cadence::Schedule;
 
 use crate::fact::{is_text, sort, Facts, Value};
 use crate::people::{document, path, required_text, tables, text, unnamed, SettingsError};
+use crate::soak::{instant, Soaks};
 
 /// A keeper's rules for one inbox, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -125,6 +126,36 @@ pub enum Match {
     },
     /// `{ older = "<span>" }`: the capture's age past a span.
     Older(Span),
+    /// `{ installation = "<name>", soak_time = "<span>" }`: the
+    /// installation's soak of the version past a span.
+    Soak {
+        /// The installation, as its publisher names it.
+        installation: String,
+        /// The span its soak lasts.
+        soak_time: Span,
+    },
+}
+
+/// When a match holds: now, at a later instant, or at no time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holds {
+    /// At the time given, or before it.
+    Now,
+    /// At this instant, later than the time given, and from then on.
+    At(Timestamp),
+    /// At no time.
+    Never,
+}
+
+impl Holds {
+    /// Now where `holds`, and at no time otherwise.
+    fn now_if(holds: bool) -> Holds {
+        if holds {
+            Holds::Now
+        } else {
+            Holds::Never
+        }
+    }
 }
 
 /// How a fact is compared.
@@ -183,23 +214,53 @@ impl fmt::Display for Span {
 }
 
 impl Match {
-    /// Whether the match holds over `facts` and a capture's age
-    /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome),
-    /// none where its event time cannot be read. A fact of several values
-    /// holds a comparison when any value does, and a fact absent holds no
-    /// `is`, `in` or `contains`; `contains` evens the case of both texts;
-    /// `older` holds when the age is past its span, strictly; an `all` of
-    /// none holds and an `any` of none does not
+    /// When the match holds over `facts` and `soaks` at `now`: now, at a
+    /// later instant, or at no time. A fact's test and the capture's
+    /// `older` hold now or at no time. A fact of several values holds a
+    /// comparison when any value does, and a fact absent holds no `is`,
+    /// `in` or `contains`; `contains` evens the case of both texts
     /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
-    /// It reads nothing but its arguments.
-    pub fn holds(&self, facts: &Facts, age: Option<SignedDuration>) -> bool {
+    /// `older` reads the `event_at` fact against `now`, and holds when the
+    /// age is past its span, strictly. A soak holds at its start plus its
+    /// span, that instant included, and at no time where `soaks` holds no
+    /// start for its installation
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    /// `all` holds at no time where a part does, and else at the latest
+    /// time of its parts, so an `all` of none holds now; `any` holds now
+    /// where a part does, and else at the earliest time of its parts, or at
+    /// no time, so an `any` of none holds at no time; `not` holds now where
+    /// its match does not hold now, and at no time otherwise. It reads
+    /// nothing but its arguments.
+    pub fn holds(&self, facts: &Facts, soaks: &Soaks, now: Timestamp) -> Holds {
         match self {
-            Match::All(matches) => matches.iter().all(|one| one.holds(facts, age)),
-            Match::Any(matches) => matches.iter().any(|one| one.holds(facts, age)),
-            Match::Not(one) => !one.holds(facts, age),
+            Match::All(matches) => {
+                let mut holds = Holds::Now;
+                for one in matches {
+                    match (one.holds(facts, soaks, now), holds) {
+                        (Holds::Never, _) => return Holds::Never,
+                        (Holds::At(at), Holds::At(held)) if held >= at => {}
+                        (Holds::At(at), _) => holds = Holds::At(at),
+                        (Holds::Now, _) => {}
+                    }
+                }
+                holds
+            }
+            Match::Any(matches) => {
+                let mut holds = Holds::Never;
+                for one in matches {
+                    match (one.holds(facts, soaks, now), holds) {
+                        (Holds::Now, _) => return Holds::Now,
+                        (Holds::At(at), Holds::At(held)) if held <= at => {}
+                        (Holds::At(at), _) => holds = Holds::At(at),
+                        (Holds::Never, _) => {}
+                    }
+                }
+                holds
+            }
+            Match::Not(one) => Holds::now_if(one.holds(facts, soaks, now) != Holds::Now),
             Match::Fact { name, test } => {
                 let values = facts.get(name).unwrap_or_default();
-                match test {
+                Holds::now_if(match test {
                     Test::Is(value) => values.contains(value),
                     Test::In(list) => values.iter().any(|value| list.contains(value)),
                     Test::Exists(exists) => !values.is_empty() == *exists,
@@ -209,11 +270,40 @@ impl Match {
                             matches!(value, Value::Text(held) if held.to_lowercase().contains(&text))
                         })
                     }
-                }
+                })
             }
-            Match::Older(span) => age.is_some_and(|age| age > span.duration()),
+            Match::Older(span) => {
+                Holds::now_if(age(facts, now).is_some_and(|age| age > span.duration()))
+            }
+            Match::Soak {
+                installation,
+                soak_time,
+            } => match soaks
+                .get(installation)
+                .and_then(|start| start.checked_add(soak_time.duration()).ok())
+            {
+                None => Holds::Never,
+                Some(at) if at <= now => Holds::Now,
+                Some(at) => Holds::At(at),
+            },
         }
     }
+}
+
+/// The capture's age at `now`, read from its `event_at` fact
+/// (an-event-time-is-the-time-at-the-source), none where it holds none
+/// that reads as a time.
+fn age(facts: &Facts, now: Timestamp) -> Option<SignedDuration> {
+    let event_at =
+        facts
+            .get("event_at")
+            .unwrap_or_default()
+            .iter()
+            .find_map(|value| match value {
+                Value::Text(text) => instant(text),
+                _ => None,
+            })?;
+    Some(now.duration_since(event_at))
 }
 
 impl Rule {

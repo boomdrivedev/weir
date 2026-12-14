@@ -10,11 +10,12 @@
 //! (no-crate-keeps-state-or-outlives-its-call,
 //! a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
 
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 
 use crate::fact::{sort, Facts, Sort, Value};
 use crate::people::People;
-use crate::policy::{Match, Policy, Rule};
+use crate::policy::{Holds, Match, Policy, Rule};
+use crate::soak::Soaks;
 
 /// A capture's stated facts, with the offer's own fields a rule reads as
 /// stated facts (a-fact-is-a-name-with-values-of-one-of-three-sorts).
@@ -28,6 +29,9 @@ pub struct Stated<'a> {
     pub title: Option<&'a str>,
     /// Its event time, in RFC 3339 with its offset, as offered.
     pub event_at: &'a str,
+    /// The soaks its offer stated
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    pub soaks: &'a Soaks,
 }
 
 impl Stated<'_> {
@@ -41,14 +45,6 @@ impl Stated<'_> {
         }
         facts.push("event_at", Value::Text(self.event_at.to_string()));
         facts
-    }
-
-    /// The capture's age at `now`, read from its event time
-    /// (an-event-time-is-the-time-at-the-source), none where that cannot be
-    /// read.
-    fn age(&self, now: Timestamp) -> Option<SignedDuration> {
-        let event_at: Timestamp = self.event_at.parse().ok()?;
-        Some(now.duration_since(event_at))
     }
 }
 
@@ -66,10 +62,9 @@ impl Policy {
         let mut facts = capture.with_own_fields();
         facts.extend(read);
         facts.extend(&people.join(capture.facts, read));
-        let age = capture.age(now);
         self.rules()
             .iter()
-            .find(|rule| rule.when.holds(&facts, age))
+            .find(|rule| rule.when.holds(&facts, capture.soaks, now) == Holds::Now)
     }
 
     /// The first rule, in the policy's order, that names no read fact nor
@@ -79,11 +74,10 @@ impl Policy {
     pub fn for_capture(&self, capture: &Stated, people: &People, now: Timestamp) -> Option<&Rule> {
         let mut facts = capture.with_own_fields();
         facts.extend(&people.join(capture.facts, &Facts::new()));
-        let age = capture.age(now);
         self.rules()
             .iter()
             .filter(|rule| !rule.names_a_read_fact())
-            .find(|rule| rule.when.holds(&facts, age))
+            .find(|rule| rule.when.holds(&facts, capture.soaks, now) == Holds::Now)
     }
 }
 
@@ -101,6 +95,6 @@ fn names_a_read_fact(when: &Match) -> bool {
         Match::All(matches) | Match::Any(matches) => matches.iter().any(names_a_read_fact),
         Match::Not(one) => names_a_read_fact(one),
         Match::Fact { name, .. } => sort(name) == Some(Sort::Read) || name.starts_with("speaker."),
-        Match::Older(_) => false,
+        Match::Older(_) | Match::Soak { .. } => false,
     }
 }

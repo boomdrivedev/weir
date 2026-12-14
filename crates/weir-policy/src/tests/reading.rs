@@ -2,7 +2,7 @@
 //! as it lands is read by rules on stated facts alone
 //! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome, take-reads-the-policy-in-the-captures-write).
 
-use crate::{Facts, People, Policy, Priority, Stated};
+use crate::{Facts, People, Policy, Priority, Soaks, Stated};
 use jiff::Timestamp;
 use serde_json::json;
 
@@ -24,12 +24,15 @@ fn read(facts: serde_json::Value) -> Facts {
     Facts::read(&facts).expect("read facts")
 }
 
+static NO_SOAKS: Soaks = Soaks::new();
+
 fn capture<'a>(facts: &'a Facts, source: &'a str, title: Option<&'a str>) -> Stated<'a> {
     Stated {
         facts,
         source,
         title,
         event_at: "2026-11-12T09:00:00+01:00",
+        soaks: &NO_SOAKS,
     }
 }
 

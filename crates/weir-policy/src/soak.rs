@@ -64,8 +64,10 @@ const NOT_SOAKS: &str = "is not an object of each installation's name and the st
 
 impl Soaks {
     /// No soaks.
-    pub fn new() -> Soaks {
-        Soaks::default()
+    pub const fn new() -> Soaks {
+        Soaks {
+            soaks: BTreeMap::new(),
+        }
     }
 
     /// Whether there are none.
