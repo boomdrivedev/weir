@@ -79,7 +79,7 @@ pub struct Refusal {
 }
 
 impl Refusal {
-    fn new(key: &str, reason: impl Into<String>) -> Self {
+    pub(crate) fn new(key: &str, reason: impl Into<String>) -> Self {
         Self {
             key: key.to_string(),
             reason: reason.into(),
