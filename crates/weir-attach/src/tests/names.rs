@@ -53,7 +53,11 @@ fn the_code_names_no_tool_of_the_family() {
     for read in [
         "src/lib.rs",
         "src/socket.rs",
+        "src/drives.rs",
+        "src/resolve.rs",
         "src/tests/socket.rs",
+        "src/tests/drives.rs",
+        "src/tests/resolve.rs",
         "tests/cloud.rs",
     ] {
         assert!(
