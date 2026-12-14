@@ -1,0 +1,48 @@
+# Tasks
+
+One agent works these in order, after reading this change: its proposal,
+its design and its specs. `weir-attach`'s unit tests are in
+`crates/weir-attach/src/tests/`, one module for each source module, each
+declared in `src/tests/mod.rs`: the new `drives.rs` and `resolve.rs`
+beside `attachment.rs` and `attach.rs`. `weir-resident`'s are in
+`crates/weir-resident/src/tests/`. Each test writes its files in a
+scratch folder from `tempfile` and reaches no network
+(`logic-is-tested-as-units-and-few-tests-run-the-binary`). Each test is
+named for its scenario in snake case, after the prefix that its task
+names, so the task's one filter runs it. A project's `test-files` task
+runs `cargo test -p <crate>` with what follows `--`. Each doc comment
+says its point or names the claims it rests on, by the names design.md
+gives. No code, doc, test or fixture names a tool of the family: the
+tests' repositories are under `example` and `other`, their accounts
+`acct-1` and `acct-2`, and their drives `d1` to `d9`, `0193-c2`,
+`work` and `local`.
+
+## 1. A drive's id and its stores
+
+- [ ] 1.1 A new `crates/weir-attach/src/drives.rs` gives `HOST_TOML`, `ACCOUNTS`, `OWN_FORMAT` and `is_drive_id` (design 2), each exported from `src/lib.rs` with its doc. `src/tests/drives.rs` holds one property test, `drive_ids_are_letters_digits_dashes_and_underscores`: over any text, `is_drive_id` is true exactly where the text is not empty and each character is an ASCII letter, a digit, `-` or `_`. True when `devenv shell -- moon run attach:test-files -- tests::drives::drive_ids` passes.
+- [ ] 1.2 `Drive` gains `stores: Option<Vec<String>>` and `Drive::holds` (design 5). `read_attachment` reads `stores` as an array of text and refuses any other value at `drives[<n>].stores`, `write_attachment` writes it after `name` where it is `Some`, `attach` gives each drive `stores: None`, and each `Drive` that `weir-attach` and `weir-resident` build, their tests' among them, gives it. `src/tests/attachment.rs` holds `stores_written_with_a_drive`, `stores_that_are_not_an_array_of_text` and `stores_a_drive_holds`, over the scenarios "A drive with its stores", "Stores that are not an array of text" and the three of "A drive with no stores holds every store"; `src/tests/attach.rs` holds `stores_none_from_an_attach`, over "The attach writes no stores". True when `devenv shell -- moon run attach:test-files -- ::stores_` and `devenv shell -- moon run resident:typecheck` pass.
+
+## 2. Every drive the host keeps
+
+- [ ] 2.1 `drives.rs` gives `OwnDrives`, `OwnDrive` and `read_own_drives` (design 2). `src/tests/drives.rs` holds a test for each scenario of "The host's own host.toml names its format, its default drive and its drives" and of "weir reads the host's own host.toml whole and refuses a file it cannot read", each prefixed `own_`, and `own_no_file`: no file at the path gives `Ok(None)`. Each refusal names the file and its key. True when `devenv shell -- moon run attach:test-files -- tests::drives::own_` passes.
+- [ ] 2.2 `drives.rs` gives `HostDrives`, `KeptDrive`, `DriveAccount`, `read_host_drives` and `KeptDrive::syncs` (design 3). `src/tests/drives.rs` holds a test for each scenario of "weir reads the host's drives at the folder its caller gives", "weir lists every drive that the host keeps, each once" and "A host.toml that does not read is given beside the list", each prefixed `listed_`. "Two accounts and the host's own drives" also holds that `d1` syncs `notes` and not `ledger`, `d2` syncs any store, and `d3` syncs none. True when `devenv shell -- moon run attach:test-files -- tests::drives::listed_` passes.
+- [ ] 2.3 An account's drive keeps the repositories of `registered_repositories` in both forms, and a drive of the host's own file its `repositories`, each as a `Repository`; `KeptDrive::keeps` matches an address or an earlier name in any case (design 3). `src/tests/drives.rs` holds a test for each scenario of "An account's drive keeps the repositories registered to it", each prefixed `repositories_`, and `repositories_kept_in_any_case`: a drive of `example/notes`, which was `other/notes`, keeps `Example/Notes` and `OTHER/notes`, and not `example/site`. True when `devenv shell -- moon run attach:test-files -- tests::drives::repositories_` passes.
+
+## 3. Which drive a tool takes
+
+- [ ] 3.1 A new `crates/weir-attach/src/resolve.rs` gives `DriveAsk`, `DriveFrom`, `TakenDrive`, `DriveError` with its `Display`, and `HostDrives::take_drive` (design 4), each exported from `src/lib.rs` with its doc. `src/tests/resolve.rs` holds `taken_each_of_the_four` and `taken_past_an_empty_name`, over "Each of the four" and "An empty name", and the property test `taken_first_one_given_for_every_ask`, over "The first one given, for every ask", each run against a `HostDrives` built in the test. True when `devenv shell -- moon run attach:test-files -- tests::resolve::taken_` passes.
+- [ ] 3.2 A named drive, or a variable's, is the listed drive of that id, else the one listed drive of that name, else an id that no file lists, and `DriveError::OneNameTwoDrives` and `DriveError::NotADrive` refuse the rest (design 4). `src/tests/resolve.rs` holds a test for each scenario of "A drive is named by its id or by its name", each prefixed `named_`, each refusal compared with its words. True when `devenv shell -- moon run attach:test-files -- tests::resolve::named_` passes.
+- [ ] 3.3 A repository's drive is the one listed drive that keeps it, `DriveError::TwoDrivesKeep` refuses two, and none goes on to the default (design 4). `src/tests/resolve.rs` holds a test for each scenario of "A repository's drive is the one listed drive that keeps it", each prefixed `repository_`, each refusal compared with its words. True when `devenv shell -- moon run attach:test-files -- tests::resolve::repository_` passes.
+- [ ] 3.4 The default is the listed drive of the host's own `default_drive`, whichever file lists it, and `DriveError::NoDefault` and `DriveError::DefaultNotKept` refuse the rest, naming the host's own file; with no host's own file, the words say that the host keeps no default drive (design 4). `src/tests/resolve.rs` holds a test for each scenario of "The default drive is the listed drive that the host's own file names", each prefixed `default_`, and `default_with_no_own_file`, each read through `read_host_drives` from a scratch folder and each refusal compared with its words. True when `devenv shell -- moon run attach:test-files -- tests::resolve::default_` passes.
+- [ ] 3.5 A file in `unread` refuses each drive that weir finds in no file that reads, as `DriveError::Unread` naming each such file and its refusals, and a drive that a file that reads lists is taken (design 4). `src/tests/resolve.rs` holds a test for each scenario of "A host.toml that does not read refuses a drive it could hold", each prefixed `unread_`, each read through `read_host_drives` from a scratch folder. True when `devenv shell -- moon run attach:test-files -- tests::resolve::unread_` passes.
+
+## 4. No drive is special in weir-resident
+
+- [ ] 4.1 `crates/weir-resident/src/store.rs` drops `LOCAL` and `DriveId::is_local`, and `DriveId::new` calls `weir_attach::is_drive_id`. The kit opens its store for `kit::DRIVE`, `local`, beside `kit::STORE`, and `src/tests/ids.rs`, `end.rs` and `kit.rs` name the drive `local` without `LOCAL` or `is_local` (design 6). True when `devenv shell -- moon run resident:test-files -- tests::ids` and `devenv shell -- moon run resident:test-files -- tests::kit` pass.
+- [ ] 4.2 `sync.rs`'s `backend_of` takes the store's name, gives no drive a branch of its own, gives the cloud's object only where the file names the drive and the drive holds the store, refuses a `host.toml` that does not read for any drive, and gives a tool's sync for any drive; `open_with` passes the store's name (design 6). `src/tests/backend.rs` holds a test for each scenario of the modified "A store's backend follows host.toml", "A host.toml that does not read refuses the opening" and "A store syncs as its tool gives", by its scenario's name: `the_drive_local_on_an_attached_host`, `the_drive_local_beside_a_host_toml_that_does_not_read` and `the_drive_local_given_a_sync` hold the new behaviour, `a_drive_that_holds_the_store` and `a_drive_that_does_not_hold_the_store` are new, and the latter holds that no token is asked for. True when `devenv shell -- moon run resident:test-files -- tests::backend` passes.
+- [ ] 4.3 The docs of `store.rs`, `sync.rs`, `lib.rs` and `kit/mod.rs` hold no word that a drive never syncs for its id, and name `a-drive-is-the-same-with-or-without-the-cloud` and `a-drive-that-gives-no-stores-holds-every-store` where they say which drive syncs. True when `devenv shell -- moon run resident:lint` passes.
+
+## 5. weir-attach's words
+
+- [ ] 5.1 `crates/weir-attach/src/lib.rs`'s crate doc says that the crate reads the host's own `host.toml`, lists every drive that the host keeps from the folder its caller gives and takes each tool's drive from that list, naming `weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive`, `host-toml-lists-every-drive-the-host-keeps` and `a-tool-takes-the-named-drive-else-its-repositorys-else-the-default`. `attachment.rs`'s module doc says that a drive's table holds `id`, `name` and `stores`. `crates/weir-attach/Cargo.toml`'s `description` names the list of the host's drives and the drive a tool takes. True when `devenv shell -- moon run attach:lint attach:format root:lint-toml` passes.
+- [ ] 5.2 No file of `weir-attach` names a tool of the family, `drives.rs`, `resolve.rs` and their tests among them. True when `devenv shell -- moon run attach:test-files -- tests::names` passes.
