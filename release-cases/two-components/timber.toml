@@ -1,0 +1,16 @@
+# The policy of the spec versioning, with a second component, site.
+[[component]]
+name = "weir"
+outputs = []
+paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**"]
+prefix = "v"
+
+[[component]]
+name = "site"
+outputs = []
+paths = ["site/**"]
+prefix = "site-v"
+
+[version]
+features_always_bump_minor = true
+breaking_always_bump_major = false

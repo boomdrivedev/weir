@@ -1,0 +1,2 @@
+release: release-cases/a-key-left-out/timber.toml: it gives no [version], where it must give [version] with features_always_bump_minor = true and breaking_always_bump_major = false
+exit 1

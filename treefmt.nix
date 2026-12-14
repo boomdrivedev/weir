@@ -70,6 +70,14 @@
     # lays out with prettyplease from the store's schema, and a test
     # compares byte for byte.
     "crates/weir-resident/tests/fixtures/test-store/rust/**"
+    # The answers of root:release-cases, which it compares byte for byte
+    # with what check-release.sh prints over each case, so no formatter may
+    # rewrite them (`wrong-input-is-one-table-of-cases-for-each-input`).
+    "release-cases/*/said.txt"
+    # The input of the case a-policy-that-is-not-toml, which is not TOML on
+    # purpose, so taplo cannot format it. .taplo.toml leaves it out of
+    # root:lint-toml for the same reason.
+    "release-cases/a-policy-that-is-not-toml/timber.toml"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"

@@ -1,0 +1,13 @@
+# The policy of the spec versioning, with a build of an output, weir.tar.gz.
+[[component]]
+name = "weir"
+outputs = []
+paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**"]
+prefix = "v"
+
+[version]
+features_always_bump_minor = true
+breaking_always_bump_major = false
+
+[build.outputs."weir.tar.gz"]
+task = "weir:archive"
