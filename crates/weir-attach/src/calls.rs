@@ -175,6 +175,9 @@ pub(crate) async fn attach_within(
             .map(|drive| Drive {
                 id: drive.id,
                 name: drive.name,
+                // The cloud's answer gives no drive's stores, so each drive
+                // holds every store (a-drive-that-gives-no-stores-holds-every-store).
+                stores: None,
             })
             .collect(),
         tools: toml::Table::new(),
