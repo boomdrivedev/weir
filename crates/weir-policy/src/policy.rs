@@ -336,8 +336,8 @@ const RULE_FIELDS: [&str; 8] = [
 ];
 
 const NOT_A_MATCH: &str = "is not a match: a table of exactly one of `all`, `any`, `not` and \
-                           `older`, or of `fact` with exactly one of `is`, `in`, `exists` and \
-                           `contains` (123)";
+                           `older`, of `fact` with exactly one of `is`, `in`, `exists` and \
+                           `contains`, or of exactly `installation` and `soak_time` (123)";
 
 impl Policy {
     /// Reads the policy of a settings document
@@ -511,16 +511,22 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
         )?)));
     }
     if only("older") {
-        let field = path(at, "older");
-        return match &table["older"] {
-            Toml::String(text) => Span::parse(text).map(Match::Older).ok_or_else(|| {
-                SettingsError::new(
-                    field,
-                    format!("is `{text}`, not a whole number of `m`, `h` or `d`"),
-                )
-            }),
-            _ => Err(SettingsError::new(field, "is not a span")),
+        return read_span(&table["older"], &path(at, "older")).map(Match::Older);
+    }
+    if table.len() == 2 && table.contains_key("installation") && table.contains_key("soak_time") {
+        let field = path(at, "installation");
+        let installation = match &table["installation"] {
+            Toml::String(name) if name.is_empty() => {
+                return Err(SettingsError::new(field, "is empty"));
+            }
+            Toml::String(name) => name.clone(),
+            _ => return Err(SettingsError::new(field, "is not a text")),
         };
+        let soak_time = read_span(&table["soak_time"], &path(at, "soak_time"))?;
+        return Ok(Match::Soak {
+            installation,
+            soak_time,
+        });
     }
     let test = table.keys().find(|key| *key != "fact").map(String::as_str);
     let (true, 2, Some(test @ ("is" | "in" | "exists" | "contains"))) =
@@ -556,6 +562,19 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
         _ => return Err(SettingsError::new(field, "is not a text")),
     };
     Ok(Match::Fact { name, test })
+}
+
+/// The span `value` spells at `at`, as `older` and `soak_time` give one.
+fn read_span(value: &Toml, at: &str) -> Result<Span, SettingsError> {
+    match value {
+        Toml::String(text) => Span::parse(text).ok_or_else(|| {
+            SettingsError::new(
+                at,
+                format!("is `{text}`, not a whole number of `m`, `h` or `d`"),
+            )
+        }),
+        _ => Err(SettingsError::new(at, "is not a span")),
+    }
 }
 
 /// A value spelled as an offer spells it: a TOML date or time is refused,

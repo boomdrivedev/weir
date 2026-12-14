@@ -75,7 +75,7 @@ holds.
   design decision 10). True when
   `devenv shell -- moon run policy:test-files -- tests::matching::a_soak_holds_exactly_from_its_start_plus_its_span`
   passes.
-- [ ] 2.3 `read_match` reads a table of exactly `installation` and
+- [x] 2.3 `read_match` reads a table of exactly `installation` and
   `soak_time` as a soak, through `Span::parse`, refusing an
   `installation` that is not a text or is empty naming
   `<at>.installation`, a `soak_time` that is not a span naming
