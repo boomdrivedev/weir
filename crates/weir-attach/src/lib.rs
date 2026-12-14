@@ -3,8 +3,17 @@
 //! signs the host's calls (a-host-has-no-runner).
 //!
 //! - `host.toml`, at the path the caller gives, records the host's id, its
-//!   account, the cloud's origin and the drives the host serves. Tools may
-//!   add their own keys beside these. The file holds no secret.
+//!   account, the cloud's origin and the drives the host serves, with the
+//!   stores that the cloud keeps for each. Tools may add their own keys
+//!   beside these. The file holds no secret.
+//! - The crate reads the host's own `host.toml`, which lists each drive
+//!   that no account holds and names the default drive, lists every drive
+//!   that the host keeps from the folder that its caller gives, each once,
+//!   and takes each tool's drive from that list: the drive it names, else
+//!   its variable's, else the drive that keeps its repository, else the
+//!   default (weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive,
+//!   host-toml-lists-every-drive-the-host-keeps,
+//!   a-tool-takes-the-named-drive-else-its-repositorys-else-the-default).
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
