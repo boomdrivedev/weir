@@ -16,7 +16,7 @@ every task is done.
 
 ## 1. The check of timber's policy and its cases
 
-- [ ] 1.1 `check-release.sh` at the root does what design decision 5
+- [x] 1.1 `check-release.sh` at the root does what design decision 5
   says: `sh check-release.sh [<policy>]` reads the policy,
   `.config/timber.toml` beside the script unless given, through
   `taplo get -f <policy> -o json`, holds the JSON with jq, and gives one
