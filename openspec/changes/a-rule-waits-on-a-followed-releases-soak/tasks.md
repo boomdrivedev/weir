@@ -25,7 +25,7 @@ holds.
   true` among its `[dev-dependencies]`, as `weir-kinds` and
   `weir-delivery` do (design decision 10). True when
   `devenv shell -- moon run policy:typecheck root:lint-toml` passes.
-- [ ] 1.2 weir-policy holds `Soaks`, a capture's soaks: each
+- [x] 1.2 weir-policy holds `Soaks`, a capture's soaks: each
   installation's name, a text that is not empty, with the instant its
   soak started, in the order of the names. `Soaks::stated` reads an
   offer's `soaks` object, each start read by the parse that reads the

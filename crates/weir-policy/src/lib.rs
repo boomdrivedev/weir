@@ -24,11 +24,13 @@ mod fact;
 mod people;
 mod policy;
 mod reading;
+mod soak;
 
 pub use fact::{sort, FactError, Facts, Sort, Value};
 pub use people::{About, Org, People, Person, SettingsError};
-pub use policy::{Match, Outcome, Policy, Priority, Rule, Span, Test};
+pub use policy::{is_rule_name, Match, Outcome, Policy, Priority, Rule, Span, Test};
 pub use reading::Stated;
+pub use soak::{SoakError, Soaks};
 
 #[cfg(test)]
 mod tests;

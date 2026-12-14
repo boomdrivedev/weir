@@ -276,17 +276,23 @@ impl Policy {
     }
 }
 
+/// Whether `name` is spelled as a rule's name: lowercase letters, digits
+/// and `-`, and not empty. A reader of a rule's name from elsewhere, as an
+/// offer's wait names it, checks it by this one spelling.
+pub fn is_rule_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
 /// One rule, its fields checked in the order name, match, outcome,
 /// priority and window, after any field the profile does not name
 /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
     unnamed(table, &RULE_FIELDS, at)?;
     let name = required_text(table, "name", at)?;
-    let spelled = !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-    if !spelled {
+    if !is_rule_name(&name) {
         return Err(SettingsError::new(
             path(at, "name"),
             format!("is `{name}`, not lowercase letters, digits and `-`"),
