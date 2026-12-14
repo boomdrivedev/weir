@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::backend::{host_toml, Refusing};
+use super::backend::{given, host_toml, Refusing};
 use super::{folders, note, runtime, schema, spoken};
 use crate::store::{open, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK, STORES};
 use crate::sync::{Attached, Backend};
@@ -225,4 +225,18 @@ fn a_host_that_is_not_attached() {
     assert_eq!(folder, folders.data.join(STORES).join(notes_of_the_drive()));
     assert!(folder.is_dir(), "{} is not there", folder.display());
     not_there(&folders.state.join(STORES).join(notes_of_the_drive()));
+}
+
+#[test]
+fn a_drive_given_a_sync() {
+    let root = tempfile::tempdir().unwrap();
+    let tokens = Arc::new(Refusing::default());
+    let folder = made(root.path(), |opening| opening.given = Some(given(tokens)));
+    let folders = folders(root.path());
+    assert_eq!(
+        folder,
+        folders.state.join(STORES).join(notes_of_the_drive())
+    );
+    assert!(folder.is_dir(), "{} is not there", folder.display());
+    not_there(&folders.data.join(STORES).join(notes_of_the_drive()));
 }
