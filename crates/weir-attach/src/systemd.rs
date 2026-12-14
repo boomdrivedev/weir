@@ -1,7 +1,7 @@
-//! The Linux store of a host's key: a credential that the user's
-//! `systemd-creds` encrypts, systemd 256 or later, which binds it to the
-//! host's own key, to its TPM where it has one, and to the user
-//! (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+//! The Linux store of a host's key and of a tool's secret: a credential
+//! that the user's `systemd-creds` encrypts, systemd 256 or later, which
+//! binds it to the host's own key, to its TPM where it has one, and to the
+//! user (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 //!
 //! The credential is named `weir-attach.<account>`
 //! (a-hosts-key-is-kept-under-the-path-of-its-host-toml), and lies in the
@@ -12,10 +12,17 @@
 //! (weir-attach-keeps-a-hosts-key-on-linux-beside-its-host-toml,
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
-//! The key's 64 hex digits reach `systemd-creds` on its standard input and
-//! come back on its standard output, never in an argument, and are read
-//! into memory that is wiped. `systemd-creds` writes the credential file
-//! itself, so no file in the clear holds the key. Each run is waited on
+//! A tool's secret is the credential `weir-attach.<tool>.<name>`, in the
+//! folder `credstore.encrypted` inside the tool's folder, so its place
+//! follows from the three parts of its name alone
+//! (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+//! A key and a secret share the runs of `encrypt` and `decrypt`.
+//!
+//! The key's 64 hex digits, or the secret's bytes as they are, reach
+//! `systemd-creds` on its standard input and come back on its standard
+//! output, never in an argument, and are read into memory that is wiped.
+//! `systemd-creds` writes the credential file itself, so no file in the
+//! clear holds the key or the secret. Each run is waited on
 //! until it ends, without a thread. An error names the run and why it
 //! failed, never any of its input or output
 //! (no-record-of-weirs-holds-a-secret).
@@ -29,6 +36,7 @@ use zeroize::Zeroizing;
 
 use crate::key::{HostKey, KeyError, KeyName};
 use crate::keychain::KeyStore;
+use crate::secret::{Secret, SecretName, SecretStore, MOST_SECRET_BYTES};
 
 /// The user's `systemd-creds`, of systemd [`SystemdCreds::LEAST`] or later.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,9 +93,49 @@ impl SystemdCreds {
         path.parent().unwrap_or(path).join(SystemdCreds::FOLDER)
     }
 
-    /// The credential file of `name`.
-    pub(crate) fn credential_file(name: &KeyName) -> PathBuf {
-        SystemdCreds::folder(name).join(name.credential())
+    /// The folder, inside the tool's folder, that holds the credential of
+    /// the secret `name`.
+    pub(crate) fn secret_folder(name: &SecretName) -> PathBuf {
+        name.folder().join(SystemdCreds::FOLDER)
+    }
+
+    /// Encrypts `input` as the credential `credential` in `folder`, which
+    /// it makes for the user alone where it is not there. `systemd-creds`
+    /// writes the file itself, so no file in the clear holds `input`.
+    fn encrypt(&self, folder: &Path, credential: &str, input: &[u8]) -> Result<(), KeyError> {
+        make_folder(folder).map_err(|error| KeyError::Store {
+            run: format!("making {}", folder.display()),
+            why: format!("failed: {}", error.kind()),
+        })?;
+        let args = [
+            OsString::from("encrypt"),
+            OsString::from("--user"),
+            OsString::from(format!("--name={credential}")),
+            OsString::from("-"),
+            folder.join(credential).into_os_string(),
+        ];
+        self.run("encrypt", &args, input).map(|_| ())
+    }
+
+    /// The decrypted credential `credential` in `folder`, or `None` where
+    /// the folder holds no file of it, which runs nothing.
+    fn decrypt(
+        &self,
+        folder: &Path,
+        credential: &str,
+    ) -> Result<Option<Zeroizing<Vec<u8>>>, KeyError> {
+        let file = folder.join(credential);
+        if !file.exists() {
+            return Ok(None);
+        }
+        let args = [
+            OsString::from("decrypt"),
+            OsString::from("--user"),
+            OsString::from(format!("--name={credential}")),
+            file.into_os_string(),
+            OsString::from("-"),
+        ];
+        self.run("decrypt", &args, &[]).map(Some)
     }
 
     /// `systemd-creds` run as `verb` on `args`, given `input` on standard
@@ -109,14 +157,16 @@ impl SystemdCreds {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|error| failed(format!("could not be run: {}", error.kind())))?;
-        // The input is far smaller than a pipe's buffer, so it can be
-        // written in full and the pipe closed before the output is read,
-        // without a thread.
+        // The input is at most a secret's bytes, far smaller than a pipe's
+        // buffer, so it can be written in full and the pipe closed before
+        // the output is read, without a thread.
         let written = match child.stdin.take() {
             Some(mut stdin) => stdin.write_all(input),
             None => Ok(()),
         };
-        let mut output = Zeroizing::new(Vec::with_capacity(128));
+        // Room for the largest secret, so the output is read with no copy
+        // left behind in memory that is not wiped.
+        let mut output = Zeroizing::new(Vec::with_capacity(2 * MOST_SECRET_BYTES));
         let read = match child.stdout.take() {
             Some(mut stdout) => stdout.read_to_end(&mut output).map(|_| ()),
             None => Ok(()),
@@ -143,40 +193,43 @@ impl SystemdCreds {
 impl KeyStore for SystemdCreds {
     fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
         let folder = SystemdCreds::folder(name);
-        make_folder(&folder).map_err(|error| KeyError::Store {
-            run: format!("making {}", folder.display()),
-            why: format!("failed: {}", error.kind()),
-        })?;
-        let args = [
-            OsString::from("encrypt"),
-            OsString::from("--user"),
-            OsString::from(format!("--name={}", name.credential())),
-            OsString::from("-"),
-            SystemdCreds::credential_file(name).into_os_string(),
-        ];
-        self.run("encrypt", &args, key.secret_hex().as_bytes())
-            .map(|_| ())
+        self.encrypt(&folder, &name.credential(), key.secret_hex().as_bytes())
     }
 
     fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        let file = SystemdCreds::credential_file(name);
-        if !file.exists() {
+        let folder = SystemdCreds::folder(name);
+        let Some(output) = self.decrypt(&folder, &name.credential())? else {
             return Ok(None);
-        }
-        let args = [
-            OsString::from("decrypt"),
-            OsString::from("--user"),
-            OsString::from(format!("--name={}", name.credential())),
-            file.into_os_string(),
-            OsString::from("-"),
-        ];
-        let output = self.run("decrypt", &args, &[])?;
+        };
         let text = std::str::from_utf8(&output).ok();
         match text.and_then(HostKey::from_hex) {
             Some(key) => Ok(Some(key)),
             None => Err(KeyError::Store {
                 run: "systemd-creds decrypt".to_string(),
                 why: "gave a credential that is not a host's key of 64 hex digits".to_string(),
+            }),
+        }
+    }
+}
+
+impl SecretStore for SystemdCreds {
+    fn keep_secret(&self, name: &SecretName, secret: &Secret) -> Result<(), KeyError> {
+        let folder = SystemdCreds::secret_folder(name);
+        self.encrypt(&folder, &name.credential(), secret.as_bytes())
+    }
+
+    fn read_secret(&self, name: &SecretName) -> Result<Option<Secret>, KeyError> {
+        let folder = SystemdCreds::secret_folder(name);
+        let Some(output) = self.decrypt(&folder, &name.credential())? else {
+            return Ok(None);
+        };
+        match Secret::new(output) {
+            Ok(secret) => Ok(Some(secret)),
+            Err(_) => Err(KeyError::Store {
+                run: "systemd-creds decrypt".to_string(),
+                why: format!(
+                    "gave a credential that is not a tool's secret of 1 to {MOST_SECRET_BYTES} bytes"
+                ),
             }),
         }
     }
