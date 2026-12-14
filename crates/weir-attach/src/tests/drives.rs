@@ -9,7 +9,7 @@ use proptest::prelude::*;
 
 use crate::{
     is_drive_id, read_host_drives, read_own_drives, AttachmentError, DriveAccount, HostDrives,
-    OwnDrive, OwnDrives, Refusal,
+    KeptDrive, OwnDrive, OwnDrives, Refusal, Repository,
 };
 
 /// Writes `text` to `name` under `folder`, making its folders, and gives
@@ -391,4 +391,104 @@ fn listed_an_accounts_folder_that_is_a_file() {
         }
         other => panic!("not refused: {other:?}"),
     }
+}
+
+/// The repositories of the one drive `d1` that an account's `host.toml`
+/// with `rest` after its drive lists.
+fn repositories_of_d1(rest: &str) -> Vec<Repository> {
+    let scratch = tempfile::tempdir().unwrap();
+    account(
+        scratch.path(),
+        "acct-1",
+        &format!("{}{rest}", drive("d1", "")),
+    );
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert!(drives.unread.is_empty(), "{:?}", drives.unread);
+    assert_eq!(ids(&drives), ["d1"]);
+    drives.drives[0].repositories.clone()
+}
+
+/// A repository with its address and its earlier names.
+fn repository(address: &str, was: &[&str]) -> Repository {
+    Repository {
+        address: address.into(),
+        was: was.iter().map(|name| name.to_string()).collect(),
+    }
+}
+
+#[test]
+fn repositories_as_an_array() {
+    let repositories =
+        repositories_of_d1("\n[registered_repositories]\nd1 = [\"example/notes\"]\n");
+    assert_eq!(repositories, [repository("example/notes", &[])]);
+}
+
+#[test]
+fn repositories_with_their_earlier_names() {
+    let repositories = repositories_of_d1(
+        "\n[registered_repositories.d1]\n\"example/notes\" = { id = 1, was = [\"other/notes\"] }\n",
+    );
+    assert_eq!(
+        repositories,
+        [repository("example/notes", &["other/notes"])]
+    );
+}
+
+#[test]
+fn repositories_never_sent() {
+    assert_eq!(repositories_of_d1(""), []);
+}
+
+/// A value of `registered_repositories` of another form gives the drive no
+/// repository.
+#[test]
+fn repositories_of_another_form() {
+    for rest in [
+        "\n[registered_repositories]\nd1 = \"example/notes\"\n",
+        "\n[registered_repositories]\nd1 = [\"example/notes\", 1]\n",
+    ] {
+        assert_eq!(repositories_of_d1(rest), [], "{rest}");
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    account(
+        scratch.path(),
+        "acct-1",
+        &format!(
+            "registered_repositories = [\"example/notes\"]\n{}",
+            drive("d1", "")
+        ),
+    );
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(drives.drives[0].repositories, []);
+}
+
+#[test]
+fn repositories_of_the_hosts_own_drive() {
+    let scratch = tempfile::tempdir().unwrap();
+    written(
+        scratch.path(),
+        "host.toml",
+        &format!(
+            "format = \"weir-host-drives/1\"\n{}",
+            drive("d1", "repositories = [\"example/notes\"]\n")
+        ),
+    );
+    let drives = read_host_drives(scratch.path()).unwrap();
+    assert_eq!(
+        drives.drives[0].repositories,
+        [repository("example/notes", &[])]
+    );
+}
+
+#[test]
+fn repositories_kept_in_any_case() {
+    let kept = KeptDrive {
+        id: "d1".into(),
+        name: None,
+        repositories: vec![repository("example/notes", &["other/notes"])],
+        account: None,
+    };
+    assert!(kept.keeps("Example/Notes"));
+    assert!(kept.keeps("OTHER/notes"));
+    assert!(!kept.keeps("example/site"));
 }
