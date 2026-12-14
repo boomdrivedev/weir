@@ -353,7 +353,10 @@ pub struct Opening {
     pub state: PathBuf,
     /// The store's name.
     pub name: String,
-    /// The drive's id.
+    /// The drive's id. A store of every drive takes its backend by one
+    /// rule, from `host.toml` or from the tool's own sync, whatever the
+    /// drive's id (a-drive-is-the-same-with-or-without-the-cloud,
+    /// a-drive-that-gives-no-stores-holds-every-store).
     pub drive: String,
     /// The store's schema in LiveStore's form: its events, its tables and
     /// each event's materializer.

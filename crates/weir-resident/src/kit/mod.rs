@@ -7,7 +7,7 @@
 //!
 //! [`run`] runs a test on a runtime of one thread with tokio's clock
 //! paused, and gives it a [`Kit`]: a scratch state folder, the edge's
-//! clock, the tasks, a store that never syncs, the children, the scripted
+//! clock, the tasks, a store with no backend, the children, the scripted
 //! child call and the servers it starts. At the kit's end, and where the
 //! test panics or runs past its limit, the kit ends all that the test
 //! started. The kit's end runs under the test's limit too. Each kit is on
@@ -198,9 +198,11 @@ impl Kit {
     }
 
     /// The store of `schema`, as the cloud speaks it `spoken`, opened in
-    /// the kit's state folder for the drive `local` through the opening a
-    /// tool takes, so that it never syncs, and each commit to it is checked
-    /// against `spoken`. It shuts at the kit's end.
+    /// the kit's state folder for the drive [`DRIVE`] through the opening a
+    /// tool takes, with no `host.toml` and no sync of its own, so that it
+    /// has no backend, as a store of any drive opened so has
+    /// (a-drive-is-the-same-with-or-without-the-cloud), and each commit to
+    /// it is checked against `spoken`. It shuts at the kit's end.
     pub async fn store(&self, schema: Arc<Schema>, spoken: Spoken) -> OpenStore {
         open(
             Opening::new(self.0.live.folder(), STORE, DRIVE, schema, spoken),

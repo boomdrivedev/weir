@@ -6,12 +6,15 @@
 //!
 //! A store syncs only with its own object in the cloud, through one of two
 //! ways that its tool gives when it opens the store: `host.toml`, while
-//! the file names the store's drive, with sync tokens that the host's key
-//! asks for; or a sync of the tool's own, the cloud's origin, the
-//! principal as which it syncs and a source of sync tokens, with no
-//! `host.toml` and no key. Otherwise, and for the drive `local`, it has no
-//! backend and nothing leaves the host
+//! the file names the store's drive and the drive holds the store, with
+//! sync tokens that the host's key asks for; or a sync of the tool's own,
+//! the cloud's origin, the principal as which it syncs and a source of
+//! sync tokens, with no `host.toml` and no key. Otherwise it has no
+//! backend and nothing leaves the host. Every drive takes its backend by
+//! that rule, whatever its id
 //! (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+//! a-drive-is-the-same-with-or-without-the-cloud,
+//! a-drive-that-gives-no-stores-holds-every-store,
 //! a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
 //!
 //! weir asks the tool's source for a token only where the token that the
