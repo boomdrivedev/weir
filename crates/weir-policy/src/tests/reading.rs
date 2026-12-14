@@ -2,7 +2,7 @@
 //! as it lands is read by rules on stated facts alone
 //! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome, take-reads-the-policy-in-the-captures-write).
 
-use crate::{Facts, People, Policy, Priority, Soaks, Stated};
+use crate::{Answer, Facts, People, Policy, Priority, Soaks, Stated};
 use jiff::Timestamp;
 use serde_json::json;
 
@@ -36,8 +36,13 @@ fn capture<'a>(facts: &'a Facts, source: &'a str, title: Option<&'a str>) -> Sta
     }
 }
 
-fn name(rule: Option<&crate::Rule>) -> Option<&str> {
-    rule.map(|rule| rule.name.as_str())
+/// The name of the rule that moves, or none where none moves.
+fn name<'a>(answer: Option<Answer<'a>>) -> Option<&'a str> {
+    match answer {
+        Some(Answer::Moves(rule)) => Some(rule.name.as_str()),
+        Some(Answer::Waits { rule, .. }) => panic!("`{}` waits", rule.name),
+        None => None,
+    }
 }
 
 const TWO: &str = r#"
@@ -121,7 +126,8 @@ priority = "low"
             &People::default(),
             now(),
         )
-        .expect("a rule");
+        .expect("a rule")
+        .rule();
     assert_eq!(rule.name, "said-urgent");
     assert_eq!(rule.priority, Some(Priority::Low));
 }
@@ -258,5 +264,97 @@ drop = "a day's release"
     assert_eq!(
         name(policy.for_capture(&dated, &people, now())),
         Some("released")
+    );
+}
+
+fn at(text: &str) -> Timestamp {
+    text.parse().expect("a time")
+}
+
+/// A release's capture stating `soaks`, with no facts.
+fn soaking<'a>(facts: &'a Facts, soaks: &'a Soaks) -> Stated<'a> {
+    Stated {
+        facts,
+        source: "release",
+        title: Some("x 1.4.1"),
+        event_at: "2026-12-14T09:00:00Z",
+        soaks,
+    }
+}
+
+fn soaks(json: serde_json::Value) -> Soaks {
+    Soaks::stated(&json).expect("stated soaks")
+}
+
+const AFTER_PRODUCTION: &str = r#"
+[[rules]]
+name = "after-production"
+when = { installation = "production", soak_time = "2d" }
+kind = "update"
+repository = "acme/web"
+priority = "low"
+"#;
+
+const THE_REST: &str = r#"
+[[rules]]
+name = "the-rest"
+when = { all = [] }
+drop = "not after production"
+"#;
+
+#[test]
+fn a_rule_that_waits_stops_the_reading() {
+    let policy = policy(&format!("{AFTER_PRODUCTION}{THE_REST}"));
+    let facts = Facts::new();
+    let soaks = soaks(json!({"production": "2026-12-15T09:00:00Z"}));
+    let answer = policy
+        .for_signal(
+            &soaking(&facts, &soaks),
+            &Facts::new(),
+            &People::default(),
+            at("2026-12-16T09:00:00Z"),
+        )
+        .expect("an answer");
+    assert_eq!(
+        answer,
+        Answer::Waits {
+            rule: &policy.rules()[0],
+            until: at("2026-12-17T09:00:00Z"),
+        }
+    );
+    assert_eq!(answer.rule().name, "after-production");
+}
+
+#[test]
+fn a_rule_that_holds_at_no_time_is_passed_over() {
+    let policy = policy(&format!("{AFTER_PRODUCTION}{THE_REST}"));
+    let facts = Facts::new();
+    let soaks = soaks(json!({"staging": "2026-12-15T09:00:00Z"}));
+    assert_eq!(
+        name(policy.for_signal(
+            &soaking(&facts, &soaks),
+            &Facts::new(),
+            &People::default(),
+            at("2026-12-16T09:00:00Z"),
+        )),
+        Some("the-rest")
+    );
+}
+
+#[test]
+fn a_rule_on_a_soak_waits_as_a_capture_lands() {
+    let policy = policy(AFTER_PRODUCTION);
+    let facts = Facts::new();
+    let soaks = soaks(json!({"production": "2026-12-15T09:00:00Z"}));
+    assert_eq!(
+        policy.for_capture(
+            &soaking(&facts, &soaks),
+            &People::default(),
+            at("2026-12-16T09:00:00Z"),
+        ),
+        Some(Answer::Waits {
+            rule: &policy.rules()[0],
+            until: at("2026-12-17T09:00:00Z"),
+        })
     );
 }

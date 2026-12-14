@@ -90,7 +90,7 @@ holds.
 
 ## 3. The readings answer a rule that moves or waits
 
-- [ ] 3.1 `Policy::for_signal` and `Policy::for_capture` give an
+- [x] 3.1 `Policy::for_signal` and `Policy::for_capture` give an
   `Answer`: the first rule, in the
   policy's order, whose match holds now, as a rule that moves, or at a
   later time, as a rule that waits until that instant; no rule after it

@@ -48,9 +48,57 @@ impl Stated<'_> {
     }
 }
 
+/// What a reading of a policy gives: the first rule, in the policy's
+/// order, whose match holds now, which moves the signal, or whose match
+/// holds at a later instant, which waits until then. A rule that waits
+/// stops the reading, so no rule after it reads the capture while it
+/// waits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer<'a> {
+    /// The rule's match holds now: its move is formed.
+    Moves(&'a Rule),
+    /// The rule's match holds at `until`, later than the time given: its
+    /// host keeps the wait and offers the capture again then.
+    Waits {
+        /// The rule.
+        rule: &'a Rule,
+        /// The instant its match holds at.
+        until: Timestamp,
+    },
+}
+
+impl<'a> Answer<'a> {
+    /// The rule that moves or waits.
+    pub fn rule(&self) -> &'a Rule {
+        match self {
+            Answer::Moves(rule) | Answer::Waits { rule, .. } => rule,
+        }
+    }
+}
+
+/// The first of `rules` whose match holds over `facts` and `soaks` at
+/// `now` or later, as an answer; no rule after it is read.
+fn first<'a>(
+    rules: impl Iterator<Item = &'a Rule>,
+    facts: &Facts,
+    soaks: &Soaks,
+    now: Timestamp,
+) -> Option<Answer<'a>> {
+    for rule in rules {
+        match rule.when.holds(facts, soaks, now) {
+            Holds::Now => return Some(Answer::Moves(rule)),
+            Holds::At(until) => return Some(Answer::Waits { rule, until }),
+            Holds::Never => {}
+        }
+    }
+    None
+}
+
 impl Policy {
     /// The first rule, in the policy's order, whose match holds over a
-    /// signal's stated, joined and read facts at `now`, or none
+    /// signal's stated, joined and read facts and its soaks at `now`, as a
+    /// rule that moves, or at a later instant, as a rule that waits until
+    /// then, or none
     /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
     pub fn for_signal(
         &self,
@@ -58,26 +106,32 @@ impl Policy {
         read: &Facts,
         people: &People,
         now: Timestamp,
-    ) -> Option<&Rule> {
+    ) -> Option<Answer<'_>> {
         let mut facts = capture.with_own_fields();
         facts.extend(read);
         facts.extend(&people.join(capture.facts, read));
-        self.rules()
-            .iter()
-            .find(|rule| rule.when.holds(&facts, capture.soaks, now) == Holds::Now)
+        first(self.rules().iter(), &facts, capture.soaks, now)
     }
 
     /// The first rule, in the policy's order, that names no read fact nor
     /// one joined from one and whose match holds over a capture's stated
-    /// facts and those joined from them at `now`, as the capture lands, or
-    /// none (take-reads-the-policy-in-the-captures-write).
-    pub fn for_capture(&self, capture: &Stated, people: &People, now: Timestamp) -> Option<&Rule> {
+    /// facts, those joined from them and its soaks at `now`, as a rule that
+    /// moves, or at a later instant, as a rule that waits until then, as
+    /// the capture lands, or none (take-reads-the-policy-in-the-captures-write).
+    pub fn for_capture(
+        &self,
+        capture: &Stated,
+        people: &People,
+        now: Timestamp,
+    ) -> Option<Answer<'_>> {
         let mut facts = capture.with_own_fields();
         facts.extend(&people.join(capture.facts, &Facts::new()));
-        self.rules()
-            .iter()
-            .filter(|rule| !rule.names_a_read_fact())
-            .find(|rule| rule.when.holds(&facts, capture.soaks, now) == Holds::Now)
+        first(
+            self.rules().iter().filter(|rule| !rule.names_a_read_fact()),
+            &facts,
+            capture.soaks,
+            now,
+        )
     }
 }
 
