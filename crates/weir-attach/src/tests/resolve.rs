@@ -3,11 +3,15 @@
 //! (a-tool-takes-the-named-drive-else-its-repositorys-else-the-default,
 //! weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use crate::{DriveAsk, DriveError, DriveFrom, HostDrives, KeptDrive, Repository, TakenDrive};
+use super::drives::{account, drive, written};
+use crate::{
+    read_host_drives, DriveAsk, DriveError, DriveFrom, HostDrives, KeptDrive, Repository,
+    TakenDrive,
+};
 
 /// A listed drive of the host's own file, with its name and the
 /// repositories it keeps.
@@ -304,5 +308,113 @@ fn repository_that_no_drive_keeps() {
     assert_eq!(
         take(&drives, running_in("example/site")),
         ("d2".into(), DriveFrom::Default)
+    );
+}
+
+/// The host's own `host.toml` in `folder`, naming `default` where given,
+/// with `rest` after its keys, and its path.
+fn own_file(folder: &Path, default: Option<&str>, rest: &str) -> PathBuf {
+    let default = default
+        .map(|id| format!("default_drive = \"{id}\"\n"))
+        .unwrap_or_default();
+    written(
+        folder,
+        "host.toml",
+        &format!("format = \"weir-host-drives/1\"\n{default}{rest}"),
+    )
+}
+
+/// The ask of a tool that gives nothing.
+const NOTHING: DriveAsk<'static> = DriveAsk {
+    named: None,
+    variable: None,
+    repository: None,
+};
+
+#[test]
+fn default_that_has_joined_an_account() {
+    let scratch = tempfile::tempdir().unwrap();
+    own_file(scratch.path(), Some("d1"), "");
+    let first = account(scratch.path(), "acct-1", &drive("d1", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let taken = drives.take_drive(&NOTHING).unwrap();
+    assert_eq!(taken.id, "d1");
+    assert_eq!(taken.from, DriveFrom::Default);
+    assert_eq!(taken.kept.unwrap().account.unwrap().host_toml, first);
+}
+
+#[test]
+fn default_a_host_with_no_default() {
+    let scratch = tempfile::tempdir().unwrap();
+    let own = own_file(scratch.path(), None, &drive("d1", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let error = drives.take_drive(&NOTHING).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::NoDefault {
+            own: own.clone(),
+            there: true,
+            repository: None,
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "no drive was named, and no repository was given, and {} names no default drive: give it a `default_drive`",
+            own.display()
+        )
+    );
+}
+
+#[test]
+fn default_that_no_file_lists() {
+    let scratch = tempfile::tempdir().unwrap();
+    let own = own_file(scratch.path(), Some("d9"), &drive("d1", ""));
+    account(scratch.path(), "acct-1", &drive("d2", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let error = drives
+        .take_drive(&DriveAsk {
+            repository: Some("example/site"),
+            ..NOTHING
+        })
+        .unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::DefaultNotKept {
+            own: own.clone(),
+            id: "d9".into(),
+            repository: Some("example/site".into()),
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "no drive was named, and no drive keeps `example/site`, and the default drive `d9` that {} names is listed by no host.toml of the host",
+            own.display()
+        )
+    );
+}
+
+#[test]
+fn default_with_no_own_file() {
+    let scratch = tempfile::tempdir().unwrap();
+    account(scratch.path(), "acct-1", &drive("d1", ""));
+    let drives = read_host_drives(scratch.path()).unwrap();
+    let own = scratch.path().join("host.toml");
+    let error = drives.take_drive(&NOTHING).unwrap_err();
+    assert_eq!(
+        error,
+        DriveError::NoDefault {
+            own: own.clone(),
+            there: false,
+            repository: None,
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "no drive was named, and no repository was given, and the host keeps no default drive: write {} with `format = \"weir-host-drives/1\"` and a `default_drive`",
+            own.display()
+        )
     );
 }
