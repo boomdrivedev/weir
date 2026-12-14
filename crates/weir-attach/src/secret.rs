@@ -15,6 +15,8 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
@@ -152,6 +154,21 @@ impl Secret {
     /// The secret's bytes.
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
+    }
+
+    /// The secret in standard base64 with padding, the form the macOS
+    /// keychain keeps, in memory that is wiped.
+    pub(crate) fn to_base64(&self) -> Zeroizing<String> {
+        Zeroizing::new(STANDARD.encode(self.0.as_slice()))
+    }
+
+    /// The secret whose standard base64 is `text`, less the end of its
+    /// line, or `None` where `text` does not decode to 1 to
+    /// [`MOST_SECRET_BYTES`] bytes.
+    pub(crate) fn from_base64(text: &[u8]) -> Option<Secret> {
+        let text = text.strip_suffix(b"\n").unwrap_or(text);
+        let bytes = Zeroizing::new(STANDARD.decode(text).ok()?);
+        Secret::new(bytes).ok()
     }
 }
 

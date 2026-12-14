@@ -25,6 +25,7 @@ use std::process::{Command, Stdio};
 use zeroize::Zeroizing;
 
 use crate::key::{HostKey, KeyError, KeyName};
+use crate::secret::{Secret, SecretName, SecretStore, MOST_SECRET_BYTES};
 use crate::systemd::SystemdCreds;
 
 /// The program that stores and reads a host's key on macOS.
@@ -33,6 +34,17 @@ const SECURITY: &str = "/usr/bin/security";
 /// The exit status of `security find-generic-password` when the keychain
 /// has no item with the name.
 const NOT_FOUND: i32 = 44;
+
+/// The most bytes of a line, its end among them, that `security -i` reads
+/// whole as one command. It cuts a longer line and runs the rest as a
+/// second command.
+const LINE: usize = 4096;
+
+/// The run that keeps an item.
+const ADD: &str = "security add-generic-password";
+
+/// The run that reads an item.
+const FIND: &str = "security find-generic-password";
 
 /// A store that keeps one host key under each name. It is `Send` and
 /// `Sync`, so a call holds `&dyn KeyStore` across its awaits and its future
@@ -112,13 +124,67 @@ impl Keychain {
         name: &KeyName,
         key: &HostKey,
     ) -> Result<(Vec<OsString>, Zeroizing<String>), KeyError> {
-        let mut input = Zeroizing::new(format!(
-            "add-generic-password -U -s {} -a {} -w {}",
-            name.service(),
-            name.account(),
-            key.secret_hex().as_str()
-        ));
-        if let Some(path) = self.quoted_path()? {
+        self.add_run(name.service(), name.account(), &key.secret_hex())
+    }
+
+    /// The arguments of the run that reads the key stored under `name`.
+    pub(crate) fn read_run(&self, name: &KeyName) -> Result<Vec<OsString>, KeyError> {
+        self.find_run(name.service(), name.account())
+    }
+
+    /// The run that keeps `secret` under `name`: its arguments, and the one
+    /// command it reads on standard input, which alone holds the secret, in
+    /// standard base64.
+    pub(crate) fn keep_secret_run(
+        &self,
+        name: &SecretName,
+        secret: &Secret,
+    ) -> Result<(Vec<OsString>, Zeroizing<String>), KeyError> {
+        self.add_run(&name.service(), name.account(), &secret.to_base64())
+    }
+
+    /// The arguments of the run that reads the secret kept under `name`.
+    pub(crate) fn read_secret_run(&self, name: &SecretName) -> Result<Vec<OsString>, KeyError> {
+        self.find_run(&name.service(), name.account())
+    }
+
+    /// The run of `security -i` that stores `password` under `service` and
+    /// `account`: its arguments, and its one line of standard input, which
+    /// alone holds the password. A line longer than [`LINE`] is refused, so
+    /// `security` never cuts it and runs the rest as a second command.
+    fn add_run(
+        &self,
+        service: &str,
+        account: &str,
+        password: &str,
+    ) -> Result<(Vec<OsString>, Zeroizing<String>), KeyError> {
+        let path = self.quoted_path()?;
+        let words = [
+            "add-generic-password -U -s ",
+            service,
+            " -a ",
+            account,
+            " -w ",
+            password,
+        ];
+        let length = words.iter().map(|word| word.len()).sum::<usize>()
+            + path.as_ref().map_or(0, |path| path.len() + 1)
+            + 1;
+        if length > LINE {
+            return Err(KeyError::Store {
+                run: ADD.to_string(),
+                why: format!(
+                    "would read a line of {length} bytes, and security -i reads {LINE} bytes of a line whole"
+                ),
+            });
+        }
+        // The line is made in place at its full length, so no copy of the
+        // password is left behind in memory that is not wiped.
+        let mut input = Zeroizing::new(String::with_capacity(length));
+        for word in words {
+            input.push_str(word);
+        }
+        if let Some(path) = path {
             input.push(' ');
             input.push_str(&path);
         }
@@ -126,44 +192,35 @@ impl Keychain {
         Ok((vec![OsString::from("-i")], input))
     }
 
-    /// The arguments of the run that reads the key stored under `name`.
-    pub(crate) fn read_run(&self, name: &KeyName) -> Result<Vec<OsString>, KeyError> {
-        let mut args: Vec<OsString> = [
-            "find-generic-password",
-            "-s",
-            name.service(),
-            "-a",
-            name.account(),
-            "-w",
-        ]
-        .into_iter()
-        .map(OsString::from)
-        .collect();
+    /// The arguments of the run that reads the password stored under
+    /// `service` and `account`.
+    fn find_run(&self, service: &str, account: &str) -> Result<Vec<OsString>, KeyError> {
+        let mut args: Vec<OsString> = ["find-generic-password", "-s", service, "-a", account, "-w"]
+            .into_iter()
+            .map(OsString::from)
+            .collect();
         if self.quoted_path()?.is_some() {
             args.extend(self.path.iter().map(|path| path.as_os_str().to_os_string()));
         }
         Ok(args)
     }
-}
 
-impl KeyStore for Keychain {
-    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
-        let (args, input) = self.keep_run(name, key)?;
-        let run = "security add-generic-password";
+    /// Runs `security` on `args`, with `input` on its standard input.
+    fn add(&self, args: &[OsString], input: &str) -> Result<(), KeyError> {
         let failed = |why: String| KeyError::Store {
-            run: run.to_string(),
+            run: ADD.to_string(),
             why,
         };
         let mut child = Command::new(SECURITY)
-            .args(&args)
+            .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .map_err(|error| failed(format!("could not be run: {}", error.kind())))?;
-        // The command is far smaller than a pipe's buffer, so it can be
-        // written in full and the pipe closed before the wait, without a
-        // thread.
+        // The command is at most LINE bytes, far smaller than a pipe's
+        // buffer, so it can be written in full and the pipe closed before
+        // the wait, without a thread.
         let written = match child.stdin.take() {
             Some(mut stdin) => stdin.write_all(input.as_bytes()),
             None => Ok(()),
@@ -180,21 +237,21 @@ impl KeyStore for Keychain {
         Ok(())
     }
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        let args = self.read_run(name)?;
-        let run = "security find-generic-password";
+    /// Runs `security` on `args`: its standard output, in memory that is
+    /// wiped, or `None` where the keychain holds no item of the name.
+    fn find(&self, args: &[OsString]) -> Result<Option<Zeroizing<Vec<u8>>>, KeyError> {
         let failed = |why: String| KeyError::Store {
-            run: run.to_string(),
+            run: FIND.to_string(),
             why,
         };
         let mut child = Command::new(SECURITY)
-            .args(&args)
+            .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .map_err(|error| failed(format!("could not be run: {}", error.kind())))?;
-        let mut output = Zeroizing::new(Vec::with_capacity(256));
+        let mut output = Zeroizing::new(Vec::with_capacity(LINE));
         let read = match child.stdout.take() {
             Some(mut stdout) => stdout.read_to_end(&mut output).map(|_| ()),
             None => Ok(()),
@@ -214,12 +271,49 @@ impl KeyStore for Keychain {
                 error.kind()
             )));
         }
+        Ok(Some(output))
+    }
+}
+
+impl KeyStore for Keychain {
+    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
+        let (args, input) = self.keep_run(name, key)?;
+        self.add(&args, &input)
+    }
+
+    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
+        let Some(output) = self.find(&self.read_run(name)?)? else {
+            return Ok(None);
+        };
         let text = std::str::from_utf8(&output).ok();
         match text.and_then(HostKey::from_hex) {
             Some(key) => Ok(Some(key)),
-            None => Err(failed(
-                "gave an item that is not a host's key of 64 hex digits".to_string(),
-            )),
+            None => Err(KeyError::Store {
+                run: FIND.to_string(),
+                why: "gave an item that is not a host's key of 64 hex digits".to_string(),
+            }),
+        }
+    }
+}
+
+impl SecretStore for Keychain {
+    fn keep_secret(&self, name: &SecretName, secret: &Secret) -> Result<(), KeyError> {
+        let (args, input) = self.keep_secret_run(name, secret)?;
+        self.add(&args, &input)
+    }
+
+    fn read_secret(&self, name: &SecretName) -> Result<Option<Secret>, KeyError> {
+        let Some(output) = self.find(&self.read_secret_run(name)?)? else {
+            return Ok(None);
+        };
+        match Secret::from_base64(&output) {
+            Some(secret) => Ok(Some(secret)),
+            None => Err(KeyError::Store {
+                run: FIND.to_string(),
+                why: format!(
+                    "gave an item that is not a tool's secret of 1 to {MOST_SECRET_BYTES} bytes in base64"
+                ),
+            }),
         }
     }
 }
