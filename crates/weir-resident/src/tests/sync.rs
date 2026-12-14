@@ -45,7 +45,7 @@ use weir_bounded::{Halt, TRY_FOR};
 use super::backend::{attachment, failed, refused_key, Refusing};
 use super::commit::failing_on_the_leader;
 use super::health::once;
-use super::{note, runtime, schema, spoken, Asked, HOST};
+use super::{folders, note, runtime, schema, spoken, Asked, HOST};
 use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
 use crate::sync::{
@@ -298,22 +298,23 @@ impl Tokens for Giving {
     }
 }
 
-/// Opens `notes_<drive>` in `state`, with `tokens` as the token source and
-/// a `host.toml` in `scratch` that names the drive at `origin`.
+/// Opens `notes_<drive>` with the folders of `root`, with `tokens` as the
+/// token source and a `host.toml` in `scratch` that names the drive at
+/// `origin`.
 async fn synced(
-    state: &Path,
+    root: &Path,
     scratch: &Path,
     origin: &str,
     tokens: Arc<dyn Tokens>,
     tasks: &TaskTracker,
 ) -> OpenStore {
-    synced_with(schema(), state, scratch, origin, tokens, tasks).await
+    synced_with(schema(), root, scratch, origin, tokens, tasks).await
 }
 
 /// Opens `notes_<drive>` with `schema` as [`synced`] opens it.
 async fn synced_with(
     schema: Arc<Schema>,
-    state: &Path,
+    root: &Path,
     scratch: &Path,
     origin: &str,
     tokens: Arc<dyn Tokens>,
@@ -321,7 +322,7 @@ async fn synced_with(
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment(origin, &[DRIVE])).unwrap();
-    let mut opening = Opening::new(state, "notes", DRIVE, schema, spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema, spoken());
     opening.attached = Some(Attached { host_toml, tokens });
     open(opening, tasks, CancellationToken::new())
         .await
@@ -390,16 +391,16 @@ impl Tokens for OfAnother {
     }
 }
 
-/// Opens `notes_<drive>` in `state` with a sync of the test's own at
-/// `origin`, as `principal-1`, with `tokens` as the tool's source of
-/// tokens, and with no `host.toml`.
+/// Opens `notes_<drive>` with the folders of `root` and a sync of the
+/// test's own at `origin`, as `principal-1`, with `tokens` as the tool's
+/// source of tokens, and with no `host.toml`.
 async fn given_synced(
-    state: &Path,
+    root: &Path,
     origin: &str,
     tokens: Arc<dyn Tokens>,
     tasks: &TaskTracker,
 ) -> OpenStore {
-    let mut opening = Opening::new(state, "notes", DRIVE, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
     opening.given = Some(Given {
         origin: Origin::of_address(origin).unwrap(),
         principal: "principal-1".to_string(),

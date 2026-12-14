@@ -1,9 +1,20 @@
 //! A tool's store for one drive on its host: the store's id, its folder in
-//! the tool's state, its single leader, its client id, commits, and
-//! shutdown (a-tool-opens-its-store-for-a-drive-through-weir-resident).
+//! the tool's data folder or state folder, its single leader, its client
+//! id, commits, and shutdown
+//! (a-tool-opens-its-store-for-a-drive-through-weir-resident).
 //!
-//! A store lives in `<state>/stores/<store id>/`, where LiveStore's leader
-//! keeps the event log and the state. Opening the store takes the folder's
+//! A tool gives weir both its folders, and a store lives in
+//! `stores/<store id>/` of one of them, where LiveStore's leader keeps the
+//! event log and the state. A new store is made in the data folder where
+//! it has no backend, as a history that only its host holds, and in the
+//! state folder where the cloud's object is its backend, as a copy that
+//! the cloud gives back
+//! (a-history-that-only-its-host-holds-lives-in-the-data-folder). A store
+//! opens where it lies, in the data folder and else in the state folder,
+//! whatever its backend, so a drive that joins the cloud keeps its store
+//! where it lies, with nothing moved
+//! (a-drive-joins-the-cloud-by-turning-on-its-sync). weir moves, copies
+//! and removes no store's folder. Opening the store takes the folder's
 //! `leader.lock` and holds it until the store shuts, so only one process
 //! leads the store (each-tool-keeps-its-own-store-for-each-drive).
 //! LiveStore runs the store as tasks on the tool's tokio runtime, and one
@@ -43,8 +54,9 @@ use crate::check::{check, Spoken, Unfit};
 use crate::health::{Memory, SyncHealth};
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given};
 
-/// The folder in the tool's state that holds its stores, one subfolder per
-/// store, named by the store's id.
+/// The folder, in the tool's data folder and in its state folder, that
+/// holds its stores, one subfolder per store, named by the store's id
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder).
 pub const STORES: &str = "stores";
 
 /// The lock file that a store's leader holds in the store's folder while
@@ -186,9 +198,10 @@ pub enum OpenError {
         /// How long the opening waited.
         within: Duration,
     },
-    /// The folder, its lock or its client id could not be created or read.
+    /// The folder, its lock or its client id could not be created or read,
+    /// or weir could not tell whether the folder is there.
     Folder {
-        /// The store's folder.
+        /// The store's folder, or the folder that weir looked for.
         folder: PathBuf,
         /// What went wrong.
         why: String,
@@ -352,13 +365,30 @@ impl fmt::Display for EndError {
 
 impl std::error::Error for EndError {}
 
-/// What a tool passes to open its store for a drive: among it, beside
-/// the store's schema, the store as the cloud speaks it, against which
-/// each commit's events are checked before LiveStore takes any of them
-/// (a-refused-push-waits-on-its-copy-and-is-shown).
-pub struct Opening {
-    /// The tool's state folder, which contains `stores/`.
+/// The two folders of a tool, of which a store lies in one
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder). Named
+/// fields keep a call from swapping them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Folders {
+    /// The tool's data folder, which keeps what only its host holds: a new
+    /// store with no backend is made in its `stores/`.
+    pub data: PathBuf,
+    /// The tool's state folder, which keeps what the cloud gives back: a
+    /// new store with the cloud's object as its backend is made in its
+    /// `stores/`.
     pub state: PathBuf,
+}
+
+/// What a tool passes to open its store for a drive: among it, both its
+/// folders, of which the store lies in one
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder), and,
+/// beside the store's schema, the store as the cloud speaks it, against
+/// which each commit's events are checked before LiveStore takes any of
+/// them (a-refused-push-waits-on-its-copy-and-is-shown).
+pub struct Opening {
+    /// The tool's data folder and state folder, each of which can contain
+    /// `stores/`.
+    pub folders: Folders,
     /// The store's name.
     pub name: String,
     /// The drive's id.
@@ -382,18 +412,19 @@ pub struct Opening {
 }
 
 impl Opening {
-    /// An opening of the store `name` for the drive `drive`, in the state
-    /// folder `state`, with the schema `schema`, the store as the cloud
-    /// speaks it `spoken`, no `host.toml` and no sync of the tool's own.
+    /// An opening of the store `name` for the drive `drive`, with the
+    /// tool's data folder and state folder `folders`, the schema `schema`,
+    /// the store as the cloud speaks it `spoken`, no `host.toml` and no
+    /// sync of the tool's own.
     pub fn new(
-        state: &Path,
+        folders: &Folders,
         name: &str,
         drive: &str,
         schema: Arc<Schema>,
         spoken: Spoken,
     ) -> Opening {
         Opening {
-            state: state.to_path_buf(),
+            folders: folders.clone(),
             name: name.to_string(),
             drive: drive.to_string(),
             schema,
@@ -461,12 +492,22 @@ impl fmt::Debug for OpenStore {
 }
 
 /// Opens a store on the current tokio runtime. It checks the name and the
-/// drive, creates the folder, takes the folder's lock without waiting,
-/// waits until LiveStore's lock is free, reads the client id or creates
-/// and saves one, and boots LiveStore's leader on the folder and the
-/// session. The task that owns shutdown runs on `tasks` and shuts the
-/// store when `stop` is cancelled or the tool shuts it, whichever comes
-/// first.
+/// drive, works out the store's backend, finds the store's folder,
+/// creates it, takes the folder's lock without waiting, waits until
+/// LiveStore's lock is free, reads the client id or creates and saves
+/// one, and boots LiveStore's leader on the folder and the session. The
+/// task that owns shutdown runs on `tasks` and shuts the store when `stop`
+/// is cancelled or the tool shuts it, whichever comes first.
+///
+/// The store's folder is `stores/<store id>/` of the data folder where it
+/// is there, else of the state folder where it is there, whatever the
+/// store's backend (a-drive-joins-the-cloud-by-turning-on-its-sync).
+/// Where neither is, it is the data folder's for a store with no backend,
+/// and the state folder's for one with the cloud's object as its backend
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder). Where
+/// weir cannot tell whether a folder is there, the opening is refused
+/// with [`OpenError::Folder`], naming that folder, before any folder is
+/// made or lock taken.
 ///
 /// LiveStore's leader takes its lock without waiting, and a child process
 /// forked while the store was last open can still hold a copy of it. So,
@@ -508,7 +549,7 @@ pub(crate) async fn open_with(
         .map(|attached| attached.tokens)
         .or(opening.given.map(|given| given.tokens));
     let (sync, memory) = leader_sync(&backend, &id, tokens, &halt, make)?;
-    let folder = opening.state.join(STORES).join(&id);
+    let folder = folder_of(&opening.folders, &id, &backend)?;
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
         why,
@@ -603,7 +644,10 @@ impl OpenStore {
         &self.id
     }
 
-    /// The store's folder.
+    /// The store's folder: `stores/<store id>/` of the tool's data folder
+    /// or of its state folder, where the store lay at its opening, or where
+    /// its opening made it
+    /// (a-history-that-only-its-host-holds-lives-in-the-data-folder).
     pub fn folder(&self) -> &Path {
         &self.folder
     }
@@ -821,6 +865,38 @@ async fn end(
     let _ = lock.unlock();
     drop(lock);
     ended.send_replace(Some(done));
+}
+
+/// The folder of the store `id`: `stores/<id>` of the data folder where it
+/// is there, else of the state folder where it is there, so a store opens
+/// where it lies (a-drive-joins-the-cloud-by-turning-on-its-sync). Where
+/// neither is, the data folder's for a store with no backend, a history
+/// that only its host holds, and the state folder's for one with the
+/// cloud's object as its backend, a copy that the cloud gives back
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder).
+///
+/// A file or a link there counts as there. A look that fails refuses,
+/// naming the folder looked for, since a look read as not there would
+/// make a second store in the other folder.
+fn folder_of(folders: &Folders, id: &str, backend: &Backend) -> Result<PathBuf, OpenError> {
+    let data = folders.data.join(STORES).join(id);
+    let state = folders.state.join(STORES).join(id);
+    for folder in [&data, &state] {
+        match folder.try_exists() {
+            Ok(true) => return Ok(folder.clone()),
+            Ok(false) => {}
+            Err(error) => {
+                return Err(OpenError::Folder {
+                    folder: folder.clone(),
+                    why: format!("weir could not tell whether the store is there: {error}"),
+                })
+            }
+        }
+    }
+    Ok(match backend {
+        Backend::None => data,
+        Backend::Cloud { .. } | Backend::Given { .. } => state,
+    })
 }
 
 /// Returns once nobody holds the lock at `path`, which another process may

@@ -1,19 +1,20 @@
-//! A store lies in its own folder of its tool's state, one leader holds
-//! it, and it keeps its client id in its folder (tool-stores).
+//! A store lies in its own folder of its tool's data folder or state
+//! folder, one leader holds it, and it keeps its client id in its folder
+//! (tool-stores).
 
 use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{runtime, schema, spoken};
+use super::{folders, note, runtime, schema, spoken};
 use crate::store::{open, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK};
 use crate::sync::Backend;
 
-/// Opens `notes_local` in `state`.
-async fn notes(state: &Path, tasks: &TaskTracker) -> Result<OpenStore, OpenError> {
+/// Opens `notes_local` with the folders of `root`.
+async fn notes(root: &Path, tasks: &TaskTracker) -> Result<OpenStore, OpenError> {
     open(
-        Opening::new(state, "notes", "local", schema(), spoken()),
+        Opening::new(&folders(root), "notes", "local", schema(), spoken()),
         tasks,
         CancellationToken::new(),
     )
@@ -40,15 +41,22 @@ fn the_folder_of_a_store() {
     runtime().block_on(async {
         let tasks = TaskTracker::new();
         let store = notes(state.path(), &tasks).await.unwrap();
-        let folder = state.path().join("stores").join("notes_local");
+        let folders = folders(state.path());
+        let folder = folders.data.join("stores").join("notes_local");
         assert_eq!(store.id(), "notes_local");
         assert_eq!(store.folder(), folder);
         assert_eq!(store.backend(), &Backend::None);
         assert!(folder.join(LEADER_LOCK).is_file());
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
         assert!(
             folder.join("eventlog.db").is_file(),
             "no event log in {folder:?}"
         );
+        let elsewhere = folders.state.join("stores").join("notes_local");
+        assert!(!elsewhere.exists(), "{elsewhere:?} is there");
         store.shut().await.unwrap();
     });
 }
@@ -62,7 +70,10 @@ fn a_second_opening_of_a_store() {
         let refusal = notes(state.path(), &tasks)
             .await
             .expect_err("a second leader is refused");
-        let folder = state.path().join("stores").join("notes_local");
+        let folder = folders(state.path())
+            .data
+            .join("stores")
+            .join("notes_local");
         assert!(
             matches!(&refusal, OpenError::Held(held) if *held == folder),
             "{refusal:?}"
@@ -74,7 +85,7 @@ fn a_second_opening_of_a_store() {
         first
             .store()
             .expect("the first stays open")
-            .commit(super::note("note-1", "the first stays open"))
+            .commit(note("note-1", "the first stays open"))
             .unwrap();
         first.shut().await.unwrap();
     });
@@ -117,7 +128,10 @@ fn a_client_id_kept() {
 #[test]
 fn a_client_id_that_the_folder_holds_before_the_first_opening() {
     let state = tempfile::tempdir().unwrap();
-    let folder = state.path().join("stores").join("notes_local");
+    let folder = folders(state.path())
+        .data
+        .join("stores")
+        .join("notes_local");
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join(CLIENT_ID), "atlas\n").unwrap();
     runtime().block_on(async {
