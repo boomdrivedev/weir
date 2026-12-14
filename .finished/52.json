@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 52,
+  "branch": "bolt/each-tool-reads-the-hosts-drives-through-weir",
+  "head": "b3e936c1393339cb459860c97a9d2bad8db9b910",
+  "from": {
+    "agent": "change/weir-resolves-each-tools-drive-and-lists-every-drive-the-host-keeps",
+    "worktree": "change/weir-resolves-each-tools-drive-and-lists-every-drive-the-host-keeps",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-resolves-each-tools-drive-and-lists-every-drive-the-host-keeps",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-14T13:55:21Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4d4debafb4f751b86c5f1ed83b8b684ae6191a97",
+    "on": "d752920886d19b7952a84a8387d65e6eba489d3c",
+    "submissions": [
+      52
+    ]
+  },
+  "result": "passed",
+  "landed_as": "08f942c9de784ca4ad39d403ae960ccf57f499cc",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 20000,
+  "span": "00-e27652309c90d5f093769015ed7a82c2-97da22d45d1a3c91-01"
+}
