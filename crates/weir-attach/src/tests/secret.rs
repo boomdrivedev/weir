@@ -9,8 +9,8 @@ use std::path::Path;
 use base64::Engine;
 
 use crate::{
-    keep_secret_and_read_back, KeyError, NamePart, Secret, SecretName, SecretStore,
-    MOST_SECRET_BYTES,
+    keep_secret_and_read_back, secret_store_for, KeyError, NamePart, Secret, SecretName,
+    SecretStore, MOST_SECRET_BYTES,
 };
 
 /// The folder of the tool `example` that the spec's scenarios name.
@@ -163,4 +163,23 @@ fn a_store_that_does_not_give_the_secret_back() {
     }
     let honest = LyingStore(Some(secret.clone()));
     keep_secret_and_read_back(&name, &secret, &honest).unwrap();
+}
+
+#[test]
+fn another_operating_system_keeps_no_secret() {
+    let scratch = tempfile::tempdir().unwrap();
+    let Err(error) = secret_store_for("freebsd") else {
+        panic!("a store of secrets on freebsd");
+    };
+    assert_eq!(error, KeyError::NoStore("freebsd".into()));
+    let said = error.to_string();
+    for part in [
+        "freebsd",
+        "a tool's secret",
+        "macOS keychain",
+        "systemd-creds",
+    ] {
+        assert!(said.contains(part), "{said}");
+    }
+    assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0);
 }

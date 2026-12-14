@@ -146,7 +146,7 @@ fn another_operating_system() {
     assert_eq!(error, KeyError::NoStore("freebsd".into()));
     assert_eq!(
         error.to_string(),
-        "freebsd has no credential store that weir keeps a host's key in: weir keeps it in the macOS keychain, or on Linux as a credential that systemd-creds encrypts"
+        "freebsd has no credential store that weir keeps a host's key or a tool's secret in: weir keeps them in the macOS keychain, or on Linux as credentials that systemd-creds encrypts"
     );
     assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0);
 }

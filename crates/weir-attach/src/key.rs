@@ -228,7 +228,7 @@ pub enum KeyError {
     /// path is relative.
     RelativePath(PathBuf),
     /// The named operating system has no credential store that weir keeps
-    /// keys in.
+    /// a host's key or a tool's secret in.
     NoStore(String),
     /// On Linux, `systemd-creds` could not be run. It holds why.
     NoSystemdCreds(String),
@@ -303,7 +303,7 @@ impl fmt::Display for KeyError {
             ),
             KeyError::NoStore(os) => write!(
                 f,
-                "{os} has no credential store that weir keeps a host's key in: weir keeps it in the macOS keychain, or on Linux as a credential that systemd-creds encrypts"
+                "{os} has no credential store that weir keeps a host's key or a tool's secret in: weir keeps them in the macOS keychain, or on Linux as credentials that systemd-creds encrypts"
             ),
             KeyError::NoSystemdCreds(why) => write!(
                 f,

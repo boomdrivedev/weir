@@ -21,6 +21,8 @@ use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
 use crate::key::{path_bytes, KeyError, SERVICE};
+use crate::keychain::Keychain;
+use crate::systemd::SystemdCreds;
 
 /// The most bytes a secret holds. The macOS keychain keeps a secret in
 /// base64 on one line of `security -i`, which reads 4096 bytes of a line
@@ -208,4 +210,23 @@ pub fn keep_secret_and_read_back(
             name: name.name().to_string(),
         }),
     }
+}
+
+/// The store of a tool's secrets for the operating system `os`, spelled as
+/// `std::env::consts::OS` spells it: the keychain for `macos`, and the
+/// user's `systemd-creds` for `linux`, refused where it is older than
+/// systemd 256 or cannot be run. Any other operating system is refused by
+/// name, so no secret is ever kept anywhere else
+/// (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+pub fn secret_store_for(os: &str) -> Result<Box<dyn SecretStore>, KeyError> {
+    match os {
+        "macos" => Ok(Box::new(Keychain::default_keychain())),
+        "linux" => Ok(Box::new(SystemdCreds::for_user()?)),
+        other => Err(KeyError::NoStore(other.to_string())),
+    }
+}
+
+/// The store of a tool's secrets for the operating system this runs on.
+pub fn secret_store() -> Result<Box<dyn SecretStore>, KeyError> {
+    secret_store_for(std::env::consts::OS)
 }
