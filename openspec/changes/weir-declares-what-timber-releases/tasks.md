@@ -100,7 +100,7 @@ every task is done.
   four paths, and
   `devenv shell -- taplo lint --no-schema -c .taplo.toml .config/timber.toml`
   and `devenv shell -- treefmt --ci .config/timber.toml moon.yml` pass.
-- [ ] 2.2 `cliff.toml`'s opening comment says, in place of its words
+- [x] 2.2 `cliff.toml`'s opening comment says, in place of its words
   that timber's version rule gives the bump, the initial version and the
   prefix, that timber's policy, `.config/timber.toml`, gives the bump and
   the prefix of the tag, so this file names neither; it keeps the rest
