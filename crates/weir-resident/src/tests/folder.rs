@@ -17,6 +17,9 @@ use crate::sync::{Attached, Backend};
 /// A drive of the cloud.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
+/// Another drive of the cloud.
+const OTHER: &str = "16fd2706-8baf-433b-82eb-8c7fada847da";
+
 /// The id of the store `notes` for [`DRIVE`].
 fn notes_of_the_drive() -> String {
     format!("notes_{DRIVE}")
@@ -194,4 +197,32 @@ fn a_drive_that_host_toml_names() {
     );
     assert!(folder.is_dir(), "{} is not there", folder.display());
     not_there(&folders.data.join(STORES).join(notes_of_the_drive()));
+}
+
+#[test]
+fn a_drive_that_host_toml_does_not_name() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = host_toml(scratch.path(), &[OTHER]);
+    let folder = made(root.path(), |opening| {
+        opening.attached = Some(attached(&path))
+    });
+    let folders = folders(root.path());
+    assert_eq!(folder, folders.data.join(STORES).join(notes_of_the_drive()));
+    assert!(folder.is_dir(), "{} is not there", folder.display());
+    not_there(&folders.state.join(STORES).join(notes_of_the_drive()));
+}
+
+#[test]
+fn a_host_that_is_not_attached() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    let folder = made(root.path(), |opening| {
+        opening.attached = Some(attached(&path))
+    });
+    let folders = folders(root.path());
+    assert_eq!(folder, folders.data.join(STORES).join(notes_of_the_drive()));
+    assert!(folder.is_dir(), "{} is not there", folder.display());
+    not_there(&folders.state.join(STORES).join(notes_of_the_drive()));
 }
