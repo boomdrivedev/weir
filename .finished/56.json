@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 56,
+  "branch": "bolt/weir-keeps-a-tools-secret-in-the-hosts-credential-store",
+  "head": "d0ba7d89ad319b5551b6b3b44da03a5b3a51b38c",
+  "from": {
+    "agent": "fix/weir-keeps-a-tools-secret-in-the-hosts-credential-store-1",
+    "worktree": "fix/weir-keeps-a-tools-secret-in-the-hosts-credential-store-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-keeps-a-tools-secret-in-the-hosts-credential-store-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-14T18:58:00Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "5242d0fa34936ff4195fd3d9946c771a6a79b142",
+    "on": "d51d20f66cf7a48102c4dda3d7542fc233291fda",
+    "submissions": [
+      56
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f898ceee671d929ebbbbf6c22c0a81b822fa487e",
+  "drive": "local",
+  "under_test_ms": 22000,
+  "span": "00-5d5f6a02bea44d8939c42a816838caea-81e7d1818033ef49-01"
+}
