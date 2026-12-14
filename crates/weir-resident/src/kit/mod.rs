@@ -32,7 +32,7 @@ use weir_bounded::span;
 
 use crate::check::Spoken;
 use crate::children::{Call, Child, Children, Watcher};
-use crate::store::{open, OpenStore, Opening, LOCAL};
+use crate::store::{open, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
 pub(crate) mod live;
@@ -58,6 +58,10 @@ pub const BLOCKING: usize = 512;
 
 /// The name of the kit's store.
 pub const STORE: &str = "kit";
+
+/// The drive of the kit's store. The kit opens it with no `host.toml` and
+/// no sync of its own, so it has no backend.
+pub const DRIVE: &str = "local";
 
 /// 2026-01-01T00:00:00Z, the start time of a test whose setup gives none.
 const NEW_YEAR: i64 = 1_767_225_600;
@@ -199,7 +203,7 @@ impl Kit {
     /// against `spoken`. It shuts at the kit's end.
     pub async fn store(&self, schema: Arc<Schema>, spoken: Spoken) -> OpenStore {
         open(
-            Opening::new(self.0.live.folder(), STORE, LOCAL, schema, spoken),
+            Opening::new(self.0.live.folder(), STORE, DRIVE, schema, spoken),
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )

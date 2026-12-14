@@ -321,7 +321,6 @@ pub(crate) fn backend_of(
                 origin: given.origin.clone(),
             })
         }
-        _ if drive.is_local() => return Ok(Backend::None),
         (None, Some(given)) => {
             return Ok(Backend::Given {
                 origin: given.origin.clone(),

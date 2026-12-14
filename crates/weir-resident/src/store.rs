@@ -62,9 +62,6 @@ pub const CLIENT_ID: &str = "client-id";
 /// the store's single client, and each opening starts a new session.
 pub const SESSION: &str = "resident";
 
-/// The id of the drive whose stores never sync.
-pub const LOCAL: &str = "local";
-
 /// How long a commit waits for the store's leader to write its events to
 /// disk.
 pub const HELD_WITHIN: Duration = Duration::from_secs(30);
@@ -111,17 +108,17 @@ impl StoreName {
     }
 }
 
-/// A drive's id: a non-empty string of letters, digits, `-` and `_`. That
-/// is the set of characters LiveStore allows in a store's id, and both a
-/// UUID and `local` fit it.
+/// A drive's id: a non-empty string of letters, digits, `-` and `_`, the
+/// one form of id that `weir-attach` checks for the host's `host.toml`
+/// files too. That is the set of characters LiveStore allows in a store's
+/// id, and both a UUID and `local` fit it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriveId(String);
 
 impl DriveId {
     /// Checks `drive`, or refuses it by name.
     pub fn new(drive: &str) -> Result<DriveId, OpenError> {
-        let taken = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-        if !drive.is_empty() && drive.chars().all(taken) {
+        if weir_attach::is_drive_id(drive) {
             Ok(DriveId(drive.to_string()))
         } else {
             Err(OpenError::Drive(drive.to_string()))
@@ -131,11 +128,6 @@ impl DriveId {
     /// The drive's id.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    /// Whether this is the drive `local`, whose stores never sync.
-    pub fn is_local(&self) -> bool {
-        self.0 == LOCAL
     }
 }
 
