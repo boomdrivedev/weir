@@ -53,7 +53,7 @@ path are in `crates/weir-resident/src/tests/`.
 | requirement | where it holds | scenario's test |
 |---|---|---|
 | A kit gives a scratch data folder and state folder that go with it | `kit::run` makes `data/` in the kit's scratch state folder at the kit's start, and `Kit::data` answers it, so it goes wherever the state folder goes | `kit::base::the_state_folder_goes_with_the_kit`, `kit::base::the_data_folder_goes_with_the_kit` |
-| A kit opens a store for its test | `Kit::store` opens through `open` and `Opening::new` with `Folders { data: kit.data(), state: kit.state() }`, for `LOCAL` | `kit::store::the_kits_store_lies_in_its_data_folder` (`stores/kit_local/` of `kit.data()`, none in `kit.state()`); the kit's existing test of a test store and a wait on it |
+| A kit opens a store for its test | `Kit::store` opens through `open` and `Opening::new` with `Folders { data: kit.data(), state: kit.state() }`, for `LOCAL` | `kit::store::the_kits_store_lies_in_its_data_folder` (`stores/kit_local/` of `kit.data()`, none in `kit.state()`); `kit::store::opens_a_store_that_never_syncs` |
 
 ## The rest of the change
 
