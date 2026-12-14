@@ -37,7 +37,7 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 use weir_resident::check::Spoken;
-use weir_resident::store::{open, OpenStore, Opening};
+use weir_resident::store::{open, Folders, OpenStore, Opening};
 use weir_resident::sync::{Attached, AttachedTokens, Backend, Tokens};
 
 use test_store::v1;
@@ -139,11 +139,12 @@ async fn code() -> String {
     issued["code"].as_str().unwrap().to_string()
 }
 
-/// A host attached by `code`, its `host.toml` and its state in scratch
-/// folders of its own, its key kept in memory, and its tokens kept.
+/// A host attached by `code`, its `host.toml` and its tool's folders in
+/// scratch folders of their own, its key kept in memory, and its tokens
+/// kept.
 struct Host {
     _scratch: tempfile::TempDir,
-    state: tempfile::TempDir,
+    folders: tempfile::TempDir,
     host_toml: PathBuf,
     host: String,
     tokens: Arc<Keeping>,
@@ -164,7 +165,7 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     });
     Host {
         _scratch: scratch,
-        state: tempfile::tempdir().unwrap(),
+        folders: tempfile::tempdir().unwrap(),
         host_toml,
         host: attachment.host_id,
         tokens,
@@ -203,9 +204,14 @@ const SPOKEN: Spoken = Spoken {
     makers: &[],
 };
 
-/// Opens `test_<drive>` for `host`, in its own state folder.
+/// Opens `test_<drive>` for `host`, with its own data folder and state
+/// folder.
 async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore {
-    let mut opening = Opening::new(host.state.path(), "test", drive, schema(), SPOKEN);
+    let folders = Folders {
+        data: host.folders.path().join("data"),
+        state: host.folders.path().join("state"),
+    };
+    let mut opening = Opening::new(&folders, "test", drive, schema(), SPOKEN);
     opening.attached = Some(Attached {
         host_toml: host.host_toml.clone(),
         tokens: host.tokens.clone(),

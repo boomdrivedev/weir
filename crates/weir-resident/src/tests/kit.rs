@@ -1,6 +1,7 @@
-//! A kit runs its test on a paused clock, with a scratch state folder that
-//! goes with it, a store that never syncs, the scripted child call, and a
-//! limit on the system's clock (resident-test-kit).
+//! A kit runs its test on a paused clock, with a scratch data folder and
+//! state folder that go with it, a store that never syncs and lies in the
+//! data folder, the scripted child call, and a limit on the system's clock
+//! (resident-test-kit).
 
 use std::time::Duration;
 
@@ -32,10 +33,22 @@ mod base {
         });
         assert!(!folder.exists(), "{} is still there", folder.display());
     }
+
+    #[test]
+    fn the_data_folder_goes_with_the_kit() {
+        let folder = kit::run(Setup::default(), |kit| async move {
+            let file = kit.data().join("written");
+            std::fs::write(&file, "a test's file").unwrap();
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "a test's file");
+            kit.data().to_path_buf()
+        });
+        assert!(!folder.exists(), "{} is still there", folder.display());
+    }
 }
 
 mod store {
     use super::*;
+    use crate::store::STORES;
     use crate::sync::Backend;
     use crate::tests::{test_store, test_store_spoken, written};
 
@@ -63,6 +76,17 @@ mod store {
                 .unwrap();
             assert_eq!(rows[0]["text"], "Milk.");
             assert!(store.folder().starts_with(kit.state()));
+        });
+    }
+
+    #[test]
+    fn the_kits_store_lies_in_its_data_folder() {
+        kit::run(Setup::default(), |kit| async move {
+            let store = kit.store(test_store(), test_store_spoken()).await;
+            let id = format!("{}_{}", kit::STORE, kit::DRIVE);
+            assert_eq!(store.folder(), kit.data().join(STORES).join(&id));
+            let elsewhere = kit.state().join(STORES).join(&id);
+            assert!(!elsewhere.exists(), "{} is there", elsewhere.display());
         });
     }
 }

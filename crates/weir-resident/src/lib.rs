@@ -15,8 +15,12 @@
 //!   a-drive-is-the-same-with-or-without-the-cloud,
 //!   a-drive-that-gives-no-stores-holds-every-store,
 //!   a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
-//!   The store's events and its client id lie in its folder, and no secret
-//!   lies in a file, a line or a log. An open store answers its sync's
+//!   The store's events and its client id lie in its folder, in the tool's
+//!   data folder for a history that only its host holds and in its state
+//!   folder for a copy that the cloud gives back, and a store opens where
+//!   it lies (a-history-that-only-its-host-holds-lives-in-the-data-folder,
+//!   a-drive-joins-the-cloud-by-turning-on-its-sync). No secret lies in a
+//!   file, a line or a log. An open store answers its sync's
 //!   health when its tool asks: whether it is connected, how many of its
 //!   events wait to go, its sync's last error, its token refusal, and the
 //!   cloud's refusal of its push, which names the refused event and the
@@ -62,8 +66,8 @@
 //! The socket, its `hello` and a restart in place stay each tool's: its
 //! socket code calls the version and the run.
 //!
-//! The crate names no tool: the tool gives its store's name, its state
-//! folder, its schema and the store as the cloud speaks it, its queries,
+//! The crate names no tool: the tool gives its store's name, its data
+//! folder and its state folder, its schema and the store as the cloud speaks it, its queries,
 //! its commands, its limits, the path of `host.toml` or a sync of its own,
 //! and its resident's name, its version and its log.
 #![deny(missing_docs)]

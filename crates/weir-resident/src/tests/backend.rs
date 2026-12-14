@@ -20,7 +20,7 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 
-use super::{note, runtime, schema, spoken, spoken_with_maker, Asked, ANOTHER, HOST};
+use super::{folders, note, runtime, schema, spoken, spoken_with_maker, Asked, ANOTHER, HOST};
 use crate::check::Unfit;
 use crate::store::{open, CommitError, OpenError, OpenStore, Opening};
 use crate::sync::{Attached, Backend, Given, Tokens};
@@ -83,22 +83,22 @@ pub(crate) fn attachment(origin: &str, drives: &[&str]) -> Attachment {
 
 /// The path of a `host.toml` in `scratch` that attaches a host serving
 /// `drives` to `https://cloud.example`.
-fn host_toml(scratch: &Path, drives: &[&str]) -> PathBuf {
+pub(crate) fn host_toml(scratch: &Path, drives: &[&str]) -> PathBuf {
     let path = scratch.join("host.toml");
     write_attachment(&path, &attachment("https://cloud.example", drives)).unwrap();
     path
 }
 
-/// Opens `notes_<drive>` in `state` with the `host.toml` at `path` and
-/// `tokens`.
+/// Opens `notes_<drive>` with the folders of `root`, the `host.toml` at
+/// `path` and `tokens`.
 async fn notes_of(
-    state: &Path,
+    root: &Path,
     drive: &str,
     path: &Path,
     tokens: Arc<Refusing>,
     tasks: &TaskTracker,
 ) -> Result<OpenStore, OpenError> {
-    let mut opening = Opening::new(state, "notes", drive, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", drive, schema(), spoken());
     opening.attached = Some(Attached {
         host_toml: path.to_path_buf(),
         tokens,
@@ -106,8 +106,8 @@ async fn notes_of(
     open(opening, tasks, CancellationToken::new()).await
 }
 
-/// The backend that opening `notes_<drive>` in a scratch state folder
-/// gives, with a `host.toml` written by `write` in a scratch folder, and
+/// The backend that opening `notes_<drive>` with the folders of a scratch
+/// folder gives, with a `host.toml` written by `write` in a scratch folder, and
 /// the asks of its tokens.
 fn backend(drive: &str, write: impl FnOnce(&Path) -> PathBuf) -> (Backend, usize) {
     let state = tempfile::tempdir().unwrap();
@@ -205,7 +205,7 @@ fn cloud() -> Origin {
 
 /// A sync of the test's own with the cloud at [`cloud`], as [`PRINCIPAL`],
 /// whose sync tokens come from `tokens`.
-fn given(tokens: Arc<Refusing>) -> Given {
+pub(crate) fn given(tokens: Arc<Refusing>) -> Given {
     Given {
         origin: cloud(),
         principal: PRINCIPAL.to_string(),
@@ -213,16 +213,17 @@ fn given(tokens: Arc<Refusing>) -> Given {
     }
 }
 
-/// Opens `notes_<drive>` in `state` with `spoken` and a sync of the test's
-/// own whose tokens come from `tokens`, and with no `host.toml`.
+/// Opens `notes_<drive>` with the folders of `root`, `spoken` and a sync
+/// of the test's own whose tokens come from `tokens`, and with no
+/// `host.toml`.
 async fn given_notes(
-    state: &Path,
+    root: &Path,
     drive: &str,
     spoken: crate::check::Spoken,
     tokens: Arc<Refusing>,
     tasks: &TaskTracker,
 ) -> Result<OpenStore, OpenError> {
-    let mut opening = Opening::new(state, "notes", drive, schema(), spoken);
+    let mut opening = Opening::new(&folders(root), "notes", drive, schema(), spoken);
     opening.given = Some(given(tokens));
     open(opening, tasks, CancellationToken::new()).await
 }
@@ -272,7 +273,7 @@ fn an_opening_that_gives_both() {
     let path = host_toml(scratch.path(), &[NAMED]);
     let (attached, given_tokens) = (Arc::new(Refusing::default()), Arc::new(Refusing::default()));
     let refusal = runtime().block_on(async {
-        let mut opening = Opening::new(state.path(), "notes", NAMED, schema(), spoken());
+        let mut opening = Opening::new(&folders(state.path()), "notes", NAMED, schema(), spoken());
         opening.attached = Some(Attached {
             host_toml: path.clone(),
             tokens: attached.clone(),
@@ -409,7 +410,13 @@ fn committed(drive: &str, maker: &str) -> Result<(), CommitError> {
     let path = host_toml(scratch.path(), &[NAMED]);
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let mut opening = Opening::new(state.path(), "notes", drive, schema(), spoken_with_maker());
+        let mut opening = Opening::new(
+            &folders(state.path()),
+            "notes",
+            drive,
+            schema(),
+            spoken_with_maker(),
+        );
         opening.attached = Some(Attached {
             host_toml: path,
             tokens: Arc::new(Refusing::default()),
