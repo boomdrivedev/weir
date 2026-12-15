@@ -3,10 +3,13 @@
 # release-cases/, one folder for each kind of answer it gives, the policy
 # that holds and each kind of break, compared byte for byte with the
 # case's said.txt (`wrong-input-is-one-table-of-cases-for-each-input`).
-# A case's input is its timber.toml, whole, which the case no-policy
-# leaves out; its answer is what check-release.sh prints over it from the
-# workspace's root, standard output and standard error as one stream,
-# then a line exit <n>. So no expected words stand in this code.
+# A case's input is its timber.toml and its release.yml, each whole: the
+# case no-policy leaves out the policy, and no-workflow the workflow. A
+# case of the policy holds the tree's .github/workflows/release.yml by a
+# link, so its answer holds no break of the workflow. Its answer is what
+# check-release.sh prints over both from the workspace's root, standard
+# output and standard error as one stream, then a line exit <n>. So no
+# expected words stand in this code.
 #
 #   sh check-release-cases.sh          compares each answer with said.txt
 #   sh check-release-cases.sh --write  writes each said.txt from the answer
@@ -44,7 +47,7 @@ for dir in release-cases/*/; do
   cases=$((cases + 1))
   answer=$scratch/$name
   code=0
-  sh check-release.sh "release-cases/$name/timber.toml" >"$answer" 2>&1 || code=$?
+  sh check-release.sh "release-cases/$name/timber.toml" "release-cases/$name/release.yml" >"$answer" 2>&1 || code=$?
   echo "exit $code" >>"$answer"
   said=release-cases/$name/said.txt
   if $write; then

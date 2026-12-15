@@ -6,9 +6,11 @@
 # the bump below and renders the notes of under cliff.toml, and timber tags
 # the landed commit
 # (`a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it`).
-# main's job publishes each landing and then follows it
+# The workflow release, .github/workflows/release.yml, publishes each
+# landing and then follows it by the one step of timber's action
 # (`mains-ci-job-runs-timber-follow-after-its-publish`). root:release
-# holds this file to the spec versioning (check-release.sh).
+# holds this file and that workflow to the spec versioning
+# (check-release.sh).
 
 # weir, the one component. It packs no output: each tool takes weir's
 # crates by git at one revision of weir
@@ -36,7 +38,17 @@ prefix = "v"
 features_always_bump_minor = true
 breaking_always_bump_major = false
 
-# The signer of main's job, [signers.main], what accepts a version,
-# [acceptance], and each installation come with main's job that runs
-# timber's publish and then its follow. Until that job runs, nothing
-# publishes weir.
+# main, the signer of each version's provenance and of each move that
+# the follow makes: the workflow release on main, by the job's ID token
+# (`timber-signs-in-a-ci-job-by-its-workflow-identity`). It claims a
+# promotion too, or the follow's move would be refused.
+[signers.main]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"
+kinds = ["provenance", "promotion"]
+
+# A version of weir counts only with a provenance that main signed, so a
+# version published by hand or from another host counts for nothing. No
+# installation follows a channel of weir: each tool takes its crates by a
+# revision, and the cloud builds the weir command from one.
+[acceptance]
+require = [{ kind = "provenance", signers = ["main"] }]

@@ -151,21 +151,26 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   # timber's policy for weir, .config/timber.toml, holds to the spec
   # versioning: one component, weir, that packs no output, over what a
-  # build of weir reads, with the prefix v and the family's bump
-  # (check-release.sh; a-version-belongs-to-a-declared-component). It is
-  # no format, lint or type check, so the gate does not run it.
+  # build of weir reads, with the prefix v, the family's bump, the signer
+  # main, the workflow release on main, and main's provenance required;
+  # and that workflow, .github/workflows/release.yml, runs timber's action
+  # as its one step (check-release.sh;
+  # a-version-belongs-to-a-declared-component;
+  # timber-signs-in-a-ci-job-by-its-workflow-identity). It is no format,
+  # lint or type check, so the gate does not run it.
   release:
     command: 'sh check-release.sh'
-    inputs: ['/.config/timber.toml', '/check-release.sh', '/devenv.nix', '/devenv.lock']
+    inputs: ['/.config/timber.toml', '/.github/workflows/release.yml', '/check-release.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # check-release.sh's answer over each case of release-cases/, the policy
-  # that holds and each kind of break of timber's policy for weir, compared
+  # and the workflow that hold and each kind of break of either, compared
   # byte for byte with the case's said.txt, so each kind of answer it gives
   # is one case (check-release-cases.sh;
-  # wrong-input-is-one-table-of-cases-for-each-input).
+  # wrong-input-is-one-table-of-cases-for-each-input). A case of the
+  # policy links the tree's workflow, which its inputs name for that.
   release-cases:
     command: 'sh check-release-cases.sh'
-    inputs: ['/check-release.sh', '/check-release-cases.sh', '/release-cases/**/*', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    inputs: ['/check-release.sh', '/check-release-cases.sh', '/release-cases/**/*', '/.github/workflows/release.yml', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}

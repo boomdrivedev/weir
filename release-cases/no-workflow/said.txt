@@ -1,0 +1,2 @@
+release: release-cases/no-workflow/release.yml: there is none, so nothing runs timber's publish of weir and main, the signer that the policy names, signs nothing
+exit 1

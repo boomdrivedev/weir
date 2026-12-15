@@ -54,7 +54,8 @@ public, and none knows which tool or host uses it. None keeps state but
 | `LICENSE-MIT`, `LICENSE-APACHE` | weir's two licenses |
 | `deny.toml` | the licenses that leave weir free, which the gate holds each crate and each package the emitter bundles to |
 | `CONTRIBUTING.md` | how a contribution comes in: its license and its sign-off |
-| `.config/timber.toml` | timber's policy for weir: the one component it releases, the paths that version it, the prefix of its tags and its bump |
+| `.config/timber.toml` | timber's policy for weir: the one component it releases, the paths that version it, the prefix of its tags, its bump and its signer |
+| `.github/workflows/release.yml` | the workflow that publishes each landing of `main` by timber's action |
 
 ```sh
 devenv shell -- check-fast   # format, the commit hooks, the specs, the open changes as they would archive and each crate's checks, through moon
@@ -65,9 +66,10 @@ devenv shell -- check-fast   # format, the commit hooks, the specs, the open cha
 A landing on `main` that changes `Cargo.toml`, `Cargo.lock`, `crates/` or
 `pack/` is a version of weir, `v<x.y.z>`, which timber's publish names and
 tags on the landed commit. `.config/timber.toml` declares it, and no file
-of the tree names a version. Each tool takes weir's crates at a revision,
-and the cloud builds `weir` from one, so a version is a name and a tag;
-weir's first is `v0.1.0`.
+of the tree names a version. The workflow `release` publishes each landing
+of `main` by the one step of timber's action, `boomdrivedev/timber-action`.
+Each tool takes weir's crates at a revision, and the cloud builds `weir`
+from one, so a version is a name and a tag; weir's first is `v0.1.0`.
 
 ## License
 
