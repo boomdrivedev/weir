@@ -302,6 +302,8 @@ in
   # The folder of the published schemas at the commit devenv.yaml pins,
   # read only in the Nix store: each schema weir builds from is read there
   # (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
+  # The pinned commit is the set that production speaks, whose marks.json
+  # marks stable each version that weir writes.
   env.WEIR_PUBLISHED_SCHEMAS = "${inputs.schemas}";
 
   # The versions .prototools lists, installed on entering the shell, before
