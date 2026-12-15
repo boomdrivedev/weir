@@ -1,5 +1,5 @@
 # yamllint's rules for the YAML of the tree (root:lint-yaml): its own
-# defaults, but two that the tree's files do not follow, each with its
+# defaults, but three that the tree's files do not follow, each with its
 # reason.
 extends: default
 rules:
@@ -9,6 +9,10 @@ rules:
   # No file of the tree starts with `---`: yamlfmt writes none, and
   # OpenSpec writes each change's .openspec.yaml with none.
   document-start: disable
+  # A GitHub workflow names its trigger by the key `on`, which GitHub reads
+  # as a key and YAML 1.1 as a truth value, so the rule holds values alone.
+  truthy:
+    check-keys: false
 # pnpm writes its lock in its own layout.
 ignore: |
   pnpm-lock.yaml
