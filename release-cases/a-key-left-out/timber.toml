@@ -4,3 +4,10 @@ name = "weir"
 outputs = []
 paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**"]
 prefix = "v"
+
+[signers.main]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"
+kinds = ["provenance", "promotion"]
+
+[acceptance]
+require = [{ kind = "provenance", signers = ["main"] }]

@@ -11,3 +11,10 @@ breaking_always_bump_major = false
 
 [build.outputs."weir.tar.gz"]
 task = "weir:archive"
+
+[signers.main]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"
+kinds = ["provenance", "promotion"]
+
+[acceptance]
+require = [{ kind = "provenance", signers = ["main"] }]

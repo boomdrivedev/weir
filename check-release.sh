@@ -1,11 +1,12 @@
 #!/bin/sh
 # Holds timber's policy for weir, <policy>, .config/timber.toml beside this
-# script unless given, to the spec versioning. timber reads the policy at
-# a landed revision of main (`the-policy-is-read-from-a-landed-revision`)
-# and versions only the components it declares
-# (`a-version-belongs-to-a-declared-component`), so the file that lands
-# says which landings make a version of weir, under which tag and which
-# bump:
+# script unless given, and the workflow that publishes weir, <workflow>,
+# .github/workflows/release.yml beside it unless given, to the spec
+# versioning. timber reads the policy at a landed revision of main
+# (`the-policy-is-read-from-a-landed-revision`) and versions only the
+# components it declares (`a-version-belongs-to-a-declared-component`), so
+# the file that lands says which landings make a version of weir, under
+# which tag, which bump and which signer:
 #   the component  one, named weir, that packs no output, outputs = [],
 #                  with the prefix v and no key but name, outputs, paths
 #                  and prefix, and no top-level outputs, projections or
@@ -13,45 +14,55 @@
 #   its paths      Cargo.lock, Cargo.toml, crates/** and pack/**, in any
 #                  order: what a build of weir reads of its tree;
 #   the bump       [version] gives features_always_bump_minor = true and
-#                  breaking_always_bump_major = false, and no other key.
-# It holds no other top-level key, so the signer and the acceptance that
-# come with main's job need no change here. It reads the policy as JSON by
-# taplo and holds the JSON by jq, the releases devenv.nix pins
-# (`tools-at-their-pinned-versions`). Each break is one line on standard
-# error, release: <policy>: <what>, naming the policy as it was given, and
-# it exits 1 where it finds any; otherwise it says on standard output what
-# the policy declares.
+#                  breaking_always_bump_major = false, and no other key;
+#   the signer     [signers.main] gives the workflow release of
+#                  boomdrivedev/weir on refs/heads/main and the kinds
+#                  provenance and promotion, in any order, and no other
+#                  key, and [acceptance] requires a provenance that main
+#                  signed, and no other claim, so the job that runs
+#                  timber's action signs each version and each move, and
+#                  only its versions count
+#                  (`timber-signs-in-a-ci-job-by-its-workflow-identity`).
+# It holds no other top-level key and no other signer. The workflow is
+# that job, whose one step is timber's action
+# (`mains-ci-job-runs-timber-follow-after-its-publish`,
+# `timbers-action-is-a-github-marketplace-action`): its steps use
+# boomdrivedev/timber-action@v1 and nothing else, no step runs a command,
+# and it gives the three permissions and the two inputs of the action.
+# It reads the policy as JSON by taplo and holds the JSON by jq, the
+# releases devenv.nix pins (`tools-at-their-pinned-versions`). It reads
+# the workflow's lines by awk, each without its comment, since no tool
+# the shell pins reads YAML. Each break is one line on standard error,
+# release: <file>: <what>, naming the file as it was given, and it exits
+# 1 where it finds any; otherwise it says on standard output what the
+# policy declares and what the workflow runs.
 set -u
 if [ $# -eq 0 ]; then
   cd "$(dirname "$0")" || exit 1
-  policy=.config/timber.toml
-else
-  policy=$1
 fi
+policy=${1:-.config/timber.toml}
+workflow=${2:-.github/workflows/release.yml}
 
 scratch=$(mktemp -d "${SLUICE_TMP:-${TMPDIR:-/tmp}}/weir-release.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
-if [ ! -f "$policy" ]; then
-  echo "release: $policy: there is none, so timber would take the whole tree as one component, repository, under its given rule" >&2
-  exit 1
-fi
-
-# taplo's words of where and why, from its first error: the line and
-# column, and what it expected there. The path it names is left out.
-if ! taplo --colors never get -f "$policy" -o json >"$scratch/policy.json" 2>"$scratch/said"; then
-  where=$(sed -n 's/.*:\([0-9][0-9]*:[0-9][0-9]*\)$/\1/p' "$scratch/said" | head -n 1)
-  why=$(sed -n 's/.*\^ \(.*\)$/\1/p' "$scratch/said" | head -n 1)
-  [ -n "$why" ] || why=$(sed -n 's/^error: //p' "$scratch/said" | head -n 1)
-  [ -n "$why" ] || why=$(sed -n 's/.*error=//p' "$scratch/said" | head -n 1)
-  echo "release: $policy: it cannot be read as TOML: invalid TOML${where:+ at $where}${why:+, $why}" >&2
-  exit 1
-fi
+status=0
+# Each line of $2, a file of findings, as a break of the file $1.
+found() {
+  [ -s "$2" ] || return 0
+  while IFS= read -r line; do
+    echo "release: $1: $line" >&2
+  done <"$2"
+  status=1
+}
 
 # The policy's breaks, one a line.
 program=$(
   cat <<'EOF'
-def toml: if type == "array" then "[" + (map(toml) | join(", ")) + "]" else tojson end;
+def toml:
+  if type == "array" then "[" + (map(toml) | join(", ")) + "]"
+  elif type == "object" then "{ " + (to_entries | map("\(.key) = \(.value | toml)") | join(", ")) + " }"
+  else tojson end;
 def listed: if length < 2 then .[0] // "" else (.[:-1] | join(", ")) + " and " + .[-1] end;
 def reads: {
   "Cargo.lock": "the lock of the workspace, whose crates the cloud vendors to build weir",
@@ -61,6 +72,11 @@ def reads: {
 };
 def wants: {name: "weir", outputs: [], paths: (reads | keys), prefix: "v"};
 def bump: {features_always_bump_minor: true, breaking_always_bump_major: false};
+def signer: {
+  workflow: "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main",
+  kinds: ["provenance", "promotion"]
+};
+def acceptance: {require: [{kind: "provenance", signers: ["main"]}]};
 def holds($what; $key; $want):
   if has($key) | not then "\($what) gives no \($key), where it must give \($key) = \($want | toml)"
   elif .[$key] != $want then "\($what) gives \($key) = \(.[$key] | toml), where it must give \($key) = \($want | toml)"
@@ -103,18 +119,108 @@ def outputs:
   ("build", "outputs", "projections") as $key
   | select(has($key))
   | "it gives \($key), a key that the policy does not give: it declares an output, and weir packs none";
-component, version, outputs
+def signers:
+  "[signers.main] with workflow = \(signer.workflow | toml) and kinds = \(signer.kinds | toml)" as $main
+  | if (.signers | type) != "object" or (.signers | has("main") | not) then
+      "it gives no [signers.main], where it must give \($main), so timber would sign the publish and the follow as no signer that the policy names"
+    elif (.signers.main | type) != "object" then
+      "it gives signers.main = \(.signers.main | toml), where it must give \($main)"
+    else .signers.main
+      | holds("[signers.main]"; "workflow"; signer.workflow),
+        (if has("kinds") and (.kinds | type) == "array" and (.kinds | sort) == (signer.kinds | sort) then empty
+         else holds("[signers.main]"; "kinds"; signer.kinds) end),
+        unknown("[signers.main]"; signer | keys)
+    end;
+def accepts:
+  "[acceptance] with require = \(acceptance.require | toml)" as $want
+  | if has("acceptance") | not then
+      "it gives no [acceptance], where it must give \($want), so a version that main did not sign would count"
+    elif (.acceptance | type) != "object" then
+      "it gives acceptance = \(.acceptance | toml), where it must give \($want)"
+    else .acceptance
+      | holds("[acceptance]"; "require"; acceptance.require),
+        unknown("[acceptance]"; acceptance | keys)
+    end;
+component, version, outputs, signers, accepts
 EOF
 )
 
-if ! jq -r "$program" "$scratch/policy.json" >"$scratch/found" 2>"$scratch/said"; then
-  echo "release: $policy: jq could not hold it: $(head -n 1 "$scratch/said")" >&2
-  exit 1
+if [ ! -f "$policy" ]; then
+  echo "there is none, so timber would take the whole tree as one component, repository, under its given rule" >"$scratch/found"
+  found "$policy" "$scratch/found"
+elif ! taplo --colors never get -f "$policy" -o json >"$scratch/policy.json" 2>"$scratch/said"; then
+  # taplo's words of where and why, from its first error: the line and
+  # column, and what it expected there. The path it names is left out.
+  where=$(sed -n 's/.*:\([0-9][0-9]*:[0-9][0-9]*\)$/\1/p' "$scratch/said" | head -n 1)
+  why=$(sed -n 's/.*\^ \(.*\)$/\1/p' "$scratch/said" | head -n 1)
+  [ -n "$why" ] || why=$(sed -n 's/^error: //p' "$scratch/said" | head -n 1)
+  [ -n "$why" ] || why=$(sed -n 's/.*error=//p' "$scratch/said" | head -n 1)
+  echo "it cannot be read as TOML: invalid TOML${where:+ at $where}${why:+, $why}" >"$scratch/found"
+  found "$policy" "$scratch/found"
+elif ! jq -r "$program" "$scratch/policy.json" >"$scratch/found" 2>"$scratch/said"; then
+  echo "jq could not hold it: $(head -n 1 "$scratch/said")" >"$scratch/found"
+  found "$policy" "$scratch/found"
+else
+  found "$policy" "$scratch/found"
 fi
-if [ -s "$scratch/found" ]; then
-  while IFS= read -r line; do
-    echo "release: $policy: $line" >&2
-  done <"$scratch/found"
-  exit 1
+
+# The workflow's breaks, one a line. Each line is read without its
+# comment, its indent and the dash of a list item, so `uses:` and `run:`
+# are the keys of a step, and each other line is matched whole.
+steps=$(
+  cat <<'EOF'
+BEGIN {
+  action = "boomdrivedev/timber-action@v1"
+  need[1] = "contents: write"
+  why[1] = "which lets timber push the version's tag"
+  need[2] = "id-token: write"
+  why[2] = "which lets timber reach the drive's store and sign as main"
+  need[3] = "packages: write"
+  why[3] = "which lets the job's own token push to GitHub's registry"
+  need[4] = "registry: ${{ vars.TIMBER_REGISTRY }}"
+  why[4] = "the registry of timber's store, the action's input"
+  need[5] = "drive: ${{ vars.TIMBER_DRIVE }}"
+  why[5] = "the drive that a push publishes to, the action's input"
+}
+/^[[:space:]]*#/ { next }
+{
+  line = $0
+  sub(/[[:space:]]+#.*$/, "", line)
+  sub(/^[[:space:]]+/, "", line)
+  sub(/[[:space:]]+$/, "", line)
+  sub(/^-[[:space:]]+/, "", line)
+  seen[line] = 1
+}
+line ~ /^uses:/ {
+  used = line
+  sub(/^uses:[[:space:]]*/, "", used)
+  gsub(/^["']|["']$/, "", used)
+  uses[++n] = used
+}
+line ~ /^run:/ {
+  print "line " NR " runs a command, " line ", where the action alone installs timber, writes its settings and runs its publish and its follow"
+}
+END {
+  if (n == 0) {
+    print "no step uses an action, where its one step uses " action
+  } else if (n != 1 || uses[1] != action) {
+    list = uses[1]
+    for (i = 2; i <= n; i++) list = list (i == n ? " and " : ", ") uses[i]
+    print "its steps use " list ", where its one step uses " action
+  }
+  for (i = 1; i <= 5; i++) {
+    if (!(need[i] in seen)) print "it holds no line " need[i] ", " why[i]
+  }
+}
+EOF
+)
+
+if [ ! -f "$workflow" ]; then
+  echo "there is none, so nothing runs timber's publish of weir and main, the signer that the policy names, signs nothing" >"$scratch/found"
+else
+  awk "$steps" "$workflow" >"$scratch/found"
 fi
-echo "release: $policy declares weir as one component that packs no output, over Cargo.lock, Cargo.toml, crates/** and pack/**, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0"
+found "$workflow" "$scratch/found"
+
+[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component that packs no output, over Cargo.lock, Cargo.toml, crates/** and pack/**, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. Its signer main is the workflow release on main, of provenance and promotion, and it requires main's provenance; $workflow runs boomdrivedev/timber-action@v1 as its one step, with the registry and the drive as its inputs"
+exit $status
