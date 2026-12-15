@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 69,
+  "branch": "bolt/a-rule-runs-in-each-repository-that-takes-the-release",
+  "head": "b5069f5b95cb4d8e133afae3d990444bab15c316",
+  "from": {
+    "agent": "change/a-rule-with-no-repository-runs-in-each-repository-that-takes-the-release",
+    "worktree": "change/a-rule-with-no-repository-runs-in-each-repository-that-takes-the-release",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--a-rule-with-no-repository-runs-in-each-repository-that-takes-the-release",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T17:03:19Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9cd0450af5bd954a7ee806915aaf23c702d87654",
+    "on": "d63eec2ea5c0d5f0dac627217394a84ddc615eaf",
+    "submissions": [
+      69
+    ]
+  },
+  "result": "passed",
+  "landed_as": "85152dbeab3c7af3b6807ecefd61ae8f74e20689",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 23000,
+  "span": "00-73762b2ab4430d601c3b2186083a49a2-468bda38fbf2057e-01"
+}
