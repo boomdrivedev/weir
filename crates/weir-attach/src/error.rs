@@ -15,7 +15,11 @@ use crate::policy::LONGEST_WAIT;
 /// the crate makes the calls of the newest version alone
 /// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
 /// Its statement keeps the form `<word>.v1 <name>` at every version of the
-/// calls, and the socket's upgrade keeps `/host/v1/connect`.
+/// calls, and the socket's upgrade keeps `/host/v1/connect`. Each call but
+/// the two file calls carries a statement that the host's key signs, which
+/// weir-attach alone forms: its context's name, then the origin, the key,
+/// the time and the nonce, then the fields of what the call asks
+/// (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
     /// `POST /host/v3/attach`.
@@ -30,6 +34,10 @@ pub enum Call {
     /// `POST /host/v3/file-downloads`, made on a store's sync token with no
     /// statement.
     FileDownloads,
+    /// `POST /host/v3/follow-releases`, a host's read of one follow's
+    /// releases, under a statement over the following drive, the follow and
+    /// the repository.
+    FollowReleases,
 }
 
 impl Call {
@@ -41,6 +49,7 @@ impl Call {
             Call::ForgeToken => "the forge token call",
             Call::FileUploads => "the file uploads call",
             Call::FileDownloads => "the file downloads call",
+            Call::FollowReleases => "the follow releases call",
         }
     }
 
@@ -52,6 +61,7 @@ impl Call {
             Call::ForgeToken => "forge-token",
             Call::FileUploads => "file-uploads",
             Call::FileDownloads => "file-downloads",
+            Call::FollowReleases => "follow-releases",
         }
     }
 
@@ -64,6 +74,7 @@ impl Call {
             Call::Attach => Some("attach"),
             Call::SyncToken => Some("sync"),
             Call::ForgeToken => Some("forge token"),
+            Call::FollowReleases => Some("follow releases"),
             Call::FileUploads | Call::FileDownloads => None,
         }
     }

@@ -310,6 +310,7 @@ fn answer_of(call: Call) -> Body {
         Call::ForgeToken => Body::ForgeTokenAnswer,
         Call::FileUploads => Body::FileUploadsAnswer,
         Call::FileDownloads => Body::FileDownloadsAnswer,
+        Call::FollowReleases => Body::FollowReleasesAnswer,
     }
 }
 
@@ -573,8 +574,7 @@ pub(crate) async fn ask_sync_token(
                 origin.as_str(),
                 time.saturating_add(run),
                 call,
-                "store id",
-                store_id,
+                &[("store id", store_id)],
             )
         },
         |answer: v3::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
@@ -647,8 +647,7 @@ pub(crate) async fn ask_forge_token(
                 origin.as_str(),
                 time.saturating_add(run),
                 call,
-                "repository",
-                repository,
+                &[("repository", repository)],
             )
         },
         |answer: v3::ForgeTokenAnswer| forge_token_of(answer, repository),
