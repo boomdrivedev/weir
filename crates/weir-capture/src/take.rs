@@ -684,8 +684,10 @@ fn take_offer(
             }
         }
     };
-    let (rule_move, rule_wait) = match &how.keeper {
-        None => (None, None),
+    // `matched`: the reading gave a rule as the capture landed, whether or
+    // not the rule's move is made.
+    let (rule_move, rule_wait, matched) = match &how.keeper {
+        None => (None, None, false),
         Some(keeper) => {
             let stated = Stated {
                 facts: &offer.facts,
@@ -696,7 +698,11 @@ fn take_offer(
             };
             let now = how.taken_at_instant;
             match &offer.wait {
-                Some(wait) => answer_wait(wait, &offer.key, &stated, keeper, now),
+                Some(wait) => {
+                    let (rule_move, rule_wait) =
+                        answer_wait(wait, &offer.key, &stated, keeper, now);
+                    (rule_move, rule_wait, false)
+                }
                 None => {
                     let answer = if excerpt.is_some() {
                         keeper
@@ -707,12 +713,14 @@ fn take_offer(
                     };
                     let own = SignalId::new(offer.key.clone(), 1);
                     match answer {
-                        None => (None, None),
-                        Some(Answer::Moves(rule)) => {
-                            (Some(rule_move(rule, own, now, &keeper.zone)), None)
-                        }
+                        None => (None, None, false),
+                        Some(Answer::Moves(rule)) => (
+                            rule_move(rule, own, &offer.facts, now, &keeper.zone),
+                            None,
+                            true,
+                        ),
                         Some(Answer::Waits { rule, until }) => {
-                            (None, Some(rule_wait(rule, own, until)))
+                            (None, Some(rule_wait(rule, own, until)), true)
                         }
                     }
                 }
@@ -722,8 +730,7 @@ fn take_offer(
     // A capture that answers a wait has no signal of its own: the signal
     // that waits is its signal, and its rule has read it.
     let answers_a_wait = offer.wait.is_some();
-    let read = rule_move.is_some() || rule_wait.is_some();
-    let rules_own_signal = (excerpt.is_none() && read && !answers_a_wait).then(|| {
+    let rules_own_signal = (excerpt.is_none() && matched).then(|| {
         let text = offer.title.clone().unwrap_or_else(|| offer.key.to_string());
         OwnSignal {
             signal: format!("{}#1", offer.key),
@@ -798,7 +805,10 @@ fn answer_wait(
     };
     let signal = wait.signal.clone();
     match holds {
-        Holds::Now => (Some(rule_move(rule, signal, now, &keeper.zone)), None),
+        Holds::Now => (
+            rule_move(rule, signal, stated.facts, now, &keeper.zone),
+            None,
+        ),
         Holds::At(until) => (None, Some(rule_wait(rule, signal, until))),
         Holds::Never => (
             Some(RuleMove {
@@ -818,13 +828,15 @@ fn answer_wait(
 fn rule_move(
     rule: &Rule,
     signal: SignalId,
+    stated: &Facts,
     taken_at: jiff::Timestamp,
     zone: &TimeZone,
-) -> RuleMove {
+) -> Option<RuleMove> {
     let outcome = match &rule.outcome {
         Outcome::Drop(reason) => RuleOutcome::Drop {
             reason: reason.clone(),
         },
+        Outcome::Launch { .. } if rule.outcome.repositories(stated).is_empty() => return None,
         Outcome::Launch { .. } | Outcome::Person(_) => RuleOutcome::Join {
             priority: rule
                 .priority
@@ -832,11 +844,11 @@ fn rule_move(
             item: rule.item_name(taken_at, zone),
         },
     };
-    RuleMove {
+    Some(RuleMove {
         rule: rule.name.clone(),
         signal,
         outcome,
-    }
+    })
 }
 
 /// The wait of `signal` on `rule` until `until`, written in RFC 3339 in

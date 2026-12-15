@@ -77,7 +77,7 @@ design.md, design.md holds.
 
 ## 2. A launch that runs in no repository makes no move
 
-- [ ] 2.1 Where a rule the take reads holds now, as a capture lands or
+- [x] 2.1 Where a rule the take reads holds now, as a capture lands or
   as it answers a wait, and its outcome is a launch whose
   `Outcome::repositories` of the capture's stated facts is empty, the
   take hands no move of it; a rule's wait, and the drop of a wait whose
