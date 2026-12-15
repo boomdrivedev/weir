@@ -11,19 +11,23 @@ use crate::attachment::AttachmentError;
 use crate::key::KeyError;
 use crate::policy::LONGEST_WAIT;
 
-/// A version 1 call to the cloud's Worker.
+/// A version 3 call to the cloud's Worker, posted to `/host/v3/<call>`:
+/// the crate makes the calls of the newest version alone
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+/// Its statement keeps the form `<word>.v1 <name>` at every version of the
+/// calls, and the socket's upgrade keeps `/host/v1/connect`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
-    /// `POST /host/v1/attach`.
+    /// `POST /host/v3/attach`.
     Attach,
-    /// `POST /host/v1/sync-token`.
+    /// `POST /host/v3/sync-token`.
     SyncToken,
-    /// `POST /host/v1/forge-token`.
+    /// `POST /host/v3/forge-token`.
     ForgeToken,
-    /// `POST /host/v1/file-uploads`, made on a store's sync token with no
+    /// `POST /host/v3/file-uploads`, made on a store's sync token with no
     /// statement.
     FileUploads,
-    /// `POST /host/v1/file-downloads`, made on a store's sync token with no
+    /// `POST /host/v3/file-downloads`, made on a store's sync token with no
     /// statement.
     FileDownloads,
 }
@@ -40,7 +44,7 @@ impl Call {
         }
     }
 
-    /// The call's path under `<origin>/host/v1/`.
+    /// The call's path under `<origin>/host/v3/`.
     pub(crate) fn path(self) -> &'static str {
         match self {
             Call::Attach => "attach",

@@ -27,8 +27,13 @@
 //!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
 //!   No file in the clear, error or debug form holds a byte of one
 //!   (no-record-of-weirs-holds-a-secret).
-//! - The crate makes the five version 1 calls to the cloud's Worker:
+//! - The crate makes the five version 3 calls to the cloud's Worker, each
+//!   posted to `/host/v3/<call>`, the newest version of the calls and the
+//!   one whose bodies alone it sends and reads
+//!   (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
 //!   attach, sync token, forge token, file uploads and file downloads. The
+//!   statement keeps its form, `<word>.v1 <name>`, at every version, and
+//!   the socket's upgrade keeps `/host/v1/connect`. The
 //!   first three are signed by the host's key; the file uploads and file
 //!   downloads calls are each made on a store's sync token, which its
 //!   caller holds, with no statement

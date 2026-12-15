@@ -1,4 +1,4 @@
-//! The five version 1 calls to the cloud's Worker: attach, sync token,
+//! The five version 3 calls to the cloud's Worker: attach, sync token,
 //! forge token, file uploads and file downloads. Each is an async call on
 //! its caller's tokio runtime, of one thread or of several. The crate
 //! starts no runtime and no thread, and runs no part of a call as a
@@ -7,8 +7,13 @@
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
 //! Each call posts a JSON body to `<origin>/host/v<N>/<call>`, `<N>` the
-//! version of the calls that `bodies::VERSION` gives, through one `reqwest`
-//! client built for that call and dropped with it. The client follows no
+//! version of the calls that `bodies::VERSION` gives, 3, the newest, whose
+//! bodies alone the crate sends and reads
+//! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+//! The statement keeps its form, `<word>.v1 <name>`, at every version of
+//! the calls, and the socket's upgrade keeps `/host/v1/connect`. Each call
+//! goes through one `reqwest` client built for that call and dropped with
+//! it. The client follows no
 //! redirect, so a 3xx answer is read as any other status. It
 //! takes no proxy, from the environment or the system, since the crate
 //! reads no environment. It keeps no idle connection, so the task that
@@ -62,7 +67,7 @@
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //! cloud's).
 //!
-//! Each request body is checked against its version 1 schema before it is
+//! Each request body is checked against its version 3 schema before it is
 //! sent, and each answer before it is read
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published). No error
 //! contains a code, a statement, a signature, a token, a header, an
@@ -86,7 +91,7 @@ use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{Attachment, Drive};
-use crate::bodies::{check, v1, Body, VERSION};
+use crate::bodies::{check, v3, Body, VERSION};
 use crate::downloads::FileDownloads;
 use crate::error::{Call, CallError, Failure};
 use crate::files::StoreFile;
@@ -136,7 +141,7 @@ pub(crate) async fn attach_within(
     let origin =
         Origin::of_address(address).map_err(|error| CallError::Given(error.to_string()))?;
     sendable_code(code)?;
-    let request = v1::AttachRequest {
+    let request = v3::AttachRequest {
         key: URL_SAFE_NO_PAD.encode(key.public()),
         machine: machine.to_string(),
         signature: attach_signature(labels, key, origin.as_str(), code),
@@ -151,7 +156,7 @@ pub(crate) async fn attach_within(
             limit,
         )?,
         |_| Ok(authorization.clone()),
-        |answer: v1::AttachAnswer| {
+        |answer: v3::AttachAnswer| {
             if answer.host == id {
                 Ok(answer)
             } else {
@@ -510,7 +515,7 @@ fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result
     if status != 200 {
         let refusal = value
             .filter(|value| check(Body::Refusal, value).is_ok())
-            .and_then(|value| serde_json::from_value::<v1::Refusal>(value).ok());
+            .and_then(|value| serde_json::from_value::<v3::Refusal>(value).ok());
         return Err(match refusal {
             Some(refusal) => Failure::Refused {
                 status,
@@ -531,7 +536,7 @@ fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result
 }
 
 /// The name of the check that refused the call, as the Worker spells it.
-fn refused_name(refused: &v1::RefusalRefused) -> String {
+fn refused_name(refused: &v3::RefusalRefused) -> String {
     serde_json::to_value(refused)
         .ok()
         .and_then(|value| value.as_str().map(str::to_string))
@@ -553,7 +558,7 @@ pub(crate) async fn ask_sync_token(
     policy: &Policy,
 ) -> Result<SyncToken, CallError> {
     let call = Call::SyncToken;
-    let request = v1::SyncTokenRequest {
+    let request = v3::SyncTokenRequest {
         store: store_id.to_string(),
     };
     asked(
@@ -569,7 +574,7 @@ pub(crate) async fn ask_sync_token(
                 store_id,
             )
         },
-        |answer: v1::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
+        |answer: v3::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
         halt,
         Some(policy),
     )
@@ -627,7 +632,7 @@ pub(crate) async fn ask_forge_token(
     policy: &Policy,
 ) -> Result<ForgeToken, CallError> {
     let call = Call::ForgeToken;
-    let request = v1::ForgeTokenRequest {
+    let request = v3::ForgeTokenRequest {
         repository: repository.to_string().into(),
     };
     asked(
@@ -643,7 +648,7 @@ pub(crate) async fn ask_forge_token(
                 repository,
             )
         },
-        |answer: v1::ForgeTokenAnswer| forge_token_of(answer, repository),
+        |answer: v3::ForgeTokenAnswer| forge_token_of(answer, repository),
         halt,
         Some(policy),
     )
@@ -652,7 +657,7 @@ pub(crate) async fn ask_forge_token(
 
 /// The token in the Worker's answer to an ask for `repository`. Refused if
 /// the answer names another repository or its expiry does not parse.
-fn forge_token_of(answer: v1::ForgeTokenAnswer, repository: &str) -> Result<ForgeToken, String> {
+fn forge_token_of(answer: v3::ForgeTokenAnswer, repository: &str) -> Result<ForgeToken, String> {
     if !answer.repository.eq_ignore_ascii_case(repository) {
         return Err(format!(
             "it names the repository {}, and the ask was for {repository}",
@@ -691,7 +696,7 @@ pub(crate) async fn ask_file_uploads(
     asked(
         Ask::new(call, origin, (Body::FileUploadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
-        |answer: v1::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
+        |answer: v3::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
     )
@@ -717,7 +722,7 @@ pub(crate) async fn ask_file_downloads(
     asked(
         Ask::new(call, origin, (Body::FileDownloadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
-        |answer: v1::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
+        |answer: v3::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
     )
