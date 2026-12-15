@@ -209,7 +209,7 @@ words differ from design.md, design.md holds.
 
 ## 5. The inbox keeps no wait
 
-- [ ] 5.1 Each `Taken`, `Capture` and `RuleMove` that `weir-signals`
+- [x] 5.1 Each `Taken`, `Capture` and `RuleMove` that `weir-signals`
   builds, in `import.rs`, `src/tests/` and `tests/recutils/`, gives no
   wait, no soaks and, for a move, the signal `<key>#1`. True when
   `devenv shell -- moon run signals:typecheck` passes.

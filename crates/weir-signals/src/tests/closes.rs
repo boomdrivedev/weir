@@ -4,7 +4,7 @@
 //! closing-a-rules-item-writes-its-item-record-again-with-its-close).
 
 use crate::{InboxAt, Write};
-use weir_capture::{Capture, Nature, OwnSignal, RuleMove, RuleOutcome, Taken};
+use weir_capture::{Capture, Nature, OwnSignal, RuleMove, RuleOutcome, SignalId, Taken};
 use weir_policy::Priority;
 
 use super::common::{after, capture, empty};
@@ -37,11 +37,13 @@ fn release(key: &str, event_at: &str, excerpt: &str, item: &str) -> Taken {
         }),
         rule_move: Some(RuleMove {
             rule: "point-releases".into(),
+            signal: SignalId::parse(&format!("{key}#1")).unwrap(),
             outcome: RuleOutcome::Join {
                 priority: Priority::Low,
                 item: item.into(),
             },
         }),
+        rule_wait: None,
     }
 }
 

@@ -115,6 +115,7 @@ fn taken_with_own(key: &str, cut: Option<LeftOut>) -> Taken {
         },
         own_signal: Some(own_signal(key, cut)),
         rule_move: None,
+        rule_wait: None,
     }
 }
 
@@ -142,6 +143,7 @@ fn a_held_key() {
             capture: capture("release/a"),
             own_signal: None,
             rule_move: None,
+            rule_wait: None,
         })
         .unwrap_err();
     assert_eq!(refused.0.len(), 1);
@@ -165,6 +167,7 @@ fn a_taken_capture_agrees_with_its_own_signal() {
             },
             own_signal: None,
             rule_move: None,
+            rule_wait: None,
         })
         .unwrap_err();
     assert_eq!(refused.0[0].field.as_deref(), Some("unread"));
@@ -184,6 +187,7 @@ fn a_taken_capture_agrees_with_its_own_signal() {
             },
             own_signal: None,
             rule_move: None,
+            rule_wait: None,
         })
         .unwrap_err();
     assert_eq!(refused.0[0].field.as_deref(), Some("came_in"));
@@ -223,6 +227,7 @@ fn with_meeting() -> InboxAt {
             capture: capture("meeting/file/ab12"),
             own_signal: None,
             rule_move: None,
+            rule_wait: None,
         })
         .unwrap();
     after(&inbox, &write)

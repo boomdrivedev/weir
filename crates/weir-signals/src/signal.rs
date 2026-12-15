@@ -5,7 +5,7 @@
 
 use weir_capture::rec::{self, RecError, Record};
 pub use weir_capture::SignalId;
-use weir_capture::{Key, LeftOut, Nature, OwnSignal};
+use weir_capture::{LeftOut, Nature, OwnSignal};
 
 use crate::format::Format;
 use crate::moves::required_text;
