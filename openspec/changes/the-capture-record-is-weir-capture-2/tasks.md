@@ -48,10 +48,10 @@ differ from design.md, design.md holds.
 
 ## 4. The specs and the checks
 
-- [ ] 4.1 The change's delta specs archive cleanly, each requirement 500
+- [x] 4.1 The change's delta specs archive cleanly, each requirement 500
   characters or less. True when `devenv shell -- moon run root:changes`
   passes.
-- [ ] 4.2 The checks of the projects this change touches pass. True when
+- [x] 4.2 The checks of the projects this change touches pass. True when
   `devenv shell -- moon run capture:format capture:lint capture:typecheck
   signals:format signals:lint signals:typecheck branch:format
   branch:lint branch:typecheck pack:format pack:lint pack:typecheck
