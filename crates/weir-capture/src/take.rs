@@ -16,12 +16,12 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
-use weir_policy::{Answer, Facts, Outcome, People, Policy, Priority, Rule, Stated};
+use weir_policy::{Answer, Facts, Holds, Outcome, People, Policy, Priority, Rule, Stated};
 
 use crate::capture::{CameIn, Capture};
 use crate::cut::{cut, LeftOut, SMALLEST_LIMIT};
 use crate::key::{Key, SignalId};
-use crate::line::{read_line, Failure, Line, Nature, Offer};
+use crate::line::{read_line, Failure, Line, Nature, Offer, Wait};
 
 /// Why an inbox or a bank refused, in its own words.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -679,31 +679,36 @@ fn take_offer(
                 event_at: &offer.event_at,
                 soaks: &offer.soaks,
             };
-            let answer = if excerpt.is_some() {
-                keeper.policy.for_signal(
-                    &stated,
-                    &Facts::new(),
-                    &keeper.people,
-                    how.taken_at_instant,
-                )
-            } else {
-                keeper
-                    .policy
-                    .for_capture(&stated, &keeper.people, how.taken_at_instant)
-            };
-            let own = SignalId::new(offer.key.clone(), 1);
-            match answer {
-                None => (None, None),
-                Some(Answer::Moves(rule)) => (
-                    Some(rule_move(rule, own, how.taken_at_instant, &keeper.zone)),
-                    None,
-                ),
-                Some(Answer::Waits { rule, until }) => (None, Some(rule_wait(rule, own, until))),
+            let now = how.taken_at_instant;
+            match &offer.wait {
+                Some(wait) => answer_wait(wait, &offer.key, &stated, keeper, now),
+                None => {
+                    let answer = if excerpt.is_some() {
+                        keeper
+                            .policy
+                            .for_signal(&stated, &Facts::new(), &keeper.people, now)
+                    } else {
+                        keeper.policy.for_capture(&stated, &keeper.people, now)
+                    };
+                    let own = SignalId::new(offer.key.clone(), 1);
+                    match answer {
+                        None => (None, None),
+                        Some(Answer::Moves(rule)) => {
+                            (Some(rule_move(rule, own, now, &keeper.zone)), None)
+                        }
+                        Some(Answer::Waits { rule, until }) => {
+                            (None, Some(rule_wait(rule, own, until)))
+                        }
+                    }
+                }
             }
         }
     };
+    // A capture that answers a wait has no signal of its own: the signal
+    // that waits is its signal, and its rule has read it.
+    let answers_a_wait = offer.wait.is_some();
     let read = rule_move.is_some() || rule_wait.is_some();
-    let rules_own_signal = (excerpt.is_none() && read).then(|| {
+    let rules_own_signal = (excerpt.is_none() && read && !answers_a_wait).then(|| {
         let text = offer.title.clone().unwrap_or_else(|| offer.key.to_string());
         OwnSignal {
             signal: format!("{}#1", offer.key),
@@ -739,7 +744,7 @@ fn take_offer(
         came_in: how.came_in.clone(),
         machine: how.machine.clone(),
         taken_at: how.taken_at.clone(),
-        unread: own_signal.is_none(),
+        unread: own_signal.is_none() && !answers_a_wait,
         wait: offer.wait,
         soaks: offer.soaks,
         facts: offer.facts,
@@ -755,6 +760,42 @@ fn take_offer(
         bank.discard(&taken.capture.key);
     }
     wrote.map_err(|refusal| format!("the inbox refused the capture: {refusal}"))
+}
+
+/// What the rule a capture's wait names answers, read alone at `now`
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir):
+/// where it holds now, its move of the signal that waits; where it holds
+/// later, its new wait on that signal; where it holds at no time, its drop
+/// of that signal, saying why; and where the policy holds no rule of that
+/// name, no move and no wait, so the signal that waits stays as it stands.
+fn answer_wait(
+    wait: &Wait,
+    key: &Key,
+    stated: &Stated,
+    keeper: &Keeper,
+    now: jiff::Timestamp,
+) -> (Option<RuleMove>, Option<RuleWait>) {
+    let Some((rule, holds)) = keeper
+        .policy
+        .for_wait(&wait.rule, stated, &keeper.people, now)
+    else {
+        return (None, None);
+    };
+    let signal = wait.signal.clone();
+    match holds {
+        Holds::Now => (Some(rule_move(rule, signal, now, &keeper.zone)), None),
+        Holds::At(until) => (None, Some(rule_wait(rule, signal, until))),
+        Holds::Never => (
+            Some(RuleMove {
+                rule: rule.name.clone(),
+                signal,
+                outcome: RuleOutcome::Drop {
+                    reason: format!("the wait ended: `{}` no longer holds on `{key}`", rule.name),
+                },
+            }),
+            None,
+        ),
+    }
 }
 
 /// The move of `signal` by `rule`, its item named for the taken-at time

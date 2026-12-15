@@ -320,3 +320,129 @@ fn two_hosts_one_policy() {
         .collect();
     assert_eq!(moves, ["stand-ups", "point-releases", "point-releases"]);
 }
+
+/// A policy whose first rule drops every release, and whose second
+/// launches one once production has run it for two days.
+const THE_REST_THEN_AFTER_PRODUCTION: &str = r#"
+[[rules]]
+name = "the-rest"
+when = { all = [] }
+drop = "every other release"
+
+[[rules]]
+name = "after-production"
+when = { installation = "production", soak_time = "2d" }
+kind = "update"
+repository = "acme/web"
+priority = "low"
+"#;
+
+/// An offer under `key` that answers the wait of `release/x/1.4.1#1` on
+/// `rule`, stating `soaks`.
+fn answers_a_wait(key: &str, rule: &str, soaks: &str) -> String {
+    format!(
+        r#"{{"capture": {{"key": "{key}", "source": "release", "event_at": "2026-12-14T09:00:00Z", "title": "x 1.4.1", "soaks": {soaks}, "wait": {{"rule": "{rule}", "signal": "release/x/1.4.1#1"}}}}}}"#
+    )
+}
+
+/// What a take at 09:05 on 2026-12-17, given the policy that drops the
+/// rest before it launches after production, hands the inbox for `line`.
+fn the_one_write_at_the_wait(line: String) -> Taken {
+    let written = written(
+        &[line],
+        &take_at(
+            "2026-12-17T09:05:00Z",
+            THE_REST_THEN_AFTER_PRODUCTION,
+            CameIn::Run("releases".into()),
+        ),
+    );
+    let [taken] = written.as_slice() else {
+        panic!("one write: {written:?}");
+    };
+    taken.clone()
+}
+
+#[test]
+fn the_soak_a_signal_waited_on_has_passed() {
+    let taken = the_one_write_at_the_wait(answers_a_wait(
+        "release/x/1.4.1/again",
+        "after-production",
+        r#"{"production": "2026-12-15T09:00:00Z"}"#,
+    ));
+    assert!(!taken.capture.unread);
+    assert_eq!(taken.own_signal, None);
+    let record = taken.capture.to_rec();
+    assert!(
+        record.contains("wait_rule: after-production\nwait_signal: release/x/1.4.1#1\n"),
+        "{record}"
+    );
+    assert_eq!(
+        taken.rule_move,
+        Some(RuleMove {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            outcome: RuleOutcome::Join {
+                priority: Priority::Low,
+                item: "after-production-20261217T090500Z".into(),
+            },
+        })
+    );
+    assert_eq!(taken.rule_wait, None);
+}
+
+#[test]
+fn a_new_soak_has_not_passed() {
+    let taken = the_one_write_at_the_wait(answers_a_wait(
+        "release/x/1.4.1/again",
+        "after-production",
+        r#"{"production": "2026-12-16T12:00:00Z"}"#,
+    ));
+    assert!(!taken.capture.unread);
+    assert_eq!(taken.own_signal, None);
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(
+        taken.rule_wait,
+        Some(RuleWait {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            until: "2026-12-18T12:00:00Z".into(),
+        })
+    );
+}
+
+#[test]
+fn the_soak_a_signal_waited_on_ended() {
+    let taken = the_one_write_at_the_wait(answers_a_wait(
+        "release/x/1.4.1/again",
+        "after-production",
+        "{}",
+    ));
+    assert!(!taken.capture.unread);
+    assert_eq!(taken.own_signal, None);
+    assert_eq!(
+        taken.rule_move,
+        Some(RuleMove {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            outcome: RuleOutcome::Drop {
+                reason: "the wait ended: `after-production` no longer holds on \
+                         `release/x/1.4.1/again`"
+                    .into(),
+            },
+        })
+    );
+    assert_eq!(taken.rule_wait, None);
+}
+
+#[test]
+fn a_wait_on_a_rule_the_policy_no_longer_holds() {
+    let taken = the_one_write_at_the_wait(answers_a_wait(
+        "release/x/1.4.1/again",
+        "gone",
+        r#"{"production": "2026-12-15T09:00:00Z"}"#,
+    ));
+    assert!(!taken.capture.unread);
+    assert_eq!(taken.own_signal, None);
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(taken.rule_wait, None);
+}

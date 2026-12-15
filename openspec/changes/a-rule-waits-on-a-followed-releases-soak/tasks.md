@@ -175,7 +175,7 @@ words differ from design.md, design.md holds.
   `a_capture_a_rule_waits_on_as_it_lands`. True when
   `devenv shell -- moon run capture:test-files -- tests::policy::`
   passes.
-- [ ] 4.4 A capture whose offer names a wait is handed with no own
+- [x] 4.4 A capture whose offer names a wait is handed with no own
   signal, not unread, its record naming the wait. A take given a policy
   reads the named rule alone through `Policy::for_wait` at the taken-at
   time: where it holds now, its move of the waiting signal, a join into
