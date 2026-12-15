@@ -193,9 +193,22 @@ fn a_window_that_is_not_five_field_cron() {
 
 #[test]
 fn a_field_the_profile_does_not_name() {
+    for (field, name) in [
+        ("level = \"patch\"", "rules[0].level"),
+        ("repositories = \"pinning\"", "rules[0].repositories"),
+        ("to = \"project.managers\"", "rules[0].to"),
+    ] {
+        assert_eq!(refused(&format!("{LAUNCH}{field}\n")), name, "{field}");
+    }
+}
+
+#[test]
+fn a_match_on_a_projects_managers() {
     assert_eq!(
-        refused(&format!("{LAUNCH}level = \"patch\"\n")),
-        "rules[0].level"
+        refused(&launch_when(
+            r#"{ fact = "project.managers", exists = true }"#
+        )),
+        "rules[0].when.fact"
     );
 }
 

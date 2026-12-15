@@ -36,7 +36,7 @@ design.md, design.md holds.
   `rules[0].repository`. True when
   `devenv shell -- moon run policy:test-files -- tests::read_policy::`
   passes.
-- [ ] 1.2 A rule holds no `to` and no `repositories`, and a match names
+- [x] 1.2 A rule holds no `to` and no `repositories`, and a match names
   no `project.managers`, each refused as it is now, with no change of
   code (design decision 6). `a_field_the_profile_does_not_name` holds
   the cases `level = "patch"`, `repositories = "pinning"` and
