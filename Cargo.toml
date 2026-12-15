@@ -170,6 +170,10 @@ zeroize = "1"
 livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+# livestore-sqlite names the query of a store's event log, through which
+# weir-resident reads the events of a store's log by name, in the log's
+# order, whatever tables the tool's schema keeps.
+livestore-sqlite = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 # The streams and futures of LiveStore's sync backend, at the version

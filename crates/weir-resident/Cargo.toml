@@ -13,6 +13,7 @@ kit = ["tokio/test-util"]
 livestore.workspace = true
 livestore-core.workspace = true
 livestore-schema.workspace = true
+livestore-sqlite.workspace = true
 livestore-sync.workspace = true
 livestore-sync-cf.workspace = true
 futures.workspace = true

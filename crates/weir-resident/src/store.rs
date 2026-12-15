@@ -46,10 +46,13 @@ use std::time::Duration;
 
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
+use livestore_core::SeqNum;
 use livestore_schema::{EventInput, Schema};
+use livestore_sqlite::EventQuery;
 use livestore_sync::{Leader, Storage, SyncBackendConstructor};
 use livestore_sync_cf::make_ws_sync;
 use livestore_sync_cf::transport::ClientOptions;
+use serde_json::Value;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -368,6 +371,57 @@ impl fmt::Display for EndError {
 }
 
 impl std::error::Error for EndError {}
+
+/// An event of a store's log that its tool read by name: its number in the
+/// log, its name and its arguments, as the log holds them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Logged {
+    /// The event's number in the store's log, LiveStore's global sequence
+    /// number: an event later in the log has a higher one.
+    pub number: i64,
+    /// The event's name, `v<N>.<Name>`.
+    pub name: String,
+    /// The event's arguments, as the log holds them, which no check has
+    /// read again.
+    pub args: Value,
+}
+
+/// Why a store did not give the events of its log. Each variant names the
+/// store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadError {
+    /// The store is shut, so its log is not open to read.
+    Shut {
+        /// The store's id.
+        store: String,
+    },
+    /// SQLite could not read the store's log.
+    Log {
+        /// The store's id.
+        store: String,
+        /// SQLite's words, as LiveStore gives them.
+        why: String,
+    },
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadError::Shut { store } => {
+                write!(f, "the store `{store}` is shut, so its log gives no event")
+            }
+            ReadError::Log { store, why } => {
+                write!(f, "the log of the store `{store}` does not read: {why}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ReadError {}
+
+/// How many events of a store's log one read of a page asks for: the size
+/// of LiveStore's own pages of its log.
+const PAGE: usize = 100;
 
 /// The two folders of a tool, of which a store lies in one
 /// (a-history-that-only-its-host-holds-lives-in-the-data-folder). Named
@@ -812,6 +866,61 @@ impl OpenStore {
                 store: store_id(),
                 within: HELD_WITHIN,
             }),
+        }
+    }
+
+    /// Each event of the store's log whose name is one of `names`, in the
+    /// log's order, with its number, its name and its arguments, however
+    /// long the log is. It reads the log that LiveStore's leader keeps in
+    /// the store's folder, the same whatever tables the tool's schema
+    /// keeps, a page of [`PAGE`] events at a time from the last event read
+    /// until a page comes back short, and leaves out the events that
+    /// LiveStore keeps on the client alone, which never reach the cloud.
+    /// No name asks for no event.
+    ///
+    /// A store that is shut refuses with [`ReadError::Shut`], and a log that
+    /// SQLite cannot read with [`ReadError::Log`], each naming the store.
+    pub fn events(&self, names: &[&str]) -> Result<Vec<Logged>, ReadError> {
+        let Some(leader) = self.leader() else {
+            return Err(ReadError::Shut {
+                store: self.id.clone(),
+            });
+        };
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let filter: Vec<String> = names.iter().map(ToString::to_string).collect();
+        let mut read = Vec::new();
+        let mut since = SeqNum::ROOT;
+        loop {
+            let query = EventQuery {
+                since: Some(since),
+                filter: Some(filter.clone()),
+                batch_size: Some(PAGE),
+                include_client_only: false,
+                ..EventQuery::default()
+            };
+            let page = leader
+                .db()
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .query_events(&query)
+                .map_err(|error| ReadError::Log {
+                    store: self.id.clone(),
+                    why: error.to_string(),
+                })?;
+            let short = page.len() < PAGE;
+            if let Some(last) = page.last() {
+                since = last.seq_num;
+            }
+            read.extend(page.into_iter().map(|event| Logged {
+                number: event.seq_num.global,
+                name: event.name,
+                args: event.args,
+            }));
+            if short {
+                return Ok(read);
+            }
         }
     }
 
