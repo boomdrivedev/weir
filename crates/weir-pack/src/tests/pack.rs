@@ -34,7 +34,7 @@ fn a_folder_read_as_a_pack() {
         fs::write(file, text).unwrap();
     };
     write("host/held/case.toml", "satisfies = [14]\n");
-    write("host/held/start/inbox/x.rec", "format: weir-capture/1\n");
+    write("host/held/start/inbox/x.rec", "format: weir-capture/2\n");
     write("host/held/.hidden", "passed over");
     write("host/stray.toml", "satisfies = [1]\n");
     write("kinds/two/case.toml", "satisfies = [51]\n");
@@ -66,7 +66,7 @@ fn a_folder_read_as_a_pack() {
     held.write_to(out.path()).unwrap();
     assert_eq!(
         fs::read_to_string(out.path().join("start/inbox/x.rec")).unwrap(),
-        "format: weir-capture/1\n"
+        "format: weir-capture/2\n"
     );
 }
 

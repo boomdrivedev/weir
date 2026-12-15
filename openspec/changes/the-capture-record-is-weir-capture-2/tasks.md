@@ -23,7 +23,7 @@ differ from design.md, design.md holds.
 
 ## 2. Each format's major
 
-- [ ] 2.1 `weir-signals`' `Format::major` gives each format's major: 2
+- [x] 2.1 `weir-signals`' `Format::major` gives each format's major: 2
   for the capture, 1 for every other; `MAJOR` goes. `Format::as_str`
   gives the capture's as `weir-capture`'s `FORMAT`. `Format::read`
   refuses a major below the format's as `FormatError::Earlier` and one
@@ -40,7 +40,7 @@ differ from design.md, design.md holds.
 
 ## 3. The pack and the tests
 
-- [ ] 3.1 Each case under `pack/branch`, `pack/host` and `pack/inbox`,
+- [x] 3.1 Each case under `pack/branch`, `pack/host` and `pack/inbox`,
   and each test of `weir-branch`, `weir-pack` and `weir` that spells a
   capture's record, spells it at `weir-capture/2`, with no other change
   (design decision 3). True when

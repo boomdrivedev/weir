@@ -1,4 +1,4 @@
-format: weir-capture/1
+format: weir-capture/2
 key: deploy/acme/prod-43
 source: deploy
 event_at: 2026-10-23T09:00:00-04:00
