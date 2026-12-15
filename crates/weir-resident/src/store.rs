@@ -36,6 +36,12 @@
 //! speaks it before LiveStore takes any of them, so that a fault is
 //! refused on the host and never waits on the copy as a refused push
 //! (a-refused-push-waits-on-its-copy-and-is-shown).
+//!
+//! A tool reads the events of its store's log by name, in the log's order,
+//! with each one's number, name and arguments
+//! ([`OpenStore::events`]). The log is the same whatever tables the
+//! tool's schema keeps, so a reader of a store's events reads them alike
+//! in every tool's copy.
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
