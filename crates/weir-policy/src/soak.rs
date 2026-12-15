@@ -14,11 +14,22 @@ use std::fmt;
 
 use jiff::Timestamp;
 use serde::{Serialize, Serializer};
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
 
 /// The instant an RFC 3339 date-time with its offset spells, or none: the
-/// one parse of a soak's start and of a capture's event time.
-pub(crate) fn instant(text: &str) -> Option<Timestamp> {
-    text.parse().ok()
+/// one parse of a soak's start and of a capture's event time, in flight and
+/// as a match reads its age (an-event-time-is-the-time-at-the-source). It
+/// takes RFC 3339 alone, never the wider ISO 8601 grammar: a time with no
+/// seconds, an offset with no colon, a basic date, a bracketed zone and a
+/// leap second off the end of a UTC day are each none.
+pub fn instant(text: &str) -> Option<Timestamp> {
+    let read = OffsetDateTime::parse(text, &Rfc3339).ok()?;
+    Timestamp::new(
+        read.unix_timestamp(),
+        i32::try_from(read.nanosecond()).ok()?,
+    )
+    .ok()
 }
 
 /// A capture's soaks: each installation's name, a text that is not empty,

@@ -34,7 +34,7 @@ pub use fact::{sort, FactError, Facts, Sort, Value};
 pub use people::{About, Org, People, Person, SettingsError};
 pub use policy::{is_rule_name, Holds, Match, Outcome, Policy, Priority, Rule, Span, Test};
 pub use reading::{Answer, Stated};
-pub use soak::{SoakError, Soaks};
+pub use soak::{instant, SoakError, Soaks};
 
 #[cfg(test)]
 mod tests;
