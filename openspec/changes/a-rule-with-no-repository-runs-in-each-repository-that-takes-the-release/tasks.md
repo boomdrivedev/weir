@@ -62,7 +62,7 @@ design.md, design.md holds.
   for C.9's `a-clients-ask` and `stand-ups`. True when
   `devenv shell -- moon run policy:test-files -- tests::launch::`
   passes.
-- [ ] 1.4 The doc of `Outcome::Launch` and its `repository` holds the
+- [x] 1.4 The doc of `Outcome::Launch` and its `repository` holds the
   draft documentation of design.md, its table, its points and its
   example, as the doc of `Match::Soak` holds a soak's, naming
   `a-releases-work-runs-in-each-repository-that-takes-it`; the doc of
