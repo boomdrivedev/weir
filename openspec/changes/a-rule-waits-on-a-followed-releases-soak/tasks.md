@@ -213,7 +213,7 @@ words differ from design.md, design.md holds.
   builds, in `import.rs`, `src/tests/` and `tests/recutils/`, gives no
   wait, no soaks and, for a move, the signal `<key>#1`. True when
   `devenv shell -- moon run signals:typecheck` passes.
-- [ ] 5.2 `InboxAt::take` refuses a capture handed with a rule's wait,
+- [x] 5.2 `InboxAt::take` refuses a capture handed with a rule's wait,
   naming `wait`, a capture that answers a wait, naming `wait_signal`,
   and a rule's move of any signal but `<key>#1`, naming `signal`, and
   writes nothing for it (design decision 8); its doc names

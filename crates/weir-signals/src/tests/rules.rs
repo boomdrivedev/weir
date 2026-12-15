@@ -4,14 +4,18 @@
 //! a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted,
 //! an-items-signals-and-weight-are-read-from-standing-moves,
 //! a-write-lands-only-on-the-tip-it-was-checked-on,
-//! take-reads-the-policy-in-the-captures-write).
+//! take-reads-the-policy-in-the-captures-write); and a rule's wait, which
+//! the inbox's layout never keeps
+//! (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
 
 use crate::{InboxAt, Refused, Word};
 use jiff::tz::TimeZone;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take, Wrote};
-use weir_capture::{CameIn, Capture, Key, Nature, OwnSignal, RuleMove, RuleOutcome, Taken};
+use weir_capture::{
+    CameIn, Capture, Key, Nature, OwnSignal, RuleMove, RuleOutcome, RuleWait, Taken, Wait,
+};
 use weir_policy::{People, Policy, Priority};
 
 use super::common::{after, capture, empty, paths, signal};
@@ -436,4 +440,69 @@ fn a_daily_stand_up_dropped_as_it_lands() {
     assert_eq!(standing.by, "rule:stand-ups");
     assert_eq!(standing.target, "a stand-up");
     assert!(tip.0.unmoved().is_empty());
+}
+
+#[test]
+fn a_capture_given_with_a_rules_wait() {
+    let taken = Taken {
+        rule_wait: Some(RuleWait {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            until: "2026-12-17T09:00:00Z".into(),
+        }),
+        ..release("release/x/1.4.1", None)
+    };
+    let refused = refused(&empty(), &taken);
+    assert_eq!(refused.0.len(), 1);
+    assert_eq!(refused.0[0].what, "release/x/1.4.1");
+    assert_eq!(refused.0[0].field.as_deref(), Some("wait"), "{refused}");
+}
+
+#[test]
+fn a_capture_that_answers_a_wait() {
+    let taken = Taken {
+        capture: Capture {
+            wait: Some(Wait {
+                rule: "after-production".into(),
+                signal: signal("release/x/1.4.1#1"),
+            }),
+            ..taken_capture("release/x/1.4.1/again")
+        },
+        own_signal: None,
+        rule_move: Some(RuleMove {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            outcome: RuleOutcome::Join {
+                priority: Priority::Low,
+                item: "after-production-20261217T090500Z".into(),
+            },
+        }),
+        rule_wait: None,
+    };
+    let refused = refused(&empty(), &taken);
+    assert_eq!(refused.0.len(), 1);
+    assert_eq!(refused.0[0].what, "release/x/1.4.1/again");
+    assert_eq!(
+        refused.0[0].field.as_deref(),
+        Some("wait_signal"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn a_rules_move_of_another_captures_signal() {
+    let taken = release(
+        "release/x/1.4.1",
+        Some(RuleMove {
+            rule: "the-rest".into(),
+            signal: signal("release/y/2.0.0#1"),
+            outcome: RuleOutcome::Drop {
+                reason: "every other release".into(),
+            },
+        }),
+    );
+    let refused = refused(&empty(), &taken);
+    assert_eq!(refused.0.len(), 1);
+    assert_eq!(refused.0[0].what, "release/x/1.4.1");
+    assert_eq!(refused.0[0].field.as_deref(), Some("signal"), "{refused}");
 }
