@@ -227,12 +227,12 @@ mod tests {
 
     #[test]
     fn a_record_is_one_line_per_field_in_order() {
-        let mut capture = record(&[("format", "weir-capture/1"), ("key", "release/x")]);
+        let mut capture = record(&[("format", "weir-capture/2"), ("key", "release/x")]);
         capture.push_optional("title", None);
         capture.push_optional("url", Some("https://example.org/x"));
         assert_eq!(
             write(&[capture]),
-            "format: weir-capture/1\nkey: release/x\nurl: https://example.org/x\n"
+            "format: weir-capture/2\nkey: release/x\nurl: https://example.org/x\n"
         );
     }
 

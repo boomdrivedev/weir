@@ -1,6 +1,7 @@
-//! The command's own code, and the example host's beside it, names no tool
-//! of the family: what it says of a body it imports comes from the crate
-//! that reads it (weirs-code-names-no-tool-of-the-family-and-no-source).
+//! The command's own code, its build script among it, and the example
+//! host's beside it, names no tool of the family: what it says of a body it
+//! imports comes from the crate that reads it
+//! (weirs-code-names-no-tool-of-the-family-and-no-source).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -53,11 +54,15 @@ fn files(dir: &Path, found: &mut Vec<PathBuf>) {
 #[test]
 fn the_commands_code_names_no_tool() {
     let mut checked = 0;
-    for folder in ["src", "examples"] {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(folder);
-        let mut in_folder = 0;
+    for entry in ["build.rs", "build", "src", "examples"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(entry);
+        let mut in_entry = 0;
         let mut found = Vec::new();
-        files(&dir, &mut found);
+        if path.is_dir() {
+            files(&path, &mut found);
+        } else {
+            found.push(path);
+        }
         for file in found {
             let text = fs::read_to_string(&file).unwrap();
             assert!(
@@ -66,10 +71,10 @@ fn the_commands_code_names_no_tool() {
                 file.display(),
                 named(&text)
             );
-            in_folder += 1;
+            in_entry += 1;
         }
-        assert!(in_folder > 0, "no files under {folder}");
-        checked += in_folder;
+        assert!(in_entry > 0, "no files in {entry}");
+        checked += in_entry;
     }
     assert!(checked > 0);
 }

@@ -7,13 +7,20 @@
 //! - **The store** ([`store`], [`sync`], [`health`]): the one way that a
 //!   tool opens its store for a drive on its host, led by one process, and
 //!   its sync with the store's object in the cloud, while `host.toml` names
-//!   its drive or through a sync that the tool gives of its own, the
-//!   cloud's origin, its principal and its source of sync tokens
+//!   its drive and the drive holds the store, or through a sync that the
+//!   tool gives of its own, the cloud's origin, its principal and its
+//!   source of sync tokens, for every drive alike
 //!   (a-tool-opens-its-store-for-a-drive-through-weir-resident,
 //!   a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+//!   a-drive-is-the-same-with-or-without-the-cloud,
+//!   a-drive-that-gives-no-stores-holds-every-store,
 //!   a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
-//!   The store's events and its client id lie in its folder, and no secret
-//!   lies in a file, a line or a log. An open store answers its sync's
+//!   The store's events and its client id lie in its folder, in the tool's
+//!   data folder for a history that only its host holds and in its state
+//!   folder for a copy that the cloud gives back, and a store opens where
+//!   it lies (a-history-that-only-its-host-holds-lives-in-the-data-folder,
+//!   a-drive-joins-the-cloud-by-turning-on-its-sync). No secret lies in a
+//!   file, a line or a log. An open store answers its sync's
 //!   health when its tool asks: whether it is connected, how many of its
 //!   events wait to go, its sync's last error, its token refusal, and the
 //!   cloud's refusal of its push, which names the refused event and the
@@ -41,11 +48,28 @@
 //! - **The kit** (`kit`, the feature `kit`): what a unit test of a tool
 //!   takes from the skeleton, on a paused clock, ending all that the test
 //!   started (weir-residents-kit-makes-a-unit-test-the-easy-test).
+//! - **The version** ([`version`]): the comparison of a tool's versions,
+//!   the record of the newest version that has run as its resident, never
+//!   lowered, and what a client does with the resident that answers it:
+//!   take over, use it as it is, start one or start none
+//!   (an-older-client-never-ends-a-newer-resident,
+//!   a-build-names-its-revision-and-takes-nothing-from-outside-its-tree,
+//!   every-record-names-its-format-and-major).
+//! - **The run** ([`run`]): a resident's run, its start refused where the
+//!   tool is older than the newest version that has run, its answer to a
+//!   client's ask to take over or to end, and its end with the one line of
+//!   why it ends in its log, which a run killed with no line has its next
+//!   start write (an-older-client-never-ends-a-newer-resident,
+//!   a-resident-writes-why-it-ends,
+//!   the-service-manager-starts-each-resident).
 //!
-//! The crate names no tool: the tool gives its store's name, its state
-//! folder, its schema and the store as the cloud speaks it, its queries,
-//! its commands, its limits, and the path of `host.toml` or a sync of its
-//! own.
+//! The socket, its `hello` and a restart in place stay each tool's: its
+//! socket code calls the version and the run.
+//!
+//! The crate names no tool: the tool gives its store's name, its data
+//! folder and its state folder, its schema and the store as the cloud speaks it, its queries,
+//! its commands, its limits, the path of `host.toml` or a sync of its own,
+//! and its resident's name, its version and its log.
 #![deny(missing_docs)]
 
 pub mod check;
@@ -53,9 +77,11 @@ pub mod children;
 pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
+pub mod run;
 pub mod store;
 pub mod sync;
 pub mod tasks;
+pub mod version;
 pub mod wait;
 
 #[cfg(test)]

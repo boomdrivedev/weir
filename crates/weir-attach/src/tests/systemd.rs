@@ -1,16 +1,19 @@
-//! On Linux the host's key is a credential that the user's `systemd-creds`
-//! encrypts, systemd 256 or later, named by its `host.toml`'s path and kept
-//! beside it, and an old or missing systemd keeps no key
+//! On Linux the host's key and a tool's secret are each a credential that
+//! the user's `systemd-creds` encrypts, systemd 256 or later: the key named
+//! by its `host.toml`'s path and kept beside it, a secret named by its
+//! tool's folder, its tool and its name and kept inside that folder. An old
+//! or missing systemd keeps neither
 //! (the-hosts-key-is-kept-only-in-the-hosts-credential-store,
-//! a-hosts-key-is-kept-under-the-path-of-its-host-toml).
+//! a-hosts-key-is-kept-under-the-path-of-its-host-toml,
+//! weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
 //!
 //! Each test runs a script of its own in place of `systemd-creds`, in a
 //! folder apart from the `host.toml`'s, so it runs on any host, and no test
 //! runs the real program. The script records each run's arguments in
 //! `calls`, and what `encrypt` reads on standard input in `stdin`. It seals
-//! by turning each hex digit into a letter, `0` to `g` through `f` to `v`,
-//! and unseals by turning them back, so the key's digits stand nowhere in
-//! the clear in the credential file it writes.
+//! any bytes by turning each byte's highest bit over, and unseals by turning
+//! it back, so no byte of a key or a secret stands in the clear in the
+//! credential file it writes.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -18,7 +21,11 @@ use std::path::{Path, PathBuf};
 use base64::Engine;
 
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
-use crate::{HostKey, KeyError, KeyName, KeyStore, SystemdCreds};
+use super::secret::{encodings, largest, random, sign_in, NO_CREDENTIAL};
+use crate::{
+    keep_secret_and_read_back, HostKey, KeyError, KeyName, KeyStore, Secret, SecretName,
+    SecretStore, SystemdCreds,
+};
 
 /// A folder of the test's own: the script that stands in for
 /// `systemd-creds`, and, apart from it, the folder of a `host.toml`.
@@ -43,8 +50,8 @@ impl Host {
              printf '%s\\n' \"$*\" >> \"$dir/calls\"\n\
              case \"$1\" in\n\
              --version) printf '%s\\n' '{version}' ;;\n\
-             encrypt) tee -a \"$dir/stdin\" | tr '0-9a-f' 'g-v' > \"$5\" ;;\n\
-             decrypt) tr 'g-v' '0-9a-f' < \"$4\" ;;\n\
+             encrypt) tee -a \"$dir/stdin\" | LC_ALL=C tr '\\000-\\377' '\\200-\\377\\000-\\177' > \"$5\" ;;\n\
+             decrypt) LC_ALL=C tr '\\000-\\377' '\\200-\\377\\000-\\177' < \"$4\" ;;\n\
              *) echo \"no such verb: $1\" >&2; exit 1 ;;\n\
              esac\n"
         );
@@ -81,9 +88,19 @@ impl Host {
     }
 
     /// What `encrypt` read on standard input, every run's in turn.
-    fn stdin(&self) -> String {
-        std::fs::read_to_string(self.scratch.path().join("program").join("stdin")).unwrap()
+    fn stdin(&self) -> Vec<u8> {
+        std::fs::read(self.scratch.path().join("program").join("stdin")).unwrap()
     }
+
+    /// The secret `sign-in` of the tool `example` in [`Host::folder`].
+    fn secret_name(&self) -> SecretName {
+        sign_in(&self.folder())
+    }
+}
+
+/// `bytes` as the script seals them.
+fn sealed(bytes: &[u8]) -> Vec<u8> {
+    bytes.iter().map(|byte| byte ^ 0x80).collect()
 }
 
 /// The 64 lowercase hex digits of `key`'s private half.
@@ -160,7 +177,11 @@ fn the_key_on_no_command_line_and_in_no_clear_file() {
     store.keep(&host.name(), &key).unwrap();
     assert_eq!(store.read(&host.name()).unwrap(), Some(key.clone()));
     let hex = hex_of(&key);
-    assert_eq!(host.stdin(), hex, "encrypt reads the key's digits");
+    assert_eq!(
+        host.stdin(),
+        hex.as_bytes(),
+        "encrypt reads the key's digits"
+    );
     let encodings = [
         hex.clone(),
         hex.to_uppercase(),
@@ -215,7 +236,7 @@ fn a_credential_that_is_no_key() {
 
 #[test]
 fn an_old_or_missing_systemd() {
-    let needs = "on Linux weir keeps a host's key as a credential that systemd-creds of systemd 256 or later encrypts";
+    let needs = "on Linux weir keeps a host's key and a tool's secret as credentials that systemd-creds of systemd 256 or later encrypts";
     let cases: [(&str, Option<&str>, KeyError, String); 4] = [
         (
             "an old systemd",
@@ -257,4 +278,174 @@ fn an_old_or_missing_systemd() {
         assert_eq!((case, host.calls()), (case, calls.to_string()));
         assert!(!host.folder().exists(), "{case}: a folder was made");
     }
+}
+
+#[test]
+fn a_secret_kept_and_read_back() {
+    let host = Host::new();
+    let (one, two) = (host.store(), host.store());
+    let name = host.secret_name();
+    let secret = random(64);
+    one.keep_secret(&name, &secret).unwrap();
+    assert_eq!(one.read_secret(&name).unwrap(), Some(secret.clone()));
+    assert_eq!(two.read_secret(&name).unwrap(), Some(secret));
+    let another = random(64);
+    two.keep_secret(&name, &another).unwrap();
+    assert_eq!(one.read_secret(&name).unwrap(), Some(another.clone()));
+    assert_eq!(two.read_secret(&name).unwrap(), Some(another));
+}
+
+#[test]
+fn a_secrets_credential_and_its_place() {
+    let host = Host::new();
+    let name = host.secret_name();
+    let store = host.store();
+    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+    store.keep_secret(&name, &secret).unwrap();
+    assert_eq!(store.read_secret(&name).unwrap(), Some(secret));
+    let folder = host.folder().join("credstore.encrypted");
+    let file = folder.join("weir-attach.example.sign-in");
+    assert!(file.is_file(), "no credential at {}", file.display());
+    assert_eq!(
+        host.calls(),
+        format!(
+            "--version\n\
+             encrypt --user --name=weir-attach.example.sign-in - {file}\n\
+             decrypt --user --name=weir-attach.example.sign-in {file} -\n",
+            file = file.display()
+        )
+    );
+    let mode = std::fs::metadata(&folder).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700, "the folder is the user's alone");
+}
+
+#[test]
+fn the_secret_on_no_command_line_and_in_no_clear_file() {
+    for secret in [Secret::new(NO_CREDENTIAL.to_vec()).unwrap(), random(32)] {
+        let host = Host::new();
+        let name = host.secret_name();
+        let store = host.store();
+        store.keep_secret(&name, &secret).unwrap();
+        assert_eq!(store.read_secret(&name).unwrap(), Some(secret.clone()));
+        assert_eq!(host.stdin(), secret.as_bytes(), "encrypt reads the bytes");
+        let calls = host.calls();
+        for encoding in encodings(secret.as_bytes()) {
+            assert!(!calls.contains(encoding.as_str()), "{calls}");
+        }
+        let files = files_under(&host.folder());
+        assert_eq!(files.len(), 1, "{files:?}");
+        for file in files {
+            let bytes = std::fs::read(&file).unwrap();
+            let text = String::from_utf8_lossy(&bytes);
+            for encoding in encodings(secret.as_bytes()) {
+                assert!(!text.contains(encoding.as_str()), "{}", file.display());
+            }
+            let length = secret.as_bytes().len();
+            assert!(
+                !bytes
+                    .windows(length)
+                    .any(|window| window == secret.as_bytes()),
+                "{} holds the secret's bytes",
+                file.display()
+            );
+        }
+    }
+}
+
+#[test]
+fn no_secret_kept_under_a_name() {
+    let host = Host::new();
+    assert_eq!(host.store().read_secret(&host.secret_name()).unwrap(), None);
+    assert_eq!(host.calls(), "--version\n");
+    assert!(!host.folder().exists(), "a read made a folder");
+}
+
+#[test]
+fn a_credential_that_is_no_secret() {
+    let words = "wxyz".repeat(512) + "w";
+    for given in [words.as_bytes(), b""] {
+        let host = Host::new();
+        let name = host.secret_name();
+        let folder = host.folder().join("credstore.encrypted");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(name.credential()), sealed(given)).unwrap();
+        let error = host.store().read_secret(&name).unwrap_err();
+        assert_eq!(
+            error,
+            KeyError::Store {
+                run: "systemd-creds decrypt".into(),
+                why: "gave a credential that is not a tool's secret of 1 to 2048 bytes".into(),
+            }
+        );
+        let said = error.to_string();
+        assert!(!said.contains("wxyz"), "{said}");
+        for encoding in encodings(b"wxyz") {
+            assert!(!said.contains(&encoding), "{said}");
+        }
+    }
+}
+
+#[test]
+fn an_old_systemd_keeps_no_secret() {
+    let host = Host::saying("systemd 255 (255.4-1ubuntu8)");
+    let error = SystemdCreds::open(host.program()).unwrap_err();
+    assert_eq!(error, KeyError::OldSystemd(255));
+    let said = error.to_string();
+    for part in ["systemd 255", "systemd 256", "a tool's secret"] {
+        assert!(said.contains(part), "{said}");
+    }
+    assert_eq!(host.calls(), "--version\n");
+    assert!(!host.folder().exists(), "a folder was made");
+}
+
+#[test]
+fn the_largest_secret() {
+    let host = Host::new();
+    let store = host.store();
+    keep_secret_and_read_back(&host.secret_name(), &largest(), &store).unwrap();
+    assert_eq!(
+        store.read_secret(&host.secret_name()).unwrap(),
+        Some(largest())
+    );
+    assert_eq!(host.stdin(), largest().as_bytes());
+}
+
+#[test]
+fn another_tool_another_name_and_another_folder() {
+    let host = Host::new();
+    let store = host.store();
+    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+    store.keep_secret(&host.secret_name(), &secret).unwrap();
+    let other = host.scratch.path().join("config").join("other");
+    let others = [
+        (host.folder(), "other", "sign-in"),
+        (host.folder(), "example", "sign-out"),
+        (other.clone(), "example", "sign-in"),
+    ];
+    for (folder, tool, name) in others {
+        let name = SecretName::of(&folder, tool, name).unwrap();
+        assert_eq!((tool, store.read_secret(&name).unwrap()), (tool, None));
+    }
+    assert!(!other.exists(), "a read made a folder");
+    assert_eq!(
+        store.read_secret(&host.secret_name()).unwrap(),
+        Some(secret)
+    );
+}
+
+#[test]
+fn a_secret_and_a_hosts_key_in_one_folder() {
+    let host = Host::new();
+    let store = host.store();
+    let key = HostKey::make().unwrap();
+    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+    store.keep(&host.name(), &key).unwrap();
+    store.keep_secret(&host.secret_name(), &secret).unwrap();
+    assert_eq!(store.read(&host.name()).unwrap(), Some(key));
+    assert_eq!(
+        store.read_secret(&host.secret_name()).unwrap(),
+        Some(secret)
+    );
+    let files = files_under(&host.folder().join("credstore.encrypted"));
+    assert_eq!(files.len(), 2, "{files:?}");
 }

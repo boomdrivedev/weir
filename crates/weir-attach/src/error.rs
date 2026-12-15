@@ -11,21 +11,33 @@ use crate::attachment::AttachmentError;
 use crate::key::KeyError;
 use crate::policy::LONGEST_WAIT;
 
-/// A version 1 call to the cloud's Worker.
+/// A version 3 call to the cloud's Worker, posted to `/host/v3/<call>`:
+/// the crate makes the calls of the newest version alone
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+/// Its statement keeps the form `<word>.v1 <name>` at every version of the
+/// calls, and the socket's upgrade keeps `/host/v1/connect`. Each call but
+/// the two file calls carries a statement that the host's key signs, which
+/// weir-attach alone forms: its context's name, then the origin, the key,
+/// the time and the nonce, then the fields of what the call asks
+/// (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
-    /// `POST /host/v1/attach`.
+    /// `POST /host/v3/attach`.
     Attach,
-    /// `POST /host/v1/sync-token`.
+    /// `POST /host/v3/sync-token`.
     SyncToken,
-    /// `POST /host/v1/forge-token`.
+    /// `POST /host/v3/forge-token`.
     ForgeToken,
-    /// `POST /host/v1/file-uploads`, made on a store's sync token with no
+    /// `POST /host/v3/file-uploads`, made on a store's sync token with no
     /// statement.
     FileUploads,
-    /// `POST /host/v1/file-downloads`, made on a store's sync token with no
+    /// `POST /host/v3/file-downloads`, made on a store's sync token with no
     /// statement.
     FileDownloads,
+    /// `POST /host/v3/follow-releases`, a host's read of one follow's
+    /// releases, under a statement over the following drive, the follow and
+    /// the repository.
+    FollowReleases,
 }
 
 impl Call {
@@ -37,10 +49,11 @@ impl Call {
             Call::ForgeToken => "the forge token call",
             Call::FileUploads => "the file uploads call",
             Call::FileDownloads => "the file downloads call",
+            Call::FollowReleases => "the follow releases call",
         }
     }
 
-    /// The call's path under `<origin>/host/v1/`.
+    /// The call's path under `<origin>/host/v3/`.
     pub(crate) fn path(self) -> &'static str {
         match self {
             Call::Attach => "attach",
@@ -48,6 +61,7 @@ impl Call {
             Call::ForgeToken => "forge-token",
             Call::FileUploads => "file-uploads",
             Call::FileDownloads => "file-downloads",
+            Call::FollowReleases => "follow-releases",
         }
     }
 
@@ -60,6 +74,7 @@ impl Call {
             Call::Attach => Some("attach"),
             Call::SyncToken => Some("sync"),
             Call::ForgeToken => Some("forge token"),
+            Call::FollowReleases => Some("follow releases"),
             Call::FileUploads | Call::FileDownloads => None,
         }
     }

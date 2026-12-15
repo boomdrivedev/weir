@@ -44,7 +44,7 @@ use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{read_attachment, Attachment};
-use crate::bodies::v1;
+use crate::bodies::v3;
 use crate::calls::{ask_forge_token, ask_sync_token, ForgeToken};
 use crate::error::CallError;
 use crate::key::key_of;
@@ -104,7 +104,7 @@ impl SyncToken {
     /// The token in the Worker's answer to a request for the store
     /// `asked`. Refused if the answer is for another store or its expiry
     /// does not parse.
-    pub(crate) fn of_answer(answer: v1::SyncTokenAnswer, asked: &str) -> Result<SyncToken, String> {
+    pub(crate) fn of_answer(answer: v3::SyncTokenAnswer, asked: &str) -> Result<SyncToken, String> {
         if answer.store != asked {
             return Err(format!(
                 "it gives a token for the store {}, and the ask was for {asked}",

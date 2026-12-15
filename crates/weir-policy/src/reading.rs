@@ -5,16 +5,21 @@
 //! `event_at` as facts its source stated under their own names
 //! (a-fact-is-a-name-with-values-of-one-of-three-sorts), the read facts a reader
 //! gave where there are some, and the facts joined from them both by the
-//! people list as it stands. Neither reading reads a clock or changes
-//! anything: the time is its caller's
+//! people list as it stands; the capture's age, from its `event_at`; and
+//! the capture's soaks, which are no facts
+//! (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
+//! reading answers a rule that moves now or waits until a later instant,
+//! and a capture that answers a wait is read by its waiting rule alone. No
+//! reading reads a clock or changes anything: the time is its caller's
 //! (no-crate-keeps-state-or-outlives-its-call,
 //! a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
 
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 
 use crate::fact::{sort, Facts, Sort, Value};
 use crate::people::People;
-use crate::policy::{Match, Policy, Rule};
+use crate::policy::{Holds, Match, Policy, Rule};
+use crate::soak::Soaks;
 
 /// A capture's stated facts, with the offer's own fields a rule reads as
 /// stated facts (a-fact-is-a-name-with-values-of-one-of-three-sorts).
@@ -28,6 +33,9 @@ pub struct Stated<'a> {
     pub title: Option<&'a str>,
     /// Its event time, in RFC 3339 with its offset, as offered.
     pub event_at: &'a str,
+    /// The soaks its offer stated
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    pub soaks: &'a Soaks,
 }
 
 impl Stated<'_> {
@@ -42,19 +50,63 @@ impl Stated<'_> {
         facts.push("event_at", Value::Text(self.event_at.to_string()));
         facts
     }
+}
 
-    /// The capture's age at `now`, read from its event time
-    /// (an-event-time-is-the-time-at-the-source), none where that cannot be
-    /// read.
-    fn age(&self, now: Timestamp) -> Option<SignedDuration> {
-        let event_at: Timestamp = self.event_at.parse().ok()?;
-        Some(now.duration_since(event_at))
+/// What a reading of a policy gives: the first rule, in the policy's
+/// order, whose match holds now, which moves the signal, or whose match
+/// holds at a later instant, which waits until then
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
+/// rule that waits stops the reading, so no rule after it reads the
+/// capture while it waits. weir answers the instant the rule holds at and
+/// reads no clock after the take: the capture's host keeps the wait, and
+/// offers the capture again once it is due, naming the rule, which alone
+/// reads it then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer<'a> {
+    /// The rule's match holds now: its move is formed.
+    Moves(&'a Rule),
+    /// The rule's match holds at `until`, later than the time given: its
+    /// host keeps the wait and offers the capture again then.
+    Waits {
+        /// The rule.
+        rule: &'a Rule,
+        /// The instant its match holds at.
+        until: Timestamp,
+    },
+}
+
+impl<'a> Answer<'a> {
+    /// The rule that moves or waits.
+    pub fn rule(&self) -> &'a Rule {
+        match self {
+            Answer::Moves(rule) | Answer::Waits { rule, .. } => rule,
+        }
     }
+}
+
+/// The first of `rules` whose match holds over `facts` and `soaks` at
+/// `now` or later, as an answer; no rule after it is read.
+fn first<'a>(
+    rules: impl Iterator<Item = &'a Rule>,
+    facts: &Facts,
+    soaks: &Soaks,
+    now: Timestamp,
+) -> Option<Answer<'a>> {
+    for rule in rules {
+        match rule.when.holds(facts, soaks, now) {
+            Holds::Now => return Some(Answer::Moves(rule)),
+            Holds::At(until) => return Some(Answer::Waits { rule, until }),
+            Holds::Never => {}
+        }
+    }
+    None
 }
 
 impl Policy {
     /// The first rule, in the policy's order, whose match holds over a
-    /// signal's stated, joined and read facts at `now`, or none
+    /// signal's stated, joined and read facts and its soaks at `now`, as a
+    /// rule that moves, or at a later instant, as a rule that waits until
+    /// then, or none
     /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome).
     pub fn for_signal(
         &self,
@@ -62,28 +114,55 @@ impl Policy {
         read: &Facts,
         people: &People,
         now: Timestamp,
-    ) -> Option<&Rule> {
+    ) -> Option<Answer<'_>> {
         let mut facts = capture.with_own_fields();
         facts.extend(read);
         facts.extend(&people.join(capture.facts, read));
-        let age = capture.age(now);
-        self.rules()
-            .iter()
-            .find(|rule| rule.when.holds(&facts, age))
+        first(self.rules().iter(), &facts, capture.soaks, now)
     }
 
     /// The first rule, in the policy's order, that names no read fact nor
     /// one joined from one and whose match holds over a capture's stated
-    /// facts and those joined from them at `now`, as the capture lands, or
-    /// none (take-reads-the-policy-in-the-captures-write).
-    pub fn for_capture(&self, capture: &Stated, people: &People, now: Timestamp) -> Option<&Rule> {
+    /// facts, those joined from them and its soaks at `now`, as a rule that
+    /// moves, or at a later instant, as a rule that waits until then, as
+    /// the capture lands, or none (take-reads-the-policy-in-the-captures-write).
+    pub fn for_capture(
+        &self,
+        capture: &Stated,
+        people: &People,
+        now: Timestamp,
+    ) -> Option<Answer<'_>> {
         let mut facts = capture.with_own_fields();
         facts.extend(&people.join(capture.facts, &Facts::new()));
-        let age = capture.age(now);
-        self.rules()
-            .iter()
-            .filter(|rule| !rule.names_a_read_fact())
-            .find(|rule| rule.when.holds(&facts, age))
+        first(
+            self.rules().iter().filter(|rule| !rule.names_a_read_fact()),
+            &facts,
+            capture.soaks,
+            now,
+        )
+    }
+
+    /// The rule named `rule`, read alone over a capture that answers its
+    /// wait: over its stated facts, those joined from them and its soaks,
+    /// with no read fact, at `now`, with when its match holds; or none
+    /// where the policy holds no rule of that name
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    /// weir answered the instant the rule held at as the capture was taken,
+    /// and read no clock after: the capture's host kept the wait, and
+    /// offers the capture again once it is due, naming the rule. That rule
+    /// alone reads it, and no other rule of the policy, so it moves, waits
+    /// again or ends.
+    pub fn for_wait(
+        &self,
+        rule: &str,
+        capture: &Stated,
+        people: &People,
+        now: Timestamp,
+    ) -> Option<(&Rule, Holds)> {
+        let rule = self.rules().iter().find(|held| held.name == rule)?;
+        let mut facts = capture.with_own_fields();
+        facts.extend(&people.join(capture.facts, &Facts::new()));
+        Some((rule, rule.when.holds(&facts, capture.soaks, now)))
     }
 }
 
@@ -101,6 +180,6 @@ fn names_a_read_fact(when: &Match) -> bool {
         Match::All(matches) | Match::Any(matches) => matches.iter().any(names_a_read_fact),
         Match::Not(one) => names_a_read_fact(one),
         Match::Fact { name, .. } => sort(name) == Some(Sort::Read) || name.starts_with("speaker."),
-        Match::Older(_) => false,
+        Match::Older(_) | Match::Soak { .. } => false,
     }
 }

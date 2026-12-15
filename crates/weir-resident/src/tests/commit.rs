@@ -10,18 +10,19 @@ use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue,
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{note, runtime, schema, spoken, NoteWritten};
+use super::{folders, note, runtime, schema, spoken, NoteWritten};
 use crate::store::{open, CommitError, OpenStore, Opening};
 
-/// Opens `notes_local` in `state` with `schema`, stopped by `stop`.
+/// Opens `notes_local` with the folders of `root` and `schema`, stopped
+/// by `stop`.
 async fn notes_with(
-    state: &Path,
+    root: &Path,
     schema: Arc<Schema>,
     tasks: &TaskTracker,
     stop: CancellationToken,
 ) -> OpenStore {
     open(
-        Opening::new(state, "notes", "local", schema, spoken()),
+        Opening::new(&folders(root), "notes", "local", schema, spoken()),
         tasks,
         stop,
     )
@@ -178,7 +179,7 @@ fn a_store_shut_then_its_stop_token_cancelled() {
             .await
             .unwrap();
         let held = open(
-            Opening::new(state.path(), "notes", "local", schema(), spoken()),
+            Opening::new(&folders(state.path()), "notes", "local", schema(), spoken()),
             &tasks,
             CancellationToken::new(),
         )
@@ -224,13 +225,19 @@ mod the_test_store {
     use super::{notes_of, pair};
     use crate::check::Unfit;
     use crate::store::{open, CommitError, OpenStore, Opening};
-    use crate::tests::{runtime, test_store, test_store_spoken, written};
+    use crate::tests::{folders, runtime, test_store, test_store_spoken, written};
 
-    /// Opens the test store as `notes_local` in `state`, with the test
-    /// store as the cloud speaks it.
-    async fn notes(state: &Path, tasks: &TaskTracker) -> OpenStore {
+    /// Opens the test store as `notes_local` with the folders of `root`,
+    /// with the test store as the cloud speaks it.
+    async fn notes(root: &Path, tasks: &TaskTracker) -> OpenStore {
         open(
-            Opening::new(state, "notes", "local", test_store(), test_store_spoken()),
+            Opening::new(
+                &folders(root),
+                "notes",
+                "local",
+                test_store(),
+                test_store_spoken(),
+            ),
             tasks,
             CancellationToken::new(),
         )

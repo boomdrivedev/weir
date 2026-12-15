@@ -53,7 +53,9 @@ fn the_code_names_no_tool_of_the_family() {
     for read in [
         "src/lib.rs",
         "src/keygen.rs",
+        "src/passkey.rs",
         "src/tests/keygen.rs",
+        "src/tests/passkey.rs",
         "Cargo.toml",
     ] {
         assert!(

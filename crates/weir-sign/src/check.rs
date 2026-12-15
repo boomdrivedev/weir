@@ -1,16 +1,20 @@
 //! The check of a person's signature, in the namespace its caller gives
-//! (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
-//! It reads an armored SSH signature (PROTOCOL.sshsig) with `ssh-key`, and
-//! needs no OpenSSH.
+//! (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+//! every-tool-takes-a-passkey-and-both-security-key-types). It reads a
+//! security key's armored SSH signature (PROTOCOL.sshsig) with `ssh-key`,
+//! and a passkey's, in OpenSSH's webauthn form, in the crate's own code,
+//! and needs no OpenSSH.
 
 use std::fmt;
 
 use ssh_key::{HashAlg, PublicKey, SshSig};
 
 use crate::key::{check_key_type, TYPES};
+use crate::passkey::{self, form, Form};
 
-/// The user-presence bit of a security key signature's flags.
-const USER_PRESENT: u8 = 0x01;
+/// The user-presence bit of a security key's or a passkey's flags
+/// (a-person-signs-each-act-with-the-key-itself).
+pub(crate) const USER_PRESENT: u8 = 0x01;
 
 /// The bytes after a security key's signature: its flags, one byte, and
 /// its counter, four.
@@ -25,8 +29,9 @@ pub enum Refusal {
         /// The key's type.
         found: String,
     },
-    /// The text is not an armored SSH signature that `ssh-key` reads: a
-    /// passkey's signature in OpenSSH's webauthn form among them.
+    /// The text is not an armored SSH signature that the check reads
+    /// whole: a security key's, which `ssh-key` reads, or a passkey's in
+    /// OpenSSH's webauthn form, which the crate reads in its own code.
     NotSsh {
         /// Why it is not.
         why: String,
@@ -45,6 +50,19 @@ pub enum Refusal {
     },
     /// Another key made the signature.
     AnotherKey,
+    /// A passkey's flags say attested data, which OpenSSH refuses in a
+    /// signature.
+    AttestedData,
+    /// A passkey's extension flag and its extensions disagree: the flag
+    /// is set exactly where the extensions are not empty.
+    Extensions,
+    /// A passkey's origin holds a quote, which would end the client
+    /// data's origin early.
+    Origin,
+    /// A passkey's client data does not begin with the type
+    /// `webauthn.get`, the challenge of the act in the caller's namespace
+    /// and its origin.
+    ClientData,
     /// The signature does not verify over the act.
     DoesNotVerify {
         /// Why it does not.
@@ -72,6 +90,16 @@ impl fmt::Display for Refusal {
                 write!(f, "its signature hashes with {found}, not sha512")
             }
             Refusal::AnotherKey => write!(f, "its signature is by another key"),
+            Refusal::AttestedData => write!(
+                f,
+                "its passkey's flags say attested data, which a passkey's signature never holds"
+            ),
+            Refusal::Extensions => write!(f, "its passkey's flags and its extensions disagree"),
+            Refusal::Origin => write!(f, "its passkey's origin holds a quote"),
+            Refusal::ClientData => write!(
+                f,
+                "its passkey's client data does not name webauthn.get, the challenge of its signed part and its origin"
+            ),
             Refusal::DoesNotVerify { why } => write!(f, "its signature does not verify: {why}"),
             Refusal::NotPresent => write!(
                 f,
@@ -83,11 +111,12 @@ impl fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
-/// Verifies `signature`, an armored SSH signature, over `act` by `key`:
-/// a key of one of the two [`TYPES`], the signature in `namespace`,
-/// hashed with SHA-512, made by `key`, verifying over `act`, and its
-/// user-presence flag set. Refuses at the first check that fails, in that
-/// order.
+/// Verifies `signature`, an armored SSH signature, a security key's or a
+/// passkey's in OpenSSH's webauthn form, over `act` by `key`: a key of
+/// one of the two [`TYPES`], the signature in `namespace`, hashed with
+/// SHA-512, made by `key`, of a passkey's form where it is a passkey's,
+/// verifying over `act`, and its user-presence flag set. Refuses at the
+/// first check that fails, in that order.
 pub fn verify(
     namespace: &str,
     key: &PublicKey,
@@ -95,6 +124,9 @@ pub fn verify(
     signature: &str,
 ) -> Result<(), Refusal> {
     check_key_type(key)?;
+    if form(signature) == Some(Form::Passkey) {
+        return passkey::verify(namespace, key, act, signature);
+    }
     let signature =
         SshSig::from_pem(signature.trim_end().as_bytes()).map_err(|error| Refusal::NotSsh {
             why: error.to_string(),
@@ -134,8 +166,12 @@ pub fn verify(
 }
 
 /// The public key that an armored SSH signature names as its signer, with
-/// no comment, where the text is a signature that `ssh-key` reads.
+/// no comment, where the text is a security key's signature that
+/// `ssh-key` reads or a passkey's whose envelope the crate reads.
 pub fn signing_key(signature: &str) -> Option<PublicKey> {
+    if form(signature) == Some(Form::Passkey) {
+        return passkey::signing_key(signature);
+    }
     let signature = SshSig::from_pem(signature.trim_end().as_bytes()).ok()?;
     Some(PublicKey::new(signature.public_key().clone(), ""))
 }

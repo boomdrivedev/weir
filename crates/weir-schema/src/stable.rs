@@ -77,11 +77,20 @@ fn role(file: &str) -> Role {
 
 impl fmt::Display for Change {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.say(f, "the stable release")
+    }
+}
+
+impl Change {
+    /// The change in one line, its release named as `of` followed by the
+    /// release's name: "the stable release" for the stable check's, "the
+    /// stable set" for the set compare's.
+    pub(crate) fn say(&self, f: &mut fmt::Formatter<'_>, of: &str) -> fmt::Result {
         let (version, release) = (self.version, &self.release);
         let Some(file) = &self.file else {
             return write!(
                 f,
-                "version {version}: removed, though the stable release {release} carries it"
+                "version {version}: removed, though {of} {release} carries it"
             );
         };
         match role(file) {
@@ -90,15 +99,9 @@ impl fmt::Display for Change {
             Role::Other => write!(f, "v{version}/{file}")?,
         }
         match self.how {
-            Changed::Added => write!(
-                f,
-                ": added to version {version} since the stable release {release}"
-            ),
-            Changed::Removed => write!(
-                f,
-                ": removed from version {version} since the stable release {release}"
-            ),
-            Changed::Differs => write!(f, ": changed since the stable release {release}"),
+            Changed::Added => write!(f, ": added to version {version} since {of} {release}"),
+            Changed::Removed => write!(f, ": removed from version {version} since {of} {release}"),
+            Changed::Differs => write!(f, ": changed since {of} {release}"),
         }
     }
 }
