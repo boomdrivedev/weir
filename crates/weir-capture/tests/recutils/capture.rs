@@ -13,6 +13,8 @@ fn from_a_run() -> Capture {
         machine: "deneb".into(),
         taken_at: "2026-10-17T04:30:05Z".into(),
         unread: false,
+        wait: None,
+        soaks: Soaks::new(),
         facts: Facts::new(),
     }
 }
@@ -125,4 +127,59 @@ fn every_way_in_reads_back() {
     assert_eq!(CameIn::parse("run:"), None);
     assert_eq!(CameIn::parse("import:"), None);
     assert_eq!(CameIn::parse("cron"), None);
+}
+
+#[test]
+fn soaks_at_rest_in_their_names_order() {
+    let soaks = Soaks::stated(&serde_json::json!({
+        "staging east": "2026-12-13T04:00:00-05:00",
+        "production": "2026-12-14T09:00:00Z",
+    }))
+    .unwrap();
+    let capture = Capture {
+        soaks,
+        ..from_a_run()
+    };
+    let written = capture.to_rec();
+    assert!(
+        written.ends_with(
+            "unread: no\n\
+             soak: 2026-12-14T09:00:00Z \"production\"\n\
+             soak: 2026-12-13T09:00:00Z \"staging east\"\n"
+        ),
+        "{written}"
+    );
+    recfix(&written);
+    assert_eq!(Capture::from_rec(&written), Ok(capture));
+}
+
+#[test]
+fn a_capture_that_answers_a_wait_names_it_at_rest() {
+    let capture = Capture {
+        key: Key::parse("release/x/1.4.1/again").unwrap(),
+        title: Some("x 1.4.1".into()),
+        url: None,
+        pointer: None,
+        wait: Some(Wait {
+            rule: "after-production".into(),
+            signal: SignalId::parse("release/x/1.4.1#1").unwrap(),
+        }),
+        soaks: Soaks::stated(&serde_json::json!({"production": "2026-12-15T09:00:00Z"})).unwrap(),
+        facts: Facts::stated(&serde_json::json!({"level": "patch"})).unwrap(),
+        ..from_a_run()
+    };
+    let written = capture.to_rec();
+    assert!(
+        written.ends_with(
+            "unread: no\n\
+             wait_rule: after-production\n\
+             wait_signal: release/x/1.4.1#1\n\
+             soak: 2026-12-15T09:00:00Z \"production\"\n\
+             fact: level \"patch\"\n"
+        ),
+        "{written}"
+    );
+    recfix(&written);
+    assert_eq!(recsel_value(&written, "wait_signal"), "release/x/1.4.1#1");
+    assert_eq!(Capture::from_rec(&written), Ok(capture));
 }

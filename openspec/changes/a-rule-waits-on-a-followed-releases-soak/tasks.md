@@ -150,7 +150,7 @@ words differ from design.md, design.md holds.
   writes and reads back an offer with soaks and a wait. True when
   `devenv shell -- moon run capture:test-files -- line::tests::`
   passes.
-- [ ] 4.2 `Capture` gains its soaks and the wait it answers, none for a
+- [x] 4.2 `Capture` gains its soaks and the wait it answers, none for a
   capture that answers none. Its record writes `wait_rule` and
   `wait_signal`, after `unread`, then one `soak` field for each soak,
   before its facts, and reads them back, refusing a `soak` field out of

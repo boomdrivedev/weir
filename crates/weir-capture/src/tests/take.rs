@@ -5,7 +5,7 @@
 use std::fs;
 
 use crate::take::{take, Bank, Inbox, OwnSignal, RawFile, Refused, Take, TakeError, Taken};
-use crate::{closing_line, cut, CameIn, Capture, Facts, Key, Nature, SMALLEST_LIMIT};
+use crate::{closing_line, cut, CameIn, Capture, Facts, Key, Nature, Soaks, SMALLEST_LIMIT};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
@@ -91,6 +91,8 @@ fn the_fakes_record_every_call_in_order() {
             machine: "deneb".into(),
             taken_at: "2026-10-17T04:30:05Z".into(),
             unread: true,
+            wait: None,
+            soaks: Soaks::new(),
             facts: Facts::new(),
         },
         own_signal: None,
