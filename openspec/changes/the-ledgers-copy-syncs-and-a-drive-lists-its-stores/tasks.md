@@ -31,4 +31,4 @@ the tests use now.
 
 ## 3. The proof against the cloud
 
-- [ ] 3.1 `crates/weir-resident/tests/cloud.rs` adds `test` to each drive's stores of the attachment that the attach answers, before it writes each host's `host.toml`, and its module doc says why: the cloud's attach names no test store (design 4). True when `devenv shell -- moon run resident:typecheck` passes.
+- [x] 3.1 `crates/weir-resident/tests/cloud.rs` adds `test` to each drive's stores of the attachment that the attach answers, before it writes each host's `host.toml`, and its module doc says why: the cloud's attach names no test store (design 4). True when `devenv shell -- moon run resident:typecheck` passes.
