@@ -206,15 +206,28 @@ fn a_rules_move_with_no_signal() {
 
 #[test]
 fn a_signal_of_no_nature_with_no_rules_move() {
+    let inbox = empty();
     let taken = meeting(
         "meeting/file/standup",
         "Daily stand-up",
         "Daily stand-up",
         None,
     );
-    let refused = refused(&empty(), &taken);
-    assert_eq!(refused.0[0].what, "meeting/file/standup");
-    assert_eq!(refused.0[0].field.as_deref(), Some("signal"));
+    let write = inbox
+        .take(&taken)
+        .unwrap_or_else(|refused| panic!("{refused}"));
+    assert_eq!(
+        paths(&write),
+        [
+            "inbox/captures/meeting/file/standup/capture.rec",
+            "inbox/captures/meeting/file/standup/signals.rec",
+        ]
+    );
+    let inbox = after(&inbox, &write);
+    let own = signal("meeting/file/standup#1");
+    assert_eq!(inbox.signal(&own).expect("its own signal").kind, None);
+    assert_eq!(inbox.standing(&own), None);
+    assert!(!inbox.is_unread(&taken.capture.key));
 }
 
 #[test]
