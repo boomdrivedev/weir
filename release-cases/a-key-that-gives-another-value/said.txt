@@ -1,0 +1,2 @@
+release: release-cases/a-key-that-gives-another-value/timber.toml: the component gives prefix = "weir-v", where it must give prefix = "v"
+exit 1

@@ -3,8 +3,9 @@
 # derive the version (a-versions-notes-are-rendered-by-the-version-rules-tool).
 # It names no output, so weir takes no release commit and keeps no
 # changelog file (a-release-commit-is-an-option-that-writes-only-git-cliffs-outputs).
-# It holds no bump settings and no tag pattern: timber's version rule gives
-# the bump, the initial version and the prefix.
+# It holds no bump settings and no tag pattern: timber's policy,
+# .config/timber.toml, gives the bump and the prefix of the tag, so this
+# file names neither.
 
 [changelog]
 header = ""

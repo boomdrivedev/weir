@@ -50,7 +50,7 @@ Every tool runs through the shell, one command at a time:
 | tag | what | how long |
 |---|---|---|
 | `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary, and it is the one tag every branch requires (`.config/sluice.toml`) | seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with their cases, a new place's first commit through the hooks, the toolchain's pins, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with their cases, a new place's first commit through the hooks, the toolchain's pins, timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
 
 The gate runs `check-static` alone, over the projects a candidate
 affects (the user, 2026-12-03); `check-fast`, the tests among it, is for
@@ -59,9 +59,10 @@ runs the gate's checks; `devenv shell -- check-fast` runs the layer
 (`moon run :#check-fast`);
 `devenv shell -- moon run root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
-`lint-licenses-cases`, `hooks`, `toolchain`, `specs`, `changes` and
-`changes-cases` run one each. Each crate brings its cargo
-tests and lint as a moon project of its own. No task reads a Markdown
+`lint-licenses-cases`, `hooks`, `toolchain`, `specs`, `changes`,
+`changes-cases`, `release` and `release-cases` run one each. Each crate
+brings its cargo tests and lint as a moon project of its own. No task
+reads a Markdown
 file of the tree's own but OpenSpec's validation of the specs and of
 each open change as it would archive (`no-task-reads-markdown`).
 
@@ -78,6 +79,29 @@ that the emitter's bundle holds
 (`a-tools-dependencies-leave-its-license-free`). A dependency whose
 license is off the list fails the gate until the change that takes it
 in adds the license, or the crate by name, with its reason, or drops it.
+
+## Releases
+
+**Releases.** `.config/timber.toml` declares what timber releases of
+weir: one component, `weir`, that packs no output, over `Cargo.lock`,
+`Cargo.toml`, `crates/**` and `pack/**`, what a tool's build and the
+cloud's build of `weir` read of the tree, with the prefix `v` and the
+family's bump
+(`weir-is-one-timber-component-over-what-a-build-of-weir-reads`).
+The workflow `release` (`.github/workflows/release.yml`) publishes each
+landing of `main` and follows it by one job's one step,
+`boomdrivedev/timber-action@v1`, to the registry and the drive that the
+organization's variables `TIMBER_REGISTRY` and `TIMBER_DRIVE` name. It
+holds no step of its own that installs timber, writes its settings, or
+runs its publish or its follow. timber signs as `main`, which the
+policy lists as that workflow on `main`, of provenance and promotion,
+and only `main`'s provenance makes a version count
+(`weirs-workflow-release-publishes-each-landing-by-timbers-action`).
+`root:release` holds the policy and the workflow to the spec
+`versioning`, and `root:release-cases` holds the check to its cases in
+`release-cases/`. A change that makes a build of weir read a file
+outside those paths adds the path to the policy, to the spec
+`versioning` and to `check-release.sh` in the same change.
 
 ## Claude Code
 

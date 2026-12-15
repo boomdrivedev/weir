@@ -1,0 +1,17 @@
+# The policy of the spec versioning, its paths with packages/**.
+[[component]]
+name = "weir"
+outputs = []
+paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**", "packages/**"]
+prefix = "v"
+
+[version]
+features_always_bump_minor = true
+breaking_always_bump_major = false
+
+[signers.main]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"
+kinds = ["provenance", "promotion"]
+
+[acceptance]
+require = [{ kind = "provenance", signers = ["main"] }]
