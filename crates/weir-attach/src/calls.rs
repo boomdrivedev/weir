@@ -34,16 +34,20 @@
 //! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
 //! a-halt-can-be-awaited-on-tokios-notify).
 //!
-//! The sync token, forge token, file uploads and file downloads calls try
-//! again under one policy, `backon`'s exponential backoff with jitter,
-//! slept on tokio (weirs-retry-policy-is-the-familys-backon,
+//! The sync token, forge token, file uploads and file downloads calls and
+//! the follow's read try again under one policy, `backon`'s exponential
+//! backoff with jitter, slept on tokio
+//! (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
 //! try again after a try that reached no Worker, a try stopped at its
-//! limit, and an answer of 429, 502, 503 or 504, whatever its body. Each
-//! try of a token call signs a statement of its own, with a fresh nonce, at
-//! the caller's time with the time the call has run added on tokio's clock,
-//! since the cloud takes each nonce once
+//! limit, and an answer of 429, 502, 503 or 504, whatever its body: the
+//! follow's read so tries again while the followed drive's releases are
+//! behind, 503, and while the cloud cannot reach the repository's forge,
+//! 502. Each try of a token call or of the follow's read signs a statement
+//! of its own, with a fresh nonce, at the caller's time with the time the
+//! call has run added on tokio's clock, since the cloud takes each nonce
+//! once
 //! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 //! Each try of the file uploads and file downloads calls sends the same
 //! sync token, since the cloud takes the token again and keeps no nonce for

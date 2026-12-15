@@ -1,8 +1,9 @@
-//! The sync token, forge token, file uploads and file downloads calls try
-//! again under one policy, each token call's try with a statement of its
-//! own and each file uploads and file downloads try with the same sync
-//! token, waiting as long as the cloud's `Retry-After` names within the
-//! policy's bound; a refusal and the attach make one try
+//! The sync token, forge token, file uploads and file downloads calls and
+//! the follow's read try again under one policy, each try of a token call
+//! or of the follow's read with a statement of its own and each file
+//! uploads and file downloads try with the same sync token, waiting as long
+//! as the cloud's `Retry-After` names within the policy's bound; a refusal
+//! and the attach make one try
 //! (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
@@ -15,10 +16,13 @@ use serde_json::json;
 use weir_bounded::Halt;
 
 use super::calls::{LIMIT, TIME};
+use super::follows::releases;
 use super::key::rfc_8032_key;
 use super::statement::{example, verifies};
 use super::worker::{Answer, Request, Worker};
-use crate::calls::{ask_file_downloads, ask_file_uploads, ask_forge_token, ask_sync_token};
+use crate::calls::{
+    ask_file_downloads, ask_file_uploads, ask_follow_releases, ask_forge_token, ask_sync_token,
+};
 use crate::policy::Policy;
 use crate::{
     attach, CallError, Failure, FileDownload, FileDownloads, FileUpload, FileUploads, Origin,
@@ -412,4 +416,91 @@ async fn a_downloads_token_refused() {
 #[tokio::test]
 async fn a_store_refused_downloads() {
     refused_downloads(404, "store", "The store's events list no files.").await;
+}
+
+/// Reads, from `worker` under `policy`, the releases of `example/app` that
+/// the follow `3f2b8c1d-…` of the drive `7c9e6679-…` reads.
+async fn read_follow(worker: &Worker, policy: &Policy) -> Result<crate::FollowReleases, CallError> {
+    let origin = Origin::read(&worker.origin).unwrap();
+    ask_follow_releases(
+        &example(),
+        &origin,
+        &rfc_8032_key(),
+        "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "3f2b8c1d-5e6a-4b7c-9d8e-0f1a2b3c4d5e",
+        "example/app",
+        TIME,
+        &Halt::default(),
+        LIMIT,
+        policy,
+    )
+    .await
+}
+
+/// The nonce of a follow's read's statement, once its signature verifies
+/// under RFC 8032's first test key over the read's context.
+fn read_signed(request: &Request, origin: &str) -> Vec<u8> {
+    let header = request.header("authorization").unwrap();
+    let statement = header.strip_prefix("ExampleHost ").unwrap();
+    let parts: Vec<&str> = statement.split('.').collect();
+    assert_eq!(parts.len(), 4, "{statement}");
+    let nonce = URL_SAFE_NO_PAD.decode(parts[2]).unwrap();
+    let mut message = b"example.v1 follow releases".to_vec();
+    for field in [
+        origin.as_bytes(),
+        &rfc_8032_key().public(),
+        parts[1].as_bytes(),
+        &nonce,
+        b"7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        b"3f2b8c1d-5e6a-4b7c-9d8e-0f1a2b3c4d5e",
+        b"example/app",
+    ] {
+        message.push(0);
+        message.extend_from_slice(field);
+    }
+    assert!(verifies(parts[3], &message), "{statement}");
+    nonce
+}
+
+#[tokio::test]
+async fn releases_not_ready() {
+    let behind = Answer::Json(
+        503,
+        json!({"refused": "behind", "words": "the followed drive's releases are not ready yet; ask again"}),
+    );
+    let worker = Worker::start(vec![behind, Answer::Json(200, releases())]);
+    let read = read_follow(&worker, &short(3)).await.unwrap();
+    assert_eq!(read.repository(), "example/app");
+    assert_eq!(read.components().len(), 1);
+    let requests = received(&worker);
+    assert_eq!(requests.len(), 2);
+    let first = read_signed(&requests[0], &worker.origin);
+    let second = read_signed(&requests[1], &worker.origin);
+    assert_ne!(first, second, "two tries share a nonce");
+}
+
+#[tokio::test]
+async fn a_forge_that_does_not_answer_to_the_end() {
+    let unreachable = || {
+        Answer::Json(
+            502,
+            json!({"refused": "unreachable", "words": "the cloud could not read the repository from GitHub; ask again"}),
+        )
+    };
+    let worker = Worker::start(vec![unreachable(), unreachable(), unreachable()]);
+    let error = read_follow(&worker, &short(3)).await.unwrap_err();
+    assert_eq!(received(&worker).len(), 3);
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Busy {
+            status: 502,
+            wait: None
+        }),
+        "{error:?}"
+    );
+    assert!(error.is_tried_again(), "{error:?}");
+    let words = error.to_string();
+    for part in ["the follow releases call", "502", "; the call made 3 tries"] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
 }
