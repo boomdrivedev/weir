@@ -1,7 +1,13 @@
 //! A tool's store for one drive on its host: the store's id, its folder in
 //! the tool's data folder or state folder, its single leader, its client
 //! id, commits, and shutdown
-//! (a-tool-opens-its-store-for-a-drive-through-weir-resident).
+//! (a-tool-opens-its-store-for-a-drive-through-weir-resident). The
+//! account's ledger copy opens the same way, as the store [`LEDGER`] with
+//! the account's id in place of a drive's. A store of a drive syncs while
+//! `host.toml` names its drive and lists the store, and the ledger's copy
+//! while `host.toml` names its account
+//! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+//! a-store-syncs-with-its-object-while-host-toml-names-its-drive).
 //!
 //! A tool gives weir both its folders, and a store lives in
 //! `stores/<store id>/` of one of them, where LiveStore's leader keeps the
@@ -389,10 +395,14 @@ pub struct Opening {
     pub folders: Folders,
     /// The store's name.
     pub name: String,
-    /// The drive's id. A store of every drive takes its backend by one
-    /// rule, from `host.toml` or from the tool's own sync, whatever the
-    /// drive's id (a-drive-is-the-same-with-or-without-the-cloud,
-    /// a-drive-that-gives-no-stores-holds-every-store).
+    /// The drive's id, or, for the ledger's copy, the account's id
+    /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account). A
+    /// store of every drive takes its backend by one rule, from
+    /// `host.toml` or from the tool's own sync, whatever the drive's id: a
+    /// store of a drive syncs while `host.toml` names its drive and lists
+    /// the store, and the ledger's copy while `host.toml` names its account
+    /// (a-drive-is-the-same-with-or-without-the-cloud,
+    /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub drive: String,
     /// The store's schema in LiveStore's form: its events, its tables and
     /// each event's materializer.
