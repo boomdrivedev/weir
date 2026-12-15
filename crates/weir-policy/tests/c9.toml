@@ -31,7 +31,7 @@ drop = "a stand-up" # a drop and its reason
 name = "point-releases"
 when = { fact = "level", in = ["patch", "minor"] }
 kind = "update"                                    # the kind it launches, named as a launch names it
-repository = "~/Code/acme/web-app"                 # where it launches, as a launch names it
+repository = "~/Code/acme/web-app"                 # where it launches, as a launch names it; a rule with none launches, for a release, in each repository it is offered to
 priority = "low"                                   # low, normal, elevated, high or urgent
 window = "*/30 * * * *"                            # five-field cron; none when omitted, due at once
 
