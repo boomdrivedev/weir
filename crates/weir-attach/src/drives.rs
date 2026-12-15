@@ -8,11 +8,17 @@
 //! account's `host.toml` at `accounts/<account id>/host.toml`
 //! (a-hosts-attachment-lies-in-flumes-configuration-folder). weir names no
 //! folder of a host's: the caller gives it.
+//!
+//! A drive of an account's file carries the stores that its table lists,
+//! none where it gives none, and syncs those alone; a drive of the host's
+//! own file alone syncs no store, and no drive syncs
+//! [`LEDGER`](crate::LEDGER), whose copy follows the file's account
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::attachment::{holds, kind, read_attachment, texts, AttachmentError, Refusal};
+use crate::attachment::{drive_syncs, kind, read_attachment, texts, AttachmentError, Refusal};
 
 /// The name of each `host.toml` of the folder: the host's own, at its top,
 /// and each account's, in the account's folder under [`ACCOUNTS`].
@@ -315,8 +321,8 @@ pub struct DriveAccount {
     /// The id of the account, as its file gives it.
     pub account_id: String,
     /// The stores that the cloud keeps for the drive, as the file gives
-    /// them (a-drive-that-gives-no-stores-holds-every-store).
-    pub stores: Option<Vec<String>>,
+    /// them, none where the drive's table gives none.
+    pub stores: Vec<String>,
 }
 
 impl KeptDrive {
@@ -333,13 +339,13 @@ impl KeptDrive {
     }
 
     /// Whether the store `store` of the drive syncs: where an account's
-    /// `host.toml` names the drive and the drive holds the store
-    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
-    /// a-drive-that-gives-no-stores-holds-every-store).
+    /// `host.toml` names the drive and lists the store among its stores,
+    /// and never for [`LEDGER`](crate::LEDGER), whose copy follows the
+    /// account (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub fn syncs(&self, store: &str) -> bool {
         self.account
             .as_ref()
-            .is_some_and(|account| holds(account.stores.as_deref(), store))
+            .is_some_and(|account| drive_syncs(&account.stores, store))
     }
 }
 
