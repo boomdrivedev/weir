@@ -413,6 +413,72 @@ fn the_refusals_of_a_follows_read() {
     }
 }
 
+/// The published schema's first example of `body` at the version that the
+/// crate writes, its repository `example/app`.
+fn published(body: &str) -> Value {
+    let schema = schema();
+    let version = schema
+        .versions
+        .iter()
+        .find(|version| version.number == VERSION)
+        .unwrap();
+    let file = version
+        .events
+        .iter()
+        .find(|file| file.name == body)
+        .unwrap_or_else(|| panic!("version {VERSION} holds no body {body}"));
+    let mut example = file.schema["examples"][0].clone();
+    example["repository"] = json!("example/app");
+    example
+}
+
+#[test]
+fn a_move_with_no_predecessor() {
+    let mut answer = published("FollowReleasesAnswer");
+    let component = &mut answer["components"][0];
+    let first = component["moves"][0].clone();
+    assert_eq!(first["predecessor"], Value::Null);
+    component["moves"] = json!([first]);
+    assert!(takes("FollowReleasesAnswer", &answer));
+}
+
+#[test]
+fn a_version_with_no_notes_field() {
+    let mut answer = published("FollowReleasesAnswer");
+    answer["components"][0]["versions"] = json!([answer["components"][0]["versions"][1].clone()]);
+    answer["components"][0]["versions"][0]["notes"] = Value::Null;
+    assert!(takes("FollowReleasesAnswer", &answer));
+    answer["components"][0]["versions"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("notes");
+    assert!(!takes("FollowReleasesAnswer", &answer));
+}
+
+#[test]
+fn a_follows_id_in_upper_case() {
+    let mut request = published("FollowReleasesRequest");
+    request["follow"] = json!("3F2B8C1D-5E6A-4B7C-9D8E-0F1A2B3C4D5E");
+    assert!(!takes("FollowReleasesRequest", &request));
+    request["follow"] = json!("3f2b8c1d-5e6a-4b7c-9d8e-0f1a2b3c4d5e");
+    assert!(takes("FollowReleasesRequest", &request));
+}
+
+#[test]
+fn a_digest_of_another_form() {
+    let mut answer = published("FollowReleasesAnswer");
+    let head = &mut answer["components"][0]["head"]["digest"];
+    let hex = head
+        .as_str()
+        .unwrap()
+        .strip_prefix("sha256:")
+        .unwrap()
+        .to_string();
+    assert_eq!(hex.len(), 64);
+    *head = json!(hex);
+    assert!(!takes("FollowReleasesAnswer", &answer));
+}
+
 #[test]
 fn the_committed_rust() {
     let rust = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/bodies");
