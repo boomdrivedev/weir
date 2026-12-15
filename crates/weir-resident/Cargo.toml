@@ -1,7 +1,6 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, and the test kit on a paused clock"
-version.workspace = true
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, the newest version that has run as the resident and a client's reach of it, the line of why a resident ends, and the test kit on a paused clock"
 edition.workspace = true
 license.workspace = true
 
@@ -62,6 +61,10 @@ livestore-sync = { workspace = true, features = ["testing"] }
 serde.workspace = true
 reqwest.workspace = true
 uuid.workspace = true
+# The property tests of a resident's versions: their order, the record of
+# the newest never lowered, and an older client never ending a newer
+# resident (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
 
 [lib]
 doctest = false

@@ -6,16 +6,20 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # check (one-task-per-check), each declaring everything it reads:
 # the test schema's documents and the test schema of calls', committed in
 # the emitter's project, and weir-instance, which the tests build the
-# generated Rust with, among them.
+# generated Rust with, among them. A schema set is read from a branch and
+# published onto one through weir-branch, the shared-branch write
+# protocol, so weir-branch's files and weir-bounded's, which weir-branch
+# builds on, are among them too.
 # moon walks the disk for each folder outside the crate's own, so each
 # task leaves out what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
+dependsOn: [branch]
 
 tasks:
   format:
     command: 'cargo fmt -p weir-schema --check'
-    inputs: &inputs ['/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/packages/schema-effect/test/notes/**/*', '/packages/schema-effect/test/greetings/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/packages/schema-effect/test/notes/**/*', '/packages/schema-effect/test/greetings/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:

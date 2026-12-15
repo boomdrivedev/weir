@@ -1,12 +1,12 @@
 #!/bin/sh
-# Every Rust tool the gate runs is the build .prototools pins, and node and
-# pnpm the releases it pins, on every host (tools-at-their-pinned-versions).
-# Each pin is read from .prototools, the one file that names it: rustc,
-# cargo, clippy-driver and rustfmt on PATH must each be the Rust build, and
-# node and pnpm on PATH each its release. A tool missing, or found in
-# another toolchain, a runner's rustup default or the host's own node say,
-# fails here, named with what was found, rather than holding the tree to
-# another version's rules.
+# Every Rust tool the gate runs is the build .prototools pins, node and
+# pnpm the releases it pins, and cargo-deny the release devenv.nix pins, on
+# every host (tools-at-their-pinned-versions). Each pin is read from the
+# one file that names it: rustc, cargo, clippy-driver and rustfmt on PATH
+# must each be the Rust build, and node, pnpm and cargo-deny on PATH each
+# its release. A tool missing, or found in another toolchain, a runner's
+# rustup default or the host's own node say, fails here, named with what
+# was found, rather than holding the tree to another version's rules.
 set -eu
 
 fail() {
@@ -69,3 +69,13 @@ release() {
 }
 release node
 release pnpm
+
+# cargo-deny, which root:lint-licenses runs, the release devenv.nix pins:
+# moon puts ~/.cargo/bin first on a task's PATH, where a host's own
+# cargo-deny would be found before the shell's.
+want=$(sed -n 's/^ *cargoDenyVersion = "\(.*\)";$/\1/p' devenv.nix)
+[ -n "$want" ] || fail "devenv.nix pins no cargo-deny"
+found=$(command -v cargo-deny 2>/dev/null) || fail "cargo-deny is missing from PATH, not $want"
+said=$(cargo deny --version 2>&1) || fail "cargo-deny at $found did not say its version: $said"
+[ "$said" = "cargo-deny $want" ] || fail "cargo-deny at $found is $said, not $want"
+echo "cargo-deny is $want"

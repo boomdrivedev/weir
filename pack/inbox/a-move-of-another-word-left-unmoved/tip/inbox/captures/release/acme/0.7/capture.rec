@@ -1,4 +1,4 @@
-format: weir-capture/1
+format: weir-capture/2
 key: release/acme/0.7
 source: release
 event_at: 2026-07-01T12:00:00Z

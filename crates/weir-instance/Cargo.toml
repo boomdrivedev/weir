@@ -1,7 +1,6 @@
 [package]
 name = "weir-instance"
 description = "The one check of a value against its version: an event against the JSON Schema of its version in a store's schema, or a body against its schema of calls, with a refusal that names each place and keyword and none of the value's text"
-version.workspace = true
 edition.workspace = true
 license.workspace = true
 

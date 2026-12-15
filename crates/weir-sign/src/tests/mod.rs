@@ -10,4 +10,5 @@ mod keygen;
 #[cfg(unix)]
 mod keys;
 mod names;
+mod passkey;
 mod soft;

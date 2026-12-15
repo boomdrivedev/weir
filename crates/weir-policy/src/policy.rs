@@ -17,6 +17,7 @@ use weir_cadence::Schedule;
 
 use crate::fact::{is_text, sort, Facts, Value};
 use crate::people::{document, path, required_text, tables, text, unnamed, SettingsError};
+use crate::soak::{instant, Soaks};
 
 /// A keeper's rules for one inbox, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -125,6 +126,94 @@ pub enum Match {
     },
     /// `{ older = "<span>" }`: the capture's age past a span.
     Older(Span),
+    /// `{ installation = "<name>", soak_time = "<span>" }` holds once the
+    /// installation has run the version, or a later one, for the span, with
+    /// no failed apply and no move back
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    ///
+    /// | key | value | default |
+    /// |---|---|---|
+    /// | `installation` | the name of one installation of the publisher, as the publisher names it | none: a soak names one |
+    /// | `soak_time` | a span: a whole number and `m`, `h` or `d`, as `"30m"`, `"48h"` or `"2d"`; a day is twenty-four hours | none: a soak gives one |
+    ///
+    /// - The publisher's follow states when each soak started, for each
+    ///   installation that it shows its followers. A soak holds at that
+    ///   start plus its `soak_time`, and from then on.
+    /// - A rule is read when its capture is taken. Where the soak has not
+    ///   passed then, the rule makes no move yet: it waits until the time it
+    ///   holds at, and the version is read again then. The rule alone reads
+    ///   it again. Where the soak holds then, the rule moves the signal.
+    ///   Where the soak ended, by a failed apply or a move back, the rule
+    ///   drops the signal and says so. Where a new soak started, the rule
+    ///   waits again.
+    /// - A rule that waits stops the reading: no rule after it reads the
+    ///   capture.
+    /// - An installation that runs no version at or after this one when the
+    ///   capture is taken has no soak, and the rule does not hold.
+    /// - Several installations are several soaks under `all`, and the rule
+    ///   waits for the last of them. Under `any`, it waits for the first.
+    /// - Under `not`, a soak is read when the capture is taken, and never
+    ///   waits.
+    ///
+    /// Example: update patches and minors a day after production runs them,
+    /// and majors a week after both production installations run them.
+    ///
+    /// ```toml
+    /// [[rules]]
+    /// name = "patches-after-production"
+    /// when = { all = [
+    ///   { fact = "level", in = ["patch", "minor"] },
+    ///   { installation = "production", soak_time = "1d" },
+    /// ] }
+    /// kind = "update"
+    /// repository = "acme/web"
+    /// priority = "low"
+    ///
+    /// [[rules]]
+    /// name = "majors-after-production"
+    /// when = { all = [
+    ///   { fact = "level", is = "major" },
+    ///   { installation = "production-us", soak_time = "7d" },
+    ///   { installation = "production-eu", soak_time = "7d" },
+    /// ] }
+    /// kind = "update"
+    /// repository = "acme/web"
+    /// priority = "normal"
+    /// ```
+    Soak {
+        /// The installation, as its publisher names it.
+        installation: String,
+        /// The span its soak lasts.
+        soak_time: Span,
+    },
+}
+
+/// When a match holds: now, at a later instant, or at no time
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
+/// match is read once, as its capture is taken, and weir answers the
+/// instant it holds at and reads no clock after the take. One that holds
+/// at a later instant is a rule's wait: the capture's host keeps it, and
+/// offers the capture again once it is due, naming the rule, which alone
+/// reads it then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holds {
+    /// At the time given, or before it.
+    Now,
+    /// At this instant, later than the time given, and from then on.
+    At(Timestamp),
+    /// At no time.
+    Never,
+}
+
+impl Holds {
+    /// Now where `holds`, and at no time otherwise.
+    fn now_if(holds: bool) -> Holds {
+        if holds {
+            Holds::Now
+        } else {
+            Holds::Never
+        }
+    }
 }
 
 /// How a fact is compared.
@@ -183,23 +272,57 @@ impl fmt::Display for Span {
 }
 
 impl Match {
-    /// Whether the match holds over `facts` and a capture's age
-    /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome),
-    /// none where its event time cannot be read. A fact of several values
-    /// holds a comparison when any value does, and a fact absent holds no
-    /// `is`, `in` or `contains`; `contains` evens the case of both texts;
-    /// `older` holds when the age is past its span, strictly; an `all` of
-    /// none holds and an `any` of none does not
+    /// When the match holds over `facts` and `soaks` at `now`: now, at a
+    /// later instant, or at no time. A fact's test and the capture's
+    /// `older` hold now or at no time. A fact of several values holds a
+    /// comparison when any value does, and a fact absent holds no `is`,
+    /// `in` or `contains`; `contains` evens the case of both texts
     /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
-    /// It reads nothing but its arguments.
-    pub fn holds(&self, facts: &Facts, age: Option<SignedDuration>) -> bool {
+    /// `older` reads the `event_at` fact against `now`, and holds when the
+    /// age is past its span, strictly. A soak holds at its start plus its
+    /// span, that instant included, and at no time where `soaks` holds no
+    /// start for its installation
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    /// `all` holds at no time where a part does, and else at the latest
+    /// time of its parts, so an `all` of none holds now; `any` holds now
+    /// where a part does, and else at the earliest time of its parts, or at
+    /// no time, so an `any` of none holds at no time; `not` holds now where
+    /// its match does not hold now, and at no time otherwise. It reads
+    /// nothing but its arguments: the time is its caller's, so weir answers
+    /// the instant the match holds at and reads no clock after the take. A
+    /// later instant it answers is a rule's wait, which the capture's host
+    /// keeps, offering the capture again once it is due, naming the rule,
+    /// which alone reads it then.
+    pub fn holds(&self, facts: &Facts, soaks: &Soaks, now: Timestamp) -> Holds {
         match self {
-            Match::All(matches) => matches.iter().all(|one| one.holds(facts, age)),
-            Match::Any(matches) => matches.iter().any(|one| one.holds(facts, age)),
-            Match::Not(one) => !one.holds(facts, age),
+            Match::All(matches) => {
+                let mut holds = Holds::Now;
+                for one in matches {
+                    match (one.holds(facts, soaks, now), holds) {
+                        (Holds::Never, _) => return Holds::Never,
+                        (Holds::At(at), Holds::At(held)) if held >= at => {}
+                        (Holds::At(at), _) => holds = Holds::At(at),
+                        (Holds::Now, _) => {}
+                    }
+                }
+                holds
+            }
+            Match::Any(matches) => {
+                let mut holds = Holds::Never;
+                for one in matches {
+                    match (one.holds(facts, soaks, now), holds) {
+                        (Holds::Now, _) => return Holds::Now,
+                        (Holds::At(at), Holds::At(held)) if held <= at => {}
+                        (Holds::At(at), _) => holds = Holds::At(at),
+                        (Holds::Never, _) => {}
+                    }
+                }
+                holds
+            }
+            Match::Not(one) => Holds::now_if(one.holds(facts, soaks, now) != Holds::Now),
             Match::Fact { name, test } => {
                 let values = facts.get(name).unwrap_or_default();
-                match test {
+                Holds::now_if(match test {
                     Test::Is(value) => values.contains(value),
                     Test::In(list) => values.iter().any(|value| list.contains(value)),
                     Test::Exists(exists) => !values.is_empty() == *exists,
@@ -209,11 +332,40 @@ impl Match {
                             matches!(value, Value::Text(held) if held.to_lowercase().contains(&text))
                         })
                     }
-                }
+                })
             }
-            Match::Older(span) => age.is_some_and(|age| age > span.duration()),
+            Match::Older(span) => {
+                Holds::now_if(age(facts, now).is_some_and(|age| age > span.duration()))
+            }
+            Match::Soak {
+                installation,
+                soak_time,
+            } => match soaks
+                .get(installation)
+                .and_then(|start| start.checked_add(soak_time.duration()).ok())
+            {
+                None => Holds::Never,
+                Some(at) if at <= now => Holds::Now,
+                Some(at) => Holds::At(at),
+            },
         }
     }
+}
+
+/// The capture's age at `now`, read from its `event_at` fact
+/// (an-event-time-is-the-time-at-the-source), none where it holds none
+/// that reads as a time.
+fn age(facts: &Facts, now: Timestamp) -> Option<SignedDuration> {
+    let event_at =
+        facts
+            .get("event_at")
+            .unwrap_or_default()
+            .iter()
+            .find_map(|value| match value {
+                Value::Text(text) => instant(text),
+                _ => None,
+            })?;
+    Some(now.duration_since(event_at))
 }
 
 impl Rule {
@@ -246,8 +398,8 @@ const RULE_FIELDS: [&str; 8] = [
 ];
 
 const NOT_A_MATCH: &str = "is not a match: a table of exactly one of `all`, `any`, `not` and \
-                           `older`, or of `fact` with exactly one of `is`, `in`, `exists` and \
-                           `contains` (123)";
+                           `older`, of `fact` with exactly one of `is`, `in`, `exists` and \
+                           `contains`, or of exactly `installation` and `soak_time` (123)";
 
 impl Policy {
     /// Reads the policy of a settings document
@@ -276,17 +428,23 @@ impl Policy {
     }
 }
 
+/// Whether `name` is spelled as a rule's name: lowercase letters, digits
+/// and `-`, and not empty. A reader of a rule's name from elsewhere, as an
+/// offer's wait names it, checks it by this one spelling.
+pub fn is_rule_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
 /// One rule, its fields checked in the order name, match, outcome,
 /// priority and window, after any field the profile does not name
 /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
     unnamed(table, &RULE_FIELDS, at)?;
     let name = required_text(table, "name", at)?;
-    let spelled = !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-    if !spelled {
+    if !is_rule_name(&name) {
         return Err(SettingsError::new(
             path(at, "name"),
             format!("is `{name}`, not lowercase letters, digits and `-`"),
@@ -415,16 +573,22 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
         )?)));
     }
     if only("older") {
-        let field = path(at, "older");
-        return match &table["older"] {
-            Toml::String(text) => Span::parse(text).map(Match::Older).ok_or_else(|| {
-                SettingsError::new(
-                    field,
-                    format!("is `{text}`, not a whole number of `m`, `h` or `d`"),
-                )
-            }),
-            _ => Err(SettingsError::new(field, "is not a span")),
+        return read_span(&table["older"], &path(at, "older")).map(Match::Older);
+    }
+    if table.len() == 2 && table.contains_key("installation") && table.contains_key("soak_time") {
+        let field = path(at, "installation");
+        let installation = match &table["installation"] {
+            Toml::String(name) if name.is_empty() => {
+                return Err(SettingsError::new(field, "is empty"));
+            }
+            Toml::String(name) => name.clone(),
+            _ => return Err(SettingsError::new(field, "is not a text")),
         };
+        let soak_time = read_span(&table["soak_time"], &path(at, "soak_time"))?;
+        return Ok(Match::Soak {
+            installation,
+            soak_time,
+        });
     }
     let test = table.keys().find(|key| *key != "fact").map(String::as_str);
     let (true, 2, Some(test @ ("is" | "in" | "exists" | "contains"))) =
@@ -460,6 +624,19 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
         _ => return Err(SettingsError::new(field, "is not a text")),
     };
     Ok(Match::Fact { name, test })
+}
+
+/// The span `value` spells at `at`, as `older` and `soak_time` give one.
+fn read_span(value: &Toml, at: &str) -> Result<Span, SettingsError> {
+    match value {
+        Toml::String(text) => Span::parse(text).ok_or_else(|| {
+            SettingsError::new(
+                at,
+                format!("is `{text}`, not a whole number of `m`, `h` or `d`"),
+            )
+        }),
+        _ => Err(SettingsError::new(at, "is not a span")),
+    }
 }
 
 /// A value spelled as an offer spells it: a TOML date or time is refused,

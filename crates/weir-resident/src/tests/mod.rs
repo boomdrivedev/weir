@@ -1,9 +1,11 @@
 //! The crate's tests of its logic, as units: each runs on a runtime it
-//! builds, opens its stores in a scratch state folder, and serves the sync
+//! builds, opens its stores with a scratch data folder and state folder,
+//! the [`folders`] of a scratch folder of its own, and serves the sync
 //! on 127.0.0.1 in the test where it needs one, and reaches no other
 //! network (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -13,6 +15,7 @@ use serde_json::Value;
 use weir_instance::Refused;
 
 use crate::check::Spoken;
+use crate::store::Folders;
 
 mod backend;
 #[cfg(feature = "kit")]
@@ -28,9 +31,11 @@ mod ids;
 #[cfg(feature = "kit")]
 mod kit;
 mod names;
+mod run;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;
+mod version;
 #[cfg(feature = "kit")]
 mod wait;
 
@@ -118,6 +123,15 @@ pub(crate) fn spoken_with_maker() -> Spoken {
     Spoken {
         makers: &[("v1.NoteWritten", "text")],
         ..spoken()
+    }
+}
+
+/// The data folder `<root>/data` and the state folder `<root>/state` of
+/// the scratch folder `root`, neither of them made.
+pub(crate) fn folders(root: &Path) -> Folders {
+    Folders {
+        data: root.join("data"),
+        state: root.join("state"),
     }
 }
 

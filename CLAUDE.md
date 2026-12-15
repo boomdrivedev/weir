@@ -49,8 +49,8 @@ Every tool runs through the shell, one command at a time:
 
 | tag | what | how long |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome and `tsc`. It runs no test and builds no binary, and it is the one tag every branch requires (`.config/sluice.toml`) | seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), a new place's first commit through the hooks, the toolchain's pins, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
+| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary, and it is the one tag every branch requires (`.config/sluice.toml`) | seconds |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with their cases, a new place's first commit through the hooks, the toolchain's pins, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
 
 The gate runs `check-static` alone, over the projects a candidate
 affects (the user, 2026-12-03); `check-fast`, the tests among it, is for
@@ -58,11 +58,26 @@ agents and people to run by hand. `devenv shell -- moon run :#check-static`
 runs the gate's checks; `devenv shell -- check-fast` runs the layer
 (`moon run :#check-fast`);
 `devenv shell -- moon run root:format`, `lint-shell`, `lint-nix`,
-`lint-yaml`, `lint-toml`, `lint-json`, `hooks`, `toolchain`, `specs`, `changes` and
+`lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
+`lint-licenses-cases`, `hooks`, `toolchain`, `specs`, `changes` and
 `changes-cases` run one each. Each crate brings its cargo
 tests and lint as a moon project of its own. No task reads a Markdown
 file of the tree's own but OpenSpec's validation of the specs and of
 each open change as it would archive (`no-task-reads-markdown`).
+
+## Licenses
+
+weir is MIT OR Apache-2.0, in `LICENSE-MIT` and `LICENSE-APACHE`
+(`each-tool-is-licensed-mit-or-apache-2-0`,
+`each-tools-copyright-line-names-madswan-llc`), and a contribution
+comes in with a DCO sign-off (`CONTRIBUTING.md`,
+`a-contribution-comes-in-with-a-dco-sign-off`). `deny.toml` holds the
+licenses that leave weir free: `root:lint-licenses` holds each crate
+to it with cargo-deny, and `schema-effect:lint-licenses` each package
+that the emitter's bundle holds
+(`a-tools-dependencies-leave-its-license-free`). A dependency whose
+license is off the list fails the gate until the change that takes it
+in adds the license, or the crate by name, with its reason, or drops it.
 
 ## Claude Code
 

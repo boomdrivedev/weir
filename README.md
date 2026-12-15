@@ -51,6 +51,9 @@ public, and none knows which tool or host uses it. None keeps state but
 |---|---|
 | `Cargo.toml` | the Rust workspace, with no crates yet |
 | `devenv.nix` | the shell: moon through proto, and OpenSpec |
+| `LICENSE-MIT`, `LICENSE-APACHE` | weir's two licenses |
+| `deny.toml` | the licenses that leave weir free, which the gate holds each crate and each package the emitter bundles to |
+| `CONTRIBUTING.md` | how a contribution comes in: its license and its sign-off |
 
 ```sh
 devenv shell -- check-fast   # format, the commit hooks, the specs, the open changes as they would archive and each crate's checks, through moon
@@ -58,4 +61,13 @@ devenv shell -- check-fast   # format, the commit hooks, the specs, the open cha
 
 ## License
 
-MIT
+weir is licensed under either of
+
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
+- the MIT license ([LICENSE-MIT](LICENSE-MIT)),
+
+at your option. Copyright (c) 2026 MadSwan LLC.
+
+A contribution comes in under the same two licenses, with a Developer
+Certificate of Origin sign-off on each of its commits
+([CONTRIBUTING.md](CONTRIBUTING.md)).
