@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-reads-a-follows-releases-for-the-host",
+  "log": "sluice/log@1",
+  "base": "5a31b9284b9f478c1f4c9588202ae498e2381123",
+  "verified": true,
+  "covered_by": {
+    "at": "5a31b9284b9f478c1f4c9588202ae498e2381123",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 60
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "5a31b9284b9f478c1f4c9588202ae498e2381123",
+  "kept": "2026-12-15T06:10:06Z"
+}

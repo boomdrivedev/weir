@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 63,
+  "branch": "bolt/weir-reads-a-follows-releases-for-the-host",
+  "head": "3576c963d09f88fe1643e411bcb0a9f4058ad2da",
+  "from": {
+    "agent": "change/weir-attach-reads-a-follows-releases",
+    "worktree": "change/weir-attach-reads-a-follows-releases",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-attach-reads-a-follows-releases",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T06:09:36Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "272ee4280b761a312048126239cbdcb61431cf20",
+    "on": "4cb9ff6cb6afa8856610b3dec67106c61e313124",
+    "submissions": [
+      63
+    ]
+  },
+  "result": "passed",
+  "landed_as": "5a31b9284b9f478c1f4c9588202ae498e2381123",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 20000,
+  "span": "00-5f7b2f0a8f2b3d9dbfb3cde0bd41a661-7aaf847e91a9dfc6-01"
+}
