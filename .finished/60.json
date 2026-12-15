@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 60,
+  "branch": "bolt/a-rule-tests-where-a-followed-release-runs",
+  "head": "2704e967d949126bc0ebeb7278ddc2b51b7dadf1",
+  "from": {
+    "agent": "change/a-rule-waits-on-a-followed-releases-soak",
+    "worktree": "change/a-rule-waits-on-a-followed-releases-soak",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--a-rule-waits-on-a-followed-releases-soak",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T00:50:31Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "82850eecf306966c40ed887a25ba419a81f08571",
+    "on": "d752920886d19b7952a84a8387d65e6eba489d3c",
+    "submissions": [
+      60
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c3433ad1a1b1e1590df0087e3e1243811784536a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 21000,
+  "span": "00-38490e59598a1662196e7eb9f69d2ba3-88c8b881d354e789-01"
+}

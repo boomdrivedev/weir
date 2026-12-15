@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 61,
+  "branch": "bolt/a-rule-tests-where-a-followed-release-runs",
+  "head": "da8df5ee4829c85c28838e41fcdba65bcf63b72c",
+  "from": {
+    "agent": "fix/a-rule-tests-where-a-followed-release-runs--the-capture-record-is-weir-capture-2",
+    "worktree": "fix/a-rule-tests-where-a-followed-release-runs--the-capture-record-is-weir-capture-2",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--a-rule-tests-where-a-followed-release-runs--the-capture-record-is-weir-capture-2",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T02:10:13Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4f7e60435f66ee6c70d85d53052a46b4ae635923",
+    "on": "c3433ad1a1b1e1590df0087e3e1243811784536a",
+    "submissions": [
+      61
+    ]
+  },
+  "result": "passed",
+  "landed_as": "776c012db520db161a835974173085d46ed719ed",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 23000,
+  "span": "00-18b746f653d0a889134f0158fc3d67a7-8ed0e8609f9f8dcd-01"
+}

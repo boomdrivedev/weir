@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-rule-tests-where-a-followed-release-runs",
+  "log": "sluice/log@1",
+  "base": "776c012db520db161a835974173085d46ed719ed",
+  "verified": true,
+  "covered_by": {
+    "at": "776c012db520db161a835974173085d46ed719ed",
+    "result": "passed",
+    "ran": 0,
+    "replayed": 30
+  },
+  "window": 4,
+  "next_place": 3,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "776c012db520db161a835974173085d46ed719ed",
+  "kept": "2026-12-15T02:10:59Z"
+}
