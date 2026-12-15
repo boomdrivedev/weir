@@ -60,12 +60,13 @@ pub struct Offer {
     /// left out of a line where there are none.
     #[serde(skip_serializing_if = "Soaks::is_empty")]
     pub soaks: Soaks,
-    /// The wait this offer answers: a rule's wait that an earlier take
-    /// handed its host, which the host kept in its own store and offers the
-    /// capture again for once it is due, naming the rule and the signal
-    /// that waits; only that rule reads it, at this take, and no clock was
-    /// read between (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
-    /// Left out of a line where there is none.
+    /// The wait this offer answers
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir): an
+    /// earlier take handed its host the instant a rule holds at, and read
+    /// no clock after; the host kept the wait in its own store, and offers
+    /// the capture again once it is due, naming the rule and the signal
+    /// that waits. Only that rule reads it. Left out of a line where there
+    /// is none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait: Option<Wait>,
 }

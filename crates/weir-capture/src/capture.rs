@@ -76,10 +76,12 @@ pub struct Capture {
     pub unread: bool,
     /// The wait its offer answers, written as `wait_rule` and
     /// `wait_signal` after `unread`; none for a capture that answers none
-    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
-    /// capture that answers a wait has no signal of its own and is not
-    /// unread: its rule read it at the take, and its record names the
-    /// signal that waited, which the capture's host offered it again for.
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). An
+    /// earlier take handed the instant the rule holds at and read no clock
+    /// after; the capture's host kept the wait in its own store, and offered
+    /// this capture once it was due, naming the rule and the signal that
+    /// waits. Only that rule read it, so it has no signal of its own and is
+    /// not unread.
     pub wait: Option<Wait>,
     /// The soaks its offer stated, written after its wait as one `soak`
     /// field per installation, in the names' order, so that a later reading

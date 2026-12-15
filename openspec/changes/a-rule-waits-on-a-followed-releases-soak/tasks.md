@@ -191,7 +191,7 @@ words differ from design.md, design.md holds.
   offer and taken-at time of its scenario. True when
   `devenv shell -- moon run capture:test-files -- tests::policy::`
   passes.
-- [ ] 4.5 The docs of `Taken::rule_wait`, `RuleWait`, `RuleMove`'s
+- [x] 4.5 The docs of `Taken::rule_wait`, `RuleWait`, `RuleMove`'s
   signal, `Offer`'s `soaks` and `wait`, and `Capture`'s soaks and wait
   say their point and name
   `a-soak-names-an-installation-and-a-duration-in-timber-and-weir`;
@@ -202,7 +202,7 @@ words differ from design.md, design.md holds.
   read after the take. `take_offer`'s doc names a rule that waits and a
   capture that answers a wait. True when
   `devenv shell -- moon run capture:lint capture:format` passes.
-- [ ] 4.6 No file of weir-capture names a tool of the family, the
+- [x] 4.6 No file of weir-capture names a tool of the family, the
   changed modules among them. True when
   `devenv shell -- moon run capture:test-files -- tests::names::the_crates_whole_source_names_no_tool`
   passes.

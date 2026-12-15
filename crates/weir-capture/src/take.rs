@@ -105,6 +105,10 @@ pub struct Taken {
     /// The wait of the first rule whose match holds at a later instant, in
     /// place of its move, none where no rule waits
     /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    /// The take hands the instant the rule holds at and reads no clock
+    /// after: the capture's host keeps the wait in its own store, and
+    /// offers the capture again once it is due, naming the rule and the
+    /// signal that waits, and only that rule reads it then.
     pub rule_wait: Option<RuleWait>,
 }
 
@@ -123,7 +127,10 @@ pub struct RuleMove {
 
 /// A rule's wait: the rule, the signal that waits on it, and the instant
 /// its match holds at, which the take hands in place of a move
-/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). The
+/// take reads no clock after it hands the wait: the capture's host keeps
+/// the wait in its own store, and once it is due offers the capture again,
+/// naming the rule and the signal that waits, and only that rule reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleWait {
     /// The rule's name.
@@ -640,6 +647,14 @@ pub fn take<L: AsRef<str>>(
 /// banked for it is discarded
 /// (a-key-held-at-the-tip-is-counted-held-and-its-bank-let-go,
 /// raw-material-is-banked-whole-before-its-capture).
+///
+/// A rule that waits, whose match holds at a later instant, is handed as
+/// its wait on the capture's own signal in place of its move, and the
+/// capture is its own signal as a capture a rule matches is. A capture
+/// that answers a wait has no own signal and is not unread: the rule its
+/// wait names is read alone, and moves the signal that waits, waits on it
+/// again or drops it
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
 fn take_offer(
     offer: Offer,
     raw_place: Option<&Path>,
