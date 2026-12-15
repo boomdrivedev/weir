@@ -374,3 +374,62 @@ async fn a_publish_time_not_in_rfc_3339() {
     let words = unread(answer).await.to_string();
     assert!(words.contains("2026-12-09T23:59:60Z"), "{words}");
 }
+
+/// Reads `example/app` from a Worker that refuses it with `status`,
+/// `refused` and `words`, and gives the read's error, asserting that one
+/// request reached the Worker, that the read fails with the refusal as the
+/// Worker gave it, naming the call, and that its caller does not try it
+/// again.
+async fn refused(status: u16, refused: &str, words: &str) -> CallError {
+    let worker = Worker::start(vec![Answer::Json(
+        status,
+        json!({"refused": refused, "words": words}),
+    )]);
+    let host = host(&worker);
+    let error = read(&host).await.unwrap_err();
+    assert_eq!(worker.requests().len(), 1);
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Refused {
+            status,
+            refused: refused.into(),
+            words: words.into(),
+        })
+    );
+    assert!(!error.is_tried_again(), "{error:?}");
+    let text = error.to_string();
+    for part in [
+        "the follow releases call",
+        &status.to_string(),
+        &format!("`{refused}`"),
+        words,
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    error
+}
+
+#[tokio::test]
+async fn a_follow_that_does_not_stand() {
+    refused(
+        404,
+        "follow",
+        "the drive holds no follow that stands by this id; ask again once the follow stands",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_repository_that_the_follow_does_not_read() {
+    refused(
+        404,
+        "repository",
+        "the follow reads no repository of this name",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_removed_hosts_read() {
+    refused(401, "removed", "The host was removed.").await;
+}
