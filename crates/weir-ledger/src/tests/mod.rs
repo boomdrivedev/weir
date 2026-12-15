@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use weir_schema::{check_schema, read_schema, Form, Schema};
 
 mod events;
+mod names;
 
 /// The variable that names the folder of the published schemas at the
 /// commit weir pins.
