@@ -20,7 +20,7 @@ design.md, design.md holds.
 
 ## 1. Where a rule's launch runs
 
-- [ ] 1.1 `Outcome::Launch`'s `repository` is `Option<String>`, none
+- [x] 1.1 `Outcome::Launch`'s `repository` is `Option<String>`, none
   for a rule that launches, for a release, in each repository the
   release is offered to. `read_outcome` reads `kind` with no
   `repository` as that launch, and still refuses an empty `repository`

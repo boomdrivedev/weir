@@ -67,7 +67,7 @@ fn the_example_policy_is_read() {
         point_releases.outcome,
         Outcome::Launch {
             kind: "update".into(),
-            repository: "~/Code/acme/web-app".into(),
+            repository: Some("~/Code/acme/web-app".into()),
         }
     );
     assert_eq!(point_releases.priority, Some(Priority::Low));
@@ -146,16 +146,29 @@ fn a_drop_with_a_priority() {
 
 #[test]
 fn a_launch_with_no_repository() {
+    let policy = Policy::read(&LAUNCH.replace("repository = \"~/Code/acme/web-app\"\n", ""))
+        .expect("a policy");
+    let [rule] = policy.rules() else {
+        panic!("one rule");
+    };
     assert_eq!(
-        refused(&LAUNCH.replace("repository = \"~/Code/acme/web-app\"\n", "")),
-        "rules[0].repository"
+        rule.outcome,
+        Outcome::Launch {
+            kind: "update".into(),
+            repository: None,
+        }
     );
-    assert_eq!(
-        refused(
-            "[[rules]]\nname = \"r\"\nwhen = { all = [] }\nperson = \"a look\"\nrepository = \"acme/web-app\"\npriority = \"low\"\n"
-        ),
-        "rules[0].repository"
-    );
+    assert_eq!(rule.priority, Some(Priority::Low));
+}
+
+#[test]
+fn a_repository_out_of_its_place() {
+    for settings in [
+        LAUNCH.replace("\"~/Code/acme/web-app\"", "\"\""),
+        "[[rules]]\nname = \"r\"\nwhen = { all = [] }\nperson = \"a look\"\nrepository = \"acme/web-app\"\npriority = \"low\"\n".into(),
+    ] {
+        assert_eq!(refused(&settings), "rules[0].repository", "{settings}");
+    }
 }
 
 #[test]

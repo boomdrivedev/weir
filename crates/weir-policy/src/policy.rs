@@ -49,8 +49,8 @@ pub enum Outcome {
     Launch {
         /// The kind.
         kind: String,
-        /// The repository.
-        repository: String,
+        /// The repository, or none.
+        repository: Option<String>,
     },
     /// A person's turn, and what it waits on them for.
     Person(String),
@@ -501,8 +501,9 @@ fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
     })
 }
 
-/// Exactly one of `kind`, with `repository`, `person` and `drop`, the
-/// second of several refused.
+/// Exactly one of `kind`, with a `repository` or none, `person` and
+/// `drop`, the second of several refused; an empty `repository`, and one
+/// beside `person` or `drop`, refused.
 fn read_outcome(table: &Table, at: &str) -> Result<Outcome, SettingsError> {
     let mut given = Vec::new();
     for name in ["kind", "person", "drop"] {
@@ -525,15 +526,13 @@ fn read_outcome(table: &Table, at: &str) -> Result<Outcome, SettingsError> {
         ));
     }
     match (name, repository) {
-        ("kind", Some(repository)) if !repository.is_empty() => Ok(Outcome::Launch {
+        ("kind", Some(repository)) if repository.is_empty() => {
+            Err(SettingsError::new(path(at, "repository"), "is empty"))
+        }
+        ("kind", repository) => Ok(Outcome::Launch {
             kind: value,
             repository,
         }),
-        ("kind", Some(_)) => Err(SettingsError::new(path(at, "repository"), "is empty")),
-        ("kind", None) => Err(SettingsError::new(
-            path(at, "repository"),
-            "is missing: a launch names the repository it launches in (122)",
-        )),
         (_, Some(_)) => Err(SettingsError::new(
             path(at, "repository"),
             "goes with `kind` alone (122)",
