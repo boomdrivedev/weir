@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 65,
+  "branch": "bolt/weir-syncs-while-host-toml-names-them",
+  "head": "cab44153e9314168d7a376386e53e36d4b32bb15",
+  "from": {
+    "agent": "fix/weir-syncs-while-host-toml-names-them--takes-weir-main-with-the-follows-reading",
+    "worktree": "fix/weir-syncs-while-host-toml-names-them--takes-weir-main-with-the-follows-reading",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-syncs-while-host-toml-names-them--takes-weir-main-with-the-follows-reading",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T14:43:13Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "cb1032edc1b4a43446811d84916fc268d39d4092",
+    "on": "966eb7f14525c12def9af3320b90912ef1aa7659",
+    "submissions": [
+      65
+    ]
+  },
+  "result": "passed",
+  "landed_as": "03e797ffbc291186680f3c77187c67d1734e266a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 26000,
+  "span": "00-6c0399e69b91f0c083979697096ff83b-9c6935ef8470af02-01"
+}

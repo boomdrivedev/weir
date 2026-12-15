@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 66,
+  "branch": "bolt/weir-syncs-while-host-toml-names-them",
+  "head": "3fa1120449c73448bf3f3798e8975387d48bb297",
+  "from": {
+    "agent": "change/the-ledgers-copy-syncs-and-a-drive-lists-its-stores",
+    "worktree": "change/the-ledgers-copy-syncs-and-a-drive-lists-its-stores",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--the-ledgers-copy-syncs-and-a-drive-lists-its-stores",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T15:05:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9cdff17f4d10437351861798ceb1d47dae5f9952",
+    "on": "03e797ffbc291186680f3c77187c67d1734e266a",
+    "submissions": [
+      66
+    ]
+  },
+  "result": "passed",
+  "landed_as": "534d5318deacfbd7f3772710732669f44639c695",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 24000,
+  "span": "00-fd37538d275ee252ce9d4ccfd541b4af-8a15d67668ec471d-01"
+}
