@@ -70,6 +70,10 @@
     # lays out with prettyplease from the store's schema, and a test
     # compares byte for byte.
     "crates/weir-resident/tests/fixtures/test-store/rust/**"
+    # weir-ledger's Rust of the ledger's events, which weir schema gen lays
+    # out with prettyplease from stores/ledger of the pinned published
+    # copy, and a test compares byte for byte.
+    "crates/weir-ledger/src/events/**"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"

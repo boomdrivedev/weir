@@ -24,6 +24,8 @@ mod children;
 mod commit;
 #[cfg(feature = "kit")]
 mod end;
+#[cfg(feature = "kit")]
+mod events;
 mod fixtures;
 mod folder;
 mod health;
