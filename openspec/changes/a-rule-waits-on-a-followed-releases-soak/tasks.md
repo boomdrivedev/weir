@@ -227,7 +227,7 @@ words differ from design.md, design.md holds.
 
 ## 6. The adapters
 
-- [ ] 6.1 The offer that `weir-adapters`' folder adapter builds in
+- [x] 6.1 The offer that `weir-adapters`' folder adapter builds in
   `folder.rs` states no soaks and names no wait. True when
   `devenv shell -- moon run adapters:typecheck` passes.
 
