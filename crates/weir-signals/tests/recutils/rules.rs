@@ -42,12 +42,15 @@ fn release(key: &str, rule_move: Option<RuleMove>) -> Taken {
             cut: None,
         }),
         rule_move,
+        rule_wait: None,
     }
 }
 
-fn join(item: &str) -> Option<RuleMove> {
+/// `point-releases`' join of `key`'s own signal into `item`.
+fn join(key: &str, item: &str) -> Option<RuleMove> {
     Some(RuleMove {
         rule: "point-releases".into(),
+        signal: signal(&format!("{key}#1")),
         outcome: RuleOutcome::Join {
             priority: Priority::Low,
             item: item.into(),
@@ -69,7 +72,10 @@ fn took(inbox: &InboxAt, taken: &Taken) -> InboxAt {
 fn a_rules_item_record() {
     let inbox = empty();
     let write = inbox
-        .take(&release("release/web-app/1.2.1", join(FIRST)))
+        .take(&release(
+            "release/web-app/1.2.1",
+            join("release/web-app/1.2.1", FIRST),
+        ))
         .unwrap();
     let text = &write.files[&format!("inbox/items/{FIRST}/item.rec")];
     assert_eq!(
@@ -104,7 +110,10 @@ fn a_rules_item_record() {
 
 #[test]
 fn a_rules_move_names_its_rule() {
-    let inbox = took(&empty(), &release("release/x/1.2.1", join(FIRST)));
+    let inbox = took(
+        &empty(),
+        &release("release/x/1.2.1", join("release/x/1.2.1", FIRST)),
+    );
     let (number, standing) = inbox
         .standing(&signal("release/x/1.2.1#1"))
         .expect("a standing move");

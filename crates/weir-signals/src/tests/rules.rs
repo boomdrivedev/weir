@@ -4,14 +4,18 @@
 //! a-batch-is-written-whole-and-an-unmoved-signal-is-never-deleted,
 //! an-items-signals-and-weight-are-read-from-standing-moves,
 //! a-write-lands-only-on-the-tip-it-was-checked-on,
-//! take-reads-the-policy-in-the-captures-write).
+//! take-reads-the-policy-in-the-captures-write); and a rule's wait, which
+//! the inbox's layout never keeps
+//! (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
 
 use crate::{InboxAt, Refused, Word};
 use jiff::tz::TimeZone;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_capture::take::{take, Bank, Inbox, RawFile, Refusal, Take, Wrote};
-use weir_capture::{CameIn, Capture, Key, Nature, OwnSignal, RuleMove, RuleOutcome, Taken};
+use weir_capture::{
+    CameIn, Capture, Key, Nature, OwnSignal, RuleMove, RuleOutcome, RuleWait, Taken, Wait,
+};
 use weir_policy::{People, Policy, Priority};
 
 use super::common::{after, capture, empty, paths, signal};
@@ -46,6 +50,7 @@ fn release(key: &str, rule_move: Option<RuleMove>) -> Taken {
             cut: None,
         }),
         rule_move,
+        rule_wait: None,
     }
 }
 
@@ -70,12 +75,15 @@ fn meeting(key: &str, title: &str, excerpt: &str, rule_move: Option<RuleMove>) -
             cut: None,
         }),
         rule_move,
+        rule_wait: None,
     }
 }
 
-fn join(item: &str) -> Option<RuleMove> {
+/// `point-releases`' join of `key`'s own signal into `item`.
+fn join(key: &str, item: &str) -> Option<RuleMove> {
     Some(RuleMove {
         rule: "point-releases".into(),
+        signal: signal(&format!("{key}#1")),
         outcome: RuleOutcome::Join {
             priority: Priority::Low,
             item: item.into(),
@@ -83,9 +91,11 @@ fn join(item: &str) -> Option<RuleMove> {
     })
 }
 
+/// `stand-ups`' drop of the stand-up's own signal.
 fn stand_ups() -> Option<RuleMove> {
     Some(RuleMove {
         rule: "stand-ups".into(),
+        signal: signal("meeting/file/standup#1"),
         outcome: RuleOutcome::Drop {
             reason: "a stand-up".into(),
         },
@@ -159,7 +169,10 @@ fn a_rules_drop_in_the_captures_write() {
 fn a_rules_join_makes_its_item_in_the_captures_write() {
     let inbox = empty();
     let write = inbox
-        .take(&release("release/web-app/1.2.1", join(FIRST)))
+        .take(&release(
+            "release/web-app/1.2.1",
+            join("release/web-app/1.2.1", FIRST),
+        ))
         .unwrap();
     assert_eq!(
         paths(&write),
@@ -183,6 +196,7 @@ fn a_rules_move_with_no_signal() {
         capture: taken_capture("meeting/file/standup"),
         own_signal: None,
         rule_move: stand_ups(),
+        rule_wait: None,
     };
     let refused = refused(&empty(), &taken);
     assert_eq!(refused.0.len(), 1);
@@ -217,9 +231,14 @@ fn a_rules_signal_whose_excerpt_is_not_the_title() {
 
 #[test]
 fn a_closed_item_takes_no_more_joins() {
-    let inbox = took(&empty(), &release("release/x/1.2.1", join(FIRST)));
+    let inbox = took(
+        &empty(),
+        &release("release/x/1.2.1", join("release/x/1.2.1", FIRST)),
+    );
     let inbox = closed(&inbox, FIRST);
-    let write = inbox.take(&release("release/x/1.2.2", join(NEXT))).unwrap();
+    let write = inbox
+        .take(&release("release/x/1.2.2", join("release/x/1.2.2", NEXT)))
+        .unwrap();
     assert!(
         write
             .files
@@ -241,8 +260,13 @@ fn a_closed_item_takes_no_more_joins() {
 #[test]
 fn two_writers_of_one_rule_meet_one_item() {
     // Another writer made the rule's item at the tip this join lands on.
-    let inbox = took(&empty(), &release("release/x/1.2.1", join(FIRST)));
-    let write = inbox.take(&release("release/x/1.2.2", join(NEXT))).unwrap();
+    let inbox = took(
+        &empty(),
+        &release("release/x/1.2.1", join("release/x/1.2.1", FIRST)),
+    );
+    let write = inbox
+        .take(&release("release/x/1.2.2", join("release/x/1.2.2", NEXT)))
+        .unwrap();
     assert!(!paths(&write)
         .iter()
         .any(|path| path.starts_with("inbox/items/")));
@@ -256,9 +280,15 @@ fn two_writers_of_one_rule_meet_one_item() {
 
 #[test]
 fn a_rules_item_under_a_used_name() {
-    let inbox = took(&empty(), &release("release/x/1.2.1", join(FIRST)));
+    let inbox = took(
+        &empty(),
+        &release("release/x/1.2.1", join("release/x/1.2.1", FIRST)),
+    );
     let inbox = closed(&inbox, FIRST);
-    let not_taken = refused(&inbox, &release("release/x/1.2.2", join(FIRST)));
+    let not_taken = refused(
+        &inbox,
+        &release("release/x/1.2.2", join("release/x/1.2.2", FIRST)),
+    );
     assert_eq!(not_taken.0.len(), 1);
     assert_eq!(not_taken.0[0].what, FIRST);
     // And an item another made under that name.
@@ -268,7 +298,10 @@ fn a_rules_item_under_a_used_name() {
             .propose_item(FIRST, "inquiry/x#1", "operator", TAKEN_AT)
             .unwrap(),
     );
-    let not_taken = refused(&concluded, &release("release/x/1.2.2", join(FIRST)));
+    let not_taken = refused(
+        &concluded,
+        &release("release/x/1.2.2", join("release/x/1.2.2", FIRST)),
+    );
     assert_eq!(not_taken.0[0].what, FIRST);
 }
 
@@ -407,4 +440,69 @@ fn a_daily_stand_up_dropped_as_it_lands() {
     assert_eq!(standing.by, "rule:stand-ups");
     assert_eq!(standing.target, "a stand-up");
     assert!(tip.0.unmoved().is_empty());
+}
+
+#[test]
+fn a_capture_given_with_a_rules_wait() {
+    let taken = Taken {
+        rule_wait: Some(RuleWait {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            until: "2026-12-17T09:00:00Z".into(),
+        }),
+        ..release("release/x/1.4.1", None)
+    };
+    let refused = refused(&empty(), &taken);
+    assert_eq!(refused.0.len(), 1);
+    assert_eq!(refused.0[0].what, "release/x/1.4.1");
+    assert_eq!(refused.0[0].field.as_deref(), Some("wait"), "{refused}");
+}
+
+#[test]
+fn a_capture_that_answers_a_wait() {
+    let taken = Taken {
+        capture: Capture {
+            wait: Some(Wait {
+                rule: "after-production".into(),
+                signal: signal("release/x/1.4.1#1"),
+            }),
+            ..taken_capture("release/x/1.4.1/again")
+        },
+        own_signal: None,
+        rule_move: Some(RuleMove {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            outcome: RuleOutcome::Join {
+                priority: Priority::Low,
+                item: "after-production-20261217T090500Z".into(),
+            },
+        }),
+        rule_wait: None,
+    };
+    let refused = refused(&empty(), &taken);
+    assert_eq!(refused.0.len(), 1);
+    assert_eq!(refused.0[0].what, "release/x/1.4.1/again");
+    assert_eq!(
+        refused.0[0].field.as_deref(),
+        Some("wait_signal"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn a_rules_move_of_another_captures_signal() {
+    let taken = release(
+        "release/x/1.4.1",
+        Some(RuleMove {
+            rule: "the-rest".into(),
+            signal: signal("release/y/2.0.0#1"),
+            outcome: RuleOutcome::Drop {
+                reason: "every other release".into(),
+            },
+        }),
+    );
+    let refused = refused(&empty(), &taken);
+    assert_eq!(refused.0.len(), 1);
+    assert_eq!(refused.0[0].what, "release/x/1.4.1");
+    assert_eq!(refused.0[0].field.as_deref(), Some("signal"), "{refused}");
 }
