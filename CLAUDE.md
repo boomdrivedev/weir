@@ -88,11 +88,19 @@ weir: one component, `weir`, that packs no output, over `Cargo.lock`,
 cloud's build of `weir` read of the tree, with the prefix `v` and the
 family's bump
 (`weir-is-one-timber-component-over-what-a-build-of-weir-reads`).
-`root:release` holds it to the spec `versioning`, and
-`root:release-cases` holds the check to its cases in `release-cases/`.
-A change that makes a build of weir read a file outside those paths adds
-the path to the policy, to the spec `versioning` and to
-`check-release.sh` in the same change.
+The workflow `release` (`.github/workflows/release.yml`) publishes each
+landing of `main` and follows it by one job's one step,
+`boomdrivedev/timber-action@v1`, to the registry and the drive that the
+organization's variables `TIMBER_REGISTRY` and `TIMBER_DRIVE` name. It
+holds no step of its own that installs timber, writes its settings, or
+runs its publish or its follow. timber signs as `main`, which the
+policy lists as that workflow on `main`, of provenance and promotion,
+and only `main`'s provenance makes a version count.
+`root:release` holds the policy and the workflow to the spec
+`versioning`, and `root:release-cases` holds the check to its cases in
+`release-cases/`. A change that makes a build of weir read a file
+outside those paths adds the path to the policy, to the spec
+`versioning` and to `check-release.sh` in the same change.
 
 ## Claude Code
 
