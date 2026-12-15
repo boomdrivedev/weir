@@ -14,11 +14,12 @@ in snake case. Each doc comment says its point or names the claims it
 rests on, by the names design.md gives
 (`a-code-comment-says-its-point-or-names-a-claim`). No code, doc or test
 names a tool of the family or a source
-(`weirs-test-code-names-no-tool-either`): installations, rules and keys
+(`weirs-code-names-no-tool-of-the-family-and-no-source`,
+`weirs-test-code-names-no-tool-either`): installations, rules and keys
 are plain examples, such as `production`, `after-production` and
 `release/x/1.4.1`, and a doc never names a claim whose name holds a
-tool's name, but says that claim's point in plain words. Where a task's words differ from design.md, design.md
-holds.
+tool's name, but says that claim's point in plain words. Where a task's
+words differ from design.md, design.md holds.
 
 ## 1. The soaks of a capture
 
