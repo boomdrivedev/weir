@@ -7,12 +7,12 @@ file with `git add <path>` as you write it, since treefmt and the root's
 moon tasks read the files that git lists. Each comment that this change
 writes says its point and names a rule only as a claim in Boom, by the
 claim's name (`a-code-comment-says-its-point-or-names-a-claim`). No task
-reads a Markdown file for its words (`no-task-reads-markdown`), so the
-verify stage reads each page that a task changes.
+reads a Markdown file for its words (`no-task-reads-markdown`), so each
+page that a task changes is read by hand before it is committed.
 
 ## 1. The workflow and the policy's signer
 
-- [ ] 1.1 Write `.github/workflows/release.yml` as decision 1 gives it:
+- [x] 1.1 Write `.github/workflows/release.yml` as decision 1 gives it:
   `name: release`, on a push to `main`, `permissions: contents: read`,
   and one job `publish` on `ubuntu-latest`, granted `contents: write`,
   `id-token: write` and `packages: write`, in the concurrency group
@@ -24,7 +24,7 @@ verify stage reads each page that a task changes.
   comment above the job says what each grant is for. `.yamllint.yaml`
   gives `truthy: {check-keys: false}` with its reason [7]. True when
   `devenv shell -- moon run root:lint-yaml root:format` passes.
-- [ ] 1.2 `.config/timber.toml` gives `[signers.main]` and
+- [x] 1.2 `.config/timber.toml` gives `[signers.main]` and
   `[acceptance]` as decisions 2 and 3 give them, each with a comment
   above it, and its head comment says that the workflow `release`
   publishes each landing and that `root:release` holds the file and the
@@ -33,7 +33,7 @@ verify stage reads each page that a task changes.
 
 ## 2. The check and its cases
 
-- [ ] 2.1 `check-release.sh` holds the signer and the acceptance as
+- [x] 2.1 `check-release.sh` holds the signer and the acceptance as
   decision 4's table gives them, and the workflow, its second argument,
   as decision 5's table gives it, reading the workflow's lines by awk;
   it reads the policy and the workflow each whole, and its line on a
@@ -46,7 +46,7 @@ verify stage reads each page that a task changes.
   `release` and `release-cases`, and their comments say so [4, 5, 6].
   True when `devenv shell -- moon run root:release root:lint-shell`
   passes.
-- [ ] 2.2 `check-release-cases.sh` gives `check-release.sh` each case's
+- [x] 2.2 `check-release-cases.sh` gives `check-release.sh` each case's
   `release.yml` beside its `timber.toml`, and its head comment says so.
   Each existing case's policy gains the signer and the acceptance, and
   holds `release.yml` as a link to `../../.github/workflows/release.yml`;
@@ -60,17 +60,17 @@ verify stage reads each page that a task changes.
 
 ## 3. The words of the tree
 
-- [ ] 3.1 `CLAUDE.md`'s "Releases" says that the workflow `release`
+- [x] 3.1 `CLAUDE.md`'s "Releases" says that the workflow `release`
   publishes each landing of `main` and follows it by the one step
   `boomdrivedev/timber-action@v1`, signed as `main`, which the policy
   lists and `root:release` holds, with the workflow; the README's
   "Releases" says that the workflow `release` publishes each landing
-  [8]. True when `devenv shell -- moon run root:format` passes; the
-  verify stage reads both sections.
+  [8]. True when `devenv shell -- moon run root:format` passes, and both
+  sections are read by hand.
 
 ## 4. The checks of the change
 
-- [ ] 4.1 The change is valid and archives cleanly, and the root's
+- [x] 4.1 The change is valid and archives cleanly, and the root's
   checks that it touches pass. True when
   `devenv shell -- openspec validate weir-releases-through-timbers-action --strict`
   exits 0 and
