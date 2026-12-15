@@ -100,7 +100,10 @@ pub struct Taken {
     pub own_signal: Option<OwnSignal>,
     /// The move of the first rule whose match held, written in the
     /// capture's write, none where the take was given no policy or no rule
-    /// matched (take-reads-the-policy-in-the-captures-write).
+    /// matched (take-reads-the-policy-in-the-captures-write). A rule whose
+    /// launch runs in no repository for its capture makes no move, and its
+    /// signal stands unmoved
+    /// (a-releases-work-runs-in-each-repository-that-takes-it).
     pub rule_move: Option<RuleMove>,
     /// The wait of the first rule whose match holds at a later instant, in
     /// place of its move, none where no rule waits
@@ -642,9 +645,13 @@ pub fn take<L: AsRef<str>>(
 /// taken-at time, for an own excerpt's signal or, where there is none, for
 /// the capture as it lands; a capture a rule matches as it lands is its
 /// own signal, and the rule's move is handed over in the same write
-/// (take-reads-the-policy-in-the-captures-write). When the inbox refuses
-/// the write, or finds the key held at the tip it would land on, what was
-/// banked for it is discarded
+/// (take-reads-the-policy-in-the-captures-write). A rule whose launch runs
+/// in no repository for the capture's stated facts makes no move, as the
+/// capture lands or as it answers a wait, and its signal stands unmoved; a
+/// capture it matches as it lands is its own signal all the same
+/// (a-releases-work-runs-in-each-repository-that-takes-it). When the inbox
+/// refuses the write, or finds the key held at the tip it would land on,
+/// what was banked for it is discarded
 /// (a-key-held-at-the-tip-is-counted-held-and-its-bank-let-go,
 /// raw-material-is-banked-whole-before-its-capture).
 ///
@@ -786,7 +793,9 @@ fn take_offer(
 
 /// What the rule a capture's wait names answers, read alone at `now`
 /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir):
-/// where it holds now, its move of the signal that waits; where it holds
+/// where it holds now, its move of the signal that waits, or none where
+/// its launch runs in no repository
+/// (a-releases-work-runs-in-each-repository-that-takes-it); where it holds
 /// later, its new wait on that signal; where it holds at no time, its drop
 /// of that signal, saying why; and where the policy holds no rule of that
 /// name, no move and no wait, so the signal that waits stays as it stands.
@@ -824,7 +833,10 @@ fn answer_wait(
 }
 
 /// The move of `signal` by `rule`, its item named for the taken-at time
-/// read in the machine's zone (take-reads-the-policy-in-the-captures-write).
+/// read in the machine's zone (take-reads-the-policy-in-the-captures-write),
+/// or none where the rule's launch runs in no repository for the capture's
+/// stated facts, so the signal stands unmoved
+/// (a-releases-work-runs-in-each-repository-that-takes-it).
 fn rule_move(
     rule: &Rule,
     signal: SignalId,

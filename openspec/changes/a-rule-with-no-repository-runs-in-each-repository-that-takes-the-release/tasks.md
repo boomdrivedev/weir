@@ -94,7 +94,7 @@ design.md, design.md holds.
   "A launch that runs in no repository makes no move". True when
   `devenv shell -- moon run capture:test-files -- tests::policy::`
   passes.
-- [ ] 2.2 The docs of `take_offer`, `rule_move` and `Taken::rule_move`
+- [x] 2.2 The docs of `take_offer`, `rule_move` and `Taken::rule_move`
   say that a launch that runs in no repository for its capture makes no
   move, its signal standing unmoved, and name
   `a-releases-work-runs-in-each-repository-that-takes-it`. True when
