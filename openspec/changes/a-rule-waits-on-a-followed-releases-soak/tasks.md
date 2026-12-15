@@ -164,7 +164,7 @@ words differ from design.md, design.md holds.
   builds a `Capture` gives it no soaks and no wait. True when
   `devenv shell -- moon run capture:test-files -- capture::`
   passes.
-- [ ] 4.3 `Taken` gains `rule_wait`, a rule's wait: the rule, the
+- [x] 4.3 `Taken` gains `rule_wait`, a rule's wait: the rule, the
   signal and the instant, in RFC 3339 in UTC. `RuleMove` gains the
   signal it moves. A capture whose reading answers a rule that waits is
   handed with its own signal, its excerpt's or a rule's own signal of

@@ -97,6 +97,7 @@ fn the_fakes_record_every_call_in_order() {
         },
         own_signal: None,
         rule_move: None,
+        rule_wait: None,
     };
     inbox
         .refuse

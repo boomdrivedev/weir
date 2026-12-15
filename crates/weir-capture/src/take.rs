@@ -20,7 +20,7 @@ use weir_policy::{Answer, Facts, Outcome, People, Policy, Priority, Rule, Stated
 
 use crate::capture::{CameIn, Capture};
 use crate::cut::{cut, LeftOut, SMALLEST_LIMIT};
-use crate::key::Key;
+use crate::key::{Key, SignalId};
 use crate::line::{read_line, Failure, Line, Nature, Offer};
 
 /// Why an inbox or a bank refused, in its own words.
@@ -102,15 +102,37 @@ pub struct Taken {
     /// capture's write, none where the take was given no policy or no rule
     /// matched (take-reads-the-policy-in-the-captures-write).
     pub rule_move: Option<RuleMove>,
+    /// The wait of the first rule whose match holds at a later instant, in
+    /// place of its move, none where no rule waits
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    pub rule_wait: Option<RuleWait>,
 }
 
-/// A rule's move of its capture's own signal, `<key>#1`, by
-/// `rule:<rule>`, in no batch (take-reads-the-policy-in-the-captures-write).
+/// A rule's move of a signal by `rule:<rule>`, in no batch
+/// (take-reads-the-policy-in-the-captures-write).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleMove {
     /// The rule's name.
     pub rule: String,
+    /// The signal it moves: its capture's own, `<key>#1`, or, for a capture
+    /// that answers a wait, the signal that waits
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+    pub signal: SignalId,
     pub outcome: RuleOutcome,
+}
+
+/// A rule's wait: the rule, the signal that waits on it, and the instant
+/// its match holds at, which the take hands in place of a move
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RuleWait {
+    /// The rule's name.
+    pub rule: String,
+    /// The signal that waits: its capture's own, `<key>#1`, or, for a
+    /// capture that answers a wait, the signal that waited.
+    pub signal: SignalId,
+    /// The instant the rule's match holds at, in RFC 3339 in UTC.
+    pub until: String,
 }
 
 /// What a rule's move does (take-reads-the-policy-in-the-captures-write).
@@ -647,29 +669,41 @@ fn take_offer(
             }
         }
     };
-    let rule = how.keeper.as_ref().and_then(|keeper| {
-        let stated = Stated {
-            facts: &offer.facts,
-            source: &offer.source,
-            title: offer.title.as_deref(),
-            event_at: &offer.event_at,
-            soaks: &offer.soaks,
-        };
-        let answer = if excerpt.is_some() {
-            keeper
-                .policy
-                .for_signal(&stated, &Facts::new(), &keeper.people, how.taken_at_instant)
-        } else {
-            keeper
-                .policy
-                .for_capture(&stated, &keeper.people, how.taken_at_instant)
-        };
-        answer.and_then(|answer| match answer {
-            Answer::Moves(rule) => Some(rule_move(rule, how.taken_at_instant, &keeper.zone)),
-            Answer::Waits { .. } => None,
-        })
-    });
-    let rules_own_signal = (excerpt.is_none() && rule.is_some()).then(|| {
+    let (rule_move, rule_wait) = match &how.keeper {
+        None => (None, None),
+        Some(keeper) => {
+            let stated = Stated {
+                facts: &offer.facts,
+                source: &offer.source,
+                title: offer.title.as_deref(),
+                event_at: &offer.event_at,
+                soaks: &offer.soaks,
+            };
+            let answer = if excerpt.is_some() {
+                keeper.policy.for_signal(
+                    &stated,
+                    &Facts::new(),
+                    &keeper.people,
+                    how.taken_at_instant,
+                )
+            } else {
+                keeper
+                    .policy
+                    .for_capture(&stated, &keeper.people, how.taken_at_instant)
+            };
+            let own = SignalId::new(offer.key.clone(), 1);
+            match answer {
+                None => (None, None),
+                Some(Answer::Moves(rule)) => (
+                    Some(rule_move(rule, own, how.taken_at_instant, &keeper.zone)),
+                    None,
+                ),
+                Some(Answer::Waits { rule, until }) => (None, Some(rule_wait(rule, own, until))),
+            }
+        }
+    };
+    let read = rule_move.is_some() || rule_wait.is_some();
+    let rules_own_signal = (excerpt.is_none() && read).then(|| {
         let text = offer.title.clone().unwrap_or_else(|| offer.key.to_string());
         OwnSignal {
             signal: format!("{}#1", offer.key),
@@ -713,7 +747,8 @@ fn take_offer(
     let taken = Taken {
         capture,
         own_signal,
-        rule_move: rule,
+        rule_move,
+        rule_wait,
     };
     let wrote = inbox.write(&taken);
     if taken.capture.pointer.is_some() && wrote != Ok(Wrote::Taken) {
@@ -722,9 +757,14 @@ fn take_offer(
     wrote.map_err(|refusal| format!("the inbox refused the capture: {refusal}"))
 }
 
-/// The move of `rule`, its item named for the taken-at time read in the
-/// machine's zone (take-reads-the-policy-in-the-captures-write).
-fn rule_move(rule: &Rule, taken_at: jiff::Timestamp, zone: &TimeZone) -> RuleMove {
+/// The move of `signal` by `rule`, its item named for the taken-at time
+/// read in the machine's zone (take-reads-the-policy-in-the-captures-write).
+fn rule_move(
+    rule: &Rule,
+    signal: SignalId,
+    taken_at: jiff::Timestamp,
+    zone: &TimeZone,
+) -> RuleMove {
     let outcome = match &rule.outcome {
         Outcome::Drop(reason) => RuleOutcome::Drop {
             reason: reason.clone(),
@@ -738,7 +778,18 @@ fn rule_move(rule: &Rule, taken_at: jiff::Timestamp, zone: &TimeZone) -> RuleMov
     };
     RuleMove {
         rule: rule.name.clone(),
+        signal,
         outcome,
+    }
+}
+
+/// The wait of `signal` on `rule` until `until`, written in RFC 3339 in
+/// UTC (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+fn rule_wait(rule: &Rule, signal: SignalId, until: jiff::Timestamp) -> RuleWait {
+    RuleWait {
+        rule: rule.name.clone(),
+        signal,
+        until: until.to_string(),
     }
 }
 

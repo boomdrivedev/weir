@@ -7,7 +7,7 @@
 //! a-signals-excerpt-stands-verbatim-in-its-raw-material).
 
 use crate::take::{take, OwnSignal, Take, Taken};
-use crate::{CameIn, Nature, RuleMove, RuleOutcome};
+use crate::{CameIn, Nature, RuleMove, RuleOutcome, RuleWait, SignalId};
 use jiff::tz::TimeZone;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -20,19 +20,44 @@ const C9: &str = include_str!("../../../weir-policy/tests/c9.toml");
 const TAKEN_AT: &str = "2026-11-12T10:05:00Z";
 
 fn bare_take(came_in: CameIn) -> Take {
-    let at = OffsetDateTime::parse(TAKEN_AT, &Rfc3339).unwrap();
+    bare_take_at(TAKEN_AT, came_in)
+}
+
+fn bare_take_at(taken_at: &str, came_in: CameIn) -> Take {
+    let at = OffsetDateTime::parse(taken_at, &Rfc3339).unwrap();
     Take::new("deneb", at, 8192, came_in).unwrap()
 }
 
 /// A take on deneb at 10:05, given `settings`' policy and people list, read
 /// in UTC.
 fn take_with(settings: &str, came_in: CameIn) -> Take {
-    bare_take(came_in).with_policy(
+    take_at(TAKEN_AT, settings, came_in)
+}
+
+/// A take on deneb at `taken_at`, given `settings`' policy and people list,
+/// read in UTC.
+fn take_at(taken_at: &str, settings: &str, came_in: CameIn) -> Take {
+    bare_take_at(taken_at, came_in).with_policy(
         Policy::read(settings).expect("a policy"),
         People::read(settings).expect("a people list"),
         TimeZone::UTC,
     )
 }
+
+fn signal(text: &str) -> SignalId {
+    SignalId::parse(text).unwrap()
+}
+
+/// A policy whose one rule launches once production has run a release for
+/// two days.
+const AFTER_PRODUCTION: &str = r#"
+[[rules]]
+name = "after-production"
+when = { installation = "production", soak_time = "2d" }
+kind = "update"
+repository = "acme/web"
+priority = "low"
+"#;
 
 /// What one write hands the inbox of a take of `lines`.
 fn written(lines: &[String], how: &Take) -> Vec<Taken> {
@@ -81,6 +106,7 @@ fn a_patch_release_joins_its_rules_item() {
         taken.rule_move,
         Some(RuleMove {
             rule: "point-releases".into(),
+            signal: signal("release/web-app/1.2.1#1"),
             outcome: RuleOutcome::Join {
                 priority: Priority::Low,
                 item: "point-releases-20261112T103000Z".into(),
@@ -104,6 +130,76 @@ fn a_signal_no_rule_matches_stays_unmoved() {
         Some(Some(Nature::Ask))
     );
     assert_eq!(taken.rule_move, None);
+    assert_eq!(taken.rule_wait, None);
+}
+
+#[test]
+fn a_release_whose_soak_has_not_passed_waits() {
+    let line = r#"{"capture": {"key": "release/x/1.4.1", "source": "release", "event_at": "2026-12-14T09:00:00Z", "title": "x 1.4.1", "soaks": {"production": "2026-12-15T09:00:00Z"}, "excerpt": {"text": "x 1.4.1 is out.", "kind": "ask", "asserted_by": "acme/x", "assertion": "x 1.4.1 is released", "subjects": [], "argues_with": [], "position": "release notes"}}}"#;
+    let written = written(
+        &[line.to_string()],
+        &take_at(
+            "2026-12-16T09:00:00Z",
+            AFTER_PRODUCTION,
+            CameIn::Run("releases".into()),
+        ),
+    );
+    let [taken] = written.as_slice() else {
+        panic!("one write: {written:?}");
+    };
+    assert!(!taken.capture.unread);
+    let own = taken.own_signal.as_ref().expect("its own signal");
+    assert_eq!(own.signal, "release/x/1.4.1#1");
+    assert_eq!(own.kind, Some(Nature::Ask));
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(
+        taken.rule_wait,
+        Some(RuleWait {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            until: "2026-12-17T09:00:00Z".into(),
+        })
+    );
+}
+
+#[test]
+fn a_capture_a_rule_waits_on_as_it_lands() {
+    let line = r#"{"capture": {"key": "release/x/1.4.1", "source": "release", "event_at": "2026-12-14T09:00:00Z", "title": "x 1.4.1", "soaks": {"production": "2026-12-15T09:00:00Z"}}}"#;
+    let written = written(
+        &[line.to_string()],
+        &take_at(
+            "2026-12-16T09:00:00Z",
+            AFTER_PRODUCTION,
+            CameIn::Run("releases".into()),
+        ),
+    );
+    let [taken] = written.as_slice() else {
+        panic!("one write: {written:?}");
+    };
+    assert!(!taken.capture.unread);
+    assert_eq!(
+        taken.own_signal,
+        Some(OwnSignal {
+            signal: "release/x/1.4.1#1".into(),
+            kind: None,
+            asserted_by: "release".into(),
+            assertion: "x 1.4.1".into(),
+            subjects: vec![],
+            argues_with: vec![],
+            position: "title".into(),
+            excerpt: "x 1.4.1".into(),
+            cut: None,
+        })
+    );
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(
+        taken.rule_wait,
+        Some(RuleWait {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            until: "2026-12-17T09:00:00Z".into(),
+        })
+    );
 }
 
 #[test]
@@ -145,6 +241,7 @@ fn a_stand_up_dropped_as_it_lands() {
         taken.rule_move,
         Some(RuleMove {
             rule: "stand-ups".into(),
+            signal: signal("meeting/file/standup#1"),
             outcome: RuleOutcome::Drop {
                 reason: "a stand-up".into(),
             },
