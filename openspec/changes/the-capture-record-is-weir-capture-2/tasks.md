@@ -13,7 +13,7 @@ differ from design.md, design.md holds.
 
 ## 1. The capture's record
 
-- [ ] 1.1 `weir-capture`'s `FORMAT` is `weir-capture/2`, and its docs
+- [x] 1.1 `weir-capture`'s `FORMAT` is `weir-capture/2`, and its docs
   name `weir-capture/2` (design decision 1). `capture.rs`'s tests,
   `rec.rs`'s tests and `tests/recutils/capture.rs` spell their records
   at `weir-capture/2`; `capture.rs`'s table of refused fields holds

@@ -1,4 +1,4 @@
-//! The capture's record, `weir-capture/1`: one event as an inbox records
+//! The capture's record, `weir-capture/2`: one event as an inbox records
 //! it, in recutils (records-are-recutils-at-rest-and-json-in-flight,
 //! every-record-names-its-format-and-major). Its own signal is handed to
 //! the inbox beside it, and recorded by `weir-signals`.
@@ -15,7 +15,7 @@ use crate::{Facts, Soaks};
 
 /// The format and major every capture's record names
 /// (every-record-names-its-format-and-major).
-pub const FORMAT: &str = "weir-capture/1";
+pub const FORMAT: &str = "weir-capture/2";
 
 /// How a capture came in.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -124,7 +124,7 @@ impl Capture {
         rec::write(&[self.to_record()])
     }
 
-    /// The capture of a `weir-capture/1` record, refused naming the field
+    /// The capture of a `weir-capture/2` record, refused naming the field
     /// that is missing, given twice or not of its shape. A field the format
     /// does not name is ignored.
     pub fn from_record(record: &Record) -> Result<Capture, RecError> {
@@ -315,7 +315,8 @@ mod tests {
     fn a_record_not_of_the_format_is_refused_naming_the_field() {
         let written = from_a_run().to_rec();
         for (from, to, field) in [
-            ("format: weir-capture/1", "format: weir-signal/1", "format"),
+            ("format: weir-capture/2", "format: weir-signal/1", "format"),
+            ("format: weir-capture/2", "format: weir-capture/1", "format"),
             ("key: release/mise/2026.10.10", "key: moves/x", "key"),
             ("source: release\n", "", "source"),
             ("came_in: run:releases", "came_in: cron", "came_in"),

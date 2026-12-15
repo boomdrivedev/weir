@@ -25,7 +25,7 @@ fn a_capture_from_a_run() {
     let written = capture.to_rec();
     assert_eq!(
         written,
-        "format: weir-capture/1\n\
+        "format: weir-capture/2\n\
          key: release/mise/2026.10.10\n\
          source: release\n\
          event_at: 2026-10-10T14:02:11Z\n\
@@ -39,6 +39,22 @@ fn a_capture_from_a_run() {
     );
     recfix(&written);
     assert_eq!(Capture::from_rec(&written), Ok(capture));
+}
+
+/// A record of the earlier major is refused, never read as it stands
+/// (every-record-names-its-format-and-major).
+#[test]
+fn a_record_of_weir_capture_1() {
+    let earlier = from_a_run()
+        .to_rec()
+        .replace("format: weir-capture/2\n", "format: weir-capture/1\n");
+    recfix(&earlier);
+    let error = Capture::from_rec(&earlier).unwrap_err();
+    assert_eq!(error.field.as_deref(), Some("format"));
+    assert_eq!(
+        error.to_string(),
+        "`format` is `weir-capture/1`, not `weir-capture/2`"
+    );
 }
 
 #[test]
