@@ -369,7 +369,7 @@ fn the_cases_named() {
 fn an_add_over_a_held_path() {
     let add = Add {
         path: "inbox/captures/x/capture.rec".to_string(),
-        text: "format: weir-capture/1\n".to_string(),
+        text: "format: weir-capture/2\n".to_string(),
     };
     let rule = Rule::Add(&add);
     assert_eq!(

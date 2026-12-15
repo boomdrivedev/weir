@@ -4,7 +4,7 @@
 use crate::{read_host_case, Clause, ExpectedRun, HostCase, Invocation, Pack, Shape};
 
 const SCRIPT: &str = "#!/bin/sh\ncat \"$(dirname \"$0\")/lines.jsonl\"\n";
-const CAPTURE: &str = "format: weir-capture/1\nkey: release/acme/1.0\n";
+const CAPTURE: &str = "format: weir-capture/2\nkey: release/acme/1.0\n";
 
 /// The host case `name` of a pack of `files`, each `(path, text)` from
 /// the case's folder.

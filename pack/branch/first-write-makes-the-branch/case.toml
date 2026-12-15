@@ -11,7 +11,7 @@ what = "take release/acme/v1"
 [write.add]
 path = "inbox/captures/release/acme/v1/capture.rec"
 text = """
-format: weir-capture/1
+format: weir-capture/2
 key: release/acme/v1
 source: releases
 """
@@ -26,7 +26,7 @@ asked_by = "host@one"
 
 [expect.tip]
 "inbox/captures/release/acme/v1/capture.rec" = """
-format: weir-capture/1
+format: weir-capture/2
 key: release/acme/v1
 source: releases
 """

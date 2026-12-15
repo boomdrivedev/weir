@@ -1,5 +1,7 @@
 //! The key rule: a key is made of `/`-separated segments and names nothing
-//! in an inbox but its own capture (one-event-has-one-key-everywhere).
+//! in an inbox but its own capture (one-event-has-one-key-everywhere); and
+//! a signal's identity, its capture's key and its number
+//! (a-signals-identity-is-its-key-and-its-number).
 
 use std::fmt;
 
@@ -118,6 +120,52 @@ impl fmt::Display for KeyError {
 
 impl std::error::Error for KeyError {}
 
+/// A signal's identity, `<key>#<n>`: its capture's key and its number in
+/// reading order, from 1 (a-signals-identity-is-its-key-and-its-number).
+/// An offer's wait, a rule's move and a rule's wait name a signal by it, as
+/// the inbox does.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SignalId {
+    pub key: Key,
+    pub n: u64,
+}
+
+impl SignalId {
+    pub fn new(key: Key, n: u64) -> SignalId {
+        SignalId { key, n }
+    }
+
+    /// The identity `text` names: a key the key rule takes, `#`, and a
+    /// number from 1, in decimal with no leading zero.
+    pub fn parse(text: &str) -> Result<SignalId, String> {
+        let (key, n) = text
+            .rsplit_once('#')
+            .ok_or_else(|| format!("`{text}` is not a signal's identity, `<key>#<n>`"))?;
+        let key =
+            Key::parse(key).map_err(|error| format!("`{text}` names no capture's key: {error}"))?;
+        let n = n
+            .parse::<u64>()
+            .ok()
+            .filter(|count| *count >= 1 && count.to_string() == n)
+            .ok_or_else(|| {
+                format!("`{text}` numbers no signal: a signal's number is a count from 1")
+            })?;
+        Ok(SignalId { key, n })
+    }
+}
+
+impl fmt::Display for SignalId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}#{}", self.key, self.n)
+    }
+}
+
+impl Serialize for SignalId {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,6 +252,28 @@ mod tests {
         let key = Key::parse("release/mise/2026.10.10").unwrap();
         assert_eq!(key.segments(), ["release", "mise", "2026.10.10"]);
         assert_eq!(key.as_str(), "release/mise/2026.10.10");
+    }
+
+    #[test]
+    fn an_identity_reads_back_as_written() {
+        let id = SignalId::parse("release/mise/2026.10.10#12").unwrap();
+        assert_eq!(id.key.as_str(), "release/mise/2026.10.10");
+        assert_eq!(id.n, 12);
+        assert_eq!(id.to_string(), "release/mise/2026.10.10#12");
+        // A key may hold `#`: the number is after the last.
+        let id = SignalId::parse("folder/a#b#3").unwrap();
+        assert_eq!((id.key.as_str(), id.n), ("folder/a#b", 3));
+        for text in [
+            "release/x",
+            "release/x#",
+            "release/x#0",
+            "release/x#01",
+            "release/x#-1",
+            "#1",
+            "moves/x#1",
+        ] {
+            assert!(SignalId::parse(text).is_err(), "{text}");
+        }
     }
 
     #[test]
