@@ -13,8 +13,6 @@ use std::fmt;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
-use time::format_description::well_known::Rfc3339;
-use time::OffsetDateTime;
 
 use crate::key::{Key, SignalId};
 use crate::{Facts, Soaks};
@@ -415,10 +413,12 @@ pub(crate) fn read_source(object: &Map<String, Value>, path: &str) -> Result<Str
 }
 
 /// The event time the field `event_at` holds, in RFC 3339 with its offset,
-/// kept as written (an-event-time-is-the-time-at-the-source).
+/// kept as written (an-event-time-is-the-time-at-the-source). It is read by
+/// [`weir_policy::instant`], the parse that reads a soak's start, so the
+/// two refuse the same texts.
 pub(crate) fn read_event_at(object: &Map<String, Value>, path: &str) -> Result<String, Malformed> {
     let event_at = required_string(object, "event_at", path)?;
-    if OffsetDateTime::parse(&event_at, &Rfc3339).is_err() {
+    if weir_policy::instant(&event_at).is_none() {
         return Err(Malformed::field(
             path,
             format!("is `{event_at}`, not an RFC 3339 time with an offset"),
@@ -699,6 +699,20 @@ mod tests {
                 "soaks.production",
             ),
             (r#"{"production": "2026-12-14"}"#, "soaks.production"),
+            (r#"{"production": "2026-12-14T09:00Z"}"#, "soaks.production"),
+            (
+                r#"{"production": "2026-12-14T09:00:00+0500"}"#,
+                "soaks.production",
+            ),
+            (r#"{"production": "20261214T090000Z"}"#, "soaks.production"),
+            (
+                r#"{"production": "2026-12-14T09:00:00Z[UTC]"}"#,
+                "soaks.production",
+            ),
+            (
+                r#"{"production": "2026-12-14T09:00:60Z"}"#,
+                "soaks.production",
+            ),
             (r#"{"production": 1765702800}"#, "soaks.production"),
         ] {
             let malformed = refused(&offer_line(&format!(r#"{RELEASE}, "soaks": {soaks}"#)));
