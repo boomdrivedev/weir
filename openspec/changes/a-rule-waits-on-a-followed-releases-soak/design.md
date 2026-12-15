@@ -228,7 +228,14 @@ Where weir stands:
 9. **The spellings stay in one place.** weir-policy holds the soaks in
    flight and at rest, as it holds the facts, and gives the spelling of
    a rule's name, which `weir-capture` reads `wait.rule` by. A soak's
-   start and a capture's event time are read by one parse.
+   start and a capture's event time are read by one parse, weir-policy's
+   public `instant`, which `weir-capture` reads `event_at` by. It takes
+   an RFC 3339 date-time with its offset alone, through `time`'s
+   `Rfc3339`, so a start refuses each text that `event_at` refuses.
+   - Not taken: jiff's own parse of a timestamp, which takes the wider
+     ISO 8601 grammar, such as a time with no seconds, an offset with no
+     colon or a bracketed zone, and reads a leap second as the second
+     before it.
 
 10. **Tests.** `src/tests/matching.rs` of weir-policy holds each
     scenario of a soak's answer as a unit, and one property test that

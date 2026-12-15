@@ -206,6 +206,17 @@ words differ from design.md, design.md holds.
   changed modules among them. True when
   `devenv shell -- moon run capture:test-files -- tests::names::the_crates_whole_source_names_no_tool`
   passes.
+- [x] 4.7 A soak's start and an offer's `event_at` are read by one
+  parse, weir-policy's public `instant`, which takes an RFC 3339
+  date-time with its offset alone, as `time`'s `Rfc3339` reads it, and
+  never jiff's wider ISO 8601 grammar; the `older` of a match reads the
+  `event_at` fact by it too, and `read_event_at` calls it (design
+  decision 9). `an_offers_soaks_out_of_their_form` holds the starts
+  `2026-12-14T09:00Z`, `2026-12-14T09:00:00+0500`, `20261214T090000Z`,
+  `2026-12-14T09:00:00Z[UTC]` and `2026-12-14T09:00:60Z`, each refused
+  naming `soaks.production`. True when
+  `devenv shell -- moon run capture:test-files -- line::tests::an_offers_soaks_out_of_their_form`
+  passes.
 
 ## 5. The inbox keeps no wait
 
