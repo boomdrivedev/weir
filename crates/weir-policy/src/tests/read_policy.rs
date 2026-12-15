@@ -2,7 +2,7 @@
 //! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome,
 //! weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
-use crate::{Match, Outcome, Policy, Priority, Test, Value};
+use crate::{Match, Outcome, Policy, Priority, Span, Test, Value};
 use weir_cadence::Schedule;
 
 const C9: &str = include_str!("../../tests/c9.toml");
@@ -67,7 +67,7 @@ fn the_example_policy_is_read() {
         point_releases.outcome,
         Outcome::Launch {
             kind: "update".into(),
-            repository: "~/Code/acme/web-app".into(),
+            repository: Some("~/Code/acme/web-app".into()),
         }
     );
     assert_eq!(point_releases.priority, Some(Priority::Low));
@@ -146,16 +146,29 @@ fn a_drop_with_a_priority() {
 
 #[test]
 fn a_launch_with_no_repository() {
+    let policy = Policy::read(&LAUNCH.replace("repository = \"~/Code/acme/web-app\"\n", ""))
+        .expect("a policy");
+    let [rule] = policy.rules() else {
+        panic!("one rule");
+    };
     assert_eq!(
-        refused(&LAUNCH.replace("repository = \"~/Code/acme/web-app\"\n", "")),
-        "rules[0].repository"
+        rule.outcome,
+        Outcome::Launch {
+            kind: "update".into(),
+            repository: None,
+        }
     );
-    assert_eq!(
-        refused(
-            "[[rules]]\nname = \"r\"\nwhen = { all = [] }\nperson = \"a look\"\nrepository = \"acme/web-app\"\npriority = \"low\"\n"
-        ),
-        "rules[0].repository"
-    );
+    assert_eq!(rule.priority, Some(Priority::Low));
+}
+
+#[test]
+fn a_repository_out_of_its_place() {
+    for settings in [
+        LAUNCH.replace("\"~/Code/acme/web-app\"", "\"\""),
+        "[[rules]]\nname = \"r\"\nwhen = { all = [] }\nperson = \"a look\"\nrepository = \"acme/web-app\"\npriority = \"low\"\n".into(),
+    ] {
+        assert_eq!(refused(&settings), "rules[0].repository", "{settings}");
+    }
 }
 
 #[test]
@@ -180,9 +193,22 @@ fn a_window_that_is_not_five_field_cron() {
 
 #[test]
 fn a_field_the_profile_does_not_name() {
+    for (field, name) in [
+        ("level = \"patch\"", "rules[0].level"),
+        ("repositories = \"pinning\"", "rules[0].repositories"),
+        ("to = \"project.managers\"", "rules[0].to"),
+    ] {
+        assert_eq!(refused(&format!("{LAUNCH}{field}\n")), name, "{field}");
+    }
+}
+
+#[test]
+fn a_match_on_a_projects_managers() {
     assert_eq!(
-        refused(&format!("{LAUNCH}level = \"patch\"\n")),
-        "rules[0].level"
+        refused(&launch_when(
+            r#"{ fact = "project.managers", exists = true }"#
+        )),
+        "rules[0].when.fact"
     );
 }
 
@@ -220,6 +246,74 @@ fn a_match_of_no_known_form_is_refused() {
     ] {
         assert_eq!(refused(&with_when(when)), field, "{when}");
     }
+}
+
+/// `LAUNCH` with its `when` spelled `when`.
+fn launch_when(when: &str) -> String {
+    LAUNCH.replace(
+        "when = { fact = \"level\", in = [\"patch\", \"minor\"] }",
+        &format!("when = {when}"),
+    )
+}
+
+#[test]
+fn a_soak_read() {
+    let policy = Policy::read(&launch_when(
+        r#"{ installation = "production", soak_time = "2d" }"#,
+    ))
+    .expect("a policy");
+    assert_eq!(
+        policy.rules()[0].when,
+        Match::Soak {
+            installation: "production".into(),
+            soak_time: Span::parse("2d").expect("a span"),
+        }
+    );
+    assert_eq!(
+        Span::parse("2d").expect("a span").duration(),
+        jiff::SignedDuration::from_hours(48)
+    );
+}
+
+#[test]
+fn a_soak_out_of_its_form() {
+    for (when, field) in [
+        (
+            r#"{ installation = "production", soak_time = "2w" }"#,
+            "rules[0].when.soak_time",
+        ),
+        (
+            r#"{ installation = "production", soak_time = 48 }"#,
+            "rules[0].when.soak_time",
+        ),
+        (
+            r#"{ installation = "", soak_time = "1d" }"#,
+            "rules[0].when.installation",
+        ),
+        (
+            r#"{ installation = 3, soak_time = "1d" }"#,
+            "rules[0].when.installation",
+        ),
+        (r#"{ installation = "production" }"#, "rules[0].when"),
+        (
+            r#"{ installation = "production", soak_time = "1d", fact = "level" }"#,
+            "rules[0].when",
+        ),
+        // Under `any`.
+        (
+            r#"{ any = [{ installation = "production", soak_time = "1x" }] }"#,
+            "rules[0].when.any[0].soak_time",
+        ),
+    ] {
+        assert_eq!(refused(&launch_when(when)), field, "{when}");
+    }
+    let error =
+        Policy::read(&launch_when(r#"{ installation = "production" }"#)).expect_err("half a soak");
+    assert!(
+        error.reason.contains("`installation` and `soak_time`"),
+        "{}",
+        error.reason
+    );
 }
 
 #[test]

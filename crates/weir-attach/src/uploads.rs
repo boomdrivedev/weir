@@ -36,7 +36,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
-use crate::bodies::v1;
+use crate::bodies::v3;
 use crate::calls::ask_file_uploads;
 use crate::error::{Call, CallError};
 use crate::files::{answered, at, requested, StoreFile};
@@ -193,12 +193,12 @@ pub(crate) async fn file_uploads_within(
 pub(crate) fn request(
     store: &str,
     files: &[StoreFile],
-) -> Result<v1::FileUploadsRequest, CallError> {
+) -> Result<v3::FileUploadsRequest, CallError> {
     let files = requested(Call::FileUploads, files)?
         .into_iter()
-        .map(|(fingerprint, size)| v1::FileUploadsRequestFilesItem { fingerprint, size })
+        .map(|(fingerprint, size)| v3::FileUploadsRequestFilesItem { fingerprint, size })
         .collect();
-    Ok(v1::FileUploadsRequest {
+    Ok(v3::FileUploadsRequest {
         store: store.to_string(),
         files,
     })
@@ -211,7 +211,7 @@ impl FileUploads {
     /// headers or its end, a file held with a URL, or an end not in
     /// RFC 3339. The words name no URL.
     pub(crate) fn of_answer(
-        answer: v1::FileUploadsAnswer,
+        answer: v3::FileUploadsAnswer,
         store: &str,
         files: &[StoreFile],
     ) -> Result<FileUploads, String> {
@@ -243,7 +243,7 @@ impl FileUploads {
 /// fingerprint and size [`answered`] has checked.
 fn upload_of(
     place: usize,
-    given: v1::FileUploadsAnswerFilesItem,
+    given: v3::FileUploadsAnswerFilesItem,
     asked: &StoreFile,
 ) -> Result<FileUpload, String> {
     let at = at(place);

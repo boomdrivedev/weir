@@ -319,17 +319,17 @@ A reader's signal SHALL be taken only when the `<line>` its position names is a 
 
 ### Requirement: An own signal a rule made is its capture's title
 
-An own signal with no nature SHALL be taken only with a rule's move, and only as `<key>#1` with its excerpt and assertion its capture's title, or its key where it has none, asserted by its capture's source, at `title`, with no subjects, argument or cut; any other SHALL be refused naming the field. Its excerpt stands in its capture's offer and SHALL NOT be looked for in raw material (26, 127; core.16).
+An own signal with no nature SHALL be taken, with a rule's move or with none, only as `<key>#1` with its excerpt and assertion its capture's title, or its key where it has none, asserted by its capture's source, at `title`, with no subjects, argument or cut; any other SHALL be refused naming the field. Its excerpt stands in its capture's offer and SHALL NOT be looked for in raw material (26, 127; core.16; a-releases-work-runs-in-each-repository-that-takes-it).
 
 #### Scenario: A rule's signal whose excerpt is not the title
 
-- **WHEN** the capture crate hands over a capture titled `Daily stand-up` with an own signal of no nature whose excerpt is `Weekly stand-up`, and a rule's drop
+- **WHEN** a take gives the inbox a capture titled `Daily stand-up` with an own signal of no nature whose excerpt is `Weekly stand-up`, and a rule's drop
 - **THEN** it is refused, naming `excerpt`, and nothing is written
 
 #### Scenario: A signal of no nature with no rule's move
 
-- **WHEN** the capture crate hands over a capture with an own signal of no nature and no rule's move
-- **THEN** it is refused, naming `signal`, and nothing is written
+- **WHEN** a take gives the inbox a capture titled `Daily stand-up`, not unread, with an own signal of no nature whose excerpt is `Daily stand-up`, and no rule's move
+- **THEN** it is taken: the signal `<key>#1` is written with no nature and stands with no move, and the capture is not unread
 
 ### Requirement: A rule's move stands once written, in no batch
 
@@ -344,3 +344,19 @@ A rule's move SHALL be a join or a drop of its capture's own signal, by `rule:<n
 
 - **WHEN** the capture crate hands over a capture with no own signal and a rule's drop
 - **THEN** it is refused, naming `signal`, and nothing is written
+
+### Requirement: The inbox keeps no rule's wait
+
+The inbox SHALL refuse a capture that a take gives it with a rule's wait, naming `wait`, and a capture that answers a wait, naming `wait_signal`, since each tool's own store keeps a rule's wait. It SHALL refuse a rule's move of any signal but the capture's own `<key>#1`, naming `signal`. Nothing SHALL be written for a capture it refuses (a-rules-soak-waits-as-a-row-in-millpond).
+
+#### Scenario: A capture given with a rule's wait
+- **WHEN** a take gives the inbox a release's capture, its own signal and `after-production`'s wait on `<key>#1` until `2026-12-17T09:00:00Z`
+- **THEN** it is refused naming `wait`, and nothing is written
+
+#### Scenario: A capture that answers a wait
+- **WHEN** a take gives the inbox a capture whose record names `wait_signal: release/x/1.4.1#1`, with no signal, and `after-production`'s join of `release/x/1.4.1#1`
+- **THEN** it is refused naming `wait_signal`, and nothing is written
+
+#### Scenario: A rule's move of another capture's signal
+- **WHEN** a take gives the inbox a release's capture, its own signal and a rule's drop of `release/y/2.0.0#1`
+- **THEN** it is refused naming `signal`, and nothing is written

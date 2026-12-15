@@ -70,6 +70,10 @@
     # lays out with prettyplease from the store's schema, and a test
     # compares byte for byte.
     "crates/weir-resident/tests/fixtures/test-store/rust/**"
+    # weir-ledger's Rust of the ledger's events, which weir schema gen lays
+    # out with prettyplease from stores/ledger of the pinned published
+    # copy, and a test compares byte for byte.
+    "crates/weir-ledger/src/events/**"
     # The answers of root:release-cases, which it compares byte for byte
     # with what check-release.sh prints over each case, so no formatter may
     # rewrite them (`wrong-input-is-one-table-of-cases-for-each-input`).

@@ -1,5 +1,6 @@
 //! An attach sends the code, the public key, the machine's name and the
-//! key's signature, and returns the host's attachment.
+//! key's signature, and returns the host's attachment, each drive with
+//! the stores that the cloud's answer gives it.
 
 use serde_json::json;
 use weir_bounded::Halt;
@@ -7,7 +8,7 @@ use weir_bounded::Halt;
 use super::key::rfc_8032_key;
 use super::statement::{example, verifies};
 use super::worker::{Answer, Worker};
-use crate::{attach, CallError, Drive, Failure};
+use crate::{attach, write_attachment, CallError, Drive, Failure};
 
 /// The attach code the tests use: in the form the Worker accepts, and not
 /// a real credential.
@@ -21,8 +22,16 @@ fn answered(host: &str) -> Answer {
             "host": host,
             "account": "acct-1",
             "drives": [
-                {"id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "name": "atlas"},
-                {"id": "16fd2706-8baf-433b-82eb-8c7fada847da", "name": "boreas"}
+                {
+                    "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                    "name": "atlas",
+                    "stores": ["notes", "files"]
+                },
+                {
+                    "id": "16fd2706-8baf-433b-82eb-8c7fada847da",
+                    "name": "boreas",
+                    "stores": []
+                }
             ]
         }),
     )
@@ -47,7 +56,7 @@ async fn the_attachs_body_and_signature() {
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
     assert_eq!(request.method, "POST");
-    assert_eq!(request.path, "/host/v1/attach");
+    assert_eq!(request.path, "/host/v3/attach");
     assert_eq!(
         request.header("authorization"),
         Some("Bearer bda1.acct.code.secret")
@@ -119,11 +128,13 @@ async fn an_attach_answered() {
         [
             Drive {
                 id: "7c9e6679-7425-40de-944b-e07fc1f90ae7".into(),
-                name: Some("atlas".into())
+                name: Some("atlas".into()),
+                stores: vec!["notes".into(), "files".into()],
             },
             Drive {
                 id: "16fd2706-8baf-433b-82eb-8c7fada847da".into(),
-                name: Some("boreas".into())
+                name: Some("boreas".into()),
+                stores: Vec::new(),
             },
         ]
     );
@@ -150,4 +161,41 @@ async fn another_host_named() {
     );
     let words = error.to_string();
     assert!(words.contains(other) && words.contains(HOST), "{words}");
+}
+
+#[tokio::test]
+async fn the_attach_writes_each_drives_stores() {
+    let worker = Worker::start(vec![answered(HOST)]);
+    let attachment = attach(
+        &example(),
+        &worker.origin,
+        CODE,
+        &rfc_8032_key(),
+        "studio",
+        &Halt::default(),
+    )
+    .await
+    .unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    write_attachment(&path, &attachment).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let tables: Vec<&str> = text.split("[[drives]]").skip(1).collect();
+    assert_eq!(tables.len(), 2, "{text}");
+    let stores = |table: &str| -> Vec<String> {
+        table
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("stores"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert!(tables[0].contains("name = \"atlas\""), "{text}");
+    assert_eq!(
+        stores(tables[0]),
+        [r#"stores = ["notes", "files"]"#],
+        "{text}"
+    );
+    assert!(tables[1].contains("name = \"boreas\""), "{text}");
+    assert_eq!(stores(tables[1]), ["stores = []"], "{text}");
 }

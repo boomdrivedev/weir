@@ -85,18 +85,21 @@ fn every_record_written_by_its_operation_reads_back_as_written() {
         },
         own_signal: Some(own.clone()),
         rule_move: None,
+        rule_wait: None,
     };
     inbox = formed(&inbox, inbox.take(&release).unwrap());
     let meeting = Taken {
         capture: capture("meeting/file/ab12"),
         own_signal: None,
         rule_move: None,
+        rule_wait: None,
     };
     inbox = formed(&inbox, inbox.take(&meeting).unwrap());
     let empty_reading = Taken {
         capture: capture("folder/notes/cd34"),
         own_signal: None,
         rule_move: None,
+        rule_wait: None,
     };
     inbox = formed(&inbox, inbox.take(&empty_reading).unwrap());
 

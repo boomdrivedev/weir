@@ -1,0 +1,85 @@
+//! The opening of an account's ledger copy: the store `ledger` with the
+//! account's id in place of a drive's, its LiveStore schema, and the ledger
+//! as the cloud speaks it
+//! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+//! a-tool-opens-its-store-for-a-drive-through-weir-resident). A tool gives
+//! the opening its `host.toml` where it has one, and opens it through
+//! `weir_resident::store::open`.
+
+use std::sync::Arc;
+
+use livestore_schema::{Event, MaterializeError, Schema, SchemaBuilder};
+use weir_resident::check::Spoken;
+use weir_resident::store::{Folders, Opening};
+
+use crate::events::{self, v1, v2, v3};
+
+/// Each version of the ledger's schema that the cloud speaks: each version
+/// that the pinned copy's `stores/ledger/marks.json` marks stable, which a
+/// test holds to the marks
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks). Version 3,
+/// the team events, is beta at the pinned commit, so a commit of a team
+/// event to the copy is refused, and the reader reads version 3 from the
+/// copy's log all the same.
+pub const SPOKEN: &[u32] = &[1, 2];
+
+/// The ledger as the cloud speaks it: the versions of [`SPOKEN`], the
+/// generated check of an event against its version, and no event that
+/// names its maker, as the ledger's object writes each event and no host
+/// pushes one (each-tool-offers-only-schema-versions-the-cloud-speaks,
+/// weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
+pub fn spoken() -> Spoken {
+    Spoken {
+        versions: SPOKEN,
+        check: events::check,
+        makers: &[],
+    }
+}
+
+/// The copy's LiveStore schema: each event of the ledger's generated set,
+/// every version, each with a materializer that writes nothing, and no
+/// table. The teams are read from the copy's log, which is the same in
+/// every tool's copy, and never from a table of weir's own
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account).
+pub fn schema() -> Arc<Schema> {
+    let builder = Schema::builder();
+    let builder = nothing::<v1::DriveStarted>(builder);
+    let builder = nothing::<v1::FirstKeyRegistered>(builder);
+    let builder = nothing::<v1::FirstRoleRegistered>(builder);
+    let builder = nothing::<v1::HeadWritten>(builder);
+    let builder = nothing::<v1::HostKeyRegistered>(builder);
+    let builder = nothing::<v1::HostKeyRevoked>(builder);
+    let builder = nothing::<v1::HourlyHeadWritten>(builder);
+    let builder = nothing::<v1::MemberKeyRegistered>(builder);
+    let builder = nothing::<v1::MemberKeyRevoked>(builder);
+    let builder = nothing::<v1::RoleGranted>(builder);
+    let builder = nothing::<v1::RoleRemoved>(builder);
+    let builder = nothing::<v2::LocalDomainMade>(builder);
+    let builder = nothing::<v2::LocalOwnerKeyRegistered>(builder);
+    let builder = nothing::<v2::LocalOwnerKeyRevoked>(builder);
+    let builder = nothing::<v2::MachineKeyRegistered>(builder);
+    let builder = nothing::<v2::MachineKeyRevoked>(builder);
+    let builder = nothing::<v3::TeamMade>(builder);
+    let builder = nothing::<v3::TeamMemberAdded>(builder);
+    let builder = nothing::<v3::TeamMemberRemoved>(builder);
+    let builder = nothing::<v3::TeamRemoved>(builder);
+    let builder = nothing::<v3::TeamRenamed>(builder);
+    builder.build()
+}
+
+/// `builder` with the event `E` and a materializer that writes nothing.
+fn nothing<E: Event>(builder: SchemaBuilder) -> SchemaBuilder {
+    builder.materialize::<E, _>(|_, _| Ok::<(), MaterializeError>(()))
+}
+
+/// The opening of the ledger's copy of the account `account`, with the
+/// tool's data folder and state folder `folders`: the store `ledger` with
+/// the account's id in place of a drive's, so its id is `ledger_<account>`,
+/// with [`schema`] and [`spoken`], no `host.toml` and no sync of the tool's
+/// own. A tool gives it `attached` where it has a `host.toml`, and the copy
+/// syncs while the file names the account
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+/// each-tool-offers-only-schema-versions-the-cloud-speaks).
+pub fn opening(folders: &Folders, account: &str) -> Opening {
+    Opening::ledger(folders, account, schema(), spoken())
+}

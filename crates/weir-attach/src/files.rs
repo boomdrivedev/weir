@@ -4,15 +4,15 @@
 //! in the order asked
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //! cloud's). Each call's request and answer bodies are its own in the
-//! version 1 schema, and their files share the generated `v1::Fingerprint`
-//! and `v1::Size`
+//! version 3 schema, the version of the crate's calls, and their files
+//! share the generated `v3::Fingerprint` and `v3::Size`
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 //!
 //! The words of a refusal here name the call and a file's place in the ask,
 //! and never an upload's or a download's URL
 //! (no-record-of-weirs-holds-a-secret).
 
-use crate::bodies::v1;
+use crate::bodies::{v3, VERSION};
 use crate::error::{Call, CallError};
 
 /// The most files one ask names, for uploads and for downloads alike: the
@@ -58,14 +58,14 @@ impl StoreFile {
 pub(crate) fn requested(
     call: Call,
     files: &[StoreFile],
-) -> Result<Vec<(v1::Fingerprint, v1::Size)>, CallError> {
+) -> Result<Vec<(v3::Fingerprint, v3::Size)>, CallError> {
     files
         .iter()
         .enumerate()
         .map(|(place, file)| {
             let size = i64::try_from(file.size).map_err(|_| {
                 CallError::Given(format!(
-                    "{}'s body is refused before it is sent: /files/{place}/size is past the largest size of version 1",
+                    "{}'s body is refused before it is sent: /files/{place}/size is past the largest size of version {VERSION}",
                     call.words()
                 ))
             })?;
@@ -83,7 +83,7 @@ pub(crate) fn answered<'a>(
     answers: &str,
     given_store: &str,
     asked_store: &str,
-    given: impl ExactSizeIterator<Item = (&'a v1::Fingerprint, &'a v1::Size)>,
+    given: impl ExactSizeIterator<Item = (&'a v3::Fingerprint, &'a v3::Size)>,
     asked: &[StoreFile],
 ) -> Result<(), String> {
     if given_store != asked_store {

@@ -13,6 +13,8 @@ fn from_a_run() -> Capture {
         machine: "deneb".into(),
         taken_at: "2026-10-17T04:30:05Z".into(),
         unread: false,
+        wait: None,
+        soaks: Soaks::new(),
         facts: Facts::new(),
     }
 }
@@ -23,7 +25,7 @@ fn a_capture_from_a_run() {
     let written = capture.to_rec();
     assert_eq!(
         written,
-        "format: weir-capture/1\n\
+        "format: weir-capture/2\n\
          key: release/mise/2026.10.10\n\
          source: release\n\
          event_at: 2026-10-10T14:02:11Z\n\
@@ -37,6 +39,22 @@ fn a_capture_from_a_run() {
     );
     recfix(&written);
     assert_eq!(Capture::from_rec(&written), Ok(capture));
+}
+
+/// A record of the earlier major is refused, never read as it stands
+/// (every-record-names-its-format-and-major).
+#[test]
+fn a_record_of_weir_capture_1() {
+    let earlier = from_a_run()
+        .to_rec()
+        .replace("format: weir-capture/2\n", "format: weir-capture/1\n");
+    recfix(&earlier);
+    let error = Capture::from_rec(&earlier).unwrap_err();
+    assert_eq!(error.field.as_deref(), Some("format"));
+    assert_eq!(
+        error.to_string(),
+        "`format` is `weir-capture/1`, not `weir-capture/2`"
+    );
 }
 
 #[test]
@@ -125,4 +143,59 @@ fn every_way_in_reads_back() {
     assert_eq!(CameIn::parse("run:"), None);
     assert_eq!(CameIn::parse("import:"), None);
     assert_eq!(CameIn::parse("cron"), None);
+}
+
+#[test]
+fn soaks_at_rest_in_their_names_order() {
+    let soaks = Soaks::stated(&serde_json::json!({
+        "staging east": "2026-12-13T04:00:00-05:00",
+        "production": "2026-12-14T09:00:00Z",
+    }))
+    .unwrap();
+    let capture = Capture {
+        soaks,
+        ..from_a_run()
+    };
+    let written = capture.to_rec();
+    assert!(
+        written.ends_with(
+            "unread: no\n\
+             soak: 2026-12-14T09:00:00Z \"production\"\n\
+             soak: 2026-12-13T09:00:00Z \"staging east\"\n"
+        ),
+        "{written}"
+    );
+    recfix(&written);
+    assert_eq!(Capture::from_rec(&written), Ok(capture));
+}
+
+#[test]
+fn a_capture_that_answers_a_wait_names_it_at_rest() {
+    let capture = Capture {
+        key: Key::parse("release/x/1.4.1/again").unwrap(),
+        title: Some("x 1.4.1".into()),
+        url: None,
+        pointer: None,
+        wait: Some(Wait {
+            rule: "after-production".into(),
+            signal: SignalId::parse("release/x/1.4.1#1").unwrap(),
+        }),
+        soaks: Soaks::stated(&serde_json::json!({"production": "2026-12-15T09:00:00Z"})).unwrap(),
+        facts: Facts::stated(&serde_json::json!({"level": "patch"})).unwrap(),
+        ..from_a_run()
+    };
+    let written = capture.to_rec();
+    assert!(
+        written.ends_with(
+            "unread: no\n\
+             wait_rule: after-production\n\
+             wait_signal: release/x/1.4.1#1\n\
+             soak: 2026-12-15T09:00:00Z \"production\"\n\
+             fact: level \"patch\"\n"
+        ),
+        "{written}"
+    );
+    recfix(&written);
+    assert_eq!(recsel_value(&written, "wait_signal"), "release/x/1.4.1#1");
+    assert_eq!(Capture::from_rec(&written), Ok(capture));
 }

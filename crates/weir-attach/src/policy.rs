@@ -1,7 +1,9 @@
 //! The one retry policy of the sync token, forge token, file uploads and
-//! file downloads calls, each try of the two file calls sending the same
-//! sync token: `backon`'s exponential backoff with jitter, the family's
-//! retry crate, which every call that sluice makes to a remote runs under
+//! file downloads calls and of the follow's read, each try of the two file
+//! calls sending the same sync token, and each try of the follow's read,
+//! as of each token call, under a statement of its own: `backon`'s
+//! exponential backoff with jitter, the family's retry crate, which every
+//! call that sluice makes to a remote runs under
 //! (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,

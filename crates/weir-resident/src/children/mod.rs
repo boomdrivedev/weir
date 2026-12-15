@@ -24,7 +24,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use nix::fcntl::{open, OFlag};
-use nix::sys::signal::{killpg, Signal};
 use nix::sys::stat::Mode;
 use nix::sys::wait::{waitpid, WaitPidFlag, WaitStatus};
 use nix::unistd::Pid;
@@ -571,8 +570,12 @@ impl Children {
         self.0.groups.let_go(pid);
     }
 
-    /// Kills each group that the children hold now, with no grace.
+    /// Kills each group that the children hold now, with no grace. The kit
+    /// alone calls it, so a crate that takes weir-resident without the kit
+    /// builds it with no code that nothing calls.
+    #[cfg(feature = "kit")]
     pub(crate) fn kill_all(&self) {
+        use nix::sys::signal::{killpg, Signal};
         for pid in self.0.groups.held().iter() {
             let _ = killpg(Pid::from_raw(*pid as i32), Signal::SIGKILL);
         }

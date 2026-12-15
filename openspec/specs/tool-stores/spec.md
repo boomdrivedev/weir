@@ -25,24 +25,24 @@ weir SHALL name a tool's store for a drive `<store>_<drive>`. The store's name S
 - **WHEN** a tool opens the store `notes` for the drive `` or `a/b`
 - **THEN** weir refuses the drive, naming it, and makes no folder
 
-### Requirement: A store lies in its own folder of its tool's state
+### Requirement: A store lies in its own folder of its tool's data or state folder
 
-weir SHALL keep a store in the folder `stores/<store id>/` of the state folder that its tool gives, and SHALL make the folder and its parents where they are missing. LiveStore's leader SHALL keep the store's event log and state in that folder alone.
+A tool SHALL give weir both its data folder and its state folder at each opening of a store. weir SHALL keep the store in the folder `stores/<store id>/` of one of them, and SHALL make that folder and its parents where they are missing. LiveStore's leader SHALL keep the store's event log and state in that folder alone, and the opening SHALL answer the folder.
 
 #### Scenario: The folder of a store
-- **WHEN** a tool with the state folder `<state>` opens the store `notes` for the drive `local`
-- **THEN** the folder `<state>/stores/notes_local/` exists, and it holds the store's event log after the first commit
+- **WHEN** a tool with the data folder `<data>` and the state folder `<state>` opens the store `notes` for the drive `local`
+- **THEN** the opening answers the folder `<data>/stores/notes_local/`, which holds the store's event log after the first commit, and `<state>/stores/notes_local/` is not there
 
 ### Requirement: One leader holds a store
 
 An open store SHALL hold the lock `leader.lock` in its folder for as long as it is open. weir SHALL refuse at once, with no wait, to open a store whose lock another opening holds, naming the folder.
 
 #### Scenario: A second opening of a store
-- **WHEN** a tool opens `notes_local` in a state folder where it is already open
+- **WHEN** a tool opens `notes_local` with the folders where it is already open
 - **THEN** weir refuses the second opening at once, saying that another leader holds the store and naming its folder, and the first stays open
 
 #### Scenario: A store opened again after its end
-- **WHEN** a tool shuts `notes_local` and then opens it again in the same state folder
+- **WHEN** a tool shuts `notes_local` and then opens it again with the same folders
 - **THEN** the second opening takes the lock
 
 ### Requirement: A commit returns once the leader holds its events on disk
@@ -67,7 +67,7 @@ An open store SHALL shut when its tool shuts it, or when the stop token that its
 
 #### Scenario: A stop token cancelled
 - **WHEN** the stop token that a tool gave at the opening of `notes_local` is cancelled
-- **THEN** the store shuts, its lock goes, and a later opening of `notes_local` in the same state folder takes it
+- **THEN** the store shuts, its lock goes, and a later opening of `notes_local` with the same folders takes it
 
 #### Scenario: A store shut, then its stop token cancelled
 - **WHEN** a tool shuts `notes_local` and then cancels the stop token it gave
@@ -128,3 +128,71 @@ Where LiveStore's lock `eventlog.db.lock` in the store's folder is held when a s
 #### Scenario: LiveStore's lock still held at the open's bound
 - **WHEN** a child holds a copy of LiveStore's lock in `notes_local` for more than 5 seconds after the tool opens the store
 - **THEN** the opening fails at 5 seconds, saying that LiveStore's lock `eventlog.db.lock` is still held after 5 seconds and naming the store's folder, and `leader.lock` is free
+
+### Requirement: A new store lies in the data folder unless the cloud is its backend
+
+Where neither of its tool's folders holds `stores/<store id>/`, weir SHALL make the store in the data folder where it opens with no backend, and in the state folder where its backend is the cloud's object, whether through `host.toml` or through a sync that its tool gives.
+
+#### Scenario: A drive that host.toml names
+- **WHEN** a tool opens `notes_<drive>`, which neither of its folders holds, with the path of a `host.toml` that names `<drive>` with `stores = ["notes"]`
+- **THEN** the store is made in `<state>/stores/notes_<drive>/`, and `<data>/stores/notes_<drive>/` is not there
+
+#### Scenario: A drive that host.toml does not name
+- **WHEN** a tool opens `notes_<drive>`, which neither of its folders holds, with the path of a `host.toml` that names only another drive
+- **THEN** the store is made in `<data>/stores/notes_<drive>/`, and `<state>/stores/notes_<drive>/` is not there
+
+#### Scenario: A host that is not attached
+- **WHEN** a tool opens `notes_<drive>`, which neither of its folders holds, with a path where no `host.toml` is
+- **THEN** the store is made in `<data>/stores/notes_<drive>/`, and `<state>/stores/notes_<drive>/` is not there
+
+#### Scenario: A drive given a sync
+- **WHEN** a tool opens `notes_<drive>`, which neither of its folders holds, with a sync of its own
+- **THEN** the store is made in `<state>/stores/notes_<drive>/`, and `<data>/stores/notes_<drive>/` is not there
+
+#### Scenario: The ledger's copy of the account that host.toml names
+- **WHEN** a tool opens `ledger_acct-1`, which neither of its folders holds, with the path of a `host.toml` whose account is `acct-1`
+- **THEN** the store is made in `<state>/stores/ledger_acct-1/`, and `<data>/stores/ledger_acct-1/` is not there
+
+### Requirement: A store opens where it lies
+
+Where the data folder holds `stores/<store id>/`, weir SHALL open the store there, whatever its backend. Otherwise, where the state folder holds it, weir SHALL open it there, whatever its backend. weir SHALL move, copy and remove no store's folder.
+
+#### Scenario: A drive that joins the cloud
+- **WHEN** a tool opens `notes_<drive>` with a path where no `host.toml` is, commits a note, shuts the store, and opens it again with the path of a `host.toml` that names `<drive>` with `stores = ["notes"]`
+- **THEN** the second opening opens `<data>/stores/notes_<drive>/` with the note and with the cloud's object as its backend, and `<state>/stores/notes_<drive>/` is not there
+
+#### Scenario: A store that lies in the state folder
+- **WHEN** `<state>/stores/notes_local/` holds a store with a note, `<data>/stores/notes_local/` is not there, and a tool opens `notes_local`
+- **THEN** the store opens in `<state>/stores/notes_local/` with the note, and `<data>/stores/notes_local/` is not there
+
+#### Scenario: A store that lies in both folders
+- **WHEN** `<data>/stores/notes_local/` holds a store with the note `n1`, `<state>/stores/notes_local/` holds a store with the note `n2`, and a tool opens `notes_local`
+- **THEN** the store opens in `<data>/stores/notes_local/` with `n1` and not `n2`, and no file of `<state>/stores/notes_local/` changes
+
+### Requirement: An opening that cannot look for a store's folder is refused
+
+Where weir cannot tell whether the data folder or the state folder holds `stores/<store id>/`, weir SHALL refuse the opening, naming the folder it could not look for, and SHALL make no folder and take no lock.
+
+#### Scenario: A data folder whose stores is a file
+- **WHEN** the data folder holds a file named `stores`, and a tool opens `notes_<drive>` with the path of a `host.toml` that names `<drive>`
+- **THEN** weir refuses the opening, naming `<data>/stores/notes_<drive>`, and `<state>/stores/notes_<drive>/` is not there
+
+### Requirement: A tool reads the events of its store's log by name
+
+An open store SHALL give each event of its log whose name is one that its tool asks for, in the log's order, with the event's number, name and arguments, and every such event however long the log is. A store that is shut SHALL refuse the read, naming the store.
+
+#### Scenario: Events read by name
+- **WHEN** a tool commits `v1.NoteWritten` of `note-1`, `v1.NoteArchived` of `note-1` and `v1.NoteWritten` of `note-2` to `notes_local`, and asks for `v1.NoteWritten`
+- **THEN** it reads the two `v1.NoteWritten`, of `note-1` and then of `note-2`, each with its number in the log, the first's lower
+
+#### Scenario: A long log
+- **WHEN** a tool commits 250 `v1.NoteWritten` to `notes_local` and asks for `v1.NoteWritten`
+- **THEN** it reads all 250, in the order it committed them
+
+#### Scenario: A name that no event holds
+- **WHEN** a tool commits `v1.NoteWritten` of `note-1` to `notes_local` and asks for `v1.NoteArchived`
+- **THEN** it reads no event
+
+#### Scenario: A store that is shut
+- **WHEN** a tool shuts `notes_local` and then asks it for `v1.NoteWritten`
+- **THEN** the read is refused, naming `notes_local`
