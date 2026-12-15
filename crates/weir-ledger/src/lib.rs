@@ -19,11 +19,21 @@
 //! byte, so the crate's format task leaves the files as prettyplease laid
 //! them out. An event is read only once it passes its version's check
 //! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
+//!
+//! A tool opens an account's copy through [`opening`]: the store `ledger`
+//! with the account's id in place of a drive's, the copy's schema of each
+//! event and no table, and the ledger as the cloud speaks it, each version
+//! that the pinned copy marks stable
+//! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+//! each-tool-offers-only-schema-versions-the-cloud-speaks).
 #![deny(missing_docs)]
 
 #[rustfmt::skip]
 #[path = "events/mod.rs"]
 mod events;
+mod opening;
+
+pub use opening::{opening, schema, spoken, SPOKEN};
 
 #[cfg(test)]
 mod tests;

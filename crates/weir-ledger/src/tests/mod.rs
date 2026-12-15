@@ -4,12 +4,15 @@
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use serde_json::{json, Value};
+use weir_resident::store::Folders;
 use weir_schema::{check_schema, read_schema, Form, Schema};
 
 mod events;
 mod names;
+mod opening;
 
 /// The variable that names the folder of the published schemas at the
 /// commit weir pins.
@@ -49,4 +52,55 @@ pub(crate) fn ledger_schema() -> Schema {
         Ok(schema) => schema,
         Err(refusals) => panic!("the ledger's schema is refused: {refusals:#?}"),
     }
+}
+
+/// The tests' account.
+pub(crate) const ACCOUNT: &str = "acct-1";
+
+/// The member who signs each team event of the tests.
+pub(crate) const SIGNER: &str = "mbr-3f2b8c1e-5d4a-4e6b-9c7d-8a1f2e3d4c5b";
+
+/// An armored `sshsig` that each team event's check takes: the one of the
+/// schema's example of `v3.TeamMade`.
+pub(crate) const SIGNATURE: &str = "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgemlooD\nkS8DlzhCrFmjEMMeFq2dgiSuoqZz9wQcy/XnYAAAAEc3NoOgAAAAx0aW1iZXItZ3JhbnQA\nAAAAAAAABnNoYTUxMgAAAGcAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAABAlz\n+7igNRIJU8QMFMQLpNF9L4YALw/aHmthuuXVtnXw0XUC6kru7Tyi+FheV1wATHPtzpwZef\nGBKDWwZsCA20BgEAAAAB\n-----END SSH SIGNATURE-----\n";
+
+/// The team `n` of the tests, `team-` and a UUID in lower case.
+pub(crate) fn team(n: u32) -> String {
+    format!("team-00000000-0000-4000-8000-{n:012x}")
+}
+
+/// The time `hh:mm` on the tests' day, in RFC 3339.
+pub(crate) fn at(hhmm: &str) -> String {
+    format!("2026-12-14T{hhmm}:00Z")
+}
+
+/// The arguments of a `v3.TeamMade` of the team `team` named `name` at
+/// `at`.
+pub(crate) fn made(team: &str, name: &str, at: &str) -> Value {
+    json!({
+        "team": team,
+        "name": name,
+        "description": "",
+        "by": SIGNER,
+        "signature": SIGNATURE,
+        "at": at,
+    })
+}
+
+/// The data folder `<root>/data` and the state folder `<root>/state` of
+/// the scratch folder `root`, neither of them made.
+pub(crate) fn folders(root: &Path) -> Folders {
+    Folders {
+        data: root.join("data"),
+        state: root.join("state"),
+    }
+}
+
+/// A runtime of the test's own, with the time and the network of tokio.
+pub(crate) fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .expect("a runtime")
 }
