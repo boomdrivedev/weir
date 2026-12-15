@@ -23,7 +23,7 @@ use super::worker::{Answer, Worker};
 use crate::bodies::{check, v3, Body};
 use crate::follows::follow_releases_within;
 use crate::policy::Policy;
-use crate::{write_attachment, CallError, FollowReleases, KeyName, KeyStore, Origin};
+use crate::{write_attachment, CallError, Failure, FollowReleases, KeyName, KeyStore, Origin};
 
 /// The following drive of the tests' reads.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -312,4 +312,65 @@ async fn the_reads_refused_before_any_call() {
     }
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+/// Reads `example/app` from a Worker that answers `answer` with 200, and
+/// gives the read's error, asserting that one request reached the Worker
+/// and that the failure is not one its caller tries again.
+async fn unread(answer: Value) -> CallError {
+    let worker = Worker::start(vec![Answer::Json(200, answer)]);
+    let host = host(&worker);
+    let error = read(&host).await.unwrap_err();
+    assert_eq!(worker.requests().len(), 1);
+    assert!(!error.is_tried_again(), "{error:?}");
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    assert!(
+        error.to_string().contains("the follow releases call"),
+        "{error}"
+    );
+    error
+}
+
+#[tokio::test]
+async fn another_repository_named() {
+    let mut answer = releases();
+    answer["repository"] = json!("example/other");
+    let words = unread(answer).await.to_string();
+    assert!(
+        words.contains("example/other") && words.contains("example/app"),
+        "{words}"
+    );
+}
+
+#[tokio::test]
+async fn the_repository_in_another_case() {
+    let mut answer = releases();
+    answer["repository"] = json!("Example/App");
+    let worker = Worker::start(vec![Answer::Json(200, answer)]);
+    let host = host(&worker);
+    let releases = read(&host).await.unwrap();
+    assert_eq!(releases.repository(), "Example/App");
+    assert_eq!(releases.components().len(), 1);
+}
+
+#[tokio::test]
+async fn an_answer_of_another_form() {
+    let mut answer = releases();
+    let version = answer["components"][0]["versions"][0]
+        .as_object_mut()
+        .unwrap();
+    version.remove("notes");
+    unread(answer).await;
+}
+
+#[tokio::test]
+async fn a_publish_time_not_in_rfc_3339() {
+    let mut answer = releases();
+    answer["components"][0]["versions"][0]["published_at"] = json!("2026-12-09T23:59:60Z");
+    assert_eq!(check(Body::FollowReleasesAnswer, &answer), Ok(()));
+    let words = unread(answer).await.to_string();
+    assert!(words.contains("2026-12-09T23:59:60Z"), "{words}");
 }
