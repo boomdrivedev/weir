@@ -6,9 +6,13 @@
 //! a-leaked-child-fails-its-test, a-gate-test-asserts-no-real-time-bound).
 //!
 //! [`run`] runs a test on a runtime of one thread with tokio's clock
-//! paused, and gives it a [`Kit`]: a scratch state folder, the edge's
-//! clock, the tasks, a store that never syncs, the children, the scripted
-//! child call and the servers it starts. At the kit's end, and where the
+//! paused, and gives it a [`Kit`]: a scratch state folder with a data
+//! folder in it, the edge's clock, the tasks, a store with no backend,
+//! opened with the two folders so that it lies in the data folder, the
+//! children, the scripted child call and the servers it starts. The data
+//! folder is `data/` of the state folder, so it goes wherever the state
+//! folder goes: at the kit's end, where the test panics, and where a watch
+//! ends the test's process. At the kit's end, and where the
 //! test panics or runs past its limit, the kit ends all that the test
 //! started. The kit's end runs under the test's limit too. Each kit is on
 //! the list of the process's live kits until its end has run, so that a
@@ -19,7 +23,7 @@
 
 use std::future::Future;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,7 +36,7 @@ use weir_bounded::span;
 
 use crate::check::Spoken;
 use crate::children::{Call, Child, Children, Watcher};
-use crate::store::{open, OpenStore, Opening, LOCAL};
+use crate::store::{open, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
 pub(crate) mod live;
@@ -58,6 +62,14 @@ pub const BLOCKING: usize = 512;
 
 /// The name of the kit's store.
 pub const STORE: &str = "kit";
+
+/// The kit's data folder in its state folder. No file that the kit or the
+/// resident keeps in a state folder has this name.
+const DATA: &str = "data";
+
+/// The drive of the kit's store. The kit opens it with no `host.toml` and
+/// no sync of its own, so it has no backend.
+pub const DRIVE: &str = "local";
 
 /// 2026-01-01T00:00:00Z, the start time of a test whose setup gives none.
 const NEW_YEAR: i64 = 1_767_225_600;
@@ -96,6 +108,7 @@ pub struct Kit(Arc<Inner>);
 
 struct Inner {
     live: Arc<Live>,
+    data: PathBuf,
     clock: Clock,
     tasks: Tasks,
     limit: usize,
@@ -121,6 +134,8 @@ where
         .build()
         .expect("the kit's runtime");
     let state = tempfile::TempDir::new().expect("the kit's state folder");
+    let data = state.path().join(DATA);
+    std::fs::create_dir(&data).expect("the kit's data folder");
     let listed = Listed::list(state.path().to_path_buf());
     let (past, past_limit) = oneshot::channel();
     let watch = Watch::start(setup.limit, past);
@@ -128,6 +143,7 @@ where
         let _entered = runtime.enter();
         Kit(Arc::new(Inner {
             live: listed.live(),
+            data,
             clock: Clock::starting(setup.start),
             tasks: Tasks::new(),
             limit: setup.children,
@@ -183,6 +199,12 @@ impl Kit {
         self.0.live.folder()
     }
 
+    /// The kit's scratch data folder, `data/` of its state folder, made at
+    /// the kit's start, which goes with the state folder.
+    pub fn data(&self) -> &Path {
+        &self.0.data
+    }
+
     /// The edge's clock, at the setup's start time, on the paused clock.
     pub fn clock(&self) -> Clock {
         self.0.clock
@@ -193,13 +215,20 @@ impl Kit {
         &self.0.tasks
     }
 
-    /// The store of `schema`, as the cloud speaks it `spoken`, opened in
-    /// the kit's state folder for the drive `local` through the opening a
-    /// tool takes, so that it never syncs, and each commit to it is checked
-    /// against `spoken`. It shuts at the kit's end.
+    /// The store of `schema`, as the cloud speaks it `spoken`, opened with
+    /// the kit's data folder and state folder for the drive [`DRIVE`]
+    /// through the opening a tool takes, with no `host.toml` and no sync of
+    /// its own, so that it has no backend, as a store of any drive opened
+    /// so has (a-drive-is-the-same-with-or-without-the-cloud), lies in
+    /// `stores/kit_local/` of the kit's data folder, and each commit to it
+    /// is checked against `spoken`. It shuts at the kit's end.
     pub async fn store(&self, schema: Arc<Schema>, spoken: Spoken) -> OpenStore {
+        let folders = Folders {
+            data: self.data().to_path_buf(),
+            state: self.state().to_path_buf(),
+        };
         open(
-            Opening::new(self.0.live.folder(), STORE, LOCAL, schema, spoken),
+            Opening::new(&folders, STORE, DRIVE, schema, spoken),
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )

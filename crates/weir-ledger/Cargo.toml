@@ -1,0 +1,38 @@
+[package]
+name = "weir-ledger"
+description = "The reader of the host's copy of an account's ledger, for every tool that counts approvals: the ledger's events as weir's generator writes them from the published schema, the copy's opening, and each team of the account with its members at a moment, read from the copy's log whatever schema the tool opened it with"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The copy's opening and its log, read by name in the log's order.
+weir-resident = { path = "../weir-resident" }
+# weir's one check of a value against its version, which the generated
+# Rust of the ledger's events holds each event to.
+weir-instance = { path = "../weir-instance" }
+# The copy's LiveStore schema, and the generated events' LiveStore types.
+livestore-schema.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The time of each team event, and the moment at which a tool asks for the
+# teams that stand.
+time.workspace = true
+
+[dev-dependencies]
+# The test of the committed Rust compares it with what weir's generator
+# writes from the pinned copy's stores/ledger, and the test of the versions
+# the cloud speaks reads its marks.
+weir-schema = { path = "../weir-schema" }
+# Each test's scratch data folder and state folder.
+tempfile.workspace = true
+# The runtime on which a test opens the copy.
+tokio.workspace = true
+# The rule of a team's members as one property test over sequences of team
+# events (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

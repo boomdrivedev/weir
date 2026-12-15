@@ -7,19 +7,30 @@
 //! - **The store** ([`store`], [`sync`], [`health`]): the one way that a
 //!   tool opens its store for a drive on its host, led by one process, and
 //!   its sync with the store's object in the cloud, while `host.toml` names
-//!   its drive or through a sync that the tool gives of its own, the
-//!   cloud's origin, its principal and its source of sync tokens
+//!   its drive and lists the store among the drive's stores, or through a
+//!   sync that the tool gives of its own, the cloud's origin, its
+//!   principal and its source of sync tokens, for every drive alike; and
+//!   the account's ledger copy, the store `ledger` with the account's id in
+//!   place of a drive's, which syncs while `host.toml` names its account
 //!   (a-tool-opens-its-store-for-a-drive-through-weir-resident,
 //!   a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+//!   the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+//!   a-drive-is-the-same-with-or-without-the-cloud,
 //!   a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
-//!   The store's events and its client id lie in its folder, and no secret
-//!   lies in a file, a line or a log. An open store answers its sync's
+//!   The store's events and its client id lie in its folder, in the tool's
+//!   data folder for a history that only its host holds and in its state
+//!   folder for a copy that the cloud gives back, and a store opens where
+//!   it lies (a-history-that-only-its-host-holds-lives-in-the-data-folder,
+//!   a-drive-joins-the-cloud-by-turning-on-its-sync). No secret lies in a
+//!   file, a line or a log. An open store answers its sync's
 //!   health when its tool asks: whether it is connected, how many of its
 //!   events wait to go, its sync's last error, its token refusal, and the
 //!   cloud's refusal of its push, which names the refused event and the
 //!   cloud's reason while the events wait
 //!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
-//!   a-refused-push-waits-on-its-copy-and-is-shown).
+//!   a-refused-push-waits-on-its-copy-and-is-shown). A tool reads the
+//!   events of its store's log by name, in the log's order, whatever
+//!   tables its schema keeps.
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
@@ -59,8 +70,8 @@
 //! The socket, its `hello` and a restart in place stay each tool's: its
 //! socket code calls the version and the run.
 //!
-//! The crate names no tool: the tool gives its store's name, its state
-//! folder, its schema and the store as the cloud speaks it, its queries,
+//! The crate names no tool: the tool gives its store's name, its data
+//! folder and its state folder, its schema and the store as the cloud speaks it, its queries,
 //! its commands, its limits, the path of `host.toml` or a sync of its own,
 //! and its resident's name, its version and its log.
 #![deny(missing_docs)]

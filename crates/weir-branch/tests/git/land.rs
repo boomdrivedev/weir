@@ -182,7 +182,7 @@ fn two_machines_take_one_release_at_once() {
     fetch(&stage.branch("one"));
     fetch(&stage.branch("two"));
     let path = "inbox/captures/release/acme/v1/capture.rec";
-    let capture = "format: weir-capture/1\nkey: release/acme/v1\n";
+    let capture = "format: weir-capture/2\nkey: release/acme/v1\n";
     let tried = Cell::new(0);
     let written = write(
         &stage.branch("two"),

@@ -1,7 +1,8 @@
 //! The calls' bodies, defined by the published schema of calls
 //! `calls/host` at the commit weir pins, whose folder weir's shell names in
-//! `WEIR_PUBLISHED_SCHEMAS`: each is closed to unknown fields and carries
-//! the limits that the Worker checks
+//! `WEIR_PUBLISHED_SCHEMAS`: each body of version 3, the version whose
+//! bodies the crate sends and reads, is closed to unknown fields and
+//! carries the limits that the Worker checks
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 //! The tests read the pinned copy, and fail outside weir's shell.
 
@@ -50,15 +51,19 @@ fn schema() -> Schema {
     }
 }
 
-/// Whether `instance` passes the version 1 JSON Schema of `body`, read from
-/// the schema's files with the shared definitions registered locally, so
-/// nothing is fetched.
+/// Whether `instance` passes the JSON Schema of `body` at the version that
+/// the crate writes, `VERSION`, read from the schema's files with the
+/// shared definitions registered locally, so nothing is fetched.
 fn takes(body: &str, instance: &Value) -> bool {
     let schema = schema();
-    let version = &schema.versions[0];
+    let version = schema
+        .versions
+        .iter()
+        .find(|version| version.number == VERSION)
+        .unwrap_or_else(|| panic!("the schema holds no version {VERSION}"));
     let registry = jsonschema::Registry::new()
         .add(
-            "json-schema:///v1/shared.schema.json",
+            format!("json-schema:///v{VERSION}/shared.schema.json"),
             version.shared.clone().unwrap(),
         )
         .unwrap()
@@ -68,10 +73,10 @@ fn takes(body: &str, instance: &Value) -> bool {
         .events
         .iter()
         .find(|file| file.name == body)
-        .unwrap_or_else(|| panic!("version 1 holds no body {body}"));
+        .unwrap_or_else(|| panic!("version {VERSION} holds no body {body}"));
     jsonschema::options()
         .with_registry(&registry)
-        .with_base_uri(format!("json-schema:///v1/{body}.schema.json"))
+        .with_base_uri(format!("json-schema:///v{VERSION}/{body}.schema.json"))
         .build(&file.schema)
         .unwrap()
         .is_valid(instance)
@@ -82,8 +87,8 @@ fn the_schema_read() {
     let schema = schema();
     assert_eq!(schema.form, Form::Calls);
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
-    assert_eq!(numbers, [1]);
-    let version = &schema.versions[0];
+    assert_eq!(numbers, [1, 2, 3]);
+    let version = &schema.versions[2];
     let bodies: Vec<&str> = version.events.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(
         bodies,
@@ -94,8 +99,12 @@ fn the_schema_read() {
             "FileDownloadsRequest",
             "FileUploadsAnswer",
             "FileUploadsRequest",
+            "FollowReleasesAnswer",
+            "FollowReleasesRequest",
             "ForgeTokenAnswer",
             "ForgeTokenRequest",
+            "MachineKeyAnswer",
+            "MachineKeyRequest",
             "Refusal",
             "SyncTokenAnswer",
             "SyncTokenRequest"
@@ -106,7 +115,19 @@ fn the_schema_read() {
     definitions.sort();
     assert_eq!(
         definitions,
-        ["expires_at", "fingerprint", "repository", "size"]
+        [
+            "channel",
+            "digest",
+            "drive",
+            "envelope",
+            "expires_at",
+            "fingerprint",
+            "follow",
+            "repository",
+            "revision",
+            "size",
+            "store"
+        ]
     );
     for body in &version.events {
         let examples = body.schema["examples"].as_array().unwrap();
@@ -131,14 +152,50 @@ fn a_field_the_version_does_not_name() {
     ));
 }
 
-#[test]
-fn a_drive_with_no_name() {
-    let answer = json!({
+/// An attach's answer of the one drive `drive`.
+fn attach_answer(drive: Value) -> Value {
+    json!({
         "host": "hst-21fe31dfa154a261626bf854046fd227",
         "account": "acct-1",
-        "drives": [{"id": "7c9e6679-7425-40de-944b-e07fc1f90ae7"}]
-    });
+        "drives": [drive]
+    })
+}
+
+#[test]
+fn a_drive_with_no_name() {
+    let answer = attach_answer(json!({
+        "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "stores": ["notes", "ledger"]
+    }));
     assert!(takes("AttachAnswer", &answer));
+}
+
+#[test]
+fn a_drive_with_no_stores() {
+    let answer = attach_answer(json!({
+        "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "name": "atlas"
+    }));
+    assert!(!takes("AttachAnswer", &answer));
+    let answer = attach_answer(json!({
+        "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "name": "atlas",
+        "stores": []
+    }));
+    assert!(takes("AttachAnswer", &answer));
+}
+
+#[test]
+fn a_stores_name_in_upper_case() {
+    let answer = |store: &str| {
+        attach_answer(json!({
+            "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "name": "atlas",
+            "stores": [store]
+        }))
+    };
+    assert!(!takes("AttachAnswer", &answer("Notes")));
+    assert!(takes("AttachAnswer", &answer("notes")));
 }
 
 #[test]
@@ -349,6 +406,80 @@ fn the_refusals_of_a_token_and_of_a_removed_host() {
 }
 
 #[test]
+fn the_refusals_of_a_follows_read() {
+    for refused in ["follow", "repository", "unreachable", "behind"] {
+        let refusal = json!({"refused": refused, "words": "Refused."});
+        assert!(takes("Refusal", &refusal), "{refused}");
+    }
+}
+
+/// The published schema's first example of `body` at the version that the
+/// crate writes, its repository `example/app`.
+fn published(body: &str) -> Value {
+    let schema = schema();
+    let version = schema
+        .versions
+        .iter()
+        .find(|version| version.number == VERSION)
+        .unwrap();
+    let file = version
+        .events
+        .iter()
+        .find(|file| file.name == body)
+        .unwrap_or_else(|| panic!("version {VERSION} holds no body {body}"));
+    let mut example = file.schema["examples"][0].clone();
+    example["repository"] = json!("example/app");
+    example
+}
+
+#[test]
+fn a_move_with_no_predecessor() {
+    let mut answer = published("FollowReleasesAnswer");
+    let component = &mut answer["components"][0];
+    let first = component["moves"][0].clone();
+    assert_eq!(first["predecessor"], Value::Null);
+    component["moves"] = json!([first]);
+    assert!(takes("FollowReleasesAnswer", &answer));
+}
+
+#[test]
+fn a_version_with_no_notes_field() {
+    let mut answer = published("FollowReleasesAnswer");
+    answer["components"][0]["versions"] = json!([answer["components"][0]["versions"][1].clone()]);
+    answer["components"][0]["versions"][0]["notes"] = Value::Null;
+    assert!(takes("FollowReleasesAnswer", &answer));
+    answer["components"][0]["versions"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("notes");
+    assert!(!takes("FollowReleasesAnswer", &answer));
+}
+
+#[test]
+fn a_follows_id_in_upper_case() {
+    let mut request = published("FollowReleasesRequest");
+    request["follow"] = json!("3F2B8C1D-5E6A-4B7C-9D8E-0F1A2B3C4D5E");
+    assert!(!takes("FollowReleasesRequest", &request));
+    request["follow"] = json!("3f2b8c1d-5e6a-4b7c-9d8e-0f1a2b3c4d5e");
+    assert!(takes("FollowReleasesRequest", &request));
+}
+
+#[test]
+fn a_digest_of_another_form() {
+    let mut answer = published("FollowReleasesAnswer");
+    let head = &mut answer["components"][0]["head"]["digest"];
+    let hex = head
+        .as_str()
+        .unwrap()
+        .strip_prefix("sha256:")
+        .unwrap()
+        .to_string();
+    assert_eq!(hex.len(), 64);
+    *head = json!(hex);
+    assert!(!takes("FollowReleasesAnswer", &answer));
+}
+
+#[test]
 fn the_committed_rust() {
     let rust = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/bodies");
     let outputs = weir_schema::Outputs {
@@ -390,6 +521,7 @@ fn the_version_written_is_stable() {
         .iter()
         .map(|version| (version.number, version.mark))
         .collect();
+    assert_eq!(VERSION, 3);
     assert!(
         marks.contains(&(VERSION, Some(Mark::Stable))),
         "the pinned copy does not mark version {VERSION} stable: {marks:?}"

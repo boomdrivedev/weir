@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use weir_capture::{Completion, Facts, Failure, Key, Line, Offer};
+use weir_capture::{Completion, Facts, Failure, Key, Line, Offer, Soaks};
 
 use crate::copy::copy;
 use crate::event_time::event_at;
@@ -136,8 +136,11 @@ pub(crate) fn offer_with(
         url: None,
         raw: vec![raw],
         excerpt: None,
-        // The built-in adapters state no fact.
+        // The built-in adapters state no fact and no soak, and answer no
+        // wait.
         facts: Facts::new(),
+        soaks: Soaks::new(),
+        wait: None,
     }))
 }
 

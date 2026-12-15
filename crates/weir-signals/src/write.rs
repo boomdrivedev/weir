@@ -237,6 +237,17 @@ impl InboxAt {
     /// (a-capture-its-own-signal-and-a-rules-move-land-in-one-write,
     /// take-reads-the-policy-in-the-captures-write); refused when the key is
     /// held, writing nothing (an-inbox-holds-one-capture-per-key).
+    ///
+    /// Each tool's own store keeps a rule's wait, so the inbox's layout
+    /// keeps none: a capture handed with a rule's wait is refused naming
+    /// `wait`, and a capture that answers a wait naming `wait_signal`, and
+    /// nothing is written for either
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
+    /// rule's move here moves its capture's own signal, `<key>#1`, alone,
+    /// and a move of any other is refused naming `signal`. A rule's own
+    /// signal, of no nature, is taken with its rule's move or with none, as
+    /// a rule whose launch runs in no repository leaves it unmoved
+    /// (a-releases-work-runs-in-each-repository-that-takes-it).
     pub fn take(&self, taken: &Taken) -> Result<Write, Refused> {
         let capture = &taken.capture;
         let key = &capture.key;
@@ -258,25 +269,52 @@ impl InboxAt {
             )
             .into());
         }
-        match (&taken.own_signal, &taken.rule_move) {
-            (None, Some(_)) => {
+        if let Some(wait) = &taken.rule_wait {
+            return Err(NotTaken::field(
+                key,
+                "wait",
+                format!(
+                    "is `{}`'s wait on `{}` until {}: the inbox's layout keeps no rule's wait, \
+                     which each tool keeps in its own store, and nothing is written",
+                    wait.rule, wait.signal, wait.until
+                ),
+            )
+            .into());
+        }
+        if let Some(wait) = &capture.wait {
+            return Err(NotTaken::field(
+                key,
+                "wait_signal",
+                format!(
+                    "is `{}`: the capture answers `{}`'s wait, which the inbox's layout never \
+                     kept, and nothing is written",
+                    wait.signal, wait.rule
+                ),
+            )
+            .into());
+        }
+        let first = SignalId::new(key.clone(), 1);
+        if let Some(rule_move) = &taken.rule_move {
+            if rule_move.signal != first {
                 return Err(NotTaken::field(
                     key,
                     "signal",
-                    "is missing, and a rule's move moves its capture's own signal (128)",
+                    format!(
+                        "is `{}`, and a rule's move in a capture's write moves its own signal, \
+                         `{first}`",
+                        rule_move.signal
+                    ),
                 )
-                .into())
+                .into());
             }
-            (Some(own), None) if own.kind.is_none() => {
-                return Err(NotTaken::field(
-                    key,
-                    "signal",
-                    "has no nature and comes with no rule's move: only a rule's own signal has \
-                     none (127)",
-                )
-                .into())
-            }
-            _ => {}
+        }
+        if taken.own_signal.is_none() && taken.rule_move.is_some() {
+            return Err(NotTaken::field(
+                key,
+                "signal",
+                "is missing, and a rule's move moves its capture's own signal (128)",
+            )
+            .into());
         }
         let mut write = Write::new();
         write.put(Place::Capture(key.clone()).path(), capture.to_rec());
@@ -291,7 +329,6 @@ impl InboxAt {
                     .into());
                 }
                 let signal = Signal::own(own).map_err(|why| NotTaken::field(key, "signal", why))?;
-                let first = SignalId::new(key.clone(), 1);
                 if signal.signal != first {
                     return Err(NotTaken::field(
                         key,

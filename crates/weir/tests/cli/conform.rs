@@ -115,7 +115,7 @@ echo "talk before the report"
 echo '{"format":"weir-report/1","taken":[],"held":0,"refused":[],"failed":[],"complete":false}'
 "#;
 
-const CAPTURE: &str = "format: weir-capture/1\nkey: release/acme/1.0\nsource: release\n";
+const CAPTURE: &str = "format: weir-capture/2\nkey: release/acme/1.0\nsource: release\n";
 
 /// A pack of three cases, one of each invocation, written into `dir`.
 fn three_cases(dir: &Path) {

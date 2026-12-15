@@ -243,5 +243,5 @@ async fn a_forge_token_asked_under_host_toml() {
     .await
     .unwrap();
     assert_eq!(token.token(), "forge-token-of-the-test");
-    assert_eq!(worker.requests()[0].path, "/host/v1/forge-token");
+    assert_eq!(worker.requests()[0].path, "/host/v3/forge-token");
 }

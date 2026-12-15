@@ -4,7 +4,7 @@
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{runtime, schema, spoken};
+use super::{folders, runtime, schema, spoken};
 use crate::store::{open, store_id, DriveId, OpenError, Opening, StoreName};
 
 /// The id of the store `name` for the drive `drive`.
@@ -15,14 +15,14 @@ fn id(name: &str, drive: &str) -> String {
     )
 }
 
-/// The refusal of opening the store `name` for the drive `drive` in a
-/// scratch state folder, which it leaves empty.
+/// The refusal of opening the store `name` for the drive `drive` with the
+/// folders of a scratch folder, which it leaves empty.
 fn refused(name: &str, drive: &str) -> OpenError {
     let state = tempfile::tempdir().unwrap();
     let tasks = TaskTracker::new();
     let refused = runtime().block_on(async {
         open(
-            Opening::new(state.path(), name, drive, schema(), spoken()),
+            Opening::new(&folders(state.path()), name, drive, schema(), spoken()),
             &tasks,
             CancellationToken::new(),
         )
@@ -40,14 +40,12 @@ fn refused(name: &str, drive: &str) -> OpenError {
 #[test]
 fn a_store_of_the_drive_local() {
     assert_eq!(id("notes", "local"), "notes_local");
-    assert!(DriveId::new("local").unwrap().is_local());
 }
 
 #[test]
 fn a_store_of_a_drive_of_the_cloud() {
     let drive = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
     assert_eq!(id("notes", drive), format!("notes_{drive}"));
-    assert!(!DriveId::new(drive).unwrap().is_local());
 }
 
 #[test]

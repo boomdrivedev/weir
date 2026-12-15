@@ -39,6 +39,7 @@ conformance pack do that for the family's captures.
 | `weir-attach` | A host's attachment to the cloud: `host.toml` read and written at its caller's path, the host's key kept in its credential store, and the attach, sync token and forge token calls to the cloud's Worker that the key signs. |
 | `weir-sign` | A person's act signed at the machine with their security key through `ssh-keygen`, and the check of that signature: the caller's namespace, SHA-512, the key, the signature and the person present. |
 | `weir-resident` | The resident's skeleton: a tool's store for a drive, in its own folder of the tool's state, led by one process, committed to and shut once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, and synced with the store's object in the cloud while `host.toml` names its drive. |
+| `weir-ledger` | The reader of the host's copy of an account's ledger, for every tool that counts approvals: the ledger's events as weir's generator writes them from the published schema, the copy's opening, and each team of the account with its members at a moment, read from the copy's log whatever schema the tool opened it with. |
 | the conformance pack | Contract lines in, the records a host must write out. |
 
 Each record format is named `weir-<record>/<major>`. Every crate is

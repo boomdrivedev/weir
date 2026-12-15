@@ -10,6 +10,13 @@
 //! codes through the cloud's own routes, and each host's key is kept in an
 //! in-memory store, so the run needs no credential and touches no
 //! keychain. The test awaits each call on its runtime, as a tool does.
+//!
+//! The cloud's attach names no test store among a drive's stores, and a
+//! store of a drive syncs only where `host.toml` lists it, so each host
+//! adds `test` to each drive's stores of the attachment that the attach
+//! answers before it writes its `host.toml`; the cloud gives the token of
+//! `test_<drive>` as it gives any store's
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
 
 // The test store's Rust as weir-schema wrote it, which a test of the crate
 // holds byte for byte, so the crate's format task leaves it as prettyplease
@@ -37,10 +44,14 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 use weir_resident::check::Spoken;
-use weir_resident::store::{open, OpenStore, Opening};
+use weir_resident::store::{open, Folders, OpenStore, Opening};
 use weir_resident::sync::{Attached, AttachedTokens, Backend, Tokens};
 
 use test_store::v1;
+
+/// The name of the test store, which the cloud's attach lists among no
+/// drive's stores.
+const TEST: &str = "test";
 
 /// A store in memory: each key by its name's account.
 #[derive(Default)]
@@ -139,11 +150,12 @@ async fn code() -> String {
     issued["code"].as_str().unwrap().to_string()
 }
 
-/// A host attached by `code`, its `host.toml` and its state in scratch
-/// folders of its own, its key kept in memory, and its tokens kept.
+/// A host attached by `code`, its `host.toml` and its tool's folders in
+/// scratch folders of their own, its key kept in memory, and its tokens
+/// kept.
 struct Host {
     _scratch: tempfile::TempDir,
-    state: tempfile::TempDir,
+    folders: tempfile::TempDir,
     host_toml: PathBuf,
     host: String,
     tokens: Arc<Keeping>,
@@ -154,9 +166,12 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     let host_toml = scratch.path().join("host.toml");
     let keys = Arc::new(MemoryStore::default());
     let key = key_for_attach(&host_toml, keys.as_ref(), false).unwrap();
-    let attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default())
+    let mut attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default())
         .await
         .unwrap();
+    for drive in &mut attachment.drives {
+        drive.stores.push(TEST.to_string());
+    }
     write_attachment(&host_toml, &attachment).unwrap();
     let tokens = Arc::new(Keeping {
         attached: AttachedTokens::new(&host_toml, keys, labels()),
@@ -164,7 +179,7 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     });
     Host {
         _scratch: scratch,
-        state: tempfile::tempdir().unwrap(),
+        folders: tempfile::tempdir().unwrap(),
         host_toml,
         host: attachment.host_id,
         tokens,
@@ -203,9 +218,14 @@ const SPOKEN: Spoken = Spoken {
     makers: &[],
 };
 
-/// Opens `test_<drive>` for `host`, in its own state folder.
+/// Opens `test_<drive>` for `host`, with its own data folder and state
+/// folder.
 async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore {
-    let mut opening = Opening::new(host.state.path(), "test", drive, schema(), SPOKEN);
+    let folders = Folders {
+        data: host.folders.path().join("data"),
+        state: host.folders.path().join("state"),
+    };
+    let mut opening = Opening::new(&folders, TEST, drive, schema(), SPOKEN);
     opening.attached = Some(Attached {
         host_toml: host.host_toml.clone(),
         tokens: host.tokens.clone(),

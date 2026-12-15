@@ -7,15 +7,27 @@ A tool's store and its backend: the store's object in the cloud while the host's
 
 ### Requirement: A store's backend follows host.toml
 
-Where a tool gives the path of a `host.toml`, weir SHALL give a store the cloud's object as its backend only where that file names the store's drive. The drive `local`, a drive that `host.toml` does not name, a path where no `host.toml` is, and an opening that gives neither a path nor a sync of the tool's own SHALL each give the store no backend. The opening SHALL answer which backend it took, and for the cloud's object, the host that `host.toml` attaches, as which the store syncs.
+Where a tool gives the path of a `host.toml`, weir SHALL give a store of a drive the cloud's object as its backend only where that file names the drive and lists the store among the drive's stores, and no backend otherwise. An opening that gives neither a path nor a sync of the tool's own SHALL give no backend. The opening SHALL answer which backend it took, and for the cloud's object, the host as which it syncs.
 
 #### Scenario: A drive that host.toml names
-- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names `<drive>`, with the cloud origin `https://cloud.example` and the host `hst-21fe31dfa154a261626bf854046fd227`
+- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names `<drive>` with `stores = ["notes"]`, with the cloud origin `https://cloud.example` and the host `hst-21fe31dfa154a261626bf854046fd227`
 - **THEN** the store's backend is the cloud's object at `https://cloud.example`, as the host `hst-21fe31dfa154a261626bf854046fd227`
 
 #### Scenario: The drive local on an attached host
-- **WHEN** a tool opens `notes_local` with the path of a `host.toml` that names a drive
-- **THEN** the store has no backend
+- **WHEN** a tool opens `notes_local` with the path of a `host.toml` that names the drive `local` with `stores = ["notes"]`
+- **THEN** the store's backend is the cloud's object at the file's cloud origin, as the host that the file attaches
+
+#### Scenario: A drive that holds the store
+- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names `<drive>` with `stores = ["files", "notes"]`
+- **THEN** the store's backend is the cloud's object at the file's cloud origin
+
+#### Scenario: A drive that does not hold the store
+- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names `<drive>` with `stores = ["files"]`
+- **THEN** the store has no backend, and weir asks for no token
+
+#### Scenario: A drive that lists no stores
+- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names `<drive>` and gives it no `stores`
+- **THEN** the store has no backend, and weir asks for no token
 
 #### Scenario: A drive that host.toml does not name
 - **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names only another drive
@@ -27,15 +39,15 @@ Where a tool gives the path of a `host.toml`, weir SHALL give a store the cloud'
 
 ### Requirement: A host.toml that does not read refuses the opening
 
-Where a `host.toml` is at the path the tool gives and weir cannot read it as an attachment, weir SHALL refuse to open a store of a drive other than `local`, naming the file and each refusal, and SHALL make no folder and take no lock. The opening of a store of the drive `local` SHALL NOT read `host.toml`, and SHALL open the store with no backend whatever the file holds.
+Where a `host.toml` is at the path the tool gives and weir cannot read it as an attachment, weir SHALL refuse to open the store, whatever its drive, naming the file and each refusal, and SHALL make no folder and take no lock.
 
 #### Scenario: A host.toml of a later format
-- **WHEN** a tool opens `notes_<drive>`, of a drive other than `local`, with the path of a `host.toml` that names the format `weir-attachment/2`
+- **WHEN** a tool opens `notes_<drive>` with the path of a `host.toml` that names the format `weir-attachment/2`
 - **THEN** weir refuses the opening, naming the file and its `format`
 
 #### Scenario: The drive local beside a host.toml that does not read
 - **WHEN** a tool opens `notes_local` with the path of a `host.toml` that names the format `weir-attachment/2`
-- **THEN** the store opens with no backend, and weir asks for no token
+- **THEN** weir refuses the opening, naming the file and its `format`, and the store's folder is not made
 
 ### Requirement: A store with no backend opens no connection
 
@@ -86,15 +98,15 @@ Where a sync token cannot be had, the connection SHALL fail as one that cannot o
 weir SHALL open a store with the cloud as its backend without waiting on its first connection or its first pull, and SHALL pull from the store's object live once it connects.
 
 #### Scenario: An object that cannot be reached
-- **WHEN** a tool opens `notes_<drive>` whose `host.toml` names `<drive>` and whose cloud origin no server answers
+- **WHEN** a tool opens `notes_<drive>` whose `host.toml` names `<drive>` with `stores = ["notes"]` and whose cloud origin no server answers
 - **THEN** the opening returns with the cloud as the store's backend, and a commit returns once its leader holds it on disk
 
 ### Requirement: A note reaches a second host through the store's object
 
-Against the cloud's Worker, run locally in its local stage from a checkout of boomdrive-cloud, two hosts attached to the Account of one drive SHALL each open the test store of that drive through weir, and an event that the first commits SHALL reach the second's store through the store's object.
+Against the cloud's Worker, run locally in its local stage from a checkout of boomdrive-cloud, two hosts attached to the Account of one drive SHALL each open the test store of that drive through weir, each with the test store listed among the drive's stores of its `host.toml`, and an event that the first commits SHALL reach the second's store through the store's object.
 
 #### Scenario: Two hosts of one drive
-- **WHEN** the stage's member makes a drive and two attach codes, two hosts attach by them, each opens `test_<drive>` in its own state folder, and the first commits `v1.NoteWritten`
+- **WHEN** the stage's member makes a drive and two attach codes, two hosts attach by them, each writes its `host.toml` with `test` added to the drive's stores, each opens `test_<drive>` in its own state folder, and the first commits `v1.NoteWritten`
 - **THEN** the second's store holds that note within 30 seconds, and no file of either store's folder holds a sync token that either host was given
 
 ### Requirement: A connection's open stops at the family's limit
@@ -147,15 +159,15 @@ Where the cloud's object refuses a push of a store, the store SHALL stay open, S
 
 ### Requirement: A store syncs as its tool gives
 
-Where a tool opens a store with a sync of its own, a cloud origin, a principal and a source of sync tokens, weir SHALL give a store of a drive other than `local` the cloud's object at that origin as its backend, synced as that principal, and SHALL read no `host.toml` and no key for it. The opening SHALL answer that backend. A store of the drive `local` SHALL have no backend, and weir SHALL ask the tool's source for no token.
+Where a tool opens a store with a sync of its own, a cloud origin, a principal and a source of sync tokens, weir SHALL give the store, whatever its drive, the cloud's object at that origin as its backend, synced as that principal, and SHALL read no `host.toml` and no key for it. The opening SHALL answer that backend.
 
 #### Scenario: A drive given a sync
 - **WHEN** a tool opens `notes_<drive>` with a sync of its own, with the cloud origin `https://cloud.example` and the principal `principal-1`
 - **THEN** the store's backend is the cloud's object at `https://cloud.example` that the tool gives, as the principal `principal-1`
 
 #### Scenario: The drive local given a sync
-- **WHEN** a tool opens `notes_local` with a sync of its own, commits an event and shuts the store
-- **THEN** the store has no backend, no connection was opened, and the tool's source was asked for no token
+- **WHEN** a tool opens `notes_local` with a sync of its own, with the cloud origin `https://cloud.example` and the principal `principal-1`
+- **THEN** the store's backend is the cloud's object at `https://cloud.example` that the tool gives, as the principal `principal-1`
 
 ### Requirement: An opening gives host.toml or a sync, never both
 
@@ -184,3 +196,23 @@ Where the tool's source gives a token for another store, weir SHALL fail that co
 #### Scenario: A given token of another store
 - **WHEN** the tool's source gives a token of `notes_other` at each ask for a token of `notes_<drive>`
 - **THEN** no upgrade reaches the server, the source is asked again at the next connection, the sync's last error names `notes_other` and `notes_<drive>` and holds no part of the token, and the store stays open
+
+### Requirement: The ledger's copy follows the account that host.toml names
+
+Where a tool gives the path of a `host.toml`, weir SHALL give the ledger's copy of an account, the store `ledger` opened with the account's id in place of a drive's, the cloud's object as its backend where that file's account is that account, whatever drives the file names, and no backend otherwise. The stores that a drive lists SHALL never give the ledger's copy a backend.
+
+#### Scenario: The ledger's copy of the file's account
+- **WHEN** a tool opens `ledger_acct-1` with the path of a `host.toml` whose account is `acct-1`, which names no drive, with the cloud origin `https://cloud.example` and the host `hst-21fe31dfa154a261626bf854046fd227`
+- **THEN** the store's backend is the cloud's object at `https://cloud.example`, as the host `hst-21fe31dfa154a261626bf854046fd227`
+
+#### Scenario: The ledger's copy of another account
+- **WHEN** a tool opens `ledger_acct-2` with the path of a `host.toml` whose account is `acct-1`
+- **THEN** the store has no backend, and weir asks for no token
+
+#### Scenario: A drive that lists the ledger
+- **WHEN** a tool opens `ledger_<drive>` with the path of a `host.toml` whose account is `acct-1` and which names `<drive>` with `stores = ["ledger"]`
+- **THEN** the store has no backend, and weir asks for no token
+
+#### Scenario: The ledger's copy's first connection
+- **WHEN** the ledger's copy `ledger_acct-1` has the cloud as its backend and opens its first connection
+- **THEN** weir asks for a token of `ledger_acct-1` holding none, and the upgrade asks `/sync` with the store's id `ledger_acct-1` and carries `Authorization: Bearer` and the token given

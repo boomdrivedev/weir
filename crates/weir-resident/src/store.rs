@@ -1,9 +1,26 @@
 //! A tool's store for one drive on its host: the store's id, its folder in
-//! the tool's state, its single leader, its client id, commits, and
-//! shutdown (a-tool-opens-its-store-for-a-drive-through-weir-resident).
+//! the tool's data folder or state folder, its single leader, its client
+//! id, commits, and shutdown
+//! (a-tool-opens-its-store-for-a-drive-through-weir-resident). The
+//! account's ledger copy opens the same way, as the store [`LEDGER`] with
+//! the account's id in place of a drive's. A store of a drive syncs while
+//! `host.toml` names its drive and lists the store, and the ledger's copy
+//! while `host.toml` names its account
+//! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+//! a-store-syncs-with-its-object-while-host-toml-names-its-drive).
 //!
-//! A store lives in `<state>/stores/<store id>/`, where LiveStore's leader
-//! keeps the event log and the state. Opening the store takes the folder's
+//! A tool gives weir both its folders, and a store lives in
+//! `stores/<store id>/` of one of them, where LiveStore's leader keeps the
+//! event log and the state. A new store is made in the data folder where
+//! it has no backend, as a history that only its host holds, and in the
+//! state folder where the cloud's object is its backend, as a copy that
+//! the cloud gives back
+//! (a-history-that-only-its-host-holds-lives-in-the-data-folder). A store
+//! opens where it lies, in the data folder and else in the state folder,
+//! whatever its backend, so a drive that joins the cloud keeps its store
+//! where it lies, with nothing moved
+//! (a-drive-joins-the-cloud-by-turning-on-its-sync). weir moves, copies
+//! and removes no store's folder. Opening the store takes the folder's
 //! `leader.lock` and holds it until the store shuts, so only one process
 //! leads the store (each-tool-keeps-its-own-store-for-each-drive).
 //! LiveStore runs the store as tasks on the tool's tokio runtime, and one
@@ -19,6 +36,12 @@
 //! speaks it before LiveStore takes any of them, so that a fault is
 //! refused on the host and never waits on the copy as a refused push
 //! (a-refused-push-waits-on-its-copy-and-is-shown).
+//!
+//! A tool reads the events of its store's log by name, in the log's order,
+//! with each one's number, name and arguments
+//! ([`OpenStore::events`]). The log is the same whatever tables the
+//! tool's schema keeps, so a reader of a store's events reads them alike
+//! in every tool's copy.
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
@@ -29,10 +52,13 @@ use std::time::Duration;
 
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
+use livestore_core::SeqNum;
 use livestore_schema::{EventInput, Schema};
+use livestore_sqlite::EventQuery;
 use livestore_sync::{Leader, Storage, SyncBackendConstructor};
 use livestore_sync_cf::make_ws_sync;
 use livestore_sync_cf::transport::ClientOptions;
+use serde_json::Value;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -43,8 +69,15 @@ use crate::check::{check, Spoken, Unfit};
 use crate::health::{Memory, SyncHealth};
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given};
 
-/// The folder in the tool's state that holds its stores, one subfolder per
-/// store, named by the store's id.
+/// The name of the store whose copy is the account's ledger, `ledger`. It
+/// opens through [`Opening::ledger`] with the account's id in place of a
+/// drive's, so its id is `ledger_<account>`
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account).
+pub use weir_attach::LEDGER;
+
+/// The folder, in the tool's data folder and in its state folder, that
+/// holds its stores, one subfolder per store, named by the store's id
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder).
 pub const STORES: &str = "stores";
 
 /// The lock file that a store's leader holds in the store's folder while
@@ -61,9 +94,6 @@ pub const CLIENT_ID: &str = "client-id";
 /// The session id used by every opening. A session is one process's use of
 /// the store's single client, and each opening starts a new session.
 pub const SESSION: &str = "resident";
-
-/// The id of the drive whose stores never sync.
-pub const LOCAL: &str = "local";
 
 /// How long a commit waits for the store's leader to write its events to
 /// disk.
@@ -111,17 +141,17 @@ impl StoreName {
     }
 }
 
-/// A drive's id: a non-empty string of letters, digits, `-` and `_`. That
-/// is the set of characters LiveStore allows in a store's id, and both a
-/// UUID and `local` fit it.
+/// A drive's id: a non-empty string of letters, digits, `-` and `_`, the
+/// one form of id that `weir-attach` checks for the host's `host.toml`
+/// files too. That is the set of characters LiveStore allows in a store's
+/// id, and both a UUID and `local` fit it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriveId(String);
 
 impl DriveId {
     /// Checks `drive`, or refuses it by name.
     pub fn new(drive: &str) -> Result<DriveId, OpenError> {
-        let taken = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-        if !drive.is_empty() && drive.chars().all(taken) {
+        if weir_attach::is_drive_id(drive) {
             Ok(DriveId(drive.to_string()))
         } else {
             Err(OpenError::Drive(drive.to_string()))
@@ -131,11 +161,6 @@ impl DriveId {
     /// The drive's id.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    /// Whether this is the drive `local`, whose stores never sync.
-    pub fn is_local(&self) -> bool {
-        self.0 == LOCAL
     }
 }
 
@@ -186,9 +211,10 @@ pub enum OpenError {
         /// How long the opening waited.
         within: Duration,
     },
-    /// The folder, its lock or its client id could not be created or read.
+    /// The folder, its lock or its client id could not be created or read,
+    /// or weir could not tell whether the folder is there.
     Folder {
-        /// The store's folder.
+        /// The store's folder, or the folder that weir looked for.
         folder: PathBuf,
         /// What went wrong.
         why: String,
@@ -352,16 +378,91 @@ impl fmt::Display for EndError {
 
 impl std::error::Error for EndError {}
 
-/// What a tool passes to open its store for a drive: among it, beside
-/// the store's schema, the store as the cloud speaks it, against which
-/// each commit's events are checked before LiveStore takes any of them
-/// (a-refused-push-waits-on-its-copy-and-is-shown).
-pub struct Opening {
-    /// The tool's state folder, which contains `stores/`.
+/// An event of a store's log that its tool read by name: its number in the
+/// log, its name and its arguments, as the log holds them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Logged {
+    /// The event's number in the store's log, LiveStore's global sequence
+    /// number: an event later in the log has a higher one.
+    pub number: i64,
+    /// The event's name, `v<N>.<Name>`.
+    pub name: String,
+    /// The event's arguments, as the log holds them, which no check has
+    /// read again.
+    pub args: Value,
+}
+
+/// Why a store did not give the events of its log. Each variant names the
+/// store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadError {
+    /// The store is shut, so its log is not open to read.
+    Shut {
+        /// The store's id.
+        store: String,
+    },
+    /// SQLite could not read the store's log.
+    Log {
+        /// The store's id.
+        store: String,
+        /// SQLite's words, as LiveStore gives them.
+        why: String,
+    },
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadError::Shut { store } => {
+                write!(f, "the store `{store}` is shut, so its log gives no event")
+            }
+            ReadError::Log { store, why } => {
+                write!(f, "the log of the store `{store}` does not read: {why}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ReadError {}
+
+/// How many events of a store's log one read of a page asks for: the size
+/// of LiveStore's own pages of its log.
+const PAGE: usize = 100;
+
+/// The two folders of a tool, of which a store lies in one
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder). Named
+/// fields keep a call from swapping them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Folders {
+    /// The tool's data folder, which keeps what only its host holds: a new
+    /// store with no backend is made in its `stores/`.
+    pub data: PathBuf,
+    /// The tool's state folder, which keeps what the cloud gives back: a
+    /// new store with the cloud's object as its backend is made in its
+    /// `stores/`.
     pub state: PathBuf,
+}
+
+/// What a tool passes to open its store for a drive: among it, both its
+/// folders, of which the store lies in one
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder), and,
+/// beside the store's schema, the store as the cloud speaks it, against
+/// which each commit's events are checked before LiveStore takes any of
+/// them (a-refused-push-waits-on-its-copy-and-is-shown).
+pub struct Opening {
+    /// The tool's data folder and state folder, each of which can contain
+    /// `stores/`.
+    pub folders: Folders,
     /// The store's name.
     pub name: String,
-    /// The drive's id.
+    /// The drive's id, or, for the ledger's copy, the account's id
+    /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account). A
+    /// store of every drive takes its backend by one rule, from
+    /// `host.toml` or from the tool's own sync, whatever the drive's id: a
+    /// store of a drive syncs while `host.toml` names its drive and lists
+    /// the store, and the ledger's copy while `host.toml` names its account
+    /// (a-drive-is-the-same-with-or-without-the-cloud,
+    /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub drive: String,
     /// The store's schema in LiveStore's form: its events, its tables and
     /// each event's materializer.
@@ -382,18 +483,19 @@ pub struct Opening {
 }
 
 impl Opening {
-    /// An opening of the store `name` for the drive `drive`, in the state
-    /// folder `state`, with the schema `schema`, the store as the cloud
-    /// speaks it `spoken`, no `host.toml` and no sync of the tool's own.
+    /// An opening of the store `name` for the drive `drive`, with the
+    /// tool's data folder and state folder `folders`, the schema `schema`,
+    /// the store as the cloud speaks it `spoken`, no `host.toml` and no
+    /// sync of the tool's own.
     pub fn new(
-        state: &Path,
+        folders: &Folders,
         name: &str,
         drive: &str,
         schema: Arc<Schema>,
         spoken: Spoken,
     ) -> Opening {
         Opening {
-            state: state.to_path_buf(),
+            folders: folders.clone(),
             name: name.to_string(),
             drive: drive.to_string(),
             schema,
@@ -401,6 +503,24 @@ impl Opening {
             attached: None,
             given: None,
         }
+    }
+
+    /// An opening of the ledger's copy of the account `account`: the store
+    /// [`LEDGER`] with the account's id in place of a drive's, so its id is
+    /// `ledger_<account>`, with the tool's data folder and state folder
+    /// `folders`, the schema `schema`, the store as the cloud speaks it
+    /// `spoken`, no `host.toml` and no sync of the tool's own. Through a
+    /// `host.toml`, it syncs where the file names the account, whatever its
+    /// drives list
+    /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+    /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    pub fn ledger(
+        folders: &Folders,
+        account: &str,
+        schema: Arc<Schema>,
+        spoken: Spoken,
+    ) -> Opening {
+        Opening::new(folders, LEDGER, account, schema, spoken)
     }
 }
 
@@ -461,12 +581,22 @@ impl fmt::Debug for OpenStore {
 }
 
 /// Opens a store on the current tokio runtime. It checks the name and the
-/// drive, creates the folder, takes the folder's lock without waiting,
-/// waits until LiveStore's lock is free, reads the client id or creates
-/// and saves one, and boots LiveStore's leader on the folder and the
-/// session. The task that owns shutdown runs on `tasks` and shuts the
-/// store when `stop` is cancelled or the tool shuts it, whichever comes
-/// first.
+/// drive, works out the store's backend, finds the store's folder,
+/// creates it, takes the folder's lock without waiting, waits until
+/// LiveStore's lock is free, reads the client id or creates and saves
+/// one, and boots LiveStore's leader on the folder and the session. The
+/// task that owns shutdown runs on `tasks` and shuts the store when `stop`
+/// is cancelled or the tool shuts it, whichever comes first.
+///
+/// The store's folder is `stores/<store id>/` of the data folder where it
+/// is there, else of the state folder where it is there, whatever the
+/// store's backend (a-drive-joins-the-cloud-by-turning-on-its-sync).
+/// Where neither is, it is the data folder's for a store with no backend,
+/// and the state folder's for one with the cloud's object as its backend
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder). Where
+/// weir cannot tell whether a folder is there, the opening is refused
+/// with [`OpenError::Folder`], naming that folder, before any folder is
+/// made or lock taken.
 ///
 /// LiveStore's leader takes its lock without waiting, and a child process
 /// forked while the store was last open can still hold a copy of it. So,
@@ -496,7 +626,12 @@ pub(crate) async fn open_with(
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
     let id = store_id(&name, &drive);
-    let backend = backend_of(&drive, opening.attached.as_ref(), opening.given.as_ref())?;
+    let backend = backend_of(
+        &name,
+        &drive,
+        opening.attached.as_ref(),
+        opening.given.as_ref(),
+    )?;
     let principal = match &backend {
         Backend::Cloud { host, .. } => Some(host.clone()),
         Backend::Given { principal, .. } => Some(principal.clone()),
@@ -508,7 +643,7 @@ pub(crate) async fn open_with(
         .map(|attached| attached.tokens)
         .or(opening.given.map(|given| given.tokens));
     let (sync, memory) = leader_sync(&backend, &id, tokens, &halt, make)?;
-    let folder = opening.state.join(STORES).join(&id);
+    let folder = folder_of(&opening.folders, &id, &backend)?;
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
         why,
@@ -603,7 +738,10 @@ impl OpenStore {
         &self.id
     }
 
-    /// The store's folder.
+    /// The store's folder: `stores/<store id>/` of the tool's data folder
+    /// or of its state folder, where the store lay at its opening, or where
+    /// its opening made it
+    /// (a-history-that-only-its-host-holds-lives-in-the-data-folder).
     pub fn folder(&self) -> &Path {
         &self.folder
     }
@@ -737,6 +875,61 @@ impl OpenStore {
         }
     }
 
+    /// Each event of the store's log whose name is one of `names`, in the
+    /// log's order, with its number, its name and its arguments, however
+    /// long the log is. It reads the log that LiveStore's leader keeps in
+    /// the store's folder, the same whatever tables the tool's schema
+    /// keeps, a page of [`PAGE`] events at a time from the last event read
+    /// until a page comes back short, and leaves out the events that
+    /// LiveStore keeps on the client alone, which never reach the cloud.
+    /// No name asks for no event.
+    ///
+    /// A store that is shut refuses with [`ReadError::Shut`], and a log that
+    /// SQLite cannot read with [`ReadError::Log`], each naming the store.
+    pub fn events(&self, names: &[&str]) -> Result<Vec<Logged>, ReadError> {
+        let Some(leader) = self.leader() else {
+            return Err(ReadError::Shut {
+                store: self.id.clone(),
+            });
+        };
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let filter: Vec<String> = names.iter().map(ToString::to_string).collect();
+        let mut read = Vec::new();
+        let mut since = SeqNum::ROOT;
+        loop {
+            let query = EventQuery {
+                since: Some(since),
+                filter: Some(filter.clone()),
+                batch_size: Some(PAGE),
+                include_client_only: false,
+                ..EventQuery::default()
+            };
+            let page = leader
+                .db()
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .query_events(&query)
+                .map_err(|error| ReadError::Log {
+                    store: self.id.clone(),
+                    why: error.to_string(),
+                })?;
+            let short = page.len() < PAGE;
+            if let Some(last) = page.last() {
+                since = last.seq_num;
+            }
+            read.extend(page.into_iter().map(|event| Logged {
+                number: event.seq_num.global,
+                name: event.name,
+                args: event.args,
+            }));
+            if short {
+                return Ok(read);
+            }
+        }
+    }
+
     /// Shuts the store, once: the session drains, the leader stops, and
     /// then the locks are released. Returns when shutdown has finished,
     /// whether this call, an earlier call or the stop token started it, so
@@ -821,6 +1014,38 @@ async fn end(
     let _ = lock.unlock();
     drop(lock);
     ended.send_replace(Some(done));
+}
+
+/// The folder of the store `id`: `stores/<id>` of the data folder where it
+/// is there, else of the state folder where it is there, so a store opens
+/// where it lies (a-drive-joins-the-cloud-by-turning-on-its-sync). Where
+/// neither is, the data folder's for a store with no backend, a history
+/// that only its host holds, and the state folder's for one with the
+/// cloud's object as its backend, a copy that the cloud gives back
+/// (a-history-that-only-its-host-holds-lives-in-the-data-folder).
+///
+/// A file or a link there counts as there. A look that fails refuses,
+/// naming the folder looked for, since a look read as not there would
+/// make a second store in the other folder.
+fn folder_of(folders: &Folders, id: &str, backend: &Backend) -> Result<PathBuf, OpenError> {
+    let data = folders.data.join(STORES).join(id);
+    let state = folders.state.join(STORES).join(id);
+    for folder in [&data, &state] {
+        match folder.try_exists() {
+            Ok(true) => return Ok(folder.clone()),
+            Ok(false) => {}
+            Err(error) => {
+                return Err(OpenError::Folder {
+                    folder: folder.clone(),
+                    why: format!("weir could not tell whether the store is there: {error}"),
+                })
+            }
+        }
+    }
+    Ok(match backend {
+        Backend::None => data,
+        Backend::Cloud { .. } | Backend::Given { .. } => state,
+    })
 }
 
 /// Returns once nobody holds the lock at `path`, which another process may

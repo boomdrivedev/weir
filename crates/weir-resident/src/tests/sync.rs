@@ -45,7 +45,7 @@ use weir_bounded::{Halt, TRY_FOR};
 use super::backend::{attachment, failed, refused_key, Refusing};
 use super::commit::failing_on_the_leader;
 use super::health::once;
-use super::{note, runtime, schema, spoken, Asked, HOST};
+use super::{folders, note, runtime, schema, spoken, Asked, HOST};
 use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
 use crate::sync::{
@@ -57,6 +57,9 @@ const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
 /// The id of the tests' store.
 const STORE: &str = "notes_7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+/// The id of the ledger's copy of the tests' account, `acct-1`.
+const LEDGER_COPY: &str = "ledger_acct-1";
 
 /// One upgrade that the fake sync server received: its path, its query
 /// and its `authorization` header.
@@ -298,22 +301,23 @@ impl Tokens for Giving {
     }
 }
 
-/// Opens `notes_<drive>` in `state`, with `tokens` as the token source and
-/// a `host.toml` in `scratch` that names the drive at `origin`.
+/// Opens `notes_<drive>` with the folders of `root`, with `tokens` as the
+/// token source and a `host.toml` in `scratch` that names the drive at
+/// `origin`.
 async fn synced(
-    state: &Path,
+    root: &Path,
     scratch: &Path,
     origin: &str,
     tokens: Arc<dyn Tokens>,
     tasks: &TaskTracker,
 ) -> OpenStore {
-    synced_with(schema(), state, scratch, origin, tokens, tasks).await
+    synced_with(schema(), root, scratch, origin, tokens, tasks).await
 }
 
 /// Opens `notes_<drive>` with `schema` as [`synced`] opens it.
 async fn synced_with(
     schema: Arc<Schema>,
-    state: &Path,
+    root: &Path,
     scratch: &Path,
     origin: &str,
     tokens: Arc<dyn Tokens>,
@@ -321,7 +325,7 @@ async fn synced_with(
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment(origin, &[DRIVE])).unwrap();
-    let mut opening = Opening::new(state, "notes", DRIVE, schema, spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema, spoken());
     opening.attached = Some(Attached { host_toml, tokens });
     open(opening, tasks, CancellationToken::new())
         .await
@@ -390,16 +394,16 @@ impl Tokens for OfAnother {
     }
 }
 
-/// Opens `notes_<drive>` in `state` with a sync of the test's own at
-/// `origin`, as `principal-1`, with `tokens` as the tool's source of
-/// tokens, and with no `host.toml`.
+/// Opens `notes_<drive>` with the folders of `root` and a sync of the
+/// test's own at `origin`, as `principal-1`, with `tokens` as the tool's
+/// source of tokens, and with no `host.toml`.
 async fn given_synced(
-    state: &Path,
+    root: &Path,
     origin: &str,
     tokens: Arc<dyn Tokens>,
     tasks: &TaskTracker,
 ) -> OpenStore {
-    let mut opening = Opening::new(state, "notes", DRIVE, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
     opening.given = Some(Given {
         origin: Origin::of_address(origin).unwrap(),
         principal: "principal-1".to_string(),
@@ -835,6 +839,36 @@ fn the_first_connection() {
         assert_eq!(tokens.asks()[0], (STORE.to_string(), None));
         assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
         assert!(!format!("{store:?}").contains("token-1"), "{store:?}");
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn the_ledgers_copys_first_connection() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let server = FakeSync::serve(Answer::Holds).await;
+        let tasks = TaskTracker::new();
+        let tokens = Giving::new(&["token-1"]);
+        let host_toml = scratch.path().join("host.toml");
+        write_attachment(&host_toml, &attachment(&server.origin, &[])).unwrap();
+        let mut opening = Opening::ledger(&folders(state.path()), "acct-1", schema(), spoken());
+        opening.attached = Some(Attached {
+            host_toml,
+            tokens: tokens.clone(),
+        });
+        let store = open(opening, &tasks, CancellationToken::new())
+            .await
+            .expect("the store opens");
+        assert_eq!(store.id(), LEDGER_COPY);
+        let upgrades = server.upgrades_once(1).await;
+        assert_eq!(tokens.asks()[0], (LEDGER_COPY.to_string(), None));
+        assert_eq!(upgrades[0].path, "/sync");
+        assert_eq!(
+            upgrades[0].query.as_deref(),
+            Some(format!("storeId={LEDGER_COPY}&transport=ws").as_str())
+        );
+        assert_eq!(upgrades[0].authorization.as_deref(), Some("Bearer token-1"));
         store.shut().await.unwrap();
     });
 }

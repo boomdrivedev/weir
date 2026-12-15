@@ -1,19 +1,19 @@
-//! Each body is checked against its version 1 JSON Schema, which the
+//! Each body is checked against its version 3 JSON Schema, which the
 //! generated Rust holds
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 
 use serde_json::{json, Value};
 
-use crate::bodies::{check, v1, Body};
+use crate::bodies::{check, v3, Body};
 
 /// The text of a body's file, as the generated Rust holds it.
 fn file(body: Body) -> &'static str {
-    v1::SCHEMA
+    v3::SCHEMA
         .files
         .iter()
         .find(|(name, _)| *name == body.name())
         .map(|(_, text)| *text)
-        .unwrap_or_else(|| panic!("version 1 holds no body {}", body.name()))
+        .unwrap_or_else(|| panic!("version 3 holds no body {}", body.name()))
 }
 
 #[test]
