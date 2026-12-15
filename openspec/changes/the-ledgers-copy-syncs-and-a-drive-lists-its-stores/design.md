@@ -2,11 +2,13 @@
 
 ## Context
 
-The bolt `weir-syncs-while-host-toml-names-them` stands at `966eb7f1`,
-before main's #52 (`weir-resolves-each-tools-drive-and-lists-every-drive-the-host-keeps`)
+The bolt `weir-syncs-while-host-toml-names-them` holds main at
+`2cefaca7` (#65, `03e797ff`): main's #52
+(`weir-resolves-each-tools-drive-and-lists-every-drive-the-host-keeps`)
 and #63 (`weir-attach-reads-a-follows-releases`), whose code this change
-mends. The change's branch takes main at `2cefaca7` in its first commit,
-so the change builds on that code, and the bolt takes main with it.
+mends. The change builds on the bolt's head. The follow's read of
+releases that #63 adds reads no drive's stores and no `host.toml`, so
+this change leaves it as it is.
 
 In `weir-attach`, `Drive::stores` is an `Option<Vec<String>>`, and
 `Drive::holds` answers true for every store where it is `None`. The
