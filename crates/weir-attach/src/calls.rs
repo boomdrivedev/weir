@@ -1,8 +1,8 @@
-//! The five version 3 calls to the cloud's Worker: attach, sync token,
-//! forge token, file uploads and file downloads. Each is an async call on
-//! its caller's tokio runtime, of one thread or of several. The crate
-//! starts no runtime and no thread, and runs no part of a call as a
-//! blocking task of its own
+//! The six version 3 calls to the cloud's Worker: attach, sync token,
+//! forge token, file uploads, file downloads and the follow's read of
+//! releases. Each is an async call on its caller's tokio runtime, of one
+//! thread or of several. The crate starts no runtime and no thread, and
+//! runs no part of a call as a blocking task of its own
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
@@ -95,6 +95,7 @@ use crate::bodies::{check, v3, Body, VERSION};
 use crate::downloads::FileDownloads;
 use crate::error::{Call, CallError, Failure};
 use crate::files::StoreFile;
+use crate::follows::FollowReleases;
 use crate::key::HostKey;
 use crate::origin::Origin;
 use crate::policy::{Policy, LONGEST_WAIT};
@@ -725,6 +726,53 @@ pub(crate) async fn ask_file_downloads(
         Ask::new(call, origin, (Body::FileDownloadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
         |answer: v3::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
+        halt,
+        Some(policy),
+    )
+    .await
+}
+
+/// Asks the Worker at `origin` for the releases of `repository`, an
+/// `owner/name`, that the follow `follow` of the drive `drive` reads, under
+/// `policy`, each try signing a statement of its own with `key` over the
+/// drive, the follow and the repository, at `time` with the time the call
+/// has run added, and timed out at `limit`. The request is held to its
+/// schema before any try, and the answer is given whole, no move checked.
+pub(crate) async fn ask_follow_releases(
+    labels: &CallLabels,
+    origin: &Origin,
+    key: &HostKey,
+    drive: &str,
+    follow: &str,
+    repository: &str,
+    time: i64,
+    halt: &Halt,
+    limit: Duration,
+    policy: &Policy,
+) -> Result<FollowReleases, CallError> {
+    let call = Call::FollowReleases;
+    let request = v3::FollowReleasesRequest {
+        drive: drive.to_string().into(),
+        follow: follow.to_string().into(),
+        repository: repository.to_string().into(),
+    };
+    asked(
+        Ask::new(call, origin, (Body::FollowReleasesRequest, &request), limit)?,
+        |run| {
+            statement(
+                labels,
+                key,
+                origin.as_str(),
+                time.saturating_add(run),
+                call,
+                &[
+                    ("drive", drive),
+                    ("follow", follow),
+                    ("repository", repository),
+                ],
+            )
+        },
+        |answer: v3::FollowReleasesAnswer| FollowReleases::of_answer(answer, repository),
         halt,
         Some(policy),
     )

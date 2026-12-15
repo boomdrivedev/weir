@@ -27,14 +27,15 @@
 //!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
 //!   No file in the clear, error or debug form holds a byte of one
 //!   (no-record-of-weirs-holds-a-secret).
-//! - The crate makes the five version 3 calls to the cloud's Worker, each
+//! - The crate makes six version 3 calls to the cloud's Worker, each
 //!   posted to `/host/v3/<call>`, the newest version of the calls and the
 //!   one whose bodies alone it sends and reads
 //!   (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
-//!   attach, sync token, forge token, file uploads and file downloads. The
-//!   statement keeps its form, `<word>.v1 <name>`, at every version, and
-//!   the socket's upgrade keeps `/host/v1/connect`. The
-//!   first three are signed by the host's key; the file uploads and file
+//!   attach, sync token, forge token, file uploads, file downloads and the
+//!   follow's read of releases. The statement keeps its form,
+//!   `<word>.v1 <name>`, at every version, and the socket's upgrade keeps
+//!   `/host/v1/connect`. The attach, the two token calls and the follow's
+//!   read are signed by the host's key; the file uploads and file
 //!   downloads calls are each made on a store's sync token, which its
 //!   caller holds, with no statement
 //!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive). Each
@@ -55,6 +56,16 @@
 //!   (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //!   cloud's). No error and no debug form holds a download's URL or the
 //!   sync token (no-record-of-weirs-holds-a-secret).
+//! - The crate gives a host's read of one follow's releases: the releases
+//!   of one repository that a drive's follow reads, on the follow's
+//!   channel, through the cloud, and nothing else of the publishing drive
+//!   (a-follow-reads-releases-and-nothing-else-of-the-drive). The read is
+//!   signed by the host's key, its statement over the drive, the follow
+//!   and the repository formed by the crate alone
+//!   (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
+//!   weir gives each move whole and checks none: the caller checks each
+//!   signed move before it reports a version. weir keeps nothing of the
+//!   answer past the call (no-crate-keeps-state-or-outlives-its-call).
 //! - The crate builds the signed upgrade for the host's version 1 socket.
 //!   The caller opens the socket; weir sends nothing for it.
 //!
@@ -69,6 +80,7 @@ mod downloads;
 mod drives;
 mod error;
 mod files;
+mod follows;
 mod key;
 mod keychain;
 mod origin;
@@ -93,6 +105,7 @@ pub use drives::{
 };
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
+pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
