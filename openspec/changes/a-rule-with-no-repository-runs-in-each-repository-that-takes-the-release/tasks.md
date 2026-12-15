@@ -102,7 +102,7 @@ design.md, design.md holds.
 
 ## 3. The inbox takes a rule's own signal with no move
 
-- [ ] 3.1 `weir-signals`' write of what a take gives it no longer
+- [x] 3.1 `weir-signals`' write of what a take gives it no longer
   refuses an own signal of no nature that comes with no rule's move;
   every other check of a rule's own signal stays (design decision 5).
   `src/tests/rules.rs`'s `a_signal_of_no_nature_with_no_rules_move`
