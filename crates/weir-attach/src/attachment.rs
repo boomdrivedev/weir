@@ -26,6 +26,13 @@ pub const FORMAT: &str = "weir-attachment/1";
 /// `host.toml`, and only a `host.toml` that it wrote itself.
 pub const ATTACH_LINE: &str = "# Written by the host's attach: attach again to change it.";
 
+/// The name of the store whose copy is the account's ledger. It opens with
+/// the account's id in place of a drive's, and syncs while `host.toml`
+/// names its account, never through a drive's stores
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+/// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+pub const LEDGER: &str = "ledger";
+
 /// weir's own top-level keys in `host.toml`.
 const OWN_KEYS: [&str; 5] = ["format", "host_id", "account_id", "cloud_origin", "drives"];
 
@@ -44,6 +51,21 @@ pub struct Attachment {
     pub tools: toml::Table,
 }
 
+impl Attachment {
+    /// Whether the store `name` of `scope` syncs through this file: for
+    /// [`LEDGER`], whether `scope` is the file's account; for any other
+    /// store, whether a drive of the file whose id is `scope` lists it
+    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    pub fn syncs(&self, name: &str, scope: &str) -> bool {
+        if name == LEDGER {
+            return self.account_id == scope;
+        }
+        self.drives
+            .iter()
+            .any(|drive| drive.id == scope && drive_syncs(&drive.stores, name))
+    }
+}
+
 /// A drive the host serves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drive {
@@ -60,13 +82,16 @@ impl Drive {
     /// Whether the drive holds the store `store`: whether its `stores`
     /// names it.
     pub fn holds(&self, store: &str) -> bool {
-        holds(&self.stores, store)
+        self.stores.iter().any(|name| name == store)
     }
 }
 
-/// Whether a drive whose `stores` are `stores` holds the store `store`.
-pub(crate) fn holds(stores: &[String], store: &str) -> bool {
-    stores.iter().any(|name| name == store)
+/// Whether a drive whose stores are `stores` makes the store `name` sync:
+/// where the stores list it and it is not [`LEDGER`], whose copy follows
+/// the account and not a drive
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+pub(crate) fn drive_syncs(stores: &[String], name: &str) -> bool {
+    name != LEDGER && stores.iter().any(|store| store == name)
 }
 
 /// One problem with a `host.toml`: the key at fault, and why.

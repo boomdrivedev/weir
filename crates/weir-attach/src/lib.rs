@@ -95,7 +95,7 @@ mod uploads;
 
 pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
-    Refusal, ATTACH_LINE, FORMAT,
+    Refusal, ATTACH_LINE, FORMAT, LEDGER,
 };
 pub use calls::{attach, ForgeToken};
 pub use downloads::{file_downloads, Download, FileDownload, FileDownloads};

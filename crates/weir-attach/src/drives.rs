@@ -12,7 +12,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::attachment::{holds, kind, read_attachment, texts, AttachmentError, Refusal};
+use crate::attachment::{drive_syncs, kind, read_attachment, texts, AttachmentError, Refusal};
 
 /// The name of each `host.toml` of the folder: the host's own, at its top,
 /// and each account's, in the account's folder under [`ACCOUNTS`].
@@ -333,13 +333,13 @@ impl KeptDrive {
     }
 
     /// Whether the store `store` of the drive syncs: where an account's
-    /// `host.toml` names the drive and the drive holds the store
-    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
-    /// a-drive-that-gives-no-stores-holds-every-store).
+    /// `host.toml` names the drive and lists the store among its stores,
+    /// and never for [`LEDGER`](crate::LEDGER), whose copy follows the
+    /// account (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub fn syncs(&self, store: &str) -> bool {
         self.account
             .as_ref()
-            .is_some_and(|account| holds(&account.stores, store))
+            .is_some_and(|account| drive_syncs(&account.stores, store))
     }
 }
 

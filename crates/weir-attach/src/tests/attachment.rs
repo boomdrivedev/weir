@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
-    Origin, Refusal,
+    Origin, Refusal, LEDGER,
 };
 
 /// The `host.toml` of an attached host, as the attach writes it.
@@ -360,4 +360,21 @@ fn stores_a_drive_holds() {
             .collect();
         assert_eq!(holds, held, "{stores}");
     }
+}
+
+/// A file of `acct-1` whose drive `d1` lists `ledger` and `notes` syncs
+/// `notes` of `d1` and the ledger's copy of `acct-1` alone
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+#[test]
+fn syncs_the_ledgers_copy_of_its_account() {
+    let text = ATTACHED.replace(
+        "id = \"7c9e6679-7425-40de-944b-e07fc1f90ae7\"\nname = \"atlas\"\n",
+        "id = \"d1\"\nstores = [\"ledger\", \"notes\"]\n",
+    );
+    let attachment = read(&text);
+    assert_eq!(LEDGER, "ledger");
+    assert!(attachment.syncs("notes", "d1"));
+    assert!(attachment.syncs(LEDGER, "acct-1"));
+    assert!(!attachment.syncs(LEDGER, "d1"));
+    assert!(!attachment.syncs(LEDGER, "acct-2"));
 }
