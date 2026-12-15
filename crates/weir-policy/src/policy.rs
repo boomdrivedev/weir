@@ -58,6 +58,36 @@ pub enum Outcome {
     Drop(String),
 }
 
+impl Outcome {
+    /// The repositories where the outcome runs for a capture's stated
+    /// facts.
+    pub fn repositories(&self, stated: &Facts) -> Vec<String> {
+        match self {
+            Outcome::Launch {
+                repository: Some(repository),
+                ..
+            } => vec![repository.clone()],
+            Outcome::Launch {
+                repository: None, ..
+            } => {
+                let mut repositories: Vec<String> = Vec::new();
+                for value in stated.get(OFFERED_TO).unwrap_or_default() {
+                    if let Value::Text(repository) = value {
+                        if !repository.is_empty() && !repositories.contains(repository) {
+                            repositories.push(repository.clone());
+                        }
+                    }
+                }
+                repositories
+            }
+            Outcome::Person(_) | Outcome::Drop(_) => Vec::new(),
+        }
+    }
+}
+
+/// The stated fact that names each repository a release is offered to.
+const OFFERED_TO: &str = "offered_to";
+
 /// A rule's priority, one of the five levels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Priority {

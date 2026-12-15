@@ -47,7 +47,7 @@ design.md, design.md holds.
   `rules[0].when.fact`. True when
   `devenv shell -- moon run policy:test-files -- tests::read_policy::`
   passes.
-- [ ] 1.3 `Outcome::repositories(&self, stated: &Facts) -> Vec<String>`
+- [x] 1.3 `Outcome::repositories(&self, stated: &Facts) -> Vec<String>`
   gives where a launch runs for a capture's stated facts: the
   repository a launch names, alone, whatever the facts state; for a
   launch that names none, each text value of `offered_to` that is not
