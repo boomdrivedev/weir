@@ -14,7 +14,7 @@
 //! sha256 content hash the built-in adapters key files by
 //! (the-built-in-adapters-speak-the-contract-like-any-adapter); the cut of
 //! an own excerpt (the-excerpt-cut-is-one-function); the capture's record,
-//! `weir-capture/1`, in recutils
+//! `weir-capture/2`, in recutils
 //! (records-are-recutils-at-rest-and-json-in-flight); `take`, the seven
 //! steps a host takes lines in, through the inbox and the raw bank the
 //! host hands it; and the report of a run, an intake or an import, written

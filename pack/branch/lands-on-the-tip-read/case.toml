@@ -7,7 +7,7 @@ stale_after_seconds = 60
 
 [start]
 "inbox/captures/release/acme/v0/capture.rec" = """
-format: weir-capture/1
+format: weir-capture/2
 key: release/acme/v0
 source: releases
 """
@@ -19,7 +19,7 @@ what = "take release/acme/v1"
 [write.add]
 path = "inbox/captures/release/acme/v1/capture.rec"
 text = """
-format: weir-capture/1
+format: weir-capture/2
 key: release/acme/v1
 source: releases
 """
@@ -34,12 +34,12 @@ asked_by = "host@one"
 
 [expect.tip]
 "inbox/captures/release/acme/v0/capture.rec" = """
-format: weir-capture/1
+format: weir-capture/2
 key: release/acme/v0
 source: releases
 """
 "inbox/captures/release/acme/v1/capture.rec" = """
-format: weir-capture/1
+format: weir-capture/2
 key: release/acme/v1
 source: releases
 """

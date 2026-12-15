@@ -661,7 +661,7 @@ impl InboxAt {
     }
 }
 
-/// The one `weir-capture/1` record of the `capture.rec` at `path`, which
+/// The one `weir-capture/2` record of the `capture.rec` at `path`, which
 /// names the key its folder is (each-capture-lies-where-its-key-fixes).
 fn read_capture(path: &str, text: &str, key: &Key) -> Result<Capture, InboxError> {
     let records = records(path, text, &[Format::Capture])?;

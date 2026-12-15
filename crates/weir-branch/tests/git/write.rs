@@ -157,7 +157,7 @@ fn nothing_to_write() {
         "inbox",
         &[(
             "inbox/captures/release/acme/v1/capture.rec",
-            "format: weir-capture/1\n",
+            "format: weir-capture/2\n",
         )],
         "start",
         "operator@one",
@@ -171,7 +171,7 @@ fn nothing_to_write() {
             if tip.expect("a tip").file(path).unwrap().is_some() {
                 return Ok(Files::new());
             }
-            Ok(write_of(&[(path, "format: weir-capture/1\n")]))
+            Ok(write_of(&[(path, "format: weir-capture/2\n")]))
         },
     )
     .unwrap();
@@ -308,7 +308,7 @@ fn only_the_writes_files_change() {
         .map(|n| {
             (
                 format!("inbox/captures/c{n}/capture.rec"),
-                format!("format: weir-capture/1\nkey: c{n}\n"),
+                format!("format: weir-capture/2\nkey: c{n}\n"),
             )
         })
         .collect();
@@ -361,7 +361,7 @@ fn the_commits_message() {
             |_| {
                 Ok(write_of(&[(
                     "inbox/captures/release/acme/v1/capture.rec",
-                    "format: weir-capture/1\nkey: release/acme/v1\n",
+                    "format: weir-capture/2\nkey: release/acme/v1\n",
                 )]))
             },
         )
