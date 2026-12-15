@@ -26,14 +26,25 @@
 //! that the pinned copy marks stable
 //! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
 //! each-tool-offers-only-schema-versions-the-cloud-speaks).
+//!
+//! [`Teams`] reads each team of the account from the team events of the
+//! copy's log, in the log's order, and gives the teams that stand at a
+//! moment, each with its members by their member ids, found by the name
+//! that a file writes after `@`. A copy whose team events do not fold
+//! answers no team
+//! (weir-ledger-reads-each-teams-members-from-the-copys-log,
+//! a-ledger-copy-whose-team-events-do-not-fold-answers-no-team,
+//! a-gate-counts-an-approval-only-from-its-teams).
 #![deny(missing_docs)]
 
 #[rustfmt::skip]
 #[path = "events/mod.rs"]
 mod events;
 mod opening;
+mod teams;
 
 pub use opening::{opening, schema, spoken, SPOKEN};
+pub use teams::{Fault, Members, Standing, Team, Teams, Unread};
 
 #[cfg(test)]
 mod tests;

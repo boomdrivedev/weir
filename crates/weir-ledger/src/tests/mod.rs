@@ -13,6 +13,7 @@ use weir_schema::{check_schema, read_schema, Form, Schema};
 mod events;
 mod names;
 mod opening;
+mod teams;
 
 /// The variable that names the folder of the published schemas at the
 /// commit weir pins.
@@ -69,6 +70,16 @@ pub(crate) fn team(n: u32) -> String {
     format!("team-00000000-0000-4000-8000-{n:012x}")
 }
 
+/// The member `n` of the tests, whom a test names `m<n>`: `mbr-` and a
+/// UUID in lower case.
+pub(crate) fn member(n: u32) -> String {
+    format!("mbr-00000000-0000-4000-9000-{n:012x}")
+}
+
+/// A digest of a team's previous event, of the form its check takes.
+pub(crate) const PREVIOUS: &str =
+    "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+
 /// The time `hh:mm` on the tests' day, in RFC 3339.
 pub(crate) fn at(hhmm: &str) -> String {
     format!("2026-12-14T{hhmm}:00Z")
@@ -103,4 +114,42 @@ pub(crate) fn runtime() -> tokio::runtime::Runtime {
         .enable_all()
         .build()
         .expect("a runtime")
+}
+
+/// The arguments of a `v3.TeamRenamed` of the team `team` to `name` at
+/// `at`.
+pub(crate) fn renamed(team: &str, name: &str, at: &str) -> Value {
+    json!({
+        "team": team,
+        "name": name,
+        "description": "",
+        "previous": PREVIOUS,
+        "by": SIGNER,
+        "signature": SIGNATURE,
+        "at": at,
+    })
+}
+
+/// The arguments of a `v3.TeamMemberAdded` or a `v3.TeamMemberRemoved` of
+/// `member` on the team `team` at `at`.
+pub(crate) fn of_member(team: &str, member: &str, at: &str) -> Value {
+    json!({
+        "team": team,
+        "member": member,
+        "previous": PREVIOUS,
+        "by": SIGNER,
+        "signature": SIGNATURE,
+        "at": at,
+    })
+}
+
+/// The arguments of a `v3.TeamRemoved` of the team `team` at `at`.
+pub(crate) fn removed(team: &str, at: &str) -> Value {
+    json!({
+        "team": team,
+        "previous": PREVIOUS,
+        "by": SIGNER,
+        "signature": SIGNATURE,
+        "at": at,
+    })
 }
