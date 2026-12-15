@@ -6,11 +6,15 @@
 //! A case is data alone, so any implementation of the protocol runs it the
 //! same way: a runner makes a bare repository standing for the remote, or
 //! for a repository with no remote, in a temporary folder, seeds the
-//! branch `inbox` with the case's start, places the lock the case names,
-//! asks for each write in turn, lands each meanwhile write itself with
-//! git's plumbing after the writer's read, and compares each outcome and
-//! its tries, every commit after the start and the last tip's files with
-//! what the case expects.
+//! branch `inbox` with the case's start, and, where the branch has a
+//! remote, fetches `inbox` into the writer's copy once and then lands each
+//! write the case lands after that fetch with git's plumbing, so the
+//! copy's tip is the start and the remote's may be past it
+//! (sluice-host-alone-fetches-and-only-when-an-act-asks). It then places
+//! the lock the case names, asks for each write in turn, lands each
+//! meanwhile write itself with git's plumbing after the writer's read, and
+//! compares each outcome and its tries, every commit after the start and
+//! the last tip's files with what the case expects.
 
 // Each case is read whole here, to hold its shape; its fields are read by
 // the run of the cases against git, in tests/git/pack.rs.
@@ -28,7 +32,7 @@ use serde::Deserialize;
 const PROTOCOL: std::ops::RangeInclusive<u32> = 44..=50;
 
 /// The cases the pack holds at least.
-const NAMED: [&str; 11] = [
+const NAMED: [&str; 12] = [
     "lands-on-the-tip-read",
     "first-write-makes-the-branch",
     "two-writes-from-one-tip",
@@ -40,6 +44,7 @@ const NAMED: [&str; 11] = [
     "recfix-refuses-a-record",
     "a-held-lock-let-go",
     "a-stale-lock-broken",
+    "a-copy-behind-the-remote",
 ];
 
 #[derive(Clone, Debug, Deserialize)]
@@ -50,9 +55,21 @@ struct Case {
     bound: Option<u32>,
     stale_after_seconds: u64,
     start: Option<BTreeMap<String, String>>,
+    after_fetch: Option<Vec<AfterFetch>>,
     lock: Option<StartLock>,
     write: Vec<CaseWrite>,
     expect: Expect,
+}
+
+/// A write another machine lands on the remote after the copy's fetch,
+/// before the case's first write.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AfterFetch {
+    who: String,
+    what: String,
+    add: Option<Add>,
+    append: Option<Append>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -192,6 +209,21 @@ fn read_case(name: &str, text: &str) -> Result<Case, String> {
     if case.write.is_empty() {
         return Err(format!("{at}: no write is asked for"));
     }
+    if let Some(after_fetch) = &case.after_fetch {
+        if !case.remote {
+            return Err(format!(
+                "{at}: `after_fetch` names writes landed after the copy's fetch, and the \
+                 branch has no remote"
+            ));
+        }
+        for (n, after) in after_fetch.iter().enumerate() {
+            rule(
+                &after.add,
+                &after.append,
+                &format!("{at}: after_fetch {}", n + 1),
+            )?;
+        }
+    }
     if case.expect.write.len() != case.write.len() {
         return Err(format!(
             "{at}: {} writes and {} expected",
@@ -300,6 +332,31 @@ fn a_case_read() {
     assert!(refused.contains("when"), "{refused}");
 }
 
+/// A write landed after the copy's fetch, as a case names it.
+const AFTER_FETCH: &str = r#"
+[[after_fetch]]
+who = "curation@two"
+what = "propose item-1"
+
+[after_fetch.add]
+path = "inbox/items/item-1/item.rec"
+text = "format: weir-item/1\n"
+"#;
+
+#[test]
+fn writes_after_the_fetch_with_no_remote() {
+    let text = fs::read_to_string(pack().join("a-branch-with-no-remote/case.toml")).unwrap();
+    assert!(!read_case("a-branch-with-no-remote", &text).unwrap().remote);
+    let refused = read_case("x", &format!("{text}{AFTER_FETCH}")).unwrap_err();
+    assert!(refused.contains("pack/branch/x"), "{refused}");
+    assert!(refused.contains("after_fetch"), "{refused}");
+
+    // The same writes on a branch with a remote are read.
+    let text = fs::read_to_string(pack().join("lands-on-the-tip-read/case.toml")).unwrap();
+    let case = read_case("lands-on-the-tip-read", &format!("{text}{AFTER_FETCH}")).unwrap();
+    assert_eq!(case.after_fetch.map(|after| after.len()), Some(1));
+}
+
 #[test]
 fn the_cases_named() {
     let cases = read_cases(&pack()).unwrap();
@@ -312,7 +369,7 @@ fn the_cases_named() {
 fn an_add_over_a_held_path() {
     let add = Add {
         path: "inbox/captures/x/capture.rec".to_string(),
-        text: "format: weir-capture/1\n".to_string(),
+        text: "format: weir-capture/2\n".to_string(),
     };
     let rule = Rule::Add(&add);
     assert_eq!(

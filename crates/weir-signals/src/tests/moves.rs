@@ -527,6 +527,7 @@ fn an_old_unmoved_signal() {
                 capture: old,
                 own_signal: None,
                 rule_move: None,
+                rule_wait: None,
             })
             .unwrap(),
     );

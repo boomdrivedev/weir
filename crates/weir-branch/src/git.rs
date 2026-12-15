@@ -3,9 +3,9 @@
 //! so a caller inside a hook or a worktree never redirects it; never waiting
 //! on a prompt; and always in one language. Reaching a remote is git's
 //! own, through its credential helpers: the crate passes no secret
-//! (no-record-of-weirs-holds-a-secret). Each try of a call that reaches
-//! the remote, the fetch, the listing and the push, runs through
-//! `weir-bounded` to the branch's limit or its caller's halt, whichever
+//! (no-record-of-weirs-holds-a-secret). The calls that reach a remote are
+//! the fetch into the copy and the push, and no other: each try of one runs
+//! through `weir-bounded` to its limit or its caller's halt, whichever
 //! comes first, ended there with everything it started; every other call
 //! runs to its end
 //! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
@@ -21,7 +21,7 @@ use weir_bounded::{Halt, Stopped};
 
 /// The variables that would point git at another repository, index or
 /// object store than the one named.
-const REDIRECTS: [&str; 7] = [
+pub(crate) const REDIRECTS: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",

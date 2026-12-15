@@ -366,6 +366,80 @@ impl Stage {
     pub fn tip(&self) -> Option<String> {
         tip(&self.remote, "inbox")
     }
+
+    /// The copy `name` of the stage's remote, reached at [`COUNTED`]: a
+    /// folder holding only a config whose `core.sshCommand` is the stage's
+    /// counting script and whose `ssh.variant` is `simple`, so git runs the
+    /// script once for each call, with no probe. No fetch has made the
+    /// copy: it holds no `HEAD` until a fetch or a write makes it, which
+    /// keeps that config.
+    pub fn counted(&self, name: &str) -> weir_branch::Remote {
+        let script = self.folder.path().join("counted.sh");
+        if !script.exists() {
+            let calls = self.folder.path().join("calls");
+            let remote = self.remote.display();
+            let calls = calls.display();
+            std::fs::write(
+                &script,
+                format!(
+                    "#!/bin/sh\n\
+                     # Called as `counted.sh counted.invalid \"git-upload-pack '/remote.git'\"`.\n\
+                     unset {redirects}\n\
+                     case \"$*\" in\n\
+                     *git-upload-pack*) echo upload-pack >> '{calls}'; exec git upload-pack '{remote}' ;;\n\
+                     *git-receive-pack*) echo receive-pack >> '{calls}'; exec git receive-pack '{remote}' ;;\n\
+                     esac\n\
+                     echo \"counted.sh: no such call: $*\" >&2\n\
+                     exit 1\n",
+                    redirects = REDIRECTS.join(" "),
+                ),
+            )
+            .expect("the counting script");
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+                .expect("the counting script made runnable");
+        }
+        let copy = self.cache(name);
+        std::fs::create_dir_all(&copy).expect("the copy's folder");
+        let config = copy.join("config");
+        let config = config.to_str().expect("a UTF-8 path");
+        let command = format!("'{}'", script.display());
+        for (key, value) in [
+            ("core.sshCommand", command.as_str()),
+            ("ssh.variant", "simple"),
+        ] {
+            let mut set = Command::new("git");
+            for name in REDIRECTS {
+                set.env_remove(name);
+            }
+            set.args(["config", "--file", config, key, value]);
+            assert!(run(set, None).status.success(), "git config {key} failed");
+        }
+        weir_branch::Remote::new(copy, COUNTED)
+    }
+
+    /// Each call the counted copies made of the remote, in order:
+    /// `upload-pack` for a fetch, `receive-pack` for a push.
+    pub fn calls(&self) -> Vec<String> {
+        match std::fs::read_to_string(self.folder.path().join("calls")) {
+            Ok(calls) => calls.lines().map(str::to_string).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+}
+
+/// The address at which a counted copy, [`Stage::counted`], reaches the
+/// stage's remote, through no network.
+pub const COUNTED: &str = "ssh://counted.invalid/remote.git";
+
+/// Fetches `branch` into its copy, as a caller does at its act, where it
+/// lies on a remote; a branch with no remote has no copy to fetch into.
+pub fn fetch(branch: &weir_branch::Branch) {
+    if let weir_branch::Place::Remote { cache, url } = branch.place() {
+        weir_branch::Remote::new(cache, url)
+            .fetch(&[branch.name()], &[])
+            .expect("the branch fetched into its copy");
+    }
 }
 
 /// An ask of `what` by `who` with no bound set and a minute's stale age.
@@ -404,4 +478,26 @@ pub fn left_in(folder: &Path, prefix: &str) -> Vec<String> {
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|name| name.starts_with(prefix))
         .collect()
+}
+
+/// Every file of a working tree but its git directory, and its index.
+pub fn working_state(tree: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut found = Vec::new();
+    let mut stack = vec![tree.to_path_buf()];
+    while let Some(path) = stack.pop() {
+        if path.is_dir() {
+            if path.ends_with(".git") {
+                continue;
+            }
+            for entry in std::fs::read_dir(&path).unwrap() {
+                stack.push(entry.unwrap().path());
+            }
+        } else {
+            found.push((path.display().to_string(), std::fs::read(&path).unwrap()));
+        }
+    }
+    let index = tree.join(".git/index");
+    found.push((index.display().to_string(), std::fs::read(&index).unwrap()));
+    found.sort();
+    found
 }

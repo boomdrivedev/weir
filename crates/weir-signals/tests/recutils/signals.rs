@@ -51,6 +51,7 @@ fn taken_with_own(key: &str, cut: Option<LeftOut>) -> Taken {
         },
         own_signal: Some(own_signal(key, cut)),
         rule_move: None,
+        rule_wait: None,
     }
 }
 
@@ -163,6 +164,7 @@ fn a_signal_with_a_field_left_empty_is_refused_naming_it() {
                 capture: capture("release/a"),
                 own_signal: None,
                 rule_move: None,
+                rule_wait: None,
             })
             .unwrap(),
     );
@@ -228,6 +230,7 @@ fn an_unread_capture() {
         capture: capture("release/a"),
         own_signal: None,
         rule_move: None,
+        rule_wait: None,
     };
     let inbox = empty();
     let write = inbox.take(&taken).unwrap();

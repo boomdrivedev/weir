@@ -14,7 +14,7 @@
 //! sha256 content hash the built-in adapters key files by
 //! (the-built-in-adapters-speak-the-contract-like-any-adapter); the cut of
 //! an own excerpt (the-excerpt-cut-is-one-function); the capture's record,
-//! `weir-capture/1`, in recutils
+//! `weir-capture/2`, in recutils
 //! (records-are-recutils-at-rest-and-json-in-flight); `take`, the seven
 //! steps a host takes lines in, through the inbox and the raw bank the
 //! host hands it; and the report of a run, an intake or an import, written
@@ -46,14 +46,14 @@ pub use hash::{content_hash, content_hash_reader};
 pub use import::{
     read_import_line, ImportLine, ImportLineCapture, ImportLineMove, ImportLineSignal,
 };
-pub use key::{Key, KeyError};
-pub use line::{read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, Offer};
+pub use key::{Key, KeyError, SignalId};
+pub use line::{read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, Offer, Wait};
 pub use rec::{RecError, Record};
 pub use take::{
     read_report, take, Bank, Inbox, OwnSignal, RawFile, Refusal, Refused, Report, ReportError,
-    RuleMove, RuleOutcome, Take, TakeError, Taken, Wrote, REPORT_FORMAT,
+    RuleMove, RuleOutcome, RuleWait, Take, TakeError, Taken, Wrote, REPORT_FORMAT,
 };
-pub use weir_policy::Facts;
+pub use weir_policy::{Facts, Soaks};
 
 #[cfg(test)]
 mod tests;

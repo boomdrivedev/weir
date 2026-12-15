@@ -109,7 +109,7 @@ fn passing() -> Vec<(&'static str, &'static str)> {
         ("host/held-key/case.toml", "satisfies = [14, 71, 87]\n"),
         (
             "host/held-key/start/inbox/x.rec",
-            "format: weir-capture/1\n",
+            "format: weir-capture/2\n",
         ),
         ("adapter/two-offers/case.toml", "satisfies = [1, 2, 61]\n"),
         ("cadence/slept/case.toml", "satisfies = [60]\n"),

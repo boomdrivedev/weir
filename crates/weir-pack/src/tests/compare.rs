@@ -24,7 +24,7 @@ fn lines() -> String {
 
 /// tip/'s capture: its three fields of the host's own written as their
 /// form.
-const WANTED: &str = "format: weir-capture/1
+const WANTED: &str = "format: weir-capture/2
 key: release/acme/1.0
 source: release
 event_at: 2026-10-10T14:02:11Z

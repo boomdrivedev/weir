@@ -2,12 +2,10 @@
 //! it (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote).
 
 use std::cell::Cell;
-use std::fs;
-use std::path::Path;
 
 use super::common::{
-    all_commits, ask, at, git, header, left_in, message, now, parents, seed, working, write_of,
-    Stage,
+    all_commits, ask, at, fetch, git, header, left_in, message, now, parents, seed, working,
+    working_state, write_of, Stage,
 };
 use weir_branch::{write, Branch, Files, Halt, Landed, Nothing, WriteError, Written};
 
@@ -118,6 +116,7 @@ fn a_check_refuses_the_write_at_the_tip() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let branch = stage.branch("cache");
     let refused = write(
         &branch,
@@ -158,11 +157,12 @@ fn nothing_to_write() {
         "inbox",
         &[(
             "inbox/captures/release/acme/v1/capture.rec",
-            "format: weir-capture/1\n",
+            "format: weir-capture/2\n",
         )],
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let written = write(
         &stage.branch("cache"),
         &ask("take release/acme/v1", "operator@two", &now),
@@ -171,7 +171,7 @@ fn nothing_to_write() {
             if tip.expect("a tip").file(path).unwrap().is_some() {
                 return Ok(Files::new());
             }
-            Ok(write_of(&[(path, "format: weir-capture/1\n")]))
+            Ok(write_of(&[(path, "format: weir-capture/2\n")]))
         },
     )
     .unwrap();
@@ -197,6 +197,7 @@ fn a_record_recfix_refuses() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let refused = write(
         &stage.branch("cache"),
         &ask("move release/acme/v1#1", "curation@two", &now),
@@ -262,6 +263,7 @@ fn a_path_no_write_may_add() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     for (path, held) in [
         ("../outside", "`..`"),
         ("inbox//x", "empty segment"),
@@ -293,28 +295,6 @@ fn a_path_no_write_may_add() {
 
 // The commit
 
-/// Every file of a working tree but its git directory, and its index.
-fn working_state(tree: &Path) -> Vec<(String, Vec<u8>)> {
-    let mut found = Vec::new();
-    let mut stack = vec![tree.to_path_buf()];
-    while let Some(path) = stack.pop() {
-        if path.is_dir() {
-            if path.ends_with(".git") {
-                continue;
-            }
-            for entry in fs::read_dir(&path).unwrap() {
-                stack.push(entry.unwrap().path());
-            }
-        } else {
-            found.push((path.display().to_string(), fs::read(&path).unwrap()));
-        }
-    }
-    let index = tree.join(".git/index");
-    found.push((index.display().to_string(), fs::read(&index).unwrap()));
-    found.sort();
-    found
-}
-
 #[test]
 fn only_the_writes_files_change() {
     let folder = tempfile::tempdir().unwrap();
@@ -328,7 +308,7 @@ fn only_the_writes_files_change() {
         .map(|n| {
             (
                 format!("inbox/captures/c{n}/capture.rec"),
-                format!("format: weir-capture/1\nkey: c{n}\n"),
+                format!("format: weir-capture/2\nkey: c{n}\n"),
             )
         })
         .collect();
@@ -381,7 +361,7 @@ fn the_commits_message() {
             |_| {
                 Ok(write_of(&[(
                     "inbox/captures/release/acme/v1/capture.rec",
-                    "format: weir-capture/1\nkey: release/acme/v1\n",
+                    "format: weir-capture/2\nkey: release/acme/v1\n",
                 )]))
             },
         )

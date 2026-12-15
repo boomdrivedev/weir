@@ -132,10 +132,12 @@ pub(crate) fn attached() -> Attachment {
             Drive {
                 id: "7c9e6679-7425-40de-944b-e07fc1f90ae7".into(),
                 name: Some("atlas".into()),
+                stores: None,
             },
             Drive {
                 id: "16fd2706-8baf-433b-82eb-8c7fada847da".into(),
                 name: Some("boreas".into()),
+                stores: None,
             },
         ],
         tools: toml::Table::new(),
@@ -297,4 +299,61 @@ fn a_tools_ask_written_again() {
         "the tool's ask is not after weir's keys: {text}"
     );
     assert_eq!(read_attachment(&path).unwrap(), Some(attachment));
+}
+
+#[test]
+fn stores_written_with_a_drive() {
+    let scratch = tempfile::tempdir().unwrap();
+    let path = scratch.path().join("host.toml");
+    let mut attachment = attached();
+    attachment.drives.truncate(1);
+    attachment.drives[0].stores = Some(vec!["notes".into(), "ledger".into()]);
+    write_attachment(&path, &attachment).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let drive: Vec<&str> = lines(&text)
+        .into_iter()
+        .skip_while(|line| *line != "[[drives]]")
+        .collect();
+    assert_eq!(
+        drive,
+        [
+            "[[drives]]",
+            "id = \"7c9e6679-7425-40de-944b-e07fc1f90ae7\"",
+            "name = \"atlas\"",
+            "stores = [\"notes\", \"ledger\"]",
+        ],
+        "{text}"
+    );
+    assert_eq!(read_attachment(&path).unwrap(), Some(attachment));
+}
+
+#[test]
+fn stores_that_are_not_an_array_of_text() {
+    for stores in ["\"notes\"", "[\"notes\", 1]"] {
+        let text = format!("{ATTACHED}stores = {stores}\n");
+        let refusals = refusals(&text);
+        let keys: Vec<&str> = refusals.iter().map(|r| r.key.as_str()).collect();
+        assert_eq!(keys, ["drives[0].stores"], "{refusals:?}");
+    }
+}
+
+/// Each drive of "A drive with no stores holds every store", read from a
+/// `host.toml`: the stores its drive gives, and the stores it holds of
+/// `ledger` and `notes`.
+#[test]
+fn stores_a_drive_holds() {
+    let cases: [(&str, &[&str]); 3] = [
+        ("stores = [\"ledger\"]\n", &["ledger"]),
+        ("", &["ledger", "notes"]),
+        ("stores = []\n", &[]),
+    ];
+    for (stores, held) in cases {
+        let attachment = read(&format!("{ATTACHED}{stores}"));
+        let drive = &attachment.drives[0];
+        let holds: Vec<&str> = ["ledger", "notes"]
+            .into_iter()
+            .filter(|store| drive.holds(store))
+            .collect();
+        assert_eq!(holds, held, "{stores}");
+    }
 }

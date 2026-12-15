@@ -1,14 +1,13 @@
 //! A record's format, `weir-<record>/<major>`, read and written
-//! (every-record-names-its-format-and-major). A reader reads every major up
-//! to the latest it knows, and refuses a later one, so it never writes into
-//! an inbox it could not read. Every format is at its first major.
+//! (every-record-names-its-format-and-major). A reader reads the newest
+//! major of each format alone, and refuses an earlier one and a later one,
+//! so it keeps no code for an older major and never writes into an inbox it
+//! could not read
+//! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
 
 use std::fmt;
 
 use weir_capture::rec::{RecError, Record};
-
-/// The latest major this crate reads, and the one it writes.
-pub const MAJOR: u32 = 1;
 
 /// The records an inbox holds, each by the name its format gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -29,8 +28,11 @@ pub enum FormatError {
     NotAFormat(String),
     /// A format other than one the place holds.
     Elsewhere { holds: String, lies: Vec<Format> },
-    /// A major later than [`MAJOR`].
-    Later(String),
+    /// A major earlier than the format's [`Format::major`]: a record of it is
+    /// moved to the newest major or reset, never read as it stands.
+    Earlier { holds: String, format: Format },
+    /// A major later than the format's [`Format::major`].
+    Later { holds: String, format: Format },
 }
 
 impl Format {
@@ -57,10 +59,25 @@ impl Format {
         }
     }
 
-    /// The format and major this crate writes: `weir-<record>/1`.
+    /// The one major of the format that this crate reads and writes, its
+    /// newest.
+    pub fn major(self) -> u32 {
+        match self {
+            Format::Capture => 2,
+            Format::Signal
+            | Format::Move
+            | Format::Batch
+            | Format::Item
+            | Format::Send
+            | Format::Brief => 1,
+        }
+    }
+
+    /// The format and major this crate writes, `weir-<record>/<major>`; the
+    /// capture's as the capture's record names it.
     pub fn as_str(self) -> &'static str {
         match self {
-            Format::Capture => "weir-capture/1",
+            Format::Capture => weir_capture::capture::FORMAT,
             Format::Signal => "weir-signal/1",
             Format::Move => "weir-move/1",
             Format::Batch => "weir-batch/1",
@@ -94,10 +111,12 @@ impl Format {
                 lies: lies.to_vec(),
             });
         }
-        if major > MAJOR {
-            return Err(FormatError::Later(text.to_string()));
+        let holds = text.to_string();
+        match major.cmp(&format.major()) {
+            std::cmp::Ordering::Less => Err(FormatError::Earlier { holds, format }),
+            std::cmp::Ordering::Greater => Err(FormatError::Later { holds, format }),
+            std::cmp::Ordering::Equal => Ok(format),
         }
-        Ok(format)
     }
 
     /// The format `record` names in its field `format`, one of `lies`,
@@ -114,7 +133,7 @@ impl Format {
     }
 
     /// The text of `brief`, after the line naming its format; refused when
-    /// its first line names none, or another format, or a later major.
+    /// its first line names none, or another format, or another major.
     pub fn read_brief(brief: &str) -> Result<&str, String> {
         let (first, text) = brief.split_once('\n').unwrap_or((brief, ""));
         let named = first
@@ -148,9 +167,15 @@ impl fmt::Display for FormatError {
                 let lies: Vec<String> = lies.iter().map(|format| format!("`{format}`")).collect();
                 write!(f, "is `{holds}`, where {} lies", lies.join(" or "))
             }
-            FormatError::Later(text) => write!(
+            FormatError::Earlier { holds, format } => write!(
                 f,
-                "is `{text}`, a later major than this reader reads, which is {MAJOR}"
+                "is `{holds}`, an earlier major than this reader reads, which is {}",
+                format.major()
+            ),
+            FormatError::Later { holds, format } => write!(
+                f,
+                "is `{holds}`, a later major than this reader reads, which is {}",
+                format.major()
             ),
         }
     }
@@ -168,19 +193,47 @@ mod tests {
             assert_eq!(Format::read(format.as_str(), &[format]), Ok(format));
             assert_eq!(
                 format.as_str(),
-                format!("weir-{}/{MAJOR}", format.name()),
+                format!("weir-{}/{}", format.name(), format.major()),
                 "{format:?}"
+            );
+        }
+        assert_eq!(Format::Capture.as_str(), "weir-capture/2");
+    }
+
+    #[test]
+    fn a_later_major() {
+        for (text, format, major) in [
+            ("weir-move/2", Format::Move, 1),
+            ("weir-capture/3", Format::Capture, 2),
+        ] {
+            let error = Format::read(text, &[format]).unwrap_err();
+            assert_eq!(
+                error,
+                FormatError::Later {
+                    holds: text.into(),
+                    format
+                }
+            );
+            assert_eq!(
+                error.to_string(),
+                format!("is `{text}`, a later major than this reader reads, which is {major}")
             );
         }
     }
 
     #[test]
-    fn a_later_major() {
-        let error = Format::read("weir-move/2", &[Format::Move]).unwrap_err();
-        assert_eq!(error, FormatError::Later("weir-move/2".into()));
+    fn an_earlier_major() {
+        let error = Format::read("weir-capture/1", &[Format::Capture]).unwrap_err();
+        assert_eq!(
+            error,
+            FormatError::Earlier {
+                holds: "weir-capture/1".into(),
+                format: Format::Capture
+            }
+        );
         assert_eq!(
             error.to_string(),
-            "is `weir-move/2`, a later major than this reader reads, which is 1"
+            "is `weir-capture/1`, an earlier major than this reader reads, which is 2"
         );
     }
 

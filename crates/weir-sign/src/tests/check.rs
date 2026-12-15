@@ -5,36 +5,26 @@
 //! a-rule-over-every-input-is-one-property-test).
 
 use proptest::prelude::*;
-use ssh_key::HashAlg;
+use ssh_key::{HashAlg, SshSig};
 
-use super::soft::{envelope, put_string, Made, SoftKey, ABSENT};
-use crate::{verify, PublicKey, Refusal};
+use super::soft::{Assertion, Made, SoftKey, ABSENT, PRESENT};
+use crate::{signing_key, verify, PublicKey, Refusal};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;
-
-/// A passkey's signature in OpenSSH's webauthn form, which the browser
-/// makes: `ssh-key` reads no signature of its algorithm, which holds
-/// fields after its signature.
-fn webauthn(key: &PublicKey) -> String {
-    let mut inner = Vec::new();
-    put_string(&mut inner, b"webauthn-sk-ecdsa-sha2-nistp256@openssh.com");
-    put_string(&mut inner, &[0; 8]);
-    inner.push(0x01);
-    inner.extend_from_slice(&1u32.to_be_bytes());
-    put_string(&mut inner, b"https://drive.example");
-    put_string(&mut inner, b"{}");
-    put_string(&mut inner, b"");
-    envelope(key, "example", HashAlg::Sha512, &inner)
-}
 
 #[test]
 fn each_refusal() {
     let ada = SoftKey::new(Made::Ed25519Sk, 1);
     let bo = SoftKey::new(Made::EcdsaSk, 2);
     let plain = SoftKey::new(Made::Plain, 3);
+    let cy = SoftKey::new(Made::Passkey, 5);
+    let browser = Assertion::default;
+    let passkey = |assertion: Assertion| cy.sign_as("example", ACT, &assertion);
+    let not_its_client_data = "its passkey's client data does not name webauthn.get, the challenge of its signed part and its origin";
     // Each case: what it is, the key it is held to, its signature, and the
-    // refusal with its words, in the order that the check makes them.
-    let cases: [(&str, PublicKey, String, Refusal, &str); 8] = [
+    // refusal with its words, in the order that the check makes them: a
+    // security key's, then a passkey's.
+    let cases: Vec<(&str, PublicKey, String, Refusal, &str)> = vec![
         (
             "a plain key's",
             plain.public_key(),
@@ -52,15 +42,6 @@ fn each_refusal() {
                 why: "PEM preamble contains invalid data (NUL byte)".to_owned(),
             },
             "its signature is not an SSH signature: PEM preamble contains invalid data (NUL byte)",
-        ),
-        (
-            "a passkey's, in OpenSSH's webauthn form",
-            bo.public_key(),
-            webauthn(&bo.public_key()),
-            Refusal::NotSsh {
-                why: "unexpected trailing data at end of message (40 bytes)".to_owned(),
-            },
-            "its signature is not an SSH signature: unexpected trailing data at end of message (40 bytes)",
         ),
         (
             "one in another namespace",
@@ -104,6 +85,141 @@ fn each_refusal() {
             Refusal::NotPresent,
             "the signature does not show its person present: its user-presence flag is unset",
         ),
+        (
+            "a passkey's with bytes after its last field",
+            cy.public_key(),
+            passkey(Assertion {
+                trailing: vec![0],
+                ..browser()
+            }),
+            Refusal::NotSsh {
+                why: "it holds bytes after the last field of its signature".to_owned(),
+            },
+            "its signature is not an SSH signature: it holds bytes after the last field of its signature",
+        ),
+        (
+            "a passkey's in another namespace",
+            cy.public_key(),
+            cy.sign("other", ACT),
+            Refusal::Namespace {
+                found: "other".to_owned(),
+                asked: "example".to_owned(),
+            },
+            "its signature is in the namespace other, not example",
+        ),
+        (
+            "a passkey's hashed with SHA-256",
+            cy.public_key(),
+            cy.sign_hashed("example", HashAlg::Sha256, ACT),
+            Refusal::Hash {
+                found: "sha256".to_owned(),
+            },
+            "its signature hashes with sha256, not sha512",
+        ),
+        (
+            "a passkey's by another key",
+            SoftKey::new(Made::Passkey, 6).public_key(),
+            cy.sign("example", ACT),
+            Refusal::AnotherKey,
+            "its signature is by another key",
+        ),
+        (
+            "a passkey's whose flags say attested data",
+            cy.public_key(),
+            cy.with_flags(PRESENT | 0x40).sign("example", ACT),
+            Refusal::AttestedData,
+            "its passkey's flags say attested data, which a passkey's signature never holds",
+        ),
+        (
+            "a passkey's whose extension flag is set with no extensions",
+            cy.public_key(),
+            cy.with_flags(PRESENT | 0x80).sign("example", ACT),
+            Refusal::Extensions,
+            "its passkey's flags and its extensions disagree",
+        ),
+        (
+            "a passkey's with extensions and no extension flag",
+            cy.public_key(),
+            passkey(Assertion {
+                extensions: vec![0xa0],
+                ..browser()
+            }),
+            Refusal::Extensions,
+            "its passkey's flags and its extensions disagree",
+        ),
+        (
+            "a passkey's whose origin holds a quote",
+            cy.public_key(),
+            passkey(Assertion {
+                origin: "https://drive.example\"".to_owned(),
+                ..browser()
+            }),
+            Refusal::Origin,
+            "its passkey's origin holds a quote",
+        ),
+        (
+            "a passkey's whose client data names another type",
+            cy.public_key(),
+            passkey(Assertion {
+                kind: "webauthn.create".to_owned(),
+                ..browser()
+            }),
+            Refusal::ClientData,
+            not_its_client_data,
+        ),
+        (
+            "a passkey's whose client data names the challenge of another act",
+            cy.public_key(),
+            passkey(Assertion {
+                challenge: Some(
+                    SshSig::signed_data("example", HashAlg::Sha512, b"another act").unwrap(),
+                ),
+                ..browser()
+            }),
+            Refusal::ClientData,
+            not_its_client_data,
+        ),
+        (
+            "a passkey's whose client data names another origin",
+            cy.public_key(),
+            passkey(Assertion {
+                client_origin: "https://other.example".to_owned(),
+                ..browser()
+            }),
+            Refusal::ClientData,
+            not_its_client_data,
+        ),
+        (
+            "a passkey's whose client data changed after it was signed",
+            cy.public_key(),
+            passkey(Assertion {
+                added: " ".to_owned(),
+                ..browser()
+            }),
+            Refusal::DoesNotVerify {
+                why: "cryptographic error".to_owned(),
+            },
+            "its signature does not verify: cryptographic error",
+        ),
+        (
+            "a passkey's held to a key of the other type, which its envelope names",
+            ada.public_key(),
+            passkey(Assertion {
+                named: Some(ada.public_key()),
+                ..browser()
+            }),
+            Refusal::DoesNotVerify {
+                why: "a passkey's key is of type sk-ecdsa-sha2-nistp256@openssh.com".to_owned(),
+            },
+            "its signature does not verify: a passkey's key is of type sk-ecdsa-sha2-nistp256@openssh.com",
+        ),
+        (
+            "a passkey's made with no one present",
+            cy.public_key(),
+            cy.with_flags(ABSENT).sign("example", ACT),
+            Refusal::NotPresent,
+            "the signature does not show its person present: its user-presence flag is unset",
+        ),
     ];
     for (case, key, signature, refusal, words) in cases {
         let answer = verify("example", &key, ACT, &signature);
@@ -112,10 +228,36 @@ fn each_refusal() {
     }
 }
 
+#[test]
+fn a_signature_whose_s_is_above_half_the_curves_order() {
+    let cy = SoftKey::new(Made::Passkey, 5);
+    let low = cy.sign_as("example", ACT, &Assertion::default());
+    let high = cy.sign_as(
+        "example",
+        ACT,
+        &Assertion {
+            order_less_s: true,
+            ..Assertion::default()
+        },
+    );
+    assert_ne!(low, high);
+    assert_eq!(verify("example", &cy.public_key(), ACT, &low), Ok(()));
+    assert_eq!(verify("example", &cy.public_key(), ACT, &high), Ok(()));
+}
+
+#[test]
+fn the_key_a_passkeys_signature_names() {
+    let cy = SoftKey::new(Made::Passkey, 5);
+    let named = signing_key(&cy.sign("example", ACT)).expect("a signer named");
+    assert_eq!(named, cy.public_key());
+    assert_eq!(named.comment(), "");
+    assert_eq!(signing_key("a signature\n"), None);
+}
+
 proptest! {
     #[test]
     fn every_act_in_every_namespace(
-        made in prop_oneof![Just(Made::Ed25519Sk), Just(Made::EcdsaSk)],
+        made in prop_oneof![Just(Made::Ed25519Sk), Just(Made::EcdsaSk), Just(Made::Passkey)],
         seed in 1u8..=254,
         act in proptest::collection::vec(any::<u8>(), 0..256),
         other_act in proptest::collection::vec(any::<u8>(), 0..256),
@@ -126,13 +268,17 @@ proptest! {
         let key = SoftKey::new(made, seed);
         let signature = key.sign(&namespace, &act);
         prop_assert_eq!(verify(&namespace, &key.public_key(), &act, &signature), Ok(()));
-        prop_assert!(
-            matches!(
-                verify(&namespace, &key.public_key(), &other_act, &signature),
-                Err(Refusal::DoesNotVerify { .. })
-            ),
-            "taken over another act"
-        );
+        // A passkey's signature names its act in its client data's
+        // challenge, which the check reads before the signature verifies.
+        let over_another_act = verify(&namespace, &key.public_key(), &other_act, &signature);
+        if made == Made::Passkey {
+            prop_assert_eq!(over_another_act, Err(Refusal::ClientData), "taken over another act");
+        } else {
+            prop_assert!(
+                matches!(over_another_act, Err(Refusal::DoesNotVerify { .. })),
+                "taken over another act"
+            );
+        }
         prop_assert_eq!(
             verify(&other_namespace, &key.public_key(), &act, &signature),
             Err(Refusal::Namespace { found: namespace.clone(), asked: other_namespace.clone() })

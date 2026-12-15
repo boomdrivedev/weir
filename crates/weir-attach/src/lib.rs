@@ -1,17 +1,41 @@
 //! A host's attachment to the cloud. Every tool reads and writes the
 //! attachment through this crate, which also keeps the host's key and
-//! signs the host's calls (a-host-has-no-runner).
+//! signs the host's calls (a-host-has-no-runner), and keeps each tool's
+//! named secrets beside the key.
 //!
 //! - `host.toml`, at the path the caller gives, records the host's id, its
-//!   account, the cloud's origin and the drives the host serves. Tools may
-//!   add their own keys beside these. The file holds no secret.
+//!   account, the cloud's origin and the drives the host serves, with the
+//!   stores that the cloud keeps for each. Tools may add their own keys
+//!   beside these. The file holds no secret.
+//! - The crate reads the host's own `host.toml`, which lists each drive
+//!   that no account holds and names the default drive, lists every drive
+//!   that the host keeps from the folder that its caller gives, each once,
+//!   and takes each tool's drive from that list: the drive it names, else
+//!   its variable's, else the drive that keeps its repository, else the
+//!   default (weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive,
+//!   host-toml-lists-every-drive-the-host-keeps,
+//!   a-tool-takes-the-named-drive-else-its-repositorys-else-the-default).
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
 //!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
-//! - The crate makes the five version 1 calls to the cloud's Worker:
-//!   attach, sync token, forge token, file uploads and file downloads. The
-//!   first three are signed by the host's key; the file uploads and file
+//! - A tool's named secret, such as a person's sign-in to a service that
+//!   the tool reads, of 1 to 2048 bytes, is kept in the same credential
+//!   store beside the host's key, under three parts its caller gives: the
+//!   absolute path of the tool's folder, the tool's name and the secret's
+//!   name. It is given back under those three parts alone
+//!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+//!   No file in the clear, error or debug form holds a byte of one
+//!   (no-record-of-weirs-holds-a-secret).
+//! - The crate makes six version 3 calls to the cloud's Worker, each
+//!   posted to `/host/v3/<call>`, the newest version of the calls and the
+//!   one whose bodies alone it sends and reads
+//!   (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
+//!   attach, sync token, forge token, file uploads, file downloads and the
+//!   follow's read of releases. The statement keeps its form,
+//!   `<word>.v1 <name>`, at every version, and the socket's upgrade keeps
+//!   `/host/v1/connect`. The attach, the two token calls and the follow's
+//!   read are signed by the host's key; the file uploads and file
 //!   downloads calls are each made on a store's sync token, which its
 //!   caller holds, with no statement
 //!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive). Each
@@ -32,6 +56,16 @@
 //!   (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //!   cloud's). No error and no debug form holds a download's URL or the
 //!   sync token (no-record-of-weirs-holds-a-secret).
+//! - The crate gives a host's read of one follow's releases: the releases
+//!   of one repository that a drive's follow reads, on the follow's
+//!   channel, through the cloud, and nothing else of the publishing drive
+//!   (a-follow-reads-releases-and-nothing-else-of-the-drive). The read is
+//!   signed by the host's key, its statement over the drive, the follow
+//!   and the repository formed by the crate alone
+//!   (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
+//!   weir gives each move whole and checks none: the caller checks each
+//!   signed move before it reports a version. weir keeps nothing of the
+//!   answer past the call (no-crate-keeps-state-or-outlives-its-call).
 //! - The crate builds the signed upgrade for the host's version 1 socket.
 //!   The caller opens the socket; weir sends nothing for it.
 //!
@@ -43,12 +77,16 @@
 mod attachment;
 mod calls;
 mod downloads;
+mod drives;
 mod error;
 mod files;
+mod follows;
 mod key;
 mod keychain;
 mod origin;
 mod policy;
+mod resolve;
+mod secret;
 mod socket;
 mod statement;
 mod systemd;
@@ -61,11 +99,21 @@ pub use attachment::{
 };
 pub use calls::{attach, ForgeToken};
 pub use downloads::{file_downloads, Download, FileDownload, FileDownloads};
+pub use drives::{
+    is_drive_id, read_host_drives, read_own_drives, DriveAccount, HostDrives, KeptDrive, OwnDrive,
+    OwnDrives, Repository, ACCOUNTS, HOST_TOML, OWN_FORMAT,
+};
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
+pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
+pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
+pub use secret::{
+    keep_secret_and_read_back, secret_store, secret_store_for, NamePart, Secret, SecretName,
+    SecretStore, MOST_SECRET_BYTES,
+};
 pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::CallLabels;
 pub use systemd::SystemdCreds;

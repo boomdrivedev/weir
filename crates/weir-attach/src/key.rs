@@ -14,6 +14,7 @@ use zeroize::Zeroizing;
 
 use crate::attachment::Attachment;
 use crate::keychain::KeyStore;
+use crate::secret::{NamePart, MOST_SECRET_BYTES};
 use crate::systemd::SystemdCreds;
 
 /// The least systemd whose `systemd-creds` keeps a user's credential.
@@ -152,7 +153,7 @@ impl KeyName {
 }
 
 /// The raw bytes of a path, as the operating system stores them.
-fn path_bytes(path: &Path) -> Vec<u8> {
+pub(crate) fn path_bytes(path: &Path) -> Vec<u8> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
@@ -217,8 +218,12 @@ pub(crate) fn host_id_of(public: &[u8; 32]) -> String {
     id
 }
 
-/// Why weir could not make, store or read a host's key. No error contains
-/// any byte of a key.
+/// Why weir could not make, store or read a host's key, or name, keep or
+/// read a tool's secret. One type serves both, as both are kept in one
+/// credential store through the same runs
+/// (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+/// No error contains any byte of a key or of a secret
+/// (no-record-of-weirs-holds-a-secret).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyError {
     /// The operating system's random source returned no bytes.
@@ -227,7 +232,7 @@ pub enum KeyError {
     /// path is relative.
     RelativePath(PathBuf),
     /// The named operating system has no credential store that weir keeps
-    /// keys in.
+    /// a host's key or a tool's secret in.
     NoStore(String),
     /// On Linux, `systemd-creds` could not be run. It holds why.
     NoSystemdCreds(String),
@@ -254,6 +259,30 @@ pub enum KeyError {
         /// The `host_id` that the `host.toml` names.
         host_id: String,
     },
+    /// A tool's secret is named by the absolute path of the tool's folder,
+    /// and this path is relative.
+    RelativeFolder(PathBuf),
+    /// A tool's name or a secret's name is not 1 to 32 lowercase ASCII
+    /// letters, digits and hyphens with a letter first.
+    SecretName {
+        /// Which name it is.
+        part: NamePart,
+        /// The name given.
+        given: String,
+    },
+    /// A secret of this many bytes: none, or more than
+    /// [`crate::MOST_SECRET_BYTES`].
+    SecretLength(usize),
+    /// The credential store accepted a tool's secret without error but then
+    /// gave another secret back, or none, under its name.
+    SecretNotGivenBack {
+        /// The tool's folder.
+        folder: PathBuf,
+        /// The tool's name.
+        tool: String,
+        /// The secret's name.
+        name: String,
+    },
     /// A run of the credential store's program failed. The error names the
     /// run and the reason, and contains none of its input or output.
     Store {
@@ -278,19 +307,19 @@ impl fmt::Display for KeyError {
             ),
             KeyError::NoStore(os) => write!(
                 f,
-                "{os} has no credential store that weir keeps a host's key in: weir keeps it in the macOS keychain, or on Linux as a credential that systemd-creds encrypts"
+                "{os} has no credential store that weir keeps a host's key or a tool's secret in: weir keeps them in the macOS keychain, or on Linux as credentials that systemd-creds encrypts"
             ),
             KeyError::NoSystemdCreds(why) => write!(
                 f,
-                "systemd-creds could not be run ({why}): on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+                "systemd-creds could not be run ({why}): on Linux weir keeps a host's key and a tool's secret as credentials that systemd-creds of systemd {LEAST} or later encrypts"
             ),
             KeyError::OldSystemd(found) => write!(
                 f,
-                "systemd-creds is of systemd {found}: on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+                "systemd-creds is of systemd {found}: on Linux weir keeps a host's key and a tool's secret as credentials that systemd-creds of systemd {LEAST} or later encrypts"
             ),
             KeyError::NoSystemdVersion => write!(
                 f,
-                "systemd-creds --version names no systemd version: on Linux weir keeps a host's key as a credential that systemd-creds of systemd {LEAST} or later encrypts"
+                "systemd-creds --version names no systemd version: on Linux weir keeps a host's key and a tool's secret as credentials that systemd-creds of systemd {LEAST} or later encrypts"
             ),
             KeyError::NoKeychain(path) => write!(
                 f,
@@ -307,6 +336,24 @@ impl fmt::Display for KeyError {
                 f,
                 "the credential store keeps no host's key for {}: attach the host again",
                 path.display()
+            ),
+            KeyError::RelativeFolder(folder) => write!(
+                f,
+                "{} is not an absolute path: a tool's secret is named by the absolute path of the tool's folder",
+                folder.display()
+            ),
+            KeyError::SecretName { part, given } => write!(
+                f,
+                "{given:?} is no {part}: a tool's name and a secret's name are each 1 to 32 lowercase ASCII letters, digits and hyphens, the first a letter"
+            ),
+            KeyError::SecretLength(length) => write!(
+                f,
+                "a secret of {length} bytes: a tool's secret holds 1 to {MOST_SECRET_BYTES} bytes"
+            ),
+            KeyError::SecretNotGivenBack { folder, tool, name } => write!(
+                f,
+                "the credential store kept the secret {name} of the tool {tool} in {} and did not give the same secret back",
+                folder.display()
             ),
             KeyError::AnotherHost {
                 path,

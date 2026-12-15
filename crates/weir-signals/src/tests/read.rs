@@ -39,9 +39,25 @@ fn a_later_major() {
     // Every record of every place is read so: a later capture refuses too.
     let capture = capture("release/a")
         .to_rec()
-        .replace("weir-capture/1", "weir-capture/2");
+        .replace("weir-capture/2", "weir-capture/3");
     let error = refused(&[("inbox/captures/release/a/capture.rec", &capture)]);
     assert!(error.reason.contains("a later major"), "{error}");
+}
+
+#[test]
+fn an_earlier_major() {
+    let earlier = capture("release/a")
+        .to_rec()
+        .replace("weir-capture/2", "weir-capture/1");
+    let error = refused(&[("inbox/captures/release/a/capture.rec", &earlier)]);
+    assert_eq!(error.path, "inbox/captures/release/a/capture.rec");
+    assert_eq!(error.record, Some(1));
+    assert_eq!(error.field.as_deref(), Some("format"));
+    assert_eq!(
+        error.to_string(),
+        "`inbox/captures/release/a/capture.rec`, record 1: `format` is `weir-capture/1`, an \
+         earlier major than this reader reads, which is 2"
+    );
 }
 
 #[test]

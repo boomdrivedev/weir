@@ -7,7 +7,8 @@ use std::fs;
 use std::path::Path;
 
 use super::common::{
-    all_commits, ask, commits_since, files, message, now, parents, refs, seed, tip, write_of, Stage,
+    all_commits, ask, commits_since, fetch, files, message, now, parents, refs, seed, tip,
+    write_of, Stage,
 };
 use weir_branch::{write, Branch, Files, Landed, Nothing, Tip, WriteError, Written};
 
@@ -41,6 +42,7 @@ fn the_branch_stands_where_it_was_read() {
             "start",
             "operator@one",
         );
+        fetch(&branch);
         let landed = landed(
             write(&branch, &ask("add b", "operator@one", &now), |_| {
                 Ok(write_of(&[("inbox/b", "b\n")]))
@@ -128,6 +130,8 @@ fn two_writes_from_one_tip_both_land_one_after_the_other() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("one"));
+    fetch(&stage.branch("two"));
     let first = Cell::new(None);
     let tried = Cell::new(0);
     let second = landed(
@@ -175,8 +179,10 @@ fn two_machines_take_one_release_at_once() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("one"));
+    fetch(&stage.branch("two"));
     let path = "inbox/captures/release/acme/v1/capture.rec";
-    let capture = "format: weir-capture/1\nkey: release/acme/v1\n";
+    let capture = "format: weir-capture/2\nkey: release/acme/v1\n";
     let tried = Cell::new(0);
     let written = write(
         &stage.branch("two"),
@@ -222,6 +228,8 @@ fn two_moves_of_one_signal_in_one_second() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("one"));
+    fetch(&stage.branch("two"));
     let path = "inbox/moves/moves.rec";
     let signal = "signal: release/acme/v1#1";
     let curation = format!("format: weir-move/1\n{signal}\nword: join\nby: curation@one\n");
@@ -298,6 +306,7 @@ fn kept_moving(bound: Option<u32>) -> (WriteError, u32) {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let tried = Cell::new(0);
     let mut ask = ask("add b", "operator@one", &now);
     ask.bound = bound;
@@ -365,6 +374,7 @@ fn a_remote_that_refuses_every_push() {
         "start",
         "operator@one",
     );
+    fetch(&stage.branch("cache"));
     let hook = stage.remote.join("hooks/pre-receive");
     fs::write(
         &hook,

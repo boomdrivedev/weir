@@ -33,7 +33,7 @@ use weir_attach::write_attachment;
 
 use super::backend::{attachment, Refusing};
 use super::commit::notes_of;
-use super::{note, runtime, schema, spoken};
+use super::{folders, note, runtime, schema, spoken};
 use crate::health::{CloudSync, SyncHealth};
 use crate::store::{open, open_with, OpenStore, Opening};
 use crate::sync::{refusal_of, Attached, Refused};
@@ -110,17 +110,18 @@ fn mock() -> MockSyncBackend {
     MockSyncBackend::new(MockSyncBackendOptions::default())
 }
 
-/// Opens `notes_<drive>` in `state`, with a `host.toml` in `scratch` that
-/// names the drive, its sync's backend made by `mock`'s constructor.
+/// Opens `notes_<drive>` with the folders of `root`, with a `host.toml` in
+/// `scratch` that names the drive, its sync's backend made by `mock`'s
+/// constructor.
 async fn synced(
-    state: &Path,
+    root: &Path,
     scratch: &Path,
     mock: &MockSyncBackend,
     tasks: &TaskTracker,
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment("https://cloud.example", &[DRIVE])).unwrap();
-    let mut opening = Opening::new(state, "notes", DRIVE, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
     opening.attached = Some(Attached {
         host_toml,
         tokens: Arc::new(Refusing::default()),
@@ -178,7 +179,7 @@ fn a_store_of_the_drive_local() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let opening = Opening::new(state.path(), "notes", "local", schema(), spoken());
+        let opening = Opening::new(&folders(state.path()), "notes", "local", schema(), spoken());
         let store = open(opening, &tasks, CancellationToken::new())
             .await
             .expect("the store opens");

@@ -13,11 +13,9 @@ use std::fmt;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
-use time::format_description::well_known::Rfc3339;
-use time::OffsetDateTime;
 
-use crate::key::Key;
-use crate::Facts;
+use crate::key::{Key, SignalId};
+use crate::{Facts, Soaks};
 
 /// One line an adapter tells its host
 /// (an-adapter-line-is-one-offer-cursor-or-completion).
@@ -54,6 +52,32 @@ pub struct Offer {
     /// policy spell it (an-offer-is-taken-only-whole).
     #[serde(skip_serializing_if = "Facts::is_empty")]
     pub facts: Facts,
+    /// Each installation where the publisher runs the version, or a later
+    /// one, with the instant its soak started, which a rule's soak reads
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir);
+    /// left out of a line where there are none.
+    #[serde(skip_serializing_if = "Soaks::is_empty")]
+    pub soaks: Soaks,
+    /// The wait this offer answers
+    /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir): an
+    /// earlier take handed its host the instant a rule holds at, and read
+    /// no clock after; the host kept the wait in its own store, and offers
+    /// the capture again once it is due, naming the rule and the signal
+    /// that waits. Only that rule reads it. Left out of a line where there
+    /// is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wait: Option<Wait>,
+}
+
+/// The wait an offer answers: the rule that waits, and the signal that
+/// waits on it, which the rule moves, waits on again or drops
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Wait {
+    /// The rule's name, as a policy spells it.
+    pub rule: String,
+    /// The signal that waits, `<key>#<n>`.
+    pub signal: SignalId,
 }
 
 /// An own excerpt: every field of a signal (an-offer-is-taken-only-whole).
@@ -247,6 +271,23 @@ fn offer_fields(offer: &Map<String, Value>) -> Result<Offer, Malformed> {
             Facts::stated(value).map_err(|error| Malformed::field(error.field, error.reason))?
         }
     };
+    let soaks = match offer.get("soaks") {
+        None | Some(Value::Null) => Soaks::new(),
+        Some(value) => {
+            Soaks::stated(value).map_err(|error| Malformed::field(error.field, error.reason))?
+        }
+    };
+    let wait = match offer.get("wait") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(read_wait(value)?),
+    };
+    if wait.is_some() && excerpt.is_some() {
+        return Err(Malformed::field(
+            "excerpt",
+            "is given with a wait: an offer that answers a wait has no signal of its own, \
+             since the signal that waits is its signal",
+        ));
+    }
     Ok(Offer {
         key,
         source,
@@ -256,7 +297,32 @@ fn offer_fields(offer: &Map<String, Value>) -> Result<Offer, Malformed> {
         raw,
         excerpt,
         facts,
+        soaks,
+        wait,
     })
+}
+
+/// The wait an offer's `wait` names: an object of `rule`, a rule's name as
+/// a policy spells it, and `signal`, the signal that waits
+/// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+fn read_wait(value: &Value) -> Result<Wait, Malformed> {
+    let Value::Object(wait) = value else {
+        return Err(Malformed::field(
+            "wait",
+            "is not an object of `rule` and `signal`",
+        ));
+    };
+    let rule = required_string(wait, "rule", "wait.rule")?;
+    if !weir_policy::is_rule_name(&rule) {
+        return Err(Malformed::field(
+            "wait.rule",
+            format!("is `{rule}`, not a rule's name: lowercase letters, digits and `-`"),
+        ));
+    }
+    let signal = required_string(wait, "signal", "wait.signal")?;
+    let signal =
+        SignalId::parse(&signal).map_err(|reason| Malformed::field("wait.signal", reason))?;
+    Ok(Wait { rule, signal })
 }
 
 /// A raw path names a file inside the raw place: relative, and with no
@@ -347,10 +413,12 @@ pub(crate) fn read_source(object: &Map<String, Value>, path: &str) -> Result<Str
 }
 
 /// The event time the field `event_at` holds, in RFC 3339 with its offset,
-/// kept as written (an-event-time-is-the-time-at-the-source).
+/// kept as written (an-event-time-is-the-time-at-the-source). It is read by
+/// [`weir_policy::instant`], the parse that reads a soak's start, so the
+/// two refuse the same texts.
 pub(crate) fn read_event_at(object: &Map<String, Value>, path: &str) -> Result<String, Malformed> {
     let event_at = required_string(object, "event_at", path)?;
-    if OffsetDateTime::parse(&event_at, &Rfc3339).is_err() {
+    if weir_policy::instant(&event_at).is_none() {
         return Err(Malformed::field(
             path,
             format!("is `{event_at}`, not an RFC 3339 time with an offset"),
@@ -592,6 +660,133 @@ mod tests {
         assert!(malformed.reason.contains("read fact"), "{malformed}");
     }
 
+    const RELEASE: &str = r#""key": "release/x/1.4.1/again", "source": "release", "event_at": "2026-12-16T09:00:00Z""#;
+
+    #[test]
+    fn an_offers_soaks_are_read() {
+        let line = offer_line(&format!(
+            r#"{RELEASE}, "soaks": {{"production": "2026-12-14T09:00:00Z", "staging east": "2026-12-13T04:00:00-05:00"}}"#
+        ));
+        let Ok(Line::Offer(offer)) = read_line(&line) else {
+            panic!("not an offer");
+        };
+        let soaks: Vec<(&str, String)> = offer
+            .soaks
+            .iter()
+            .map(|(installation, start)| (installation, start.to_string()))
+            .collect();
+        assert_eq!(
+            soaks,
+            [
+                ("production", "2026-12-14T09:00:00Z".to_string()),
+                ("staging east", "2026-12-13T09:00:00Z".to_string()),
+            ]
+        );
+        // An offer with no soaks states none.
+        let Ok(Line::Offer(bare)) = read_line(&offer_line(RELEASE)) else {
+            panic!("not an offer");
+        };
+        assert!(bare.soaks.is_empty());
+    }
+
+    #[test]
+    fn an_offers_soaks_out_of_their_form() {
+        for (soaks, field) in [
+            (r#"["production"]"#, "soaks"),
+            (r#"{"": "2026-12-14T09:00:00Z"}"#, "soaks"),
+            (
+                r#"{"production": "2026-12-14T09:00:00"}"#,
+                "soaks.production",
+            ),
+            (r#"{"production": "2026-12-14"}"#, "soaks.production"),
+            (r#"{"production": "2026-12-14T09:00Z"}"#, "soaks.production"),
+            (
+                r#"{"production": "2026-12-14T09:00:00+0500"}"#,
+                "soaks.production",
+            ),
+            (r#"{"production": "20261214T090000Z"}"#, "soaks.production"),
+            (
+                r#"{"production": "2026-12-14T09:00:00Z[UTC]"}"#,
+                "soaks.production",
+            ),
+            (
+                r#"{"production": "2026-12-14T09:00:60Z"}"#,
+                "soaks.production",
+            ),
+            (r#"{"production": 1765702800}"#, "soaks.production"),
+        ] {
+            let malformed = refused(&offer_line(&format!(r#"{RELEASE}, "soaks": {soaks}"#)));
+            assert_eq!(malformed.field.as_deref(), Some(field), "{soaks}");
+            assert_eq!(
+                malformed.key.as_deref(),
+                Some("release/x/1.4.1/again"),
+                "{soaks}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_offers_wait_is_read() {
+        let line = offer_line(&format!(
+            r#"{RELEASE}, "wait": {{"rule": "after-production", "signal": "release/x/1.4.1#1"}}"#
+        ));
+        let Ok(Line::Offer(offer)) = read_line(&line) else {
+            panic!("not an offer");
+        };
+        assert_eq!(
+            offer.wait,
+            Some(Wait {
+                rule: "after-production".into(),
+                signal: SignalId::new(Key::parse("release/x/1.4.1").unwrap(), 1),
+            })
+        );
+        let Ok(Line::Offer(bare)) = read_line(&offer_line(RELEASE)) else {
+            panic!("not an offer");
+        };
+        assert_eq!(bare.wait, None);
+    }
+
+    #[test]
+    fn an_offers_wait_out_of_its_form() {
+        for (wait, field) in [
+            (r#""after-production""#, "wait"),
+            (r#"{"signal": "release/x/1.4.1#1"}"#, "wait.rule"),
+            (
+                r#"{"rule": "After_Production", "signal": "release/x/1.4.1#1"}"#,
+                "wait.rule",
+            ),
+            (
+                r#"{"rule": "after-production", "signal": "release/x/1.4.1"}"#,
+                "wait.signal",
+            ),
+            (
+                r#"{"rule": "after-production", "signal": "release/x/1.4.1#0"}"#,
+                "wait.signal",
+            ),
+            (
+                r#"{"rule": "after-production", "signal": "moves/x#1"}"#,
+                "wait.signal",
+            ),
+        ] {
+            let malformed = refused(&offer_line(&format!(r#"{RELEASE}, "wait": {wait}"#)));
+            assert_eq!(malformed.field.as_deref(), Some(field), "{wait}");
+            assert_eq!(
+                malformed.key.as_deref(),
+                Some("release/x/1.4.1/again"),
+                "{wait}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_offer_that_answers_a_wait_with_an_own_excerpt() {
+        let malformed = refused(&offer_line(&format!(
+            r#"{RELEASE}, "wait": {{"rule": "after-production", "signal": "release/x/1.4.1#1"}}, "excerpt": {EXCERPT}"#
+        )));
+        assert_eq!(malformed.field.as_deref(), Some("excerpt"));
+        assert_eq!(malformed.key.as_deref(), Some("release/x/1.4.1/again"));
+    }
+
     #[test]
     fn a_bad_key_refuses_the_offer_naming_the_rule_and_the_key() {
         let malformed = refused(&offer_line(
@@ -748,6 +943,27 @@ mod tests {
                 position: "release notes".into(),
             }),
             facts: Facts::new(),
+            soaks: Soaks::new(),
+            wait: None,
+        });
+        let waits = Line::Offer(Offer {
+            key: Key::parse("release/x/1.4.1/again").unwrap(),
+            source: "release".into(),
+            event_at: "2026-12-14T09:00:00Z".into(),
+            title: Some("x 1.4.1".into()),
+            url: None,
+            raw: vec![],
+            excerpt: None,
+            facts: Facts::new(),
+            soaks: Soaks::stated(&serde_json::json!({
+                "production": "2026-12-15T09:00:00Z",
+                "staging east": "2026-12-13T04:00:00-05:00",
+            }))
+            .unwrap(),
+            wait: Some(Wait {
+                rule: "after-production".into(),
+                signal: SignalId::parse("release/x/1.4.1#1").unwrap(),
+            }),
         });
         let bare = Line::Offer(Offer {
             key: Key::parse("deploy/a/1").unwrap(),
@@ -758,6 +974,8 @@ mod tests {
             raw: vec![],
             excerpt: None,
             facts: Facts::new(),
+            soaks: Soaks::new(),
+            wait: None,
         });
         let cursor = Line::Cursor("page=3&since=2026-10-17\n".into());
         let done = Line::Done(Completion {
@@ -767,7 +985,7 @@ mod tests {
                 why: "HTTP 502".into(),
             }],
         });
-        for line in [offer, bare, cursor, done] {
+        for line in [offer, waits, bare, cursor, done] {
             let written = line.to_json();
             assert!(!written.contains('\n'), "{written}");
             assert_eq!(read_line(&written), Ok(line));

@@ -174,8 +174,7 @@ fn a_fresh_nonce_for_each_statement() {
             "https://cloud.example",
             1_796_000_000,
             Call::SyncToken,
-            "store id",
-            "test_atlas",
+            &[("store id", "test_atlas")],
         )
         .unwrap()
     };
@@ -194,11 +193,104 @@ fn a_store_id_with_a_nul_byte() {
             "https://cloud.example",
             1_796_000_000,
             Call::SyncToken,
-            "store id",
-            store,
+            &[("store id", store)],
         )
         .unwrap_err();
         assert!(matches!(error, CallError::Given(_)), "{error:?}");
         assert!(error.to_string().contains("store id"), "{error}");
+    }
+}
+
+/// The following drive, the follow and the repository of the read's tests.
+const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const FOLLOW: &str = "3f2b8c1d-5e6a-4b7c-9d8e-0f1a2b3c4d5e";
+const REPOSITORY: &str = "example/app";
+
+#[test]
+fn the_reads_statement() {
+    let name = Call::FollowReleases.context_name().unwrap();
+    assert_eq!(name, "follow releases");
+    let after: [&[u8]; 3] = [DRIVE.as_bytes(), FOLLOW.as_bytes(), REPOSITORY.as_bytes()];
+    let header = header(
+        &example(),
+        &rfc_8032_key(),
+        "https://cloud.example",
+        1_796_000_000,
+        &[0; 16],
+        name,
+        &after,
+    );
+    let prefix = "ExampleHost 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo.1796000000.AAAAAAAAAAAAAAAAAAAAAA.";
+    assert!(header.starts_with(prefix), "{header}");
+    let signature = &header[prefix.len()..];
+    let context = example_context("follow releases", &after);
+    assert!(context.ends_with(
+        b"\x007c9e6679-7425-40de-944b-e07fc1f90ae7\x003f2b8c1d-5e6a-4b7c-9d8e-0f1a2b3c4d5e\x00example/app"
+    ));
+    assert!(
+        verifies(signature, &context),
+        "the signature does not verify over the read's context"
+    );
+    let signed = statement(
+        &example(),
+        &rfc_8032_key(),
+        "https://cloud.example",
+        1_796_000_000,
+        Call::FollowReleases,
+        &[
+            ("drive", DRIVE),
+            ("follow", FOLLOW),
+            ("repository", REPOSITORY),
+        ],
+    )
+    .unwrap();
+    let parts: Vec<&str> = signed.split('.').collect();
+    assert_eq!(parts.len(), 4, "{signed}");
+    let nonce = URL_SAFE_NO_PAD.decode(parts[2]).unwrap();
+    let mut message = b"example.v1 follow releases".to_vec();
+    for field in [
+        "https://cloud.example".as_bytes(),
+        &rfc_8032_key().public(),
+        b"1796000000",
+        &nonce,
+        DRIVE.as_bytes(),
+        FOLLOW.as_bytes(),
+        REPOSITORY.as_bytes(),
+    ] {
+        message.push(0);
+        message.extend_from_slice(field);
+    }
+    assert!(
+        verifies(parts[3], &message),
+        "the statement does not sign the drive, the follow and the repository in order"
+    );
+    for (what, fields) in [
+        (
+            "follow",
+            [("drive", DRIVE), ("follow", ""), ("repository", REPOSITORY)],
+        ),
+        (
+            "repository",
+            [
+                ("drive", DRIVE),
+                ("follow", FOLLOW),
+                ("repository", "example/\0app"),
+            ],
+        ),
+    ] {
+        let error = statement(
+            &example(),
+            &rfc_8032_key(),
+            "https://cloud.example",
+            1_796_000_000,
+            Call::FollowReleases,
+            &fields,
+        )
+        .unwrap_err();
+        assert!(matches!(error, CallError::Given(_)), "{error:?}");
+        assert!(
+            error.to_string().contains(&format!("the {what}")),
+            "{error}"
+        );
     }
 }
