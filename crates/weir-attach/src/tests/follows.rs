@@ -376,11 +376,10 @@ async fn a_publish_time_not_in_rfc_3339() {
 }
 
 /// Reads `example/app` from a Worker that refuses it with `status`,
-/// `refused` and `words`, and gives the read's error, asserting that one
-/// request reached the Worker, that the read fails with the refusal as the
-/// Worker gave it, naming the call, and that its caller does not try it
-/// again.
-async fn refused(status: u16, refused: &str, words: &str) -> CallError {
+/// `refused` and `words`, asserting that one request reached the Worker,
+/// that the read fails with the refusal as the Worker gave it, naming the
+/// call, and that its caller does not try it again.
+async fn refused(status: u16, refused: &str, words: &str) {
     let worker = Worker::start(vec![Answer::Json(
         status,
         json!({"refused": refused, "words": words}),
@@ -406,7 +405,6 @@ async fn refused(status: u16, refused: &str, words: &str) -> CallError {
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }
-    error
 }
 
 #[tokio::test]
@@ -432,4 +430,46 @@ async fn a_repository_that_the_follow_does_not_read() {
 #[tokio::test]
 async fn a_removed_hosts_read() {
     refused(401, "removed", "The host was removed.").await;
+}
+
+#[tokio::test]
+async fn a_halted_read() {
+    let worker = Worker::start(vec![Answer::Json(200, releases())]);
+    let host = host(&worker);
+    let halt = Halt::default();
+    halt.halt();
+    let error = read_of(&host, DRIVE, FOLLOW, REPOSITORY, &halt)
+        .await
+        .unwrap_err();
+    assert_eq!(error.failure(), Some(&Failure::Halted), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        weir_bounded::halted("the follow releases call", &worker.origin)
+    );
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+#[tokio::test]
+async fn a_refused_reads_error() {
+    let worker = Worker::start(vec![Answer::Json(
+        401,
+        json!({"refused": "statement", "words": "The statement was not taken."}),
+    )]);
+    let host = host(&worker);
+    let error = read(&host).await.unwrap_err();
+    let requests = worker.requests();
+    let header = requests[0].header("authorization").unwrap();
+    let parts: Vec<&str> = header
+        .strip_prefix("ExampleHost ")
+        .unwrap()
+        .split('.')
+        .collect();
+    let (nonce, signature) = (parts[2], parts[3]);
+    let words = format!("{error} {error:?}");
+    assert!(words.contains("`statement`"), "{words}");
+    for secret in [nonce, signature] {
+        assert!(!words.contains(secret), "{words}");
+        assert!(!words.contains(&secret[..12]), "{words}");
+    }
 }
