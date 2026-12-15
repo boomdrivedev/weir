@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-reads-the-ledgers-copy-for-every-tool",
+  "log": "sluice/log@1",
+  "base": "e695f62bdf269ed32465c8c47bec7db7945bc4b0",
+  "verified": true,
+  "covered_by": {
+    "at": "e695f62bdf269ed32465c8c47bec7db7945bc4b0",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 63
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "e695f62bdf269ed32465c8c47bec7db7945bc4b0",
+  "made_from": "main",
+  "kept": "2026-12-15T16:33:01Z"
+}

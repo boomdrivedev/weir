@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 68,
+  "branch": "bolt/weir-reads-the-ledgers-copy-for-every-tool",
+  "head": "2f2159ada137da0772ce2889faa04ae76a9c2ba5",
+  "from": {
+    "agent": "change/weir-reads-each-teams-members-from-the-ledgers-copy",
+    "worktree": "change/weir-reads-each-teams-members-from-the-ledgers-copy",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-reads-each-teams-members-from-the-ledgers-copy",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T16:32:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "1265afca9d79886b0ac8abd792a3a8ee27414bac",
+    "on": "467eb1db1df7e3858cc960ffeaa8238dad62d40f",
+    "submissions": [
+      68
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e695f62bdf269ed32465c8c47bec7db7945bc4b0",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 25000,
+  "span": "00-12ed7ab047d537096ea9a4a6be6d6b55-d1b3b7fe6dbf1e36-01"
+}
