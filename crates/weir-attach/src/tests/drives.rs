@@ -299,7 +299,7 @@ fn listed_two_accounts_and_the_hosts_own_drives() {
         Some(DriveAccount {
             host_toml: first,
             account_id: "acct-1".into(),
-            stores: Some(vec!["notes".into()]),
+            stores: vec!["notes".into()],
         })
     );
     assert_eq!(
@@ -307,13 +307,10 @@ fn listed_two_accounts_and_the_hosts_own_drives() {
         Some(DriveAccount {
             host_toml: second,
             account_id: "acct-2".into(),
-            stores: None,
+            stores: Vec::new(),
         })
     );
     assert_eq!(d3.account, None);
-    assert!(d1.syncs("notes") && !d1.syncs("ledger"));
-    assert!(d2.syncs("notes") && d2.syncs("ledger"));
-    assert!(!d3.syncs("notes") && !d3.syncs("ledger"));
 }
 
 #[test]

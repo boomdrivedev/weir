@@ -63,7 +63,8 @@ pub(crate) fn refused_key() -> Failure {
     }
 }
 
-/// The attachment to the cloud at `origin` of a host that serves `drives`.
+/// The attachment to the cloud at `origin` of a host that serves `drives`,
+/// each listing the store `notes`.
 pub(crate) fn attachment(origin: &str, drives: &[&str]) -> Attachment {
     Attachment {
         host_id: HOST.into(),
@@ -74,7 +75,7 @@ pub(crate) fn attachment(origin: &str, drives: &[&str]) -> Attachment {
             .map(|id| Drive {
                 id: id.to_string(),
                 name: None,
-                stores: None,
+                stores: vec!["notes".into()],
             })
             .collect(),
         tools: Default::default(),
@@ -154,7 +155,7 @@ fn the_drive_local_on_an_attached_host() {
 fn host_toml_holding(scratch: &Path, stores: &[&str]) -> PathBuf {
     let path = scratch.join("host.toml");
     let mut attachment = attachment("https://cloud.example", &[NAMED]);
-    attachment.drives[0].stores = Some(stores.iter().map(|store| store.to_string()).collect());
+    attachment.drives[0].stores = stores.iter().map(|store| store.to_string()).collect();
     write_attachment(&path, &attachment).unwrap();
     path
 }

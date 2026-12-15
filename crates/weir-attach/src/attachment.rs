@@ -51,25 +51,22 @@ pub struct Drive {
     pub id: String,
     /// The drive's name, if the cloud gave one.
     pub name: Option<String>,
-    /// The names of the stores that the cloud keeps for the drive, where
-    /// the file gives them. `None` holds every store, and an empty list
-    /// none (a-drive-that-gives-no-stores-holds-every-store).
-    pub stores: Option<Vec<String>>,
+    /// The names of the stores that the cloud keeps for the drive, in the
+    /// file's order. A drive whose table gives no `stores` holds none.
+    pub stores: Vec<String>,
 }
 
 impl Drive {
-    /// Whether the drive holds the store `store`: where its `stores` names
-    /// it, or where it gives no `stores`
-    /// (a-drive-that-gives-no-stores-holds-every-store).
+    /// Whether the drive holds the store `store`: whether its `stores`
+    /// names it.
     pub fn holds(&self, store: &str) -> bool {
-        holds(self.stores.as_deref(), store)
+        holds(&self.stores, store)
     }
 }
 
-/// Whether a drive whose `stores` are `stores` holds the store `store`
-/// (a-drive-that-gives-no-stores-holds-every-store).
-pub(crate) fn holds(stores: Option<&[String]>, store: &str) -> bool {
-    stores.is_none_or(|stores| stores.iter().any(|name| name == store))
+/// Whether a drive whose `stores` are `stores` holds the store `store`.
+pub(crate) fn holds(stores: &[String], store: &str) -> bool {
+    stores.iter().any(|name| name == store)
 }
 
 /// One problem with a `host.toml`: the key at fault, and why.
@@ -247,7 +244,8 @@ pub(crate) fn parse(text: &str) -> Result<Attachment, Vec<Refusal>> {
 }
 
 /// Parses the `drives` array. Each drive is a table with an `id`, an
-/// optional `name` and optional `stores`, and nothing else.
+/// optional `name` and optional `stores`, and nothing else. A drive whose
+/// table gives no `stores` reads as one whose stores are empty.
 fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec<Drive>> {
     let tables = match value {
         None => {
@@ -304,12 +302,12 @@ fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec
             }
         };
         let stores = match table.remove("stores") {
-            None => None,
+            None => Vec::new(),
             Some(value) => match texts(value) {
-                Ok(stores) => Some(stores),
+                Ok(stores) => stores,
                 Err(reason) => {
                     refusals.push(Refusal::new(&format!("{at}.stores"), reason));
-                    None
+                    Vec::new()
                 }
             },
         };
@@ -487,8 +485,7 @@ pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
         id: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<&'a str>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        stores: Option<&'a [String]>,
+        stores: &'a [String],
     }
     let written = Written {
         format: FORMAT,
@@ -501,7 +498,7 @@ pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
             .map(|drive| WrittenDrive {
                 id: &drive.id,
                 name: drive.name.as_deref(),
-                stores: drive.stores.as_deref(),
+                stores: &drive.stores,
             })
             .collect(),
         tools: &attachment.tools,

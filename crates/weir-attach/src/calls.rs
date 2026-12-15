@@ -188,9 +188,8 @@ pub(crate) async fn attach_within(
                 // Each store that the cloud keeps for the drive, in the
                 // answer's order, and none where it lists none: host.toml
                 // names them as the cloud wrote them at the attach
-                // (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
-                // a-drive-that-gives-no-stores-holds-every-store).
-                stores: Some(drive.stores.into_iter().map(|store| store.0).collect()),
+                // (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+                stores: drive.stores.into_iter().map(|store| store.0).collect(),
             })
             .collect(),
         tools: toml::Table::new(),

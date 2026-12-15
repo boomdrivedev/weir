@@ -315,8 +315,8 @@ pub struct DriveAccount {
     /// The id of the account, as its file gives it.
     pub account_id: String,
     /// The stores that the cloud keeps for the drive, as the file gives
-    /// them (a-drive-that-gives-no-stores-holds-every-store).
-    pub stores: Option<Vec<String>>,
+    /// them, none where the drive's table gives none.
+    pub stores: Vec<String>,
 }
 
 impl KeptDrive {
@@ -339,7 +339,7 @@ impl KeptDrive {
     pub fn syncs(&self, store: &str) -> bool {
         self.account
             .as_ref()
-            .is_some_and(|account| holds(account.stores.as_deref(), store))
+            .is_some_and(|account| holds(&account.stores, store))
     }
 }
 

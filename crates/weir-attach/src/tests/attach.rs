@@ -25,7 +25,7 @@ fn answered(host: &str) -> Answer {
                 {
                     "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
                     "name": "atlas",
-                    "stores": ["notes", "ledger"]
+                    "stores": ["notes", "files"]
                 },
                 {
                     "id": "16fd2706-8baf-433b-82eb-8c7fada847da",
@@ -129,12 +129,12 @@ async fn an_attach_answered() {
             Drive {
                 id: "7c9e6679-7425-40de-944b-e07fc1f90ae7".into(),
                 name: Some("atlas".into()),
-                stores: Some(vec!["notes".into(), "ledger".into()]),
+                stores: vec!["notes".into(), "files".into()],
             },
             Drive {
                 id: "16fd2706-8baf-433b-82eb-8c7fada847da".into(),
                 name: Some("boreas".into()),
-                stores: Some(Vec::new()),
+                stores: Vec::new(),
             },
         ]
     );
@@ -193,7 +193,7 @@ async fn the_attach_writes_each_drives_stores() {
     assert!(tables[0].contains("name = \"atlas\""), "{text}");
     assert_eq!(
         stores(tables[0]),
-        [r#"stores = ["notes", "ledger"]"#],
+        [r#"stores = ["notes", "files"]"#],
         "{text}"
     );
     assert!(tables[1].contains("name = \"boreas\""), "{text}");
