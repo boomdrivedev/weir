@@ -281,3 +281,35 @@ async fn the_body_of_a_follows_read() {
     let body = worker.requests()[0].json();
     assert_eq!(check(Body::FollowReleasesRequest, &body), Ok(()));
 }
+
+#[tokio::test]
+async fn the_reads_refused_before_any_call() {
+    let worker = Worker::start(vec![Answer::Json(200, releases())]);
+    let host = host(&worker);
+    let cases = [
+        (
+            "follow",
+            DRIVE,
+            "3F2B8C1D-5E6A-4B7C-9D8E-0F1A2B3C4D5E",
+            REPOSITORY,
+        ),
+        ("drive", "7c9e6679 7425", FOLLOW, REPOSITORY),
+        ("repository", DRIVE, FOLLOW, "app"),
+    ];
+    for (field, drive, follow, repository) in cases {
+        let error = read_of(&host, drive, follow, repository, &Halt::default())
+            .await
+            .unwrap_err();
+        assert!(matches!(error, CallError::Given(_)), "{field}: {error:?}");
+        let words = error.to_string();
+        assert!(words.contains(&format!("/{field} ")), "{field}: {words}");
+        for other in ["drive", "follow", "repository"] {
+            if other != field {
+                assert!(!words.contains(&format!("/{other} ")), "{field}: {words}");
+            }
+        }
+        assert!(words.contains("the follow releases call"), "{words}");
+    }
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
