@@ -1,10 +1,10 @@
 //! A store's backend follows host.toml where the file names its drive and
-//! the drive holds the store, a host.toml that does not read refuses the
-//! opening of a store of any drive, a store of any drive syncs as its tool
-//! gives, an opening gives host.toml or a sync and never both, and a store
-//! with no backend opens no connection (store-sync,
+//! lists the store among its stores, a host.toml that does not read
+//! refuses the opening of a store of any drive, a store of any drive syncs
+//! as its tool gives, an opening gives host.toml or a sync and never both,
+//! and a store with no backend opens no connection (store-sync,
 //! a-drive-is-the-same-with-or-without-the-cloud,
-//! a-drive-that-gives-no-stores-holds-every-store). An event that
+//! a-store-syncs-with-its-object-while-host-toml-names-its-drive). An event that
 //! names its maker names the principal as which its store syncs, and a
 //! store with no backend checks no maker (commit-checks).
 
@@ -163,7 +163,7 @@ fn host_toml_holding(scratch: &Path, stores: &[&str]) -> PathBuf {
 #[test]
 fn a_drive_that_holds_the_store() {
     let (backend, _) = backend(NAMED, |scratch| {
-        host_toml_holding(scratch, &["ledger", "notes"])
+        host_toml_holding(scratch, &["files", "notes"])
     });
     assert_eq!(
         backend,
@@ -176,7 +176,14 @@ fn a_drive_that_holds_the_store() {
 
 #[test]
 fn a_drive_that_does_not_hold_the_store() {
-    let (backend, asks) = backend(NAMED, |scratch| host_toml_holding(scratch, &["ledger"]));
+    let (backend, asks) = backend(NAMED, |scratch| host_toml_holding(scratch, &["files"]));
+    assert_eq!(backend, Backend::None);
+    assert_eq!(asks, 0, "a sync token was asked for");
+}
+
+#[test]
+fn a_drive_that_lists_no_stores() {
+    let (backend, asks) = backend(NAMED, |scratch| host_toml_holding(scratch, &[]));
     assert_eq!(backend, Backend::None);
     assert_eq!(asks, 0, "a sync token was asked for");
 }

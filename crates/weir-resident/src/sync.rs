@@ -306,15 +306,18 @@ impl fmt::Debug for Given {
 /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
 ///
 /// With `attached`, it is the cloud's object at `host.toml`'s origin,
-/// synced as the host that the file attaches, when the file names the
-/// drive and the drive holds the store: where its `stores` names the store,
-/// or where it gives no `stores`
+/// synced as the host that the file attaches, where the file makes the
+/// store sync, as [`Attachment::syncs`](weir_attach::Attachment::syncs)
+/// answers: a store of a drive where the file names the drive and lists
+/// the store among its stores, and the ledger's copy, opened with the
+/// account's id in place of `drive`, where the file names that account
 /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
-/// a-drive-that-gives-no-stores-holds-every-store). There is no backend
-/// when no file is at the path, when the file names only other drives, or
-/// when the drive does not hold the store. A `host.toml` that cannot be
-/// read makes the open fail, naming the file and each problem. With
-/// neither, there is no backend.
+/// the-ledgers-copy-opens-as-the-store-ledger-of-its-account). There is no
+/// backend when no file is at the path, when the file names only other
+/// drives, when the drive lists no stores or not the store, or when the
+/// ledger's copy is of another account. A `host.toml` that cannot be read
+/// makes the open fail, naming the file and each problem. With neither,
+/// there is no backend.
 pub(crate) fn backend_of(
     name: &StoreName,
     drive: &DriveId,
@@ -338,17 +341,10 @@ pub(crate) fn backend_of(
         (Some(attached), None) => attached,
     };
     match read_attachment(&attached.host_toml).map_err(OpenError::Attachment)? {
-        Some(attachment)
-            if attachment
-                .drives
-                .iter()
-                .any(|named| named.id == drive.as_str() && named.holds(name.as_str())) =>
-        {
-            Ok(Backend::Cloud {
-                origin: attachment.cloud_origin,
-                host: attachment.host_id,
-            })
-        }
+        Some(attachment) if attachment.syncs(name.as_str(), drive.as_str()) => Ok(Backend::Cloud {
+            origin: attachment.cloud_origin,
+            host: attachment.host_id,
+        }),
         _ => Ok(Backend::None),
     }
 }
