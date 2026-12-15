@@ -75,10 +75,15 @@ fn attached(path: &Path) -> Attached {
 /// The folder of `notes_<DRIVE>`, opened with the folders of `root` and as
 /// `with` sets its opening, once the store has shut.
 fn made(root: &Path, with: impl FnOnce(&mut Opening)) -> PathBuf {
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
+    with(&mut opening);
+    made_by(opening)
+}
+
+/// The folder of the store that `opening` opens, once the store has shut.
+fn made_by(opening: Opening) -> PathBuf {
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
-        with(&mut opening);
         let store = open(opening, &tasks, CancellationToken::new())
             .await
             .expect("the store opens");
@@ -255,6 +260,20 @@ fn a_drive_that_host_toml_names() {
     );
     assert!(folder.is_dir(), "{} is not there", folder.display());
     not_there(&folders.data.join(STORES).join(notes_of_the_drive()));
+}
+
+#[test]
+fn the_ledgers_copy_of_the_account_that_host_toml_names() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let path = host_toml(scratch.path(), &[]);
+    let folders = folders(root.path());
+    let mut opening = Opening::ledger(&folders, "acct-1", schema(), spoken());
+    opening.attached = Some(attached(&path));
+    let folder = made_by(opening);
+    assert_eq!(folder, folders.state.join(STORES).join("ledger_acct-1"));
+    assert!(folder.is_dir(), "{} is not there", folder.display());
+    not_there(&folders.data.join(STORES).join("ledger_acct-1"));
 }
 
 #[test]

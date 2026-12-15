@@ -5,10 +5,17 @@
 //! origin and the drives the host serves, and holds no secret
 //! (each-key-of-host-toml-names-what-it-holds). Those top-level keys are
 //! weir's, and a drive's table holds `id`, `name` and `stores`, the stores
-//! that the cloud keeps for the drive, and no other key
-//! (a-drive-that-gives-no-stores-holds-every-store). Any
+//! that the cloud keeps for the drive, and no other key. A drive holds the
+//! stores that its table lists, and none where it gives no `stores`; weir
+//! writes `stores` for each drive, `stores = []` where it holds none. Any
 //! other top-level key belongs to a tool: reading returns it unchanged, and
 //! writing puts it after weir's keys.
+//!
+//! A store of a drive syncs while the file names the drive and lists the
+//! store, and the ledger's copy, [`LEDGER`] with the account's id in place
+//! of a drive's, while the file names its account, whatever its drives
+//! list (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//! [`Attachment::syncs`] gives that one answer.
 
 use std::fmt;
 use std::io;
@@ -25,6 +32,13 @@ pub const FORMAT: &str = "weir-attachment/1";
 /// configuration, and weir never overwrites it: the attach writes only
 /// `host.toml`, and only a `host.toml` that it wrote itself.
 pub const ATTACH_LINE: &str = "# Written by the host's attach: attach again to change it.";
+
+/// The name of the store whose copy is the account's ledger. It opens with
+/// the account's id in place of a drive's, and syncs while `host.toml`
+/// names its account, never through a drive's stores
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+/// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+pub const LEDGER: &str = "ledger";
 
 /// weir's own top-level keys in `host.toml`.
 const OWN_KEYS: [&str; 5] = ["format", "host_id", "account_id", "cloud_origin", "drives"];
@@ -44,6 +58,21 @@ pub struct Attachment {
     pub tools: toml::Table,
 }
 
+impl Attachment {
+    /// Whether the store `name` of `scope` syncs through this file: for
+    /// [`LEDGER`], whether `scope` is the file's account; for any other
+    /// store, whether a drive of the file whose id is `scope` lists it
+    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    pub fn syncs(&self, name: &str, scope: &str) -> bool {
+        if name == LEDGER {
+            return self.account_id == scope;
+        }
+        self.drives
+            .iter()
+            .any(|drive| drive.id == scope && drive_syncs(&drive.stores, name))
+    }
+}
+
 /// A drive the host serves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drive {
@@ -51,25 +80,25 @@ pub struct Drive {
     pub id: String,
     /// The drive's name, if the cloud gave one.
     pub name: Option<String>,
-    /// The names of the stores that the cloud keeps for the drive, where
-    /// the file gives them. `None` holds every store, and an empty list
-    /// none (a-drive-that-gives-no-stores-holds-every-store).
-    pub stores: Option<Vec<String>>,
+    /// The names of the stores that the cloud keeps for the drive, in the
+    /// file's order. A drive whose table gives no `stores` holds none.
+    pub stores: Vec<String>,
 }
 
 impl Drive {
-    /// Whether the drive holds the store `store`: where its `stores` names
-    /// it, or where it gives no `stores`
-    /// (a-drive-that-gives-no-stores-holds-every-store).
+    /// Whether the drive holds the store `store`: whether its `stores`
+    /// names it.
     pub fn holds(&self, store: &str) -> bool {
-        holds(self.stores.as_deref(), store)
+        self.stores.iter().any(|name| name == store)
     }
 }
 
-/// Whether a drive whose `stores` are `stores` holds the store `store`
-/// (a-drive-that-gives-no-stores-holds-every-store).
-pub(crate) fn holds(stores: Option<&[String]>, store: &str) -> bool {
-    stores.is_none_or(|stores| stores.iter().any(|name| name == store))
+/// Whether a drive whose stores are `stores` makes the store `name` sync:
+/// where the stores list it and it is not [`LEDGER`], whose copy follows
+/// the account and not a drive
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+pub(crate) fn drive_syncs(stores: &[String], name: &str) -> bool {
+    name != LEDGER && stores.iter().any(|store| store == name)
 }
 
 /// One problem with a `host.toml`: the key at fault, and why.
@@ -247,7 +276,8 @@ pub(crate) fn parse(text: &str) -> Result<Attachment, Vec<Refusal>> {
 }
 
 /// Parses the `drives` array. Each drive is a table with an `id`, an
-/// optional `name` and optional `stores`, and nothing else.
+/// optional `name` and optional `stores`, and nothing else. A drive whose
+/// table gives no `stores` reads as one whose stores are empty.
 fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec<Drive>> {
     let tables = match value {
         None => {
@@ -304,12 +334,12 @@ fn drives(value: Option<toml::Value>, refusals: &mut Vec<Refusal>) -> Option<Vec
             }
         };
         let stores = match table.remove("stores") {
-            None => None,
+            None => Vec::new(),
             Some(value) => match texts(value) {
-                Ok(stores) => Some(stores),
+                Ok(stores) => stores,
                 Err(reason) => {
                     refusals.push(Refusal::new(&format!("{at}.stores"), reason));
-                    None
+                    Vec::new()
                 }
             },
         };
@@ -487,8 +517,7 @@ pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
         id: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<&'a str>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        stores: Option<&'a [String]>,
+        stores: &'a [String],
     }
     let written = Written {
         format: FORMAT,
@@ -501,7 +530,7 @@ pub(crate) fn text(attachment: &Attachment) -> Result<String, Vec<Refusal>> {
             .map(|drive| WrittenDrive {
                 id: &drive.id,
                 name: drive.name.as_deref(),
-                stores: drive.stores.as_deref(),
+                stores: &drive.stores,
             })
             .collect(),
         tools: &attachment.tools,

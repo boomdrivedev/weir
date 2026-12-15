@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
-    Origin, Refusal,
+    Origin, Refusal, LEDGER,
 };
 
 /// The `host.toml` of an attached host, as the attach writes it.
@@ -132,12 +132,12 @@ pub(crate) fn attached() -> Attachment {
             Drive {
                 id: "7c9e6679-7425-40de-944b-e07fc1f90ae7".into(),
                 name: Some("atlas".into()),
-                stores: None,
+                stores: Vec::new(),
             },
             Drive {
                 id: "16fd2706-8baf-433b-82eb-8c7fada847da".into(),
                 name: Some("boreas".into()),
-                stores: None,
+                stores: Vec::new(),
             },
         ],
         tools: toml::Table::new(),
@@ -168,9 +168,11 @@ fn the_file_of_an_attached_host() {
             "[[drives]]",
             "id = \"7c9e6679-7425-40de-944b-e07fc1f90ae7\"",
             "name = \"atlas\"",
+            "stores = []",
             "[[drives]]",
             "id = \"16fd2706-8baf-433b-82eb-8c7fada847da\"",
             "name = \"boreas\"",
+            "stores = []",
         ],
         "{text}"
     );
@@ -193,7 +195,8 @@ fn a_drive_written_with_no_name() {
         drive,
         [
             "[[drives]]",
-            "id = \"7c9e6679-7425-40de-944b-e07fc1f90ae7\""
+            "id = \"7c9e6679-7425-40de-944b-e07fc1f90ae7\"",
+            "stores = []",
         ],
         "{text}"
     );
@@ -307,7 +310,7 @@ fn stores_written_with_a_drive() {
     let path = scratch.path().join("host.toml");
     let mut attachment = attached();
     attachment.drives.truncate(1);
-    attachment.drives[0].stores = Some(vec!["notes".into(), "ledger".into()]);
+    attachment.drives[0].stores = vec!["notes".into(), "files".into()];
     write_attachment(&path, &attachment).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     let drive: Vec<&str> = lines(&text)
@@ -320,7 +323,7 @@ fn stores_written_with_a_drive() {
             "[[drives]]",
             "id = \"7c9e6679-7425-40de-944b-e07fc1f90ae7\"",
             "name = \"atlas\"",
-            "stores = [\"notes\", \"ledger\"]",
+            "stores = [\"notes\", \"files\"]",
         ],
         "{text}"
     );
@@ -337,23 +340,41 @@ fn stores_that_are_not_an_array_of_text() {
     }
 }
 
-/// Each drive of "A drive with no stores holds every store", read from a
-/// `host.toml`: the stores its drive gives, and the stores it holds of
-/// `ledger` and `notes`.
+/// Each drive of "A drive holds the stores that its table lists", read
+/// from a `host.toml`: the stores its drive gives, the stores it reads as,
+/// and the stores it holds of `notes` and `files`.
 #[test]
 fn stores_a_drive_holds() {
-    let cases: [(&str, &[&str]); 3] = [
-        ("stores = [\"ledger\"]\n", &["ledger"]),
-        ("", &["ledger", "notes"]),
-        ("stores = []\n", &[]),
+    let cases: [(&str, &[&str], &[&str]); 3] = [
+        ("stores = [\"notes\"]\n", &["notes"], &["notes"]),
+        ("", &[], &[]),
+        ("stores = []\n", &[], &[]),
     ];
-    for (stores, held) in cases {
+    for (stores, read_as, held) in cases {
         let attachment = read(&format!("{ATTACHED}{stores}"));
         let drive = &attachment.drives[0];
-        let holds: Vec<&str> = ["ledger", "notes"]
+        assert_eq!(drive.stores, read_as, "{stores}");
+        let holds: Vec<&str> = ["notes", "files"]
             .into_iter()
             .filter(|store| drive.holds(store))
             .collect();
         assert_eq!(holds, held, "{stores}");
     }
+}
+
+/// A file of `acct-1` whose drive `d1` lists `ledger` and `notes` syncs
+/// `notes` of `d1` and the ledger's copy of `acct-1` alone
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+#[test]
+fn syncs_the_ledgers_copy_of_its_account() {
+    let text = ATTACHED.replace(
+        "id = \"7c9e6679-7425-40de-944b-e07fc1f90ae7\"\nname = \"atlas\"\n",
+        "id = \"d1\"\nstores = [\"ledger\", \"notes\"]\n",
+    );
+    let attachment = read(&text);
+    assert_eq!(LEDGER, "ledger");
+    assert!(attachment.syncs("notes", "d1"));
+    assert!(attachment.syncs(LEDGER, "acct-1"));
+    assert!(!attachment.syncs(LEDGER, "d1"));
+    assert!(!attachment.syncs(LEDGER, "acct-2"));
 }

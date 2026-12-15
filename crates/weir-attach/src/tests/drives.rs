@@ -299,7 +299,7 @@ fn listed_two_accounts_and_the_hosts_own_drives() {
         Some(DriveAccount {
             host_toml: first,
             account_id: "acct-1".into(),
-            stores: Some(vec!["notes".into()]),
+            stores: vec!["notes".into()],
         })
     );
     assert_eq!(
@@ -307,13 +307,10 @@ fn listed_two_accounts_and_the_hosts_own_drives() {
         Some(DriveAccount {
             host_toml: second,
             account_id: "acct-2".into(),
-            stores: None,
+            stores: Vec::new(),
         })
     );
     assert_eq!(d3.account, None);
-    assert!(d1.syncs("notes") && !d1.syncs("ledger"));
-    assert!(d2.syncs("notes") && d2.syncs("ledger"));
-    assert!(!d3.syncs("notes") && !d3.syncs("ledger"));
 }
 
 #[test]
@@ -491,4 +488,65 @@ fn repositories_kept_in_any_case() {
     assert!(kept.keeps("Example/Notes"));
     assert!(kept.keeps("OTHER/notes"));
     assert!(!kept.keeps("example/site"));
+}
+
+/// Whether the drive `id` that `folder` lists syncs each of `stores`, in
+/// their order.
+fn syncs(folder: &Path, id: &str, stores: [&str; 2]) -> [bool; 2] {
+    let drives = read_host_drives(folder).unwrap();
+    assert!(drives.unread.is_empty(), "{:?}", drives.unread);
+    let drive = drives.drives.iter().find(|drive| drive.id == id).unwrap();
+    stores.map(|store| drive.syncs(store))
+}
+
+#[test]
+fn syncs_a_drive_that_lists_its_stores() {
+    let scratch = tempfile::tempdir().unwrap();
+    account(
+        scratch.path(),
+        "acct-1",
+        &drive("d1", "stores = [\"notes\"]\n"),
+    );
+    assert_eq!(
+        syncs(scratch.path(), "d1", ["notes", "files"]),
+        [true, false]
+    );
+}
+
+#[test]
+fn syncs_a_drive_that_lists_no_stores() {
+    let scratch = tempfile::tempdir().unwrap();
+    account(scratch.path(), "acct-1", &drive("d1", ""));
+    assert_eq!(
+        syncs(scratch.path(), "d1", ["notes", "files"]),
+        [false, false]
+    );
+}
+
+#[test]
+fn syncs_a_drive_of_the_hosts_own_file() {
+    let scratch = tempfile::tempdir().unwrap();
+    written(
+        scratch.path(),
+        "host.toml",
+        &format!("format = \"weir-host-drives/1\"\n{}", drive("d3", "")),
+    );
+    assert_eq!(
+        syncs(scratch.path(), "d3", ["notes", "files"]),
+        [false, false]
+    );
+}
+
+#[test]
+fn syncs_a_drive_that_lists_the_ledger() {
+    let scratch = tempfile::tempdir().unwrap();
+    account(
+        scratch.path(),
+        "acct-1",
+        &drive("d1", "stores = [\"ledger\", \"notes\"]\n"),
+    );
+    assert_eq!(
+        syncs(scratch.path(), "d1", ["notes", "ledger"]),
+        [true, false]
+    );
 }
