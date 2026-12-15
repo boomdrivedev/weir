@@ -13,6 +13,7 @@ use weir_schema::{check_schema, read_schema, Form, Schema};
 mod events;
 mod names;
 mod opening;
+mod read;
 mod teams;
 
 /// The variable that names the folder of the published schemas at the

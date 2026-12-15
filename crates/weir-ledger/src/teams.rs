@@ -22,7 +22,7 @@ use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_instance::Refused;
-use weir_resident::store::ReadError;
+use weir_resident::store::{OpenStore, ReadError};
 
 use crate::events::Event;
 
@@ -214,7 +214,36 @@ impl fmt::Display for Fault {
     }
 }
 
+/// The five team events of version 3, which the read asks the copy's log
+/// for by name.
+const TEAM_EVENTS: [&str; 5] = [
+    "v3.TeamMade",
+    "v3.TeamMemberAdded",
+    "v3.TeamMemberRemoved",
+    "v3.TeamRemoved",
+    "v3.TeamRenamed",
+];
+
 impl Teams {
+    /// The teams of the copy `copy`: the five team events of version 3 that
+    /// its log holds, read by name in the log's order through
+    /// `OpenStore::events` and folded as [`Teams::fold`] folds them. It reads
+    /// the log and never a table, so it reads the same teams whatever schema
+    /// the tool opened the copy with, weir's opening or one of the tool's
+    /// own (weir-ledger-reads-each-teams-members-from-the-copys-log). It
+    /// refuses with [`Unread::Log`] where the store refuses the read, as a
+    /// store that is shut does, and as [`Teams::fold`] refuses where a team
+    /// event does not fold
+    /// (a-ledger-copy-whose-team-events-do-not-fold-answers-no-team).
+    pub fn read(copy: &OpenStore) -> Result<Teams, Unread> {
+        let logged = copy.events(&TEAM_EVENTS).map_err(Unread::Log)?;
+        Teams::fold(
+            logged
+                .into_iter()
+                .map(|logged| (logged.number, logged.name, logged.args)),
+        )
+    }
+
     /// The teams of the team events `entries`, each `(number, name, args)`
     /// in the log's order: each read through its version's check, the
     /// generated `Event::read`, and folded in order. An entry of an event
@@ -246,7 +275,7 @@ impl Teams {
             };
             let at = OffsetDateTime::parse(&at, &Rfc3339)
                 .map_err(|_| unread(Fault::Time { at: at.clone() }))?;
-            standing.check(&made, &change).map_err(&unread)?;
+            standing.check(&made, &change).map_err(unread)?;
             if let Change::Made { team, .. } = &change {
                 made.insert(team.clone());
             }
