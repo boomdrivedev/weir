@@ -2,9 +2,16 @@
 //! This file is the one exception, since it lists the names to forbid them
 //! (weirs-code-names-no-tool-of-the-family-and-no-source,
 //! weirs-test-code-names-no-tool-either).
+//!
+//! The test reads every file of the crate but those under `src/bodies`.
+//! weir's generator writes that folder from the pinned copy of the
+//! published schemas, and `the_committed_rust` holds it to the generator's
+//! output byte for byte, so its words, the schema's examples among them,
+//! are the cloud's and not weir's own
+//! (weirs-code-names-no-tool-of-the-family-and-no-source@3e9d1926a474).
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The forbidden names, each matched as a whole word in any case.
 const RULED_OUT: [&str; 8] = [
@@ -29,27 +36,59 @@ fn holds_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// Every file under `dir`, with its path, except this test file, which
-/// names the tools in order to forbid them.
-fn files(dir: &Path, found: &mut Vec<(String, String)>) {
+/// The crate's folder.
+fn crate_dir() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+/// The folder that weir's generator writes from the pinned copy.
+fn generated() -> PathBuf {
+    crate_dir().join("src/bodies")
+}
+
+/// This test's own file, which names the tools in order to forbid them.
+fn this_file() -> PathBuf {
+    crate_dir().join("src/tests/names.rs")
+}
+
+/// Every file under `dir`, but those for which `skip` answers true and
+/// those under a folder for which it does.
+fn walk(dir: &Path, skip: &impl Fn(&Path) -> bool, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).expect("a readable directory") {
         let path = entry.expect("a directory entry").path();
-        if path == Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/names.rs") {
+        if skip(&path) {
             continue;
         }
         if path.is_dir() {
-            files(&path, found);
+            walk(&path, skip, found);
         } else {
-            let text = fs::read_to_string(&path).expect("a text file");
-            found.push((path.display().to_string(), text));
+            found.push(path);
         }
     }
 }
 
+/// The files read for the names of the family's tools, with their text:
+/// each file of the crate but this one and those the generator writes.
+fn read_for_names() -> Vec<(PathBuf, String)> {
+    let (generated, this_file) = (generated(), this_file());
+    let mut paths = Vec::new();
+    walk(
+        crate_dir(),
+        &|path: &Path| path == generated || path == this_file,
+        &mut paths,
+    );
+    paths
+        .into_iter()
+        .map(|path| {
+            let text = fs::read_to_string(&path).expect("a text file");
+            (path, text)
+        })
+        .collect()
+}
+
 #[test]
 fn the_code_names_no_tool_of_the_family() {
-    let mut found = Vec::new();
-    files(Path::new(env!("CARGO_MANIFEST_DIR")), &mut found);
+    let found = read_for_names();
     for read in [
         "src/lib.rs",
         "src/socket.rs",
@@ -72,10 +111,33 @@ fn the_code_names_no_tool_of_the_family() {
             RULED_OUT
                 .iter()
                 .filter(move |name| holds_word(&text, name))
-                .map(move |name| format!("{path}: {name}"))
+                .map(move |name| format!("{}: {name}", path.display()))
         })
         .collect();
     assert_eq!(named, Vec::<String>::new());
+}
+
+#[test]
+fn the_crates_files_read_for_tool_names() {
+    let (generated, this_file) = (generated(), this_file());
+    let mut every = Vec::new();
+    walk(crate_dir(), &|_: &Path| false, &mut every);
+    assert!(
+        every.iter().any(|path| path.starts_with(&generated)),
+        "the crate holds no file under src/bodies"
+    );
+    let mut outside: Vec<PathBuf> = every
+        .into_iter()
+        .filter(|path| !path.starts_with(&generated) && *path != this_file)
+        .collect();
+    let mut read: Vec<PathBuf> = read_for_names().into_iter().map(|(path, _)| path).collect();
+    assert!(
+        !read.iter().any(|path| path.starts_with(&generated)),
+        "a file under src/bodies was read"
+    );
+    outside.sort();
+    read.sort();
+    assert_eq!(read, outside);
 }
 
 #[test]

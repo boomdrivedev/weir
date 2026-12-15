@@ -2,9 +2,10 @@
 //! `Authorization` header that carries it.
 //!
 //! The signed bytes, the context, are `<statement prefix>.v1 <name>`
-//! followed by each field, with a NUL byte before each field. The caller
-//! supplies the statement prefix and the header's auth scheme, which are
-//! fixed for version 1 of the host calls, so weir's code names no tool
+//! followed by each field, with a NUL byte before each field: the
+//! statement's form, version 1, at every version of the host calls. The
+//! caller supplies the statement prefix and the header's auth scheme, fixed
+//! parts of that form, so weir's code names no tool
 //! (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller).
 //! The caller also supplies the time, in whole Unix seconds; the crate never
 //! reads a clock.
@@ -89,9 +90,9 @@ pub(crate) fn fresh_nonce() -> Result<[u8; 16], CallError> {
     Ok(nonce)
 }
 
-/// Refuses an empty store id or repository, or one that contains a NUL
-/// byte, so that no field can end a context early. `what` names the value
-/// in the error.
+/// Refuses an empty field of a statement, such as a store id, a drive, a
+/// follow or a repository, or one that contains a NUL byte, so that no
+/// field can end a context early. `what` names the value in the error.
 pub(crate) fn field(what: &str, value: &str) -> Result<(), CallError> {
     if value.is_empty() {
         return Err(CallError::Given(format!(
@@ -115,7 +116,8 @@ pub(crate) const CONNECT: &str = "connect";
 /// context `name`: `<auth scheme> <key>.<time>.<nonce>.<signature>`, with
 /// each byte field in unpadded base64url. The key signs the context made
 /// of the origin, the public key, the time, the nonce, and then the fields
-/// in `after`: one field for a token request, none for the socket upgrade.
+/// in `after`: one field for a token request, three for the follow's read,
+/// none for the socket upgrade.
 pub(crate) fn header(
     labels: &CallLabels,
     key: &HostKey,
@@ -139,19 +141,26 @@ pub(crate) fn header(
     )
 }
 
-/// The header for a token request that asks for `ask` at `origin` at
-/// `time`, under a fresh nonce. An empty `ask`, or one with a NUL byte, is
-/// refused first, and `what` names it in the error.
+/// The header for `call` at `origin` at `time`, under a fresh nonce, that
+/// signs `fields` after the nonce, in order. Each field is a pair of what it
+/// is and its value: the sync token and forge token calls give their one
+/// field, the store id or the repository, and the follow's read gives the
+/// drive, the follow and the repository. weir-attach alone forms the
+/// statement, and no caller signs one
+/// (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
+/// An empty field, or one with a NUL byte, is refused first, named by what
+/// it is.
 pub(crate) fn statement(
     labels: &CallLabels,
     key: &HostKey,
     origin: &str,
     time: i64,
     call: Call,
-    what: &str,
-    ask: &str,
+    fields: &[(&str, &str)],
 ) -> Result<String, CallError> {
-    field(what, ask)?;
+    for (what, value) in fields {
+        field(what, value)?;
+    }
     let name = call.context_name().ok_or_else(|| {
         CallError::Given(format!(
             "{} signs no statement, and nothing was sent",
@@ -159,15 +168,8 @@ pub(crate) fn statement(
         ))
     })?;
     let nonce = fresh_nonce()?;
-    Ok(header(
-        labels,
-        key,
-        origin,
-        time,
-        &nonce,
-        name,
-        &[ask.as_bytes()],
-    ))
+    let after: Vec<&[u8]> = fields.iter().map(|(_, value)| value.as_bytes()).collect();
+    Ok(header(labels, key, origin, time, &nonce, name, &after))
 }
 
 /// The header for the socket upgrade at `origin` at `time`, under a fresh

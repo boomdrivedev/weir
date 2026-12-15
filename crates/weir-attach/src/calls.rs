@@ -1,14 +1,19 @@
-//! The five version 1 calls to the cloud's Worker: attach, sync token,
-//! forge token, file uploads and file downloads. Each is an async call on
-//! its caller's tokio runtime, of one thread or of several. The crate
-//! starts no runtime and no thread, and runs no part of a call as a
-//! blocking task of its own
+//! The six version 3 calls to the cloud's Worker: attach, sync token,
+//! forge token, file uploads, file downloads and the follow's read of
+//! releases. Each is an async call on its caller's tokio runtime, of one
+//! thread or of several. The crate starts no runtime and no thread, and
+//! runs no part of a call as a blocking task of its own
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
 //! Each call posts a JSON body to `<origin>/host/v<N>/<call>`, `<N>` the
-//! version of the calls that `bodies::VERSION` gives, through one `reqwest`
-//! client built for that call and dropped with it. The client follows no
+//! version of the calls that `bodies::VERSION` gives, 3, the newest, whose
+//! bodies alone the crate sends and reads
+//! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+//! The statement keeps its form, `<word>.v1 <name>`, at every version of
+//! the calls, and the socket's upgrade keeps `/host/v1/connect`. Each call
+//! goes through one `reqwest` client built for that call and dropped with
+//! it. The client follows no
 //! redirect, so a 3xx answer is read as any other status. It
 //! takes no proxy, from the environment or the system, since the crate
 //! reads no environment. It keeps no idle connection, so the task that
@@ -29,16 +34,20 @@
 //! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
 //! a-halt-can-be-awaited-on-tokios-notify).
 //!
-//! The sync token, forge token, file uploads and file downloads calls try
-//! again under one policy, `backon`'s exponential backoff with jitter,
-//! slept on tokio (weirs-retry-policy-is-the-familys-backon,
+//! The sync token, forge token, file uploads and file downloads calls and
+//! the follow's read try again under one policy, `backon`'s exponential
+//! backoff with jitter, slept on tokio
+//! (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
 //! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). They
 //! try again after a try that reached no Worker, a try stopped at its
-//! limit, and an answer of 429, 502, 503 or 504, whatever its body. Each
-//! try of a token call signs a statement of its own, with a fresh nonce, at
-//! the caller's time with the time the call has run added on tokio's clock,
-//! since the cloud takes each nonce once
+//! limit, and an answer of 429, 502, 503 or 504, whatever its body: the
+//! follow's read so tries again while the followed drive's releases are
+//! behind, 503, and while the cloud cannot reach the repository's forge,
+//! 502. Each try of a token call or of the follow's read signs a statement
+//! of its own, with a fresh nonce, at the caller's time with the time the
+//! call has run added on tokio's clock, since the cloud takes each nonce
+//! once
 //! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 //! Each try of the file uploads and file downloads calls sends the same
 //! sync token, since the cloud takes the token again and keeps no nonce for
@@ -62,7 +71,7 @@
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //! cloud's).
 //!
-//! Each request body is checked against its version 1 schema before it is
+//! Each request body is checked against its version 3 schema before it is
 //! sent, and each answer before it is read
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published). No error
 //! contains a code, a statement, a signature, a token, a header, an
@@ -86,10 +95,11 @@ use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{Attachment, Drive};
-use crate::bodies::{check, v1, Body, VERSION};
+use crate::bodies::{check, v3, Body, VERSION};
 use crate::downloads::FileDownloads;
 use crate::error::{Call, CallError, Failure};
 use crate::files::StoreFile;
+use crate::follows::FollowReleases;
 use crate::key::HostKey;
 use crate::origin::Origin;
 use crate::policy::{Policy, LONGEST_WAIT};
@@ -136,7 +146,7 @@ pub(crate) async fn attach_within(
     let origin =
         Origin::of_address(address).map_err(|error| CallError::Given(error.to_string()))?;
     sendable_code(code)?;
-    let request = v1::AttachRequest {
+    let request = v3::AttachRequest {
         key: URL_SAFE_NO_PAD.encode(key.public()),
         machine: machine.to_string(),
         signature: attach_signature(labels, key, origin.as_str(), code),
@@ -151,7 +161,7 @@ pub(crate) async fn attach_within(
             limit,
         )?,
         |_| Ok(authorization.clone()),
-        |answer: v1::AttachAnswer| {
+        |answer: v3::AttachAnswer| {
             if answer.host == id {
                 Ok(answer)
             } else {
@@ -175,9 +185,12 @@ pub(crate) async fn attach_within(
             .map(|drive| Drive {
                 id: drive.id,
                 name: drive.name,
-                // The cloud's answer gives no drive's stores, so each drive
-                // holds every store (a-drive-that-gives-no-stores-holds-every-store).
-                stores: None,
+                // Each store that the cloud keeps for the drive, in the
+                // answer's order, and none where it lists none: host.toml
+                // names them as the cloud wrote them at the attach
+                // (a-store-syncs-with-its-object-while-host-toml-names-its-drive,
+                // a-drive-that-gives-no-stores-holds-every-store).
+                stores: Some(drive.stores.into_iter().map(|store| store.0).collect()),
             })
             .collect(),
         tools: toml::Table::new(),
@@ -302,6 +315,7 @@ fn answer_of(call: Call) -> Body {
         Call::ForgeToken => Body::ForgeTokenAnswer,
         Call::FileUploads => Body::FileUploadsAnswer,
         Call::FileDownloads => Body::FileDownloadsAnswer,
+        Call::FollowReleases => Body::FollowReleasesAnswer,
     }
 }
 
@@ -510,7 +524,7 @@ fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result
     if status != 200 {
         let refusal = value
             .filter(|value| check(Body::Refusal, value).is_ok())
-            .and_then(|value| serde_json::from_value::<v1::Refusal>(value).ok());
+            .and_then(|value| serde_json::from_value::<v3::Refusal>(value).ok());
         return Err(match refusal {
             Some(refusal) => Failure::Refused {
                 status,
@@ -531,7 +545,7 @@ fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result
 }
 
 /// The name of the check that refused the call, as the Worker spells it.
-fn refused_name(refused: &v1::RefusalRefused) -> String {
+fn refused_name(refused: &v3::RefusalRefused) -> String {
     serde_json::to_value(refused)
         .ok()
         .and_then(|value| value.as_str().map(str::to_string))
@@ -553,7 +567,7 @@ pub(crate) async fn ask_sync_token(
     policy: &Policy,
 ) -> Result<SyncToken, CallError> {
     let call = Call::SyncToken;
-    let request = v1::SyncTokenRequest {
+    let request = v3::SyncTokenRequest {
         store: store_id.to_string(),
     };
     asked(
@@ -565,11 +579,10 @@ pub(crate) async fn ask_sync_token(
                 origin.as_str(),
                 time.saturating_add(run),
                 call,
-                "store id",
-                store_id,
+                &[("store id", store_id)],
             )
         },
-        |answer: v1::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
+        |answer: v3::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
         halt,
         Some(policy),
     )
@@ -627,7 +640,7 @@ pub(crate) async fn ask_forge_token(
     policy: &Policy,
 ) -> Result<ForgeToken, CallError> {
     let call = Call::ForgeToken;
-    let request = v1::ForgeTokenRequest {
+    let request = v3::ForgeTokenRequest {
         repository: repository.to_string().into(),
     };
     asked(
@@ -639,11 +652,10 @@ pub(crate) async fn ask_forge_token(
                 origin.as_str(),
                 time.saturating_add(run),
                 call,
-                "repository",
-                repository,
+                &[("repository", repository)],
             )
         },
-        |answer: v1::ForgeTokenAnswer| forge_token_of(answer, repository),
+        |answer: v3::ForgeTokenAnswer| forge_token_of(answer, repository),
         halt,
         Some(policy),
     )
@@ -652,7 +664,7 @@ pub(crate) async fn ask_forge_token(
 
 /// The token in the Worker's answer to an ask for `repository`. Refused if
 /// the answer names another repository or its expiry does not parse.
-fn forge_token_of(answer: v1::ForgeTokenAnswer, repository: &str) -> Result<ForgeToken, String> {
+fn forge_token_of(answer: v3::ForgeTokenAnswer, repository: &str) -> Result<ForgeToken, String> {
     if !answer.repository.eq_ignore_ascii_case(repository) {
         return Err(format!(
             "it names the repository {}, and the ask was for {repository}",
@@ -691,7 +703,7 @@ pub(crate) async fn ask_file_uploads(
     asked(
         Ask::new(call, origin, (Body::FileUploadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
-        |answer: v1::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
+        |answer: v3::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
     )
@@ -717,7 +729,54 @@ pub(crate) async fn ask_file_downloads(
     asked(
         Ask::new(call, origin, (Body::FileDownloadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
-        |answer: v1::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
+        |answer: v3::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
+        halt,
+        Some(policy),
+    )
+    .await
+}
+
+/// Asks the Worker at `origin` for the releases of `repository`, an
+/// `owner/name`, that the follow `follow` of the drive `drive` reads, under
+/// `policy`, each try signing a statement of its own with `key` over the
+/// drive, the follow and the repository, at `time` with the time the call
+/// has run added, and timed out at `limit`. The request is held to its
+/// schema before any try, and the answer is given whole, no move checked.
+pub(crate) async fn ask_follow_releases(
+    labels: &CallLabels,
+    origin: &Origin,
+    key: &HostKey,
+    drive: &str,
+    follow: &str,
+    repository: &str,
+    time: i64,
+    halt: &Halt,
+    limit: Duration,
+    policy: &Policy,
+) -> Result<FollowReleases, CallError> {
+    let call = Call::FollowReleases;
+    let request = v3::FollowReleasesRequest {
+        drive: drive.to_string().into(),
+        follow: follow.to_string().into(),
+        repository: repository.to_string().into(),
+    };
+    asked(
+        Ask::new(call, origin, (Body::FollowReleasesRequest, &request), limit)?,
+        |run| {
+            statement(
+                labels,
+                key,
+                origin.as_str(),
+                time.saturating_add(run),
+                call,
+                &[
+                    ("drive", drive),
+                    ("follow", follow),
+                    ("repository", repository),
+                ],
+            )
+        },
+        |answer: v3::FollowReleasesAnswer| FollowReleases::of_answer(answer, repository),
         halt,
         Some(policy),
     )
