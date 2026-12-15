@@ -111,7 +111,7 @@ words differ from design.md, design.md holds.
   `a_rule_the_policy_no_longer_holds`. True when
   `devenv shell -- moon run policy:test-files -- tests::reading::`
   passes.
-- [ ] 3.3 The doc of `Match::Soak` is design.md's draft documentation of
+- [x] 3.3 The doc of `Match::Soak` is design.md's draft documentation of
   a soak: what it holds, its keys, when it holds, that a rule is read
   when its capture is taken and waits until the time it holds at, that a
   rule that waits stops the reading, an installation with no soak,
@@ -127,7 +127,7 @@ words differ from design.md, design.md holds.
   and `src/reading.rs`'s module doc name a capture's soaks beside its
   facts and age. True when
   `devenv shell -- moon run policy:lint policy:format` passes.
-- [ ] 3.4 No file of weir-policy names a tool of the family, the
+- [x] 3.4 No file of weir-policy names a tool of the family, the
   changed modules among them. True when
   `devenv shell -- moon run policy:test-files -- tests::names::the_code_names_no_tool_of_the_family`
   passes.

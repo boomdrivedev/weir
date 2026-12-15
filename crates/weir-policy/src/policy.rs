@@ -190,10 +190,11 @@ pub enum Match {
 
 /// When a match holds: now, at a later instant, or at no time
 /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
-/// match is read once, as its capture is taken; one that holds at a later
-/// instant is a rule's wait, which the capture's host keeps and answers by
-/// offering the capture again once it is due, and weir reads no clock in
-/// between.
+/// match is read once, as its capture is taken, and weir answers the
+/// instant it holds at and reads no clock after the take. One that holds
+/// at a later instant is a rule's wait: the capture's host keeps it, and
+/// offers the capture again once it is due, naming the rule, which alone
+/// reads it then.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Holds {
     /// At the time given, or before it.
@@ -287,8 +288,11 @@ impl Match {
     /// where a part does, and else at the earliest time of its parts, or at
     /// no time, so an `any` of none holds at no time; `not` holds now where
     /// its match does not hold now, and at no time otherwise. It reads
-    /// nothing but its arguments: the time is its caller's, and a later
-    /// instant it answers is the caller's to keep as a wait.
+    /// nothing but its arguments: the time is its caller's, so weir answers
+    /// the instant the match holds at and reads no clock after the take. A
+    /// later instant it answers is a rule's wait, which the capture's host
+    /// keeps, offering the capture again once it is due, naming the rule,
+    /// which alone reads it then.
     pub fn holds(&self, facts: &Facts, soaks: &Soaks, now: Timestamp) -> Holds {
         match self {
             Match::All(matches) => {

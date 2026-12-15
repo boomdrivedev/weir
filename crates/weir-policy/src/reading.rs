@@ -57,8 +57,10 @@ impl Stated<'_> {
 /// holds at a later instant, which waits until then
 /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
 /// rule that waits stops the reading, so no rule after it reads the
-/// capture while it waits; its host keeps the wait, and weir reads no
-/// clock after the take.
+/// capture while it waits. weir answers the instant the rule holds at and
+/// reads no clock after the take: the capture's host keeps the wait, and
+/// offers the capture again once it is due, naming the rule, which alone
+/// reads it then.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer<'a> {
     /// The rule's match holds now: its move is formed.
@@ -145,9 +147,11 @@ impl Policy {
     /// with no read fact, at `now`, with when its match holds; or none
     /// where the policy holds no rule of that name
     /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
-    /// The capture's host kept the wait the rule answered at the take, and
-    /// offers the capture again once it is due, naming the rule; no other
-    /// rule of the policy reads it, so it moves, waits again or ends.
+    /// weir answered the instant the rule held at as the capture was taken,
+    /// and read no clock after: the capture's host kept the wait, and
+    /// offers the capture again once it is due, naming the rule. That rule
+    /// alone reads it, and no other rule of the policy, so it moves, waits
+    /// again or ends.
     pub fn for_wait(
         &self,
         rule: &str,
