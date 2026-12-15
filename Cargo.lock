@@ -3747,6 +3747,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-ledger"
+version = "0.0.0"
+dependencies = [
+ "livestore-schema",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+ "weir-instance",
+ "weir-resident",
+ "weir-schema",
+]
+
+[[package]]
 name = "weir-pack"
 version = "0.0.0"
 dependencies = [
@@ -3784,6 +3800,7 @@ dependencies = [
  "livestore",
  "livestore-core",
  "livestore-schema",
+ "livestore-sqlite",
  "livestore-sync",
  "livestore-sync-cf",
  "nix 0.31.4",
