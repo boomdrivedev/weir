@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 73,
+  "branch": "bolt/weir-publishes-through-timbers-action",
+  "head": "e55fa14403cf96ebfadcc313104185c503fa96a8",
+  "from": {
+    "agent": "fix/weir-publishes-through-timbers-action-1",
+    "worktree": "fix/weir-publishes-through-timbers-action-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-publishes-through-timbers-action-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-15T21:03:05Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "cd0b4ea1b467cb12519fc01c73cf7a20c7703798",
+    "on": "a2613bc30ea4d066a6df46ffb71de535ab8af218",
+    "submissions": [
+      73
+    ]
+  },
+  "result": "passed",
+  "landed_as": "80bd9751e314f681c20795d90509105e58b8df31",
+  "drive": "local",
+  "under_test_ms": 20000,
+  "span": "00-eddcd735cd6ae9ffd02c3c9eb4aa67a1-ef06b5301f81b202-01"
+}

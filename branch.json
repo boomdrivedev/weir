@@ -1,0 +1,23 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-publishes-through-timbers-action",
+  "log": "sluice/log@1",
+  "base": "80bd9751e314f681c20795d90509105e58b8df31",
+  "verified": true,
+  "covered_by": {
+    "at": "80bd9751e314f681c20795d90509105e58b8df31",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 60
+  },
+  "window": 4,
+  "next_place": 4,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "80bd9751e314f681c20795d90509105e58b8df31",
+  "kept": "2026-12-15T21:03:51Z"
+}
