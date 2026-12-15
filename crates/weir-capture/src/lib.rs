@@ -46,14 +46,14 @@ pub use hash::{content_hash, content_hash_reader};
 pub use import::{
     read_import_line, ImportLine, ImportLineCapture, ImportLineMove, ImportLineSignal,
 };
-pub use key::{Key, KeyError};
-pub use line::{read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, Offer};
+pub use key::{Key, KeyError, SignalId};
+pub use line::{read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, Offer, Wait};
 pub use rec::{RecError, Record};
 pub use take::{
     read_report, take, Bank, Inbox, OwnSignal, RawFile, Refusal, Refused, Report, ReportError,
     RuleMove, RuleOutcome, Take, TakeError, Taken, Wrote, REPORT_FORMAT,
 };
-pub use weir_policy::Facts;
+pub use weir_policy::{Facts, Soaks};
 
 #[cfg(test)]
 mod tests;

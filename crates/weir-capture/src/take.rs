@@ -16,7 +16,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
-use weir_policy::{Facts, Outcome, People, Policy, Priority, Rule, Stated};
+use weir_policy::{Answer, Facts, Outcome, People, Policy, Priority, Rule, Stated};
 
 use crate::capture::{CameIn, Capture};
 use crate::cut::{cut, LeftOut, SMALLEST_LIMIT};
@@ -653,8 +653,9 @@ fn take_offer(
             source: &offer.source,
             title: offer.title.as_deref(),
             event_at: &offer.event_at,
+            soaks: &offer.soaks,
         };
-        let rule = if excerpt.is_some() {
+        let answer = if excerpt.is_some() {
             keeper
                 .policy
                 .for_signal(&stated, &Facts::new(), &keeper.people, how.taken_at_instant)
@@ -663,7 +664,10 @@ fn take_offer(
                 .policy
                 .for_capture(&stated, &keeper.people, how.taken_at_instant)
         };
-        rule.map(|rule| rule_move(rule, how.taken_at_instant, &keeper.zone))
+        answer.and_then(|answer| match answer {
+            Answer::Moves(rule) => Some(rule_move(rule, how.taken_at_instant, &keeper.zone)),
+            Answer::Waits { .. } => None,
+        })
     });
     let rules_own_signal = (excerpt.is_none() && rule.is_some()).then(|| {
         let text = offer.title.clone().unwrap_or_else(|| offer.key.to_string());

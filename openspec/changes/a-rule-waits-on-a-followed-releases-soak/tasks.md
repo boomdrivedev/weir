@@ -134,7 +134,7 @@ words differ from design.md, design.md holds.
 
 ## 4. The take hands a wait and reads the answer to one
 
-- [ ] 4.1 `Offer` gains `soaks`, read through `Soaks::stated` and left
+- [x] 4.1 `Offer` gains `soaks`, read through `Soaks::stated` and left
   out of a line where it is empty, and `wait`, the rule and the signal
   that waits, `<key>#<n>` with its key by the key rule and `<n>` a whole
   number from 1, its rule spelled by weir-policy's function, left out of

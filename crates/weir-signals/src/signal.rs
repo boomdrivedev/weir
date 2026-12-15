@@ -3,9 +3,8 @@
 //! reading a reader writes for it, numbered from 1
 //! (a-signals-identity-is-its-key-and-its-number).
 
-use std::fmt;
-
 use weir_capture::rec::{self, RecError, Record};
+pub use weir_capture::SignalId;
 use weir_capture::{Key, LeftOut, Nature, OwnSignal};
 
 use crate::format::Format;
@@ -15,40 +14,6 @@ use crate::moves::required_text;
 /// this one line, which names the format and which `recfix` takes. Its
 /// presence is what makes the capture read.
 pub const EMPTY_READING: &str = "# weir-signal/1: read, no signals";
-
-/// A signal's identity, `<key>#<n>`: its capture's key and its number in
-/// reading order, from 1 (a-signals-identity-is-its-key-and-its-number).
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct SignalId {
-    pub key: Key,
-    pub n: u64,
-}
-
-impl SignalId {
-    pub fn new(key: Key, n: u64) -> SignalId {
-        SignalId { key, n }
-    }
-
-    /// The identity `text` names: a key the key rule takes, `#`, and a
-    /// number from 1, in decimal with no leading zero.
-    pub fn parse(text: &str) -> Result<SignalId, String> {
-        let (key, n) = text
-            .rsplit_once('#')
-            .ok_or_else(|| format!("`{text}` is not a signal's identity, `<key>#<n>`"))?;
-        let key =
-            Key::parse(key).map_err(|error| format!("`{text}` names no capture's key: {error}"))?;
-        let n = count(n).ok_or_else(|| {
-            format!("`{text}` numbers no signal: a signal's number is a count from 1")
-        })?;
-        Ok(SignalId { key, n })
-    }
-}
-
-impl fmt::Display for SignalId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}#{}", self.key, self.n)
-    }
-}
 
 /// `text` as a count from 1, written in decimal with no sign and no
 /// leading zero.
@@ -246,28 +211,6 @@ impl ReadSignal {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_identity_reads_back_as_written() {
-        let id = SignalId::parse("release/mise/2026.10.10#12").unwrap();
-        assert_eq!(id.key.as_str(), "release/mise/2026.10.10");
-        assert_eq!(id.n, 12);
-        assert_eq!(id.to_string(), "release/mise/2026.10.10#12");
-        // A key may hold `#`: the number is after the last.
-        let id = SignalId::parse("folder/a#b#3").unwrap();
-        assert_eq!((id.key.as_str(), id.n), ("folder/a#b", 3));
-        for text in [
-            "release/x",
-            "release/x#",
-            "release/x#0",
-            "release/x#01",
-            "release/x#-1",
-            "#1",
-            "moves/x#1",
-        ] {
-            assert!(SignalId::parse(text).is_err(), "{text}");
-        }
-    }
 
     #[test]
     fn a_cut_is_spelled_as_the_closing_line_spells_it() {
