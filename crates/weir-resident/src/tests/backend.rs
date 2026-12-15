@@ -22,7 +22,7 @@ use weir_bounded::Halt;
 
 use super::{folders, note, runtime, schema, spoken, spoken_with_maker, Asked, ANOTHER, HOST};
 use crate::check::Unfit;
-use crate::store::{open, CommitError, OpenError, OpenStore, Opening};
+use crate::store::{open, CommitError, OpenError, OpenStore, Opening, LEDGER};
 use crate::sync::{Attached, Backend, Given, Tokens};
 
 /// A drive of the cloud that host.toml names.
@@ -111,13 +111,42 @@ async fn notes_of(
 /// folder gives, with a `host.toml` written by `write` in a scratch folder, and
 /// the asks of its tokens.
 fn backend(drive: &str, write: impl FnOnce(&Path) -> PathBuf) -> (Backend, usize) {
+    backend_of_opening(
+        |root| Opening::new(&folders(root), "notes", drive, schema(), spoken()),
+        write,
+    )
+}
+
+/// The backend that opening the ledger's copy of `scope` through
+/// [`Opening::ledger`] with the folders of a scratch folder gives, with a
+/// `host.toml` written by `write` in a scratch folder, and the asks of its
+/// tokens.
+fn ledger_backend(scope: &str, write: impl FnOnce(&Path) -> PathBuf) -> (Backend, usize) {
+    backend_of_opening(
+        |root| Opening::ledger(&folders(root), scope, schema(), spoken()),
+        write,
+    )
+}
+
+/// The backend of the store that `opening` gives for the folders of a
+/// scratch folder, opened with a `host.toml` written by `write` in a scratch
+/// folder, and the asks of its tokens.
+fn backend_of_opening(
+    opening: impl FnOnce(&Path) -> Opening,
+    write: impl FnOnce(&Path) -> PathBuf,
+) -> (Backend, usize) {
     let state = tempfile::tempdir().unwrap();
     let scratch = tempfile::tempdir().unwrap();
     let path = write(scratch.path());
     let tokens = Arc::new(Refusing::default());
+    let mut opening = opening(state.path());
+    opening.attached = Some(Attached {
+        host_toml: path,
+        tokens: tokens.clone(),
+    });
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let store = notes_of(state.path(), drive, &path, tokens.clone(), &tasks)
+        let store = open(opening, &tasks, CancellationToken::new())
             .await
             .unwrap();
         let backend = store.backend().clone();
@@ -184,6 +213,32 @@ fn a_drive_that_does_not_hold_the_store() {
 #[test]
 fn a_drive_that_lists_no_stores() {
     let (backend, asks) = backend(NAMED, |scratch| host_toml_holding(scratch, &[]));
+    assert_eq!(backend, Backend::None);
+    assert_eq!(asks, 0, "a sync token was asked for");
+}
+
+#[test]
+fn the_ledgers_copy_of_the_files_account() {
+    let (backend, _) = ledger_backend("acct-1", |scratch| host_toml(scratch, &[]));
+    assert_eq!(
+        backend,
+        Backend::Cloud {
+            origin: cloud(),
+            host: HOST.to_string(),
+        }
+    );
+}
+
+#[test]
+fn the_ledgers_copy_of_another_account() {
+    let (backend, asks) = ledger_backend("acct-2", |scratch| host_toml(scratch, &[NAMED]));
+    assert_eq!(backend, Backend::None);
+    assert_eq!(asks, 0, "a sync token was asked for");
+}
+
+#[test]
+fn a_drive_that_lists_the_ledger() {
+    let (backend, asks) = ledger_backend(NAMED, |scratch| host_toml_holding(scratch, &[LEDGER]));
     assert_eq!(backend, Backend::None);
     assert_eq!(asks, 0, "a sync token was asked for");
 }

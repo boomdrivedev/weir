@@ -54,6 +54,12 @@ use crate::check::{check, Spoken, Unfit};
 use crate::health::{Memory, SyncHealth};
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given};
 
+/// The name of the store whose copy is the account's ledger, `ledger`. It
+/// opens through [`Opening::ledger`] with the account's id in place of a
+/// drive's, so its id is `ledger_<account>`
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account).
+pub use weir_attach::LEDGER;
+
 /// The folder, in the tool's data folder and in its state folder, that
 /// holds its stores, one subfolder per store, named by the store's id
 /// (a-history-that-only-its-host-holds-lives-in-the-data-folder).
@@ -427,6 +433,24 @@ impl Opening {
             attached: None,
             given: None,
         }
+    }
+
+    /// An opening of the ledger's copy of the account `account`: the store
+    /// [`LEDGER`] with the account's id in place of a drive's, so its id is
+    /// `ledger_<account>`, with the tool's data folder and state folder
+    /// `folders`, the schema `schema`, the store as the cloud speaks it
+    /// `spoken`, no `host.toml` and no sync of the tool's own. Through a
+    /// `host.toml`, it syncs where the file names the account, whatever its
+    /// drives list
+    /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+    /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    pub fn ledger(
+        folders: &Folders,
+        account: &str,
+        schema: Arc<Schema>,
+        spoken: Spoken,
+    ) -> Opening {
+        Opening::new(folders, LEDGER, account, schema, spoken)
     }
 }
 
