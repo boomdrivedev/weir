@@ -236,4 +236,7 @@ acceptance and their checks and cases.
 ## The claim
 
 Decisions 1 to 6 are proposed to Boom as one decision that binds weir,
-with this design as its origin.
+`weirs-workflow-release-publishes-each-landing-by-timbers-action@403c3d14bcce`,
+with this design as its origin and
+`mains-ci-job-runs-timber-follow-after-its-publish@32704d75221d` as its
+cause. It waits for the person's accept.

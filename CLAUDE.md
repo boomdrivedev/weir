@@ -95,7 +95,8 @@ organization's variables `TIMBER_REGISTRY` and `TIMBER_DRIVE` name. It
 holds no step of its own that installs timber, writes its settings, or
 runs its publish or its follow. timber signs as `main`, which the
 policy lists as that workflow on `main`, of provenance and promotion,
-and only `main`'s provenance makes a version count.
+and only `main`'s provenance makes a version count
+(`weirs-workflow-release-publishes-each-landing-by-timbers-action`).
 `root:release` holds the policy and the workflow to the spec
 `versioning`, and `root:release-cases` holds the check to its cases in
 `release-cases/`. A change that makes a build of weir read a file
