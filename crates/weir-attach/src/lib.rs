@@ -5,8 +5,12 @@
 //!
 //! - `host.toml`, at the path the caller gives, records the host's id, its
 //!   account, the cloud's origin and the drives the host serves, with the
-//!   stores that the cloud keeps for each. Tools may add their own keys
-//!   beside these. The file holds no secret.
+//!   stores that the cloud keeps for each, none where a drive's table
+//!   gives none. Tools may add their own keys beside these. The file holds
+//!   no secret. A store of a drive syncs while the file names the drive and
+//!   lists the store, and the ledger's copy, [`LEDGER`] with the account's
+//!   id in place of a drive's, while the file names its account
+//!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
 //! - The crate reads the host's own `host.toml`, which lists each drive
 //!   that no account holds and names the default drive, lists every drive
 //!   that the host keeps from the folder that its caller gives, each once,

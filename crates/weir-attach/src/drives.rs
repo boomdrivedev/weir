@@ -8,6 +8,12 @@
 //! account's `host.toml` at `accounts/<account id>/host.toml`
 //! (a-hosts-attachment-lies-in-flumes-configuration-folder). weir names no
 //! folder of a host's: the caller gives it.
+//!
+//! A drive of an account's file carries the stores that its table lists,
+//! none where it gives none, and syncs those alone; a drive of the host's
+//! own file alone syncs no store, and no drive syncs
+//! [`LEDGER`](crate::LEDGER), whose copy follows the file's account
+//! (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
 
 use std::io;
 use std::path::{Path, PathBuf};

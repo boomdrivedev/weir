@@ -119,8 +119,10 @@ const BUSY: [u16; 4] = [429, 502, 503, 504];
 /// Attaches the host to the cloud at `address`, using `code`, an attach
 /// code that a member of the account obtained, the host's key and the
 /// machine's name. Returns the attachment that the Worker answers, with
-/// the cloud's origin. The caller writes it to `host.toml` after checking
-/// that it may.
+/// the cloud's origin, each drive with the stores that the cloud keeps for
+/// it and none where it keeps none: those stores alone of the drive sync
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive). The
+/// caller writes it to `host.toml` after checking that it may.
 pub async fn attach(
     labels: &CallLabels,
     address: &str,

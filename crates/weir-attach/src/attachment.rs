@@ -5,10 +5,17 @@
 //! origin and the drives the host serves, and holds no secret
 //! (each-key-of-host-toml-names-what-it-holds). Those top-level keys are
 //! weir's, and a drive's table holds `id`, `name` and `stores`, the stores
-//! that the cloud keeps for the drive, and no other key
-//! (a-drive-that-gives-no-stores-holds-every-store). Any
+//! that the cloud keeps for the drive, and no other key. A drive holds the
+//! stores that its table lists, and none where it gives no `stores`; weir
+//! writes `stores` for each drive, `stores = []` where it holds none. Any
 //! other top-level key belongs to a tool: reading returns it unchanged, and
 //! writing puts it after weir's keys.
+//!
+//! A store of a drive syncs while the file names the drive and lists the
+//! store, and the ledger's copy, [`LEDGER`] with the account's id in place
+//! of a drive's, while the file names its account, whatever its drives
+//! list (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//! [`Attachment::syncs`] gives that one answer.
 
 use std::fmt;
 use std::io;
