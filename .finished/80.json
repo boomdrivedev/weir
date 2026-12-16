@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 80,
+  "branch": "bolt/weir-schemas-only-grow-and-name-their-index",
+  "head": "f87be64ebc76d8a90dad552b89414aca2c95be0a",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T13:34:09Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "f8aed92a6e53cf8447c739437932ad9c3b05ecb7",
+    "on": "829b8251443e37a29b41e4f967261a5f6aa69cfe",
+    "submissions": [
+      80
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4f1f9cff9f5c99978b213976c48f1f8bb3bf6825",
+  "under_test_ms": 135000,
+  "span": "00-a320bbba0c04aa3c7f3c670a76172100-f1efab7002ac0460-01"
+}

@@ -1,0 +1,36 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 76,
+  "branch": "bolt/weir-schemas-only-grow-and-name-their-index",
+  "head": "f6aeddfcc38b4d4b7264f91ed729c730ab58384a",
+  "from": {
+    "agent": "change/weir-holds-each-stable-schema-version-to-growth",
+    "worktree": "change/weir-holds-each-stable-schema-version-to-growth",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-holds-each-stable-schema-version-to-growth",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T05:54:33Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-schema/Cargo.toml",
+      "crates/weir/Cargo.toml",
+      "crates/weir/src/main.rs",
+      "openspec/specs/schema-sets/spec.md"
+    ],
+    "with": []
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-16T06:14:01Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "span": "00-073ab9e96428952a22eb7a29ac1b2b8f-289db17ded7b2d09-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-16T05:54:36Z"
+  }
+}

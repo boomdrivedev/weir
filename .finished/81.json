@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 81,
+  "branch": "bolt/weir-schemas-only-grow-and-name-their-index",
+  "head": "35fc7df45c147728eba0bdf80e97f89327f3a2ec",
+  "from": {
+    "agent": "fix/weir-schemas-only-grow-and-name-their-index--a-schemas-notes-can-change",
+    "worktree": "fix/weir-schemas-only-grow-and-name-their-index--a-schemas-notes-can-change",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-schemas-only-grow-and-name-their-index--a-schemas-notes-can-change",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T14:06:07Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ada2844ec7f5534ef2b39ab1092c4095d36f1f66",
+    "on": "4f1f9cff9f5c99978b213976c48f1f8bb3bf6825",
+    "submissions": [
+      81
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4634901c5892309a5fdf7bb76e2c724afc953cde",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 102000,
+  "span": "00-f04f8d088dec86b9dbecbcdd1fcd403a-6fbfd3c7c3908306-01"
+}

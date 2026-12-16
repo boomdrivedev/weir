@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-schemas-only-grow-and-name-their-index",
+  "log": "sluice/log@1",
+  "base": "4634901c5892309a5fdf7bb76e2c724afc953cde",
+  "verified": true,
+  "covered_by": {
+    "at": "4634901c5892309a5fdf7bb76e2c724afc953cde",
+    "result": "passed",
+    "ran": 16,
+    "replayed": 0
+  },
+  "window": 4,
+  "next_place": 5,
+  "next_candidate": 5,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "4634901c5892309a5fdf7bb76e2c724afc953cde",
+  "made_from": "main",
+  "kept": "2026-12-16T14:08:19Z"
+}
