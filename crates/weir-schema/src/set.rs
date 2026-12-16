@@ -340,16 +340,16 @@ impl SetBranch {
 }
 
 /// A publish asked for: the version of the set and the digest of the
-/// archive it came from, each one word as its caller gives it, who asked,
-/// the age past which the writers' lock is stale, and the clock the
-/// commit and the lock are dated by
-/// (every-writes-commit-names-what-it-did-and-who-asked,
+/// version's index, each one word as its caller gives it, who asked, the
+/// age past which the writers' lock is stale, and the clock the commit and
+/// the lock are dated by (weir-checks-and-publishes-each-schema-set,
+/// every-writes-commit-names-what-it-did-and-who-asked,
 /// no-crate-keeps-state-or-outlives-its-call).
 pub struct PublishAsk<'a> {
     /// The set's version, as its caller names it.
     pub version: &'a str,
-    /// The digest of the archive the set came from, as its caller names it.
-    pub digest: &'a str,
+    /// The digest of the version's index, as its caller names it.
+    pub index: &'a str,
     /// Who asked.
     pub who: &'a str,
     /// The age past which the writers' lock is stale.
@@ -377,7 +377,7 @@ pub enum PublishError {
     /// The set or the ask, refused before anything was read or called:
     /// the field and why.
     Asked {
-        /// `set`, `version`, `digest`, `who` or `what`.
+        /// `set`, `version`, `index`, `who` or `what`.
         field: &'static str,
         /// Why.
         reason: String,
@@ -467,7 +467,8 @@ fn named(message: &str) -> Option<(&str, &str)> {
     (word(version) && word(digest)).then_some((version, digest))
 }
 
-/// A version or a digest: one word, not empty, beginning with no `-`.
+/// A version or an index digest: one word, not empty, beginning with no
+/// `-`.
 fn one_word(field: &'static str, value: &str) -> Result<(), PublishError> {
     let asked = |reason: String| Err(PublishError::Asked { field, reason });
     if value.is_empty() {
@@ -484,7 +485,7 @@ fn one_word(field: &'static str, value: &str) -> Result<(), PublishError> {
 
 /// The set's files as text, once the set and the ask pass: refused where
 /// the set holds no version, a file of it is not UTF-8, the version or the
-/// digest is no one word, or who asked is not as a write takes it.
+/// index digest is no one word, or who asked is not as a write takes it.
 fn checked(
     set: &Set,
     ask: &PublishAsk<'_>,
@@ -504,7 +505,7 @@ fn checked(
         files.insert(path.to_string(), text);
     }
     one_word("version", ask.version)?;
-    one_word("digest", ask.digest)?;
+    one_word("index", ask.index)?;
     write.check().map_err(|error| match error {
         WriteError::Asked { field, reason } => PublishError::Asked { field, reason },
         other => PublishError::Write(Box::new(other)),
@@ -535,7 +536,7 @@ pub fn publish(
     set: &Set,
     ask: &PublishAsk<'_>,
 ) -> Result<Published, PublishError> {
-    let what = what(ask.version, ask.digest);
+    let what = what(ask.version, ask.index);
     let write = Ask {
         what: &what,
         who: ask.who,
@@ -567,7 +568,7 @@ pub fn publish(
                 Ok(message) => message,
                 Err(failure) => return refuse(PublishError::Read(BranchError::Read(failure))),
             };
-            if named(&message) == Some((ask.version, ask.digest)) {
+            if named(&message) == Some((ask.version, ask.index)) {
                 match tip.files("") {
                     Ok(held) if held == files => return Ok(weir_branch::Files::new()),
                     Ok(_) => {}

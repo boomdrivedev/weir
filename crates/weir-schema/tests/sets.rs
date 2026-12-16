@@ -409,7 +409,7 @@ fn publish_through(
 ) -> Result<Published, PublishError> {
     let ask = PublishAsk {
         version,
-        digest,
+        index: digest,
         who: "a test",
         stale_after: Duration::from_secs(60),
         clock: &now,
@@ -693,7 +693,7 @@ fn stable_a_stable_branch_that_moved() {
     };
     let ask = PublishAsk {
         version: "v1.9.0",
-        digest: "sha256:ab12",
+        index: "sha256:ab12",
         who: "a test",
         stale_after: Duration::from_secs(60),
         clock: &clock,
@@ -729,7 +729,7 @@ fn stable_a_publish_onto_stable_through_a_new_copy() {
     assert!(!copy.cache().join("HEAD").exists(), "a fetch made the copy");
     let ask = PublishAsk {
         version: "v1.9.0",
-        digest: "sha256:ab12",
+        index: "sha256:ab12",
         who: "a test",
         stale_after: Duration::from_secs(60),
         clock: &now,

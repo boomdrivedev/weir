@@ -769,7 +769,7 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
     };
     let ask = weir_schema::PublishAsk {
         version,
-        digest,
+        index: digest,
         who,
         stale_after: std::time::Duration::from_secs(60),
         clock: &time::OffsetDateTime::now_utc,
