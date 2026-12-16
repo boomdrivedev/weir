@@ -170,6 +170,64 @@ pub fn store_id(name: &StoreName, drive: &DriveId) -> String {
     format!("{}_{}", name.0, drive.0)
 }
 
+/// A tool's build: its revision and what built it, the two parts of the
+/// line that the tool prints after its name for `--version`, which its
+/// build script gives. Its name names the code that fills a store's tables
+/// on a host
+/// (a-stores-build-is-a-digest-of-the-code-that-fills-its-tables,
+/// a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Build {
+    revision: String,
+    built_by: String,
+}
+
+impl Build {
+    /// The build of the revision `revision`, built by `built_by`, as the
+    /// tool's build script gives them
+    /// (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+    /// An opening checks it before it makes a folder.
+    pub fn new(revision: &str, built_by: &str) -> Build {
+        Build {
+            revision: revision.to_string(),
+            built_by: built_by.to_string(),
+        }
+    }
+
+    /// The build's name, `revision <revision>, built by <built by>`, the
+    /// same words that the tool prints after its own name
+    /// (a-stores-build-is-a-digest-of-the-code-that-fills-its-tables).
+    pub fn name(&self) -> String {
+        format!("revision {}, built by {}", self.revision, self.built_by)
+    }
+
+    /// Takes the build where neither its revision nor its built by is
+    /// empty, which names no code, or holds a `'`, which LiveStore writes
+    /// unescaped into the table's definition, or a control character,
+    /// which breaks the one line of its name. Else it refuses with
+    /// [`OpenError::Build`], naming the build.
+    pub(crate) fn fits(&self) -> Result<(), OpenError> {
+        let unfit = |part: &str, text: &str| {
+            if text.is_empty() {
+                Some(format!("its {part} is empty"))
+            } else if text.contains('\'') {
+                Some(format!("its {part} holds a `'`"))
+            } else if text.chars().any(char::is_control) {
+                Some(format!("its {part} holds a control character"))
+            } else {
+                None
+            }
+        };
+        match unfit("revision", &self.revision).or_else(|| unfit("built by", &self.built_by)) {
+            None => Ok(()),
+            Some(why) => Err(OpenError::Build {
+                name: self.name(),
+                why,
+            }),
+        }
+    }
+}
+
 /// Why a store did not open. Each variant names what was refused: the
 /// name, the drive, the file or the folder.
 #[derive(Debug)]
@@ -178,6 +236,18 @@ pub enum OpenError {
     Name(String),
     /// The drive is not a valid drive id.
     Drive(String),
+    /// The tool's build is not one that names a store's tables: its
+    /// revision or its built by is empty, or holds a `'` or a control
+    /// character
+    /// (a-stores-build-is-a-digest-of-the-code-that-fills-its-tables,
+    /// a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+    /// Nothing was made and no lock was taken.
+    Build {
+        /// The build's name, `revision <revision>, built by <built by>`.
+        name: String,
+        /// Why the build does not fit.
+        why: String,
+    },
     /// A `host.toml` exists at the path the tool gave but cannot be read.
     /// The error names the file and each problem.
     Attachment(weir_attach::AttachmentError),
@@ -239,6 +309,24 @@ impl fmt::Display for OpenError {
                 f,
                 "the drive `{drive}` is not a drive's id: letters, digits, `-` and `_`, and not empty"
             ),
+            OpenError::Build { name, why } => {
+                // A control character of the name is written escaped, so
+                // the refusal stays one line.
+                let name: String = name
+                    .chars()
+                    .map(|c| {
+                        if c.is_control() {
+                            c.escape_default().to_string()
+                        } else {
+                            c.to_string()
+                        }
+                    })
+                    .collect();
+                write!(
+                    f,
+                    "the build `{name}` is not one that names a store's tables, as {why}: a revision and a built by, each not empty, with no `'` and no control character"
+                )
+            }
             OpenError::Attachment(error) => {
                 write!(f, "the store did not open, as host.toml does not read:\n{error}")
             }

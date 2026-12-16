@@ -18,6 +18,7 @@ use crate::check::Spoken;
 use crate::store::Folders;
 
 mod backend;
+mod build;
 #[cfg(feature = "kit")]
 mod check;
 mod children;

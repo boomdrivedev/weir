@@ -19,7 +19,7 @@ that changes a public item of a crate is marked breaking, as
 
 ## 1. A tool's build
 
-- [ ] 1.1 `crates/weir-resident/src/store.rs` gives `Build`, public,
+- [x] 1.1 `crates/weir-resident/src/store.rs` gives `Build`, public,
   deriving `Debug`, `Clone`, `PartialEq` and `Eq`, made by
   `Build::new(revision: &str, built_by: &str)`, and `Build::name`, which
   gives `revision <revision>, built by <built by>` [3]. A crate-private
