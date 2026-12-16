@@ -610,23 +610,30 @@ pub fn publish(
     }
 }
 
-/// What the commit at a branch's head names: the version of the set it
-/// published and the digest of the archive the set came from.
+/// What the commit at a branch's head names, and when it was made: the
+/// version of the set it published, the digest of the version's index,
+/// and the commit's time, which is when the branch got the set
+/// (weir-checks-and-publishes-each-schema-set).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Publication {
     /// The commit.
     pub commit: String,
     /// The version, as the publish was given it.
     pub version: String,
-    /// The digest, as the publish was given it.
-    pub digest: String,
+    /// The digest of the version's index, as the publish was given it.
+    pub index: String,
+    /// The commit's time, its committer's date at its offset, to the second.
+    pub at: OffsetDateTime,
 }
 
-/// Reads the version and the digest that the commit at `branch`'s tip in
-/// its copy names on its message's first line, with no call to the remote
-/// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+/// Reads the version and the index digest that the commit at `branch`'s
+/// tip in its copy names on its message's first line, the commit, and the
+/// commit's time, each from the copy with no call to the remote
+/// (weir-checks-and-publishes-each-schema-set,
+/// weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
 /// A branch the copy does not hold names none; a tip whose first line is
-/// no publish's fails, naming the commit.
+/// no publish's, one that names an archive among them, fails, naming the
+/// commit.
 pub fn published(branch: &weir_branch::Branch) -> Result<Option<Publication>, BranchError> {
     let Some(tip) = weir_branch::read(branch).map_err(BranchError::Read)? else {
         return Ok(None);
@@ -634,10 +641,11 @@ pub fn published(branch: &weir_branch::Branch) -> Result<Option<Publication>, Br
     let message = tip.message().map_err(BranchError::Read)?;
     let commit = tip.commit().to_string();
     match named(&message) {
-        Some((version, digest)) => Ok(Some(Publication {
-            commit,
+        Some((version, index)) => Ok(Some(Publication {
             version: version.to_string(),
-            digest: digest.to_string(),
+            index: index.to_string(),
+            at: tip.time().map_err(BranchError::Read)?,
+            commit,
         })),
         None => Err(BranchError::NotPublished {
             commit,
