@@ -227,6 +227,29 @@ fn stable_a_carried_event_changed() {
 }
 
 #[test]
+fn stable_a_carried_event_grown() {
+    let (_scratch, schema) = released();
+    std::fs::write(
+        schema.join("v1/NoteWritten.schema.json"),
+        r#"{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "a note written",
+  "x-permission": "note.write",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text"],
+  "properties": {"text": {"type": "string"}, "summary": {"type": "string"}}
+}
+"#,
+    )
+    .unwrap();
+    let output = stable_check(&schema, &[], "v0.1.0");
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
 fn stable_both_checks_fail() {
     let (scratch, schema) = released();
     notes_schema(&schema, "a note, written");

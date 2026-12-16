@@ -73,7 +73,8 @@ fn usage() -> String {
          or with --calls a schema of calls' Rust and TypeScript\n  \
          weir schema check <schema> [--calls] [--rust <dir>] [--typescript <dir>] [--stable <revision>]\n      \
          name each file where a folder differs from what weir schema gen writes, and with\n      \
-         --stable each file of a version the stable release <revision> carries that differs from it\n  \
+         --stable each file of a version the stable release <revision> carries that changed\n      \
+         other than by growth\n  \
          weir schema compare --stable <set> <folder>\n      \
          hold each version of the stable set <set>, a folder or <repository>@beta or\n      \
          <repository>@stable, to the set in <folder>, where it only grows, naming each\n      \
@@ -447,10 +448,11 @@ fn conform(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
 /// check alone takes `--stable <revision>`, the stable release before as a
 /// revision of the git repository that holds the schema's folder. Once the
 /// schema is read and accepted, check also names each file of a version
-/// that the stable release carries which differs from that release's
-/// folder, one a line after the other check's, and exits 1 where any
-/// does; a repository or a revision it cannot read is named in one line,
-/// exiting 2 (a-released-schema-version-never-changes,
+/// that the stable release carries which changed since that release other
+/// than by growth, one a line after the other check's, and exits 1 where
+/// any does; a version that only grew passes; a repository or a revision
+/// it cannot read is named in one line, exiting 2
+/// (a-released-schema-version-only-grows,
 /// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
     let command = format!("schema {action}");
@@ -529,8 +531,9 @@ fn schema(action: &str, args: &[&str], err: &mut dyn Write) -> Exit {
 /// `weir schema check`'s differences, each as its line: those of the
 /// check, over the folders `outputs` names, which may be none, then, where
 /// `stable` names the stable release before, those of the stable check,
-/// which runs only once the schema is read and accepted
-/// (a-released-schema-version-never-changes,
+/// each carried version that changed other than by growth, which runs only
+/// once the schema is read and accepted
+/// (a-released-schema-version-only-grows,
 /// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 fn checked(
     schema: &Path,
