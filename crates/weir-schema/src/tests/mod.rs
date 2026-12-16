@@ -20,6 +20,7 @@ mod set_compare;
 mod set_property;
 mod set_schemas;
 mod stable_folder;
+mod stable_growth;
 mod stable_names;
 mod stable_property;
 mod stable_versions;
