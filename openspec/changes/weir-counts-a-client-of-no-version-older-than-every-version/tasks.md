@@ -132,9 +132,10 @@ names a tool of the family: the bolt in every example is
   tool's versions by SemVer precedence, and the crate, its tests and
   the base's own among them, builds with both sides' code. True when
   `devenv shell -- moon run root:lint-toml resident:lint resident:format`
-  passes and
-  `devenv shell -- moon run resident:test-files -- tests::version:: tests::run::`
-  passes.
+  passes, and
+  `devenv shell -- moon run resident:test-files -- tests::version::`
+  and `devenv shell -- moon run resident:test-files -- tests::run::`
+  each pass.
 
 ## Workflow follow-up
 
