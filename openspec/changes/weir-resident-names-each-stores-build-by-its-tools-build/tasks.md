@@ -42,7 +42,7 @@ that changes a public item of a crate is marked breaking, as
 
 ## 2. The opening adds the table build
 
-- [ ] 2.1 `Opening`'s `schema` becomes LiveStore's `SchemaBuilder`, and
+- [x] 2.1 `Opening`'s `schema` becomes LiveStore's `SchemaBuilder`, and
   `Opening` holds a `build: Build`; `Opening::new` and `Opening::ledger`
   take the builder and, last, the build, and their docs say that weir
   adds the table `build` to the schema [2]. `open_with` checks the build

@@ -7,15 +7,16 @@
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
-use std::sync::Arc;
 
-use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue, Table};
+use livestore_schema::{
+    Column, MaterializeError, Schema, SchemaBuilder, SqlStatement, SqlValue, Table,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use weir_instance::Refused;
 
 use crate::check::Spoken;
-use crate::store::Folders;
+use crate::store::{Build, Folders};
 
 mod backend;
 mod build;
@@ -72,9 +73,9 @@ pub(crate) fn note(id: &str, text: &str) -> NoteWritten {
     }
 }
 
-/// The tests' schema: the one event, and the one table `notes` that it
-/// writes a row of.
-pub(crate) fn schema() -> Arc<Schema> {
+/// The tests' schema, not yet built: the one event, and the one table
+/// `notes` that it writes a row of.
+pub(crate) fn schema() -> SchemaBuilder {
     Schema::builder()
         .table(
             Table::new("notes")
@@ -87,7 +88,11 @@ pub(crate) fn schema() -> Arc<Schema> {
                 vec![SqlValue::Text(note.id), SqlValue::Text(note.text)],
             ))
         })
-        .build()
+}
+
+/// The tests' build, the revision `a1` built by `b1`.
+pub(crate) fn build() -> Build {
+    Build::new("a1", "b1")
 }
 
 /// The host that the tests' `host.toml` attaches, the principal as which
@@ -147,10 +152,10 @@ pub(crate) fn runtime() -> tokio::runtime::Runtime {
         .expect("a runtime")
 }
 
-/// The test store's schema: its two events, and the table `notes` whose
-/// row of each note they write.
+/// The test store's schema, not yet built: its two events, and the table
+/// `notes` whose row of each note they write.
 #[cfg(feature = "kit")]
-pub(crate) fn test_store() -> Arc<Schema> {
+pub(crate) fn test_store() -> SchemaBuilder {
     use test_store::v1::{NoteArchived, NoteWritten};
     Schema::builder()
         .table(
@@ -172,7 +177,6 @@ pub(crate) fn test_store() -> Arc<Schema> {
                 vec![SqlValue::Text(note.id.0)],
             ))
         })
-        .build()
 }
 
 /// The test store as the cloud speaks it: each version of its generated

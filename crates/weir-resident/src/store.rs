@@ -53,7 +53,7 @@ use std::time::Duration;
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
 use livestore_core::SeqNum;
-use livestore_schema::{EventInput, Schema};
+use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
 use livestore_sqlite::EventQuery;
 use livestore_sync::{Leader, Storage, SyncBackendConstructor};
 use livestore_sync_cf::make_ws_sync;
@@ -90,6 +90,11 @@ pub const EVENT_LOG_LOCK: &str = "eventlog.db.lock";
 
 /// The file in a store's folder that keeps its client id.
 pub const CLIENT_ID: &str = "client-id";
+
+/// The table that weir adds to every store's schema, with no row and one
+/// column, `name`, whose default is the tool's build's name
+/// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+pub const BUILD_TABLE: &str = "build";
 
 /// The session id used by every opening. A session is one process's use of
 /// the store's single client, and each opening starts a new session.
@@ -248,6 +253,11 @@ pub enum OpenError {
         /// Why the build does not fit.
         why: String,
     },
+    /// The tool's schema holds a table named [`BUILD_TABLE`] of its own,
+    /// which weir adds to every store
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    /// Nothing was made and no lock was taken.
+    BuildTable,
     /// A `host.toml` exists at the path the tool gave but cannot be read.
     /// The error names the file and each problem.
     Attachment(weir_attach::AttachmentError),
@@ -327,6 +337,10 @@ impl fmt::Display for OpenError {
                     "the build `{name}` is not one that names a store's tables, as {why}: a revision and a built by, each not empty, with no `'` and no control character"
                 )
             }
+            OpenError::BuildTable => write!(
+                f,
+                "the store's schema holds a table `{BUILD_TABLE}` of its own, and weir adds the table `{BUILD_TABLE}` to every store, with the name of its tool's build"
+            ),
             OpenError::Attachment(error) => {
                 write!(f, "the store did not open, as host.toml does not read:\n{error}")
             }
@@ -552,9 +566,11 @@ pub struct Opening {
     /// (a-drive-is-the-same-with-or-without-the-cloud,
     /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub drive: String,
-    /// The store's schema in LiveStore's form: its events, its tables and
-    /// each event's materializer.
-    pub schema: Arc<Schema>,
+    /// The store's schema in LiveStore's form, not yet built: its events,
+    /// its tables and each event's materializer. weir adds the table
+    /// [`BUILD_TABLE`] to it at the opening, and builds it
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    pub schema: SchemaBuilder,
     /// The store as the cloud speaks it: the versions that the cloud
     /// speaks, the store's check, and the field of each event that names
     /// its maker.
@@ -568,19 +584,28 @@ pub struct Opening {
     /// that gives both this and `attached` is refused
     /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
     pub given: Option<Given>,
+    /// The tool's build, whose name the table [`BUILD_TABLE`] gives as its
+    /// column's default, so that the store's tables file names the build
+    /// that fills it
+    /// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
+    pub build: Build,
 }
 
 impl Opening {
     /// An opening of the store `name` for the drive `drive`, with the
     /// tool's data folder and state folder `folders`, the schema `schema`,
-    /// the store as the cloud speaks it `spoken`, no `host.toml` and no
-    /// sync of the tool's own.
+    /// the store as the cloud speaks it `spoken`, the tool's build `build`,
+    /// no `host.toml` and no sync of the tool's own. weir adds the table
+    /// [`BUILD_TABLE`] to the schema, whose one column's default is the
+    /// build's name
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub fn new(
         folders: &Folders,
         name: &str,
         drive: &str,
-        schema: Arc<Schema>,
+        schema: SchemaBuilder,
         spoken: Spoken,
+        build: Build,
     ) -> Opening {
         Opening {
             folders: folders.clone(),
@@ -590,6 +615,7 @@ impl Opening {
             spoken,
             attached: None,
             given: None,
+            build,
         }
     }
 
@@ -597,18 +623,22 @@ impl Opening {
     /// [`LEDGER`] with the account's id in place of a drive's, so its id is
     /// `ledger_<account>`, with the tool's data folder and state folder
     /// `folders`, the schema `schema`, the store as the cloud speaks it
-    /// `spoken`, no `host.toml` and no sync of the tool's own. Through a
-    /// `host.toml`, it syncs where the file names the account, whatever its
-    /// drives list
+    /// `spoken`, the tool's build `build`, no `host.toml` and no sync of
+    /// the tool's own. weir adds the table [`BUILD_TABLE`] to the schema,
+    /// whose one column's default is the build's name
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    /// Through a `host.toml`, it syncs where the file names the account,
+    /// whatever its drives list
     /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
     /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub fn ledger(
         folders: &Folders,
         account: &str,
-        schema: Arc<Schema>,
+        schema: SchemaBuilder,
         spoken: Spoken,
+        build: Build,
     ) -> Opening {
-        Opening::new(folders, LEDGER, account, schema, spoken)
+        Opening::new(folders, LEDGER, account, schema, spoken, build)
     }
 }
 
@@ -668,8 +698,10 @@ impl fmt::Debug for OpenStore {
     }
 }
 
-/// Opens a store on the current tokio runtime. It checks the name and the
-/// drive, works out the store's backend, finds the store's folder,
+/// Opens a store on the current tokio runtime. It checks the name, the
+/// drive and the build, adds the table [`BUILD_TABLE`] to the schema and
+/// refuses a schema that held one of its own, before any folder is made
+/// or lock taken, works out the store's backend, finds the store's folder,
 /// creates it, takes the folder's lock without waiting, waits until
 /// LiveStore's lock is free, reads the client id or creates and saves
 /// one, and boots LiveStore's leader on the folder and the session. The
@@ -713,6 +745,16 @@ pub(crate) async fn open_with(
 ) -> Result<OpenStore, OpenError> {
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
+    opening.build.fits()?;
+    let schema = opening.schema.table(build_table(&opening.build)).build();
+    let builds = schema
+        .tables()
+        .iter()
+        .filter(|table| table.name == BUILD_TABLE)
+        .count();
+    if builds > 1 {
+        return Err(OpenError::BuildTable);
+    }
     let id = store_id(&name, &drive);
     let backend = backend_of(
         &name,
@@ -776,7 +818,7 @@ pub(crate) async fn open_with(
         folder: folder.clone(),
         why,
     };
-    let store = create_store(StoreOptions::new(opening.schema, adapter, &id))
+    let store = create_store(StoreOptions::new(schema, adapter, &id))
         .await
         .map_err(|error| livestore(error.to_string()))?;
     let leader = booted.lock().expect("the leader's slot").take();
@@ -1102,6 +1144,16 @@ async fn end(
     let _ = lock.unlock();
     drop(lock);
     ended.send_replace(Some(done));
+}
+
+/// The table `build` that weir adds to every store's schema: no row, and
+/// one text column, `name`, whose default is the name of `build` as a
+/// value, so that the name enters the fingerprint by which LiveStore names
+/// the store's tables file. No event writes a row of it
+/// (a-copy-names-its-build-by-the-default-of-an-empty-build-table,
+/// read-tables-change-only-with-their-events).
+fn build_table(build: &Build) -> Table {
+    Table::new(BUILD_TABLE).column(Column::text("name").default(build.name()))
 }
 
 /// The folder of the store `id`: `stores/<id>` of the data folder where it
