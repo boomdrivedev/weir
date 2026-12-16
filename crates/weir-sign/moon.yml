@@ -1,7 +1,10 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# weir-sign: a person's act signed at the machine with their security key,
-# and the check of that signature, in the namespace its caller gives
+# weir-sign: a person's act signed at the machine with their security key
+# or a plain ssh-ed25519 key, and the check of that signature, a security
+# key's, a passkey's or a plain key's, in the namespace its caller gives,
+# the person present required of the first two, which answers whether a
+# touch signed the act
 # (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace). One
 # task per check (one-task-per-check), each declaring everything it reads.
 language: 'rust'

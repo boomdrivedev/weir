@@ -1,10 +1,16 @@
 //! The person's own `ssh-keygen`, which signs a person's act with their
-//! security key (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
+//! security key or a plain key
+//! (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+//! timbers-key-store-decides-which-key-signs). Both sign through the same
+//! program, arguments and passphrase program. A security key asks for a
+//! touch, and a plain key asks for none; a caller learns which from
+//! [`crate::check_key_type`] of the signer's public key, before it signs.
 //!
 //! The program runs through std's `Command`, in the caller's process, and
 //! ends before the call returns (no-crate-keeps-state-or-outlives-its-call).
 //! Its standard error passes to the caller's while the program writes it,
-//! so the person sees the key ask for a touch before the act is signed.
+//! so the person sees a security key ask for a touch before the act is
+//! signed.
 
 use std::ffi::OsString;
 use std::io::{Read as _, Write as _};
@@ -16,8 +22,9 @@ use ssh_key::PublicKey;
 use crate::check::verify;
 use crate::key::{check_key_type, public_key_path, read_public_key, Key, Keys, SignError, Signer};
 
-/// The person's own `ssh-keygen`, signing with the key a path names and
-/// reading its public half from the file beside it, `<key>.pub`.
+/// The person's own `ssh-keygen`, signing with the key a path names, a
+/// security key or a plain key, and reading its public half from the file
+/// beside it, `<key>.pub`. A plain key asks for no touch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SshKeygen {
     /// The program run to sign: `ssh-keygen` from `PATH`, unless the

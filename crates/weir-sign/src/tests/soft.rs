@@ -1,10 +1,11 @@
 //! The tests' keys: security keys of both types made in software from a
 //! seed, signing as an authenticator does with the flags a test chooses,
-//! passkeys signing as a browser's passkey does, and plain `ssh-ed25519`
-//! keys for the refusals. Each signature is written byte by byte in
-//! OpenSSH's format (PROTOCOL.sshsig, PROTOCOL.u2f), as `ssh-keygen -Y
-//! sign` writes a security key's and a page writes a passkey's, with no
-//! call to the code under test.
+//! passkeys signing as a browser's passkey does, plain `ssh-ed25519` keys
+//! signing as `ssh-keygen` does with no touch, and plain
+//! `ecdsa-sha2-nistp256` keys, of a type that is refused. Each signature
+//! is written byte by byte in OpenSSH's format (PROTOCOL.sshsig,
+//! PROTOCOL.u2f), as `ssh-keygen -Y sign` writes a key's and a page
+//! writes a passkey's, with no call to the code under test.
 
 use std::path::{Path, PathBuf};
 
@@ -12,7 +13,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use ed25519_dalek::Signer as _;
 use sha2::{Digest as _, Sha256};
-use ssh_key::public::{Ed25519PublicKey, KeyData, SkEcdsaSha2NistP256, SkEd25519};
+use ssh_key::public::{EcdsaPublicKey, Ed25519PublicKey, KeyData, SkEcdsaSha2NistP256, SkEd25519};
 use ssh_key::{HashAlg, PublicKey, SshSig};
 
 /// The flags of a signature made with its person present.
@@ -37,8 +38,12 @@ const COUNTER: u32 = 1;
 /// The type of a key made in software.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Made {
-    /// A plain key, `ssh-ed25519`.
+    /// A plain key, `ssh-ed25519`, whose signature carries no flags.
     Plain,
+    /// A plain key of the curve P-256, `ecdsa-sha2-nistp256`, of a type
+    /// that does not sign a person's act, whose signature carries no
+    /// flags.
+    Ecdsa,
     /// A security key, `sk-ssh-ed25519@openssh.com`.
     Ed25519Sk,
     /// A security key, `sk-ecdsa-sha2-nistp256@openssh.com`.
@@ -135,6 +140,9 @@ impl SoftKey {
             Made::Plain => {
                 KeyData::Ed25519(Ed25519PublicKey(self.ed25519().verifying_key().to_bytes()))
             }
+            Made::Ecdsa => KeyData::Ecdsa(EcdsaPublicKey::NistP256(
+                self.ecdsa().verifying_key().to_encoded_point(false),
+            )),
             Made::Ed25519Sk => KeyData::SkEd25519(SkEd25519::new(
                 Ed25519PublicKey(self.ed25519().verifying_key().to_bytes()),
                 APPLICATION,
@@ -185,6 +193,18 @@ impl SoftKey {
             Made::Plain => {
                 put_string(&mut inner, b"ssh-ed25519");
                 put_string(&mut inner, &self.ed25519().sign(&signed).to_bytes());
+            }
+            Made::Ecdsa => {
+                // The ECDSA signature over the SHA-256 of the signed data,
+                // as `ssh-keygen` writes a nistp256 key's: `mpint r` and
+                // `mpint s`, and no flags.
+                put_string(&mut inner, b"ecdsa-sha2-nistp256");
+                let signature: p256::ecdsa::Signature = self.ecdsa().sign(&signed);
+                let (r, s) = signature.split_bytes();
+                let mut ecdsa = Vec::new();
+                put_mpint(&mut ecdsa, &r);
+                put_mpint(&mut ecdsa, &s);
+                put_string(&mut inner, &ecdsa);
             }
             Made::Ed25519Sk => {
                 put_string(&mut inner, b"sk-ssh-ed25519@openssh.com");

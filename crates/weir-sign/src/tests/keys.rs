@@ -13,19 +13,19 @@ use crate::{fingerprint, key_line, public_key_path, signing_key, Key, Keys, Sign
 #[test]
 fn a_key_that_is_no_security_key_or_no_key() {
     let stand_in = StandIn::new();
-    let plain = SoftKey::new(Made::Plain, 3).write(&stand_in.keys(), "plain", "");
+    let ecdsa = SoftKey::new(Made::Ecdsa, 3).write(&stand_in.keys(), "ecdsa", "");
     let missing = stand_in.keys().join("missing");
     let garbled = stand_in.keys().join("garbled");
     std::fs::write(public_key_path(&garbled), "not a key\n").unwrap();
     // Each case: what it is, the key, and the refusal with its words.
     let cases: [(&str, &std::path::Path, SignError, String); 3] = [
         (
-            "a plain key",
-            &plain,
+            "a plain ecdsa-sha2-nistp256 key",
+            &ecdsa,
             SignError::KeyType {
-                found: "ssh-ed25519".to_owned(),
+                found: "ecdsa-sha2-nistp256".to_owned(),
             },
-            "a key of type ssh-ed25519 signs without showing its person present; a person's act takes sk-ssh-ed25519@openssh.com or sk-ecdsa-sha2-nistp256@openssh.com".to_owned(),
+            "a key of type ecdsa-sha2-nistp256 does not sign a person's act; a person's act takes sk-ssh-ed25519@openssh.com, sk-ecdsa-sha2-nistp256@openssh.com or ssh-ed25519".to_owned(),
         ),
         (
             "a key with no public half",
@@ -91,4 +91,20 @@ fn the_key_a_signature_names() {
         )
     );
     assert_eq!(signing_key("no signature"), None);
+}
+
+#[test]
+fn the_key_a_plain_keys_signature_names() {
+    let plain = SoftKey::new(Made::Plain, 3);
+    let named = signing_key(&plain.sign("example", b"an act")).expect("a signer named");
+    assert_eq!(named, plain.public_key());
+    assert_eq!(named.comment(), "");
+    let blob = plain.public_key().to_bytes().unwrap();
+    assert_eq!(
+        key_line(&named),
+        format!(
+            "ssh-ed25519 {}",
+            base64::engine::general_purpose::STANDARD.encode(&blob)
+        )
+    );
 }

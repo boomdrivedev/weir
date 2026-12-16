@@ -6,14 +6,14 @@
 use ssh_key::{HashAlg, SshSig};
 
 use super::soft::{Assertion, Made, SoftKey};
-use crate::{form, signed_data, verify, Form};
+use crate::{form, signed_data, verify, Form, Touch};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;
 
 #[test]
 fn the_form_of_each_signature() {
     // Each case: what it is, its signature, and its form.
-    let cases: [(&str, String, Option<Form>); 5] = [
+    let cases: [(&str, String, Option<Form>); 6] = [
         (
             "a security key's, sk-ssh-ed25519",
             SoftKey::new(Made::Ed25519Sk, 1).sign("example", ACT),
@@ -32,6 +32,11 @@ fn the_form_of_each_signature() {
         (
             "a plain key's",
             SoftKey::new(Made::Plain, 4).sign("example", ACT),
+            Some(Form::Plain),
+        ),
+        (
+            "a plain ecdsa-sha2-nistp256 key's",
+            SoftKey::new(Made::Ecdsa, 6).sign("example", ACT),
             None,
         ),
         (
@@ -62,5 +67,8 @@ fn the_challenge_of_an_act() {
             ..Assertion::default()
         },
     );
-    assert_eq!(verify("example", &cy.public_key(), ACT, &signature), Ok(()));
+    assert_eq!(
+        verify("example", &cy.public_key(), ACT, &signature),
+        Ok(Touch::Yes)
+    );
 }
