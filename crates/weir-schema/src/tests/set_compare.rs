@@ -1,6 +1,6 @@
 //! The set compare: each version of each schema of the stable set held to
-//! the candidate, and each change of one named
-//! (a-released-schema-version-never-changes,
+//! the candidate, where it only grows, each change of one named and each
+//! growth given (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 
 use super::{event, event_with};
@@ -29,20 +29,32 @@ fn changed() -> Vec<u8> {
     event_with(|schema| schema["required"] = serde_json::json!([]))
 }
 
-/// The answer as text: each difference's line, and the versions compared.
-fn said(compared: &SetCompare) -> (Vec<String>, String) {
+/// The answer as text: each difference's line, each growth's line, and
+/// the versions compared.
+fn said(compared: &SetCompare) -> (Vec<String>, Vec<String>, String) {
     let lines = compared.changes.iter().map(ToString::to_string).collect();
+    let grown = compared.grown.iter().map(ToString::to_string).collect();
     let versions: Vec<String> = compared
         .versions
         .iter()
         .map(|(schema, number)| format!("{schema} v{number}"))
         .collect();
-    (lines, versions.join(", "))
+    (lines, grown, versions.join(", "))
+}
+
+/// The answer of a compare that `lines` and `grown` say, over `versions`.
+fn says(lines: &[&str], grown: &[&str], versions: &str) -> (Vec<String>, Vec<String>, String) {
+    let text = |lines: &[&str]| lines.iter().map(ToString::to_string).collect();
+    (text(lines), text(grown), versions.to_string())
 }
 
 #[test]
 fn each_kind_of_difference() {
-    let cases: Vec<(&str, Tree, Tree, &[&str], &str)> = vec![
+    let both = "stores/notes v1, stores/notes v2";
+    let summary = event_with(|schema| {
+        schema["properties"]["summary"] = serde_json::json!({"type": "string"});
+    });
+    let cases: Vec<(&str, Tree, Tree, &[&str], &[&str], &str)> = vec![
         (
             "Stable versions kept, new versions and schemas added",
             notes(),
@@ -50,7 +62,8 @@ fn each_kind_of_difference() {
                 .file("stores/notes/v3/NoteWritten.schema.json", changed())
                 .file("stores/tasks/v1/TaskAdded.schema.json", event("task.add")),
             &[],
-            "stores/notes v1, stores/notes v2",
+            &[],
+            both,
         ),
         (
             "A file beside the versions changed",
@@ -59,28 +72,48 @@ fn each_kind_of_difference() {
                 .file("stores/notes/marks.json", "{\"1\": \"stable\", \"2\": \"stable\"}")
                 .file("LICENSE", "another licence\n"),
             &[],
-            "stores/notes v1, stores/notes v2",
+            &[],
+            both,
+        ),
+        (
+            "A stable event grown",
+            notes(),
+            notes().file("stores/notes/v1/NoteWritten.schema.json", summary),
+            &[],
+            &["stores/notes: version 1 grew by the property `summary` of v1.NoteWritten"],
+            both,
         ),
         (
             "An event changed",
             notes(),
             notes().file("stores/notes/v1/NoteWritten.schema.json", changed()),
             &["stores/notes: v1.NoteWritten: changed since the stable set the stable one"],
-            "stores/notes v1, stores/notes v2",
+            &[],
+            both,
         ),
         (
             "An event added to a stable version",
             notes(),
             notes().file("stores/notes/v1/NoteArchived.schema.json", event("note.write")),
-            &["stores/notes: v1.NoteArchived: added to version 1 since the stable set the stable one"],
-            "stores/notes v1, stores/notes v2",
+            &[],
+            &["stores/notes: version 1 grew by the event v1.NoteArchived"],
+            both,
+        ),
+        (
+            "A file that is no event's added to a stable version",
+            notes(),
+            notes().file("stores/notes/v1/notes.txt", "the notes' events\n"),
+            &["stores/notes: v1/notes.txt: added to version 1 since the stable set the stable one"],
+            &[],
+            both,
         ),
         (
             "A stable version dropped",
             notes(),
             Tree::new().file("stores/notes/v2/NoteWritten.schema.json", event("note.write")),
             &["stores/notes: version 1: removed, though the stable set the stable one carries it"],
-            "stores/notes v1, stores/notes v2",
+            &[],
+            both,
         ),
         (
             "A stable schema dropped",
@@ -92,19 +125,13 @@ fn each_kind_of_difference() {
                 "calls/host: version 1: removed, though the stable set the stable one carries it",
                 "calls/host: version 2: removed, though the stable set the stable one carries it",
             ],
+            &[],
             "calls/host v1, calls/host v2",
         ),
     ];
-    for (scenario, stable, candidate, lines, versions) in cases {
+    for (scenario, stable, candidate, lines, grown, versions) in cases {
         let compared = compare_sets(&Set::new(stable), STABLE, &Set::new(candidate));
-        assert_eq!(
-            said(&compared),
-            (
-                lines.iter().map(ToString::to_string).collect(),
-                versions.to_string()
-            ),
-            "{scenario}"
-        );
+        assert_eq!(said(&compared), says(lines, grown, versions), "{scenario}");
     }
 }
 
@@ -124,13 +151,53 @@ fn two_schemas_differ() {
     let compared = compare_sets(&Set::new(stable), STABLE, &Set::new(candidate));
     assert_eq!(
         said(&compared),
-        (
-            vec![
-                "calls/host: v2.Hello: changed since the stable set the stable one".to_string(),
-                "stores/notes: v1.NoteWritten: changed since the stable set the stable one"
-                    .to_string(),
+        says(
+            &[
+                "calls/host: v2.Hello: changed since the stable set the stable one",
+                "stores/notes: v1.NoteWritten: changed since the stable set the stable one",
             ],
-            "calls/host v1, calls/host v2, stores/notes v1".to_string()
+            &[],
+            "calls/host v1, calls/host v2, stores/notes v1",
+        )
+    );
+}
+
+#[test]
+fn two_schemas_grown() {
+    let shared = |definitions: serde_json::Value| {
+        serde_json::to_vec(&serde_json::json!({"$defs": definitions})).unwrap()
+    };
+    let text = serde_json::json!({"type": "string"});
+    let stable = Tree::new()
+        .file(
+            "stores/notes/v1/NoteWritten.schema.json",
+            event("note.write"),
+        )
+        .file("calls/host/v1/Hello.schema.json", event("host.call"))
+        .file(
+            "calls/host/v1/shared.schema.json",
+            shared(serde_json::json!({"text": text})),
+        );
+    let candidate = stable
+        .clone()
+        .file(
+            "stores/notes/v1/NoteArchived.schema.json",
+            event("note.archive"),
+        )
+        .file(
+            "calls/host/v1/shared.schema.json",
+            shared(serde_json::json!({"text": text, "peer": text})),
+        );
+    let compared = compare_sets(&Set::new(stable), STABLE, &Set::new(candidate));
+    assert_eq!(
+        said(&compared),
+        says(
+            &[],
+            &[
+                "calls/host: version 1 grew by the shared definition `peer`",
+                "stores/notes: version 1 grew by the event v1.NoteArchived",
+            ],
+            "calls/host v1, stores/notes v1",
         )
     );
 }
