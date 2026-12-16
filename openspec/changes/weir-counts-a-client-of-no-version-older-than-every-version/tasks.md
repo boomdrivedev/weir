@@ -125,7 +125,7 @@ names a tool of the family: the bolt in every example is
   `Cargo.toml`'s `description` says that the crate compares a tool's
   versions by SemVer precedence. True when
   `devenv shell -- moon run resident:lint resident:format` passes.
-- [ ] 5.3 The change holds the base that the merge queue tested #88
+- [x] 5.3 The change holds the base that the merge queue tested #88
   against, `88c28414`, merged in: `crates/weir-resident/Cargo.toml`'s
   `description`, which both sides changed, says both that the crate
   names a store's tables by its tool's build and that it compares a
