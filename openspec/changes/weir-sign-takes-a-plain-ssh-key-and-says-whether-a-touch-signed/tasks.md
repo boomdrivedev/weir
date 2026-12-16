@@ -95,7 +95,7 @@ public item of the crate is marked breaking, as `feat(weir-sign)!:`.
 
 ## 3. The signer signs with a plain key
 
-- [ ] 3.1 `src/tests/keygen.rs` holds
+- [x] 3.1 `src/tests/keygen.rs` holds
   `a_plain_key_signs_as_a_security_key_does`: a signer of the key
   `<keys>/ada`, whose public half is a `Made::Plain` key's, through the
   stand-in that writes that key's signature of the act in `example`,

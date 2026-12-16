@@ -49,7 +49,8 @@ pub enum Touch {
 }
 
 /// A person's key as its caller names it, from the caller's own settings
-/// or its command line.
+/// or its command line: a security key, which asks for a touch, or a
+/// plain key, which asks for none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Key {
     /// The private key file. Its public half is `<path>.pub`.
@@ -70,8 +71,10 @@ impl Key {
 }
 
 /// Something that signs a person's act with one key: the person's
-/// security key through [`crate::SshKeygen`], or a test's key made in
-/// software.
+/// security key or plain key through [`crate::SshKeygen`], or a test's key
+/// made in software. A security key asks for a touch, and a plain key asks
+/// for none; a caller learns which from [`check_key_type`] of
+/// [`Signer::public_key`], before the key signs.
 pub trait Signer {
     /// The key's public half.
     fn public_key(&self) -> &PublicKey;
@@ -79,8 +82,10 @@ pub trait Signer {
     /// Signs `act` in `namespace`, and answers the armored SSH signature.
     fn sign(&self, namespace: &str, act: &[u8]) -> Result<String, SignError>;
 
-    /// Tells the person `words` before the key asks for a touch: what the
-    /// act that it signs does. The person's terminal gets them on standard
+    /// Tells the person `words` before the key signs: what the act that it
+    /// signs does, and, as its caller words it from [`check_key_type`] of
+    /// [`Signer::public_key`], whether the key asks for a touch, which a
+    /// plain key does not. The person's terminal gets them on standard
     /// error.
     fn tell(&self, words: &str) {
         use std::io::Write as _;
@@ -90,7 +95,8 @@ pub trait Signer {
     }
 }
 
-/// Gives the [`Signer`] of the key that a caller names.
+/// Gives the [`Signer`] of the key that a caller names, a security key or
+/// a plain key.
 pub trait Keys {
     /// The signer of `key`, refused where its public half cannot be read
     /// or is of a type that does not sign a person's act.
