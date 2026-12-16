@@ -126,7 +126,7 @@ that changes a public item of a crate is marked breaking, as
   with `__livestore`. True when
   `devenv shell -- moon run ledger:typecheck` and
   `devenv shell -- moon run ledger:test-files -- tests::opening` pass.
-- [ ] 3.2 `crates/weir-ledger/src/lib.rs`'s paragraph on [`opening`]
+- [x] 3.2 `crates/weir-ledger/src/lib.rs`'s paragraph on [`opening`]
   says that the copy's schema holds each event and no table of the
   ledger's, that the tool gives its build, and that `weir-resident` adds
   the table `build` with the build's name, naming
