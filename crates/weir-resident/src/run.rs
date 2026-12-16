@@ -83,8 +83,8 @@ impl Run {
         mut log: Box<dyn Write + Send>,
     ) -> Result<Run, StartError> {
         let own = Version::parse(version);
-        let recorded =
-            version::admit(state, own).map_err(|refused| refuse(&mut log, clock, name, refused))?;
+        let recorded = version::admit(state, own.clone())
+            .map_err(|refused| refuse(&mut log, clock, name, refused))?;
         let mark = state.join(version::FOLDER).join(FILE);
         let last = match Mark::read(&mark) {
             Ok(None) => None,
@@ -96,9 +96,9 @@ impl Run {
         if let Some(last) = last {
             write_line(&mut log, clock, name, &last).map_err(StartError::Log)?;
         }
-        if let Some(own) = own {
+        if let Some(own) = &own {
             let raised = Newest {
-                version: own,
+                version: own.clone(),
                 program: std::env::current_exe().ok(),
             };
             match raised.raise(state) {
@@ -113,7 +113,7 @@ impl Run {
         let started = clock.now();
         let marked = Mark {
             pid: std::process::id(),
-            version: own,
+            version: own.clone(),
             started: utc(started),
         };
         version::folder(state)
@@ -122,8 +122,8 @@ impl Run {
         Ok(Run {
             state: state.to_path_buf(),
             name: name.to_string(),
+            newest: recorded.map(|newest| newest.version).max(own.clone()),
             version: own,
-            newest: recorded.map(|newest| newest.version).max(own),
             clock,
             log,
         })
@@ -141,15 +141,15 @@ impl Run {
     /// record, so a client of no version can end a run.
     pub fn answer(&self, ask: &Ask) -> Result<Why, Refused> {
         match ask {
-            Ask::TakeOver { version } => match (Version::parse(version), self.version) {
+            Ask::TakeOver { version } => match (Version::parse(version), self.version.clone()) {
                 (Some(client), Some(run)) if client > run => Ok(Why::TakeOver(client)),
                 (client, run) => Err(Refused::TakeOver { client, run }),
             },
             Ask::End { version, pid } => {
                 let client = Version::parse(version);
-                match (client, self.version.max(self.newest)) {
-                    (Some(client), Some(newer)) if client < newer => Err(Refused::End {
-                        client,
+                match (&client, self.version.clone().max(self.newest.clone())) {
+                    (Some(client), Some(newer)) if *client < newer => Err(Refused::End {
+                        client: client.clone(),
                         pid: *pid,
                         newer,
                     }),
@@ -358,7 +358,7 @@ impl Mark {
     /// The mark's bytes, recutils, its format first.
     fn bytes(&self) -> String {
         let mut text = format!("format: {FORMAT}\npid: {}\n", self.pid);
-        if let Some(version) = self.version {
+        if let Some(version) = &self.version {
             text.push_str(&format!("version: {version}\n"));
         }
         text.push_str(&format!("started: {}\n", self.started));
@@ -409,7 +409,7 @@ impl fmt::Display for Mark {
     /// no line.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("the last run, of ")?;
-        match self.version {
+        match &self.version {
             Some(version) => write!(f, "{version}")?,
             None => f.write_str("no version")?,
         }

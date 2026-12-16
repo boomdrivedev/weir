@@ -8,9 +8,16 @@
 //! and weir-resident reads none of its own: a build names its revision and
 //! no version, and where a tool reads its version is the tool's
 //! (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
-//! Text that is no version is not older and not newer than any version.
+//!
+//! A version is a SemVer version with no build metadata, and two versions
+//! compare by SemVer precedence, a prerelease below its release, so a
+//! bolt's prerelease lies between main's last release and the coming one
+//! (a-tool-reads-its-version-from-the-package-that-installed-it,
+//! a-bolts-version-is-the-coming-version-the-bolts-name-and-a-count).
+//! Any other text, and a version that is not given, is no version, which
+//! is older than every version and neither older nor newer than no
+//! version.
 
-use std::cmp::Ordering;
 use std::fmt;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -26,64 +33,54 @@ pub const FILE: &str = "newest";
 /// (every-record-names-its-format-and-major).
 pub const FORMAT: &str = "weir-newest/1";
 
-/// A version of a tool: three release numbers, as `0.39.0`, ordered
-/// number by number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Version {
-    numbers: [u64; 3],
-}
+/// A version of a tool: a SemVer version with no build metadata, three
+/// release numbers and, where a `-` follows them, a prerelease, as
+/// `0.39.0` or `0.31.0-bolt.reads-its-store.2`. Versions order by SemVer
+/// precedence, a prerelease below its release
+/// (a-tool-reads-its-version-from-the-package-that-installed-it,
+/// a-bolts-version-is-the-coming-version-the-bolts-name-and-a-count).
+/// With no build metadata, `semver`'s own order is that precedence, and
+/// two versions of one precedence are one version.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Version(semver::Version);
 
 impl Version {
-    /// The version of the three numbers `major`, `minor` and `patch`.
+    /// The release of the three numbers `major`, `minor` and `patch`.
     pub fn new(major: u64, minor: u64, patch: u64) -> Version {
-        Version {
-            numbers: [major, minor, patch],
-        }
+        Version(semver::Version::new(major, minor, patch))
     }
 
-    /// The version that `text` writes as three decimal numbers joined by
-    /// dots, or none for any other text: an empty text, two or four
-    /// numbers, an empty number, a sign, a number past `u64`, or a
-    /// pre-release.
+    /// The version that `text` writes as SemVer, or none where `semver`
+    /// refuses the text or the version holds build metadata. A tool's
+    /// installer writes its version with no `v`, and no version that
+    /// timber names holds build metadata
+    /// (a-tool-reads-its-version-from-the-package-that-installed-it).
     pub fn parse(text: &str) -> Option<Version> {
-        let mut numbers = [0u64; 3];
-        let mut parts = text.split('.');
-        for number in &mut numbers {
-            let part = parts.next()?;
-            if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
-                return None;
-            }
-            *number = part.parse().ok()?;
-        }
-        match parts.next() {
-            Some(_) => None,
-            None => Some(Version { numbers }),
-        }
+        let version = semver::Version::parse(text).ok()?;
+        version.build.is_empty().then_some(Version(version))
     }
 }
 
 impl fmt::Display for Version {
+    /// The version as SemVer writes it, which reads back as the same
+    /// version.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let [major, minor, patch] = self.numbers;
-        write!(f, "{major}.{minor}.{patch}")
+        write!(f, "{}", self.0)
     }
 }
 
-/// Whether `this` is older than `than`. No version is older or newer than
-/// any.
-pub(crate) fn older(this: Option<Version>, than: Option<Version>) -> bool {
-    compare(this, than) == Some(Ordering::Less)
+/// Whether `this` is older than `than`, in `Option`'s order: no version
+/// is older than every version, and neither older nor newer than no
+/// version (a-tool-reads-its-version-from-the-package-that-installed-it).
+pub(crate) fn older(this: Option<&Version>, than: Option<&Version>) -> bool {
+    this < than
 }
 
-/// Whether `this` is newer than `than`. No version is older or newer than
-/// any.
-pub(crate) fn newer(this: Option<Version>, than: Option<Version>) -> bool {
-    compare(this, than) == Some(Ordering::Greater)
-}
-
-/// The order of `this` and `than`, where both are versions.
-fn compare(this: Option<Version>, than: Option<Version>) -> Option<Ordering> {
-    Some(this?.cmp(&than?))
+/// Whether `this` is newer than `than`, in `Option`'s order: every
+/// version is newer than no version
+/// (a-tool-reads-its-version-from-the-package-that-installed-it).
+pub(crate) fn newer(this: Option<&Version>, than: Option<&Version>) -> bool {
+    this > than
 }
 
 /// The record of the newest version that has run as the tool's resident,
@@ -295,10 +292,10 @@ pub fn reach(state: &Path, own: &str, answered: Option<&str>) -> Reach {
     match answered {
         Some(resident) => {
             let not_older_than_record = match Newest::read(state) {
-                Ok(newest) => !older(own, newest.map(|newest| newest.version)),
+                Ok(newest) => !older(own.as_ref(), newest.as_ref().map(|newest| &newest.version)),
                 Err(_) => false,
             };
-            if newer(own, Version::parse(resident)) && not_older_than_record {
+            if newer(own.as_ref(), Version::parse(resident).as_ref()) && not_older_than_record {
                 Reach::TakeOver
             } else {
                 Reach::Use

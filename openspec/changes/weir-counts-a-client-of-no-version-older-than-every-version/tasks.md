@@ -22,7 +22,7 @@ names a tool of the family: the bolt in every example is
   `crates/weir-resident/Cargo.toml` takes it from the workspace.
   `Cargo.lock` takes it as `cargo` writes it. True when
   `devenv shell -- moon run root:lint-licenses root:lint-toml` passes.
-- [ ] 1.2 In `src/version.rs`, `Version` wraps a `semver::Version` with
+- [x] 1.2 In `src/version.rs`, `Version` wraps a `semver::Version` with
   no build metadata, as design decision 1 gives it: `Version::parse`
   gives none for text that `semver` refuses and for a version with
   build metadata, `Display` writes the version back as it was read,

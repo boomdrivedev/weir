@@ -281,13 +281,13 @@ proptest! {
             let text = run.map_or("dev".to_string(), |(a, b, c)| Version::new(a, b, c).to_string());
             let own = Version::parse(&text);
             let started = start(state.path(), &text, Clock::system(), &log);
-            let older = matches!((own, newest), (Some(own), Some(newest)) if own < newest);
+            let older = matches!((&own, &newest), (Some(own), Some(newest)) if own < newest);
             prop_assert_eq!(started.is_err(), older, "the start of {}", text);
             if let Ok(run) = started {
                 run.end(idle()).unwrap();
             }
             newest = newest.max(own);
-            prop_assert_eq!(recorded(state.path()), newest, "after the run of {}", text);
+            prop_assert_eq!(recorded(state.path()), newest.clone(), "after the run of {}", text);
         }
     }
 }
@@ -549,7 +549,7 @@ proptest! {
     ) {
         prop_assume!(client < resident);
         let state = state();
-        if let Some(record) = record.filter(|record| *record <= resident) {
+        if let Some(record) = record.as_ref().filter(|record| **record <= resident) {
             newest(state.path(), &record.to_string());
         }
         let run = start(state.path(), &resident.to_string(), Clock::system(), &Log::default())
