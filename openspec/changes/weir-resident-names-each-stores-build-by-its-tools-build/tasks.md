@@ -110,7 +110,7 @@ that changes a public item of a crate is marked breaking, as
 
 ## 3. The ledger's copy
 
-- [ ] 3.1 `crates/weir-ledger/src/opening.rs`'s `schema` gives a
+- [x] 3.1 `crates/weir-ledger/src/opening.rs`'s `schema` gives a
   `SchemaBuilder`, and `opening(folders, account, build)` takes the
   tool's build and passes it to `Opening::ledger`; their docs say that
   the copy holds the table `build` with the tool's build's name and no
