@@ -84,7 +84,7 @@ that changes a public item of a crate is marked breaking, as
   log of `builds_that_open_a_store_in_turn` is read with
   `OpenStore::events`, and its tables with `query_raw`. True when
   `devenv shell -- moon run resident:test-files -- tests::build` passes.
-- [ ] 2.4 `src/tests/kit.rs` holds `the_kits_store_names_the_kits_build`
+- [x] 2.4 `src/tests/kit.rs` holds `the_kits_store_names_the_kits_build`
   beside `the_kits_store_lies_in_its_data_folder`: a kit's test opens a
   store, and the store's tables hold no row of `build`, whose column
   `name` has the default `'revision kit, built by the kit'` as
