@@ -72,29 +72,29 @@ fn each_refusal_of_a_set_or_an_ask() {
              \"-v1.9.0\" begins with `-`",
         ),
         (
-            "An empty digest",
+            "An empty index digest",
             notes(),
             "v1.9.0",
             "",
             "a test",
-            "the publish was refused before anything ran: `digest`: is empty",
+            "the publish was refused before anything ran: `index`: is empty",
         ),
         (
-            "A digest that holds a space",
+            "An index digest that holds a space",
             notes(),
             "v1.9.0",
             "sha256: ab12",
             "a test",
-            "the publish was refused before anything ran: `digest`: \
+            "the publish was refused before anything ran: `index`: \
              \"sha256: ab12\" holds a space or a line break",
         ),
         (
-            "A digest that begins with -",
+            "An index digest that begins with a dash",
             notes(),
             "v1.9.0",
             "-sha256:ab12",
             "a test",
-            "the publish was refused before anything ran: `digest`: \
+            "the publish was refused before anything ran: `index`: \
              \"-sha256:ab12\" begins with `-`",
         ),
         (
@@ -114,13 +114,13 @@ fn each_refusal_of_a_set_or_an_ask() {
             "the publish was refused before anything ran: `who`: holds more than one line",
         ),
     ];
-    for (scenario, tree, version, digest, who, words) in cases {
+    for (scenario, tree, version, index, who, words) in cases {
         let folder = tempfile::tempdir().unwrap();
         let copy = folder.path().join("copy");
         let remote = Remote::new(&copy, "file:///nowhere.invalid/schemas.git");
         let ask = PublishAsk {
             version,
-            digest,
+            index,
             who,
             stale_after: Duration::from_secs(60),
             clock: &clock,

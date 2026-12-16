@@ -4,7 +4,9 @@
 
 use std::path::Path;
 
-use super::common::{ask, bare, fetch, land_raw, now, refs, seed, tip, write_of, Stage};
+use super::common::{
+    ask, at, bare, fetch, git, git_with, land_raw, now, refs, seed, tip, write_of, Stage,
+};
 use weir_branch::{read, write, Branch, Step, Written};
 
 fn remote_branch(folder: &Path, remote: &Path) -> Branch {
@@ -70,7 +72,7 @@ fn a_tip_read_stays_readable() {
         assert_eq!(read(&branch).unwrap().expect("a tip").commit(), b);
         assert_eq!(tip(&repo, "inbox"), Some(b));
         // The next kind of branch starts from none.
-        super::common::git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
+        git(&repo, &["update-ref", "-d", "refs/heads/inbox"]);
     }
 }
 
@@ -225,4 +227,61 @@ fn a_writes_message_read_back() {
     assert_eq!(at.commit(), landed.commit);
     assert_eq!(at.message().unwrap(), "add a record\n\nAsked-by: a test\n");
     assert_eq!(stage.calls(), calls, "the read called the remote");
+}
+
+#[test]
+fn a_writes_time_read_back() {
+    let stage = Stage::new();
+    let remote = stage.counted("copy");
+    let branch = remote.branch("inbox");
+    let clock = || at("2026-12-15T10:00:00Z");
+    let written = write(&branch, &ask("add a record", "a test", &clock), |_| {
+        Ok(write_of(&[("inbox/a.txt", "a\n")]))
+    })
+    .unwrap();
+    let Written::Landed(landed) = written else {
+        panic!("not landed: {written:?}");
+    };
+    let calls = stage.calls();
+
+    let tip = read(&branch).unwrap().expect("a tip");
+    assert_eq!(tip.commit(), landed.commit);
+    assert_eq!(tip.time().unwrap(), at("2026-12-15T10:00:00Z"));
+    assert_eq!(stage.calls(), calls, "the read called the remote");
+}
+
+#[test]
+fn a_commit_made_at_another_offset() {
+    let folder = tempfile::tempdir().unwrap();
+    let repo = bare(folder.path(), "repo.git");
+    let tree = git_with(&repo, &["mktree"], &[], Some(b""));
+    let date = "2026-12-15T11:00:00+01:00";
+    let commit = git_with(
+        &repo,
+        &[
+            "commit-tree",
+            "--no-gpg-sign",
+            &tree,
+            "-m",
+            "made elsewhere",
+        ],
+        &[
+            ("GIT_AUTHOR_NAME", "a test"),
+            ("GIT_AUTHOR_EMAIL", ""),
+            ("GIT_AUTHOR_DATE", date),
+            ("GIT_COMMITTER_NAME", "a test"),
+            ("GIT_COMMITTER_EMAIL", ""),
+            ("GIT_COMMITTER_DATE", date),
+        ],
+        None,
+    );
+    git(&repo, &["update-ref", "refs/heads/inbox", &commit]);
+
+    let tip = read(&Branch::local("inbox", &repo))
+        .unwrap()
+        .expect("a tip");
+    let time = tip.time().unwrap();
+    assert_eq!(time, at(date));
+    assert_eq!(time.offset(), time::UtcOffset::from_hms(1, 0, 0).unwrap());
+    assert_eq!(time, at("2026-12-15T10:00:00Z"));
 }
