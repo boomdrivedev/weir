@@ -181,7 +181,7 @@ fn kind(path: &str) -> Kind {
 }
 
 /// A few bytes from a small set, so that two files often hold the same.
-fn raw() -> impl Strategy<Value = Vec<u8>> {
+pub(super) fn raw() -> impl Strategy<Value = Vec<u8>> {
     prop::collection::vec(0..3u8, 0..3)
 }
 
