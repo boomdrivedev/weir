@@ -9,7 +9,7 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{archived, folders, runtime, test_store, test_store_spoken, written};
+use super::{archived, build, folders, runtime, test_store, test_store_spoken, written};
 use crate::store::{open, Logged, OpenStore, Opening, ReadError};
 
 /// The first note's id, of the form the test store's check takes.
@@ -28,6 +28,7 @@ async fn notes(root: &Path, tasks: &TaskTracker) -> OpenStore {
             "local",
             test_store(),
             test_store_spoken(),
+            build(),
         ),
         tasks,
         CancellationToken::new(),

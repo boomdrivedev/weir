@@ -22,10 +22,13 @@
 //!
 //! A tool opens an account's copy through [`opening`]: the store `ledger`
 //! with the account's id in place of a drive's, the copy's schema of each
-//! event and no table, and the ledger as the cloud speaks it, each version
-//! that the pinned copy marks stable
+//! event and no table of the ledger's, and the ledger as the cloud speaks
+//! it, each version that the pinned copy marks stable
 //! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
-//! each-tool-offers-only-schema-versions-the-cloud-speaks).
+//! each-tool-offers-only-schema-versions-the-cloud-speaks). The tool gives
+//! its build, and `weir-resident` adds the table `build` with the build's
+//! name
+//! (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
 //!
 //! [`Teams`] reads each team of the account from the team events of the
 //! copy's log, in the log's order, and gives the teams that stand at a

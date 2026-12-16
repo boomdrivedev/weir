@@ -42,6 +42,19 @@
 //! ([`OpenStore::events`]). The log is the same whatever tables the
 //! tool's schema keeps, so a reader of a store's events reads them alike
 //! in every tool's copy.
+//!
+//! A tool gives its build at each opening, and weir adds to the store's
+//! schema the table [`BUILD_TABLE`], with no row and the build's name as
+//! its one column's default. LiveStore names a store's tables file by a
+//! fingerprint of its tables, that default among them, so it keeps one
+//! tables file for each build, and a new build's opening builds the tables
+//! again from the store's own log, before any read, and deletes the other
+//! build's file
+//! (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
+//! a-copy-names-its-build-by-the-default-of-an-empty-build-table). weir
+//! gives LiveStore no snapshot of tables and deletes no event, so a store's
+//! tables on its host come from its own log alone
+//! (compaction-moves-old-events-to-the-archive).
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
@@ -53,7 +66,7 @@ use std::time::Duration;
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
 use livestore_core::SeqNum;
-use livestore_schema::{EventInput, Schema};
+use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
 use livestore_sqlite::EventQuery;
 use livestore_sync::{Leader, Storage, SyncBackendConstructor};
 use livestore_sync_cf::make_ws_sync;
@@ -90,6 +103,11 @@ pub const EVENT_LOG_LOCK: &str = "eventlog.db.lock";
 
 /// The file in a store's folder that keeps its client id.
 pub const CLIENT_ID: &str = "client-id";
+
+/// The table that weir adds to every store's schema, with no row and one
+/// column, `name`, whose default is the tool's build's name
+/// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+pub const BUILD_TABLE: &str = "build";
 
 /// The session id used by every opening. A session is one process's use of
 /// the store's single client, and each opening starts a new session.
@@ -170,6 +188,64 @@ pub fn store_id(name: &StoreName, drive: &DriveId) -> String {
     format!("{}_{}", name.0, drive.0)
 }
 
+/// A tool's build: its revision and what built it, the two parts of the
+/// line that the tool prints after its name for `--version`, which its
+/// build script gives. Its name names the code that fills a store's tables
+/// on a host
+/// (a-stores-build-is-a-digest-of-the-code-that-fills-its-tables,
+/// a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Build {
+    revision: String,
+    built_by: String,
+}
+
+impl Build {
+    /// The build of the revision `revision`, built by `built_by`, as the
+    /// tool's build script gives them
+    /// (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+    /// An opening checks it before it makes a folder.
+    pub fn new(revision: &str, built_by: &str) -> Build {
+        Build {
+            revision: revision.to_string(),
+            built_by: built_by.to_string(),
+        }
+    }
+
+    /// The build's name, `revision <revision>, built by <built by>`, the
+    /// same words that the tool prints after its own name
+    /// (a-stores-build-is-a-digest-of-the-code-that-fills-its-tables).
+    pub fn name(&self) -> String {
+        format!("revision {}, built by {}", self.revision, self.built_by)
+    }
+
+    /// Takes the build where neither its revision nor its built by is
+    /// empty, which names no code, or holds a `'`, which LiveStore writes
+    /// unescaped into the table's definition, or a control character,
+    /// which breaks the one line of its name. Else it refuses with
+    /// [`OpenError::Build`], naming the build.
+    pub(crate) fn fits(&self) -> Result<(), OpenError> {
+        let unfit = |part: &str, text: &str| {
+            if text.is_empty() {
+                Some(format!("its {part} is empty"))
+            } else if text.contains('\'') {
+                Some(format!("its {part} holds a `'`"))
+            } else if text.chars().any(char::is_control) {
+                Some(format!("its {part} holds a control character"))
+            } else {
+                None
+            }
+        };
+        match unfit("revision", &self.revision).or_else(|| unfit("built by", &self.built_by)) {
+            None => Ok(()),
+            Some(why) => Err(OpenError::Build {
+                name: self.name(),
+                why,
+            }),
+        }
+    }
+}
+
 /// Why a store did not open. Each variant names what was refused: the
 /// name, the drive, the file or the folder.
 #[derive(Debug)]
@@ -178,6 +254,23 @@ pub enum OpenError {
     Name(String),
     /// The drive is not a valid drive id.
     Drive(String),
+    /// The tool's build is not one that names a store's tables: its
+    /// revision or its built by is empty, or holds a `'` or a control
+    /// character
+    /// (a-stores-build-is-a-digest-of-the-code-that-fills-its-tables,
+    /// a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
+    /// Nothing was made and no lock was taken.
+    Build {
+        /// The build's name, `revision <revision>, built by <built by>`.
+        name: String,
+        /// Why the build does not fit.
+        why: String,
+    },
+    /// The tool's schema holds a table named [`BUILD_TABLE`] of its own,
+    /// which weir adds to every store
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    /// Nothing was made and no lock was taken.
+    BuildTable,
     /// A `host.toml` exists at the path the tool gave but cannot be read.
     /// The error names the file and each problem.
     Attachment(weir_attach::AttachmentError),
@@ -238,6 +331,28 @@ impl fmt::Display for OpenError {
             OpenError::Drive(drive) => write!(
                 f,
                 "the drive `{drive}` is not a drive's id: letters, digits, `-` and `_`, and not empty"
+            ),
+            OpenError::Build { name, why } => {
+                // A control character of the name is written escaped, so
+                // the refusal stays one line.
+                let name: String = name
+                    .chars()
+                    .map(|c| {
+                        if c.is_control() {
+                            c.escape_default().to_string()
+                        } else {
+                            c.to_string()
+                        }
+                    })
+                    .collect();
+                write!(
+                    f,
+                    "the build `{name}` is not one that names a store's tables, as {why}: a revision and a built by, each not empty, with no `'` and no control character"
+                )
+            }
+            OpenError::BuildTable => write!(
+                f,
+                "the store's schema holds a table `{BUILD_TABLE}` of its own, and weir adds the table `{BUILD_TABLE}` to every store, with the name of its tool's build"
             ),
             OpenError::Attachment(error) => {
                 write!(f, "the store did not open, as host.toml does not read:\n{error}")
@@ -464,9 +579,11 @@ pub struct Opening {
     /// (a-drive-is-the-same-with-or-without-the-cloud,
     /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub drive: String,
-    /// The store's schema in LiveStore's form: its events, its tables and
-    /// each event's materializer.
-    pub schema: Arc<Schema>,
+    /// The store's schema in LiveStore's form, not yet built: its events,
+    /// its tables and each event's materializer. weir adds the table
+    /// [`BUILD_TABLE`] to it at the opening, and builds it
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    pub schema: SchemaBuilder,
     /// The store as the cloud speaks it: the versions that the cloud
     /// speaks, the store's check, and the field of each event that names
     /// its maker.
@@ -480,19 +597,28 @@ pub struct Opening {
     /// that gives both this and `attached` is refused
     /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
     pub given: Option<Given>,
+    /// The tool's build, whose name the table [`BUILD_TABLE`] gives as its
+    /// column's default, so that the store's tables file names the build
+    /// that fills it
+    /// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
+    pub build: Build,
 }
 
 impl Opening {
     /// An opening of the store `name` for the drive `drive`, with the
     /// tool's data folder and state folder `folders`, the schema `schema`,
-    /// the store as the cloud speaks it `spoken`, no `host.toml` and no
-    /// sync of the tool's own.
+    /// the store as the cloud speaks it `spoken`, the tool's build `build`,
+    /// no `host.toml` and no sync of the tool's own. weir adds the table
+    /// [`BUILD_TABLE`] to the schema, whose one column's default is the
+    /// build's name
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub fn new(
         folders: &Folders,
         name: &str,
         drive: &str,
-        schema: Arc<Schema>,
+        schema: SchemaBuilder,
         spoken: Spoken,
+        build: Build,
     ) -> Opening {
         Opening {
             folders: folders.clone(),
@@ -502,6 +628,7 @@ impl Opening {
             spoken,
             attached: None,
             given: None,
+            build,
         }
     }
 
@@ -509,18 +636,22 @@ impl Opening {
     /// [`LEDGER`] with the account's id in place of a drive's, so its id is
     /// `ledger_<account>`, with the tool's data folder and state folder
     /// `folders`, the schema `schema`, the store as the cloud speaks it
-    /// `spoken`, no `host.toml` and no sync of the tool's own. Through a
-    /// `host.toml`, it syncs where the file names the account, whatever its
-    /// drives list
+    /// `spoken`, the tool's build `build`, no `host.toml` and no sync of
+    /// the tool's own. weir adds the table [`BUILD_TABLE`] to the schema,
+    /// whose one column's default is the build's name
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+    /// Through a `host.toml`, it syncs where the file names the account,
+    /// whatever its drives list
     /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
     /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub fn ledger(
         folders: &Folders,
         account: &str,
-        schema: Arc<Schema>,
+        schema: SchemaBuilder,
         spoken: Spoken,
+        build: Build,
     ) -> Opening {
-        Opening::new(folders, LEDGER, account, schema, spoken)
+        Opening::new(folders, LEDGER, account, schema, spoken, build)
     }
 }
 
@@ -580,8 +711,10 @@ impl fmt::Debug for OpenStore {
     }
 }
 
-/// Opens a store on the current tokio runtime. It checks the name and the
-/// drive, works out the store's backend, finds the store's folder,
+/// Opens a store on the current tokio runtime. It checks the name, the
+/// drive and the build, adds the table [`BUILD_TABLE`] to the schema and
+/// refuses a schema that held one of its own, before any folder is made
+/// or lock taken, works out the store's backend, finds the store's folder,
 /// creates it, takes the folder's lock without waiting, waits until
 /// LiveStore's lock is free, reads the client id or creates and saves
 /// one, and boots LiveStore's leader on the folder and the session. The
@@ -625,6 +758,16 @@ pub(crate) async fn open_with(
 ) -> Result<OpenStore, OpenError> {
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
+    opening.build.fits()?;
+    let schema = opening.schema.table(build_table(&opening.build)).build();
+    let builds = schema
+        .tables()
+        .iter()
+        .filter(|table| table.name == BUILD_TABLE)
+        .count();
+    if builds > 1 {
+        return Err(OpenError::BuildTable);
+    }
     let id = store_id(&name, &drive);
     let backend = backend_of(
         &name,
@@ -688,7 +831,7 @@ pub(crate) async fn open_with(
         folder: folder.clone(),
         why,
     };
-    let store = create_store(StoreOptions::new(opening.schema, adapter, &id))
+    let store = create_store(StoreOptions::new(schema, adapter, &id))
         .await
         .map_err(|error| livestore(error.to_string()))?;
     let leader = booted.lock().expect("the leader's slot").take();
@@ -1014,6 +1157,16 @@ async fn end(
     let _ = lock.unlock();
     drop(lock);
     ended.send_replace(Some(done));
+}
+
+/// The table `build` that weir adds to every store's schema: no row, and
+/// one text column, `name`, whose default is the name of `build` as a
+/// value, so that the name enters the fingerprint by which LiveStore names
+/// the store's tables file. No event writes a row of it
+/// (a-copy-names-its-build-by-the-default-of-an-empty-build-table,
+/// read-tables-change-only-with-their-events).
+fn build_table(build: &Build) -> Table {
+    Table::new(BUILD_TABLE).column(Column::text("name").default(build.name()))
 }
 
 /// The folder of the store `id`: `stores/<id>` of the data folder where it
