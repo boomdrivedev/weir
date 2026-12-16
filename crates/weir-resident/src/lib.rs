@@ -53,10 +53,13 @@
 //!   takes from the skeleton, on a paused clock, ending all that the test
 //!   started (weir-residents-kit-makes-a-unit-test-the-easy-test).
 //! - **The version** ([`version`]): the comparison of a tool's versions,
-//!   the record of the newest version that has run as its resident, never
-//!   lowered, and what a client does with the resident that answers it:
-//!   take over, use it as it is, start one or start none
-//!   (an-older-client-never-ends-a-newer-resident,
+//!   which order by SemVer precedence, a prerelease below its release and
+//!   no version below every version; the record of the newest version
+//!   that has run as its resident, never lowered; and what a client does
+//!   with the resident that answers it: take over, use it as it is, start
+//!   one or start none
+//!   (a-tool-reads-its-version-from-the-package-that-installed-it,
+//!   an-older-client-never-ends-a-newer-resident,
 //!   a-build-names-its-revision-and-takes-nothing-from-outside-its-tree,
 //!   every-record-names-its-format-and-major).
 //! - **The run** ([`run`]): a resident's run, its start refused where the

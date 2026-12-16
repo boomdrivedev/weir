@@ -221,8 +221,9 @@ pub enum Refused {
     Older {
         /// The tool's version, or none.
         own: Option<Version>,
-        /// The record, of a newer version.
-        newest: Newest,
+        /// The record, of a newer version, boxed so that a refusal stays
+        /// small beside the start that it answers.
+        newest: Box<Newest>,
         /// The record's file.
         file: PathBuf,
     },
@@ -274,7 +275,7 @@ pub(crate) fn admit(state: &Path, own: Option<&Version>) -> Result<Option<Newest
     match Newest::read(state).map_err(Refused::Unread)? {
         Some(newest) if older(own, Some(&newest.version)) => Err(Refused::Older {
             own: own.cloned(),
-            newest,
+            newest: Box::new(newest),
             file: Newest::file(state),
         }),
         newest => Ok(newest),

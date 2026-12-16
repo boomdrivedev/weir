@@ -119,7 +119,7 @@ names a tool of the family: the bolt in every example is
   prefixed `older_`. True when
   `devenv shell -- moon run resident:test-files -- tests::run::older_`
   passes.
-- [ ] 5.2 `src/lib.rs`'s crate doc says, of the version, that versions
+- [x] 5.2 `src/lib.rs`'s crate doc says, of the version, that versions
   order by SemVer precedence with no version below every version, naming
   `a-tool-reads-its-version-from-the-package-that-installed-it`, and
   `Cargo.toml`'s `description` says that the crate compares a tool's
