@@ -1,27 +1,32 @@
 # Verify: weir-counts-a-client-of-no-version-older-than-every-version
 
 The work on `change/weir-counts-a-client-of-no-version-older-than-every-version`
-at `fb36a782`, against `bolt/weir-counts-a-versionless-client-as-oldest`.
-The work holds, and the change is fit to archive.
+at `2aa5dc59`, against `bolt/weir-counts-a-versionless-client-as-oldest` at
+`88c28414`, which is the branch's merge base. The work holds, and the
+change is fit to archive.
 
 ## The checks
 
 `sluice exec bolt/weir-counts-a-versionless-client-as-oldest`, run once in
-the place at `fb36a782`, with no command after it: **passed**, 58 tasks,
-their results recorded under their keys for `fb36a78`. The bolt requires
-`#check-static` alone (`.config/sluice.toml`): each affected project's
-format, lint and typecheck, and no test.
+the place at `2aa5dc59`, with no command after it: **passed**, 58 tasks
+(48 replayed), their 10 new results recorded under their keys for
+`2aa5dc5`. The bolt requires `#check-static` alone (`.config/sluice.toml`):
+each affected project's format, lint and typecheck, and no test.
 
 The tasks' own checks name unit tests that the gate does not run, so this
-stage ran those filters and no other suite or layer:
-`devenv shell -- moon run resident:test-files -- --lib -- tests::version::order_ tests::version::reach_ tests::run::start_ tests::run::answer_ tests::run::end_ tests::run::older_`:
-**passed**, 34 tests, 0 failed.
+stage ran the two filters that task 5.3 names, the change's own test
+modules, and no other suite or layer:
+
+- `devenv shell -- moon run resident:test-files -- tests::version::`:
+  **passed**, 13 tests, 0 failed.
+- `devenv shell -- moon run resident:test-files -- tests::run::`:
+  **passed**, 27 tests, 0 failed.
 
 ## OpenSpec
 
 - `openspec instructions apply --change weir-counts-a-client-of-no-version-older-than-every-version --json`:
-  state `all_done`, each of the 8 tasks (1.1, 1.2, 2.1, 3.1, 4.1, 4.2,
-  5.1, 5.2) done.
+  state `all_done`, each of the 9 tasks (1.1, 1.2, 2.1, 3.1, 4.1, 4.2,
+  5.1, 5.2, 5.3) done.
 - `openspec validate weir-counts-a-client-of-no-version-older-than-every-version --strict`:
   `Change 'weir-counts-a-client-of-no-version-older-than-every-version' is valid`.
 
@@ -85,11 +90,14 @@ All tests below are in `crates/weir-resident/src/tests/`.
   `a-tool-reads-its-version-from-the-package-that-installed-it`. No code,
   doc or test names a tool of the family: the bolt in each example is
   `reads-its-store`, and the tests' version of no version is `dev`.
-- The bolt has moved past this branch's base (`62f79e77`) to `88c28414`,
-  which lands `weir-resident-names-each-stores-build-by-its-tools-build`.
-  `git merge-tree` of the two meets one conflict, in the `description`
-  line of `crates/weir-resident/Cargo.toml`, which each side rewrote:
-  the bolt adds "its tables named by its tool's build", this branch "a
-  tool's versions compared by SemVer precedence". The merged line keeps
-  both. No file of `openspec/specs/` that this change writes, nor
-  `src/version.rs` or `src/run.rs`, changed on the bolt.
+- The branch holds the bolt's `88c28414` merged in (task 5.3), which
+  lands `weir-resident-names-each-stores-build-by-its-tools-build`. The
+  one file that both sides changed, the `description` of
+  `crates/weir-resident/Cargo.toml`, names both "its tables named by its
+  tool's build" and "a tool's versions compared by SemVer precedence".
+  `src/version.rs`, `src/run.rs` and their tests are as this change wrote
+  them, and they build and pass beside the bolt's own code and tests.
+- The delta of `resident-versions` renames "A version is three release
+  numbers" to "A version orders by SemVer precedence" before it modifies
+  it; every scenario of both deltas has a test of its name, after its
+  task's prefix.
