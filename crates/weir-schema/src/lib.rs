@@ -29,12 +29,14 @@
 //! (weir-schema-reads-a-published-schemas-marks-and-writes-nothing-from-them).
 //!
 //! Its stable check, which a promotion to stable runs, holds each version
-//! that the stable release before carries to that release's folder, file
-//! for file and byte for byte, and names each difference
-//! (a-released-schema-version-never-changes). The caller names the stable
-//! release before as a revision of the git repository that holds the
-//! schema's folder, and the check reads that release's folder through git;
-//! it reads no tag, channel or network, and writes nothing
+//! that the stable release before carries to that release's folder, where
+//! it only grows: by an event's file, by a property that no event
+//! requires, or by a shared definition. It names each other difference,
+//! and gives each growth (a-released-schema-version-only-grows). The
+//! caller names the stable release before as a revision of the git
+//! repository that holds the schema's folder, and the check reads that
+//! release's folder through git; it reads no tag, channel or network, and
+//! writes nothing
 //! (weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 //!
 //! It reads a schema set, the schemas of one version of their publisher:
@@ -77,7 +79,7 @@ pub use set::{
     beta_check, compare_sets, publish, published, read_set, set_at, BranchError, Head, NotHeld,
     Publication, PublishAsk, PublishError, Published, Set, SetBranch, SetChange, SetCompare,
 };
-pub use stable::{stable, Change, Changed, Stable};
+pub use stable::{stable, Change, Changed, Grew, Growth, Stable};
 pub use typescript::typescript;
 
 /// The files the generator writes into one folder: each file's contents by
