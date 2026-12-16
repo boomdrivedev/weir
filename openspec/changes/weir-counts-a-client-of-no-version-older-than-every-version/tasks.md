@@ -16,7 +16,7 @@ names a tool of the family: the bolt in every example is
 
 ## 1. The order of versions
 
-- [ ] 1.1 The workspace's `Cargo.toml` takes `semver` at `1` among its
+- [x] 1.1 The workspace's `Cargo.toml` takes `semver` at `1` among its
   dependencies, with a comment that says it gives SemVer's grammar and
   precedence to weir-resident's versions, and
   `crates/weir-resident/Cargo.toml` takes it from the workspace.
