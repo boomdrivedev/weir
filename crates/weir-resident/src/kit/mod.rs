@@ -28,7 +28,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use livestore_schema::Schema;
+use livestore_schema::SchemaBuilder;
 use time::OffsetDateTime;
 use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, OnceCell};
@@ -36,7 +36,7 @@ use weir_bounded::span;
 
 use crate::check::Spoken;
 use crate::children::{Call, Child, Children, Watcher};
-use crate::store::{open, Folders, OpenStore, Opening};
+use crate::store::{open, Build, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
 pub(crate) mod live;
@@ -222,13 +222,27 @@ impl Kit {
     /// so has (a-drive-is-the-same-with-or-without-the-cloud), lies in
     /// `stores/kit_local/` of the kit's data folder, and each commit to it
     /// is checked against `spoken`. It shuts at the kit's end.
-    pub async fn store(&self, schema: Arc<Schema>, spoken: Spoken) -> OpenStore {
+    ///
+    /// The kit gives its own build, the revision `kit` built by `the kit`,
+    /// so the store's tables hold the table `build` with that name
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table). No
+    /// two builds open it, as it lies in the test's own scratch folder; a
+    /// test that opens a store with two builds opens it through
+    /// [`open`](crate::store::open).
+    pub async fn store(&self, schema: SchemaBuilder, spoken: Spoken) -> OpenStore {
         let folders = Folders {
             data: self.data().to_path_buf(),
             state: self.state().to_path_buf(),
         };
         open(
-            Opening::new(&folders, STORE, DRIVE, schema, spoken),
+            Opening::new(
+                &folders,
+                STORE,
+                DRIVE,
+                schema,
+                spoken,
+                Build::new("kit", "the kit"),
+            ),
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )

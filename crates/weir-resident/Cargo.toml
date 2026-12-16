@@ -1,6 +1,6 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, the events of its log read by name in the log's order, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, the newest version that has run as the resident and a client's reach of it, the line of why a resident ends, and the test kit on a paused clock"
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, its tables named by its tool's build, the events of its log read by name in the log's order, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, the newest version that has run as the resident and a client's reach of it, the line of why a resident ends, and the test kit on a paused clock"
 edition.workspace = true
 license.workspace = true
 
