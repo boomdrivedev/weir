@@ -62,7 +62,7 @@ that changes a public item of a crate is marked breaking, as
   "the kit")`, its doc saying so [7]. True when
   `devenv shell -- moon run resident:typecheck` and
   `devenv shell -- moon run resident:test-files -- tests::folder` pass.
-- [ ] 2.2 `src/tests/build.rs` holds `a_build_that_does_not_fit`, an
+- [x] 2.2 `src/tests/build.rs` holds `a_build_that_does_not_fit`, an
   opening of `notes_local` with an empty revision and one with built by
   `it's`, each refused with `OpenError::Build` naming the build, and no
   `stores/notes_local/` in either folder; `the_table_of_a_store`, which
