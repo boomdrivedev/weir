@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-resident-names-each-stores-build",
+  "log": "sluice/log@1",
+  "base": "f55630de1830acd03fec84f16f2d9c4093fb3425",
+  "verified": true,
+  "covered_by": {
+    "at": "f55630de1830acd03fec84f16f2d9c4093fb3425",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 63
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "f55630de1830acd03fec84f16f2d9c4093fb3425",
+  "made_from": "main",
+  "kept": "2026-12-16T18:39:35Z"
+}

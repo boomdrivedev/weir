@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 83,
+  "branch": "bolt/weir-resident-names-each-stores-build",
+  "head": "18510a8980148b24a73dd4f9f7f906391db513f6",
+  "from": {
+    "agent": "change/weir-resident-names-each-stores-build-by-its-tools-build",
+    "worktree": "change/weir-resident-names-each-stores-build-by-its-tools-build",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-resident-names-each-stores-build-by-its-tools-build",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T18:39:03Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "23d29e2ce1f6f11402d4ab91f7e62240656f16d0",
+    "on": "47799db3e31ac3fd8c2a89cd95b9f5578dc1f2cc",
+    "submissions": [
+      83
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f55630de1830acd03fec84f16f2d9c4093fb3425",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 21000,
+  "span": "00-4948d6a1f6c5563536384543f92e9d72-765530cdca7dfea8-01"
+}
