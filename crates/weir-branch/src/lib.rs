@@ -23,8 +23,9 @@
 //! commit is one whole artifact; it is formed, checked, landed and replayed
 //! as every write is, and a branch of records keeps the write that adds or
 //! replaces files alone (a-write-is-one-commit-pushed-with-its-expected-tip).
-//! A tip's commit message and a branch's history, each commit its tip
-//! reaches, are read from the copy with no call to the remote
+//! A tip's commit message and its time, its committer's date at its
+//! offset, and a branch's history, each commit its tip reaches, are read
+//! from the copy with no call to the remote
 //! (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
 //!
 //! The crate keeps nothing between calls: the branch, its copy, the bound,

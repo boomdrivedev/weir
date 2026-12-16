@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use super::common::{ask, bare, fetch, land_raw, now, refs, seed, tip, write_of, Stage};
+use super::common::{ask, at, bare, fetch, land_raw, now, refs, seed, tip, write_of, Stage};
 use weir_branch::{read, write, Branch, Step, Written};
 
 fn remote_branch(folder: &Path, remote: &Path) -> Branch {
@@ -224,5 +224,26 @@ fn a_writes_message_read_back() {
     let at = read(&branch).unwrap().expect("a tip");
     assert_eq!(at.commit(), landed.commit);
     assert_eq!(at.message().unwrap(), "add a record\n\nAsked-by: a test\n");
+    assert_eq!(stage.calls(), calls, "the read called the remote");
+}
+
+#[test]
+fn a_writes_time_read_back() {
+    let stage = Stage::new();
+    let remote = stage.counted("copy");
+    let branch = remote.branch("inbox");
+    let clock = || at("2026-12-15T10:00:00Z");
+    let written = write(&branch, &ask("add a record", "a test", &clock), |_| {
+        Ok(write_of(&[("inbox/a.txt", "a\n")]))
+    })
+    .unwrap();
+    let Written::Landed(landed) = written else {
+        panic!("not landed: {written:?}");
+    };
+    let calls = stage.calls();
+
+    let tip = read(&branch).unwrap().expect("a tip");
+    assert_eq!(tip.commit(), landed.commit);
+    assert_eq!(tip.time().unwrap(), at("2026-12-15T10:00:00Z"));
     assert_eq!(stage.calls(), calls, "the read called the remote");
 }
