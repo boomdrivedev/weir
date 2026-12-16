@@ -6,7 +6,6 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::sync::Arc;
 
 use livestore_schema::{
     Column, Event as Defined, EventInput, MaterializeError, Schema, SchemaBuilder, SqlStatement,
@@ -17,7 +16,7 @@ use weir_resident::check::Spoken;
 use weir_resident::store::{open, OpenStore, Opening, ReadError};
 use weir_resident::tasks::Tasks;
 
-use super::{at, folders, made, member, of_member, runtime, team, ACCOUNT, SIGNATURE};
+use super::{at, build, folders, made, member, of_member, runtime, team, ACCOUNT, SIGNATURE};
 use crate::events::{self, v3, Event};
 use crate::{schema, Teams, Unread};
 
@@ -33,9 +32,9 @@ fn committing() -> Spoken {
 
 /// Opens the copy of [`ACCOUNT`] in the folders of `root` with `schema`
 /// and [`committing`], with no `host.toml`, on `tasks`.
-async fn copy_with(root: &Path, schema: Arc<Schema>, tasks: &Tasks) -> OpenStore {
+async fn copy_with(root: &Path, schema: SchemaBuilder, tasks: &Tasks) -> OpenStore {
     let copy = open(
-        Opening::ledger(&folders(root), ACCOUNT, schema, committing()),
+        Opening::ledger(&folders(root), ACCOUNT, schema, committing(), build()),
         tasks.tracker(),
         tasks.token().clone(),
     )
@@ -90,9 +89,10 @@ fn logged<E: Defined>(builder: SchemaBuilder) -> SchemaBuilder {
     })
 }
 
-/// A schema of the tool's own: the table `logged` of each event's number,
-/// name and arguments, which each event's materializer writes.
-fn the_tools_own() -> Arc<Schema> {
+/// A schema of the tool's own, not yet built: the table `logged` of each
+/// event's number, name and arguments, which each event's materializer
+/// writes.
+fn the_tools_own() -> SchemaBuilder {
     let builder = Schema::builder().table(
         Table::new("logged")
             .column(Column::integer("number").primary_key())
@@ -100,8 +100,7 @@ fn the_tools_own() -> Arc<Schema> {
             .column(Column::text("args")),
     );
     let builder = logged::<v3::TeamMade>(builder);
-    let builder = logged::<v3::TeamMemberAdded>(builder);
-    builder.build()
+    logged::<v3::TeamMemberAdded>(builder)
 }
 
 #[test]

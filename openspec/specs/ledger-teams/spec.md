@@ -19,7 +19,7 @@ The ledger's events SHALL be the Rust that weir's generator writes from `stores/
 
 ### Requirement: weir gives the opening of an account's ledger copy
 
-weir SHALL give the opening of an account's ledger copy: the store `ledger` with the account's id in place of a drive's, the ledger's schema with each of its events and no table, and the ledger as the cloud speaks it, with each version that the pinned copy marks stable, the generated check, and no event that names its maker.
+weir SHALL give the opening of an account's ledger copy: the store `ledger` with the account's id in place of a drive's, the ledger's schema with each of its events and no table of its own, the ledger as the cloud speaks it, with each version that the pinned copy marks stable, the generated check, and no event that names its maker, and the build that the tool gives.
 
 #### Scenario: The copy of an account
 - **WHEN** a tool opens weir's opening of the copy of `acct-1` in scratch folders, with no `host.toml`
@@ -32,6 +32,10 @@ weir SHALL give the opening of an account's ledger copy: the store `ledger` with
 #### Scenario: A host writes no team event
 - **WHEN** a tool commits a `v3.TeamMade` to a copy opened through weir's opening, while the pinned copy marks version 3 beta
 - **THEN** the commit is refused as of a version that the cloud does not speak, and the copy's log holds no event
+
+#### Scenario: The copy names the tool's build
+- **WHEN** a tool opens weir's opening of the copy of `acct-1` with the revision `a1` built by `b1`
+- **THEN** the copy's tables hold `build` with no row, whose column `name` has the default `revision a1, built by b1`, and no table of the ledger's
 
 ### Requirement: weir reads the teams from the copy's log
 

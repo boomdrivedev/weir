@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
-use weir_resident::store::Folders;
+use weir_resident::store::{Build, Folders};
 use weir_schema::{check_schema, read_schema, Form, Schema};
 
 mod events;
@@ -58,6 +58,11 @@ pub(crate) fn ledger_schema() -> Schema {
 
 /// The tests' account.
 pub(crate) const ACCOUNT: &str = "acct-1";
+
+/// The tests' build, the revision `a1` built by `b1`.
+pub(crate) fn build() -> Build {
+    Build::new("a1", "b1")
+}
 
 /// The member who signs each team event of the tests.
 pub(crate) const SIGNER: &str = "mbr-3f2b8c1e-5d4a-4e6b-9c7d-8a1f2e3d4c5b";
