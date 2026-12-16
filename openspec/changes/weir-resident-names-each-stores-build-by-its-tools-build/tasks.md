@@ -74,7 +74,7 @@ that changes a public item of a crate is marked breaking, as
   table `build` of its own, refused with `OpenError::BuildTable` and no
   `stores/notes_local/` in either folder. True when
   `devenv shell -- moon run resident:test-files -- tests::build` passes.
-- [ ] 2.3 `src/tests/build.rs` holds `the_same_build_again`,
+- [x] 2.3 `src/tests/build.rs` holds `the_same_build_again`,
   `a_new_build_of_a_store_with_no_backend` and
   `builds_that_open_a_store_in_turn`, as the spec's scenarios give them,
   each with no `host.toml` and no sync of its own, so that a store's
