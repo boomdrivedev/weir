@@ -3,7 +3,7 @@
 //! repositories made in temporary folders, each git run of the tests' own
 //! with the host's git configuration shut out: the command's `run`, in this
 //! process, which runs no `node` on these paths
-//! (a-released-schema-version-never-changes). `weir schema compare`,
+//! (a-released-schema-version-only-grows). `weir schema compare`,
 //! `weir schema publish` and `weir schema published` over folders and bare
 //! repositories reached at `file://` addresses, their refusals and their
 //! usage each one table (weir-checks-and-publishes-each-schema-set,
@@ -341,7 +341,44 @@ fn compare_each_stable_version_kept() {
     assert_eq!(text(&output.stderr), "");
     assert_eq!(
         text(&output.stdout),
-        format!("compared 2 versions of the stable set {stable}, and none changed\n")
+        format!(
+            "compared 2 versions of the stable set {stable}, and none changed other than by \
+             growth\n"
+        )
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn compare_a_stable_version_grown() {
+    let scratch = tempfile::tempdir().unwrap();
+    let stable = scratch.path().join("stable");
+    let candidate = scratch.path().join("candidate");
+    let kept = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
+    set_folder(&stable, &kept);
+    set_folder(&candidate, &kept);
+    set_folder(
+        &candidate,
+        &[("stores/notes/v1/NoteArchived.schema.json", NOTE)],
+    );
+    let stable = stable.to_str().unwrap();
+
+    let output = weir(&[
+        "schema",
+        "compare",
+        "--stable",
+        stable,
+        candidate.to_str().unwrap(),
+    ]);
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(
+        text(&output.stdout),
+        format!(
+            "compared 1 version of the stable set {stable}, and none changed other than by \
+             growth\n\
+             stores/notes: version 1 grew by the event v1.NoteArchived\n"
+        )
     );
     assert_eq!(output.status.code(), Some(0));
 }
@@ -548,7 +585,10 @@ fn compare_the_head_of_a_remotes_stable_branch() {
     assert_eq!(text(&output.stderr), "");
     assert_eq!(
         text(&output.stdout),
-        format!("compared 1 version of the stable set {address}@stable at {a}, and none changed\n")
+        format!(
+            "compared 1 version of the stable set {address}@stable at {a}, and none changed \
+             other than by growth\n"
+        )
     );
     assert_eq!(output.status.code(), Some(0));
 }
@@ -580,7 +620,7 @@ fn compare_a_remote_with_no_stable_branch() {
         text(&output.stdout),
         format!(
             "compared no version of the stable set {address}@stable, \
-             which the remote does not hold, and none changed\n"
+             which the remote does not hold, and none changed other than by growth\n"
         )
     );
     assert_eq!(output.status.code(), Some(0));

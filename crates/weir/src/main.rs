@@ -20,17 +20,20 @@
 //! (each-stores-events-have-one-schema-and-one-generator). With `--stable
 //! <revision>`, `weir schema check` also holds each version that the
 //! stable release before, the revision named, carries to that release's
-//! folder, and fails on each difference, as a promotion to stable runs it
-//! (a-released-schema-version-never-changes,
+//! folder, where it only grows, and fails on each difference other than by
+//! growth, as a promotion to stable runs it
+//! (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 //!
 //! `weir schema compare --stable <set> <folder>` holds each version of a
 //! stable schema set, a folder or the head of a repository's `beta` or
-//! `stable` branch, to the set in a folder; `weir schema publish` commits a
-//! folder's set onto a repository's `beta` or `stable` branch, onto
-//! `stable` only where each stable version is kept and some set of `beta`
-//! held each version; and `weir schema published` names the version that a
-//! branch's head holds (weir-checks-and-publishes-each-schema-set). Each
+//! `stable` branch, to the set in a folder, where it only grows, and lists
+//! each growth (a-released-schema-version-only-grows); `weir schema
+//! publish` commits a folder's set onto a repository's `beta` or `stable`
+//! branch, onto `stable` only where each stable version only grew and some
+//! set of `beta` held each version; and `weir schema published` names the
+//! version that a branch's head holds
+//! (weir-checks-and-publishes-each-schema-set). Each
 //! reads a remote through a copy in a temporary folder that one fetch
 //! fills, removed as the run ends. weir takes no token: a push reaches the
 //! remote through git's credential helpers alone, which its caller sets up
@@ -73,11 +76,12 @@ fn usage() -> String {
          --stable each file of a version the stable release <revision> carries that differs from it\n  \
          weir schema compare --stable <set> <folder>\n      \
          hold each version of the stable set <set>, a folder or <repository>@beta or\n      \
-         <repository>@stable, to the set in <folder>, naming each that changed or went\n  \
+         <repository>@stable, to the set in <folder>, where it only grows, naming each\n      \
+         that changed other than by growth or went, and listing each growth\n  \
          weir schema publish --repository <repository> --branch <beta|stable> --version <version>\n      \
          --digest <digest> --asked-by <who> <folder>\n      \
          commit the set in <folder> onto the branch, onto stable only where each stable\n      \
-         version is kept and some set of beta held each version\n  \
+         version only grew and some set of beta held each version\n  \
          weir schema published --repository <repository> --branch <beta|stable>\n      \
          print the version that the branch's head names\n  \
          <repository> is <owner>/<name> on GitHub, or a git address holding ://\n",
@@ -646,16 +650,18 @@ fn set_branch(name: &str) -> Option<weir_schema::SetBranch> {
 }
 
 /// `weir schema compare --stable <set> <folder>`: holds each version of
-/// the stable set to the set in `<folder>`, writing nothing to either
-/// (weir-checks-and-publishes-each-schema-set,
-/// a-released-schema-version-never-changes). `<set>` ending with `@beta`
-/// or `@stable` is that branch of the repository before the last `@`,
-/// fetched into a temporary copy in one call and read at its head, the
-/// stable set named by the repository, the branch and the head's commit;
-/// any other is a folder. One line on standard output naming the stable set
-/// and how many versions it compared, exit 0; each difference on standard
-/// error, exit 1; a folder it cannot read, a repository it refuses, or a
-/// fetch or a read of the copy that fails, named in one line, exit 2.
+/// the stable set to the set in `<folder>`, where it only grows, writing
+/// nothing to either (weir-checks-and-publishes-each-schema-set,
+/// a-released-schema-version-only-grows). `<set>` ending with `@beta` or
+/// `@stable` is that branch of the repository before the last `@`, fetched
+/// into a temporary copy in one call and read at its head, the stable set
+/// named by the repository, the branch and the head's commit; any other is
+/// a folder. Where no stable version changed other than by growth, one
+/// line on standard output naming the stable set and how many versions it
+/// compared, then one line for each growth, exit 0; each difference on
+/// standard error, exit 1; a folder it cannot read, a repository it
+/// refuses, or a fetch or a read of the copy that fails, named in one line,
+/// exit 2.
 fn schema_compare(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "schema compare";
     let Some((values, Some(folder))) = set_options(args, &["--stable"], true) else {
@@ -691,8 +697,11 @@ fn schema_compare(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
             1 => "1 version".to_string(),
             n => format!("{n} versions"),
         };
-        let line = format!("compared {versions} of the stable set {name}, and none changed");
-        return print(command, std::iter::once(line), out, err);
+        let line = format!(
+            "compared {versions} of the stable set {name}, and none changed other than by growth"
+        );
+        let grown = compared.grown.iter().map(ToString::to_string);
+        return print(command, std::iter::once(line).chain(grown), out, err);
     }
     for change in &compared.changes {
         let _ = writeln!(err, "weir {command}: {change}");
