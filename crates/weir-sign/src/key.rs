@@ -9,19 +9,48 @@ use ssh_key::{Algorithm, HashAlg, PublicKey};
 
 use crate::check::Refusal;
 
-/// The two key types that sign a person's act, whose signatures carry the
-/// authenticator's user-presence flag: a security key is of either, and a
-/// passkey's key is of the second, whose application is the address the
-/// passkey is bound to
+/// The type of a security key of ed25519.
+pub(crate) const SK_ED25519: &str = "sk-ssh-ed25519@openssh.com";
+
+/// The type of a security key of the curve P-256, which a passkey's key is
+/// of too, its application the address that the passkey is bound to.
+pub(crate) const SK_ECDSA: &str = "sk-ecdsa-sha2-nistp256@openssh.com";
+
+/// The type of a plain key, which signs with no touch.
+pub(crate) const PLAIN: &str = "ssh-ed25519";
+
+/// The three key types that sign a person's act: the two security key
+/// types, whose signatures carry the authenticator's user-presence flag,
+/// a passkey's key of the second, and the plain type, whose signatures
+/// carry none. A key of any other type does not sign a person's act
 /// (every-tool-takes-a-passkey-and-both-security-key-types,
-/// weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
-pub const TYPES: [&str; 2] = [
-    "sk-ssh-ed25519@openssh.com",
-    "sk-ecdsa-sha2-nistp256@openssh.com",
-];
+/// weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+/// timbers-key-store-decides-which-key-signs).
+pub const TYPES: [&str; 3] = [SK_ED25519, SK_ECDSA, PLAIN];
+
+/// Whether a touch signs with a key, or signed an act: read from the type
+/// of the key alone, never from a signature, so a caller records it with
+/// each act and a gate can refuse an act that no touch signed
+/// (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+/// timbers-key-store-decides-which-key-signs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Touch {
+    /// A touch signs: the key is a security key or a passkey, of one of
+    /// the two security key types, and its signature carries the
+    /// user-presence flag
+    /// (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+    /// timbers-key-store-decides-which-key-signs).
+    Yes,
+    /// No touch signs: the key is a plain key, `ssh-ed25519`, which signs
+    /// for any program that can read its file and its passphrase
+    /// (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+    /// timbers-key-store-decides-which-key-signs).
+    No,
+}
 
 /// A person's key as its caller names it, from the caller's own settings
-/// or its command line.
+/// or its command line: a security key, which asks for a touch, or a
+/// plain key, which asks for none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Key {
     /// The private key file. Its public half is `<path>.pub`.
@@ -42,8 +71,10 @@ impl Key {
 }
 
 /// Something that signs a person's act with one key: the person's
-/// security key through [`crate::SshKeygen`], or a test's key made in
-/// software.
+/// security key or plain key through [`crate::SshKeygen`], or a test's key
+/// made in software. A security key asks for a touch, and a plain key asks
+/// for none; a caller learns which from [`check_key_type`] of
+/// [`Signer::public_key`], before the key signs.
 pub trait Signer {
     /// The key's public half.
     fn public_key(&self) -> &PublicKey;
@@ -51,8 +82,10 @@ pub trait Signer {
     /// Signs `act` in `namespace`, and answers the armored SSH signature.
     fn sign(&self, namespace: &str, act: &[u8]) -> Result<String, SignError>;
 
-    /// Tells the person `words` before the key asks for a touch: what the
-    /// act that it signs does. The person's terminal gets them on standard
+    /// Tells the person `words` before the key signs: what the act that it
+    /// signs does, and, as its caller words it from [`check_key_type`] of
+    /// [`Signer::public_key`], whether the key asks for a touch, which a
+    /// plain key does not. The person's terminal gets them on standard
     /// error.
     fn tell(&self, words: &str) {
         use std::io::Write as _;
@@ -62,10 +95,11 @@ pub trait Signer {
     }
 }
 
-/// Gives the [`Signer`] of the key that a caller names.
+/// Gives the [`Signer`] of the key that a caller names, a security key or
+/// a plain key.
 pub trait Keys {
     /// The signer of `key`, refused where its public half cannot be read
-    /// or is of a type that signs with no one present.
+    /// or is of a type that does not sign a person's act.
     fn signer(&self, key: &Key) -> Result<Box<dyn Signer + '_>, SignError>;
 }
 
@@ -80,7 +114,7 @@ pub enum SignError {
         /// Why it cannot be read.
         why: String,
     },
-    /// The key is of a type that signs with no one present. No program
+    /// The key is of a type that does not sign a person's act. No program
     /// ran.
     KeyType {
         /// The key's type.
@@ -147,10 +181,15 @@ pub fn read_public_key(path: &Path) -> Result<PublicKey, SignError> {
         .map_err(|error| refused(format!("it is not an OpenSSH public key: {error}")))
 }
 
-/// Refuses a key of any type but the two [`TYPES`], naming its type.
-pub fn check_key_type(key: &PublicKey) -> Result<(), Refusal> {
+/// Whether a touch signs with `key`, from its type: [`Touch::Yes`] for
+/// either security key type, a passkey's key among them, and [`Touch::No`]
+/// for a plain key. Refuses a key of any type but the three [`TYPES`],
+/// naming its type. A caller asks it of a signer's public key before the
+/// key signs, to tell the person whether the key asks for a touch.
+pub fn check_key_type(key: &PublicKey) -> Result<Touch, Refusal> {
     match key.algorithm() {
-        Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256 => Ok(()),
+        Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256 => Ok(Touch::Yes),
+        Algorithm::Ed25519 => Ok(Touch::No),
         other => Err(Refusal::KeyType {
             found: other.as_str().to_owned(),
         }),

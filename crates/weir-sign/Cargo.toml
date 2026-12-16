@@ -1,6 +1,6 @@
 [package]
 name = "weir-sign"
-description = "A person's act signed at the machine with their security key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key's signature or a passkey's in OpenSSH's webauthn form, by a key of a security key's type, SHA-512, the key it is held to, the signature over the act and the person present"
+description = "A person's act signed at the machine with their security key or a plain ssh-ed25519 key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key's signature, a passkey's in OpenSSH's webauthn form or a plain key's, by a key of one of the three types, SHA-512, the key it is held to, the signature over the act and, for a security key's or a passkey's, the person present; it answers whether a touch signed the act"
 edition.workspace = true
 license.workspace = true
 

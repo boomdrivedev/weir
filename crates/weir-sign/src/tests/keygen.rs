@@ -1,6 +1,7 @@
 //! The person's own `ssh-keygen`: what it is run with, the caller's
-//! passphrase program, a program that did not sign, and a signature that
-//! the check refuses (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
+//! passphrase program, a plain key, a program that did not sign, and a
+//! signature that the check refuses
+//! (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
 //!
 //! Each test runs a script of its own in place of `ssh-keygen`, in a
 //! scratch folder, so it runs on any host and touches no real key. The
@@ -92,7 +93,7 @@ fn sign(stand_in: &StandIn, key: &Key) -> Result<String, SignError> {
     let keygen = stand_in.keygen();
     let signer = keygen
         .signer(key)
-        .unwrap_or_else(|error| panic!("a security key's signer: {error}"));
+        .unwrap_or_else(|error| panic!("a key's signer: {error}"));
     signer.sign("example", ACT)
 }
 
@@ -113,6 +114,24 @@ fn the_program_its_arguments_and_its_input() {
         Some(ACT.to_vec())
     );
     assert_eq!(SshKeygen::default().program, Path::new("ssh-keygen"));
+}
+
+#[test]
+fn a_plain_key_signs_as_a_security_key_does() {
+    let stand_in = StandIn::new();
+    let ada = SoftKey::new(Made::Plain, 1);
+    let path = ada.write(&stand_in.keys(), "ada", "");
+    let made = ada.sign("example", ACT);
+    stand_in.will_write(&made);
+    assert_eq!(sign(&stand_in, &Key::at(&path)), Ok(made));
+    assert_eq!(
+        stand_in.read("arguments"),
+        Some(format!("-Y sign -n example -f {}\n", path.display()))
+    );
+    assert_eq!(
+        stand_in.read("act").map(String::into_bytes),
+        Some(ACT.to_vec())
+    );
 }
 
 #[test]
