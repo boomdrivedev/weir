@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 77,
+  "branch": "bolt/weir-sign-takes-a-plain-ssh-key",
+  "head": "d9a6c5308125220196393e1a73d7037de1267f70",
+  "from": {
+    "agent": "change/weir-sign-takes-a-plain-ssh-key-and-says-whether-a-touch-signed",
+    "worktree": "change/weir-sign-takes-a-plain-ssh-key-and-says-whether-a-touch-signed",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-sign-takes-a-plain-ssh-key-and-says-whether-a-touch-signed",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T05:56:09Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "8fb886ea05b467043c36d201792d7b2d6e1d9768",
+    "on": "0c37963dce3118046828186ce901d9eacee87293",
+    "submissions": [
+      77
+    ]
+  },
+  "result": "passed",
+  "landed_as": "51411ecfd086f8bfa9a8548cb491569aa12c4bbe",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 24000,
+  "span": "00-6d2c7cadb2c9ec1c7f9acdcd25b87aec-e10911ea57ebc667-01"
+}

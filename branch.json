@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-sign-takes-a-plain-ssh-key",
+  "log": "sluice/log@1",
+  "base": "51411ecfd086f8bfa9a8548cb491569aa12c4bbe",
+  "verified": true,
+  "covered_by": {
+    "at": "51411ecfd086f8bfa9a8548cb491569aa12c4bbe",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 63
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "51411ecfd086f8bfa9a8548cb491569aa12c4bbe",
+  "made_from": "main",
+  "kept": "2026-12-16T05:56:46Z"
+}
