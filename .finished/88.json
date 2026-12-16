@@ -1,0 +1,33 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 88,
+  "branch": "bolt/weir-counts-a-versionless-client-as-oldest",
+  "head": "dcbf0011a16be3f39ddf274e0606eb51fb1a7219",
+  "from": {
+    "agent": "change/weir-counts-a-client-of-no-version-older-than-every-version",
+    "worktree": "change/weir-counts-a-client-of-no-version-older-than-every-version",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-counts-a-client-of-no-version-older-than-every-version",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T21:19:13Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-resident/Cargo.toml"
+    ],
+    "with": []
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-16T21:53:46Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "span": "00-df7fb94859ff8f60d1fe0b5b5da8987c-e8fa4dfff79c27af-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-16T21:19:16Z"
+  }
+}

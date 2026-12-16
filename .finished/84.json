@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 84,
+  "branch": "bolt/weir-counts-a-versionless-client-as-oldest",
+  "head": "5be1a72aaecbd314d0d6840825a2724ae471c0de",
+  "from": {
+    "agent": "chore/weir-proposes-only-claims-that-guide-other-work",
+    "worktree": "chore/weir-proposes-only-claims-that-guide-other-work",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-proposes-only-claims-that-guide-other-work",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T20:03:48Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4570ebde18d7eefc535e49ce456f088b2ba2c831",
+    "on": "47799db3e31ac3fd8c2a89cd95b9f5578dc1f2cc",
+    "submissions": [
+      84
+    ]
+  },
+  "result": "passed",
+  "landed_as": "62f79e77138f38c2f94e011b2b806244a72a6df1",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 22000,
+  "span": "00-eafd4ae327699da829a134ba62b381ed-01a6617178d1ec97-01"
+}

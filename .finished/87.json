@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 87,
+  "branch": "bolt/weir-counts-a-versionless-client-as-oldest",
+  "head": "2c4eaaa3b637566113e76764f70948e115833164",
+  "from": {
+    "agent": "chore/weirs-license-exception-cites-the-claim-that-stands",
+    "worktree": "chore/weirs-license-exception-cites-the-claim-that-stands",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weirs-license-exception-cites-the-claim-that-stands",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T20:44:16Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "54400f59d4e982ffecc04f38853ce5a2f3958890",
+    "on": "023f2b3f7a789f4f7d30196001424b7049248256",
+    "submissions": [
+      87
+    ]
+  },
+  "result": "passed",
+  "landed_as": "88c284141a0be5534e57ac8ec569eaa6f83e3a42",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 26000,
+  "span": "00-0688f21ecb3a9f28e5912fa539a1b1a8-684dc1ce623fb238-01"
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-counts-a-versionless-client-as-oldest",
+  "log": "sluice/log@1",
+  "base": "9707940435598d952c8a028b353cfa28dd7f1c8b",
+  "verified": true,
+  "covered_by": {
+    "at": "9707940435598d952c8a028b353cfa28dd7f1c8b",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 56
+  },
+  "window": 4,
+  "next_place": 5,
+  "next_candidate": 5,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "9707940435598d952c8a028b353cfa28dd7f1c8b",
+  "made_from": "main",
+  "kept": "2026-12-16T21:54:30Z"
+}

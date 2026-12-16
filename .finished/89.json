@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 89,
+  "branch": "bolt/weir-counts-a-versionless-client-as-oldest",
+  "head": "9dfce9bfd4515e8e77921471413f87c2200b1fc5",
+  "from": {
+    "agent": "change/weir-counts-a-client-of-no-version-older-than-every-version",
+    "worktree": "change/weir-counts-a-client-of-no-version-older-than-every-version",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-counts-a-client-of-no-version-older-than-every-version",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-16T21:53:46Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "8ca36c65c5acf7fc1e14edc8312f42808fd94d3c",
+    "on": "88c284141a0be5534e57ac8ec569eaa6f83e3a42",
+    "submissions": [
+      89
+    ]
+  },
+  "result": "passed",
+  "landed_as": "9707940435598d952c8a028b353cfa28dd7f1c8b",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 20000,
+  "span": "00-aac0ed6c2bcb9daf696a77402774c196-eb4ac4e07f08ed79-01"
+}
