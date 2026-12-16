@@ -96,7 +96,7 @@ names a tool of the family: the bolt in every example is
   when
   `devenv shell -- moon run resident:test-files -- tests::run::answer_`
   passes.
-- [ ] 4.2 `Why::Asked` holds the client's `Version`, not an option, and
+- [x] 4.2 `Why::Asked` holds the client's `Version`, not an option, and
   its words are `asked to end by <version>, pid <pid>` alone; the doc of
   `Why` says so, naming `a-resident-writes-why-it-ends`.
   `src/tests/run.rs` holds the table test "Each reason to end" with the

@@ -172,7 +172,7 @@ impl Run {
                         newer: newer.clone(),
                     }),
                     _ => Ok(Why::Asked {
-                        version: Some(client),
+                        version: client,
                         pid: *pid,
                     }),
                 },
@@ -258,19 +258,21 @@ impl fmt::Display for EndError {
 
 impl std::error::Error for EndError {}
 
-/// Why a resident's run ends, as its one line names it
-/// (a-resident-writes-why-it-ends).
+/// Why a resident's run ends, as its one line names it: idle, with the
+/// limit; a take-over, with the version that takes over; a client's ask
+/// to end, with the client's version and process id; a signal; or an
+/// error (a-resident-writes-why-it-ends). An ask to end passes only from
+/// a client of a version, so the ask always names one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
     /// No client came for the limit.
     Idle(Duration),
     /// A client of the newer version takes over.
     TakeOver(Version),
-    /// A client asked the run to end: its version, or none, and its
-    /// process id.
+    /// A client asked the run to end: its version and its process id.
     Asked {
-        /// The client's version, or none.
-        version: Option<Version>,
+        /// The client's version.
+        version: Version,
         /// The client's process id.
         pid: u32,
     },
@@ -285,13 +287,7 @@ impl fmt::Display for Why {
         match self {
             Why::Idle(limit) => write!(f, "idle for {}s", limit.as_secs()),
             Why::TakeOver(version) => write!(f, "{version} takes over"),
-            Why::Asked {
-                version: Some(version),
-                pid,
-            } => write!(f, "asked to end by {version}, pid {pid}"),
-            Why::Asked { version: None, pid } => {
-                write!(f, "asked to end by a client of no version, pid {pid}")
-            }
+            Why::Asked { version, pid } => write!(f, "asked to end by {version}, pid {pid}"),
             Why::Signal(number) => match Signal::try_from(*number) {
                 Ok(signal) => write!(f, "signal {}", signal.as_str()),
                 Err(_) => write!(f, "signal {number}"),

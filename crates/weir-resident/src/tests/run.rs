@@ -380,18 +380,15 @@ fn end_each_reason_to_end() {
         (idle(), "ends: idle for 600s"),
         (Why::TakeOver(v("0.40.0")), "ends: 0.40.0 takes over"),
         (
-            Why::Asked {
-                version: Some(v("0.39.0")),
-                pid: 4242,
-            },
-            "ends: asked to end by 0.39.0, pid 4242",
+            Why::TakeOver(v("0.31.0-bolt.reads-its-store.2")),
+            "ends: 0.31.0-bolt.reads-its-store.2 takes over",
         ),
         (
             Why::Asked {
-                version: None,
+                version: v("0.39.0"),
                 pid: 4242,
             },
-            "ends: asked to end by a client of no version, pid 4242",
+            "ends: asked to end by 0.39.0, pid 4242",
         ),
         (
             Why::Signal(nix::sys::signal::Signal::SIGTERM as i32),
@@ -655,7 +652,7 @@ fn answer_clients_whose_ask_to_end_passes() {
         assert_eq!(
             run.answer(&end(client)),
             Ok(Why::Asked {
-                version: Some(v(client)),
+                version: v(client),
                 pid: 4242,
             }),
             "the client {client} of 0.39.0"
@@ -666,7 +663,7 @@ fn answer_clients_whose_ask_to_end_passes() {
     assert_eq!(
         run.answer(&end("0.40.0")),
         Ok(Why::Asked {
-            version: Some(v("0.40.0")),
+            version: v("0.40.0"),
             pid: 4242,
         }),
         "the client 0.40.0 of no version"
