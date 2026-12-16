@@ -29,10 +29,13 @@
 //! stable schema set, a folder or the head of a repository's `beta` or
 //! `stable` branch, to the set in a folder, where it only grows, and lists
 //! each growth (a-released-schema-version-only-grows); `weir schema
-//! publish` commits a folder's set onto a repository's `beta` or `stable`
-//! branch, onto `stable` only where each stable version only grew and some
-//! set of `beta` held each version; and `weir schema published` names the
-//! version that a branch's head holds
+//! publish --index <digest>` commits a folder's set onto a repository's
+//! `beta` or `stable` branch, its commit naming the version and the digest
+//! of the version's index, onto `stable` only where each stable version
+//! only grew and some set of `beta` held each version; and `weir schema
+//! published` names the version that a branch's head holds, or with
+//! `--json` answers in one JSON object with the version, the index digest,
+//! the head's commit and its time
 //! (weir-checks-and-publishes-each-schema-set). Each
 //! reads a remote through a copy in a temporary folder that one fetch
 //! fills, removed as the run ends. weir takes no token: a push reaches the
@@ -80,11 +83,14 @@ fn usage() -> String {
          <repository>@stable, to the set in <folder>, where it only grows, naming each\n      \
          that changed other than by growth or went, and listing each growth\n  \
          weir schema publish --repository <repository> --branch <beta|stable> --version <version>\n      \
-         --digest <digest> --asked-by <who> <folder>\n      \
-         commit the set in <folder> onto the branch, onto stable only where each stable\n      \
-         version only grew and some set of beta held each version\n  \
-         weir schema published --repository <repository> --branch <beta|stable>\n      \
-         print the version that the branch's head names\n  \
+         --index <digest> --asked-by <who> <folder>\n      \
+         commit the set in <folder> onto the branch, naming the version and the digest of\n      \
+         its index, onto stable only where each stable version only grew and some set of\n      \
+         beta held each version\n  \
+         weir schema published --repository <repository> --branch <beta|stable> [--json]\n      \
+         print the version that the branch's head names, or with --json one JSON object of\n      \
+         its version, its index digest, its commit and the commit's time, each null where\n      \
+         the remote holds no such branch\n  \
          <repository> is <owner>/<name> on GitHub, or a git address holding ://\n",
         signals_folder::HELP
     )
@@ -731,9 +737,10 @@ fn stable_head(repository: &str, branch: &str) -> Result<(weir_schema::Set, Stri
 }
 
 /// `weir schema publish --repository <repository> --branch <beta|stable>
-/// --version <version> --digest <digest> --asked-by <who> <folder>`:
-/// commits the set in `<folder>` onto the branch as one whole write,
-/// checked onto `stable` on the tip it lands on, through a temporary copy
+/// --version <version> --index <digest> --asked-by <who> <folder>`:
+/// commits the set in `<folder>` onto the branch as one whole write whose
+/// commit names the version and `<digest>`, the digest of the version's
+/// index, checked onto `stable` on the tip it lands on, through a temporary copy
 /// that one fetch fills, with the machine's clock and a lock stale after
 /// sixty seconds (weir-checks-and-publishes-each-schema-set,
 /// a-write-lands-only-on-the-tip-it-was-checked-on). The push reaches the
@@ -750,14 +757,13 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
         "--repository",
         "--branch",
         "--version",
-        "--digest",
+        "--index",
         "--asked-by",
     ];
     let Some((values, Some(folder))) = set_options(args, &options, true) else {
         return Exit::Usage;
     };
-    let [Some(repository), Some(branch), Some(version), Some(digest), Some(who)] = values[..]
-    else {
+    let [Some(repository), Some(branch), Some(version), Some(index), Some(who)] = values[..] else {
         return Exit::Usage;
     };
     let Some(branch) = set_branch(branch) else {
@@ -781,7 +787,7 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
     };
     let ask = weir_schema::PublishAsk {
         version,
-        digest,
+        index,
         who,
         stale_after: std::time::Duration::from_secs(60),
         clock: &time::OffsetDateTime::now_utc,
@@ -814,15 +820,28 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
 }
 
 /// `weir schema published --repository <repository> --branch
-/// <beta|stable>`: fetches the branch into a temporary copy in one call,
-/// and writes the version that its head's commit names and a line break on
-/// standard output, exit 0; nothing where the remote holds no such branch,
-/// exit 0; the commit on standard error where no publish made it, exit 1; a
-/// repository it refuses, or a fetch or a read of the copy that fails,
-/// named in one line, exit 2 (weir-checks-and-publishes-each-schema-set).
+/// <beta|stable> [--json]`: fetches the branch into a temporary copy in one
+/// call, and writes the version that its head's commit names and a line
+/// break on standard output, exit 0; nothing where the remote holds no
+/// such branch, exit 0; the commit on standard error where no publish made
+/// it, exit 1; a repository it refuses, or a fetch or a read of the copy
+/// that fails, named in one line, exit 2
+/// (weir-checks-and-publishes-each-schema-set). With `--json`, given once
+/// anywhere among its options, it writes in place of the version one JSON
+/// object on one line, [`publication_json`], and with the same exits; where
+/// no publish made the head it writes nothing on standard output.
 fn schema_published(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "schema published";
-    let Some((values, None)) = set_options(args, &["--repository", "--branch"], false) else {
+    let json = args.iter().filter(|arg| **arg == "--json").count();
+    if json > 1 {
+        return Exit::Usage;
+    }
+    let args: Vec<&str> = args
+        .iter()
+        .copied()
+        .filter(|arg| *arg != "--json")
+        .collect();
+    let Some((values, None)) = set_options(&args, &["--repository", "--branch"], false) else {
         return Exit::Usage;
     };
     let [Some(repository), Some(branch)] = values[..] else {
@@ -848,6 +867,10 @@ fn schema_published(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> 
         return not_read(&fetch_failed(&[name], &address, &failure), err);
     }
     match weir_schema::published(&copy.remote.branch(name)) {
+        Ok(publication) if json == 1 => match publication_json(publication.as_ref()) {
+            Ok(line) => print(command, std::iter::once(line), out, err),
+            Err(why) => not_read(&why, err),
+        },
         Ok(Some(publication)) => print(command, std::iter::once(publication.version), out, err),
         Ok(None) => Exit::Done,
         Err(error @ weir_schema::BranchError::NotPublished { .. }) => {
@@ -855,6 +878,42 @@ fn schema_published(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> 
         }
         Err(error) => not_read(&error.to_string(), err),
     }
+}
+
+/// The answer of `weir schema published --json`: one JSON object on one
+/// line, with `serde_json`, holding `version`, `index`, `commit` and `at`,
+/// the version and the index digest that the head's commit names, the
+/// commit, and the commit's time in UTC in RFC 3339, each null where the
+/// remote holds no such branch (weir-checks-and-publishes-each-schema-set).
+/// `Err` says why the time has no RFC 3339 form.
+fn publication_json(publication: Option<&weir_schema::Publication>) -> Result<String, String> {
+    let answer = match publication {
+        Some(publication) => {
+            let at = publication
+                .at
+                .to_offset(time::UtcOffset::UTC)
+                .format(&time::format_description::well_known::Rfc3339)
+                .map_err(|error| {
+                    format!(
+                        "the time of {} has no RFC 3339 form: {error}",
+                        publication.commit
+                    )
+                })?;
+            serde_json::json!({
+                "version": publication.version,
+                "index": publication.index,
+                "commit": publication.commit,
+                "at": at,
+            })
+        }
+        None => serde_json::json!({
+            "version": null,
+            "index": null,
+            "commit": null,
+            "at": null,
+        }),
+    };
+    Ok(answer.to_string())
 }
 
 /// Says on standard error, in one line, why the command did not finish.

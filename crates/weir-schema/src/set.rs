@@ -15,7 +15,8 @@
 //!
 //! A publish is one whole write of the shared-branch protocol, a commit
 //! whose tree is exactly the set and whose message names the set's version
-//! and its archive's digest. Onto `stable` it runs the set compare and the
+//! and the digest of the version's index
+//! (weir-checks-and-publishes-each-schema-set). Onto `stable` it runs the set compare and the
 //! beta check in the write's form, so a moved branch is compared again on
 //! the tip the write lands on
 //! (a-write-lands-only-on-the-tip-it-was-checked-on). Every read is of the
@@ -370,16 +371,16 @@ impl SetBranch {
 }
 
 /// A publish asked for: the version of the set and the digest of the
-/// archive it came from, each one word as its caller gives it, who asked,
-/// the age past which the writers' lock is stale, and the clock the
-/// commit and the lock are dated by
-/// (every-writes-commit-names-what-it-did-and-who-asked,
+/// version's index, each one word as its caller gives it, who asked, the
+/// age past which the writers' lock is stale, and the clock the commit and
+/// the lock are dated by (weir-checks-and-publishes-each-schema-set,
+/// every-writes-commit-names-what-it-did-and-who-asked,
 /// no-crate-keeps-state-or-outlives-its-call).
 pub struct PublishAsk<'a> {
     /// The set's version, as its caller names it.
     pub version: &'a str,
-    /// The digest of the archive the set came from, as its caller names it.
-    pub digest: &'a str,
+    /// The digest of the version's index, as its caller names it.
+    pub index: &'a str,
     /// Who asked.
     pub who: &'a str,
     /// The age past which the writers' lock is stale.
@@ -394,7 +395,7 @@ pub enum Published {
     /// The set landed as this commit.
     Landed(String),
     /// The branch's head, at `at`, already holds the set as the same
-    /// version from the same digest, and nothing was written.
+    /// version from the same index digest, and nothing was written.
     Held {
         /// The commit the branch stands at.
         at: Option<String>,
@@ -407,7 +408,7 @@ pub enum PublishError {
     /// The set or the ask, refused before anything was read or called:
     /// the field and why.
     Asked {
-        /// `set`, `version`, `digest`, `who` or `what`.
+        /// `set`, `version`, `index`, `who` or `what`.
         field: &'static str,
         /// Why.
         reason: String,
@@ -481,23 +482,27 @@ impl fmt::Display for PublishError {
 
 impl std::error::Error for PublishError {}
 
-/// The first line of a publish's message: what its write did.
-fn what(version: &str, digest: &str) -> String {
-    format!("publish the schema set of {version} from the archive {digest}")
+/// The first line of a publish's message: what its write did, naming the
+/// version and the digest of the version's index
+/// (weir-checks-and-publishes-each-schema-set).
+fn what(version: &str, index: &str) -> String {
+    format!("publish the schema set of {version} from the index {index}")
 }
 
-/// The version and the digest that a publish's message names on its first
-/// line, or none where the first line is no publish's.
+/// The version and the index digest that a publish's message names on its
+/// first line, or none where the first line is no publish's: a line that
+/// names an archive is none.
 fn named(message: &str) -> Option<(&str, &str)> {
     let line = message.lines().next()?;
-    let (version, digest) = line
+    let (version, index) = line
         .strip_prefix("publish the schema set of ")?
-        .split_once(" from the archive ")?;
+        .split_once(" from the index ")?;
     let word = |part: &str| !part.is_empty() && !part.contains(char::is_whitespace);
-    (word(version) && word(digest)).then_some((version, digest))
+    (word(version) && word(index)).then_some((version, index))
 }
 
-/// A version or a digest: one word, not empty, beginning with no `-`.
+/// A version or an index digest: one word, not empty, beginning with no
+/// `-`.
 fn one_word(field: &'static str, value: &str) -> Result<(), PublishError> {
     let asked = |reason: String| Err(PublishError::Asked { field, reason });
     if value.is_empty() {
@@ -514,7 +519,7 @@ fn one_word(field: &'static str, value: &str) -> Result<(), PublishError> {
 
 /// The set's files as text, once the set and the ask pass: refused where
 /// the set holds no version, a file of it is not UTF-8, the version or the
-/// digest is no one word, or who asked is not as a write takes it.
+/// index digest is no one word, or who asked is not as a write takes it.
 fn checked(
     set: &Set,
     ask: &PublishAsk<'_>,
@@ -534,7 +539,7 @@ fn checked(
         files.insert(path.to_string(), text);
     }
     one_word("version", ask.version)?;
-    one_word("digest", ask.digest)?;
+    one_word("index", ask.index)?;
     write.check().map_err(|error| match error {
         WriteError::Asked { field, reason } => PublishError::Asked { field, reason },
         other => PublishError::Write(Box::new(other)),
@@ -545,14 +550,15 @@ fn checked(
 /// Publishes `set` onto `branch` of the remote that `remote` reaches
 /// through its copy, as one whole write of the shared-branch protocol:
 /// one commit whose tree holds exactly the set's files, whose message's
-/// first line names the version and the digest as given, landing only on
-/// the tip it was formed on (weir-checks-and-publishes-each-schema-set,
+/// first line names the version and the digest of the version's index as
+/// given, landing only on the tip it was formed on
+/// (weir-checks-and-publishes-each-schema-set,
 /// a-write-lands-only-on-the-tip-it-was-checked-on).
 ///
 /// It refuses the set and the ask before any call. Then it fetches the
 /// branch, and `beta` too for [`SetBranch::Stable`], into the copy in one
 /// call. Formed on each tip, it writes nothing where the tip's message
-/// names the same version and digest and its files are the set's. Onto
+/// names the same version and index digest and its files are the set's. Onto
 /// `stable` it runs, at each try, the set compare against the set at the
 /// tip, which passes each version of it that only grew, and the beta check
 /// against `beta`'s history, read once since `beta` only grows, and is
@@ -566,7 +572,7 @@ pub fn publish(
     set: &Set,
     ask: &PublishAsk<'_>,
 ) -> Result<Published, PublishError> {
-    let what = what(ask.version, ask.digest);
+    let what = what(ask.version, ask.index);
     let write = Ask {
         what: &what,
         who: ask.who,
@@ -598,7 +604,7 @@ pub fn publish(
                 Ok(message) => message,
                 Err(failure) => return refuse(PublishError::Read(BranchError::Read(failure))),
             };
-            if named(&message) == Some((ask.version, ask.digest)) {
+            if named(&message) == Some((ask.version, ask.index)) {
                 match tip.files("") {
                     Ok(held) if held == files => return Ok(weir_branch::Files::new()),
                     Ok(_) => {}
@@ -635,23 +641,30 @@ pub fn publish(
     }
 }
 
-/// What the commit at a branch's head names: the version of the set it
-/// published and the digest of the archive the set came from.
+/// What the commit at a branch's head names, and when it was made: the
+/// version of the set it published, the digest of the version's index,
+/// and the commit's time, which is when the branch got the set
+/// (weir-checks-and-publishes-each-schema-set).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Publication {
     /// The commit.
     pub commit: String,
     /// The version, as the publish was given it.
     pub version: String,
-    /// The digest, as the publish was given it.
-    pub digest: String,
+    /// The digest of the version's index, as the publish was given it.
+    pub index: String,
+    /// The commit's time, its committer's date at its offset, to the second.
+    pub at: OffsetDateTime,
 }
 
-/// Reads the version and the digest that the commit at `branch`'s tip in
-/// its copy names on its message's first line, with no call to the remote
-/// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+/// Reads the version and the index digest that the commit at `branch`'s
+/// tip in its copy names on its message's first line, the commit, and the
+/// commit's time, each from the copy with no call to the remote
+/// (weir-checks-and-publishes-each-schema-set,
+/// weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
 /// A branch the copy does not hold names none; a tip whose first line is
-/// no publish's fails, naming the commit.
+/// no publish's, one that names an archive among them, fails, naming the
+/// commit.
 pub fn published(branch: &weir_branch::Branch) -> Result<Option<Publication>, BranchError> {
     let Some(tip) = weir_branch::read(branch).map_err(BranchError::Read)? else {
         return Ok(None);
@@ -659,10 +672,11 @@ pub fn published(branch: &weir_branch::Branch) -> Result<Option<Publication>, Br
     let message = tip.message().map_err(BranchError::Read)?;
     let commit = tip.commit().to_string();
     match named(&message) {
-        Some((version, digest)) => Ok(Some(Publication {
-            commit,
+        Some((version, index)) => Ok(Some(Publication {
             version: version.to_string(),
-            digest: digest.to_string(),
+            index: index.to_string(),
+            at: tip.time().map_err(BranchError::Read)?,
+            commit,
         })),
         None => Err(BranchError::NotPublished {
             commit,

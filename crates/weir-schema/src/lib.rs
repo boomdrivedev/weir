@@ -51,7 +51,9 @@
 //! some set of which held it with the same files
 //! (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
 //! A publish commits a set onto the `beta` or the `stable` branch as one
-//! whole write of the shared-branch protocol, and onto `stable` runs the
+//! whole write of the shared-branch protocol, its commit naming the version
+//! and the digest of the version's index
+//! (weir-checks-and-publishes-each-schema-set), and onto `stable` runs the
 //! set compare and the beta check on the tip it lands on
 //! (a-write-lands-only-on-the-tip-it-was-checked-on).
 #![deny(missing_docs)]
