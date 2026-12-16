@@ -37,8 +37,12 @@ repository keeps none of its own. Before you change a file, read the
 claims that bind it: `boom query --path weir:<file>`, or
 `boom search <words>`. A design or a commit that relies on a claim
 names it. One that departs from a claim names it and says why. A new
-rule or decision is proposed to Boom as a claim, with `boom propose`,
-naming its provenance. A change to one is a new version of the claim
+rule or decision that guides other work in its scope (the whole
+system, a context or this repository) is proposed to Boom as a claim,
+with `boom propose`, naming its provenance; what one change builds
+stays in its OpenSpec change
+(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+A change to one is a new version of the claim
 that covers it. The claim stays proposed until the person accepts it in
 Boom. Where Boom and the narrative docs disagree, Boom wins.
 

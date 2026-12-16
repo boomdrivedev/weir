@@ -3808,6 +3808,7 @@ dependencies = [
  "proptest",
  "reqwest",
  "rustls",
+ "semver",
  "serde",
  "serde_json",
  "sysinfo",
