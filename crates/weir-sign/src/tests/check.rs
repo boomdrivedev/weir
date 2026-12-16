@@ -8,7 +8,7 @@ use proptest::prelude::*;
 use ssh_key::{HashAlg, SshSig};
 
 use super::soft::{Assertion, Made, SoftKey, ABSENT, PRESENT};
-use crate::{signing_key, verify, PublicKey, Refusal};
+use crate::{check_key_type, signing_key, verify, PublicKey, Refusal, Touch};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;
 
@@ -32,7 +32,7 @@ fn each_refusal() {
             Refusal::KeyType {
                 found: "ssh-ed25519".to_owned(),
             },
-            "a key of type ssh-ed25519 signs without showing its person present; a person's act takes sk-ssh-ed25519@openssh.com or sk-ecdsa-sha2-nistp256@openssh.com",
+            "a key of type ssh-ed25519 does not sign a person's act; a person's act takes sk-ssh-ed25519@openssh.com, sk-ecdsa-sha2-nistp256@openssh.com or ssh-ed25519",
         ),
         (
             "text that is no SSH signature",
@@ -243,6 +243,21 @@ fn a_signature_whose_s_is_above_half_the_curves_order() {
     assert_ne!(low, high);
     assert_eq!(verify("example", &cy.public_key(), ACT, &low), Ok(()));
     assert_eq!(verify("example", &cy.public_key(), ACT, &high), Ok(()));
+}
+
+#[test]
+fn the_answer_for_a_key_before_it_signs() {
+    // Each case: the key's type and the answer of the check of its type.
+    let cases = [
+        (Made::Ed25519Sk, Touch::Yes),
+        (Made::EcdsaSk, Touch::Yes),
+        (Made::Passkey, Touch::Yes),
+        (Made::Plain, Touch::No),
+    ];
+    for (made, touch) in cases {
+        let key = SoftKey::new(made, 7).public_key();
+        assert_eq!(check_key_type(&key), Ok(touch), "{made:?}");
+    }
 }
 
 #[test]

@@ -13,7 +13,7 @@ use sha2::{Digest as _, Sha256};
 use ssh_key::{HashAlg, PublicKey, SshSig};
 
 use crate::check::{Refusal, USER_PRESENT};
-use crate::key::TYPES;
+use crate::key::{SK_ECDSA, SK_ED25519};
 
 /// The attested data bit of a passkey's flags, which OpenSSH refuses in a
 /// signature.
@@ -32,7 +32,7 @@ pub const PASSKEY: &str = "webauthn-sk-ecdsa-sha2-nistp256@openssh.com";
 /// which key signed, as `(passkey)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Form {
-    /// A security key's signature, of one of the two [`TYPES`].
+    /// A security key's signature, of either security key type.
     SecurityKey,
     /// A passkey's signature, in OpenSSH's form [`PASSKEY`].
     Passkey,
@@ -40,7 +40,7 @@ pub enum Form {
 
 /// The form of `signature`, an armored SSH signature, from the algorithm
 /// of the signature that it wraps: a passkey's for [`PASSKEY`], a
-/// security key's for either of the two [`TYPES`], and none for any other
+/// security key's for either security key type, and none for any other
 /// algorithm or for text that is no SSH signature.
 pub fn form(signature: &str) -> Option<Form> {
     let blob = dearmor(signature).ok()?;
@@ -48,7 +48,7 @@ pub fn form(signature: &str) -> Option<Form> {
     let algorithm = Wire::new(envelope.signature).string("algorithm").ok()?;
     if algorithm == PASSKEY.as_bytes() {
         Some(Form::Passkey)
-    } else if TYPES.iter().any(|name| algorithm == name.as_bytes()) {
+    } else if algorithm == SK_ED25519.as_bytes() || algorithm == SK_ECDSA.as_bytes() {
         Some(Form::SecurityKey)
     } else {
         None
@@ -133,7 +133,7 @@ pub(crate) fn verify(
     let held = key
         .key_data()
         .sk_ecdsa_p256()
-        .ok_or_else(|| does_not_verify(format!("a passkey's key is of type {}", TYPES[1])))?;
+        .ok_or_else(|| does_not_verify(format!("a passkey's key is of type {SK_ECDSA}")))?;
     let verifying_key =
         p256::ecdsa::VerifyingKey::from_sec1_bytes(held.ec_point().as_bytes()).map_err(crypto)?;
     let ecdsa = p256::ecdsa::Signature::from_scalars(

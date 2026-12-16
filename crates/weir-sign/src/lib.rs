@@ -36,7 +36,7 @@ mod passkey;
 pub use check::{signing_key, verify, Refusal};
 pub use key::{
     check_key_type, fingerprint, key_line, public_key_path, read_public_key, Key, Keys, SignError,
-    Signer, TYPES,
+    Signer, Touch, TYPES,
 };
 pub use keygen::SshKeygen;
 pub use passkey::{form, signed_data, Form, PASSKEY};

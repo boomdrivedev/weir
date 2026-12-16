@@ -20,7 +20,7 @@ public item of the crate is marked breaking, as `feat(weir-sign)!:`.
 
 ## 1. A key's type answers whether a touch signs with it
 
-- [ ] 1.1 `src/key.rs` gives `TYPES`, the three types that sign a
+- [x] 1.1 `src/key.rs` gives `TYPES`, the three types that sign a
   person's act, `sk-ssh-ed25519@openssh.com`,
   `sk-ecdsa-sha2-nistp256@openssh.com` and `ssh-ed25519` in that order,
   and keeps the two security key types and the plain type as constants

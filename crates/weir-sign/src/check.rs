@@ -9,7 +9,7 @@ use std::fmt;
 
 use ssh_key::{HashAlg, PublicKey, SshSig};
 
-use crate::key::{check_key_type, TYPES};
+use crate::key::{check_key_type, Touch, PLAIN, SK_ECDSA, SK_ED25519};
 use crate::passkey::{self, form, Form};
 
 /// The user-presence bit of a security key's or a passkey's flags
@@ -24,7 +24,7 @@ const FLAGS_AND_COUNTER: usize = 5;
 /// order [`verify`] makes them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// The key is of a type that signs with no one present.
+    /// The key is of a type that does not sign a person's act.
     KeyType {
         /// The key's type.
         found: String,
@@ -78,8 +78,7 @@ impl fmt::Display for Refusal {
         match self {
             Refusal::KeyType { found } => write!(
                 f,
-                "a key of type {found} signs without showing its person present; a person's act takes {} or {}",
-                TYPES[0], TYPES[1]
+                "a key of type {found} does not sign a person's act; a person's act takes {SK_ED25519}, {SK_ECDSA} or {PLAIN}"
             ),
             Refusal::NotSsh { why } => write!(f, "its signature is not an SSH signature: {why}"),
             Refusal::Namespace { found, asked } => write!(
@@ -113,7 +112,7 @@ impl std::error::Error for Refusal {}
 
 /// Verifies `signature`, an armored SSH signature, a security key's or a
 /// passkey's in OpenSSH's webauthn form, over `act` by `key`: a key of
-/// one of the two [`TYPES`], the signature in `namespace`, hashed with
+/// either security key type, the signature in `namespace`, hashed with
 /// SHA-512, made by `key`, of a passkey's form where it is a passkey's,
 /// verifying over `act`, and its user-presence flag set. Refuses at the
 /// first check that fails, in that order.
@@ -123,7 +122,11 @@ pub fn verify(
     act: &[u8],
     signature: &str,
 ) -> Result<(), Refusal> {
-    check_key_type(key)?;
+    if check_key_type(key)? == Touch::No {
+        return Err(Refusal::KeyType {
+            found: key.algorithm().as_str().to_owned(),
+        });
+    }
     if form(signature) == Some(Form::Passkey) {
         return passkey::verify(namespace, key, act, signature);
     }
