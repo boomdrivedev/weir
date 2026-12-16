@@ -1097,6 +1097,36 @@ fn set_commands_usage() {
     ] {
         cases.push((format!("publish with no {leave_out}"), publish(leave_out)));
     }
+    let mut old_option = publish("--index");
+    old_option.splice(old_option.len() - 1.., ["--digest", "sha256:ab12", "set"]);
+    cases.push(("The digest under its old option".to_string(), old_option));
+    let mut publish_json = publish("");
+    publish_json.push("--json");
+    cases.push(("publish with --json".to_string(), publish_json));
+    cases.push((
+        "compare with --json".to_string(),
+        vec![
+            "schema",
+            "compare",
+            "--stable",
+            "stable",
+            "candidate",
+            "--json",
+        ],
+    ));
+    cases.push((
+        "published with --json twice".to_string(),
+        vec![
+            "schema",
+            "published",
+            "--json",
+            "--repository",
+            "boomdrivedev/schemas",
+            "--branch",
+            "beta",
+            "--json",
+        ],
+    ));
     for (case, args) in cases {
         let output = weir(&args);
         assert_eq!(
