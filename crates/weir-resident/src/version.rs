@@ -208,15 +208,19 @@ impl fmt::Display for Unread {
 impl std::error::Error for Unread {}
 
 /// Why a tool starts no resident: it is older than the newest version that
-/// has run, or the record of that version does not read
-/// (an-older-client-never-ends-a-newer-resident). Its words name the
-/// record's file, which a person removes to start a resident on purpose.
+/// has run, as a tool of no version is older than every version, or the
+/// record of that version does not read
+/// (an-older-client-never-ends-a-newer-resident,
+/// a-tool-reads-its-version-from-the-package-that-installed-it). Its
+/// words name the record's file, which a person removes to start a
+/// resident on purpose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// The tool's version is older than the record's.
+    /// The tool's version is older than the record's, or the tool gives no
+    /// version and the record is there.
     Older {
-        /// The tool's version.
-        own: Version,
+        /// The tool's version, or none.
+        own: Option<Version>,
         /// The record, of a newer version.
         newest: Newest,
         /// The record's file.
@@ -230,20 +234,28 @@ impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Refused::Older { own, newest, file } => {
-                write!(
-                    f,
-                    "{own} is older than {}, which has run as this resident",
-                    newest.version
-                )?;
+                match own {
+                    Some(own) => write!(f, "{own} is older than {}", newest.version)?,
+                    None => write!(
+                        f,
+                        "this tool gives no version, so it is older than {}",
+                        newest.version
+                    )?,
+                }
+                f.write_str(", which has run as this resident")?;
                 if let Some(program) = &newest.program {
                     write!(f, " ({})", program.display())?;
                 }
                 write!(
                     f,
-                    ": run {} or newer, or remove {} to run {own} on purpose",
+                    ": run {} or newer, or remove {} to run ",
                     newest.version,
                     file.display()
-                )
+                )?;
+                match own {
+                    Some(own) => write!(f, "{own} on purpose"),
+                    None => f.write_str("it on purpose"),
+                }
             }
             Refused::Unread(unread) => write!(f, "{unread}; remove it to start a resident"),
         }
@@ -252,17 +264,20 @@ impl fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// The record in `state`, where a tool of the version `own` may start a
-/// resident, or why it starts none.
-pub(crate) fn admit(state: &Path, own: Option<Version>) -> Result<Option<Newest>, Refused> {
-    let newest = Newest::read(state).map_err(Refused::Unread)?;
-    match (own, newest) {
-        (Some(own), Some(newest)) if own < newest.version => Err(Refused::Older {
-            own,
+/// The record in `state`, where a tool of the version `own`, or of none,
+/// may start a resident, or why it starts none. A tool older than the
+/// record starts none, so a tool of no version starts one only where no
+/// record is there; a record that does not read refuses every tool
+/// (an-older-client-never-ends-a-newer-resident,
+/// a-tool-reads-its-version-from-the-package-that-installed-it).
+pub(crate) fn admit(state: &Path, own: Option<&Version>) -> Result<Option<Newest>, Refused> {
+    match Newest::read(state).map_err(Refused::Unread)? {
+        Some(newest) if older(own, Some(&newest.version)) => Err(Refused::Older {
+            own: own.cloned(),
             newest,
             file: Newest::file(state),
         }),
-        (_, newest) => Ok(newest),
+        newest => Ok(newest),
     }
 }
 
@@ -301,7 +316,7 @@ pub fn reach(state: &Path, own: &str, answered: Option<&str>) -> Reach {
                 Reach::Use
             }
         }
-        None => match admit(state, own) {
+        None => match admit(state, own.as_ref()) {
             Ok(_) => Reach::Start,
             Err(refused) => Reach::StartNone(refused),
         },

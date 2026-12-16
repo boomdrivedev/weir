@@ -63,13 +63,17 @@ impl Run {
     /// file. In order, it:
     ///
     /// 1. refuses the start where the record of the newest version names
-    ///    a newer version or does not read, writing `starts no resident:`
+    ///    a newer version, where the run gives no version and the record
+    ///    is there, since no version is older than every version, or
+    ///    where the record does not read, writing `starts no resident:`
     ///    and the refusal to the log, and changing no file
-    ///    (an-older-client-never-ends-a-newer-resident);
+    ///    (an-older-client-never-ends-a-newer-resident,
+    ///    a-tool-reads-its-version-from-the-package-that-installed-it);
     /// 2. writes the line for a last run whose mark is still there, which
     ///    ended with no line (a-resident-writes-why-it-ends);
     /// 3. raises the record to the run's version and executable, where the
-    ///    run has a version;
+    ///    run has a version; a run of no version, which starts only where
+    ///    no record is there, writes none;
     /// 4. writes the run's mark `resident/run` whole: its format, its
     ///    process id, its version where it has one, and its start time.
     ///
@@ -83,7 +87,7 @@ impl Run {
         mut log: Box<dyn Write + Send>,
     ) -> Result<Run, StartError> {
         let own = Version::parse(version);
-        let recorded = version::admit(state, own.clone())
+        let recorded = version::admit(state, own.as_ref())
             .map_err(|refused| refuse(&mut log, clock, name, refused))?;
         let mark = state.join(version::FOLDER).join(FILE);
         let last = match Mark::read(&mark) {

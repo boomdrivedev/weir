@@ -23,6 +23,8 @@ use crate::run::{Ask, Run, StartError, Why};
 use crate::tasks::Clock;
 use crate::version::{reach, Newest, Reach, Version};
 
+use super::version::versions;
+
 /// The time at which most tests' runs start.
 const FIVE: &str = "2026-12-12T05:00:00Z";
 
@@ -159,12 +161,38 @@ fn start_a_newer_run_raises_the_record() {
 }
 
 #[test]
+fn start_a_prerelease_and_its_release() {
+    let state = state();
+    let log = Log::default();
+    let clock = Clock::system();
+    start(state.path(), "0.30.2", clock, &log)
+        .unwrap()
+        .end(idle())
+        .unwrap();
+    let bolt = start(state.path(), "0.31.0-bolt.reads-its-store.2", clock, &log).unwrap();
+    assert_eq!(
+        recorded(state.path()),
+        Some(v("0.31.0-bolt.reads-its-store.2")),
+        "after the bolt's run starts"
+    );
+    bolt.end(idle()).unwrap();
+    start(state.path(), "0.31.0", clock, &log).unwrap();
+    assert_eq!(
+        recorded(state.path()),
+        Some(v("0.31.0")),
+        "after the release's run starts"
+    );
+}
+
+#[test]
 fn start_a_run_of_no_version() {
     let state = state();
-    let file = newest(state.path(), "0.40.0");
-    let before = std::fs::read_to_string(&file).unwrap();
     start(state.path(), "dev", Clock::system(), &Log::default()).unwrap();
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    assert_eq!(Newest::read(state.path()), Ok(None));
+    assert!(
+        !Newest::file(state.path()).exists(),
+        "a run of no version wrote a record"
+    );
 }
 
 #[test]
@@ -191,6 +219,57 @@ fn start_an_older_run_is_refused() {
         );
         assert_eq!(files(state.path()), before, "a file of the state changed");
     });
+}
+
+#[test]
+fn start_a_run_of_no_version_is_refused() {
+    at(FIVE, |clock| {
+        let state = state();
+        let log = Log::default();
+        let file = newest(state.path(), "0.39.0");
+        let before = files(state.path());
+        let refused = start(state.path(), "dev", clock, &log).unwrap_err();
+        let words = format!(
+            "this tool gives no version, so it is older than 0.39.0, which has \
+             run as this resident (/opt/tool/0.39.0/bin/tool): run 0.39.0 or \
+             newer, or remove {} to run it on purpose",
+            file.display()
+        );
+        assert!(matches!(refused, StartError::Refused(_)), "{refused:?}");
+        assert_eq!(refused.to_string(), format!("starts no resident: {words}"));
+        assert_eq!(
+            log.lines(),
+            [format!(
+                "2026-12-12T05:00:00Z {NAME}: starts no resident: {words}"
+            )]
+        );
+        assert_eq!(files(state.path()), before, "a file of the state changed");
+        assert_eq!(recorded(state.path()), Some(v("0.39.0")));
+    });
+}
+
+#[test]
+fn start_a_prerelease_after_its_release_is_refused() {
+    let state = state();
+    let file = newest(state.path(), "0.31.0");
+    let refused = start(
+        state.path(),
+        "0.31.0-bolt.reads-its-store.2",
+        Clock::system(),
+        &Log::default(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "starts no resident: 0.31.0-bolt.reads-its-store.2 is older than \
+             0.31.0, which has run as this resident (/opt/tool/0.31.0/bin/tool): \
+             run 0.31.0 or newer, or remove {} to run \
+             0.31.0-bolt.reads-its-store.2 on purpose",
+            file.display()
+        )
+    );
+    assert_eq!(recorded(state.path()), Some(v("0.31.0")));
 }
 
 #[test]
@@ -272,17 +351,20 @@ fn start_a_state_folder_that_is_gone() {
 proptest! {
     #[test]
     fn start_any_order_of_runs(
-        runs in prop::collection::vec(prop::option::of((0..3u64, 0..3u64, 0..3u64)), 1..10),
+        runs in prop::collection::vec(prop::option::of(versions()), 1..10),
     ) {
         let state = state();
         let log = Log::default();
         let mut newest: Option<Version> = None;
-        for run in runs {
-            let text = run.map_or("dev".to_string(), |(a, b, c)| Version::new(a, b, c).to_string());
-            let own = Version::parse(&text);
+        for own in runs {
+            let text = own.as_ref().map_or("dev".to_string(), Version::to_string);
             let started = start(state.path(), &text, Clock::system(), &log);
-            let older = matches!((&own, &newest), (Some(own), Some(newest)) if own < newest);
-            prop_assert_eq!(started.is_err(), older, "the start of {}", text);
+            let refused = match (&own, &newest) {
+                (Some(own), Some(newest)) => own < newest,
+                (None, Some(_)) => true,
+                (_, None) => false,
+            };
+            prop_assert_eq!(started.is_err(), refused, "the start of {}", text);
             if let Ok(run) = started {
                 run.end(idle()).unwrap();
             }

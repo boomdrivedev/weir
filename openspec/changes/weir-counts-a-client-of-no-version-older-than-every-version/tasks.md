@@ -48,7 +48,7 @@ names a tool of the family: the bolt in every example is
 
 ## 2. The record and a run's start
 
-- [ ] 2.1 `version::admit` refuses a run of no version wherever a
+- [x] 2.1 `version::admit` refuses a run of no version wherever a
   record reads, and `version::Refused::Older` holds the run's
   `Option<Version>`, with design decision 3's words for a run of no
   version and its words as they are for a run of a version. A run of no
