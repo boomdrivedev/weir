@@ -448,7 +448,7 @@ fn repositories_refused() {
                     "beta",
                     "--version",
                     "v1.9.0",
-                    "--digest",
+                    "--index",
                     "sha256:ab12",
                     "--asked-by",
                     "a test",
@@ -528,7 +528,7 @@ fn compare_the_head_of_a_remotes_stable_branch() {
         &remote,
         "stable",
         &files,
-        "publish the schema set of v1.8.3 from the archive sha256:0a0a",
+        "publish the schema set of v1.8.3 from the index sha256:0a0a",
     );
     let candidate = scratch.path().join("candidate");
     set_folder(&candidate, &files);
@@ -562,7 +562,7 @@ fn compare_a_remote_with_no_stable_branch() {
         &remote,
         "beta",
         &files,
-        "publish the schema set of v1.8.3 from the archive sha256:0a0a",
+        "publish the schema set of v1.8.3 from the index sha256:0a0a",
     );
     let candidate = scratch.path().join("candidate");
     set_folder(&candidate, &files);
@@ -619,7 +619,7 @@ fn remote_tip(remote: &Path, branch: &str) -> Option<String> {
 }
 
 /// `weir schema publish` of the set in `folder` onto `branch` of the
-/// remote at `address`, as `v1.9.0` from `sha256:ab12`.
+/// remote at `address`, as `v1.9.0` from the index `sha256:ab12`.
 fn publish_folder(address: &str, branch: &str, folder: &Path) -> super::common::Output {
     weir(&[
         "schema",
@@ -630,7 +630,7 @@ fn publish_folder(address: &str, branch: &str, folder: &Path) -> super::common::
         branch,
         "--version",
         "v1.9.0",
-        "--digest",
+        "--index",
         "sha256:ab12",
         "--asked-by",
         "a test",
@@ -638,7 +638,7 @@ fn publish_folder(address: &str, branch: &str, folder: &Path) -> super::common::
     ])
 }
 
-const BEFORE: &str = "publish the schema set of v1.8.3 from the archive sha256:0a0a";
+const BEFORE: &str = "publish the schema set of v1.8.3 from the index sha256:0a0a";
 
 #[test]
 fn publish_a_set_published_to_beta() {
@@ -664,6 +664,10 @@ fn publish_a_set_published_to_beta() {
     assert_eq!(
         git_out(&remote, &["ls-tree", "-r", "--name-only", &commit]),
         "LICENSE\nstores/notes/v1/NoteWritten.schema.json"
+    );
+    assert_eq!(
+        git_out(&remote, &["log", "-1", "--format=%s", &commit]),
+        "publish the schema set of v1.9.0 from the index sha256:ab12"
     );
     assert_eq!(output.status.code(), Some(0));
 }
@@ -767,7 +771,7 @@ fn published_the_version_a_branch_holds() {
         &remote,
         "beta",
         &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
-        "publish the schema set of v1.9.0 from the archive sha256:ab12",
+        "publish the schema set of v1.9.0 from the index sha256:ab12",
     );
 
     let output = published_of(&address, "beta");
@@ -846,7 +850,7 @@ fn set_commands_usage() {
             ("--repository", "boomdrivedev/schemas"),
             ("--branch", "beta"),
             ("--version", "v1.9.0"),
-            ("--digest", "sha256:ab12"),
+            ("--index", "sha256:ab12"),
             ("--asked-by", "a test"),
         ] {
             if option != leave_out {
@@ -939,7 +943,7 @@ fn set_commands_usage() {
                 "main",
                 "--version",
                 "v1.9.0",
-                "--digest",
+                "--index",
                 "sha256:ab12",
                 "--asked-by",
                 "a test",
@@ -959,7 +963,7 @@ fn set_commands_usage() {
                 "v1.9.0",
                 "--version",
                 "v1.9.1",
-                "--digest",
+                "--index",
                 "sha256:ab12",
                 "--asked-by",
                 "a test",
@@ -971,7 +975,7 @@ fn set_commands_usage() {
         "--repository",
         "--branch",
         "--version",
-        "--digest",
+        "--index",
         "--asked-by",
         "<folder>",
     ] {

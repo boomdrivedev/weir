@@ -26,10 +26,11 @@
 //!
 //! `weir schema compare --stable <set> <folder>` holds each version of a
 //! stable schema set, a folder or the head of a repository's `beta` or
-//! `stable` branch, to the set in a folder; `weir schema publish` commits a
-//! folder's set onto a repository's `beta` or `stable` branch, onto
-//! `stable` only where each stable version is kept and some set of `beta`
-//! held each version; and `weir schema published` names the version that a
+//! `stable` branch, to the set in a folder; `weir schema publish --index
+//! <digest>` commits a folder's set onto a repository's `beta` or `stable`
+//! branch, its commit naming the version and the digest of the version's
+//! index, onto `stable` only where each stable version is kept and some set
+//! of `beta` held each version; and `weir schema published` names the version that a
 //! branch's head holds (weir-checks-and-publishes-each-schema-set). Each
 //! reads a remote through a copy in a temporary folder that one fetch
 //! fills, removed as the run ends. weir takes no token: a push reaches the
@@ -75,9 +76,10 @@ fn usage() -> String {
          hold each version of the stable set <set>, a folder or <repository>@beta or\n      \
          <repository>@stable, to the set in <folder>, naming each that changed or went\n  \
          weir schema publish --repository <repository> --branch <beta|stable> --version <version>\n      \
-         --digest <digest> --asked-by <who> <folder>\n      \
-         commit the set in <folder> onto the branch, onto stable only where each stable\n      \
-         version is kept and some set of beta held each version\n  \
+         --index <digest> --asked-by <who> <folder>\n      \
+         commit the set in <folder> onto the branch, naming the version and the digest of\n      \
+         its index, onto stable only where each stable version is kept and some set of\n      \
+         beta held each version\n  \
          weir schema published --repository <repository> --branch <beta|stable>\n      \
          print the version that the branch's head names\n  \
          <repository> is <owner>/<name> on GitHub, or a git address holding ://\n",
@@ -719,9 +721,10 @@ fn stable_head(repository: &str, branch: &str) -> Result<(weir_schema::Set, Stri
 }
 
 /// `weir schema publish --repository <repository> --branch <beta|stable>
-/// --version <version> --digest <digest> --asked-by <who> <folder>`:
-/// commits the set in `<folder>` onto the branch as one whole write,
-/// checked onto `stable` on the tip it lands on, through a temporary copy
+/// --version <version> --index <digest> --asked-by <who> <folder>`:
+/// commits the set in `<folder>` onto the branch as one whole write whose
+/// commit names the version and `<digest>`, the digest of the version's
+/// index, checked onto `stable` on the tip it lands on, through a temporary copy
 /// that one fetch fills, with the machine's clock and a lock stale after
 /// sixty seconds (weir-checks-and-publishes-each-schema-set,
 /// a-write-lands-only-on-the-tip-it-was-checked-on). The push reaches the
@@ -738,14 +741,13 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
         "--repository",
         "--branch",
         "--version",
-        "--digest",
+        "--index",
         "--asked-by",
     ];
     let Some((values, Some(folder))) = set_options(args, &options, true) else {
         return Exit::Usage;
     };
-    let [Some(repository), Some(branch), Some(version), Some(digest), Some(who)] = values[..]
-    else {
+    let [Some(repository), Some(branch), Some(version), Some(index), Some(who)] = values[..] else {
         return Exit::Usage;
     };
     let Some(branch) = set_branch(branch) else {
@@ -769,7 +771,7 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
     };
     let ask = weir_schema::PublishAsk {
         version,
-        index: digest,
+        index,
         who,
         stale_after: std::time::Duration::from_secs(60),
         clock: &time::OffsetDateTime::now_utc,
