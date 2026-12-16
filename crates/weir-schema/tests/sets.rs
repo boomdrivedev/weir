@@ -393,23 +393,23 @@ fn first_line(git_dir: &Path, commit: &str) -> String {
 }
 
 /// A publish's first line, as a set landed by another machine names it.
-fn published_as(version: &str, digest: &str) -> String {
-    format!("publish the schema set of {version} from the archive {digest}")
+fn published_as(version: &str, index: &str) -> String {
+    format!("publish the schema set of {version} from the index {index}")
 }
 
-/// Publishes `set` onto `branch` as `version` from `digest` through the
-/// stage's copy `copy`.
+/// Publishes `set` onto `branch` as `version` from the index `index`
+/// through the stage's copy `copy`.
 fn publish_through(
     stage: &Stage,
     copy: &str,
     branch: SetBranch,
     set: &Set,
     version: &str,
-    digest: &str,
+    index: &str,
 ) -> Result<Published, PublishError> {
     let ask = PublishAsk {
         version,
-        index: digest,
+        index,
         who: "a test",
         stale_after: Duration::from_secs(60),
         clock: &now,
@@ -465,7 +465,7 @@ fn publish_a_set_replaces_the_set_before() {
     assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
     assert_eq!(
         first_line(&stage.remote, &commit),
-        "publish the schema set of v1.9.0 from the archive sha256:ab12"
+        "publish the schema set of v1.9.0 from the index sha256:ab12"
     );
 }
 
@@ -567,7 +567,7 @@ fn publish_the_same_files_as_another_version() {
     );
     assert_eq!(
         first_line(&stage.remote, &commit),
-        "publish the schema set of v1.9.0 from the archive sha256:ab12"
+        "publish the schema set of v1.9.0 from the index sha256:ab12"
     );
 }
 

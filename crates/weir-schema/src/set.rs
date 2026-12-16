@@ -14,7 +14,8 @@
 //!
 //! A publish is one whole write of the shared-branch protocol, a commit
 //! whose tree is exactly the set and whose message names the set's version
-//! and its archive's digest. Onto `stable` it runs the set compare and the
+//! and the digest of the version's index
+//! (weir-checks-and-publishes-each-schema-set). Onto `stable` it runs the set compare and the
 //! beta check in the write's form, so a moved branch is compared again on
 //! the tip the write lands on
 //! (a-write-lands-only-on-the-tip-it-was-checked-on). Every read is of the
@@ -364,7 +365,7 @@ pub enum Published {
     /// The set landed as this commit.
     Landed(String),
     /// The branch's head, at `at`, already holds the set as the same
-    /// version from the same digest, and nothing was written.
+    /// version from the same index digest, and nothing was written.
     Held {
         /// The commit the branch stands at.
         at: Option<String>,
@@ -451,20 +452,23 @@ impl fmt::Display for PublishError {
 
 impl std::error::Error for PublishError {}
 
-/// The first line of a publish's message: what its write did.
-fn what(version: &str, digest: &str) -> String {
-    format!("publish the schema set of {version} from the archive {digest}")
+/// The first line of a publish's message: what its write did, naming the
+/// version and the digest of the version's index
+/// (weir-checks-and-publishes-each-schema-set).
+fn what(version: &str, index: &str) -> String {
+    format!("publish the schema set of {version} from the index {index}")
 }
 
-/// The version and the digest that a publish's message names on its first
-/// line, or none where the first line is no publish's.
+/// The version and the index digest that a publish's message names on its
+/// first line, or none where the first line is no publish's: a line that
+/// names an archive is none.
 fn named(message: &str) -> Option<(&str, &str)> {
     let line = message.lines().next()?;
-    let (version, digest) = line
+    let (version, index) = line
         .strip_prefix("publish the schema set of ")?
-        .split_once(" from the archive ")?;
+        .split_once(" from the index ")?;
     let word = |part: &str| !part.is_empty() && !part.contains(char::is_whitespace);
-    (word(version) && word(digest)).then_some((version, digest))
+    (word(version) && word(index)).then_some((version, index))
 }
 
 /// A version or an index digest: one word, not empty, beginning with no
@@ -516,14 +520,15 @@ fn checked(
 /// Publishes `set` onto `branch` of the remote that `remote` reaches
 /// through its copy, as one whole write of the shared-branch protocol:
 /// one commit whose tree holds exactly the set's files, whose message's
-/// first line names the version and the digest as given, landing only on
-/// the tip it was formed on (weir-checks-and-publishes-each-schema-set,
+/// first line names the version and the digest of the version's index as
+/// given, landing only on the tip it was formed on
+/// (weir-checks-and-publishes-each-schema-set,
 /// a-write-lands-only-on-the-tip-it-was-checked-on).
 ///
 /// It refuses the set and the ask before any call. Then it fetches the
 /// branch, and `beta` too for [`SetBranch::Stable`], into the copy in one
 /// call. Formed on each tip, it writes nothing where the tip's message
-/// names the same version and digest and its files are the set's. Onto
+/// names the same version and index digest and its files are the set's. Onto
 /// `stable` it runs, at each try, the set compare against the set at the
 /// tip and the beta check against `beta`'s history, read once since `beta`
 /// only grows, and is refused with each line where either fails
