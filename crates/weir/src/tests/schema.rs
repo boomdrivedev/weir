@@ -500,6 +500,17 @@ fn bare_remote(scratch: &Path) -> (std::path::PathBuf, String) {
 /// write whose message is `what`, as another machine would; gives the
 /// commit.
 fn land(remote: &Path, branch: &str, files: &[(&str, &str)], what: &str) -> String {
+    land_by(remote, branch, files, what, &time::OffsetDateTime::now_utc)
+}
+
+/// [`land`], the commit dated by `clock`.
+fn land_by(
+    remote: &Path,
+    branch: &str,
+    files: &[(&str, &str)],
+    what: &str,
+    clock: &dyn Fn() -> time::OffsetDateTime,
+) -> String {
     let files: weir_branch::Files = files
         .iter()
         .map(|(path, text)| (path.to_string(), text.to_string()))
@@ -509,7 +520,7 @@ fn land(remote: &Path, branch: &str, files: &[(&str, &str)], what: &str) -> Stri
         who: "another machine",
         bound: None,
         stale_after: std::time::Duration::from_secs(60),
-        clock: &time::OffsetDateTime::now_utc,
+        clock,
     };
     match weir_branch::write_whole(&weir_branch::Branch::local(branch, remote), &ask, |_| {
         Ok(files.clone())
@@ -811,6 +822,111 @@ fn published_a_head_that_no_publish_made() {
     );
 
     let output = published_of(&address, "beta");
+
+    assert_eq!(
+        text(&output.stderr),
+        format!(
+            "weir schema published: the commit {commit} is no publish of a schema set: \
+             its message begins `add the license`\n"
+        )
+    );
+    assert_eq!(text(&output.stdout), "");
+    assert_eq!(output.status.code(), Some(1));
+}
+
+/// `weir schema published --json` of `branch` of the remote at `address`.
+fn published_json_of(address: &str, branch: &str) -> super::common::Output {
+    weir(&[
+        "schema",
+        "published",
+        "--repository",
+        address,
+        "--branch",
+        branch,
+        "--json",
+    ])
+}
+
+/// The one line of standard output, parsed as JSON: its `version`,
+/// `index`, `commit` and `at`, and none of its keys besides.
+fn answer(output: &super::common::Output) -> [serde_json::Value; 4] {
+    let out = text(&output.stdout);
+    let line = out.strip_suffix('\n').expect("a line");
+    assert!(!line.contains('\n'), "more than one line: {out:?}");
+    let serde_json::Value::Object(mut answer) = serde_json::from_str(line).expect("JSON") else {
+        panic!("no JSON object: {line}");
+    };
+    let values = ["version", "index", "commit", "at"].map(|key| {
+        answer
+            .remove(key)
+            .unwrap_or_else(|| panic!("no `{key}`: {line}"))
+    });
+    assert!(answer.is_empty(), "keys besides: {line}");
+    values
+}
+
+#[test]
+fn published_the_answer_of_a_branch() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let made = time::OffsetDateTime::parse(
+        "2026-12-15T10:00:00Z",
+        &time::format_description::well_known::Rfc3339,
+    )
+    .unwrap();
+    let commit = land_by(
+        &remote,
+        "beta",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        "publish the schema set of v1.9.0 from the index sha256:ab12",
+        &|| made,
+    );
+
+    let output = published_json_of(&address, "beta");
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(
+        answer(&output),
+        [
+            serde_json::json!("v1.9.0"),
+            serde_json::json!("sha256:ab12"),
+            serde_json::json!(commit),
+            serde_json::json!("2026-12-15T10:00:00Z"),
+        ]
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn published_the_answer_for_a_branch_the_remote_lacks() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    land(
+        &remote,
+        "beta",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        BEFORE,
+    );
+
+    let output = published_json_of(&address, "stable");
+
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(answer(&output), [const { serde_json::Value::Null }; 4]);
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn published_the_answer_for_a_head_that_no_publish_made() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    let commit = land(
+        &remote,
+        "beta",
+        &[("LICENSE", "a licence\n")],
+        "add the license",
+    );
+
+    let output = published_json_of(&address, "beta");
 
     assert_eq!(
         text(&output.stderr),
