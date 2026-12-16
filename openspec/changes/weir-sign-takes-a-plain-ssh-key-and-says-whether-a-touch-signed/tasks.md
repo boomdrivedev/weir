@@ -55,7 +55,7 @@ public item of the crate is marked breaking, as `feat(weir-sign)!:`.
 
 ## 2. The check takes a plain key's signature and answers the touch
 
-- [ ] 2.1 `src/check.rs`'s `verify` answers `Result<Touch, Refusal>`,
+- [x] 2.1 `src/check.rs`'s `verify` answers `Result<Touch, Refusal>`,
   the answer of `check_key_type` for the key the signature is held to,
   with its checks in the order they have; it reads the user-presence
   flag only where that answer is `Touch::Yes`, and reads no flag from a

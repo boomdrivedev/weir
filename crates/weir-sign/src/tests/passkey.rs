@@ -6,7 +6,7 @@
 use ssh_key::{HashAlg, SshSig};
 
 use super::soft::{Assertion, Made, SoftKey};
-use crate::{form, signed_data, verify, Form};
+use crate::{form, signed_data, verify, Form, Touch};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;
 
@@ -62,5 +62,8 @@ fn the_challenge_of_an_act() {
             ..Assertion::default()
         },
     );
-    assert_eq!(verify("example", &cy.public_key(), ACT, &signature), Ok(()));
+    assert_eq!(
+        verify("example", &cy.public_key(), ACT, &signature),
+        Ok(Touch::Yes)
+    );
 }

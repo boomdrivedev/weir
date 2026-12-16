@@ -1,9 +1,13 @@
-//! The check of a person's signature, in the namespace its caller gives
+//! The check of a person's signature, in the namespace its caller gives,
+//! and its answer whether a touch signed the act
 //! (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
-//! every-tool-takes-a-passkey-and-both-security-key-types). It reads a
-//! security key's armored SSH signature (PROTOCOL.sshsig) with `ssh-key`,
-//! and a passkey's, in OpenSSH's webauthn form, in the crate's own code,
-//! and needs no OpenSSH.
+//! every-tool-takes-a-passkey-and-both-security-key-types,
+//! timbers-key-store-decides-which-key-signs). It reads a security key's
+//! or a plain key's armored SSH signature (PROTOCOL.sshsig) with
+//! `ssh-key`, and a passkey's, in OpenSSH's webauthn form, in the crate's
+//! own code, and needs no OpenSSH. The answer comes from the type of the
+//! key that the signature is held to, never from the signature, whose
+//! bytes are its signer's to write.
 
 use std::fmt;
 
@@ -12,8 +16,11 @@ use ssh_key::{HashAlg, PublicKey, SshSig};
 use crate::key::{check_key_type, Touch, PLAIN, SK_ECDSA, SK_ED25519};
 use crate::passkey::{self, form, Form};
 
-/// The user-presence bit of a security key's or a passkey's flags
-/// (a-person-signs-each-act-with-the-key-itself).
+/// The user-presence bit of a security key's or a passkey's flags, which
+/// the check requires of a key of a security key's type. A plain key's
+/// signature carries no flags, and the check reads none from it
+/// (a-person-signs-each-act-with-the-key-itself,
+/// weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
 pub(crate) const USER_PRESENT: u8 = 0x01;
 
 /// The bytes after a security key's signature: its flags, one byte, and
@@ -110,25 +117,28 @@ impl fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
-/// Verifies `signature`, an armored SSH signature, a security key's or a
-/// passkey's in OpenSSH's webauthn form, over `act` by `key`: a key of
-/// either security key type, the signature in `namespace`, hashed with
-/// SHA-512, made by `key`, of a passkey's form where it is a passkey's,
-/// verifying over `act`, and its user-presence flag set. Refuses at the
-/// first check that fails, in that order.
+/// Verifies `signature`, an armored SSH signature, a security key's, a
+/// passkey's in OpenSSH's webauthn form or a plain key's, over `act` by
+/// `key`: a key of one of the three [`crate::TYPES`], the signature in
+/// `namespace`, hashed with SHA-512, made by `key`, of a passkey's form
+/// where it is a passkey's, verifying over `act`, and its user-presence
+/// flag set where `key` is of a security key's type. Refuses at the first
+/// check that fails, in that order.
+///
+/// Answers whether a touch signed the act, as [`check_key_type`] answers
+/// for `key`: [`Touch::Yes`] for a security key's or a passkey's
+/// signature, which carries the flag, and [`Touch::No`] for a plain key's,
+/// which carries none (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+/// timbers-key-store-decides-which-key-signs).
 pub fn verify(
     namespace: &str,
     key: &PublicKey,
     act: &[u8],
     signature: &str,
-) -> Result<(), Refusal> {
-    if check_key_type(key)? == Touch::No {
-        return Err(Refusal::KeyType {
-            found: key.algorithm().as_str().to_owned(),
-        });
-    }
+) -> Result<Touch, Refusal> {
+    let touch = check_key_type(key)?;
     if form(signature) == Some(Form::Passkey) {
-        return passkey::verify(namespace, key, act, signature);
+        return passkey::verify(namespace, key, act, signature).map(|()| touch);
     }
     let signature =
         SshSig::from_pem(signature.trim_end().as_bytes()).map_err(|error| Refusal::NotSsh {
@@ -152,6 +162,9 @@ pub fn verify(
         .map_err(|error| Refusal::DoesNotVerify {
             why: error.to_string(),
         })?;
+    if touch == Touch::No {
+        return Ok(touch);
+    }
     // `ssh-key` keeps a security key's flags and counter after the
     // signature's own bytes, as the authenticator gave them.
     let bytes = signature.signature().as_bytes();
@@ -165,7 +178,7 @@ pub fn verify(
     if flags & USER_PRESENT == 0 {
         return Err(Refusal::NotPresent);
     }
-    Ok(())
+    Ok(touch)
 }
 
 /// The public key that an armored SSH signature names as its signer, with
