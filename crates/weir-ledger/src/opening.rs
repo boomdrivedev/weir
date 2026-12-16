@@ -1,16 +1,14 @@
 //! The opening of an account's ledger copy: the store `ledger` with the
-//! account's id in place of a drive's, its LiveStore schema, and the ledger
-//! as the cloud speaks it
+//! account's id in place of a drive's, its LiveStore schema, the ledger as
+//! the cloud speaks it, and the tool's build
 //! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
 //! a-tool-opens-its-store-for-a-drive-through-weir-resident). A tool gives
 //! the opening its `host.toml` where it has one, and opens it through
 //! `weir_resident::store::open`.
 
-use std::sync::Arc;
-
 use livestore_schema::{Event, MaterializeError, Schema, SchemaBuilder};
 use weir_resident::check::Spoken;
-use weir_resident::store::{Folders, Opening};
+use weir_resident::store::{Build, Folders, Opening};
 
 use crate::events::{self, v1, v2, v3};
 
@@ -36,12 +34,16 @@ pub fn spoken() -> Spoken {
     }
 }
 
-/// The copy's LiveStore schema: each event of the ledger's generated set,
-/// every version, each with a materializer that writes nothing, and no
-/// table. The teams are read from the copy's log, which is the same in
-/// every tool's copy, and never from a table of weir's own
-/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account).
-pub fn schema() -> Arc<Schema> {
+/// The copy's LiveStore schema, not yet built: each event of the ledger's
+/// generated set, every version, each with a materializer that writes
+/// nothing, and no table of the ledger's. The teams are read from the
+/// copy's log, which is the same in every tool's copy, and never from a
+/// table of weir's own
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account). The
+/// opening adds the table `build` with the tool's build's name, so the
+/// copy's tables hold it and no other
+/// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+pub fn schema() -> SchemaBuilder {
     let builder = Schema::builder();
     let builder = nothing::<v1::DriveStarted>(builder);
     let builder = nothing::<v1::FirstKeyRegistered>(builder);
@@ -63,8 +65,7 @@ pub fn schema() -> Arc<Schema> {
     let builder = nothing::<v3::TeamMemberAdded>(builder);
     let builder = nothing::<v3::TeamMemberRemoved>(builder);
     let builder = nothing::<v3::TeamRemoved>(builder);
-    let builder = nothing::<v3::TeamRenamed>(builder);
-    builder.build()
+    nothing::<v3::TeamRenamed>(builder)
 }
 
 /// `builder` with the event `E` and a materializer that writes nothing.
@@ -75,11 +76,15 @@ fn nothing<E: Event>(builder: SchemaBuilder) -> SchemaBuilder {
 /// The opening of the ledger's copy of the account `account`, with the
 /// tool's data folder and state folder `folders`: the store `ledger` with
 /// the account's id in place of a drive's, so its id is `ledger_<account>`,
-/// with [`schema`] and [`spoken`], no `host.toml` and no sync of the tool's
-/// own. A tool gives it `attached` where it has a `host.toml`, and the copy
-/// syncs while the file names the account
+/// with [`schema`], [`spoken`] and the tool's build `build`, no
+/// `host.toml` and no sync of the tool's own. A tool gives it `attached`
+/// where it has a `host.toml`, and the copy syncs while the file names the
+/// account
 /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
-/// each-tool-offers-only-schema-versions-the-cloud-speaks).
-pub fn opening(folders: &Folders, account: &str) -> Opening {
-    Opening::ledger(folders, account, schema(), spoken())
+/// each-tool-offers-only-schema-versions-the-cloud-speaks). The copy's
+/// tables hold the table `build`, with no row and the build's name as its
+/// column's default, and no table of the ledger's
+/// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+pub fn opening(folders: &Folders, account: &str, build: Build) -> Opening {
+    Opening::ledger(folders, account, schema(), spoken(), build)
 }

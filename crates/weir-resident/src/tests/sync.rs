@@ -26,7 +26,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures::{SinkExt, StreamExt};
-use livestore_schema::Schema;
+use livestore_schema::SchemaBuilder;
 use livestore_sync_cf::transport::UpgradeHeaders;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -45,7 +45,7 @@ use weir_bounded::{Halt, TRY_FOR};
 use super::backend::{attachment, failed, refused_key, Refusing};
 use super::commit::failing_on_the_leader;
 use super::health::once;
-use super::{folders, note, runtime, schema, spoken, Asked, HOST};
+use super::{build, folders, note, runtime, schema, spoken, Asked, HOST};
 use crate::health::Memory;
 use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
 use crate::sync::{
@@ -316,7 +316,7 @@ async fn synced(
 
 /// Opens `notes_<drive>` with `schema` as [`synced`] opens it.
 async fn synced_with(
-    schema: Arc<Schema>,
+    schema: SchemaBuilder,
     root: &Path,
     scratch: &Path,
     origin: &str,
@@ -325,7 +325,7 @@ async fn synced_with(
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment(origin, &[DRIVE])).unwrap();
-    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema, spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema, spoken(), build());
     opening.attached = Some(Attached { host_toml, tokens });
     open(opening, tasks, CancellationToken::new())
         .await
@@ -403,7 +403,7 @@ async fn given_synced(
     tokens: Arc<dyn Tokens>,
     tasks: &TaskTracker,
 ) -> OpenStore {
-    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken(), build());
     opening.given = Some(Given {
         origin: Origin::of_address(origin).unwrap(),
         principal: "principal-1".to_string(),
@@ -852,7 +852,13 @@ fn the_ledgers_copys_first_connection() {
         let tokens = Giving::new(&["token-1"]);
         let host_toml = scratch.path().join("host.toml");
         write_attachment(&host_toml, &attachment(&server.origin, &[])).unwrap();
-        let mut opening = Opening::ledger(&folders(state.path()), "acct-1", schema(), spoken());
+        let mut opening = Opening::ledger(
+            &folders(state.path()),
+            "acct-1",
+            schema(),
+            spoken(),
+            build(),
+        );
         opening.attached = Some(Attached {
             host_toml,
             tokens: tokens.clone(),

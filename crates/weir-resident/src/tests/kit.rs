@@ -89,6 +89,24 @@ mod store {
             assert!(!elsewhere.exists(), "{} is there", elsewhere.display());
         });
     }
+
+    #[test]
+    fn the_kits_store_names_the_kits_build() {
+        kit::run(Setup::default(), |kit| async move {
+            let store = kit.store(test_store(), test_store_spoken()).await;
+            let live = store.store().unwrap();
+            let rows = live.query_raw(r#"select * from "build""#, &[]).unwrap();
+            assert!(rows.is_empty(), "{rows:?}");
+            let columns = live
+                .query_raw(
+                    "select dflt_value from pragma_table_info('build') where name = 'name'",
+                    &[],
+                )
+                .unwrap();
+            assert_eq!(columns.len(), 1, "{columns:?}");
+            assert_eq!(columns[0]["dflt_value"], "'revision kit, built by the kit'");
+        });
+    }
 }
 
 mod scripted {
