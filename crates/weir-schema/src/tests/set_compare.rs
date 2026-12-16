@@ -1,6 +1,7 @@
 //! The set compare: each version of each schema of the stable set held to
 //! the candidate, where it only grows, each change of one named and each
-//! growth given (a-released-schema-version-only-grows,
+//! growth given, a change of a note alone none
+//! (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 
 use super::{event, event_with};
@@ -54,6 +55,10 @@ fn each_kind_of_difference() {
     let summary = event_with(|schema| {
         schema["properties"]["summary"] = serde_json::json!({"type": "string"});
     });
+    let noted = event_with(|schema| {
+        schema["description"] = serde_json::json!("a note written");
+        schema["properties"]["text"]["examples"] = serde_json::json!(["a note"]);
+    });
     let cases: Vec<(&str, Tree, Tree, &[&str], &[&str], &str)> = vec![
         (
             "Stable versions kept, new versions and schemas added",
@@ -81,6 +86,14 @@ fn each_kind_of_difference() {
             notes().file("stores/notes/v1/NoteWritten.schema.json", summary),
             &[],
             &["stores/notes: version 1 grew by the property `summary` of v1.NoteWritten"],
+            both,
+        ),
+        (
+            "A stable event's notes changed",
+            notes(),
+            notes().file("stores/notes/v1/NoteWritten.schema.json", noted),
+            &[],
+            &[],
             both,
         ),
         (

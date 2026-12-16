@@ -31,8 +31,10 @@
 //! Its stable check, which a promotion to stable runs, holds each version
 //! that the stable release before carries to that release's folder, where
 //! it only grows: by an event's file, by a property that no event
-//! requires, or by a shared definition. It names each other difference,
-//! and gives each growth (a-released-schema-version-only-grows). The
+//! requires, or by a shared definition. A change of a schema's
+//! description, example or comment alone is no difference. It names each
+//! other difference, and gives each growth
+//! (a-released-schema-version-only-grows). The
 //! caller names the stable release before as a revision of the git
 //! repository that holds the schema's folder, and the check reads that
 //! release's folder through git; it reads no tag, channel or network, and

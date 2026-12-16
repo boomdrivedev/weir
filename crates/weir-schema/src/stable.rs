@@ -2,7 +2,9 @@
 //! release before carries, held to that release's folder, where it only
 //! grows: each file it held stays the same JSON value or grows by
 //! properties that no event requires and by shared definitions, and the
-//! version may gain an event's file
+//! version may gain an event's file. Each description, example and
+//! comment of a schema is taken out of both files before they are
+//! compared, so a change of a note alone passes
 //! (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 
@@ -12,7 +14,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
-use crate::check::{event_stem, version_number, SHARED};
+use crate::check::{event_stem, version_number, NAMED_SCHEMAS, ONE_SCHEMA, SHARED, VARIANTS};
 use crate::compare::Failure;
 use crate::release::read_release;
 use crate::tree::{read_schema, Entry, Tree};
@@ -178,10 +180,43 @@ fn versions(tree: &Tree) -> BTreeMap<u32, BTreeMap<&str, &[u8]>> {
         .collect()
 }
 
-/// The JSON object a file holds, or none where it holds no JSON or a value
-/// that is no object.
+/// The keywords that only note a schema: a change of a description, an
+/// example or a comment leaves the schema the same
+/// (a-released-schema-version-only-grows).
+const NOTES: [&str; 3] = ["description", "examples", "$comment"];
+
+/// Takes each note out of `schema` and out of each schema beneath it, as
+/// the schema's check walks them: each property's and definition's, the
+/// values' and the items', and each variant's. A property or a definition
+/// is never taken out by its name, and no other keyword's value is read.
+fn unnote(schema: &mut Value) {
+    let Value::Object(members) = schema else {
+        return;
+    };
+    for note in NOTES {
+        members.remove(note);
+    }
+    for keyword in NAMED_SCHEMAS {
+        if let Some(Value::Object(named)) = members.get_mut(keyword) {
+            named.values_mut().for_each(unnote);
+        }
+    }
+    for keyword in ONE_SCHEMA {
+        if let Some(subschema) = members.get_mut(keyword) {
+            unnote(subschema);
+        }
+    }
+    if let Some(Value::Array(variants)) = members.get_mut(VARIANTS) {
+        variants.iter_mut().for_each(unnote);
+    }
+}
+
+/// The JSON object a file holds, its notes taken out, or none where it
+/// holds no JSON or a value that is no object.
 fn object(bytes: &[u8]) -> Option<Map<String, Value>> {
-    match serde_json::from_slice(bytes).ok()? {
+    let mut value = serde_json::from_slice(bytes).ok()?;
+    unnote(&mut value);
+    match value {
         Value::Object(members) => Some(members),
         _ => None,
     }
@@ -251,7 +286,8 @@ fn shared_grown(earlier: Option<&[u8]>, later: &[u8]) -> Option<Vec<String>> {
 
 /// How a file of a carried version is held, by its role: an event's file
 /// and the shared definitions are the same where they hold the same JSON
-/// value, and grow as [`event_grown`] and [`shared_grown`] give; an event's
+/// value once their notes are taken out, and grow as [`event_grown`] and
+/// [`shared_grown`] give; an event's
 /// file added grows by the event; any other file is held byte for byte.
 /// The growths, or how it changed.
 fn held(file: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> Result<Vec<Grew>, Changed> {

@@ -1,9 +1,11 @@
 //! A schema's folder generated from a model of what it holds, its edits,
 //! and the oracle of growth over the models, which never reads the bytes:
 //! a carried version only grew where no file of it is removed, each kept
-//! file is the same or grew by properties that no event requires or by
-//! shared definitions, each raw file kept its bytes, and each file added
-//! is an event's or shared definitions
+//! file is the same, whatever its notes, or grew by properties that no
+//! event requires or by shared definitions, each raw file kept its bytes,
+//! and each file added is an event's or shared definitions. An event, its
+//! shared definitions and each of their properties and definitions take
+//! notes, and a property or a definition takes a note's name
 //! (a-released-schema-version-only-grows,
 //! a-rule-over-every-input-is-one-property-test). The stable check's
 //! property test and the set compare's both read it.
@@ -50,28 +52,57 @@ const FILES: [(&str, Kind); 5] = [
 /// A file beside the version folders.
 const BESIDE: &str = "marks.json";
 
-/// The names an event's properties take.
-const PROPERTIES: [&str; 4] = ["text", "summary", "labels", "at"];
+/// The names an event's properties take, one of them a note's.
+const PROPERTIES: [&str; 5] = ["text", "summary", "labels", "at", "description"];
 
-/// The names the shared definitions take.
-const DEFINITIONS: [&str; 3] = ["text", "tag", "peer"];
+/// The names the shared definitions take, one of them a note's.
+const DEFINITIONS: [&str; 4] = ["text", "tag", "peer", "examples"];
 
 /// The values a property or a definition takes.
 const VALUES: [&str; 3] = ["string", "integer", "boolean"];
 
-/// The descriptions an event takes.
-const DESCRIPTIONS: [&str; 2] = ["a note", "a note written"];
+/// The number of ways a schema is noted: with no note, with a
+/// description, or with another description, a comment and examples.
+const NOTES: usize = 3;
+
+/// `schema`, an object, with the notes that `note` gives it.
+fn noted(note: usize, schema: Value) -> Value {
+    let Value::Object(mut members) = schema else {
+        return schema;
+    };
+    match note {
+        0 => {}
+        1 => {
+            members.insert("description".to_string(), json!("a note"));
+        }
+        _ => {
+            members.insert("description".to_string(), json!("a note written"));
+            members.insert("$comment".to_string(), json!("kept short"));
+            members.insert("examples".to_string(), json!([{"description": "one"}]));
+        }
+    }
+    members.into()
+}
+
+/// A property's or a definition's value, and its notes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Entry {
+    /// Its value, of [`VALUES`].
+    value: usize,
+    /// Its notes, as [`noted`] gives them.
+    note: usize,
+}
 
 /// An event as its file's JSON holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Event {
-    /// Each property's value, by its name.
-    properties: BTreeMap<String, usize>,
+    /// Each property, by its name.
+    properties: BTreeMap<String, Entry>,
     /// The names its `required` holds, in its order: names that properties
     /// take, whether or not the event holds them.
     required: Vec<String>,
-    /// Its description.
-    description: usize,
+    /// Its notes.
+    note: usize,
 }
 
 /// A file as generated.
@@ -80,9 +111,10 @@ pub(super) enum File {
     /// An event's file, written spaced with its members in reverse order,
     /// or compact.
     Event { event: Event, spaced: bool },
-    /// Shared definitions: each definition's value, by its name.
+    /// Shared definitions: each definition, by its name, and their notes.
     Shared {
-        definitions: BTreeMap<String, usize>,
+        definitions: BTreeMap<String, Entry>,
+        note: usize,
         spaced: bool,
     },
     /// A few bytes below 3, which never read as JSON.
@@ -133,11 +165,14 @@ fn text(value: &Value, spaced: bool, out: &mut String) {
     }
 }
 
-/// Each value of `values` as a property's or a definition's JSON, by name.
-fn entries(values: &BTreeMap<String, usize>) -> Value {
+/// Each entry of `values` as a property's or a definition's JSON, by name.
+fn entries(values: &BTreeMap<String, Entry>) -> Value {
     values
         .iter()
-        .map(|(name, value)| (name.clone(), json!({"type": VALUES[*value]})))
+        .map(|(name, entry)| {
+            let schema = json!({"type": VALUES[entry.value]});
+            (name.clone(), noted(entry.note, schema))
+        })
         .collect::<serde_json::Map<String, Value>>()
         .into()
 }
@@ -148,21 +183,27 @@ impl File {
         let (value, spaced) = match self {
             File::Raw(bytes) => return bytes.clone(),
             File::Event { event, spaced } => (
-                json!({
-                    "description": DESCRIPTIONS[event.description],
-                    "required": event.required,
-                    "properties": entries(&event.properties),
-                }),
+                noted(
+                    event.note,
+                    json!({
+                        "required": event.required,
+                        "properties": entries(&event.properties),
+                    }),
+                ),
                 *spaced,
             ),
             File::Shared {
                 definitions,
+                note,
                 spaced,
             } => (
-                json!({
-                    "$schema": "https://json-schema.org/draft/2020-12/schema",
-                    "$defs": entries(definitions),
-                }),
+                noted(
+                    *note,
+                    json!({
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "$defs": entries(definitions),
+                    }),
+                ),
                 *spaced,
             ),
         };
@@ -185,11 +226,16 @@ pub(super) fn raw() -> impl Strategy<Value = Vec<u8>> {
     prop::collection::vec(0..3u8, 0..3)
 }
 
-/// A few names from `names`, each with a value.
-fn valued(names: &'static [&'static str]) -> impl Strategy<Value = BTreeMap<String, usize>> {
+/// A value and its notes.
+fn entry() -> impl Strategy<Value = Entry> {
+    (0..VALUES.len(), 0..NOTES).prop_map(|(value, note)| Entry { value, note })
+}
+
+/// A few names from `names`, each with a value and its notes.
+fn valued(names: &'static [&'static str]) -> impl Strategy<Value = BTreeMap<String, Entry>> {
     prop::collection::btree_map(
         (0..names.len()).prop_map(move |name| names[name].to_string()),
-        0..VALUES.len(),
+        entry(),
         0..3,
     )
 }
@@ -198,9 +244,9 @@ fn event() -> impl Strategy<Value = Event> {
     (
         valued(&PROPERTIES),
         prop::collection::vec(any::<bool>(), PROPERTIES.len()),
-        0..DESCRIPTIONS.len(),
+        0..NOTES,
     )
-        .prop_map(|(properties, required, description)| Event {
+        .prop_map(|(properties, required, note)| Event {
             required: PROPERTIES
                 .iter()
                 .zip(required)
@@ -208,7 +254,7 @@ fn event() -> impl Strategy<Value = Event> {
                 .map(|(name, _)| name.to_string())
                 .collect(),
             properties,
-            description,
+            note,
         })
 }
 
@@ -224,8 +270,9 @@ fn file(path: &str) -> BoxedStrategy<File> {
         ]
         .boxed(),
         Kind::Shared => prop_oneof![
-            4 => (valued(&DEFINITIONS), any::<bool>())
-                .prop_map(|(definitions, spaced)| File::Shared { definitions, spaced }),
+            4 => (valued(&DEFINITIONS), 0..NOTES, any::<bool>()).prop_map(
+                |(definitions, note, spaced)| File::Shared { definitions, note, spaced }
+            ),
             1 => raw,
         ]
         .boxed(),
@@ -257,18 +304,20 @@ pub(super) fn folder() -> impl Strategy<Value = Folder> {
 pub(super) enum Edit {
     /// A file kept, written in other bytes.
     Rewrite(Index),
-    /// A property added to an event, or its value set, required or not.
-    AddProperty(Index, usize, usize, bool),
+    /// A property added to an event, or its value and notes set, required
+    /// or not.
+    AddProperty(Index, usize, Entry, bool),
     /// A property of an event given another value.
     ChangeProperty(Index, Index),
     /// A name added to or taken from an event's `required`.
     ChangeRequired(Index, usize),
-    /// An event's description changed.
-    ChangeDescription(Index),
+    /// The notes changed of an event or of shared definitions, or, where
+    /// it picks one, of a property or a definition.
+    ChangeNote(Index, Option<Index>),
     /// A property of an event removed, its `required` as it was.
     RemoveProperty(Index, Index),
-    /// A shared definition added, or its value set.
-    AddDefinition(Index, usize, usize),
+    /// A shared definition added, or its value and notes set.
+    AddDefinition(Index, usize, Entry),
     /// A shared definition given another value.
     ChangeDefinition(Index, Index),
     /// A shared definition removed.
@@ -287,14 +336,14 @@ pub(super) fn edit() -> impl Strategy<Value = Edit> {
     let at = any::<Index>;
     prop_oneof![
         2 => at().prop_map(Edit::Rewrite),
-        4 => (at(), 0..PROPERTIES.len(), 0..VALUES.len(), any::<bool>())
-            .prop_map(|(at, name, value, required)| Edit::AddProperty(at, name, value, required)),
+        4 => (at(), 0..PROPERTIES.len(), entry(), any::<bool>())
+            .prop_map(|(at, name, entry, required)| Edit::AddProperty(at, name, entry, required)),
         1 => (at(), at()).prop_map(|(at, which)| Edit::ChangeProperty(at, which)),
         1 => (at(), 0..PROPERTIES.len()).prop_map(|(at, name)| Edit::ChangeRequired(at, name)),
-        1 => at().prop_map(Edit::ChangeDescription),
+        2 => (at(), any::<Option<Index>>()).prop_map(|(at, which)| Edit::ChangeNote(at, which)),
         1 => (at(), at()).prop_map(|(at, which)| Edit::RemoveProperty(at, which)),
-        3 => (at(), 0..DEFINITIONS.len(), 0..VALUES.len())
-            .prop_map(|(at, name, value)| Edit::AddDefinition(at, name, value)),
+        3 => (at(), 0..DEFINITIONS.len(), entry())
+            .prop_map(|(at, name, entry)| Edit::AddDefinition(at, name, entry)),
         1 => (at(), at()).prop_map(|(at, which)| Edit::ChangeDefinition(at, which)),
         1 => (at(), at()).prop_map(|(at, which)| Edit::RemoveDefinition(at, which)),
         1 => at().prop_map(Edit::RemoveFile),
@@ -310,7 +359,7 @@ fn next(value: &mut usize, of: usize) {
 }
 
 /// The entry of `values` that `which` picks, where it holds one.
-fn pick<'a>(values: &'a mut BTreeMap<String, usize>, which: &Index) -> Option<&'a mut usize> {
+fn pick<'a>(values: &'a mut BTreeMap<String, Entry>, which: &Index) -> Option<&'a mut Entry> {
     let names: Vec<String> = values.keys().cloned().collect();
     (!names.is_empty())
         .then(|| which.get(&names).clone())
@@ -360,7 +409,7 @@ impl Edit {
             | Edit::AddProperty(at, ..)
             | Edit::ChangeProperty(at, _)
             | Edit::ChangeRequired(at, _)
-            | Edit::ChangeDescription(at)
+            | Edit::ChangeNote(at, _)
             | Edit::RemoveProperty(at, _)
             | Edit::AddDefinition(at, ..)
             | Edit::ChangeDefinition(at, _)
@@ -378,16 +427,16 @@ impl Edit {
             (Edit::Rewrite(_), File::Event { spaced, .. } | File::Shared { spaced, .. }) => {
                 *spaced = !*spaced;
             }
-            (Edit::AddProperty(_, name, value, required), File::Event { event, .. }) => {
+            (Edit::AddProperty(_, name, entry, required), File::Event { event, .. }) => {
                 let name = PROPERTIES[*name].to_string();
                 if *required && !event.required.contains(&name) {
                     event.required.push(name.clone());
                 }
-                event.properties.insert(name, *value);
+                event.properties.insert(name, *entry);
             }
             (Edit::ChangeProperty(_, which), File::Event { event, .. }) => {
-                if let Some(value) = pick(&mut event.properties, which) {
-                    next(value, VALUES.len());
+                if let Some(entry) = pick(&mut event.properties, which) {
+                    next(&mut entry.value, VALUES.len());
                 }
             }
             (Edit::ChangeRequired(_, name), File::Event { event, .. }) => {
@@ -399,8 +448,21 @@ impl Edit {
                     None => event.required.push(name),
                 }
             }
-            (Edit::ChangeDescription(_), File::Event { event, .. }) => {
-                next(&mut event.description, DESCRIPTIONS.len());
+            (Edit::ChangeNote(_, None), File::Event { event, .. }) => {
+                next(&mut event.note, NOTES);
+            }
+            (Edit::ChangeNote(_, Some(which)), File::Event { event, .. }) => {
+                if let Some(entry) = pick(&mut event.properties, which) {
+                    next(&mut entry.note, NOTES);
+                }
+            }
+            (Edit::ChangeNote(_, None), File::Shared { note, .. }) => {
+                next(note, NOTES);
+            }
+            (Edit::ChangeNote(_, Some(which)), File::Shared { definitions, .. }) => {
+                if let Some(entry) = pick(definitions, which) {
+                    next(&mut entry.note, NOTES);
+                }
             }
             (Edit::RemoveProperty(_, which), File::Event { event, .. }) => {
                 let names: Vec<String> = event.properties.keys().cloned().collect();
@@ -408,12 +470,12 @@ impl Edit {
                     event.properties.remove(which.get(&names));
                 }
             }
-            (Edit::AddDefinition(_, name, value), File::Shared { definitions, .. }) => {
-                definitions.insert(DEFINITIONS[*name].to_string(), *value);
+            (Edit::AddDefinition(_, name, entry), File::Shared { definitions, .. }) => {
+                definitions.insert(DEFINITIONS[*name].to_string(), *entry);
             }
             (Edit::ChangeDefinition(_, which), File::Shared { definitions, .. }) => {
-                if let Some(value) = pick(definitions, which) {
-                    next(value, VALUES.len());
+                if let Some(entry) = pick(definitions, which) {
+                    next(&mut entry.value, VALUES.len());
                 }
             }
             (Edit::RemoveDefinition(_, which), File::Shared { definitions, .. }) => {
@@ -473,14 +535,14 @@ pub(super) fn carried(folder: &Folder) -> Vec<u32> {
 }
 
 /// The names `later` adds to `earlier`, where it holds each of the
-/// earlier's with the same value; none otherwise.
+/// earlier's with the same value, whatever its notes; none otherwise.
 fn added(
-    earlier: &BTreeMap<String, usize>,
-    later: &BTreeMap<String, usize>,
+    earlier: &BTreeMap<String, Entry>,
+    later: &BTreeMap<String, Entry>,
 ) -> Option<Vec<String>> {
     earlier
         .iter()
-        .all(|(name, value)| later.get(name) == Some(value))
+        .all(|(name, entry)| later.get(name).map(|held| held.value) == Some(entry.value))
         .then(|| {
             later
                 .keys()
@@ -491,7 +553,7 @@ fn added(
 }
 
 /// What a file of a version grew by, or none where it changed other than
-/// by growth.
+/// by growth: a change of a note alone is none.
 fn file_grown(kind: Kind, was: Option<&File>, is: Option<&File>) -> Option<Vec<Grew>> {
     match (was, is) {
         (_, None) => was.is_none().then(Vec::new),
@@ -505,7 +567,7 @@ fn file_grown(kind: Kind, was: Option<&File>, is: Option<&File>) -> Option<Vec<G
         (Some(was), Some(is)) => match (kind, was, is) {
             (_, File::Raw(was), File::Raw(is)) => (was == is).then(Vec::new),
             (Kind::Event(name), File::Event { event: was, .. }, File::Event { event: is, .. }) => {
-                if was.description != is.description || was.required != is.required {
+                if was.required != is.required {
                     return None;
                 }
                 let properties = added(&was.properties, &is.properties)?;
