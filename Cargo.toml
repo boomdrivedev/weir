@@ -39,9 +39,12 @@
 #                          the JSON Schema of its version, which the
 #                          generated Rust calls
 #   crates/weir-sign       a person's act signed at the machine with their
-#                          security key through ssh-keygen, and the check
-#                          of that signature, in the namespace its caller
-#                          gives
+#                          security key or a plain ssh-ed25519 key through
+#                          ssh-keygen, and the check of that signature, a
+#                          security key's, a passkey's or a plain key's,
+#                          in the namespace its caller gives, the person
+#                          present required of the first two, which
+#                          answers whether a touch signed the act
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
 #                          the host's key in its credential store, and
 #                          the calls to the cloud's Worker the key signs

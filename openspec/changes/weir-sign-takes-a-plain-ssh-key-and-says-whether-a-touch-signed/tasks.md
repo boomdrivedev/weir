@@ -106,7 +106,7 @@ public item of the crate is marked breaking, as `feat(weir-sign)!:`.
   that a plain key asks for no touch, and that a caller learns which
   from `check_key_type` of the signer's public key [5]. True when
   `devenv shell -- moon run sign:test-files -- tests::keygen` passes.
-- [ ] 3.2 The crate's words say that a person's act is signed at the
+- [x] 3.2 The crate's words say that a person's act is signed at the
   machine with a security key or a plain `ssh-ed25519` key, that the
   check takes a security key's, a passkey's or a plain key's signature,
   the flag required of the first two, and that it answers whether a
