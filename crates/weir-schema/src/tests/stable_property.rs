@@ -1,7 +1,8 @@
 //! The stable check over every pair of folders, one property test
 //! (a-rule-over-every-input-is-one-property-test): over a stable release's
 //! folder and a schema's folder generated from models of their events,
-//! shared definitions and other files, it gives no difference exactly
+//! shared definitions and other files, each schema noted or not, and
+//! edits that change a note among others, it gives no difference exactly
 //! where the oracle over the models says each carried version only grew,
 //! and gives exactly the oracle's growths, in order
 //! (a-released-schema-version-only-grows,

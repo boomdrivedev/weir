@@ -8,11 +8,12 @@ use super::{event, event_with};
 use crate::stable::hold;
 use crate::Tree;
 
-/// The shared definitions of a version, as a file holds them.
-fn shared(text: &str) -> Vec<u8> {
+/// The shared definitions of a version, as a file holds them, its
+/// definition `text` of the type `kind`.
+fn shared(kind: &str) -> Vec<u8> {
     serde_json::to_vec(&serde_json::json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$defs": {"text": {"type": "string", "description": text}}
+        "$defs": {"text": {"type": kind, "description": "a note's text"}}
     }))
     .unwrap()
 }
@@ -22,7 +23,7 @@ fn shared(text: &str) -> Vec<u8> {
 fn release() -> Tree {
     Tree::new()
         .file("v1/NoteWritten.schema.json", event("note.write"))
-        .file("v1/shared.schema.json", shared("a note's text"))
+        .file("v1/shared.schema.json", shared("string"))
 }
 
 /// The lines of the changes and of the growths that the check gives.
@@ -58,7 +59,7 @@ fn each_kind_of_difference() {
         (
             "The shared definitions changed",
             release(),
-            release().file("v1/shared.schema.json", shared("the text of a note")),
+            release().file("v1/shared.schema.json", shared("integer")),
             &["the shared definitions of version 1: changed since the stable release v0.1.0"],
             &[],
         ),

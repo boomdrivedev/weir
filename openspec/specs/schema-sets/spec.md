@@ -33,6 +33,10 @@ The set compare SHALL hold a candidate set to a stable set: each version of each
 - **WHEN** the candidate's `stores/notes/v1/NoteWritten.schema.json` holds what the stable set's held and a property `summary` more, which its `required` does not name
 - **THEN** the compare passes, and gives `stores/notes` version 1 as grown by the property `summary` of `v1.NoteWritten`
 
+#### Scenario: A stable event's notes changed
+- **WHEN** the candidate's `stores/notes/v1/NoteWritten.schema.json` holds what the stable set's held but for its `description` and the `examples` of its property `text`
+- **THEN** the compare passes, and gives no growth
+
 ### Requirement: Each change of a stable version is named
 
 The set compare SHALL fail, as weir's stable check fails a carried version, on each file of a stable version that the candidate removed, on each file but an event's that it added, on each file that changed other than by growth, and once on each stable version that the candidate's schema no longer holds, a schema the candidate lacks holding none. Each difference SHALL name the schema, the version, the file as weir's stable check names a file of a version, and the stable set.
@@ -70,7 +74,7 @@ The set compare SHALL give its differences in the order of their schemas' paths,
 For every stable set and every candidate set, the set compare SHALL give no difference exactly where each version of each schema of the stable set only grew in the candidate, and SHALL give exactly the events, properties and shared definitions that each grew by.
 
 #### Scenario: Any two sets
-- **WHEN** weir's property test generates a stable set of schemas whose versions hold events, shared definitions and other files, and a candidate made from it by edits that each keep, grow, change, add or remove a file, a version or a schema, and runs the set compare over them
+- **WHEN** weir's property test generates a stable set of schemas whose versions hold events, shared definitions and other files, each event, definition and property with notes or none, and a candidate made from it by edits that each keep, grow, change, add or remove a file, a version or a schema, or change a note, and runs the set compare over them
 - **THEN** the compare gives no difference exactly where each version of each schema of the stable set only grew in the candidate, and gives exactly the events, properties and definitions that the edits added to those versions
 
 ### Requirement: A set at a branch's head is read from the copy

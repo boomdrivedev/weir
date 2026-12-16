@@ -1,5 +1,6 @@
 //! A carried file grows by properties that no event requires and by
-//! shared definitions, the same JSON value in other bytes is the same, and
+//! shared definitions, whatever its description, the same JSON value in
+//! other bytes is the same, and
 //! the check gives each growth in order, whether or not it fails
 //! (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
@@ -105,8 +106,8 @@ fn each_way_a_file_grows() {
                     schema["description"] = json!("a note, written");
                 }),
             ),
-            &[changed],
             &[],
+            &[summary],
         ),
         (
             "A shared definition added",
