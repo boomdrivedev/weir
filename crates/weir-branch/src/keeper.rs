@@ -16,6 +16,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use time::{OffsetDateTime, UtcOffset};
 use weir_bounded::Halt;
 
 use crate::git::Git;
@@ -490,17 +491,48 @@ impl Tip {
                 format!("the message of {} could not be read: {said}", self.commit),
             )
         };
-        let ran = Git::new(&self.git_dir)
-            .run(&["cat-file", "commit", &self.commit], None)
-            .map_err(failed)?;
-        if !ran.ok() {
-            return Err(failed(ran.said()));
-        }
-        let text = String::from_utf8(ran.out).map_err(|_| failed("it is not UTF-8".to_string()))?;
+        let text = self.commit_text().map_err(failed)?;
         match text.split_once("\n\n") {
             Some((_, message)) => Ok(message.to_string()),
             None => Ok(String::new()),
         }
+    }
+
+    /// The time of the commit this tip stands at: its committer's date as
+    /// git holds it, to the second and at its offset, read from the copy or
+    /// the repository with no call to the remote
+    /// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+    /// A commit whose `committer` header is missing or does not parse fails
+    /// at [`Step::Read`], naming the commit.
+    pub fn time(&self) -> Result<OffsetDateTime, Failure> {
+        let failed = |said: String| {
+            Failure::new(
+                Step::Read,
+                format!("the time of {} could not be read: {said}", self.commit),
+            )
+        };
+        let text = self.commit_text().map_err(failed)?;
+        let headers = text
+            .split_once("\n\n")
+            .map_or(text.as_str(), |(head, _)| head);
+        let committer = headers
+            .lines()
+            .find_map(|line| line.strip_prefix("committer "))
+            .ok_or_else(|| failed("it has no committer".to_string()))?;
+        committer_date(committer).ok_or_else(|| {
+            failed(format!(
+                "its committer `{committer}` holds no date git writes"
+            ))
+        })
+    }
+
+    /// The commit this tip stands at, headers and message, as UTF-8 text.
+    fn commit_text(&self) -> Result<String, String> {
+        let ran = Git::new(&self.git_dir).run(&["cat-file", "commit", &self.commit], None)?;
+        if !ran.ok() {
+            return Err(ran.said());
+        }
+        String::from_utf8(ran.out).map_err(|_| "it is not UTF-8".to_string())
     }
 
     /// The text of the file at `path` at this tip, or none when it holds
@@ -617,6 +649,33 @@ impl Tip {
         }
         Ok(texts)
     }
+}
+
+/// The date of a `committer` header's value, `<name> <<email>> <seconds>
+/// <offset>`: the seconds since the epoch and the offset, `+hhmm` or
+/// `-hhmm`, after the last `>`, as a time at that offset.
+fn committer_date(committer: &str) -> Option<OffsetDateTime> {
+    let (_, date) = committer.rsplit_once('>')?;
+    let mut fields = date.split_whitespace();
+    let (seconds, offset) = (fields.next()?, fields.next()?);
+    if fields.next().is_some() {
+        return None;
+    }
+    let seconds: i64 = seconds.parse().ok()?;
+    let (sign, digits) = match offset.split_at_checked(1)? {
+        ("+", digits) => (1, digits),
+        ("-", digits) => (-1, digits),
+        _ => return None,
+    };
+    if digits.len() != 4 || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let hours: i8 = digits[..2].parse().ok()?;
+    let minutes: i8 = digits[2..].parse().ok()?;
+    let offset = UtcOffset::from_hms(sign * hours, sign * minutes, 0).ok()?;
+    OffsetDateTime::from_unix_timestamp(seconds)
+        .ok()?
+        .checked_to_offset(offset)
 }
 
 /// Reads `branch`: the commit it stands at, or none when it does not exist.
