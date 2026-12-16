@@ -537,15 +537,56 @@ fn run_of_0_39(state: &Path) -> Run {
     start(state, "0.39.0", Clock::system(), &Log::default()).unwrap()
 }
 
+/// A run of no version, which starts where no record is there and writes
+/// none.
+fn run_of_no_version(state: &Path) -> Run {
+    start(state, "dev", Clock::system(), &Log::default()).unwrap()
+}
+
+/// The answer of `run` to `ask`, as text: the refusal's words, or what
+/// passes.
+fn answered(run: &Run, ask: &Ask) -> String {
+    match run.answer(ask) {
+        Ok(why) => format!("passes as {why:?}"),
+        Err(refused) => refused.to_string(),
+    }
+}
+
+/// The ask to take over of a client of `version`.
+fn take_over(version: &str) -> Ask {
+    Ask::TakeOver {
+        version: version.to_string(),
+    }
+}
+
+/// The ask to end of a client of `version`, of the process id `4242`.
+fn end(version: &str) -> Ask {
+    Ask::End {
+        version: version.to_string(),
+        pid: 4242,
+    }
+}
+
 #[test]
 fn answer_a_newer_client_takes_over() {
     let state = state();
     let run = run_of_0_39(state.path());
     assert_eq!(recorded(state.path()), Some(v("0.39.0")));
-    let ask = Ask::TakeOver {
-        version: "0.40.0".to_string(),
-    };
-    assert_eq!(run.answer(&ask), Ok(Why::TakeOver(v("0.40.0"))));
+    assert_eq!(
+        run.answer(&take_over("0.40.0")),
+        Ok(Why::TakeOver(v("0.40.0")))
+    );
+}
+
+#[test]
+fn answer_a_client_of_a_version_takes_over_from_a_resident_of_no_version() {
+    let state = state();
+    let run = run_of_no_version(state.path());
+    assert_eq!(recorded(state.path()), None);
+    assert_eq!(
+        run.answer(&take_over("0.40.0")),
+        Ok(Why::TakeOver(v("0.40.0")))
+    );
 }
 
 #[test]
@@ -561,39 +602,48 @@ fn answer_asks_to_take_over_that_are_refused() {
             "0.39.0",
             "a take-over by 0.39.0 is refused: it is not newer than 0.39.0",
         ),
-        (
-            "dev",
-            "a take-over by a client of no version is refused: it is not newer than 0.39.0",
-        ),
     ];
     for (client, words) in cases {
-        let ask = Ask::TakeOver {
-            version: client.to_string(),
-        };
-        let answer = match run.answer(&ask) {
-            Ok(why) => format!("passes as {why:?}"),
-            Err(refused) => refused.to_string(),
-        };
-        assert_eq!(answer, words, "the client {client}");
+        assert_eq!(
+            answered(&run, &take_over(client)),
+            words,
+            "the client {client}"
+        );
     }
+}
+
+#[test]
+fn answer_a_client_of_no_version_asks_to_take_over() {
+    let words = "a take-over by a client of no version is refused: \
+                 a client that gives no version takes over from no resident";
+    let versioned = state();
+    let run = run_of_0_39(versioned.path());
+    assert_eq!(answered(&run, &take_over("dev")), words, "of 0.39.0");
+    let bare = state();
+    let run = run_of_no_version(bare.path());
+    assert_eq!(answered(&run, &take_over("dev")), words, "of no version");
 }
 
 #[test]
 fn answer_an_older_client_asks_a_newer_resident_to_end() {
     let state = state();
     let run = run_of_0_39(state.path());
-    let ask = Ask::End {
-        version: "0.37.0".to_string(),
-        pid: 4242,
-    };
-    let answer = match run.answer(&ask) {
-        Ok(why) => format!("passes as {why:?}"),
-        Err(refused) => refused.to_string(),
-    };
     assert_eq!(
-        answer,
+        answered(&run, &end("0.37.0")),
         "an end asked by 0.37.0, pid 4242, is refused: it is older than 0.39.0"
     );
+}
+
+#[test]
+fn answer_a_client_of_no_version_asks_to_end() {
+    let words = "an end asked by a client of no version, pid 4242, is refused: \
+                 a client that gives no version ends no resident";
+    let versioned = state();
+    let run = run_of_0_39(versioned.path());
+    assert_eq!(answered(&run, &end("dev")), words, "of 0.39.0");
+    let bare = state();
+    let run = run_of_no_version(bare.path());
+    assert_eq!(answered(&run, &end("dev")), words, "of no version");
 }
 
 #[test]
@@ -601,20 +651,26 @@ fn answer_clients_whose_ask_to_end_passes() {
     let state = state();
     let run = run_of_0_39(state.path());
     assert_eq!(recorded(state.path()), Some(v("0.39.0")));
-    for client in ["0.39.0", "0.40.0", "dev"] {
-        let ask = Ask::End {
-            version: client.to_string(),
-            pid: 4242,
-        };
+    for client in ["0.39.0", "0.40.0"] {
         assert_eq!(
-            run.answer(&ask),
+            run.answer(&end(client)),
             Ok(Why::Asked {
-                version: Version::parse(client),
+                version: Some(v(client)),
                 pid: 4242,
             }),
-            "the client {client}"
+            "the client {client} of 0.39.0"
         );
     }
+    let bare = self::state();
+    let run = run_of_no_version(bare.path());
+    assert_eq!(
+        run.answer(&end("0.40.0")),
+        Ok(Why::Asked {
+            version: Some(v("0.40.0")),
+            pid: 4242,
+        }),
+        "the client 0.40.0 of no version"
+    );
 }
 
 /// A version of three small numbers, so that draws often meet.

@@ -33,12 +33,15 @@ pub const FILE: &str = "run";
 pub const FORMAT: &str = "weir-run/1";
 
 /// A resident's run, from its start to its end: its state folder, its
-/// name, its version, the newest version that has run, its clock and its
-/// log.
+/// name, its version, the newer of its version and the record that its
+/// start read, its clock and its log.
 pub struct Run {
     state: PathBuf,
     name: String,
     version: Option<Version>,
+    /// The newer of the run's version and the record's at its start,
+    /// against which the run answers a client's ask: none only for a run
+    /// of no version, which starts only where no record is there.
     newest: Option<Version>,
     clock: Clock,
     log: Box<dyn Write + Send>,
@@ -135,34 +138,45 @@ impl Run {
 
     /// The answer to a client's ask: the [`Why`] that the tool passes to
     /// [`Run::end`], or why the ask is refused, against the newer of the
-    /// run's version and the record's
-    /// (an-older-client-never-ends-a-newer-resident). A take-over passes
-    /// only where the client is newer than the run, so a client of no
-    /// version or of the run's version takes over from none. A run's
-    /// start raised the record to the run's version, or refused it, so a
-    /// client newer than a run of a version is not older than the record.
-    /// An end passes unless the client is older than the run or the
-    /// record, so a client of no version can end a run.
+    /// run's version and the record that its start read, in the order
+    /// where no version is older than every version
+    /// (an-older-client-never-ends-a-newer-resident,
+    /// a-tool-reads-its-version-from-the-package-that-installed-it):
+    ///
+    /// - A take-over passes where the client gives a version newer than
+    ///   that. A run of no version started where no record was there, so
+    ///   any client of a version takes over from it. A client of no
+    ///   version takes over from no resident.
+    /// - An end is refused first where the client gives no version, since
+    ///   such a client ends no resident, even one of no version. It then
+    ///   passes where the client's version is not older than that.
     pub fn answer(&self, ask: &Ask) -> Result<Why, Refused> {
+        let newest = self.newest.as_ref();
         match ask {
-            Ask::TakeOver { version } => match (Version::parse(version), self.version.clone()) {
-                (Some(client), Some(run)) if client > run => Ok(Why::TakeOver(client)),
-                (client, run) => Err(Refused::TakeOver { client, run }),
+            Ask::TakeOver { version } => match Version::parse(version) {
+                None => Err(Refused::TakeOverByNoVersion),
+                Some(client) => match newest {
+                    Some(newer) if client <= *newer => Err(Refused::TakeOver {
+                        client,
+                        newer: newer.clone(),
+                    }),
+                    _ => Ok(Why::TakeOver(client)),
+                },
             },
-            Ask::End { version, pid } => {
-                let client = Version::parse(version);
-                match (&client, self.version.clone().max(self.newest.clone())) {
-                    (Some(client), Some(newer)) if *client < newer => Err(Refused::End {
-                        client: client.clone(),
+            Ask::End { version, pid } => match Version::parse(version) {
+                None => Err(Refused::EndByNoVersion { pid: *pid }),
+                Some(client) => match newest {
+                    Some(newer) if client < *newer => Err(Refused::End {
+                        client,
                         pid: *pid,
-                        newer,
+                        newer: newer.clone(),
                     }),
                     _ => Ok(Why::Asked {
-                        version: client,
+                        version: Some(client),
                         pid: *pid,
                     }),
-                }
-            }
+                },
+            },
         }
     }
 
@@ -305,16 +319,29 @@ pub enum Ask {
     },
 }
 
-/// Why a resident refuses a client's ask
-/// (an-older-client-never-ends-a-newer-resident).
+/// Why a resident refuses a client's ask: a client of no version asks
+/// it, or the client is not newer, for a take-over, or is older, for an
+/// end, than the newer of the run's version and the record's
+/// (an-older-client-never-ends-a-newer-resident,
+/// a-tool-reads-its-version-from-the-package-that-installed-it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// A take-over by a client that is not shown newer than the run.
+    /// A take-over by a client of no version, which takes over from no
+    /// resident.
+    TakeOverByNoVersion,
+    /// A take-over by a client that is not newer than the run and the
+    /// record.
     TakeOver {
-        /// The client's version, or none.
-        client: Option<Version>,
-        /// The run's version, or none.
-        run: Option<Version>,
+        /// The client's version.
+        client: Version,
+        /// The newer of the run's version and the record's.
+        newer: Version,
+    },
+    /// An end that a client of no version asks for, which ends no
+    /// resident.
+    EndByNoVersion {
+        /// The client's process id.
+        pid: u32,
     },
     /// An end that a client older than the run or the record asks for.
     End {
@@ -330,16 +357,19 @@ pub enum Refused {
 impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Refused::TakeOver { client, run } => {
-                match client {
-                    Some(client) => write!(f, "a take-over by {client} is refused")?,
-                    None => f.write_str("a take-over by a client of no version is refused")?,
-                }
-                match run {
-                    Some(run) => write!(f, ": it is not newer than {run}"),
-                    None => f.write_str(": it is not newer than this resident, of no version"),
-                }
-            }
+            Refused::TakeOverByNoVersion => f.write_str(
+                "a take-over by a client of no version is refused: \
+                 a client that gives no version takes over from no resident",
+            ),
+            Refused::TakeOver { client, newer } => write!(
+                f,
+                "a take-over by {client} is refused: it is not newer than {newer}"
+            ),
+            Refused::EndByNoVersion { pid } => write!(
+                f,
+                "an end asked by a client of no version, pid {pid}, is refused: \
+                 a client that gives no version ends no resident"
+            ),
             Refused::End { client, pid, newer } => write!(
                 f,
                 "an end asked by {client}, pid {pid}, is refused: it is older than {newer}"

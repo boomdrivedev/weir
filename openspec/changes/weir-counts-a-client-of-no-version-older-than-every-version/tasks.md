@@ -80,7 +80,7 @@ names a tool of the family: the bolt in every example is
 
 ## 4. A resident's answer and its end
 
-- [ ] 4.1 `Run::answer` answers as design decision 4 gives it, against
+- [x] 4.1 `Run::answer` answers as design decision 4 gives it, against
   the newer of the run's version and the record that its start read: a
   take-over passes where the client gives a version newer than that,
   and an end is refused for a client of no version first, then passes
