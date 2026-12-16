@@ -19,7 +19,7 @@ use proptest::prelude::*;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::run::{Ask, Run, StartError, Why};
+use crate::run::{Ask, Refused, Run, StartError, Why};
 use crate::tasks::Clock;
 use crate::version::{reach, Newest, Reach, Version};
 
@@ -670,17 +670,27 @@ fn answer_clients_whose_ask_to_end_passes() {
     );
 }
 
-/// A version of three small numbers, so that draws often meet.
-fn small() -> impl Strategy<Value = Version> {
-    (0..4u64, 0..4u64, 0..4u64).prop_map(|(a, b, c)| Version::new(a, b, c))
+/// Writes the record of `record` in `state` after a run's start, or
+/// removes the record where `record` is none.
+fn rerecord(state: &Path, record: Option<&Version>) {
+    match record {
+        Some(record) => {
+            newest(state, &record.to_string());
+        }
+        None => match std::fs::remove_file(Newest::file(state)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => panic!("the record was not removed: {error}"),
+        },
+    }
 }
 
 proptest! {
     #[test]
     fn older_every_older_client(
-        client in small(),
-        resident in small(),
-        record in prop::option::of(small()),
+        client in versions(),
+        resident in versions(),
+        record in prop::option::of(versions()),
     ) {
         prop_assume!(client < resident);
         let state = state();
@@ -689,17 +699,39 @@ proptest! {
         }
         let run = start(state.path(), &resident.to_string(), Clock::system(), &Log::default())
             .expect("a run of the newest version");
-        match record {
-            Some(record) => {
-                newest(state.path(), &record.to_string());
-            }
-            None => std::fs::remove_file(Newest::file(state.path())).unwrap(),
-        }
+        rerecord(state.path(), record.as_ref());
         let (client, resident) = (client.to_string(), resident.to_string());
         prop_assert_eq!(reach(state.path(), &client, Some(&resident)), Reach::Use);
-        let take_over = Ask::TakeOver { version: client.clone() };
-        prop_assert!(run.answer(&take_over).is_err(), "{} took over from {}", client, resident);
-        let end = Ask::End { version: client.clone(), pid: 4242 };
-        prop_assert!(run.answer(&end).is_err(), "{} ended {}", client, resident);
+        prop_assert!(
+            matches!(run.answer(&take_over(&client)), Err(Refused::TakeOver { .. })),
+            "{} took over from {}", client, resident
+        );
+        prop_assert!(
+            matches!(run.answer(&end(&client)), Err(Refused::End { .. })),
+            "{} ended {}", client, resident
+        );
+    }
+
+    #[test]
+    fn older_every_client_of_no_version(
+        resident in prop::option::of(versions()),
+        record in prop::option::of(versions()),
+    ) {
+        let state = state();
+        let resident = resident.as_ref().map_or("dev".to_string(), Version::to_string);
+        let run = start(state.path(), &resident, Clock::system(), &Log::default())
+            .expect("a run where no record is there");
+        rerecord(state.path(), record.as_ref());
+        prop_assert_eq!(reach(state.path(), "dev", Some(&resident)), Reach::Use);
+        prop_assert_eq!(
+            run.answer(&take_over("dev")),
+            Err(Refused::TakeOverByNoVersion),
+            "no version took over from {}", resident
+        );
+        prop_assert_eq!(
+            run.answer(&end("dev")),
+            Err(Refused::EndByNoVersion { pid: 4242 }),
+            "no version ended {}", resident
+        );
     }
 }

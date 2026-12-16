@@ -108,7 +108,7 @@ names a tool of the family: the bolt in every example is
 
 ## 5. The rule over every client
 
-- [ ] 5.1 `src/tests/run.rs` holds the property test "Every older
+- [x] 5.1 `src/tests/run.rs` holds the property test "Every older
   client", which draws client, resident and record from design decision
   6's strategy, prereleases among them, and the property test "Every
   client of no version", which draws a resident of a version or of no
