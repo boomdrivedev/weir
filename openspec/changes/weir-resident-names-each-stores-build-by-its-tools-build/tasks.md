@@ -91,7 +91,7 @@ that changes a public item of a crate is marked breaking, as
   `pragma_table_info('build')` gives it. True when
   `devenv shell -- moon run resident:test-files -- the_kits_store_names_the_kits_build`
   passes.
-- [ ] 2.5 `crates/weir-resident/src/lib.rs`'s doc of the store says that
+- [x] 2.5 `crates/weir-resident/src/lib.rs`'s doc of the store says that
   each store holds the table `build` with its tool's build's name, so
   LiveStore keeps one tables file for each build and builds a new
   build's tables from the store's own log, naming

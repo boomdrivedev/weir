@@ -42,6 +42,19 @@
 //! ([`OpenStore::events`]). The log is the same whatever tables the
 //! tool's schema keeps, so a reader of a store's events reads them alike
 //! in every tool's copy.
+//!
+//! A tool gives its build at each opening, and weir adds to the store's
+//! schema the table [`BUILD_TABLE`], with no row and the build's name as
+//! its one column's default. LiveStore names a store's tables file by a
+//! fingerprint of its tables, that default among them, so it keeps one
+//! tables file for each build, and a new build's opening builds the tables
+//! again from the store's own log, before any read, and deletes the other
+//! build's file
+//! (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
+//! a-copy-names-its-build-by-the-default-of-an-empty-build-table). weir
+//! gives LiveStore no snapshot of tables and deletes no event, so a store's
+//! tables on its host come from its own log alone
+//! (compaction-moves-old-events-to-the-archive).
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};

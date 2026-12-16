@@ -30,7 +30,12 @@
 //!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
 //!   a-refused-push-waits-on-its-copy-and-is-shown). A tool reads the
 //!   events of its store's log by name, in the log's order, whatever
-//!   tables its schema keeps.
+//!   tables its schema keeps. Each store holds the table `build`, with no
+//!   row and the name of its tool's build as its one column's default, so
+//!   LiveStore keeps one tables file for each build, and builds a new
+//!   build's tables from the store's own log
+//!   (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
+//!   a-copy-names-its-build-by-the-default-of-an-empty-build-table).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
@@ -71,9 +76,10 @@
 //! socket code calls the version and the run.
 //!
 //! The crate names no tool: the tool gives its store's name, its data
-//! folder and its state folder, its schema and the store as the cloud speaks it, its queries,
-//! its commands, its limits, the path of `host.toml` or a sync of its own,
-//! and its resident's name, its version and its log.
+//! folder and its state folder, its schema and the store as the cloud
+//! speaks it, its build, its queries, its commands, its limits, the path
+//! of `host.toml` or a sync of its own, and its resident's name, its
+//! version and its log.
 #![deny(missing_docs)]
 
 pub mod check;
