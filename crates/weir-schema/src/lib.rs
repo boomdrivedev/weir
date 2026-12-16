@@ -43,9 +43,10 @@
 //! each folder of the set that holds version folders `v<N>` is a schema,
 //! read from a folder or from the tip of a branch in a remote's copy
 //! (weir-checks-and-publishes-each-schema-set). Its set compare holds each
-//! version of each schema of a stable set to a candidate set, as the
-//! stable check holds one schema's, and names each change
-//! (a-released-schema-version-never-changes). Its beta check holds each
+//! version of each schema of a stable set to a candidate set, where it
+//! only grows, as the stable check holds one schema's, names each other
+//! change and gives each growth (a-released-schema-version-only-grows,
+//! weir-checks-and-publishes-each-schema-set). Its beta check holds each
 //! version of a candidate stable set to the history of the `beta` branch,
 //! some set of which held it with the same files
 //! (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
@@ -78,6 +79,7 @@ pub use rust::rust;
 pub use set::{
     beta_check, compare_sets, publish, published, read_set, set_at, BranchError, Head, NotHeld,
     Publication, PublishAsk, PublishError, Published, Set, SetBranch, SetChange, SetCompare,
+    SetGrowth,
 };
 pub use stable::{stable, Change, Changed, Grew, Growth, Stable};
 pub use typescript::typescript;

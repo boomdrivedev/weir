@@ -4,9 +4,10 @@
 //! (schema-set, weir-checks-and-publishes-each-schema-set).
 //!
 //! The set compare holds each version of each schema of a stable set to a
-//! candidate, file for file and byte for byte, through the stable check's
-//! hold of one schema's versions; a version that only the candidate holds
-//! is not compared (a-released-schema-version-never-changes). The beta
+//! candidate, where it only grows, through the stable check's hold of one
+//! schema's versions, and gives each growth; a version that only the
+//! candidate holds is not compared (a-released-schema-version-only-grows,
+//! weir-checks-and-publishes-each-schema-set). The beta
 //! check holds each version of a candidate stable set to the history of
 //! the `beta` branch: some commit of it held that schema's version with the
 //! same files
@@ -31,7 +32,7 @@ use time::OffsetDateTime;
 use weir_branch::{Ask, Remote, Tip, WriteError, Written};
 
 use crate::check::version_number;
-use crate::stable::{hold, Change};
+use crate::stable::{hold, Change, Growth};
 use crate::tree::{read_schema, Entry, ReadError, Tree};
 
 /// A schema set as read: every file of it, and each schema it holds, by
@@ -129,8 +130,9 @@ pub fn read_set(dir: &Path) -> Result<Set, ReadError> {
 }
 
 /// The answer of the set compare: each version of each schema of the
-/// stable set that it compared, and each way the candidate differs from
-/// them (a-released-schema-version-never-changes).
+/// stable set that it compared, each way the candidate changed them other
+/// than by growth, and each growth (a-released-schema-version-only-grows,
+/// weir-checks-and-publishes-each-schema-set).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SetCompare {
     /// Each schema of the stable set, by its path, with each of its
@@ -139,12 +141,17 @@ pub struct SetCompare {
     pub versions: Vec<(String, u32)>,
     /// Each difference, in the order of the schemas' paths, then in the
     /// order the stable check gives a schema's. None means each version of
-    /// the stable set is in the candidate as the stable set held it.
+    /// the stable set is in the candidate as the stable set held it, or
+    /// only grew.
     pub changes: Vec<SetChange>,
+    /// Each growth of a version of the stable set, whether or not a change
+    /// fails the compare: in the order of the schemas' paths, then in the
+    /// order the stable check gives a schema's.
+    pub grown: Vec<SetGrowth>,
 }
 
-/// One way the candidate differs from a version of a schema of the stable
-/// set.
+/// One way the candidate changed a version of a schema of the stable set
+/// other than by growth (a-released-schema-version-only-grows).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetChange {
     /// The schema, by its path in the set.
@@ -161,13 +168,30 @@ impl fmt::Display for SetChange {
     }
 }
 
+/// One growth of a version of a schema of the stable set
+/// (a-released-schema-version-only-grows).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetGrowth {
+    /// The schema, by its path in the set.
+    pub schema: String,
+    /// The growth, as the stable check gives it.
+    pub growth: Growth,
+}
+
+impl fmt::Display for SetGrowth {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.schema, self.growth)
+    }
+}
+
 /// Holds `candidate` to `stable`, the stable set its caller names `name`:
 /// each version of each schema of `stable` is held to the candidate's
 /// folder at the same schema's path, an empty one where the candidate
-/// holds none there, file for file and byte for byte, as the stable check
-/// holds one schema's. No version that only the candidate holds is
-/// compared, and no file that lies in no version
-/// (a-released-schema-version-never-changes,
+/// holds none there, and passes where it only grew, as the stable check
+/// holds one schema's; each growth is given with its schema. No version
+/// that only the candidate holds is compared, and no file that lies in no
+/// version (a-released-schema-version-only-grows,
+/// weir-checks-and-publishes-each-schema-set,
 /// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 pub fn compare_sets(stable: &Set, name: &str, candidate: &Set) -> SetCompare {
     let mut compared = SetCompare::default();
@@ -183,6 +207,12 @@ pub fn compare_sets(stable: &Set, name: &str, candidate: &Set) -> SetCompare {
             .extend(held.changes.into_iter().map(|change| SetChange {
                 schema: schema.clone(),
                 change,
+            }));
+        compared
+            .grown
+            .extend(held.grown.into_iter().map(|growth| SetGrowth {
+                schema: schema.clone(),
+                growth,
             }));
     }
     compared
