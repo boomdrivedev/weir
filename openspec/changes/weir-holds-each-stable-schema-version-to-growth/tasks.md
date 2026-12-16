@@ -20,6 +20,7 @@ once its task is done. No doc or test names a tool of the family
 - [x] 1.5 In `src/tests/stable_names.rs`, `differences_in_order` changes the value of a definition of `v1/shared.schema.json`, not adding one, so that its three differences stay the stable-schema-versions scenario "Differences in order"; the module docs of `stable_names.rs` and `src/tests/stable_versions.rs` name `a-released-schema-version-only-grows`. True when `devenv shell -- moon run schema:test-files -- --lib tests::stable_names::differences_in_order` and `devenv shell -- moon run schema:test-files -- --lib tests::stable_versions` each pass.
 - [x] 1.6 In `crates/weir-schema/tests/stable.rs`, `reads_an_annotated_tag` writes `v1/NoteWritten.schema.json` with another title after the tag, in place of adding `v1/NoteArchived.schema.json`, and asserts the line `v1.NoteWritten: changed since the stable release v0.1.0`. True when `devenv shell -- moon run schema:test-files -- --test stable reads_an_annotated_tag` passes.
 - [x] 1.7 In `src/tests/grown.rs`, `event` names an event's required properties with `filter` then `map`, not `filter_map` over `bool::then`, so that clippy's `filter_map_bool_then` passes the module. True when `devenv shell -- moon run schema:format`, `devenv shell -- moon run schema:lint` and `devenv shell -- moon run schema:typecheck` each pass.
+  The fix is commit `e84e3554`, made by an earlier start of this step.
 
 ## 2. The set compare holds each stable version to growth
 
