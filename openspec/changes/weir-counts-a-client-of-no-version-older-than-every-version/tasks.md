@@ -66,7 +66,7 @@ names a tool of the family: the bolt in every example is
 
 ## 3. A client's reach
 
-- [ ] 3.1 `version::reach` decides as design decision 3's table gives,
+- [x] 3.1 `version::reach` decides as design decision 3's table gives,
   and its doc says so: a client of a version takes over from a resident
   of no version, a client of no version uses any resident, and starts
   one only where no record is there. `src/tests/version.rs` holds "A

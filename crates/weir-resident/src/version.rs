@@ -298,10 +298,21 @@ pub enum Reach {
 
 /// What a client of the version `own` does, given the version that the
 /// resident's `hello` gave, or none where no resident answers, and the
-/// record in the state folder `state`. A client newer than the resident
-/// and not older than the record takes over, and every other client uses
-/// the resident as it is. Where no resident answers, a client starts one
-/// unless it is older than the record or the record does not read.
+/// record in the state folder `state`, in the order where no version is
+/// older than every version
+/// (an-older-client-never-ends-a-newer-resident,
+/// a-tool-reads-its-version-from-the-package-that-installed-it):
+///
+/// | A resident answers | client | Reach |
+/// |---|---|---|
+/// | yes | newer than the resident, and not older than the record | [`Reach::TakeOver`] |
+/// | yes | any other | [`Reach::Use`] |
+/// | no | not older than the record, or no record is there | [`Reach::Start`] |
+/// | no | older than the record, or the record does not read | [`Reach::StartNone`] |
+///
+/// So a client of a version takes over from a resident of no version
+/// where it is not older than the record. A client of no version uses any
+/// resident as it is, and starts one only where no record is there.
 pub fn reach(state: &Path, own: &str, answered: Option<&str>) -> Reach {
     let own = Version::parse(own);
     match answered {

@@ -297,22 +297,51 @@ fn reach_a_newer_client() {
     );
 }
 
+/// What a client of `client` does where a resident of `resident`
+/// answers it, the record naming `recorded` or not there.
+fn reached(client: &str, resident: &str, recorded: Option<&str>) -> Reach {
+    let state = state();
+    if let Some(recorded) = recorded {
+        newest(state.path(), recorded);
+    }
+    reach(state.path(), client, Some(resident))
+}
+
+#[test]
+fn reach_other_clients_that_take_over() {
+    let cases = [
+        ("0.31.0-bolt.reads-its-store.2", "0.30.2", Some("0.30.2")),
+        (
+            "0.31.0",
+            "0.31.0-bolt.reads-its-store.2",
+            Some("0.31.0-bolt.reads-its-store.2"),
+        ),
+        ("0.40.0", "dev", None),
+    ];
+    for (client, resident, recorded) in cases {
+        assert_eq!(
+            reached(client, resident, recorded),
+            Reach::TakeOver,
+            "{client} meets {resident}, the record naming {recorded:?}"
+        );
+    }
+}
+
 #[test]
 fn reach_clients_that_use_the_resident_as_it_is() {
     let cases = [
-        ("0.37.0", "0.39.0", "0.39.0"),
-        ("0.39.0", "0.39.0", "0.39.0"),
-        ("dev", "0.39.0", "0.39.0"),
-        ("0.40.0", "dev", "0.39.0"),
-        ("0.39.0", "0.38.0", "0.40.0"),
+        ("0.37.0", "0.39.0", Some("0.39.0")),
+        ("0.39.0", "0.39.0", Some("0.39.0")),
+        ("dev", "0.39.0", Some("0.39.0")),
+        ("dev", "dev", None),
+        ("0.31.0-bolt.reads-its-store.2", "0.31.0", Some("0.31.0")),
+        ("0.39.0", "0.38.0", Some("0.40.0")),
     ];
     for (client, resident, recorded) in cases {
-        let state = state();
-        newest(state.path(), recorded);
         assert_eq!(
-            reach(state.path(), client, Some(resident)),
+            reached(client, resident, recorded),
             Reach::Use,
-            "{client} meets {resident}, the record naming {recorded}"
+            "{client} meets {resident}, the record naming {recorded:?}"
         );
     }
 }
@@ -344,6 +373,27 @@ fn reach_no_resident_answers_an_older_client() {
             "0.37.0 is older than 0.39.0, which has run as this resident \
              (/opt/tool/0.39.0/bin/tool): run 0.39.0 or newer, or remove {} \
              to run 0.37.0 on purpose",
+            file.display()
+        )
+    );
+}
+
+#[test]
+fn reach_no_resident_answers_a_client_of_no_version() {
+    let bare = state();
+    assert_eq!(reach(bare.path(), "dev", None), Reach::Start, "no record");
+    let state = state();
+    let file = newest(state.path(), "0.39.0");
+    let answer = match reach(state.path(), "dev", None) {
+        Reach::StartNone(refused) => refused.to_string(),
+        other => format!("{other:?}"),
+    };
+    assert_eq!(
+        answer,
+        format!(
+            "this tool gives no version, so it is older than 0.39.0, which has \
+             run as this resident (/opt/tool/0.39.0/bin/tool): run 0.39.0 or \
+             newer, or remove {} to run it on purpose",
             file.display()
         )
     );
