@@ -204,7 +204,8 @@ fn event() -> impl Strategy<Value = Event> {
             required: PROPERTIES
                 .iter()
                 .zip(required)
-                .filter_map(|(name, required)| required.then(|| name.to_string()))
+                .filter(|&(_, required)| required)
+                .map(|(name, _)| name.to_string())
                 .collect(),
             properties,
             description,
