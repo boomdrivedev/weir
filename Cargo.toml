@@ -244,6 +244,12 @@ rustls = { version = "0.23", default-features = false, features = [
 ] }
 # A random UUID of version 4, for the ids of a test's messages and notes.
 uuid = { version = "1", features = ["v4"] }
+# SemVer's grammar and precedence, which weir-resident's versions take
+# whole: a tool's version read as SemVer and two versions compared by
+# precedence, a prerelease below its release
+# (a-tool-reads-its-version-from-the-package-that-installed-it,
+# a-pattern-lives-in-code-that-agents-call).
+semver = "1"
 # A rule over every input as one property test, its inputs generated and
 # shrunk (a-rule-over-every-input-is-one-property-test,
 # a-pattern-lives-in-code-that-agents-call).

@@ -8,9 +8,16 @@
 //! and weir-resident reads none of its own: a build names its revision and
 //! no version, and where a tool reads its version is the tool's
 //! (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
-//! Text that is no version is not older and not newer than any version.
+//!
+//! A version is a SemVer version with no build metadata, and two versions
+//! compare by SemVer precedence, a prerelease below its release, so a
+//! bolt's prerelease lies between main's last release and the coming one
+//! (a-tool-reads-its-version-from-the-package-that-installed-it,
+//! a-bolts-version-is-the-coming-version-the-bolts-name-and-a-count).
+//! Any other text, and a version that is not given, is no version, which
+//! is older than every version and neither older nor newer than no
+//! version.
 
-use std::cmp::Ordering;
 use std::fmt;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -26,64 +33,54 @@ pub const FILE: &str = "newest";
 /// (every-record-names-its-format-and-major).
 pub const FORMAT: &str = "weir-newest/1";
 
-/// A version of a tool: three release numbers, as `0.39.0`, ordered
-/// number by number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Version {
-    numbers: [u64; 3],
-}
+/// A version of a tool: a SemVer version with no build metadata, three
+/// release numbers and, where a `-` follows them, a prerelease, as
+/// `0.39.0` or `0.31.0-bolt.reads-its-store.2`. Versions order by SemVer
+/// precedence, a prerelease below its release
+/// (a-tool-reads-its-version-from-the-package-that-installed-it,
+/// a-bolts-version-is-the-coming-version-the-bolts-name-and-a-count).
+/// With no build metadata, `semver`'s own order is that precedence, and
+/// two versions of one precedence are one version.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Version(semver::Version);
 
 impl Version {
-    /// The version of the three numbers `major`, `minor` and `patch`.
+    /// The release of the three numbers `major`, `minor` and `patch`.
     pub fn new(major: u64, minor: u64, patch: u64) -> Version {
-        Version {
-            numbers: [major, minor, patch],
-        }
+        Version(semver::Version::new(major, minor, patch))
     }
 
-    /// The version that `text` writes as three decimal numbers joined by
-    /// dots, or none for any other text: an empty text, two or four
-    /// numbers, an empty number, a sign, a number past `u64`, or a
-    /// pre-release.
+    /// The version that `text` writes as SemVer, or none where `semver`
+    /// refuses the text or the version holds build metadata. A tool's
+    /// installer writes its version with no `v`, and no version that
+    /// timber names holds build metadata
+    /// (a-tool-reads-its-version-from-the-package-that-installed-it).
     pub fn parse(text: &str) -> Option<Version> {
-        let mut numbers = [0u64; 3];
-        let mut parts = text.split('.');
-        for number in &mut numbers {
-            let part = parts.next()?;
-            if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
-                return None;
-            }
-            *number = part.parse().ok()?;
-        }
-        match parts.next() {
-            Some(_) => None,
-            None => Some(Version { numbers }),
-        }
+        let version = semver::Version::parse(text).ok()?;
+        version.build.is_empty().then_some(Version(version))
     }
 }
 
 impl fmt::Display for Version {
+    /// The version as SemVer writes it, which reads back as the same
+    /// version.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let [major, minor, patch] = self.numbers;
-        write!(f, "{major}.{minor}.{patch}")
+        write!(f, "{}", self.0)
     }
 }
 
-/// Whether `this` is older than `than`. No version is older or newer than
-/// any.
-pub(crate) fn older(this: Option<Version>, than: Option<Version>) -> bool {
-    compare(this, than) == Some(Ordering::Less)
+/// Whether `this` is older than `than`, in `Option`'s order: no version
+/// is older than every version, and neither older nor newer than no
+/// version (a-tool-reads-its-version-from-the-package-that-installed-it).
+pub(crate) fn older(this: Option<&Version>, than: Option<&Version>) -> bool {
+    this < than
 }
 
-/// Whether `this` is newer than `than`. No version is older or newer than
-/// any.
-pub(crate) fn newer(this: Option<Version>, than: Option<Version>) -> bool {
-    compare(this, than) == Some(Ordering::Greater)
-}
-
-/// The order of `this` and `than`, where both are versions.
-fn compare(this: Option<Version>, than: Option<Version>) -> Option<Ordering> {
-    Some(this?.cmp(&than?))
+/// Whether `this` is newer than `than`, in `Option`'s order: every
+/// version is newer than no version
+/// (a-tool-reads-its-version-from-the-package-that-installed-it).
+pub(crate) fn newer(this: Option<&Version>, than: Option<&Version>) -> bool {
+    this > than
 }
 
 /// The record of the newest version that has run as the tool's resident,
@@ -211,17 +208,22 @@ impl fmt::Display for Unread {
 impl std::error::Error for Unread {}
 
 /// Why a tool starts no resident: it is older than the newest version that
-/// has run, or the record of that version does not read
-/// (an-older-client-never-ends-a-newer-resident). Its words name the
-/// record's file, which a person removes to start a resident on purpose.
+/// has run, as a tool of no version is older than every version, or the
+/// record of that version does not read
+/// (an-older-client-never-ends-a-newer-resident,
+/// a-tool-reads-its-version-from-the-package-that-installed-it). Its
+/// words name the record's file, which a person removes to start a
+/// resident on purpose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// The tool's version is older than the record's.
+    /// The tool's version is older than the record's, or the tool gives no
+    /// version and the record is there.
     Older {
-        /// The tool's version.
-        own: Version,
-        /// The record, of a newer version.
-        newest: Newest,
+        /// The tool's version, or none.
+        own: Option<Version>,
+        /// The record, of a newer version, boxed so that a refusal stays
+        /// small beside the start that it answers.
+        newest: Box<Newest>,
         /// The record's file.
         file: PathBuf,
     },
@@ -233,20 +235,28 @@ impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Refused::Older { own, newest, file } => {
-                write!(
-                    f,
-                    "{own} is older than {}, which has run as this resident",
-                    newest.version
-                )?;
+                match own {
+                    Some(own) => write!(f, "{own} is older than {}", newest.version)?,
+                    None => write!(
+                        f,
+                        "this tool gives no version, so it is older than {}",
+                        newest.version
+                    )?,
+                }
+                f.write_str(", which has run as this resident")?;
                 if let Some(program) = &newest.program {
                     write!(f, " ({})", program.display())?;
                 }
                 write!(
                     f,
-                    ": run {} or newer, or remove {} to run {own} on purpose",
+                    ": run {} or newer, or remove {} to run ",
                     newest.version,
                     file.display()
-                )
+                )?;
+                match own {
+                    Some(own) => write!(f, "{own} on purpose"),
+                    None => f.write_str("it on purpose"),
+                }
             }
             Refused::Unread(unread) => write!(f, "{unread}; remove it to start a resident"),
         }
@@ -255,17 +265,20 @@ impl fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// The record in `state`, where a tool of the version `own` may start a
-/// resident, or why it starts none.
-pub(crate) fn admit(state: &Path, own: Option<Version>) -> Result<Option<Newest>, Refused> {
-    let newest = Newest::read(state).map_err(Refused::Unread)?;
-    match (own, newest) {
-        (Some(own), Some(newest)) if own < newest.version => Err(Refused::Older {
-            own,
-            newest,
+/// The record in `state`, where a tool of the version `own`, or of none,
+/// may start a resident, or why it starts none. A tool older than the
+/// record starts none, so a tool of no version starts one only where no
+/// record is there; a record that does not read refuses every tool
+/// (an-older-client-never-ends-a-newer-resident,
+/// a-tool-reads-its-version-from-the-package-that-installed-it).
+pub(crate) fn admit(state: &Path, own: Option<&Version>) -> Result<Option<Newest>, Refused> {
+    match Newest::read(state).map_err(Refused::Unread)? {
+        Some(newest) if older(own, Some(&newest.version)) => Err(Refused::Older {
+            own: own.cloned(),
+            newest: Box::new(newest),
             file: Newest::file(state),
         }),
-        (_, newest) => Ok(newest),
+        newest => Ok(newest),
     }
 }
 
@@ -286,25 +299,36 @@ pub enum Reach {
 
 /// What a client of the version `own` does, given the version that the
 /// resident's `hello` gave, or none where no resident answers, and the
-/// record in the state folder `state`. A client newer than the resident
-/// and not older than the record takes over, and every other client uses
-/// the resident as it is. Where no resident answers, a client starts one
-/// unless it is older than the record or the record does not read.
+/// record in the state folder `state`, in the order where no version is
+/// older than every version
+/// (an-older-client-never-ends-a-newer-resident,
+/// a-tool-reads-its-version-from-the-package-that-installed-it):
+///
+/// | A resident answers | client | Reach |
+/// |---|---|---|
+/// | yes | newer than the resident, and not older than the record | [`Reach::TakeOver`] |
+/// | yes | any other | [`Reach::Use`] |
+/// | no | not older than the record, or no record is there | [`Reach::Start`] |
+/// | no | older than the record, or the record does not read | [`Reach::StartNone`] |
+///
+/// So a client of a version takes over from a resident of no version
+/// where it is not older than the record. A client of no version uses any
+/// resident as it is, and starts one only where no record is there.
 pub fn reach(state: &Path, own: &str, answered: Option<&str>) -> Reach {
     let own = Version::parse(own);
     match answered {
         Some(resident) => {
             let not_older_than_record = match Newest::read(state) {
-                Ok(newest) => !older(own, newest.map(|newest| newest.version)),
+                Ok(newest) => !older(own.as_ref(), newest.as_ref().map(|newest| &newest.version)),
                 Err(_) => false,
             };
-            if newer(own, Version::parse(resident)) && not_older_than_record {
+            if newer(own.as_ref(), Version::parse(resident).as_ref()) && not_older_than_record {
                 Reach::TakeOver
             } else {
                 Reach::Use
             }
         }
-        None => match admit(state, own) {
+        None => match admit(state, own.as_ref()) {
             Ok(_) => Reach::Start,
             Err(refused) => Reach::StartNone(refused),
         },
