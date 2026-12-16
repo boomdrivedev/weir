@@ -161,3 +161,43 @@ fn two_schemas_differ() {
         )
     );
 }
+
+#[test]
+fn two_schemas_grown() {
+    let shared = |definitions: serde_json::Value| {
+        serde_json::to_vec(&serde_json::json!({"$defs": definitions})).unwrap()
+    };
+    let text = serde_json::json!({"type": "string"});
+    let stable = Tree::new()
+        .file(
+            "stores/notes/v1/NoteWritten.schema.json",
+            event("note.write"),
+        )
+        .file("calls/host/v1/Hello.schema.json", event("host.call"))
+        .file(
+            "calls/host/v1/shared.schema.json",
+            shared(serde_json::json!({"text": text})),
+        );
+    let candidate = stable
+        .clone()
+        .file(
+            "stores/notes/v1/NoteArchived.schema.json",
+            event("note.archive"),
+        )
+        .file(
+            "calls/host/v1/shared.schema.json",
+            shared(serde_json::json!({"text": text, "peer": text})),
+        );
+    let compared = compare_sets(&Set::new(stable), STABLE, &Set::new(candidate));
+    assert_eq!(
+        said(&compared),
+        says(
+            &[],
+            &[
+                "calls/host: version 1 grew by the shared definition `peer`",
+                "stores/notes: version 1 grew by the event v1.NoteArchived",
+            ],
+            "calls/host v1, stores/notes v1",
+        )
+    );
+}
