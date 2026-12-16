@@ -167,10 +167,10 @@ fn reads_an_annotated_tag() {
     let alike = repository.stable("v0.1.0");
     assert_eq!(alike.versions, [1]);
     assert_eq!(lines(&alike), Vec::<String>::new());
-    repository.write("v1/NoteArchived.schema.json", &event("a note archived"));
+    repository.write("v1/NoteWritten.schema.json", &event("a note, written"));
     assert_eq!(
         lines(&repository.stable("v0.1.0")),
-        ["v1.NoteArchived: added to version 1 since the stable release v0.1.0"]
+        ["v1.NoteWritten: changed since the stable release v0.1.0"]
     );
 }
 
