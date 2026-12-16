@@ -92,3 +92,19 @@ fn the_key_a_signature_names() {
     );
     assert_eq!(signing_key("no signature"), None);
 }
+
+#[test]
+fn the_key_a_plain_keys_signature_names() {
+    let plain = SoftKey::new(Made::Plain, 3);
+    let named = signing_key(&plain.sign("example", b"an act")).expect("a signer named");
+    assert_eq!(named, plain.public_key());
+    assert_eq!(named.comment(), "");
+    let blob = plain.public_key().to_bytes().unwrap();
+    assert_eq!(
+        key_line(&named),
+        format!(
+            "ssh-ed25519 {}",
+            base64::engine::general_purpose::STANDARD.encode(&blob)
+        )
+    );
+}

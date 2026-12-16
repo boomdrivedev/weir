@@ -13,7 +13,7 @@ use sha2::{Digest as _, Sha256};
 use ssh_key::{HashAlg, PublicKey, SshSig};
 
 use crate::check::{Refusal, USER_PRESENT};
-use crate::key::{SK_ECDSA, SK_ED25519};
+use crate::key::{PLAIN, SK_ECDSA, SK_ED25519};
 
 /// The attested data bit of a passkey's flags, which OpenSSH refuses in a
 /// signature.
@@ -29,19 +29,24 @@ const EXTENSION_DATA: u8 = 0x80;
 pub const PASSKEY: &str = "webauthn-sk-ecdsa-sha2-nistp256@openssh.com";
 
 /// The form of a person's signature, from which a caller shows a person
-/// which key signed, as `(passkey)`.
+/// which key signed, as `(passkey)`. Whether a touch signed the act is
+/// [`crate::verify`]'s answer, from the key, never the form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Form {
     /// A security key's signature, of either security key type.
     SecurityKey,
     /// A passkey's signature, in OpenSSH's form [`PASSKEY`].
     Passkey,
+    /// A plain key's signature, of `ssh-ed25519`, which carries no flags.
+    Plain,
 }
 
 /// The form of `signature`, an armored SSH signature, from the algorithm
 /// of the signature that it wraps: a passkey's for [`PASSKEY`], a
-/// security key's for either security key type, and none for any other
-/// algorithm or for text that is no SSH signature.
+/// security key's for either security key type, a plain key's for
+/// `ssh-ed25519`, and none for any other algorithm, a plain
+/// `ecdsa-sha2-nistp256` key's among them, or for text that is no SSH
+/// signature.
 pub fn form(signature: &str) -> Option<Form> {
     let blob = dearmor(signature).ok()?;
     let envelope = Envelope::read(&blob, false).ok()?;
@@ -50,6 +55,8 @@ pub fn form(signature: &str) -> Option<Form> {
         Some(Form::Passkey)
     } else if algorithm == SK_ED25519.as_bytes() || algorithm == SK_ECDSA.as_bytes() {
         Some(Form::SecurityKey)
+    } else if algorithm == PLAIN.as_bytes() {
+        Some(Form::Plain)
     } else {
         None
     }

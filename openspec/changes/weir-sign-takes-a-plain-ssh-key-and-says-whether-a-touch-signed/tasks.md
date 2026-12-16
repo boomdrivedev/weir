@@ -79,7 +79,7 @@ public item of the crate is marked breaking, as `feat(weir-sign)!:`.
   True when `devenv shell -- moon run sign:test-files -- tests::check`
   and `devenv shell -- moon run sign:test-files -- tests::passkey::the_challenge_of_an_act`
   pass.
-- [ ] 2.2 `Form` gains `Plain`, with its doc, which `form` gives where
+- [x] 2.2 `Form` gains `Plain`, with its doc, which `form` gives where
   the signature that the envelope wraps is of `ssh-ed25519`; any other
   algorithm still has no form, and `form`'s doc says so [4]. In
   `src/tests/passkey.rs`, `the_form_of_each_signature` holds six cases:

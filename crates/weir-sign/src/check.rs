@@ -182,8 +182,9 @@ pub fn verify(
 }
 
 /// The public key that an armored SSH signature names as its signer, with
-/// no comment, where the text is a security key's signature that
-/// `ssh-key` reads or a passkey's whose envelope the crate reads.
+/// no comment, where the text is a security key's or a plain key's
+/// signature that `ssh-key` reads, or a passkey's whose envelope the
+/// crate reads (who-signed-is-read-from-the-key).
 pub fn signing_key(signature: &str) -> Option<PublicKey> {
     if form(signature) == Some(Form::Passkey) {
         return passkey::signing_key(signature);
