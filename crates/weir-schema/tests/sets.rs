@@ -5,7 +5,7 @@
 //! calls to the remote are counted
 //! (weir-checks-and-publishes-each-schema-set,
 //! weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push,
-//! a-released-schema-version-never-changes,
+//! a-released-schema-version-only-grows,
 //! a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta,
 //! a-write-lands-only-on-the-tip-it-was-checked-on). Every other test of
 //! the crate's sets is a unit in `src`, starting no process
@@ -608,6 +608,33 @@ fn stable_a_stable_version_changed() {
         )]
     );
     assert_eq!(tip(&stage.remote, "stable"), Some(a));
+}
+
+#[test]
+fn stable_a_stable_version_grown() {
+    let stage = Stage::new();
+    stage.land(
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v1/NoteArchived.schema.json", NOTE),
+    ];
+    stage.land("beta", &files, &published_as("v1.9.0", "sha256:ab12"));
+
+    let commit = landed(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Stable,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(tip(&stage.remote, "stable"), Some(commit.clone()));
+    assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
 }
 
 #[test]

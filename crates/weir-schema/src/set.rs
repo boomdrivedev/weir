@@ -354,8 +354,8 @@ pub fn beta_check(
 pub enum SetBranch {
     /// `beta`, whose versions may change from one set to the next.
     Beta,
-    /// `stable`, whose versions never change once a set holds them
-    /// (a-released-schema-version-never-changes).
+    /// `stable`, whose versions only grow once a set holds them
+    /// (a-released-schema-version-only-grows).
     Stable,
 }
 
@@ -554,9 +554,10 @@ fn checked(
 /// call. Formed on each tip, it writes nothing where the tip's message
 /// names the same version and digest and its files are the set's. Onto
 /// `stable` it runs, at each try, the set compare against the set at the
-/// tip and the beta check against `beta`'s history, read once since `beta`
-/// only grows, and is refused with each line where either fails
-/// (a-released-schema-version-never-changes,
+/// tip, which passes each version of it that only grew, and the beta check
+/// against `beta`'s history, read once since `beta` only grows, and is
+/// refused with each line where either fails
+/// (a-released-schema-version-only-grows,
 /// a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta,
 /// weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
 pub fn publish(
