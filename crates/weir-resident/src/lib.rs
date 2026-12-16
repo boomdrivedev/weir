@@ -28,7 +28,9 @@
 //!   cloud's refusal of its push, which names the refused event and the
 //!   cloud's reason while the events wait
 //!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
-//!   a-refused-push-waits-on-its-copy-and-is-shown).
+//!   a-refused-push-waits-on-its-copy-and-is-shown). A tool reads the
+//!   events of its store's log by name, in the log's order, whatever
+//!   tables its schema keeps.
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the

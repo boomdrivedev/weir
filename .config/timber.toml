@@ -1,0 +1,54 @@
+# timber's policy for weir, which timber reads at a landed revision of
+# main (`the-policy-is-read-from-a-landed-revision`). timber's publish
+# names, tags and records each version of weir from it, and nothing of
+# weir's tree does (`no-file-of-a-tree-carries-a-version`): each landing on
+# main that changes the component is a version that git-cliff names under
+# the bump below and renders the notes of under cliff.toml, and timber tags
+# the landed commit
+# (`a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it`).
+# The workflow release, .github/workflows/release.yml, publishes each
+# landing and then follows it by the one step of timber's action
+# (`mains-ci-job-runs-timber-follow-after-its-publish`). root:release
+# holds this file and that workflow to the spec versioning
+# (check-release.sh).
+
+# weir, the one component. It packs no output: each tool takes weir's
+# crates by git at one revision of weir
+# (`each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision`),
+# and the cloud builds the weir command from weir's source at one
+# revision, so a version is a name and a tag on the commit that main
+# landed. Its paths are what those builds read of weir's tree: the
+# workspace's manifest and lock, the folder of each member whole, and the
+# conformance pack, which weir-pack's build script builds into the crate
+# (`a-builds-table-of-fixed-bytes-is-no-state`). So a landing of the specs,
+# the shell, the moon configuration or the TypeScript package alone makes
+# no version, and a new crate or a new case of the pack needs no change
+# here. weir has no tag, so its first version is v0.1.0, the initial
+# version timber gives.
+[[component]]
+name = "weir"
+outputs = []
+paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**"]
+prefix = "v"
+
+# weir's bump, the family's: a feature bumps the minor version, and while
+# weir's major version is 0, a breaking change does too, where timber's
+# given rule would make weir 1.0.0 at its first breaking change.
+[version]
+features_always_bump_minor = true
+breaking_always_bump_major = false
+
+# main, the signer of each version's provenance and of each move that
+# the follow makes: the workflow release on main, by the job's ID token
+# (`timber-signs-in-a-ci-job-by-its-workflow-identity`). It claims a
+# promotion too, or the follow's move would be refused.
+[signers.main]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"
+kinds = ["provenance", "promotion"]
+
+# A version of weir counts only with a provenance that main signed, so a
+# version published by hand or from another host counts for nothing. No
+# installation follows a channel of weir: each tool takes its crates by a
+# revision, and the cloud builds the weir command from one.
+[acceptance]
+require = [{ kind = "provenance", signers = ["main"] }]

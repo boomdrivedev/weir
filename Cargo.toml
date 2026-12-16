@@ -39,9 +39,12 @@
 #                          the JSON Schema of its version, which the
 #                          generated Rust calls
 #   crates/weir-sign       a person's act signed at the machine with their
-#                          security key through ssh-keygen, and the check
-#                          of that signature, in the namespace its caller
-#                          gives
+#                          security key or a plain ssh-ed25519 key through
+#                          ssh-keygen, and the check of that signature, a
+#                          security key's, a passkey's or a plain key's,
+#                          in the namespace its caller gives, the person
+#                          present required of the first two, which
+#                          answers whether a touch signed the act
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
 #                          the host's key in its credential store, and
 #                          the calls to the cloud's Worker the key signs
@@ -50,6 +53,12 @@
 #                          own folder, led by one process, and its sync
 #                          with the store's object while host.toml names
 #                          its drive
+#   crates/weir-ledger     the reader of the host's copy of an account's
+#                          ledger: the ledger's events from the published
+#                          schema, the copy's opening, and each team of
+#                          the account with its members at a moment, read
+#                          from the copy's log for every tool that counts
+#                          approvals
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -72,6 +81,7 @@ members = [
   "crates/weir-attach",
   "crates/weir-resident",
   "crates/weir-sign",
+  "crates/weir-ledger",
 ]
 
 [workspace.package]
@@ -170,6 +180,10 @@ zeroize = "1"
 livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+# livestore-sqlite names the query of a store's event log, through which
+# weir-resident reads the events of a store's log by name, in the log's
+# order, whatever tables the tool's schema keeps.
+livestore-sqlite = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
 # The streams and futures of LiveStore's sync backend, at the version

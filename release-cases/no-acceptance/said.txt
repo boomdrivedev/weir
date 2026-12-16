@@ -1,0 +1,2 @@
+release: release-cases/no-acceptance/timber.toml: it gives no [acceptance], where it must give [acceptance] with require = [{ kind = "provenance", signers = ["main"] }], so a version that main did not sign would count
+exit 1

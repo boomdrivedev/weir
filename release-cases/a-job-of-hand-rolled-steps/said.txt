@@ -1,0 +1,8 @@
+release: release-cases/a-job-of-hand-rolled-steps/release.yml: line 22 runs a command, run: curl -fsSL "https://github.com/boomdrivedev/timber/releases/download/v0.18.0/timber-x86_64-linux.tar.gz" | tar -xz, where the action alone installs timber, writes its settings and runs its publish and its follow
+release: release-cases/a-job-of-hand-rolled-steps/release.yml: line 23 runs a command, run: printf '[store]\nregistry = "%s"\n' "$TIMBER_REGISTRY" >timber.toml, where the action alone installs timber, writes its settings and runs its publish and its follow
+release: release-cases/a-job-of-hand-rolled-steps/release.yml: line 24 runs a command, run: ./timber publish "$GITHUB_SHA" --drive "$TIMBER_DRIVE" --json, where the action alone installs timber, writes its settings and runs its publish and its follow
+release: release-cases/a-job-of-hand-rolled-steps/release.yml: line 25 runs a command, run: ./timber follow --component weir "$VERSION" --drive "$TIMBER_DRIVE", where the action alone installs timber, writes its settings and runs its publish and its follow
+release: release-cases/a-job-of-hand-rolled-steps/release.yml: no step uses an action, where its one step uses boomdrivedev/timber-action@v1
+release: release-cases/a-job-of-hand-rolled-steps/release.yml: it holds no line registry: ${{ vars.TIMBER_REGISTRY }}, the registry of timber's store, the action's input
+release: release-cases/a-job-of-hand-rolled-steps/release.yml: it holds no line drive: ${{ vars.TIMBER_DRIVE }}, the drive that a push publishes to, the action's input
+exit 1

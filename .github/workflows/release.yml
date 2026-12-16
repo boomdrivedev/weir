@@ -1,0 +1,50 @@
+# weir's release: at each push to main, timber's publish of the pushed
+# commit and then timber's follow of each version it named, by the one
+# step of timber's own action
+# (mains-ci-job-runs-timber-follow-after-its-publish,
+# timbers-action-is-a-github-marketplace-action). The action installs
+# timber, checks out the repository with its tags, logs in to the
+# registry, writes timber's settings and runs the publish and each
+# follow, so this file holds none of those steps. timber refuses a head
+# that sluice did not land, and fails the job with its words
+# (publish-refuses-a-revision-that-has-not-landed). Otherwise it names
+# the version of weir under .config/timber.toml, renders its notes under
+# cliff.toml and tags the commit that main landed
+# (a-versions-tag-names-the-commit-that-main-landed). root:release holds
+# this file (check-release.sh).
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # The only job of the workflow granted the forge's identity token.
+  # timber signs the publish and each move as main, this workflow on main,
+  # which .config/timber.toml's [signers.main] lists
+  # (timber-signs-in-a-ci-job-by-its-workflow-identity), and the cloud
+  # trades the token for a sync token of the drive's timber store
+  # (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
+  # contents: write lets timber push each version's tag, and packages:
+  # write lets the job's own token push to GitHub's registry
+  # (the-registry-store-on-githubs-registry-asks-to-pull-and-push). The
+  # registry and the drive are the organization's variables. One publish
+  # at a time, none cancelled, so each version is named from the one
+  # before it.
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      packages: write
+    concurrency:
+      group: timber-publish
+      cancel-in-progress: false
+    steps:
+      - uses: boomdrivedev/timber-action@v1
+        with:
+          registry: ${{ vars.TIMBER_REGISTRY }}
+          drive: ${{ vars.TIMBER_DRIVE }}

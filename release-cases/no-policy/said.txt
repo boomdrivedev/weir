@@ -1,0 +1,2 @@
+release: release-cases/no-policy/timber.toml: there is none, so timber would take the whole tree as one component, repository, under its given rule
+exit 1
