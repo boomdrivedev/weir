@@ -45,9 +45,17 @@
 #                          in the namespace its caller gives, the person
 #                          present required of the first two, which
 #                          answers whether a touch signed the act
+#   crates/weir-drive-id   a drive's id key, the drive's id derived from
+#                          it, the act and the proof of a drive's join to
+#                          an Account, and the one check of that proof,
+#                          with no file, clock or random source
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
-#                          the host's key in its credential store, and
-#                          the calls to the cloud's Worker the key signs
+#                          the host's key in its credential store, each
+#                          drive's id key beside it, which makes a host's
+#                          drive, signs its join at the attach and is
+#                          deleted once an account's host.toml lists the
+#                          drive, and the calls to the cloud's Worker the
+#                          key signs
 #   crates/weir-resident   the resident's skeleton, the one crate that
 #                          keeps state: a tool's store for a drive in its
 #                          own folder, led by one process, and its sync
@@ -82,6 +90,7 @@ members = [
   "crates/weir-resident",
   "crates/weir-sign",
   "crates/weir-ledger",
+  "crates/weir-drive-id",
 ]
 
 [workspace.package]
@@ -242,8 +251,10 @@ rustls = { version = "0.23", default-features = false, features = [
   "ring",
   "std",
 ] }
-# A random UUID of version 4, for the ids of a test's messages and notes.
-uuid = { version = "1", features = ["v4"] }
+# A random UUID of version 4, for the ids of a test's messages and notes,
+# and the UUID of version 5, which gives a host's drive's id from its id
+# key's public key (a-drive-keeps-the-id-it-was-made-with-for-life).
+uuid = { version = "1", features = ["v4", "v5"] }
 # SemVer's grammar and precedence, which weir-resident's versions take
 # whole: a tool's version read as SemVer and two versions compared by
 # precedence, a prerelease below its release

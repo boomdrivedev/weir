@@ -16,9 +16,15 @@
 //! folder `credstore.encrypted` inside the tool's folder, so its place
 //! follows from the three parts of its name alone
 //! (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
-//! A key and a secret share the runs of `encrypt` and `decrypt`.
+//! A drive's id key is the credential `weir-drive-key.<drive id>`, in the
+//! folder `credstore.encrypted` beside the host's own `host.toml`, so its
+//! place follows from that path and the drive's id alone
+//! (a-drive-keeps-the-id-it-was-made-with-for-life). Its delete removes the
+//! credential's file and runs nothing; a file that is not there is no key.
+//! A key, a secret and an id key share the runs of `encrypt` and
+//! `decrypt`.
 //!
-//! The key's 64 hex digits, or the secret's bytes as they are, reach
+//! A key's or an id key's 64 hex digits, or a secret's bytes as they are, reach
 //! `systemd-creds` on its standard input and come back on its standard
 //! output, never in an argument, and are read into memory that is wiped.
 //! `systemd-creds` writes the credential file itself, so no file in the
@@ -32,8 +38,10 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use weir_drive_id::DriveIdKey;
 use zeroize::Zeroizing;
 
+use crate::id_key::{IdKeyName, IdKeyStore};
 use crate::key::{HostKey, KeyError, KeyName};
 use crate::keychain::KeyStore;
 use crate::secret::{Secret, SecretName, SecretStore, MOST_SECRET_BYTES};
@@ -89,6 +97,13 @@ impl SystemdCreds {
 
     /// The folder that holds the credential of `name`'s `host.toml`.
     pub(crate) fn folder(name: &KeyName) -> PathBuf {
+        let path = name.path();
+        path.parent().unwrap_or(path).join(SystemdCreds::FOLDER)
+    }
+
+    /// The folder, beside the host's own `host.toml`, that holds the
+    /// credential of the id key `name`.
+    pub(crate) fn id_key_folder(name: &IdKeyName) -> PathBuf {
         let path = name.path();
         path.parent().unwrap_or(path).join(SystemdCreds::FOLDER)
     }
@@ -230,6 +245,42 @@ impl SecretStore for SystemdCreds {
                 why: format!(
                     "gave a credential that is not a tool's secret of 1 to {MOST_SECRET_BYTES} bytes"
                 ),
+            }),
+        }
+    }
+}
+
+impl IdKeyStore for SystemdCreds {
+    fn keep_id_key(&self, name: &IdKeyName, key: &DriveIdKey) -> Result<(), KeyError> {
+        let folder = SystemdCreds::id_key_folder(name);
+        self.encrypt(&folder, &name.credential(), key.secret_hex().as_bytes())
+    }
+
+    fn read_id_key(&self, name: &IdKeyName) -> Result<Option<DriveIdKey>, KeyError> {
+        let folder = SystemdCreds::id_key_folder(name);
+        let Some(output) = self.decrypt(&folder, &name.credential())? else {
+            return Ok(None);
+        };
+        let text = std::str::from_utf8(&output).ok();
+        match text.and_then(DriveIdKey::from_secret_hex) {
+            Some(key) => Ok(Some(key)),
+            None => Err(KeyError::Store {
+                run: "systemd-creds decrypt".to_string(),
+                why: "gave a credential that is not a drive's id key of 64 hex digits".to_string(),
+            }),
+        }
+    }
+
+    /// Removes the credential's file, which runs nothing: a file that is
+    /// not there answers that no key was kept.
+    fn delete_id_key(&self, name: &IdKeyName) -> Result<bool, KeyError> {
+        let file = SystemdCreds::id_key_folder(name).join(name.credential());
+        match std::fs::remove_file(&file) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(KeyError::Store {
+                run: format!("removing {}", file.display()),
+                why: format!("failed: {}", error.kind()),
             }),
         }
     }
