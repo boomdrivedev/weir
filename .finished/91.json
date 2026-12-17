@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 91,
+  "branch": "bolt/weir-signs-each-drives-join-with-its-id-key",
+  "head": "48b8cd37b0ab2aba5b712937e28ea3c1088643db",
+  "from": {
+    "agent": "change/weir-makes-each-drives-id-key-and-signs-its-join",
+    "worktree": "change/weir-makes-each-drives-id-key-and-signs-its-join",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-makes-each-drives-id-key-and-signs-its-join",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-17T18:47:06Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "0de670ea0700df32aa0c18819ec2ec0da7a4c1e8",
+    "on": "7f6a346758adae3d8d240290686a8fac5033e883",
+    "submissions": [
+      91
+    ]
+  },
+  "result": "passed",
+  "landed_as": "63fdf09d203f15342774732eb7ab1cbbcf60e56f",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 25000,
+  "span": "00-19e24ba7ee8a0700efc4d29fe906afe1-dd4f9d436eda9a36-01"
+}
