@@ -21,6 +21,8 @@ weir-sign = { path = "../weir-sign" }
 # Every id, every signed join and its check as property tests over random
 # seeds and Account ids (a-rule-over-every-input-is-one-property-test).
 proptest.workspace = true
+# The base64 forms of a key's private half that no debug form holds.
+base64.workspace = true
 
 [lib]
 doctest = false

@@ -37,7 +37,7 @@ bytes (`no-credential-in-the-repository`).
   `devenv shell -- moon run drive-id:typecheck drive-id:lint root:lint-licenses root:lint-toml root:lint-yaml`
   passes and `devenv shell -- moon run drive-id:test-files -- tests::names`
   passes.
-- [ ] 1.2 The id key and its id, as design decisions 2 and 3 give them:
+- [x] 1.2 The id key and its id, as design decisions 2 and 3 give them:
   `DriveIdKey::from_seed`, its public half, `line()`, `id()`, its
   private half as 64 lowercase hex digits and back in memory that is
   wiped, and its debug form `DriveIdKey(<id>)`; `drive_id_of`, the

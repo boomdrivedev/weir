@@ -3729,6 +3729,7 @@ dependencies = [
 name = "weir-drive-id"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "proptest",
  "ssh-key",
  "uuid",

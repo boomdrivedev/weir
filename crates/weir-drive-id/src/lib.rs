@@ -34,5 +34,9 @@
 //! private half (no-record-of-weirs-holds-a-secret).
 #![deny(missing_docs)]
 
+mod key;
+
+pub use key::{drive_id_of, is_host_drive_id, DriveIdKey, ID_NAMESPACE};
+
 #[cfg(test)]
 mod tests;
