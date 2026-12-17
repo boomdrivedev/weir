@@ -5,6 +5,9 @@
 
 use std::path::Path;
 
+use weir_drive_id::DriveIdKey;
+
+use super::key::RFC_8032_SECRET;
 use crate::{IdKeyError, IdKeyName};
 
 /// The id of the drive of RFC 8032's first test key.
@@ -12,6 +15,19 @@ pub(crate) const FIRST_ID: &str = "18bff7b3-2316-55de-aade-38259fb31fd0";
 
 /// The path of a host's own `host.toml` that the tests name.
 pub(crate) const OWN_HOST_TOML: &str = "/Users/example/.config/attach/host.toml";
+
+/// RFC 8032's first test key, as a drive's id key.
+pub(crate) fn rfc_8032_id_key() -> DriveIdKey {
+    DriveIdKey::from_seed(&RFC_8032_SECRET)
+}
+
+/// A drive's id key made from 32 bytes of the operating system's random
+/// source.
+pub(crate) fn random_id_key() -> DriveIdKey {
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).unwrap();
+    DriveIdKey::from_seed(&seed)
+}
 
 #[test]
 fn name_the_names_of_an_id_key() {

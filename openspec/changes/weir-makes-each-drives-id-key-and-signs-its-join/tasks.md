@@ -92,7 +92,7 @@ bytes (`no-credential-in-the-repository`).
   refused", each test prefixed `name_`. True when
   `devenv shell -- moon run attach:test-files -- tests::id_key::name_`
   passes.
-- [ ] 2.3 `Keychain` implements `IdKeyStore` through `/usr/bin/security`
+- [x] 2.3 `Keychain` implements `IdKeyStore` through `/usr/bin/security`
   alone, as design decision 6 gives it: the keep's line on the standard
   input of `security -i`, the read, and the delete by
   `delete-generic-password`, exit 44 read as no key. `src/tests/keychain.rs`
