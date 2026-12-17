@@ -85,7 +85,7 @@ bytes (`no-credential-in-the-repository`).
   (`a-test-tasks-key-changes-only-with-what-its-tests-read`). True when
   `devenv shell -- moon run attach:typecheck resident:typecheck ledger:typecheck root:lint-yaml`
   passes.
-- [ ] 2.2 A new `src/id_key.rs` holds `IdKeyName::of(path, drive)`, the
+- [x] 2.2 A new `src/id_key.rs` holds `IdKeyName::of(path, drive)`, the
   trait `IdKeyStore` and `IdKeyError`, as design decisions 6 and 10 give
   them, and `src/lib.rs` exports them. `src/tests/id_key.rs`, listed in
   `src/tests/mod.rs`, holds "The names of an id key" and "Names that are

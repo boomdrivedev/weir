@@ -85,6 +85,7 @@ mod drives;
 mod error;
 mod files;
 mod follows;
+mod id_key;
 mod key;
 mod keychain;
 mod origin;
@@ -110,6 +111,7 @@ pub use drives::{
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
 pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
+pub use id_key::{IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use origin::{Origin, OriginError};
