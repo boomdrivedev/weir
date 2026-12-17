@@ -18,6 +18,8 @@ mod downloads;
 mod drives;
 mod follows;
 mod id_key;
+#[cfg(unix)]
+mod joins;
 mod key;
 mod keychain;
 mod limit;

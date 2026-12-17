@@ -137,7 +137,7 @@ bytes (`no-credential-in-the-repository`).
 
 ## 4. weir-attach signs each join and deletes a joined drive's key
 
-- [ ] 4.1 A new `src/joins.rs` holds `join_proofs(folder, account,
+- [x] 4.1 A new `src/joins.rs` holds `join_proofs(folder, account,
   store)` and `DriveJoin`, as design decision 8 gives them, and
   `src/lib.rs` exports them. `src/tests/joins.rs` holds "Two drives of
   the host", which holds each proof to `weir_drive_id::check_join`,
