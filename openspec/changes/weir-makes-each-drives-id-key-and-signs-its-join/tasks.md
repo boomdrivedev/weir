@@ -16,7 +16,7 @@ bytes (`no-credential-in-the-repository`).
 
 ## 1. The crate weir-drive-id
 
-- [ ] 1.1 `crates/weir-drive-id` stands as design decision 1 gives it:
+- [x] 1.1 `crates/weir-drive-id` stands as design decision 1 gives it:
   its `Cargo.toml` with a `description`, the workspace's edition and
   licence, `ssh-key`, `uuid`, `zeroize` and `weir-sign` (by path) among
   its dependencies, `proptest` among its dev-dependencies,
