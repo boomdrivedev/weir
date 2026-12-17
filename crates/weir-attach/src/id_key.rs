@@ -22,6 +22,8 @@ use weir_drive_id::{is_host_drive_id, DriveIdKey, NoAct};
 
 use crate::attachment::AttachmentError;
 use crate::key::{path_bytes, KeyError};
+use crate::keychain::Keychain;
+use crate::systemd::SystemdCreds;
 
 /// The start of the keychain's service, and of the Linux credential's
 /// name, of every drive's id key: `weir-drive-key.<drive id>`. No host's
@@ -106,6 +108,25 @@ pub trait IdKeyStore: Send + Sync {
     /// Deletes the key kept under `name`, and answers whether one was
     /// there. A name that holds no key is no error.
     fn delete_id_key(&self, name: &IdKeyName) -> Result<bool, KeyError>;
+}
+
+/// The store of drives' id keys for the operating system `os`, spelled as
+/// `std::env::consts::OS` spells it: the keychain for `macos`, and the
+/// user's `systemd-creds` for `linux`, refused where it is older than
+/// systemd 256 or cannot be run. Any other operating system is refused by
+/// name, so no id key is ever kept anywhere else
+/// (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+pub fn id_key_store_for(os: &str) -> Result<Box<dyn IdKeyStore>, KeyError> {
+    match os {
+        "macos" => Ok(Box::new(Keychain::default_keychain())),
+        "linux" => Ok(Box::new(SystemdCreds::for_user()?)),
+        other => Err(KeyError::NoStore(other.to_string())),
+    }
+}
+
+/// The store of drives' id keys for the operating system this runs on.
+pub fn id_key_store() -> Result<Box<dyn IdKeyStore>, KeyError> {
+    id_key_store_for(std::env::consts::OS)
 }
 
 /// Why weir could not name, keep, read or delete a drive's id key, make a

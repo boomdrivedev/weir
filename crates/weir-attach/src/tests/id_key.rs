@@ -8,7 +8,7 @@ use std::path::Path;
 use weir_drive_id::DriveIdKey;
 
 use super::key::RFC_8032_SECRET;
-use crate::{IdKeyError, IdKeyName};
+use crate::{id_key_store_for, IdKeyError, IdKeyName, KeyError};
 
 /// The id of the drive of RFC 8032's first test key.
 pub(crate) const FIRST_ID: &str = "18bff7b3-2316-55de-aade-38259fb31fd0";
@@ -59,4 +59,18 @@ fn name_names_that_are_refused() {
         "{error:?}"
     );
     assert!(error.to_string().starts_with("0193-c2 "), "{error}");
+}
+
+#[test]
+fn store_another_operating_system() {
+    let scratch = tempfile::tempdir().unwrap();
+    let Err(error) = id_key_store_for("freebsd") else {
+        panic!("a store of id keys on freebsd");
+    };
+    assert_eq!(error, KeyError::NoStore("freebsd".into()));
+    let words = error.to_string();
+    for part in ["freebsd", "the macOS keychain", "systemd-creds"] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
+    assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0);
 }

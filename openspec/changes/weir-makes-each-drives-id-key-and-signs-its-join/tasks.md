@@ -111,7 +111,7 @@ bytes (`no-credential-in-the-repository`).
   delete of no key", each test prefixed `id_key_`. True when
   `devenv shell -- moon run attach:test-files -- tests::systemd::id_key_`
   passes.
-- [ ] 2.5 `id_key_store()` and `id_key_store_for(os)` give the keychain
+- [x] 2.5 `id_key_store()` and `id_key_store_for(os)` give the keychain
   for `macos`, open `SystemdCreds::for_user` for `linux`, and refuse any
   other operating system with the words of `KeyError::NoStore`, and
   `src/lib.rs` exports both. `src/tests/id_key.rs` holds "Another
