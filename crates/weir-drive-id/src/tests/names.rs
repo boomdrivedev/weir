@@ -50,7 +50,18 @@ fn files(dir: &Path, found: &mut Vec<(String, String)>) {
 fn the_code_names_no_tool_of_the_family() {
     let mut found = Vec::new();
     files(Path::new(env!("CARGO_MANIFEST_DIR")), &mut found);
-    for read in ["src/lib.rs", "src/tests/mod.rs", "Cargo.toml", "moon.yml"] {
+    for read in [
+        "src/lib.rs",
+        "src/key.rs",
+        "src/join.rs",
+        "src/check.rs",
+        "src/tests/mod.rs",
+        "src/tests/key.rs",
+        "src/tests/join.rs",
+        "src/tests/check.rs",
+        "Cargo.toml",
+        "moon.yml",
+    ] {
         assert!(
             found.iter().any(|(path, _)| path.ends_with(read)),
             "{read} was not read"

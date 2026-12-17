@@ -34,9 +34,11 @@
 //! private half (no-record-of-weirs-holds-a-secret).
 #![deny(missing_docs)]
 
+mod check;
 mod join;
 mod key;
 
+pub use check::{check_join, Refusal};
 pub use join::{act, JoinProof, NoAct, FORMAT, NAMESPACE};
 pub use key::{drive_id_of, is_host_drive_id, DriveIdKey, ID_NAMESPACE};
 

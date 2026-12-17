@@ -60,7 +60,7 @@ bytes (`no-credential-in-the-repository`).
   prefixed `join_`. True when
   `devenv shell -- moon run drive-id:test-files -- tests::join::join_`
   passes.
-- [ ] 1.4 The check, as design decision 5 gives it:
+- [x] 1.4 The check, as design decision 5 gives it:
   `check_join(drive, account, key, proof)` and its `Refusal`, one case
   for each check in order, the last carrying `weir_sign::Refusal` whole,
   each with words that name what fails. `src/tests/check.rs` holds the
