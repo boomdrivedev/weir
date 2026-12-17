@@ -65,7 +65,7 @@ fn make_a_drive_made_in_an_empty_folder() {
     let own = read_own_drives(&scratch.path().join("host.toml"))
         .unwrap()
         .unwrap();
-    assert_eq!(own.drives, [made.clone()]);
+    assert_eq!(own.drives, std::slice::from_ref(&made));
     assert_eq!(
         store.asks(),
         [format!("keep {}", made.id), format!("read {}", made.id)]

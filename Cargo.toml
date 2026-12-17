@@ -50,8 +50,12 @@
 #                          an Account, and the one check of that proof,
 #                          with no file, clock or random source
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
-#                          the host's key in its credential store, and
-#                          the calls to the cloud's Worker the key signs
+#                          the host's key in its credential store, each
+#                          drive's id key beside it, which makes a host's
+#                          drive, signs its join at the attach and is
+#                          deleted once an account's host.toml lists the
+#                          drive, and the calls to the cloud's Worker the
+#                          key signs
 #   crates/weir-resident   the resident's skeleton, the one crate that
 #                          keeps state: a tool's store for a drive in its
 #                          own folder, led by one process, and its sync

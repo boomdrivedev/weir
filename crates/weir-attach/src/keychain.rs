@@ -7,13 +7,20 @@
 //! account the digest of the tool's folder, and it holds the secret in
 //! standard base64 with padding
 //! (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
-//! On Linux the key and a secret are each a credential that the user's
+//! A drive's id key is kept beside them, as an [`crate::IdKeyStore`],
+//! through the same runs: the item's service is `weir-drive-key.<drive
+//! id>`, its account the digest of the path of the host's own `host.toml`,
+//! and it holds the key's 64 hex digits. Its delete runs `security
+//! delete-generic-password`, which ends with 44 where no item is, read as
+//! no key (a-drive-keeps-the-id-it-was-made-with-for-life,
+//! a-hosts-key-is-kept-under-the-path-of-its-host-toml). On Linux the key,
+//! a secret and an id key are each a credential that the user's
 //! `systemd-creds` encrypts, in [`crate::SystemdCreds`].
 //!
 //! A keychain item's access list trusts the program that created it. An
 //! item that `/usr/bin/security` created can therefore be read back by it
-//! without a prompt, whichever version of a tool runs it. The key or the
-//! secret is written to the standard input of `security -i`, never placed
+//! without a prompt, whichever version of a tool runs it. The key, the
+//! secret or the id key is written to the standard input of `security -i`, never placed
 //! on a command line (no-record-of-weirs-holds-a-secret), and is read from
 //! its standard output into memory that is wiped. `security -i` reads 4096
 //! bytes of a line whole, and the bounds of a secret's names and length

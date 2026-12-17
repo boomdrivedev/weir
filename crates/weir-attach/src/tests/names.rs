@@ -94,9 +94,15 @@ fn the_code_names_no_tool_of_the_family() {
         "src/socket.rs",
         "src/drives.rs",
         "src/resolve.rs",
+        "src/id_key.rs",
+        "src/make.rs",
+        "src/joins.rs",
         "src/tests/socket.rs",
         "src/tests/drives.rs",
         "src/tests/resolve.rs",
+        "src/tests/id_key.rs",
+        "src/tests/make.rs",
+        "src/tests/joins.rs",
         "tests/cloud.rs",
     ] {
         assert!(

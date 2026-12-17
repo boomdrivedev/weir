@@ -151,7 +151,7 @@ bytes (`no-credential-in-the-repository`).
   made" and "A second delete", each test prefixed `forget_`. True when
   `devenv shell -- moon run attach:test-files -- tests::joins::forget_`
   passes.
-- [ ] 4.3 The docs say that weir keeps each drive's id key, makes a
+- [x] 4.3 The docs say that weir keeps each drive's id key, makes a
   host's drive, signs each drive's join at the attach and deletes a
   joined drive's key: the crate doc of `src/lib.rs`, the docs of
   `src/id_key.rs`, `src/make.rs`, `src/joins.rs`, `src/keychain.rs` and

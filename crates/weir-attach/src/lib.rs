@@ -23,6 +23,21 @@
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
 //!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+//! - Each drive that the host makes has an id key, an Ed25519 key made on
+//!   the host, whose public half gives the drive's id, as the crate
+//!   `weir_drive_id` derives it (a-drive-keeps-the-id-it-was-made-with-for-life).
+//!   The key is kept in the host's credential store beside the host's key,
+//!   under the path of the host's own `host.toml` and the drive's id, and
+//!   read back before the drive is made
+//!   (a-hosts-key-is-kept-under-the-path-of-its-host-toml,
+//!   weir-attach-reads-back-each-secret-it-keeps). [`make_drive`] makes a
+//!   host's drive with its key and adds its table to the host's own
+//!   `host.toml`, keeping the file's text
+//!   (host-toml-lists-every-drive-the-host-keeps). [`join_proofs`] signs
+//!   each drive's join to an Account at the attach with its key
+//!   (the-first-run-offers-to-join-each-drive-the-machine-keeps), and
+//!   [`forget_joined_id_keys`] deletes the key of each drive that an
+//!   account's `host.toml` lists, since the Account holds the drive.
 //! - A tool's named secret, such as a person's sign-in to a service that
 //!   the tool reads, of 1 to 2048 bytes, is kept in the same credential
 //!   store beside the host's key, under three parts its caller gives: the

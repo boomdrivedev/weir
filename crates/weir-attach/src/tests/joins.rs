@@ -153,7 +153,7 @@ fn forget_a_joined_drive() {
     );
     account(scratch.path(), "acct-1", &drive(&d1.id, ""));
     let forgotten = forget_joined_id_keys(scratch.path(), &store).unwrap();
-    assert_eq!(forgotten, [d1.id.clone()]);
+    assert_eq!(forgotten, std::slice::from_ref(&d1.id));
     assert_eq!(store.kept(&key_name(scratch.path(), &d1.id)), None);
     assert!(store.kept(&key_name(scratch.path(), &d2.id)).is_some());
 }
@@ -180,7 +180,7 @@ fn forget_a_second_delete() {
     account(scratch.path(), "acct-1", &drive(&d1.id, ""));
     assert_eq!(
         forget_joined_id_keys(scratch.path(), &store).unwrap(),
-        [d1.id.clone()]
+        std::slice::from_ref(&d1.id)
     );
     assert_eq!(
         forget_joined_id_keys(scratch.path(), &store).unwrap(),

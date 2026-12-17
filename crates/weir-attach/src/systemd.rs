@@ -16,9 +16,15 @@
 //! folder `credstore.encrypted` inside the tool's folder, so its place
 //! follows from the three parts of its name alone
 //! (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
-//! A key and a secret share the runs of `encrypt` and `decrypt`.
+//! A drive's id key is the credential `weir-drive-key.<drive id>`, in the
+//! folder `credstore.encrypted` beside the host's own `host.toml`, so its
+//! place follows from that path and the drive's id alone
+//! (a-drive-keeps-the-id-it-was-made-with-for-life). Its delete removes the
+//! credential's file and runs nothing; a file that is not there is no key.
+//! A key, a secret and an id key share the runs of `encrypt` and
+//! `decrypt`.
 //!
-//! The key's 64 hex digits, or the secret's bytes as they are, reach
+//! A key's or an id key's 64 hex digits, or a secret's bytes as they are, reach
 //! `systemd-creds` on its standard input and come back on its standard
 //! output, never in an argument, and are read into memory that is wiped.
 //! `systemd-creds` writes the credential file itself, so no file in the
