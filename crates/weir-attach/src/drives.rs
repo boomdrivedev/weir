@@ -94,7 +94,7 @@ pub fn read_own_drives(path: &Path) -> Result<Option<OwnDrives>, AttachmentError
 
 /// Parses `text` as the host's own `host.toml`, or gives every problem
 /// with it.
-fn parse_own(text: &str) -> Result<OwnDrives, Vec<Refusal>> {
+pub(crate) fn parse_own(text: &str) -> Result<OwnDrives, Vec<Refusal>> {
     let mut table: toml::Table = match toml::from_str(text) {
         Ok(table) => table,
         Err(error) => {

@@ -8,9 +8,10 @@
 
 use std::path::{Path, PathBuf};
 
+use super::id_key::{random_id_key, rfc_8032_id_key, FIRST_ID, OWN_HOST_TOML};
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
 use super::secret::{encodings, largest, sign_in, FOLDER, NO_CREDENTIAL};
-use crate::{credential_store_for, KeyError, KeyName, Keychain, Secret, SecretName};
+use crate::{credential_store_for, IdKeyName, KeyError, KeyName, Keychain, Secret, SecretName};
 
 #[test]
 fn the_key_on_no_command_line() {
@@ -57,6 +58,64 @@ fn the_key_on_no_command_line() {
             "-w"
         ]
     );
+}
+
+#[test]
+fn id_key_the_id_key_on_no_command_line() {
+    use base64::Engine;
+    let name = IdKeyName::of(Path::new(OWN_HOST_TOML), FIRST_ID).unwrap();
+    let keychain = Keychain::default_keychain();
+    let (args, input) = keychain.keep_id_key_run(&name, &rfc_8032_id_key()).unwrap();
+    let hex: String = RFC_8032_SECRET.iter().map(|b| format!("{b:02x}")).collect();
+    let encodings = [
+        hex.clone(),
+        hex.to_uppercase(),
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(RFC_8032_SECRET),
+        base64::engine::general_purpose::STANDARD.encode(RFC_8032_SECRET),
+        String::from_utf8_lossy(&RFC_8032_SECRET).into_owned(),
+    ];
+    let line = |args: Vec<std::ffi::OsString>| -> Vec<String> {
+        args.iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect()
+    };
+    let keep = line(args);
+    assert_eq!(keep, ["-i"]);
+    assert_eq!(
+        input.as_str(),
+        format!(
+            "add-generic-password -U -s weir-drive-key.{FIRST_ID} -a 453ff9fd258fac04eb4e39410d954cb68ffc7ad7b168eb9f941e2a32aacdb405 -w {hex}\n"
+        )
+    );
+    let read = line(keychain.read_id_key_run(&name).unwrap());
+    let delete = line(keychain.delete_id_key_run(&name).unwrap());
+    let service = format!("weir-drive-key.{FIRST_ID}");
+    assert_eq!(
+        read,
+        [
+            "find-generic-password",
+            "-s",
+            &service,
+            "-a",
+            name.account(),
+            "-w"
+        ]
+    );
+    assert_eq!(
+        delete,
+        [
+            "delete-generic-password",
+            "-s",
+            &service,
+            "-a",
+            name.account()
+        ]
+    );
+    for arg in keep.iter().chain(&read).chain(&delete) {
+        for encoding in &encodings {
+            assert!(!arg.contains(encoding.as_str()), "{arg}");
+        }
+    }
 }
 
 #[test]
@@ -325,4 +384,29 @@ fn a_secret_and_a_hosts_key_in_one_folder() {
         store.read_secret(&sign_in(Path::new(FOLDER))).unwrap(),
         Some(secret)
     );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn id_key_an_id_key_kept_read_back_and_deleted() {
+    use crate::IdKeyStore;
+    let keychain = TestKeychain::make();
+    let store = Keychain::at(&keychain.path);
+    let key = random_id_key();
+    let name = IdKeyName::of(Path::new(OWN_HOST_TOML), &key.id()).unwrap();
+    store.keep_id_key(&name, &key).unwrap();
+    assert_eq!(store.read_id_key(&name).unwrap(), Some(key));
+    assert!(store.delete_id_key(&name).unwrap(), "no key was deleted");
+    assert_eq!(store.read_id_key(&name).unwrap(), None);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn id_key_a_delete_of_no_key() {
+    use crate::IdKeyStore;
+    let keychain = TestKeychain::make();
+    let store = Keychain::at(&keychain.path);
+    let name = IdKeyName::of(Path::new(OWN_HOST_TOML), FIRST_ID).unwrap();
+    assert!(!store.delete_id_key(&name).unwrap(), "a key was deleted");
+    assert_eq!(store.read_id_key(&name).unwrap(), None);
 }
