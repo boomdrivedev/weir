@@ -49,7 +49,7 @@ bytes (`no-credential-in-the-repository`).
   test prefixed `key_`. True when
   `devenv shell -- moon run drive-id:test-files -- tests::key::key_`
   passes.
-- [ ] 1.3 The act and the proof, as design decisions 4 and 5 give them:
+- [x] 1.3 The act and the proof, as design decisions 4 and 5 give them:
   `act(drive, account)`, which refuses an empty Account's id and one
   that holds a NUL byte, naming it, and `DriveIdKey::sign_join(account)`,
   which gives a `JoinProof` of the drive's id, the key's line and the

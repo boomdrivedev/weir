@@ -86,6 +86,11 @@ impl DriveIdKey {
         }
         Some(DriveIdKey::from_seed(&bytes))
     }
+
+    /// The key as `ssh-key`'s Ed25519 key pair, which signs in the process.
+    pub(crate) fn keypair(&self) -> &Ed25519Keypair {
+        &self.0
+    }
 }
 
 impl PartialEq for DriveIdKey {

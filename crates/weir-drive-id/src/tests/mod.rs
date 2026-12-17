@@ -6,6 +6,7 @@
 
 use crate::DriveIdKey;
 
+mod join;
 mod key;
 mod names;
 
