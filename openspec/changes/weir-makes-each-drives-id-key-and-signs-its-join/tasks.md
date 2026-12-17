@@ -101,7 +101,7 @@ bytes (`no-credential-in-the-repository`).
   and "A delete of no key", each test prefixed `id_key_`. True when
   `devenv shell -- moon run attach:test-files -- tests::keychain::id_key_`
   passes.
-- [ ] 2.4 `SystemdCreds` implements `IdKeyStore`, as design decision 6
+- [x] 2.4 `SystemdCreds` implements `IdKeyStore`, as design decision 6
   gives it: the credential `weir-drive-key.<drive id>` in
   `credstore.encrypted` beside the host's own `host.toml`, kept and read
   by the host's key's runs, and deleted by removing its file, a file not

@@ -20,12 +20,14 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 
+use super::id_key::{random_id_key, rfc_8032_id_key};
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
 use super::secret::{encodings, largest, random, sign_in, NO_CREDENTIAL};
 use crate::{
-    keep_secret_and_read_back, HostKey, KeyError, KeyName, KeyStore, Secret, SecretName,
-    SecretStore, SystemdCreds,
+    keep_secret_and_read_back, HostKey, IdKeyName, IdKeyStore, KeyError, KeyName, KeyStore, Secret,
+    SecretName, SecretStore, SystemdCreds,
 };
+use weir_drive_id::DriveIdKey;
 
 /// A folder of the test's own: the script that stands in for
 /// `systemd-creds`, and, apart from it, the folder of a `host.toml`.
@@ -90,6 +92,12 @@ impl Host {
     /// What `encrypt` read on standard input, every run's in turn.
     fn stdin(&self) -> Vec<u8> {
         std::fs::read(self.scratch.path().join("program").join("stdin")).unwrap()
+    }
+
+    /// The name of `key`'s id key, for the host's own `host.toml` in
+    /// [`Host::folder`].
+    fn id_key_name(&self, key: &DriveIdKey) -> IdKeyName {
+        IdKeyName::of(&self.folder().join("host.toml"), &key.id()).unwrap()
     }
 
     /// The secret `sign-in` of the tool `example` in [`Host::folder`].
@@ -448,4 +456,84 @@ fn a_secret_and_a_hosts_key_in_one_folder() {
     );
     let files = files_under(&host.folder().join("credstore.encrypted"));
     assert_eq!(files.len(), 2, "{files:?}");
+}
+
+#[test]
+fn id_key_an_id_key_kept_read_back_and_deleted() {
+    let host = Host::new();
+    let store = host.store();
+    let key = random_id_key();
+    let name = host.id_key_name(&key);
+    store.keep_id_key(&name, &key).unwrap();
+    assert_eq!(store.read_id_key(&name).unwrap(), Some(key.clone()));
+    let file = host
+        .folder()
+        .join("credstore.encrypted")
+        .join(format!("weir-drive-key.{}", key.id()));
+    assert!(file.is_file(), "no credential at {}", file.display());
+    assert!(store.delete_id_key(&name).unwrap(), "no key was deleted");
+    assert!(!file.exists(), "{} is there", file.display());
+    assert_eq!(store.read_id_key(&name).unwrap(), None);
+    assert_eq!(
+        host.calls(),
+        format!(
+            "--version\n\
+             encrypt --user --name=weir-drive-key.{id} - {file}\n\
+             decrypt --user --name=weir-drive-key.{id} {file} -\n",
+            id = key.id(),
+            file = file.display()
+        )
+    );
+}
+
+#[test]
+fn id_key_the_id_key_on_no_command_line_and_in_no_clear_file() {
+    let host = Host::new();
+    let key = rfc_8032_id_key();
+    let name = host.id_key_name(&key);
+    let store = host.store();
+    store.keep_id_key(&name, &key).unwrap();
+    assert_eq!(store.read_id_key(&name).unwrap(), Some(key.clone()));
+    let hex = key.secret_hex().to_string();
+    assert_eq!(
+        host.stdin(),
+        hex.as_bytes(),
+        "encrypt reads the key's digits"
+    );
+    let encodings = [
+        hex.clone(),
+        hex.to_uppercase(),
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(RFC_8032_SECRET),
+        base64::engine::general_purpose::STANDARD.encode(RFC_8032_SECRET),
+    ];
+    let calls = host.calls();
+    for encoding in &encodings {
+        assert!(!calls.contains(encoding.as_str()), "{calls}");
+    }
+    let files = files_under(&host.folder());
+    assert_eq!(files.len(), 1, "{files:?}");
+    for file in files {
+        let bytes = std::fs::read(&file).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        for encoding in &encodings {
+            assert!(!text.contains(encoding.as_str()), "{}", file.display());
+        }
+        assert!(
+            !bytes.windows(32).any(|window| window == RFC_8032_SECRET),
+            "{} holds the key's bytes",
+            file.display()
+        );
+    }
+}
+
+#[test]
+fn id_key_a_delete_of_no_key() {
+    let host = Host::new();
+    let name = host.id_key_name(&rfc_8032_id_key());
+    assert!(
+        !host.store().delete_id_key(&name).unwrap(),
+        "a key was deleted"
+    );
+    assert_eq!(host.calls(), "--version\n");
+    assert!(!host.folder().exists(), "a delete made a folder");
 }
