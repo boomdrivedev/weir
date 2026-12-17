@@ -122,7 +122,7 @@ bytes (`no-credential-in-the-repository`).
 
 ## 3. weir-attach makes a host's drive
 
-- [ ] 3.1 A new `src/make.rs` holds `make_drive(folder, name,
+- [x] 3.1 A new `src/make.rs` holds `make_drive(folder, name,
   repositories, store)`, as design decision 7 gives it, and `src/lib.rs`
   exports it. `src/tests/mod.rs` gains an `IdKeyStore` of the tests' own
   that keeps keys in memory, records each ask, and can be told to give

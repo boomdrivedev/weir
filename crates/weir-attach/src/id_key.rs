@@ -147,6 +147,9 @@ pub enum IdKeyError {
     /// The drive's id is no host's drive's id: no lower-case UUID of
     /// version 5.
     NoHostDrive(String),
+    /// The operating system's random source gave no bytes for a drive's
+    /// id key.
+    Random(String),
     /// The drive's name is empty.
     EmptyName,
     /// A drive that the host keeps already has the name.
@@ -186,6 +189,10 @@ impl fmt::Display for IdKeyError {
             IdKeyError::NoHostDrive(drive) => write!(
                 f,
                 "{drive} is no host's drive's id: a drive's id key gives its drive a lower-case UUID of version 5"
+            ),
+            IdKeyError::Random(error) => write!(
+                f,
+                "the operating system's random source gave no bytes for a drive's id key: {error}"
             ),
             IdKeyError::EmptyName => write!(f, "a drive's name is empty"),
             IdKeyError::NameTaken { name, drive } => write!(

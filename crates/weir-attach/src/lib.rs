@@ -88,6 +88,7 @@ mod follows;
 mod id_key;
 mod key;
 mod keychain;
+mod make;
 mod origin;
 mod policy;
 mod resolve;
@@ -116,6 +117,7 @@ pub use id_key::{
 };
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
+pub use make::make_drive;
 pub use origin::{Origin, OriginError};
 pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
 pub use secret::{
