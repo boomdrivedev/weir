@@ -3,8 +3,9 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # weir-attach: a host's attachment to the cloud, its key, and its calls to
 # the cloud's Worker (a-host-has-no-runner). There is one task per check
 # (one-task-per-check), and each declares every input it reads, including
-# weir-bounded and weir-instance, which the crate depends on, and
-# weir-schema, which the generated-code test reads. moon walks the disk for each folder outside
+# weir-bounded, weir-instance and weir-drive-id, which the crate depends on,
+# weir-sign, which weir-drive-id builds with, and weir-schema, which the
+# generated-code test reads. moon walks the disk for each folder outside
 # the crate, so each task excludes what git ignores
 # (every-gate-task-leaves-out-what-git-ignores).
 language: 'rust'
@@ -12,7 +13,7 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-attach --check'
-    inputs: &inputs ['/crates/weir-attach/**/*', '/crates/weir-schema/**/*', '/crates/weir-bounded/**/*', '/crates/weir-instance/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-attach/**/*', '/crates/weir-schema/**/*', '/crates/weir-bounded/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
@@ -38,7 +39,7 @@ tasks:
   # (a-test-tasks-key-changes-only-with-what-its-tests-read).
   test:
     script: 'cargo test -p weir-attach'
-    inputs: ['/crates/weir-attach/**/*', '/crates/weir-schema/**/*', '/crates/weir-bounded/**/*', '/crates/weir-instance/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '$WEIR_PUBLISHED_SCHEMAS']
+    inputs: ['/crates/weir-attach/**/*', '/crates/weir-schema/**/*', '/crates/weir-bounded/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '$WEIR_PUBLISHED_SCHEMAS']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # Not a check: it has no layer tag, is never cached and never runs in CI.

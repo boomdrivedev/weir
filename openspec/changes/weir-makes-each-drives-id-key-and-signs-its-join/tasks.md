@@ -76,7 +76,7 @@ bytes (`no-credential-in-the-repository`).
 
 ## 2. weir-attach takes the crate and keeps the id key
 
-- [ ] 2.1 `crates/weir-attach/Cargo.toml` takes `weir-drive-id` by path,
+- [x] 2.1 `crates/weir-attach/Cargo.toml` takes `weir-drive-id` by path,
   with a comment that it gives a drive's id key, its id and its proof.
   The inputs of every task of `crates/weir-attach/moon.yml`,
   `crates/weir-resident/moon.yml` and `crates/weir-ledger/moon.yml` that

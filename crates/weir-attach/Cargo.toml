@@ -9,6 +9,9 @@ weir-bounded = { path = "../weir-bounded" }
 # weir's one check of a value against its version, which the generated
 # Rust of the calls' bodies holds each body to.
 weir-instance = { path = "../weir-instance" }
+# A drive's id key, its id and the proof of its join, which the crate keeps,
+# makes and signs at the attach.
+weir-drive-id = { path = "../weir-drive-id" }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
