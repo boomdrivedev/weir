@@ -116,7 +116,7 @@ pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move
 pub use id_key::{
     id_key_store, id_key_store_for, IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE,
 };
-pub use joins::{join_proofs, CannotJoin, DriveJoin};
+pub use joins::{forget_joined_id_keys, join_proofs, CannotJoin, DriveJoin};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
 pub use make::make_drive;

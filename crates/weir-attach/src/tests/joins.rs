@@ -11,8 +11,8 @@ use super::drives::{account, drive, written};
 use super::id_key::random_id_key;
 use super::MemoryIdKeys;
 use crate::{
-    join_proofs, make_drive, AttachmentError, CannotJoin, IdKeyError, IdKeyName, IdKeyStore,
-    OwnDrive,
+    forget_joined_id_keys, join_proofs, make_drive, AttachmentError, CannotJoin, IdKeyError,
+    IdKeyName, IdKeyStore, OwnDrive,
 };
 
 /// Makes the drive `name` in `folder`, keeping its key in `store`.
@@ -135,4 +135,55 @@ fn proofs_asks_that_are_refused() {
     assert!(words.contains(&path.display().to_string()), "{words}");
     assert!(words.contains("format"), "{words}");
     assert_eq!(asks_after(&store, from), Vec::<String>::new());
+}
+
+/// The name of the id key of `drive` in the host's own `host.toml` of
+/// `folder`.
+fn key_name(folder: &Path, drive: &str) -> IdKeyName {
+    IdKeyName::of(&folder.join("host.toml"), drive).unwrap()
+}
+
+#[test]
+fn forget_a_joined_drive() {
+    let scratch = tempfile::tempdir().unwrap();
+    let store = MemoryIdKeys::default();
+    let (d1, d2) = (
+        made(scratch.path(), "d1", &store),
+        made(scratch.path(), "d2", &store),
+    );
+    account(scratch.path(), "acct-1", &drive(&d1.id, ""));
+    let forgotten = forget_joined_id_keys(scratch.path(), &store).unwrap();
+    assert_eq!(forgotten, [d1.id.clone()]);
+    assert_eq!(store.kept(&key_name(scratch.path(), &d1.id)), None);
+    assert!(store.kept(&key_name(scratch.path(), &d2.id)).is_some());
+}
+
+#[test]
+fn forget_a_drive_that_the_cloud_made() {
+    let scratch = tempfile::tempdir().unwrap();
+    account(
+        scratch.path(),
+        "acct-1",
+        &drive("0193c2a0-7b4c-8d1e-9f2a-3b4c5d6e7f80", ""),
+    );
+    let store = MemoryIdKeys::default();
+    let forgotten = forget_joined_id_keys(scratch.path(), &store).unwrap();
+    assert_eq!(forgotten, Vec::<String>::new());
+    assert_eq!(store.asks(), Vec::<String>::new());
+}
+
+#[test]
+fn forget_a_second_delete() {
+    let scratch = tempfile::tempdir().unwrap();
+    let store = MemoryIdKeys::default();
+    let d1 = made(scratch.path(), "d1", &store);
+    account(scratch.path(), "acct-1", &drive(&d1.id, ""));
+    assert_eq!(
+        forget_joined_id_keys(scratch.path(), &store).unwrap(),
+        [d1.id.clone()]
+    );
+    assert_eq!(
+        forget_joined_id_keys(scratch.path(), &store).unwrap(),
+        Vec::<String>::new()
+    );
 }

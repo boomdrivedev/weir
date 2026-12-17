@@ -107,3 +107,31 @@ pub fn join_proofs(
     }
     Ok(joins)
 }
+
+/// Deletes the id key of each drive that an account's `host.toml` lists
+/// and whose id is a host's drive's id, for the folder `folder` of the
+/// host's `host.toml` files, which must be an absolute path, and answers
+/// the drives whose key `store` held. It asks the store nothing for a
+/// drive that the cloud made. The writer of an account's `host.toml` calls
+/// it after each write: once the Account's file lists the drive, its key
+/// has done its work (a-drive-keeps-the-id-it-was-made-with-for-life).
+pub fn forget_joined_id_keys(
+    folder: &Path,
+    store: &dyn IdKeyStore,
+) -> Result<Vec<String>, IdKeyError> {
+    if !folder.is_absolute() {
+        return Err(IdKeyError::RelativeFolder(folder.to_path_buf()));
+    }
+    let own = folder.join(HOST_TOML);
+    let listed = read_host_drives(folder)?;
+    let mut forgotten = Vec::new();
+    for drive in &listed.drives {
+        if drive.account.is_none() || !is_host_drive_id(&drive.id) {
+            continue;
+        }
+        if store.delete_id_key(&IdKeyName::of(&own, &drive.id)?)? {
+            forgotten.push(drive.id.clone());
+        }
+    }
+    Ok(forgotten)
+}

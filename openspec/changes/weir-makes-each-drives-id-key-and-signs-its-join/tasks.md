@@ -145,7 +145,7 @@ bytes (`no-credential-in-the-repository`).
   that are refused", each test prefixed `proofs_`. True when
   `devenv shell -- moon run attach:test-files -- tests::joins::proofs_`
   passes.
-- [ ] 4.2 `src/joins.rs` holds `forget_joined_id_keys(folder, store)`, as
+- [x] 4.2 `src/joins.rs` holds `forget_joined_id_keys(folder, store)`, as
   design decision 9 gives it, and `src/lib.rs` exports it.
   `src/tests/joins.rs` holds "A joined drive", "A drive that the cloud
   made" and "A second delete", each test prefixed `forget_`. True when
