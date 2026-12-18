@@ -47,7 +47,7 @@ context: |
 
 rules:
   specs:
-    - "A spec changes only through a delta in the change that builds it, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
+    - "A change alters a spec only through its own delta, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
     - "Before you commit a change's specs, run the repository's check of each open change as it would archive (`moon run root:changes` in the shell) and fix each requirement it refuses. A requirement, as the archive writes it, holds 500 characters or less."
   design:
     - "Name each claim in Boom that this design relies on, as `boom query --path weir:<file>` gives the claims of each file the change touches. Where the design departs from a claim, name the claim and say why."
