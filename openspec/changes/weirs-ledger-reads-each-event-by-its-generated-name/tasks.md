@@ -56,7 +56,7 @@ names a tool of the family
   `v<N>.<Name>`. True when
   `devenv shell -- moon run ledger:test-files -- tests::teams` passes
   and `devenv shell -- moon run ledger:lint` passes.
-- [ ] 2.2 `crates/weir-ledger/src/tests/read.rs` names each event by its
+- [x] 2.2 `crates/weir-ledger/src/tests/read.rs` names each event by its
   generated name: `release_with_m1` commits `v3::TeamMade` and
   `v3::TeamMemberAdded` by their `Defined::NAME`, the test of the tool's
   own schema asserts the names that its table holds against those
