@@ -64,7 +64,7 @@ The design rests on these claims, as `boom query --path` gives them for
   `weirs-test-code-names-no-tool-either`.
 
 The design departs from none of them. Its decisions are proposed to Boom
-as `a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head@ebc5703a60ae`,
+as `a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head@86f2ab71d3d0`,
 which the code names.
 
 ## Goals / Non-Goals
