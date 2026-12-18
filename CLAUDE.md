@@ -56,15 +56,17 @@ Every tool runs through the shell, one command at a time:
 
 | tag | what | how long |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary, and it is the one tag every branch requires (`.config/sluice.toml`) | seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with their cases, a new place's first commit through the hooks, the toolchain's pins, timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
+| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with their cases, a new place's first commit through the hooks, the toolchain's pins, timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`), and each crate's tests | the gate |
 
-The gate runs `check-static` alone, over the projects a candidate
-affects (the user, 2026-12-03); `check-fast`, the tests among it, is for
-agents and people to run by hand. `devenv shell -- moon run :#check-static`
-runs the gate's checks; `devenv shell -- check-fast` runs the layer
-(`moon run :#check-fast`);
-`devenv shell -- moon run root:format`, `lint-shell`, `lint-nix`,
+Every branch's gate requires `check-static` and `check-fast`, over the
+projects a candidate affects (`.config/sluice.toml`; the person,
+2026-12-18: "Agents shouldn't be running by hand. They need to be part
+of the merge sluice gate and then they could run by hand using `sluice
+exec`"). No slow tier is in any gate (the user, 2026-12-03). Run the
+gate's layers before a submit with `sluice exec <base>`, and one check
+with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
+`root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
 `lint-licenses-cases`, `hooks`, `toolchain`, `specs`, `changes`,
 `changes-cases`, `release` and `release-cases` run one each. Each crate

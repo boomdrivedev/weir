@@ -59,7 +59,7 @@ public, and none knows which tool or host uses it. None keeps state but
 | `.github/workflows/release.yml` | the workflow that publishes each landing of `main` by timber's action |
 
 ```sh
-devenv shell -- check-fast   # format, the commit hooks, the specs, the open changes as they would archive and each crate's checks, through moon
+sluice exec main   # the gate's checks, check-static and check-fast: format, the commit hooks, the specs, the open changes as they would archive and each crate's checks, through moon
 ```
 
 ## Releases
