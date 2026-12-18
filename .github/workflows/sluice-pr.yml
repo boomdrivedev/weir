@@ -20,8 +20,8 @@ jobs:
       contents: read
     steps:
       - uses: boomdrivedev/sluice-action@1d8f0b597d684172bf3a7cf15592889d1210b481
-        id: sluice
         with:
           system: ${{ matrix.system }}
-    # sluice: your own steps, after the checks, in $SLUICE_CHECKOUT
-    # sluice: end of your own steps
+        id: sluice
+        # sluice: your own steps, after the checks, in $SLUICE_CHECKOUT
+        # sluice: end of your own steps
