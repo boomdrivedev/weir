@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 96,
+  "branch": "bolt/weirs-ledger-names-events-from-its-generated-events",
+  "head": "e9917bb08a198f21a00f4408f66556d9d91d5d67",
+  "from": {
+    "agent": "change/weirs-ledger-reads-each-event-by-its-generated-name",
+    "worktree": "change/weirs-ledger-reads-each-event-by-its-generated-name",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-ledger-reads-each-event-by-its-generated-name",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-18T22:51:36Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "92375adfe73af9a5ca1de3cc0c2e15fe65704aa6",
+    "on": "be46d1ee5fa751820f5a7c7a898d4830644239dd",
+    "submissions": [
+      96
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4e1006eb44f07001fd82b9985fb025e048af9e3d",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 22000,
+  "span": "00-94808d305e48004a9099c625a791dca4-f789a4f2b1762daf-01"
+}

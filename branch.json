@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-ledger-names-events-from-its-generated-events",
+  "log": "sluice/log@1",
+  "base": "4e1006eb44f07001fd82b9985fb025e048af9e3d",
+  "verified": true,
+  "covered_by": {
+    "at": "4e1006eb44f07001fd82b9985fb025e048af9e3d",
+    "result": "passed",
+    "ran": 2,
+    "replayed": 66
+  },
+  "window": 4,
+  "next_place": 2,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "4e1006eb44f07001fd82b9985fb025e048af9e3d",
+  "made_from": "main",
+  "kept": "2026-12-18T22:52:10Z"
+}
