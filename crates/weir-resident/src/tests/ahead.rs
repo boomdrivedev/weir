@@ -232,3 +232,56 @@ fn a_socket_that_closes_as_a_page_comes() {
         second.shut().await.unwrap();
     });
 }
+
+/// The token of the one client of a job.
+const JOB: &str = "token-job";
+
+#[test]
+fn a_publish_and_a_follow_back_to_back() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let object = Object::serve().await;
+        let tasks = TaskTracker::new();
+        let publish = client(root.path(), &object, JOB, &tasks).await;
+        publish
+            .commit(vec![note("note-publish", "Milk.").into()])
+            .await
+            .unwrap();
+        within(
+            STEP,
+            || object.log().len() == 1 && cloud(&publish).waiting == 0,
+            "the publish's note at the object, and taken",
+        )
+        .await;
+        publish.shut().await.unwrap();
+
+        object.list_late(JOB);
+        let follow = client(root.path(), &object, JOB, &tasks).await;
+        within(
+            STEP,
+            || object.pulls_of(JOB).len() == 2,
+            "the follow's pull",
+        )
+        .await;
+        follow
+            .commit(vec![note("note-follow", "Bread.").into()])
+            .await
+            .unwrap();
+        within(
+            BOUND,
+            || object.log().len() == 2 && cloud(&follow).waiting == 0,
+            "the follow's note at the object, and no event waiting",
+        )
+        .await;
+        assert_eq!(
+            object.log(),
+            [
+                (1, 0, "note-publish".to_string()),
+                (2, 1, "note-follow".to_string()),
+            ],
+            "each note once, the follow's after the publish's",
+        );
+        assert_eq!(object.sockets_of(JOB), 2, "the job's sockets");
+        follow.shut().await.unwrap();
+    });
+}

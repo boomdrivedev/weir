@@ -10,9 +10,12 @@
 //! The test directs the order. It names each client by the sync token on
 //! its upgrade, and it can have the object leave a client's first live pull
 //! off its list, as an object that loses a pull or lists it after a push it
-//! never sends it, close a client's socket right after the object answers
-//! that client's push that it is ahead, and close a client's socket right
-//! after the object sends it the page of another client's push.
+//! never sends it, list a client's next live pull only after the next push
+//! that the object takes, whose page that pull never gets, as an object
+//! does where a push lands between a live pull's read and its listing,
+//! close a client's socket right after the object answers that client's
+//! push that it is ahead, and close a client's socket right after the
+//! object sends it the page of another client's push.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -52,6 +55,11 @@ struct State {
     aheads: Vec<String>,
     /// The tokens whose first live pull the object leaves off its list.
     unlisted: HashSet<String>,
+    /// The tokens whose next live pull the object lists only after the
+    /// next push it takes.
+    late: HashSet<String>,
+    /// Each live pull that the object lists after the next push it takes.
+    listed_after_push: Vec<(mpsc::UnboundedSender<String>, RequestId)>,
     /// The tokens whose socket the object closes once it answers a push of
     /// theirs that it is ahead.
     dropped: HashSet<String>,
@@ -93,6 +101,13 @@ impl Object {
     /// Leaves the first live pull of the client of `token` off the list.
     pub(crate) fn unlist_first_pull_of(&self, token: &str) {
         self.state().unlisted.insert(token.to_string());
+    }
+
+    /// Lists the next live pull of the client of `token` only after the
+    /// next push that the object takes, and sends that pull none of the
+    /// push's page.
+    pub(crate) fn list_late(&self, token: &str) {
+        self.state().late.insert(token.to_string());
     }
 
     /// Closes the socket of the client of `token` once the object answers
@@ -204,7 +219,8 @@ async fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
 
 /// Answers a pull of the client of `token` with the events after its
 /// cursor, in one page, and then lists it as live, but where the test has
-/// the object leave this client's first live pull off its list.
+/// the object leave this client's first live pull off its list, or list
+/// its next one only after the next push.
 fn pulled(
     state: &mut State,
     token: &str,
@@ -222,13 +238,19 @@ fn pulled(
         .cloned()
         .collect();
     let _ = out.send(chunk(&id, &after));
-    if pull.live && !state.unlisted.remove(token) {
+    if !pull.live || state.unlisted.remove(token) {
+        return;
+    }
+    if state.late.remove(token) {
+        state.listed_after_push.push((out.clone(), id));
+    } else {
         state.live.push((out.clone(), id));
     }
 }
 
 /// Takes a push whose first event follows the head, sends its events to
-/// each live pull, closes each socket that the test has it close after a
+/// each live pull, then lists each pull that waited on a push, closes each
+/// socket that the test has it close after a
 /// page, and then answers the push; otherwise answers that the object is
 /// ahead, and closes the socket where the test has it do so.
 fn pushed(
@@ -259,6 +281,8 @@ fn pushed(
     state.events.extend(push.batch.iter().cloned());
     let page = |id: &RequestId| chunk(id, &push.batch);
     state.live.retain(|(live, id)| live.send(page(id)).is_ok());
+    let listed = std::mem::take(&mut state.listed_after_push);
+    state.live.extend(listed);
     let closing: Vec<String> = state.closed_after_page.drain().collect();
     for (of, socket) in &state.sockets {
         if closing.contains(of) {

@@ -47,7 +47,13 @@
 //! push, would hold them for ever. So the watch ends each pull at the
 //! object's answer that it is ahead, as one that did not reach the object,
 //! and the leader pulls the events after its head after its backoff,
-//! rebases its waiting events on them and pushes them again
+//! rebases its waiting events on them and pushes them again.
+//!
+//! The leader counts a pushed event as waiting until its pull brings it
+//! back, and such a live pull never brings back a push that the object
+//! took either. So where no pull brings back the last event of a push that
+//! the object took within [`TAKEN_COMES_BACK_WITHIN`], the watch ends each
+//! pull as well, and the leader pulls from its head, which holds the event
 //! (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
 
 use std::fmt;
@@ -84,10 +90,16 @@ use crate::tasks::Panicked;
 /// asks for no token, before it asks again.
 pub const REFUSAL_KEPT_FOR: Duration = Duration::from_secs(60 * 60);
 
-/// The words with which the watch ends a pull at the object's answer to a
-/// push that it is ahead, so that the leader pulls again from its head.
-const PULLS_AGAIN: &str =
-    "the object is ahead of the store's push, so the sync pulls again from the store's head";
+/// How long the store's pull has to bring back the last event of a push
+/// that the object took, before the watch ends each pull so that the
+/// leader pulls again from its head. The object sends a push's page to
+/// each live pull before it answers the push, so a pull that the object
+/// lists brings the event back at once.
+pub const TAKEN_COMES_BACK_WITHIN: Duration = Duration::from_secs(5);
+
+/// The words with which the watch ends a pull, so that the leader pulls
+/// again from its head.
+const PULLS_AGAIN: &str = "the object holds events that the store's pull has not brought, so the sync pulls again from the store's head";
 
 /// A store's backend. It is decided when the store opens and does not
 /// change while the store stays open.
@@ -411,7 +423,8 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// stops rather than drop the host's events
 /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive). The
 /// watch ends each pull at the object's answer to a push that it is ahead,
-/// so the leader pulls again from its head, rebases and pushes again, and
+/// and where no pull brings back a push that the object took, so the
+/// leader pulls again from its head, rebases and pushes again, and
 /// it opens the socket again once it closes, until the store's `halt`
 /// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
 ///
@@ -627,11 +640,11 @@ pub(crate) fn watched(
         Box::pin(async move {
             let inner = made.await?;
             let connected = inner.is_connected();
-            let ahead = Arc::new(watch::channel(0).0);
             let watched = Arc::new(Watched {
                 inner,
                 memory,
-                ahead,
+                again: Arc::new(watch::channel(0).0),
+                pulled: Arc::new(watch::channel(0).0),
             });
             tokio::spawn(kept_open(Arc::downgrade(&watched), connected, halt));
             Ok(watched as Arc<dyn SyncBackend>)
@@ -699,16 +712,20 @@ async fn kept_open(backend: Weak<Watched>, mut connected: watch::Receiver<bool>,
 ///
 /// `memory` keeps the object's answer to each push of one event or more
 /// that reaches it: that it took the push, that it is ahead of it, or the
-/// refusal. Each answer that it is ahead moves `ahead`, and each pull that
-/// began before it ends at once, as one that did not reach the object, so
-/// the leader pulls again from its head after its backoff
+/// refusal. Each answer that it is ahead moves `again`, and so does each
+/// push that the object took whose last event no pull passed on within
+/// [`TAKEN_COMES_BACK_WITHIN`]. Each pull that began before `again` moved
+/// ends at once, as one that did not reach the object, so the leader pulls
+/// again from its head after its backoff
 /// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
 struct Watched {
     inner: Arc<dyn SyncBackend>,
     memory: Arc<Memory>,
-    /// How many of the store's pushes the object answered that it is
-    /// ahead of.
-    ahead: Arc<watch::Sender<u64>>,
+    /// How many times the watch asked the leader to pull again from its
+    /// head.
+    again: Arc<watch::Sender<u64>>,
+    /// The highest number of an event that a pull passed on.
+    pulled: Arc<watch::Sender<i64>>,
 }
 
 /// A call of a backend, as LiveStore's trait of a backend gives it.
@@ -724,8 +741,8 @@ impl SyncBackend for Watched {
     }
 
     fn pull(&self, cursor: Option<PullCursor>, options: PullOptions) -> PullStream {
-        let mut told = self.ahead.subscribe();
-        let ahead = async move {
+        let mut told = self.again.subscribe();
+        let again = async move {
             // The sender lives as long as the watch, which outlives each
             // pull it gives; a sender gone ends no pull.
             if told.changed().await.is_err() {
@@ -735,16 +752,19 @@ impl SyncBackend for Watched {
         Box::pin(Pulled {
             inner: self.inner.pull(cursor, options),
             memory: self.memory.clone(),
-            ahead: Some(Box::pin(ahead)),
+            pulled: self.pulled.clone(),
+            again: Some(Box::pin(again)),
         })
     }
 
     fn push(&self, batch: Vec<GlobalEvent>) -> Call<(), PushError> {
         let pushed: Vec<String> = batch.iter().map(|event| event.name.clone()).collect();
-        let (call, memory, ahead) = (
+        let last = batch.iter().map(|event| event.seq_num).max();
+        let (call, memory, again, pulled) = (
             self.inner.push(batch),
             self.memory.clone(),
-            self.ahead.clone(),
+            self.again.clone(),
+            self.pulled.clone(),
         );
         Box::pin(async move {
             let answer = call.await;
@@ -752,13 +772,16 @@ impl SyncBackend for Watched {
                 Ok(()) if !pushed.is_empty() => {
                     memory.pushed();
                     memory.answered(took(pushed.len()));
+                    if let Some(last) = last {
+                        tokio::spawn(comes_back(last, pulled, again));
+                    }
                 }
                 Ok(()) => {}
                 Err(PushError::ServerAhead(error)) => {
                     memory.answered(format!(
                         "the object is ahead of the push ({error}), so the sync pulls again from the store's head"
                     ));
-                    ahead.send_modify(|answers| *answers += 1);
+                    again.send_modify(|asked| *asked += 1);
                 }
                 Err(error) => {
                     // The refusal is kept before the failure, so a health
@@ -795,6 +818,18 @@ impl SyncBackend for Watched {
     }
 }
 
+/// Waits for a pull to pass on the event numbered `last`, the last of a
+/// push that the object took, as `pulled` counts them, and moves `again`
+/// where none has within [`TAKEN_COMES_BACK_WITHIN`], so that each pull
+/// ends and the leader pulls again from its head.
+async fn comes_back(last: i64, pulled: Arc<watch::Sender<i64>>, again: Arc<watch::Sender<u64>>) {
+    let mut seen = pulled.subscribe();
+    let back = tokio::time::timeout(TAKEN_COMES_BACK_WITHIN, seen.wait_for(|seen| *seen >= last));
+    if back.await.is_err() {
+        again.send_modify(|asked| *asked += 1);
+    }
+}
+
 /// The object's answer that it took a push of `count` events, in weir's
 /// words.
 fn took(count: usize) -> String {
@@ -802,35 +837,54 @@ fn took(count: usize) -> String {
     format!("the object took the push of {count} {events}")
 }
 
-/// A pull of a watched backend: each item passes as it comes, and each
-/// failed one is the last error in `memory`. Once `ahead` is ready, at the
-/// object's first answer to a push that it is ahead after the pull began,
-/// the pull ends with a failure to reach the object, which is no error of
-/// the sync's, so the leader pulls again from its head.
+/// A pull of a watched backend: each item passes as it comes, each failed
+/// one is the last error in `memory`, and the highest number of an event
+/// that it passes on moves `pulled`. Once `again` is ready, at the watch's
+/// first ask to pull again after the pull began, the pull ends with a
+/// failure to reach the object, which is no error of the sync's, so the
+/// leader pulls again from its head.
 struct Pulled {
     inner: PullStream,
     memory: Arc<Memory>,
-    /// Ready at the object's first answer that it is ahead after the pull
-    /// began; none once the pull has ended at it.
-    ahead: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
+    pulled: Arc<watch::Sender<i64>>,
+    /// Ready at the watch's first ask to pull again after the pull began;
+    /// none once the pull has ended at it.
+    again: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
 }
 
 impl Stream for Pulled {
     type Item = Result<PullResItem, PullError>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let Some(ahead) = self.ahead.as_mut() else {
+        let Some(again) = self.again.as_mut() else {
             return Poll::Ready(None);
         };
-        if ahead.as_mut().poll(cx).is_ready() {
-            self.ahead = None;
+        if again.as_mut().poll(cx).is_ready() {
+            self.again = None;
             return Poll::Ready(Some(Err(PullError::IsOffline(IsOfflineError {
                 cause: PULLS_AGAIN.to_string(),
             }))));
         }
         let polled = self.inner.as_mut().poll_next(cx);
-        if let Poll::Ready(Some(Err(error))) = &polled {
-            self.memory.failed(error.to_string());
+        match &polled {
+            Poll::Ready(Some(Err(error))) => self.memory.failed(error.to_string()),
+            Poll::Ready(Some(Ok(item))) => {
+                let highest = item
+                    .batch
+                    .iter()
+                    .map(|item| item.event_encoded.seq_num)
+                    .max();
+                if let Some(highest) = highest {
+                    self.pulled.send_if_modified(|seen| {
+                        let higher = highest > *seen;
+                        if higher {
+                            *seen = highest;
+                        }
+                        higher
+                    });
+                }
+            }
+            _ => {}
         }
         polled
     }
