@@ -26,6 +26,13 @@ See proposal.md for why. What stands at the change's base, `ebd2824e`:
   never comes. The person's local copy of LiveStore holds fixes of the
   object in progress (a push that lands before a live pull's final
   catch-up read); the client must not wait on them.
+- The leader counts a pushed event as waiting until a page of its pull
+  brings it back, whatever the object answered. A run that opens the
+  store and pushes at once, such as a job's follow right after its
+  publish, on one state folder, can push before the object lists its
+  live pull. The object takes the push, and that pull never gets its
+  page, so the event waits for ever with no error and no answer that the
+  object is ahead.
 - The health keeps no answer of the object's but a refusal. A server's
   answer that it is ahead is no failure, by
   `a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend`.
@@ -63,7 +70,8 @@ which the code names.
 ## Goals / Non-Goals
 
 **Goals:** a push that meets a server ahead gets its events to the
-object with no page it waits on; a closed socket is opened again with
+object with no page it waits on; a push that the object takes comes back
+to the store whether or not its page came; a closed socket is opened again with
 nothing else to ask for it; the wait of a tool that runs out names the
 object's last answer and how many events wait.
 
@@ -100,6 +108,29 @@ rebase that pushes it.
 - Not taken: a push that the watch gives as failed, so the leader pushes
   again. The leader would push the stale batch again, and meet the same
   answer, until a page came.
+
+### 1b. The watch ends each pull where a push that the object took does not come back
+
+The watch keeps the highest number of an event that any of its pulls
+passed on. At each push that the object takes, it starts a task that
+waits for that number to reach the push's last event, for
+`TAKEN_COMES_BACK_WITHIN`, 5 seconds. Where it does not, the task asks
+for a pull again as an answer that the object is ahead does, through
+the same count, so each pull ends and the leader pulls from its head.
+That pull's first read holds the event, and the leader confirms it.
+
+The object sends a push's page to each live pull before it answers the
+push, so a pull that it lists has the page before the answer comes. The
+5 seconds leave room for a leader that is slow to take its pages; a pull
+that ends when the page was on its way costs a pull of the events after
+the head, and nothing else.
+
+- Not taken: a page that the watch makes of the push's own events. The
+  leader would confirm events with no number from the object, and a page
+  of the object's in flight would then come twice.
+- Not taken: a wait of each tool's, after its open, for the first page
+  of its pull. It narrows the window and leaves it open, as the object
+  can list a pull late after any read.
 
 ### 2. The watch opens a closed socket again
 
@@ -166,7 +197,8 @@ with the events after its cursor and then listed as live; a push taken
 where its first event's parent is the head, its page sent to each live
 pull and then answered, or else answered that the object is ahead. Each
 client is named by its token. The test can leave a client's first live
-pull off the list, close a client's socket after the object answers its
+pull off the list, list a client's next live pull only after the next
+push that it takes, close a client's socket after the object answers its
 push that it is ahead, and close a client's socket after the page of a
 push. Both clients are stores that weir opens, each in its own folder
 and synced as its tool gives, so the proof runs the opening, the backend
@@ -181,7 +213,9 @@ and the leader that a tool runs.
 ## Risks / Trade-offs
 
 - A push that meets a server ahead now waits about a second for its
-  pull, even where the object's page was on its way. Many clients that
+  pull, even where the object's page was on its way.
+- A push that the object takes and never sends back waits 5 seconds and
+  about a second more before the store holds it as taken. Many clients that
   push at once each pay that second until they get through.
 - A store whose cloud is down now tries a connection on its own, at most
   each 30 seconds or so, besides the leader's pulls; each fails at once

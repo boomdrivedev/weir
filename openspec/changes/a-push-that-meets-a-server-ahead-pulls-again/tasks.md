@@ -11,12 +11,17 @@ rests on a claim names it. No doc or test names a tool
 
 ## 1. The object on 127.0.0.1
 
-- [x] 1.1 Add `src/tests/object.rs` to `crates/weir-resident`: the store's object on 127.0.0.1, speaking LiveStore's sync protocol as design decision 4 says, with `unlist_first_pull_of`, `drop_after_ahead` and `close_after_page_to`, and `log`, `pulls_of`, `sockets_of` and `aheads_of` for the test to read. True when `devenv shell -- moon run resident:lint` passes.
+- [x] 1.1 Add `src/tests/object.rs` to `crates/weir-resident`: the store's object on 127.0.0.1, speaking LiveStore's sync protocol as design decision 4 says, with `unlist_first_pull_of`, `list_late`, `drop_after_ahead` and `close_after_page_to`, and `log`, `pulls_of`, `sockets_of` and `aheads_of` for the test to read. True when `devenv shell -- moon run resident:lint` passes.
 
 ## 2. A push that meets a server ahead pulls again
 
 - [x] 2.1 Add `src/tests/ahead.rs` with `two_clients_of_one_store` and `a_socket_that_drops_between_the_answer_and_the_retry`, in the order the scenarios force, each within 10 seconds of the answer. Before 2.2, the first fails at its bound. True when it fails so, run as `devenv shell -- moon run resident:test-files -- tests::ahead::two_clients_of_one_store`.
 - [x] 2.2 In `src/sync.rs`, the watch counts the object's answers that it is ahead, and each pull it gives ends at the first after it began, with `IsOfflineError` and no error kept (design, decision 1). The docs of the module, `leader_sync`, `watched`, `Watched` and `Pulled` say this, naming the claim that design decision 1 rests on. True when `devenv shell -- moon run resident:test-files -- tests::ahead` passes.
+
+## 2b. A push that the object takes comes back through the pull
+
+- [x] 2b.1 Add `list_late` to the object, and `a_publish_and_a_follow_back_to_back` to `src/tests/ahead.rs`, which fails at its bound before 2b.2. True when it fails so, run as `devenv shell -- moon run resident:test-files -- a_publish_and_a_follow_back_to_back`.
+- [x] 2b.2 In `src/sync.rs`, the watch keeps the highest number of an event that its pulls passed on, and `comes_back` asks for a pull again where a push that the object took does not come back within `TAKEN_COMES_BACK_WITHIN` (design, decision 1b), documented so. True when `devenv shell -- moon run resident:test-files -- tests::ahead` passes.
 
 ## 3. A closed socket is opened again
 

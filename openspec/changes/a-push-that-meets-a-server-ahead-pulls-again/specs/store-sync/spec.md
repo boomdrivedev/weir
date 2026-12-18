@@ -12,6 +12,14 @@ Where the store's object answers a push that it is ahead, the store's sync SHALL
 - **WHEN** the same order runs, and the object closes the second's socket right after it answers the second's push that it is ahead
 - **THEN** within 10 seconds the object holds the first's note at 1 and the second's at 2, each once, no event waits on either client, and the second's last pull is on its second socket, from its head
 
+### Requirement: A push that the object takes comes back through the pull
+
+Where no pull of the store brings back the last event of a push that its object took within 5 seconds, the store's sync SHALL end its pull, and pull the events after the store's head after LiveStore's backoff, so that no event that the object holds waits on the store.
+
+#### Scenario: A publish and a follow back to back
+- **WHEN** one client of a store commits a note that the object takes, and shuts, and then opens the store again from the same folders, and commits a second note as soon as its pull reaches the object, which lists that pull only after the next push it takes
+- **THEN** within 10 seconds the object holds the first note at 1 and the second at 2, each once, no event waits on the client, and the client opened two sockets
+
 ### Requirement: A closed socket is opened again
 
 While a store with the cloud as its backend is open, its sync SHALL open its socket again once it is closed, after LiveStore's backoff with jitter, a second at first and at most 30 seconds, whether or not a pull or a push of the store opens it, until it is open or the store shuts.
