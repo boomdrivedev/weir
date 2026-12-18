@@ -1,7 +1,7 @@
 # versioning Specification
 
 ## Purpose
-What timber releases of weir: the one component that `.config/timber.toml` declares, the paths that version it, the prefix of its tags and its bump, and the check that holds the policy to them.
+What timber releases of weir: the one component that `.config/timber.toml` declares, the paths that version it, the prefix of its tags and its bump, the workflows that run sluice's pool and timber, and the check that holds the policy and the workflows to them.
 
 ## Requirements
 
@@ -74,31 +74,54 @@ The component's paths SHALL be `Cargo.lock`, `Cargo.toml`, `crates/**` and `pack
 
 ### Requirement: Each kind of answer of the check is one case
 
-`root:release-cases` SHALL run `check-release.sh` over each case of `release-cases/`, its policy and its workflow, one case for the policy and the workflow that hold and one for each kind of break, and SHALL compare each answer, standard output and standard error as one stream and then its exit, with the case's `said.txt` byte for byte, failing where any differs or where it finds no case (`wrong-input-is-one-table-of-cases-for-each-input@6bd7d05b989d`).
+`root:release-cases` SHALL run `check-release.sh` over each case of `release-cases/`, its policy and its folder of workflows, one case for the policy and the workflows that hold and one for each kind of break, and SHALL compare each answer, standard output and standard error as one stream and then its exit, with the case's `said.txt` byte for byte, failing where any differs or where it finds no case (`wrong-input-is-one-table-of-cases-for-each-input@6bd7d05b989d`).
 
 #### Scenario: The policy that holds
 
-- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-policy-that-holds`, whose policy is this spec's and whose workflow is the tree's
-- **THEN** its answer is the line that says what the policy declares and what the workflow runs, and exits 0
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-policy-that-holds`, whose policy is this spec's and whose workflows are the tree's
+- **THEN** its answer is the line that says what the policy declares and what the workflows run, and exits 0
 
-### Requirement: The workflow release publishes each landing by timber's action
+### Requirement: weir's workflows are sluice's pool and timber's one
 
-`.github/workflows/release.yml` SHALL run, on each push to `main`, one
-job whose one step is `boomdrivedev/timber-action@v1`, given
-`registry: ${{ vars.TIMBER_REGISTRY }}` and
-`drive: ${{ vars.TIMBER_DRIVE }}`, and granted `contents: write`,
-`id-token: write` and `packages: write`. No step SHALL run a command
-(`mains-ci-job-runs-timber-follow-after-its-publish@5271b38ab406`).
+`.github/workflows/` SHALL hold `sluice.yml` and `sluice-pr.yml`, the
+workflows of sluice's pool, and `timber.yml`, timber's one workflow, and
+no other file (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`,
+`every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
+
+#### Scenario: The workflows as they land
+
+- **WHEN** `root:release` reads the tree's `.github/workflows/`
+- **THEN** it passes, and its line says that the folder holds `sluice.yml`, `sluice-pr.yml` and `timber.yml` alone
+
+#### Scenario: A fourth workflow
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-fourth-workflow`, whose folder holds `release.yml` beside the three
+- **THEN** its answer names `release.yml`, says that it is no workflow of the pool's or timber's, and exits 1
+
+#### Scenario: No pool workflows
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `no-pool-workflows`, whose folder holds `timber.yml` alone
+- **THEN** its answer names `sluice.yml` and `sluice-pr.yml`, says that there is none of each, and exits 1
+
+### Requirement: The workflow timber publishes each landing by timber's action
+
+`.github/workflows/timber.yml` SHALL be what `timber init actions`
+writes, with the one `registry` input that timber-action's current major
+requires: one job whose one step is `boomdrivedev/timber-action@v1`,
+given the registry, the drive and the credentials, and granted
+`contents`, `deployments`, `id-token` and `packages` to write. No step
+SHALL run a command
+(`every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
 
 #### Scenario: The workflow as it lands
 
-- **WHEN** `root:release` reads the tree's `.github/workflows/release.yml`
-- **THEN** it passes, and its line says that the workflow runs `boomdrivedev/timber-action@v1` as its one step, with the registry and the drive as its inputs
+- **WHEN** `root:release` reads the tree's `.github/workflows/timber.yml`
+- **THEN** it passes, and its line says that `timber.yml` runs `boomdrivedev/timber-action@v1` as its one step, with the registry, the drive and the credentials as its inputs
 
-#### Scenario: No workflow
+#### Scenario: No workflow of timber's
 
-- **WHEN** `root:release-cases` runs `check-release.sh` over the case `no-workflow`, which holds no workflow
-- **THEN** its answer names the workflow, says that there is none, so nothing runs timber's publish of weir, and exits 1
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `no-timber-workflow`, whose folder holds no `timber.yml`
+- **THEN** its answer names `timber.yml`, says that there is none, so nothing runs timber's publish of weir, and exits 1
 
 #### Scenario: A step of another action
 
@@ -118,12 +141,12 @@ job whose one step is `boomdrivedev/timber-action@v1`, given
 #### Scenario: A job of hand-rolled steps
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-job-of-hand-rolled-steps`, whose steps install timber, write its settings and run its publish and its follow, each by a command
-- **THEN** its answer names the workflow, each line that runs a command, that no step uses an action, and the lines of the action's two inputs that it does not hold, and exits 1
+- **THEN** its answer names the workflow, each line that runs a command, that no step uses an action, and the lines of the action's three inputs that it does not hold, and exits 1
 
 ### Requirement: timber's policy names main's workflow as its signer
 
 `.config/timber.toml`'s `[signers.main]` SHALL give
-`workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"`
+`workflow = "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main"`
 and the kinds `provenance` and `promotion`, in any order, and no other
 key, and its `[acceptance]` SHALL give
 `require = [{ kind = "provenance", signers = ["main"] }]` and no other
@@ -132,7 +155,7 @@ key (`timber-signs-in-a-ci-job-by-its-workflow-identity@e93c0bf8dc9e`).
 #### Scenario: The signer as it lands
 
 - **WHEN** `root:release` reads the tree's `.config/timber.toml`
-- **THEN** it passes, and its line says that the signer `main` is the workflow `release` on `main`, of provenance and promotion, and that the policy requires `main`'s provenance
+- **THEN** it passes, and its line says that the signer `main` is the workflow `timber` on `main`, of provenance and promotion, and that the policy requires `main`'s provenance
 
 #### Scenario: No signer
 

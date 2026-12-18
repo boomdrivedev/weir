@@ -1,2 +1,2 @@
-release: release-cases/a-signer-of-another-workflow/timber.toml: [signers.main] gives workflow = "https://github.com/boomdrivedev/weir/.github/workflows/ci.yml@refs/heads/main", where it must give workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"
+release: release-cases/a-signer-of-another-workflow/timber.toml: [signers.main] gives workflow = "https://github.com/boomdrivedev/weir/.github/workflows/ci.yml@refs/heads/main", where it must give workflow = "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main"
 exit 1

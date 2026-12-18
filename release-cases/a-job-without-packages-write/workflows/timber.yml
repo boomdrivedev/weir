@@ -1,0 +1,33 @@
+# timber's workflow of the spec versioning, its job granted no packages: write.
+name: timber
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      drive: {required: true}
+      component: {}
+      environment: {}
+      channel: {}
+      after: {}
+      machine: {}
+permissions: {}
+jobs:
+  timber:
+    runs-on: ${{ inputs.machine || 'ubuntu-latest' }}
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    concurrency:
+      group: timber-${{ inputs.environment || inputs.after || (github.event_name == 'delete' && format('refs/heads/{0}', github.event.ref)) || github.ref }}-${{ inputs.channel }}-${{ inputs.component }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      deployments: write
+      id-token: write
+    steps:
+      - uses: boomdrivedev/timber-action@v1
+        with:
+          registry: ${{ vars.TIMBER_REGISTRY }}
+          drive: ${{ vars.TIMBER_DRIVE }}
+          credentials: ${{ secrets.TIMBER_CREDENTIALS }}

@@ -152,25 +152,26 @@ tasks:
   # timber's policy for weir, .config/timber.toml, holds to the spec
   # versioning: one component, weir, that packs no output, over what a
   # build of weir reads, with the prefix v, the family's bump, the signer
-  # main, the workflow release on main, and main's provenance required;
-  # and that workflow, .github/workflows/release.yml, runs timber's action
-  # as its one step (check-release.sh;
+  # main, the workflow timber on main, and main's provenance required;
+  # .github/workflows holds the pool's sluice.yml and sluice-pr.yml and
+  # timber's timber.yml alone, and timber.yml runs timber's action as its
+  # one step (check-release.sh;
   # a-version-belongs-to-a-declared-component;
-  # timber-signs-in-a-ci-job-by-its-workflow-identity). It is no format,
-  # lint or type check, so the gate does not run it.
+  # timber-signs-in-a-ci-job-by-its-workflow-identity;
+  # every-merge-and-each-deploy-runs-one-timber-workflow).
   release:
     command: 'sh check-release.sh'
-    inputs: ['/.config/timber.toml', '/.github/workflows/release.yml', '/check-release.sh', '/devenv.nix', '/devenv.lock']
+    inputs: ['/.config/timber.toml', '/.github/workflows/**/*', '/check-release.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # check-release.sh's answer over each case of release-cases/, the policy
-  # and the workflow that hold and each kind of break of either, compared
+  # and the workflows that hold and each kind of break of either, compared
   # byte for byte with the case's said.txt, so each kind of answer it gives
   # is one case (check-release-cases.sh;
-  # wrong-input-is-one-table-of-cases-for-each-input). A case of the
-  # policy links the tree's workflow, which its inputs name for that.
+  # wrong-input-is-one-table-of-cases-for-each-input). A case links the
+  # tree's workflows, which its inputs name for that.
   release-cases:
     command: 'sh check-release-cases.sh'
-    inputs: ['/check-release.sh', '/check-release-cases.sh', '/release-cases/**/*', '/.github/workflows/release.yml', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    inputs: ['/check-release.sh', '/check-release-cases.sh', '/release-cases/**/*', '/.github/workflows/**/*', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
