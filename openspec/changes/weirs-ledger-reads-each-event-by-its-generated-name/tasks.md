@@ -34,7 +34,7 @@ names a tool of the family
   `a-reader-names-each-event-by-its-stores-generated-definition`. True
   when `devenv shell -- moon run ledger:lint` passes and
   `devenv shell -- moon run ledger:test-files -- tests::read` passes.
-- [ ] 1.2 `crates/weir-ledger/src/tests/teams.rs` holds
+- [x] 1.2 `crates/weir-ledger/src/tests/teams.rs` holds
   `the_readers_classes_of_events`, the spec's scenario "The reader's
   classes of events", as design decision 3 gives it: the names of
   `EVENTS`, in order, equal `events::NAMES`, and `team_events()` equals

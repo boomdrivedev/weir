@@ -9,7 +9,9 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_instance::Refused;
 
-use super::{at, made, member, of_member, removed, renamed, team};
+use super::{at, ledger_schema, made, member, of_member, removed, renamed, team};
+use crate::events;
+use crate::teams::{team_events, EVENTS};
 use crate::{Fault, Members, Teams, Unread};
 
 /// The entries of `events`, each `(name, args)`, numbered from 1 in their
@@ -89,6 +91,24 @@ fn assert_refused(refusal: &Unread, number: i64, event: &str, why: &Fault, named
     {
         assert!(words.contains(named), "{named} in {words}");
     }
+}
+
+#[test]
+fn the_readers_classes_of_events() {
+    let classed: Vec<&str> = EVENTS.iter().map(|(name, _)| *name).collect();
+    assert_eq!(classed, events::NAMES);
+    let schema = ledger_schema();
+    let third = schema
+        .versions
+        .iter()
+        .find(|version| version.number == 3)
+        .expect("the pinned copy holds version 3");
+    let team: Vec<String> = third
+        .events
+        .iter()
+        .map(|event| format!("v{}.{}", third.number, event.name))
+        .collect();
+    assert_eq!(team_events(), team);
 }
 
 #[test]
