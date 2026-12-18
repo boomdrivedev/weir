@@ -4,13 +4,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use livestore_schema::Event as Defined;
 use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_instance::Refused;
 
 use super::{at, ledger_schema, made, member, of_member, removed, renamed, team};
-use crate::events;
+use crate::events::{self, v3};
 use crate::teams::{team_events, EVENTS};
 use crate::{Fault, Members, Teams, Unread};
 
@@ -46,30 +47,42 @@ fn set(members: &[&str]) -> BTreeSet<String> {
 
 /// A `v3.TeamMade` of the team `n` named `name` at `hhmm`.
 fn make(n: u32, name: &str, hhmm: &str) -> (&'static str, Value) {
-    ("v3.TeamMade", made(&team(n), name, &at(hhmm)))
+    (
+        <v3::TeamMade as Defined>::NAME,
+        made(&team(n), name, &at(hhmm)),
+    )
 }
 
 /// A `v3.TeamMemberAdded` of `member` to the team `n` at `hhmm`.
 fn add(n: u32, member: &str, hhmm: &str) -> (&'static str, Value) {
-    ("v3.TeamMemberAdded", of_member(&team(n), member, &at(hhmm)))
+    (
+        <v3::TeamMemberAdded as Defined>::NAME,
+        of_member(&team(n), member, &at(hhmm)),
+    )
 }
 
 /// A `v3.TeamMemberRemoved` of `member` from the team `n` at `hhmm`.
 fn take(n: u32, member: &str, hhmm: &str) -> (&'static str, Value) {
     (
-        "v3.TeamMemberRemoved",
+        <v3::TeamMemberRemoved as Defined>::NAME,
         of_member(&team(n), member, &at(hhmm)),
     )
 }
 
 /// A `v3.TeamRenamed` of the team `n` to `name` at `hhmm`.
 fn rename(n: u32, name: &str, hhmm: &str) -> (&'static str, Value) {
-    ("v3.TeamRenamed", renamed(&team(n), name, &at(hhmm)))
+    (
+        <v3::TeamRenamed as Defined>::NAME,
+        renamed(&team(n), name, &at(hhmm)),
+    )
 }
 
 /// A `v3.TeamRemoved` of the team `n` at `hhmm`.
 fn remove(n: u32, hhmm: &str) -> (&'static str, Value) {
-    ("v3.TeamRemoved", removed(&team(n), &at(hhmm)))
+    (
+        <v3::TeamRemoved as Defined>::NAME,
+        removed(&team(n), &at(hhmm)),
+    )
 }
 
 /// Asserts that `refusal` names the entry `number`, the event `event`, and
@@ -233,7 +246,7 @@ fn a_name_that_no_team_holds() {
 fn an_event_that_fails_its_check() {
     let mut bad = made(&team(1), "release", &at("09:00"));
     bad["team"] = "team-XYZ".into();
-    let refusal = refusal(vec![("v3.TeamMade", bad)]);
+    let refusal = refusal(vec![(<v3::TeamMade as Defined>::NAME, bad)]);
     let Unread::Entry {
         number,
         event,
@@ -244,17 +257,19 @@ fn an_event_that_fails_its_check() {
     };
     assert_eq!(
         (*number, event.as_str(), name.as_str()),
-        (1, "v3.TeamMade", "v3.TeamMade")
+        (
+            1,
+            <v3::TeamMade as Defined>::NAME,
+            <v3::TeamMade as Defined>::NAME
+        )
     );
     assert!(
         failures.iter().any(|failure| failure.at == "/team"),
         "{failures:?}"
     );
     let words = refusal.to_string();
-    assert!(
-        words.contains("`1`") && words.contains("`v3.TeamMade`"),
-        "{words}"
-    );
+    let event = format!("`{}`", <v3::TeamMade as Defined>::NAME);
+    assert!(words.contains("`1`") && words.contains(&event), "{words}");
 }
 
 #[test]
@@ -266,7 +281,7 @@ fn an_event_of_a_team_never_made() {
     assert_refused(
         &refusal,
         2,
-        "v3.TeamMemberAdded",
+        <v3::TeamMemberAdded as Defined>::NAME,
         &Fault::NeverMade { team: team(2) },
         &["never made"],
     );
@@ -281,7 +296,7 @@ fn a_team_made_twice() {
     assert_refused(
         &refusal,
         2,
-        "v3.TeamMade",
+        <v3::TeamMade as Defined>::NAME,
         &Fault::MadeAlready { team: team(1) },
         &["made already"],
     );
@@ -297,13 +312,25 @@ fn a_name_that_another_team_holds() {
         make(1, "release", "09:00"),
         make(2, "release", "10:00"),
     ]);
-    assert_refused(&made_again, 2, "v3.TeamMade", &held, &["`release`"]);
+    assert_refused(
+        &made_again,
+        2,
+        <v3::TeamMade as Defined>::NAME,
+        &held,
+        &["`release`"],
+    );
     let renamed_to = refusal(vec![
         make(1, "release", "09:00"),
         make(2, "shipping", "10:00"),
         rename(2, "release", "11:00"),
     ]);
-    assert_refused(&renamed_to, 3, "v3.TeamRenamed", &held, &["`release`"]);
+    assert_refused(
+        &renamed_to,
+        3,
+        <v3::TeamRenamed as Defined>::NAME,
+        &held,
+        &["`release`"],
+    );
 }
 
 #[test]
@@ -316,7 +343,7 @@ fn an_event_of_a_removed_team() {
     assert_refused(
         &refusal,
         3,
-        "v3.TeamMemberAdded",
+        <v3::TeamMemberAdded as Defined>::NAME,
         &Fault::Removed { team: team(1) },
         &["removed"],
     );
@@ -333,7 +360,7 @@ fn a_member_added_twice() {
     assert_refused(
         &refusal,
         3,
-        "v3.TeamMemberAdded",
+        <v3::TeamMemberAdded as Defined>::NAME,
         &Fault::OnTeam { member: m1.clone() },
         &[&m1],
     );
@@ -346,7 +373,7 @@ fn a_member_removed_who_is_not_on_the_team() {
     assert_refused(
         &refusal,
         2,
-        "v3.TeamMemberRemoved",
+        <v3::TeamMemberRemoved as Defined>::NAME,
         &Fault::NotOnTeam { member: m1.clone() },
         &[&m1],
     );
@@ -387,29 +414,35 @@ fn sequence(asked: &[Asked]) -> (Vec<(&'static str, Value)>, Vec<i64>) {
             0 if !made.contains(&t) && name_free(&standing, t, n) => {
                 made.insert(t);
                 standing.insert(t, (n, BTreeSet::new()));
-                ("v3.TeamMade", made_of(t, n, &at))
+                (<v3::TeamMade as Defined>::NAME, made_of(t, n, &at))
             }
             1 if standing.contains_key(&t) && name_free(&standing, t, n) => {
                 standing.get_mut(&t).unwrap().0 = n;
-                ("v3.TeamRenamed", renamed(&team(t as u32), NAMES[n], &at))
+                (
+                    <v3::TeamRenamed as Defined>::NAME,
+                    renamed(&team(t as u32), NAMES[n], &at),
+                )
             }
             2 if standing.get(&t).is_some_and(|(_, on)| !on.contains(&m)) => {
                 standing.get_mut(&t).unwrap().1.insert(m);
                 (
-                    "v3.TeamMemberAdded",
+                    <v3::TeamMemberAdded as Defined>::NAME,
                     of_member(&team(t as u32), &member(m as u32), &at),
                 )
             }
             3 if standing.get(&t).is_some_and(|(_, on)| on.contains(&m)) => {
                 standing.get_mut(&t).unwrap().1.remove(&m);
                 (
-                    "v3.TeamMemberRemoved",
+                    <v3::TeamMemberRemoved as Defined>::NAME,
                     of_member(&team(t as u32), &member(m as u32), &at),
                 )
             }
             4 if standing.contains_key(&t) => {
                 standing.remove(&t);
-                ("v3.TeamRemoved", removed(&team(t as u32), &at))
+                (
+                    <v3::TeamRemoved as Defined>::NAME,
+                    removed(&team(t as u32), &at),
+                )
             }
             _ => continue,
         };
@@ -436,16 +469,16 @@ fn by_the_rule(events: &[(&str, Value)]) -> BTreeMap<String, BTreeSet<String>> {
     for (name, args) in events {
         let id = text(args, "team");
         match *name {
-            "v3.TeamMade" => {
+            <v3::TeamMade as Defined>::NAME => {
                 teams.insert(id, BTreeSet::new());
             }
-            "v3.TeamRemoved" => {
+            <v3::TeamRemoved as Defined>::NAME => {
                 teams.remove(&id);
             }
-            "v3.TeamMemberAdded" => {
+            <v3::TeamMemberAdded as Defined>::NAME => {
                 last.insert((id, text(args, "member")), true);
             }
-            "v3.TeamMemberRemoved" => {
+            <v3::TeamMemberRemoved as Defined>::NAME => {
                 last.insert((id, text(args, "member")), false);
             }
             _ => {}

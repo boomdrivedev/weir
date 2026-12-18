@@ -45,7 +45,7 @@ names a tool of the family
 
 ## 2. The crate's tests name each event by its generated name
 
-- [ ] 2.1 `crates/weir-ledger/src/tests/teams.rs` names each event by
+- [x] 2.1 `crates/weir-ledger/src/tests/teams.rs` names each event by
   its generated name, as design decision 5 gives it: `make`, `add`,
   `take`, `rename`, `remove` and `sequence` give
   `<v3::… as Defined>::NAME` with their arguments, `by_the_rule`
