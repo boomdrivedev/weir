@@ -1,0 +1,18 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-holds-only-the-pool-and-timber-workflows",
+  "log": "sluice/log@1",
+  "base": "4314900b716a7f231c8b8e4675f2474a6e7cd5ef",
+  "verified": false,
+  "window": 1,
+  "next_place": 6,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "4314900b716a7f231c8b8e4675f2474a6e7cd5ef",
+  "made_from": "main",
+  "kept": "2026-12-18T23:09:19Z"
+}

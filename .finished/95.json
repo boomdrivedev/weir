@@ -1,0 +1,48 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 95,
+  "branch": "bolt/weir-holds-only-the-pool-and-timber-workflows",
+  "head": "1a2a8e9ce2fe991be9fd7e62333e8f28362c358d",
+  "from": {
+    "agent": "chore/weir-holds-only-the-pool-and-timber-workflows",
+    "worktree": "chore/weir-holds-only-the-pool-and-timber-workflows",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-holds-only-the-pool-and-timber-workflows",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-18T22:45:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "7e2e8b29175b9cc085dfc36087ca48c558c3e215",
+    "on": "be46d1ee5fa751820f5a7c7a898d4830644239dd",
+    "submissions": [
+      95
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "root:lint-yaml",
+      "hash": "a0f16fa4756b0bf0882ba933362181ed66ab7244a36d75e19a87c959d8f16082",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/bolt/weir-holds-only-the-pool-and-timber-workflows/c1/root:lint-yaml.log"
+    }
+  ],
+  "run_logs": [
+    {
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/bolt/weir-holds-only-the-pool-and-timber-workflows/c1/run.out"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-18T22:58:21Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 142000,
+  "span": "00-0fe57705abc45997f244ec1d6b46874a-1e5adc85acb2e743-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-18T22:47:33Z"
+  }
+}
