@@ -56,7 +56,9 @@ The design rests on these claims, as `boom query --path` gives them for
 - `weirs-code-names-no-tool-of-the-family-and-no-source` and
   `weirs-test-code-names-no-tool-either`.
 
-The design departs from none of them.
+The design departs from none of them. Its decisions are proposed to Boom
+as `a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head@ebc5703a60ae`,
+which the code names.
 
 ## Goals / Non-Goals
 
@@ -105,7 +107,10 @@ Each backend that the watch makes starts one task on the store's
 runtime, `kept_open`. Once the socket is closed, it waits LiveStore's
 backoff, `Backoff::default()`, a second for its first try and doubling
 to 30 seconds, times a jitter of 0.8 to 1.2 from LiveStore's
-`StdRandom`, as the leader waits before a pull again. Where the socket is
+`StdRandom`, as the leader waits before a pull again. flume host opens
+its own socket again on the same backoff
+(`flume-host-holds-a-socket-for-each-attached-account-and-sends-each-change-of-its-capacity-once@f2b3518610fa`),
+so the family opens a dropped socket again by one rule. Where the socket is
 still closed, it connects the backend through the watch, so a failure is
 the health's last error, and each connection carries a token as any
 other does. An open socket starts the backoff again from a second. The
