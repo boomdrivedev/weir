@@ -1,0 +1,719 @@
+  sign:test |    Compiling rfc6979 v0.4.0
+                        sign:test |    Compiling ed25519 v2.2.3
+                        sign:test |    Compiling primeorder v0.13.6
+                        sign:test |    Compiling cipher v0.4.4
+                      schema:test |      Running tests/livestore.rs (target/debug/deps/livestore-2622b157dfeac8be)
+                        sign:test |    Compiling ecdsa v0.16.9
+                        sign:test |    Compiling ssh-encoding v0.2.0
+                      schema:test | 
+                      schema:test | running 4 tests
+                      schema:test | test the_test_schema_of_calls_lists ... ok
+                      schema:test | test an_unknown_field_in_a_body_is_refused ... ok
+                      schema:test | test a_body_reads_its_example_and_writes_it_back ... ok
+                      schema:test | test the_bodies_instances_in_rust ... ok
+                      schema:test | 
+                      schema:test | test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+                      schema:test | 
+                        sign:test |    Compiling p256 v0.13.2
+                        sign:test |    Compiling ssh-cipher v0.2.0
+                        sign:test |    Compiling ed25519-dalek v2.2.0
+                      schema:test | 
+                      schema:test | running 17 tests
+                      schema:test | test a_name_of_no_event ... ok
+                      schema:test | test a_property_not_required_is_left_out ... ok
+                      schema:test | test a_text_past_its_pattern_reads_in_rust ... ok
+                      schema:test | test an_event_made_past_its_limit ... ok
+                      schema:test | test a_text_past_its_pattern_checked ... ok
+                      schema:test | test a_written_form_of_refused_arguments ... ok
+                      schema:test | test an_events_parts ... ok
+                      schema:test | test an_unknown_field_is_refused ... ok
+                      schema:test | test each_event_defines_its_name ... ok
+                      schema:test | test a_refused_instance_not_read ... ok
+                      schema:test | test each_example_reads_and_writes_back ... ok
+                      schema:test | test the_test_schemas_lists ... ok
+                      schema:test | test an_event_that_passes ... ok
+                      schema:test |      Running tests/sets.rs (target/debug/deps/sets-b6fd26a27d6a3be7)
+                      schema:test | test an_example_read ... ok
+                      schema:test | test the_test_schemas_variants ... ok
+                      schema:test | test written_and_read_back ... ok
+                      schema:test | test the_test_schemas_instances_in_rust ... ok
+                      schema:test | 
+                      schema:test | test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+                      schema:test | 
+                        sign:test |    Compiling ssh-key v0.6.7
+                      schema:test | 
+                      schema:test | running 20 tests
+                        sign:test |    Compiling weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-sign)
+                      schema:test | test beta_no_beta_branch ... ok
+                      schema:test | test beta_held_only_with_other_files ... ok
+                      schema:test | test beta_held_by_an_older_beta_set ... ok
+                      schema:test | test beta_a_version_of_a_set_that_beta_never_held_whole ... ok
+                      schema:test | test head_a_copy_behind_its_remote ... ok
+                      schema:test | test head_no_stable_branch ... ok
+                        sign:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 21.53s
+                        sign:test |      Running unittests src/lib.rs (target/debug/deps/weir_sign-a3346d19fdcead2d)
+                     signals:test |    Compiling weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-signals)
+                      schema:test | test publish_a_beta_version_changes ... ok
+                      schema:test | test publish_a_set_replaces_the_set_before ... ok
+                      schema:test | test publish_the_first_set_of_a_branch ... ok
+                        sign:test | 
+                        sign:test | running 19 tests
+                        sign:test | test tests::check::a_security_keys_signature_never_passes_as_a_plain_keys ... ok
+                        sign:test | test tests::check::the_answer_for_a_key_before_it_signs ... ok
+                        sign:test | test tests::check::the_key_a_passkeys_signature_names ... ok
+                        sign:test | test tests::check::a_signature_whose_s_is_above_half_the_curves_order ... ok
+                        sign:test | test tests::check::whether_a_touch_signed_each_signature ... ok
+                        sign:test | test tests::keygen::a_program_that_cannot_run_or_fails ... ok
+                        sign:test | test tests::keygen::a_plain_key_signs_as_a_security_key_does ... ok
+                      schema:test | test publish_the_same_files_as_another_version ... ok
+                        sign:test | test tests::check::each_refusal ... ok
+                        sign:test | test tests::keygen::a_signature_made_with_no_one_present ... ok
+                        sign:test | test tests::keys::a_key_that_is_no_security_key_or_no_key ... ok
+                        sign:test | test tests::keygen::the_program_its_arguments_and_its_input ... ok
+                        sign:test | test tests::keys::the_key_a_plain_keys_signature_names ... ok
+                        sign:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                        sign:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                        sign:test | test tests::passkey::the_challenge_of_an_act ... ok
+                        sign:test | Confirm user presence for key
+                        sign:test | no key here
+                        sign:test | Confirm user presence for key
+                        sign:test | Confirm user presence for key
+                        sign:test | Confirm user presence for key
+                        sign:test | Confirm user presence for key
+                        sign:test | Confirm user presence for key
+                        sign:test | test tests::passkey::the_form_of_each_signature ... ok
+                        sign:test | test tests::keygen::with_a_passphrase_program_and_with_none ... ok
+                        sign:test | test tests::keys::the_key_a_signature_names ... ok
+                      schema:test | test published_a_commit_that_no_publish_made ... ok
+                      schema:test | test published_a_commit_that_names_an_archive ... ok
+                      schema:test | test publish_the_same_set_again ... ok
+                      schema:test | test published_no_branch ... ok
+                      schema:test | test published_after_a_publish ... ok
+                      schema:test | test stable_a_publish_onto_stable_through_a_new_copy ... ok
+                      schema:test | test stable_a_stable_version_changed ... ok
+                      schema:test | test stable_a_version_that_no_beta_set_held ... ok
+                      schema:test | test stable_a_stable_version_grown ... ok
+                      schema:test |      Running tests/stable.rs (target/debug/deps/stable-0407fa1f77521be6)
+                      schema:test | test stable_a_stable_branch_that_moved ... ok
+                      schema:test | 
+                      schema:test | test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.61s
+                      schema:test | 
+                      schema:test | 
+                      schema:test | running 8 tests
+                      schema:test | test names_a_folder_in_no_repository ... ok
+                      schema:test | test names_a_revision_written_as_an_option ... ok
+                      schema:test | test names_a_revision_that_names_no_commit ... ok
+                      schema:test | test reads_a_commit_given_by_its_id ... ok
+                        sign:test | test tests::check::every_act_in_every_namespace ... ok
+                        sign:test | 
+                        sign:test | test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+                        sign:test | 
+▮▮▮▮ sign:test (23s 550ms, bfdf480a)
+▮▮▮▮ drive-id:test (eb27fd5d)
+                      schema:test | test reads_a_schemas_folder_below_the_repositorys_root ... ok
+                      schema:test | test reads_a_release_commit_off_the_main_branch ... ok
+                      schema:test | test reads_an_annotated_tag ... ok
+                      schema:test | test reads_when_gits_environment_names_another_repository ... ok
+                      schema:test | 
+                      schema:test | test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+                      schema:test | 
+▮▮▮▮ schema:test (27s 490ms, 084fcb9e)
+▮▮▮▮ instance:test (1266e55b)
+                    drive-id:test |     Blocking waiting for file lock on build directory
+                    instance:test |     Blocking waiting for file lock on build directory
+                     signals:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 22.36s
+                      engine:test |    Compiling serde_core v1.0.229
+                     signals:test |      Running unittests src/lib.rs (target/debug/deps/weir_signals-37111ecb8cff7c9b)
+                     signals:test | 
+                     signals:test | running 158 tests
+                     signals:test | test format::tests::a_brief_names_its_format_on_its_first_line ... ok
+                     signals:test | test format::tests::a_later_major ... ok
+                     signals:test | test format::tests::a_record_names_its_format_in_its_field ... ok
+                     signals:test | test format::tests::a_text_that_is_no_format ... ok
+                     signals:test | test format::tests::a_record_of_another_format_where_it_lies ... ok
+                     signals:test | test format::tests::an_earlier_major ... ok
+                     signals:test | test format::tests::every_format_reads_back_as_written ... ok
+                     signals:test | test layout::tests::a_name_nests_under_no_other ... ok
+                     signals:test | test layout::tests::a_path_outside_the_inbox_is_none_of_its ... ok
+                     signals:test | test layout::tests::a_path_the_layout_does_not_place_is_refused ... ok
+                     signals:test | test layout::tests::each_place_reads_back_from_its_path ... ok
+                     signals:test | test layout::tests::the_layouts_names_are_names_no_key_holds ... ok
+                     signals:test | test moves::tests::a_time_with_no_offset_is_refused ... ok
+                     signals:test | test moves::tests::every_word_reads_back ... ok
+                     signals:test | test signal::tests::a_cut_is_spelled_as_the_closing_line_spells_it ... ok
+                     signals:test | test import::tests::a_move_the_line_gives_no_target_maker_or_time ... ok
+                     signals:test | test import::tests::a_release_capture_with_one_signal_and_one_move ... ok
+                     signals:test | test signal::tests::a_read_signal_names_each_field_it_lacks ... ok
+                     signals:test | test stands::tests::a_position_reads_at_its_last_colon ... ok
+                     signals:test | test stands::tests::line_endings_are_evened_and_a_lone_return_kept ... ok
+                     signals:test | test stands::tests::lines_are_counted_from_one ... ok
+                     signals:test | test tests::batches::a_batch_is_proposed_whole_or_refused_whole ... ok
+                     signals:test | test tests::batches::a_proposed_batch ... ok
+                     signals:test | test tests::batches::a_batch_refused_by_the_operator ... ok
+                     signals:test | test tests::batches::a_batch_decided_twice ... ok
+                     signals:test | test tests::batches::a_batch_name_used_before ... ok
+                     signals:test | test tests::batches::one_signal_moved_meanwhile ... ok
+                     signals:test | test tests::check::a_brief_rewritten ... ok
+                     signals:test | test tests::batches::a_tip_whose_batches_break_the_rules_is_refused ... ok
+                     signals:test | test tests::check::a_capture_rewritten ... ok
+                     signals:test | test tests::check::a_move_edited_in_place ... ok
+                     signals:test | test tests::check::a_write_formed_elsewhere ... ok
+                     signals:test | test tests::check::formed_again_on_a_new_tip ... ok
+                     signals:test | test tests::check::an_appended_file_keeps_every_record_it_held ... ok
+                     signals:test | test tests::check::the_inbox_after_one_write_takes_the_next ... ok
+                     signals:test | test tests::check::a_write_outside_the_inbox ... ok
+                     signals:test | test tests::check::signals_and_items_are_never_rewritten ... ok
+                     signals:test | test tests::closes::an_item_no_rule_made_does_not_close ... ok
+                     signals:test | test tests::closes::a_close_at_no_time ... ok
+                     signals:test | test tests::import::a_capture_out_of_shape_is_refused_whole ... ok
+                     signals:test | test tests::import::a_capture_that_names_no_key ... ok
+                     signals:test | test tests::import::a_capture_with_no_pointer ... ok
+                     signals:test | test tests::import::a_join_with_no_item ... ok
+                     signals:test | test tests::closes::an_item_record_changed_otherwise_is_refused ... ok
+                     signals:test | test tests::closes::an_item_closes_once ... ok
+                     signals:test | test tests::import::an_excerpt_found_in_nothing ... ok
+                     signals:test | test tests::import::a_word_not_of_the_six ... ok
+                     signals:test | test tests::import::an_offer_under_an_imported_key ... ok
+                     signals:test | test tests::closes::a_closed_items_rule_makes_its_next_item ... ok
+                     signals:test | test tests::import::new_territory_named_for_a_path ... ok
+                     signals:test | test tests::import::new_territory_with_no_target ... ok
+                     signals:test | test tests::import::a_moves_note_kept_as_read ... ok
+                     signals:test | test tests::import::new_territory_into_a_sent_item ... ok
+                     signals:test | test tests::import::one_body_imported_twice ... ok
+                     signals:test | test tests::import::the_machine_is_one_a_pointer_can_name ... ok
+                     signals:test | test tests::import::an_imported_move_is_checked_as_any_move ... ok
+                     signals:test | test tests::import::signals_and_moves_as_read ... ok
+                     signals:test | test tests::import::two_joins_into_one_item ... ok
+                     signals:test | test tests::import::two_signals_into_new_territory ... ok
+                     signals:test | test tests::items::a_closed_at_on_an_item_no_rule_made ... ok
+                     signals:test | test tests::import::the_report ... ok
+                     signals:test | test tests::items::a_nested_name ... ok
+                     signals:test | test tests::items::a_name_already_had ... ok
+                     signals:test | test tests::items::an_item_record_out_of_shape_is_refused_naming_the_field ... ok
+                     signals:test | test tests::items::an_item_with_no_conclusion_named ... ok
+                     signals:test | test tests::items::an_attach_counts ... ok
+                     signals:test | test tests::items::a_join_replaced ... ok
+                     signals:test | test tests::import::one_bad_capture_among_many ... ok
+                     signals:test | test tests::moves::a_join_that_makes_an_item ... ok
+                     signals:test | test tests::moves::a_join_to_a_sent_item ... ok
+                     signals:test | test tests::moves::a_move_for_no_signal ... ok
+                     signals:test | test tests::moves::a_drop_without_a_reason ... ok
+                     signals:test | test tests::moves::a_move_record_with_no_note_reads_as_a_move_with_none ... ok
+                     signals:test | test tests::moves::a_move_names_who_made_it_and_when ... ok
+                     signals:test | test tests::moves::a_move_stands_once_written ... ok
+                     signals:test | test tests::moves::a_nested_name ... ok
+                     signals:test | test tests::moves::a_seventh_word ... ok
+                     signals:test | test tests::moves::a_note_is_not_a_consequence ... ok
+                     signals:test | test tests::moves::a_tip_whose_moves_break_the_rules_is_refused ... ok
+                     signals:test | test tests::items::weight_from_two_sources ... ok
+                     signals:test | test tests::moves::an_attach_to_an_item_not_sent ... ok
+                     signals:test | test tests::moves::two_moves_within_a_second ... ok
+                     signals:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                     signals:test | test tests::moves::replacing_a_move_that_no_longer_stands ... ok
+                     signals:test | test tests::moves::an_old_unmoved_signal ... ok
+                     signals:test | test tests::names::the_word_read_as_a_join_is_spelled_once ... ok
+                     signals:test | test tests::moves::every_word_reads_back_as_written ... ok
+                     signals:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                     signals:test | test tests::pack::a_misspelt_field ... ok
+                     signals:test | test tests::pack::the_cases_hold_the_inboxs_clauses ... ok
+                     signals:test | test tests::pack::a_case_of_a_second_standing_move ... ok
+                     signals:test | test tests::pack::a_case_the_crate_fails ... ok
+                     signals:test | test tests::read::a_capture_out_of_its_place ... ok
+                     signals:test | test tests::read::a_capture_rec_holds_one_capture ... ok
+                     signals:test | test tests::read::a_file_outside_the_inbox ... ok
+                     signals:test | test tests::read::a_later_major ... ok
+                     signals:test | test tests::read::a_path_given_twice ... ok
+                     signals:test | test tests::read::a_record_of_another_format_where_it_lies ... ok
+                     signals:test | test tests::read::a_record_with_no_format ... ok
+                     signals:test | test tests::read::a_stray_file ... ok
+                     signals:test | test tests::read::an_earlier_major ... ok
+                     signals:test | test tests::read::an_empty_tip ... ok
+                     signals:test | test tests::read::reading_changes_nothing_it_was_handed ... ok
+                     signals:test | test tests::read::signals_with_no_capture ... ok
+                     signals:test | test tests::rules::a_capture_given_with_a_rules_wait ... ok
+                     signals:test | test tests::rules::a_capture_that_answers_a_wait ... ok
+                     signals:test | test tests::rules::a_closed_item_takes_no_more_joins ... ok
+                     signals:test | test tests::rules::a_daily_stand_up_dropped_as_it_lands ... ok
+                     signals:test | test tests::rules::a_patch_release_then_another_ten_minutes_later ... ok
+                     signals:test | test tests::rules::a_rules_drop_in_the_captures_write ... ok
+                     signals:test | test tests::rules::a_rules_item_under_a_used_name ... ok
+                     signals:test | test tests::rules::a_rules_join_makes_its_item_in_the_captures_write ... ok
+                     signals:test | test tests::rules::a_rules_move_of_another_captures_signal ... ok
+                     signals:test | test tests::rules::a_rules_move_with_no_signal ... ok
+                     signals:test | test tests::rules::a_rules_signal_whose_excerpt_is_not_the_title ... ok
+                     signals:test | test tests::rules::a_signal_of_no_nature_with_no_rules_move ... ok
+                     signals:test | test tests::rules::two_writers_of_one_rule_meet_one_item ... ok
+                     signals:test | test tests::sends::a_brief_for_no_item ... ok
+                     signals:test | test tests::sends::a_brief_rewritten_after_a_send ... ok
+                     signals:test | test tests::sends::a_brief_written_and_rewritten ... ok
+                     signals:test | test tests::sends::a_tip_whose_sends_break_the_rules_is_refused ... ok
+                     signals:test | test tests::sends::an_item_with_no_brief ... ok
+                     signals:test | test tests::sends::an_outcome_for_a_settled_send ... ok
+                     signals:test | test tests::sends::an_outcome_for_no_send ... ok
+                     signals:test | test tests::sends::every_outcome_reads_back ... ok
+                     signals:test | test tests::sends::one_send_to_a_target_at_a_time ... ok
+                     signals:test | test tests::sends::several_items_to_one_target ... ok
+                     signals:test | test tests::signals::a_capture_with_nothing_banked ... ok
+                     signals:test | test tests::signals::a_captures_place ... ok
+                     signals:test | test tests::signals::a_cut_out_of_shape_is_refused_naming_it ... ok
+                     signals:test | test tests::signals::a_gap_in_the_numbers ... ok
+                     signals:test | test tests::signals::a_held_key ... ok
+                     signals:test | test tests::signals::a_last_line_with_no_line_ending ... ok
+                     signals:test | test tests::signals::a_line_past_the_files_end ... ok
+                     signals:test | test tests::signals::a_line_spelled_otherwise ... ok
+                     signals:test | test tests::signals::a_paraphrase ... ok
+                     signals:test | test tests::signals::a_path_holding_a_colon ... ok
+                     signals:test | test tests::signals::a_position_naming_a_file_not_handed_in ... ok
+                     signals:test | test tests::signals::a_position_naming_no_file_and_line ... ok
+                     signals:test | test tests::signals::a_reading_of_a_capture_not_held ... ok
+                     signals:test | test tests::signals::a_reading_of_a_capture_with_an_own_signal ... ok
+                     signals:test | test tests::signals::a_reading_of_nothing ... ok
+                     signals:test | test tests::signals::a_second_reading ... ok
+                     signals:test | test tests::signals::a_signal_lacking_a_field_is_refused_naming_it ... ok
+                     signals:test | test tests::signals::a_signal_of_an_unknown_nature ... ok
+                     signals:test | test tests::signals::a_taken_capture_agrees_with_its_own_signal ... ok
+                     signals:test | test tests::signals::an_excerpt_across_two_files ... ok
+                     signals:test | test tests::signals::an_excerpt_in_another_file ... ok
+                     signals:test | test tests::signals::an_excerpt_on_another_line ... ok
+                     signals:test | test tests::signals::line_endings_evened ... ok
+                     signals:test | test tests::signals::one_bad_signal_of_three ... ok
+                     signals:test | test tests::signals::three_signals_read ... ok
+                     signals:test | test tests::signals::verbatim_across_lines ... ok
+                     signals:test | test tests::signals::whitespace_and_case_kept ... ok
+                     signals:test | test tests::signals::words_from_within_a_line ... ok
+                     signals:test | test tests::pack::the_cases_named_are_among_them ... ok
+                     signals:test | test tests::pack::the_crate_passes_every_inbox_case ... ok
+                     signals:test |      Running tests/recutils/main.rs (target/debug/deps/recutils-3e4b5155bbd9fdfe)
+                     signals:test | test tests::pack::a_case_reads_only_the_files_of_its_folder ... ok
+                     signals:test | 
+                     signals:test | test result: ok. 158 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+                     signals:test | 
+                     signals:test | 
+                     signals:test | running 26 tests
+                     signals:test | test a_program_not_on_the_path_fails_the_test - should panic ... ok
+                     signals:test | test a_text_recfix_refuses_fails_the_test - should panic ... ok
+                     signals:test | test a_record_passes_recfix_and_reads_back_through_recsel ... ok
+                     signals:test | test batches::a_batch_stands ... ok
+                     signals:test | test import::a_release_capture_imported ... ok
+                     signals:test | test items::a_rules_item_with_a_rule_and_no_priority ... ok
+                     signals:test | test closes::a_rules_item_closes_with_its_brief ... ok
+                     signals:test | test items::an_item_from_a_conclusion ... ok
+                     signals:test | test moves::a_challenge_with_a_note ... ok
+                     signals:test | test moves::a_drop_replaced_by_a_join ... ok
+                     signals:test | test moves::a_drops_reason_is_its_note ... ok
+                     signals:test | test rules::a_rules_item_record ... ok
+                     signals:test | test rules::a_rules_move_names_its_rule ... ok
+                     signals:test | test sends::a_send_that_landed ... ok
+                     signals:test | test sends::the_first_send ... ok
+                     signals:test | test signals::a_reading_of_none_is_one_line_naming_the_format ... ok
+                     signals:test | test records::every_record_written_by_its_operation_reads_back_as_written ... ok
+                     signals:test | test signals::a_signal_of_no_nature_that_no_rule_made ... ok
+                     signals:test | test signals::a_cut_own_signal ... ok
+                     signals:test | test signals::a_signal_holds_every_field_in_order ... ok
+                     signals:test | test signals::an_own_signal_a_rule_made_has_no_nature ... ok
+                     signals:test | test signals::a_signal_with_a_field_left_empty_is_refused_naming_it ... ok
+                     signals:test | test signals::empty_lists ... ok
+                     signals:test | test signals::an_unread_capture ... ok
+                      engine:test |    Compiling toml_datetime v1.1.2+spec-1.1.0
+                      engine:test |    Compiling serde_spanned v1.1.2
+                     signals:test | test signals::every_nature_reads_back ... ok
+                      engine:test |    Compiling toml v1.1.8+spec-1.1.0
+                      engine:test |    Compiling weir-engine v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-engine)
+                      engine:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 21.18s
+                      engine:test |      Running unittests src/lib.rs (target/debug/deps/weir_engine-ac4aa9de7b0e8ca3)
+                    drive-id:test |    Compiling curve25519-dalek v4.1.3
+                    drive-id:test |    Compiling ed25519 v2.2.3
+                      engine:test | 
+                      engine:test | running 57 tests
+                      engine:test | test eval::tests::bare_word_matches_exactly ... ok
+                      engine:test | test eval::tests::word_with_colon_binds_the_text_after_it ... ok
+                      engine:test | test eval::tests::word_with_argument_binds_the_rest ... ok
+                      engine:test | test eval::tests::an_argument_before_a_tail ... ok
+                      engine:test | test tests::boundary::a_name_put_back_is_found_as_a_whole_word ... ok
+                      engine:test | test state::tests::a_paths_parent_and_the_states_it_names ... ok
+                      engine:test | test state::tests::a_region_is_live_while_its_states_are_held ... ok
+                      engine:test | test tests::decisions::a_decision_stands_while_its_state_is_active ... ok
+                      engine:test | test tests::effects::a_transition_to_its_own_state_keeps_its_time ... ok
+                      engine:test | test tests::decisions::a_decision_whose_state_was_left ... ok
+                      engine:test | test tests::effects::a_transition_to_its_own_state_runs_its_own_effects_alone ... ok
+                      engine:test | test tests::effects::an_effect_whose_proof_is_present ... ok
+                      engine:test | test tests::effects::an_effect_with_no_proof_named ... ok
+                      engine:test | test tests::effects::exit_transition_and_entry_effects_in_order ... ok
+                      engine:test | test tests::effects::firing_records_the_move ... ok
+                      engine:test | test tests::guards::a_guard_by_age ... ok
+                      engine:test | test tests::guards::a_sibling_region ... ok
+                      engine:test | test tests::guards::against_another_evidence ... ok
+                      engine:test | test tests::boundary::the_engine_names_none_of_its_toys_atoms ... ok
+                      engine:test | test tests::guards::an_evidence_read_or_not ... ok
+                      engine:test | test tests::guards::all_any_not_and_always ... ok
+                      engine:test | test tests::boundary::the_engine_names_no_readers_object ... ok
+                      engine:test | test tests::guards::is_and_in ... ok
+                      engine:test | test tests::guards::evidence_read_at_its_region ... ok
+                      engine:test | test tests::guards::the_owner_and_the_children ... ok
+                      engine:test | test tests::guards::no_evidence_of_the_engines_own ... ok
+                      engine:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                      engine:test | test tests::guards::values_of_two_types ... ok
+                      engine:test | test tests::listing::the_names_the_lamp_reads_and_runs ... ok
+                      engine:test | test tests::guards::values_in_order ... ok
+                      engine:test | test tests::refusals::a_region_a_state_and_its_template_both_hold ... ok
+                      engine:test | test tests::refusals::a_region_the_statechart_does_not_hold ... ok
+                      engine:test | test tests::refusals::a_state_its_region_does_not_hold ... ok
+                      engine:test | test tests::refusals::a_statechart_that_runs_itself ... ok
+                      engine:test | test tests::refusals::a_transition_to_a_state_its_region_does_not_hold ... ok
+                      engine:test | test tests::refusals::a_template_no_one_gave ... ok
+                      engine:test | test tests::regions::a_transition_to_its_own_state_with_nothing_to_do ... ok
+                      engine:test | test tests::regions::a_sibling_sees_a_move_at_the_next_tick ... ok
+                      engine:test | test tests::regions::innermost_first_at_most_one_per_region ... ok
+                      engine:test | test tests::responses::a_response_already_applied ... ok
+                      engine:test | test tests::regions::the_first_transition_whose_guard_holds ... ok
+                      engine:test | test tests::responses::a_response_applied_once ... ok
+                      engine:test | test tests::responses::a_response_binds_its_argument ... ok
+                      engine:test | test tests::responses::the_evidence_branch_of_any_takes_no_response ... ok
+                      engine:test | test tests::start::a_lamp_starts_off ... ok
+                      engine:test | test tests::responses::two_regions_take_one_response_in_one_tick ... ok
+                      engine:test | test tests::start::a_state_that_runs_a_template_starts_it ... ok
+                      engine:test | test tests::templates::a_final_state_of_what_a_state_runs ... ok
+                      engine:test | test tests::templates::a_state_of_that_name_that_is_not_final ... ok
+                      engine:test | test tests::templates::a_template_started_afresh_each_time_its_state_is_entered ... ok
+                      engine:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                      engine:test | test tests::templates::leaving_a_state_keeps_what_it_ran ... ok
+                      engine:test | test tests::tick::the_lamp_on_with_its_proof_present ... ok
+                      engine:test | test tests::tick::a_tick_given_twice ... ok
+                      engine:test | test tests::templates::an_enter_moves_what_a_state_ran ... ok
+                      engine:test | test tests::tick::the_lamp_switched_on ... ok
+                      engine:test | test tests::tick::ticking_changes_nothing ... ok
+                      engine:test | 
+                      engine:test | test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+                      engine:test | 
+▮▮▮▮ engine:test (21s 405ms, 2793c6e9)
+▮▮▮▮ kinds:test (61651ca4)
+                     signals:test | test pack::every_record_of_the_cases_passes_recfix ... ok
+                     signals:test | 
+                     signals:test | test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.50s
+                     signals:test | 
+▮▮▮▮ signals:test (27s 498ms, 77874924)
+▮▮▮▮ schema-effect:test (c917a590)
+                       kinds:test |     Blocking waiting for file lock on build directory
+                    drive-id:test |    Compiling ed25519-dalek v2.2.0
+                    drive-id:test |    Compiling ssh-key v0.6.7
+               schema-effect:test | ✔ writes the committed TypeScript of calls (3.76275ms)
+               schema-effect:test | ✔ writes each body as an Effect Schema (0.088583ms)
+               schema-effect:test | ✔ begins each file of calls with its comment (0.6985ms)
+               schema-effect:test | ✔ decodes each body's example and refuses each refused instance (3.892417ms)
+                    drive-id:test |    Compiling weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-sign)
+               schema-effect:test | ✔ writes the committed TypeScript (5.018417ms)
+               schema-effect:test | ✔ writes the type of each shared definition beside its const (1.269958ms)
+               schema-effect:test | ✔ writes each event as Events.synced (0.146042ms)
+               schema-effect:test | ✔ writes the permission map (0.338958ms)
+               schema-effect:test | ✔ begins each file with its comment (0.904417ms)
+               schema-effect:test | ✔ decodes each example and refuses each refused instance (3.978542ms)
+               schema-effect:test | ✔ reads each date-time as each end's check reads it (0.854458ms)
+               schema-effect:test | ✔ refuses a format it does not check (0.461791ms)
+               schema-effect:test | ✔ refuses an integer with no maximum (0.220709ms)
+               schema-effect:test | ✔ refuses an integer past what JavaScript holds (0.207958ms)
+               schema-effect:test | ✔ refuses an integer of a shared definition with no maximum, naming it (0.259083ms)
+               schema-effect:test | ℹ tests 15
+               schema-effect:test | ℹ suites 0
+               schema-effect:test | ℹ pass 15
+               schema-effect:test | ℹ fail 0
+               schema-effect:test | ℹ cancelled 0
+               schema-effect:test | ℹ skipped 0
+               schema-effect:test | ℹ todo 0
+               schema-effect:test | ℹ duration_ms 462.704791
+▮▮▮▮ schema-effect:test (709ms, c917a590)
+▮▮▮▮ schema-effect:bundle (b87339a3)
+             schema-effect:bundle | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+             schema-effect:bundle | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+                    drive-id:test |    Compiling weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-drive-id)
+             schema-effect:bundle | check-bundle: ../../crates/weir-schema/emitter/emit.mjs is a fresh bundle of the emitter
+             schema-effect:bundle | 
+             schema-effect:bundle |   ...ders/w3/xz7c6dtn6jddd5pmlm6wb4gc0000gn/T/tmp.CgCIiZ0pKL/emit.mjs  232.1kb
+             schema-effect:bundle | 
+             schema-effect:bundle | ⚡ Done in 30ms
+▮▮▮▮ schema-effect:bundle (462ms, b87339a3)
+                    drive-id:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 7.35s
+                    drive-id:test |      Running unittests src/lib.rs (target/debug/deps/weir_drive_id-5471feaa9cb4705f)
+                    instance:test |    Compiling once_cell v1.21.4
+                    instance:test |    Compiling syn v2.0.119
+                    drive-id:test | 
+                    drive-id:test | running 15 tests
+                    drive-id:test | test tests::check::check_a_copied_id ... ok
+                    drive-id:test | test tests::check::check_lines_that_are_no_id_key ... ok
+                    drive-id:test | test tests::check::check_a_proof_copied_into_another_account ... ok
+                    drive-id:test | test tests::join::join_an_accounts_id_that_no_act_holds ... ok
+                    drive-id:test | test tests::join::join_the_act_of_a_join ... ok
+                    drive-id:test | test tests::key::key_an_id_keys_debug_form ... ok
+                    drive-id:test | test tests::join::join_a_proof_read_back ... ok
+                    drive-id:test | test tests::key::key_ids_that_are_no_host_drives ... ok
+                    instance:test |    Compiling ahash v0.8.12
+                    drive-id:test | test tests::key::key_the_id_of_a_known_key ... ok
+                    drive-id:test | test tests::key::key_the_line_of_a_known_key ... ok
+                    drive-id:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                    drive-id:test | test tests::check::check_proofs_of_no_join ... ok
+                    drive-id:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                    instance:test |    Compiling strum_macros v0.28.0
+                    drive-id:test | test tests::key::key_every_keys_id ... ok
+                    drive-id:test | test tests::check::check_every_proof_that_weir_signs ... ok
+                    drive-id:test | 
+                    drive-id:test | test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+                    drive-id:test | 
+                    instance:test |    Compiling referencing v0.60.1
+                    instance:test |    Compiling jsonschema-value v0.60.1
+▮▮▮▮ drive-id:test (7s 916ms, eb27fd5d)
+                    instance:test |    Compiling strum v0.28.0
+                    instance:test |    Compiling jsonschema v0.60.1
+                    instance:test |    Compiling weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-instance)
+                    instance:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 13.22s
+                    instance:test |      Running unittests src/lib.rs (target/debug/deps/weir_instance-fbc44b9dce2bfad4)
+                       kinds:test |    Compiling weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-kinds)
+                    instance:test | 
+                    instance:test | running 6 tests
+                    instance:test | test tests::check::a_value_the_file_takes ... ok
+                    instance:test | test tests::check::the_values_text_kept_out ... ok
+                    instance:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                    instance:test | test tests::check::one_value_checked_twice ... ok
+                    instance:test | test tests::names::the_crates_whole_source_names_no_tool ... ok
+                    instance:test | test tests::check::the_values_refused ... ok
+                    instance:test | 
+                    instance:test | test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+                    instance:test | 
+▮▮▮▮ instance:test (13s 495ms, 1266e55b)
+                       kinds:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 10.10s
+                       kinds:test |      Running unittests src/lib.rs (target/debug/deps/weir_kinds-b83e84cd604ffb4a)
+                       kinds:test | 
+                       kinds:test | running 227 tests
+                       kinds:test | test quiet::tests::two_parts_are_no_duration ... ok
+                       kinds:test | test quiet::tests::anything_else_is_no_duration ... ok
+                       kinds:test | test quiet::tests::one_number_and_one_unit ... ok
+                       kinds:test | test quiet::tests::a_time_too_long_to_hold_is_no_duration ... ok
+                       kinds:test | test tests::agents::a_kind_with_no_agents_table_reads_with_none ... ok
+                       kinds:test | test tests::agents::a_stages_own_agents_read_beside_the_kinds ... ok
+                       kinds:test | test tests::agents::a_kinds_agents_table_reads_for_every_stage_and_for_one ... ok
+                       kinds:test | test tests::agents::a_table_holding_agents_and_no_stages_declares_no_kind ... ok
+                       kinds:test | test tests::agents::a_table_with_neither_agents_nor_stages_is_still_a_kind_with_no_stage ... ok
+                       kinds:test | test tests::agents::an_inline_agents_table_reads_as_the_table_does ... ok
+                       kinds:test | test tests::agents::agents_beside_stages_declared_as_none ... ok
+                       kinds:test | test tests::agents::agents_beside_a_fix_with_no_stages ... ok
+                       kinds:test | test tests::agents::agents_tables_of_the_wrong_shape_are_refused ... ok
+                       kinds:test | test tests::elaboration::a_kind_with_no_elaboration_section ... ok
+                       kinds:test | test tests::agents::settings_carry_every_field_as_written ... ok
+                       kinds:test | test tests::agents::settings_read_for_every_stage_and_for_stages_named ... ok
+                       kinds:test | test tests::elaboration::an_elaboration_section_with_no_ending ... ok
+                       kinds:test | test tests::elaboration::a_malformed_elaboration_section ... ok
+                       kinds:test | test tests::elaboration::both_readers_read_one_elaboration_kind ... ok
+                       kinds:test | test tests::elaboration::each_ending_reads_as_its_form ... ok
+                       kinds:test | test tests::hash::a_content_hash_read_and_spelled ... ok
+                       kinds:test | test tests::hash::a_known_packages_hash ... ok
+                       kinds:test | test tests::hash::a_file_moved_or_its_bytes_moved_between_files_changes_the_hash ... ok
+                       kinds:test | test tests::elaboration::every_field_of_the_section_is_checked ... ok
+                       kinds:test | test tests::hash::a_refusal_shows_the_text_and_why ... ok
+                       kinds:test | test tests::hash::files_are_hashed_in_byte_order_of_their_paths_whatever_order_they_come_in ... ok
+                       kinds:test | test tests::hash::one_byte_changed ... ok
+                       kinds:test | test tests::hash::text_that_is_no_content_hash ... ok
+                       kinds:test | test tests::identity::a_named_kind_left_whole ... ok
+                       kinds:test | test tests::hash::paths_and_bytes_need_not_be_text ... ok
+                       kinds:test | test tests::identity::a_repositorys_and_a_launchs_sources ... ok
+                       kinds:test | test tests::identity::a_version_too_large_for_a_number_is_no_identity ... ok
+                       kinds:test | test tests::identity::an_identity_read_and_spelled ... ok
+                       kinds:test | test tests::identity::identities_in_order ... ok
+                       kinds:test | test tests::identity::text_that_names_no_kind ... ok
+                       kinds:test | test tests::identity::text_that_is_no_identity ... ok
+                       kinds:test | test tests::identity::the_four_forms ... ok
+                       kinds:test | test tests::lock::a_kind_or_a_hash_that_is_not_a_string ... ok
+                       kinds:test | test tests::lock::a_key_the_format_names_among_the_unread_keys_is_not_spelled_there ... ok
+                       kinds:test | test tests::lock::a_hash_that_is_no_content_hash ... ok
+                       kinds:test | test tests::lock::a_lock_read_in_any_order_spells_in_identity_order ... ok
+                       kinds:test | test tests::lock::a_kind_that_is_no_whole_identity ... ok
+                       kinds:test | test tests::lock::a_lock_records_any_source_repo_and_launch_among_them ... ok
+                       kinds:test | test tests::lock::a_lock_that_is_not_toml ... ok
+                       kinds:test | test tests::lock::a_lock_with_no_array_of_tables ... ok
+                       kinds:test | test tests::lock::a_lock_spelled_and_read_back ... ok
+                       kinds:test | test tests::lock::an_empty_lock ... ok
+                       kinds:test | test tests::lock::an_empty_lock_spells_as_no_text ... ok
+                       kinds:test | test tests::lock::an_entry_with_no_kind_or_no_hash ... ok
+                       kinds:test | test tests::lock::an_identity_recorded_twice ... ok
+                       kinds:test | test tests::lock::an_identity_recorded_twice_is_named_where_the_first_entry_fails_otherwise ... ok
+                       kinds:test | test tests::lock::every_field_that_fails_is_named_in_the_order_read ... ok
+                       kinds:test | test tests::lock::entries_are_held_in_identity_order_whatever_order_they_are_recorded_in ... ok
+                       kinds:test | test tests::lock::a_package_changed_by_a_byte ... ok
+                       kinds:test | test tests::lock::keys_the_format_does_not_name ... ok
+                       kinds:test | test tests::lock::the_same_text_gives_the_same_answer ... ok
+                       kinds:test | test tests::lock::the_same_lock_spells_the_same ... ok
+                       kinds:test | test tests::lock::recorded_and_not_recorded ... ok
+                       kinds:test | test tests::lock::two_versions_of_one_kind ... ok
+                       kinds:test | test tests::names::a_kind_under_a_key_that_is_not_a_name ... ok
+                       kinds:test | test tests::names::names_that_are_names ... ok
+                       kinds:test | test tests::names::names_of_every_allowed_character ... ok
+                       kinds:test | test tests::lock::keys_the_format_does_not_name_spell_where_they_stood_and_read_back ... ok
+                       kinds:test | test tests::names::nothing_under_a_key_that_is_not_a_name_is_read ... ok
+                       kinds:test | test tests::names::text_that_is_not_a_name ... ok
+                       kinds:test | test tests::names::settings_under_a_key_that_is_not_a_name ... ok
+                       kinds:test | test tests::pack::a_case_of_more_than_one_form ... ok
+                       kinds:test | test tests::pack::a_case_lays_out_nothing_outside_its_package ... ok
+                       kinds:test | test tests::pack::a_case_whose_stage_differs_in_what_it_proposes_is_named ... ok
+                       kinds:test | test tests::pack::a_case_whose_kind_differs_in_its_fix_is_named ... ok
+                       kinds:test | test tests::pack::a_case_whose_stage_differs_in_its_hibernate_is_named ... ok
+                       kinds:test | test tests::pack::a_case_whose_statechart_differs_is_named ... ok
+                       kinds:test | test tests::pack::a_misspelt_field_of_the_case ... ok
+                       kinds:test | test tests::pack::a_package_case_that_differs_is_named ... ok
+                       kinds:test | test tests::pack::a_landing_fix_that_is_no_identity_is_a_case_of_its_own ... ok
+                       kinds:test | test tests::pack::a_stage_that_hibernates_is_a_case_of_its_own ... ok
+                       kinds:test | test tests::pack::a_stage_that_proposes_is_a_case_of_its_own ... ok
+                       kinds:test | test tests::pack::a_stage_with_two_deliverables ... ok
+                       kinds:test | test tests::pack::a_kind_that_lands_with_no_stages_and_its_two_neighbours ... ok
+                       kinds:test | test tests::pack::a_kind_that_names_its_fix_and_one_with_stages_that_may_not ... ok
+                       kinds:test | test tests::pack::the_cases_cite_each_clause_on_kinds_packages_and_locks ... ok
+                       kinds:test | test tests::pack::flumes_change_1_and_2_each_a_package_of_its_own ... ok
+                       kinds:test | test tests::pack::the_cases_cite_each_clause_on_statechart_kinds ... ok
+                       kinds:test | test tests::pack::the_cases_of_a_statechart_kind_beside_a_simple_kind_and_a_transition_to_no_state ... ok
+                       kinds:test | test tests::package::a_declaration_read_kinds_refuses ... ok
+                       kinds:test | test tests::package::a_file_beneath_a_file ... ok
+                       kinds:test | test tests::package::a_file_no_field_names_is_hashed ... ok
+                       kinds:test | test tests::package::a_kind_toml_that_is_no_toml ... ok
+                       kinds:test | test tests::package::a_markdown_link_between_parts ... ok
+                       kinds:test | test tests::package::a_package_of_a_statechart_kind ... ok
+                       kinds:test | test tests::package::a_package_of_a_statechart_kind_held_at_another_name ... ok
+                       kinds:test | test tests::package::a_package_of_a_statechart_kind_held_at_another_version ... ok
+                       kinds:test | test tests::package::a_package_read_twice_answers_the_same ... ok
+                       kinds:test | test tests::package::a_package_that_reads ... ok
+                       kinds:test | test tests::package::a_part_naming_the_packages_own_folder ... ok
+                       kinds:test | test tests::package::a_part_the_package_does_not_hold ... ok
+                       kinds:test | test tests::package::a_path_given_that_is_not_within_a_package ... ok
+                       kinds:test | test tests::package::a_path_given_twice ... ok
+                       kinds:test | test tests::package::a_path_with_a_dot_segment ... ok
+                       kinds:test | test tests::package::a_prompt_outside_the_package ... ok
+                       kinds:test | test tests::package::a_section_beside_the_kind ... ok
+                       kinds:test | test tests::package::a_simple_kind_and_a_statechart_kind_in_one_package ... ok
+                       kinds:test | test tests::package::a_version_left_out_is_1 ... ok
+                       kinds:test | test tests::package::absolute_paths_and_standing_instructions ... ok
+                       kinds:test | test tests::package::bytes_and_paths_need_not_be_text_but_kind_toml ... ok
+                       kinds:test | test tests::pack::the_cases_of_a_prompt_inside_or_outside_its_package_and_a_changed_package ... ok
+                       kinds:test | test tests::package::every_stage_of_the_kind_is_checked ... ok
+                       kinds:test | test tests::package::every_problem_in_order ... ok
+                       kinds:test | test tests::package::held_at_another_version ... ok
+                       kinds:test | test tests::package::files_given_in_any_order_answer_the_same ... ok
+                       kinds:test | test tests::package::held_under_another_name ... ok
+                       kinds:test | test tests::package::held_under_another_name_and_version_is_named_once_at_the_kind ... ok
+                       kinds:test | test tests::package::kind_toml_a_folder ... ok
+                       kinds:test | test tests::package::kind_toml_not_text ... ok
+                       kinds:test | test tests::package::no_kind_toml ... ok
+                       kinds:test | test tests::package::no_kind_or_two ... ok
+                       kinds:test | test tests::package::settings_for_another_kind ... ok
+                       kinds:test | test tests::package::the_same_package_with_its_prompt_moved_inside_it_reads ... ok
+                       kinds:test | test tests::pack::every_kinds_case_is_answered_as_it_says ... ok
+                       kinds:test | test tests::package_dir::a_folder_that_is_not_there_or_not_a_folder ... ok
+                       kinds:test | test tests::package_dir::a_file_added_to_the_folder_moves_its_hash ... ok
+                       kinds:test | test tests::package_dir::a_package_of_a_kind_that_lands_with_no_stages ... ok
+                       kinds:test | test tests::package_dir::a_folder_reached_through_a_link ... ok
+                       kinds:test | test tests::package_dir::a_folder_within_the_package_that_cannot_be_read ... ok
+                       kinds:test | test tests::package_dir::a_package_of_a_kind_that_names_its_fix ... ok
+                       kinds:test | test tests::pack::the_cases_of_flumes_own_kinds_an_elaboration_kind_and_two_refused_declarations ... ok
+                       kinds:test | test tests::package_dir::a_package_of_links_is_refused_with_its_other_problems ... ok
+                       kinds:test | test tests::package_dir::a_package_that_reads ... ok
+                       kinds:test | test tests::package_dir::a_package_read_twice ... ok
+                       kinds:test | test tests::package_dir::a_part_beneath_a_linked_folder_is_named_once_by_the_link ... ok
+                       kinds:test | test tests::package_dir::a_prompt_that_is_a_link_inside_the_package ... ok
+                       kinds:test | test tests::package_dir::an_empty_folder_is_not_hashed ... ok
+                       kinds:test | test tests::package_dir::an_entry_neither_a_file_a_folder_nor_a_link_is_not_hashed ... ok
+                       kinds:test | test tests::package_dir::kind_toml_itself_a_link ... ok
+                       kinds:test | test tests::read::a_bound_without_a_fix ... ok
+                       kinds:test | test tests::read::a_declaration_with_no_kinds ... ok
+                       kinds:test | test tests::read::a_fix_and_its_bound_left_out_are_returned_left_out ... ok
+                       kinds:test | test tests::package_dir::the_same_files_on_disk_and_in_memory ... ok
+                       kinds:test | test tests::read::a_hibernate_on_a_kinds_table_is_a_section ... ok
+                       kinds:test | test tests::read::a_kind_of_claim_the_format_does_not_know ... ok
+                       kinds:test | test tests::read::a_kind_that_lands_with_no_stages ... ok
+                       kinds:test | test tests::read::a_kind_that_lands_with_no_stages_names_its_fix ... ok
+                       kinds:test | test tests::package_dir::links_of_every_other_kind ... ok
+                       kinds:test | test tests::read::a_kind_reads_with_every_field ... ok
+                       kinds:test | test tests::read::a_proposes_on_a_kinds_table_is_a_section ... ok
+                       kinds:test | test tests::read::a_kind_with_no_stages_holds_what_any_kind_holds ... ok
+                       kinds:test | test tests::read::a_stage_reads_its_standing_instructions ... ok
+                       kinds:test | test tests::read::a_stage_reads_the_kinds_it_proposes ... ok
+                       kinds:test | test tests::read::a_stage_reads_what_it_makes ... ok
+                       kinds:test | test tests::read::a_stage_reads_whether_it_hibernates ... ok
+                       kinds:test | test tests::read::a_stage_that_delivers_a_plan ... ok
+                       kinds:test | test tests::read::a_stage_reads_with_its_settings ... ok
+                       kinds:test | test tests::read::a_stage_that_names_nothing_it_makes_makes_nothing ... ok
+                       kinds:test | test tests::read::a_stages_quiet_time_reads_as_a_duration ... ok
+                       kinds:test | test tests::read::an_unknown_field_on_a_stage ... ok
+                       kinds:test | test tests::read::a_tools_own_table_beside_the_kinds ... ok
+                       kinds:test | test tests::read::any_stage_may_hibernate ... ok
+                       kinds:test | test tests::read::any_stage_may_propose ... ok
+                       kinds:test | test tests::read::fields_left_out_read_as_the_format_says ... ok
+                       kinds:test | test tests::read::each_spelling_reads_as_its_form ... ok
+                       kinds:test | test tests::read::settings_left_out_are_returned_left_out ... ok
+                       kinds:test | test tests::read::the_fields_old_spellings_are_sections ... ok
+                       kinds:test | test tests::refuse::a_conversation_with_a_deliverable ... ok
+                       kinds:test | test tests::refuse::a_fix_beside_stages_already_refused ... ok
+                       kinds:test | test tests::refuse::a_field_of_the_wrong_shape_is_refused ... ok
+                       kinds:test | test tests::package_dir::two_machines_two_folders ... ok
+                       kinds:test | test tests::refuse::a_fix_of_the_wrong_shape_beside_stages ... ok
+                       kinds:test | test tests::refuse::a_fix_in_every_form_of_a_kinds_name ... ok
+                       kinds:test | test tests::refuse::a_key_a_path_cannot_hold_bare_is_quoted ... ok
+                       kinds:test | test tests::refuse::a_fix_or_a_bound_of_the_wrong_shape_is_refused ... ok
+                       kinds:test | test tests::refuse::a_hibernate_of_the_wrong_shape ... ok
+                       kinds:test | test tests::refuse::a_kind_with_no_stage_is_refused ... ok
+                       kinds:test | test tests::refuse::a_kinds_stages_left_out_are_refused_whether_it_lands_or_not ... ok
+                       kinds:test | test tests::refuse::a_kind_with_stages_that_names_its_fix_is_refused ... ok
+                       kinds:test | test tests::refuse::a_proposes_of_the_wrong_shape ... ok
+                       kinds:test | test tests::refuse::a_quiet_time_of_more_than_one_part_is_refused ... ok
+                       kinds:test | test tests::refuse::a_refusal_reads_one_problem_a_line ... ok
+                       kinds:test | test tests::refuse::a_send_back_naming_no_stage_of_its_kind_is_refused ... ok
+                       kinds:test | test tests::refuse::a_stage_with_neither_a_deliverable_nor_a_conversation ... ok
+                       kinds:test | test tests::refuse::empty_stages_beside_a_lands_of_the_wrong_shape ... ok
+                       kinds:test | test tests::refuse::a_stage_with_no_prompt_is_refused ... ok
+                       kinds:test | test tests::refuse::every_failing_field_is_named ... ok
+                       kinds:test | test tests::refuse::a_spelling_not_of_the_seven_is_refused ... ok
+                       kinds:test | test tests::refuse::text_that_is_not_toml_is_refused ... ok
+                       kinds:test | test tests::refuse::standing_instructions_of_the_wrong_shape ... ok
+                       kinds:test | test tests::refuse::every_other_shape_the_format_names_is_checked ... ok
+                       kinds:test | test tests::repeat::a_stage_that_declares_no_repeat_repeats_not ... ok
+                       kinds:test | test tests::refuse::two_deliverables_are_refused ... ok
+                       kinds:test | test tests::refuse::two_stages_of_one_kind_share_a_name ... ok
+                       kinds:test | test tests::repeat::a_stage_that_repeats_per_task_group ... ok
+                       kinds:test | test tests::repeat::another_value_or_shape_of_repeat_is_refused ... ok
+                       kinds:test | test tests::repeat::repeat_beside_an_end_already_refused ... ok
+                       kinds:test | test tests::repeat::the_spelling_reads_back ... ok
+                       kinds:test | test tests::repeat::repeat_on_a_stage_that_does_not_deliver_tasks ... ok
+                       kinds:test | test tests::same::a_refusal_reads_the_same_twice ... ok
+                       kinds:test | test tests::statechart::a_deliverable_in_params_not_of_the_forms ... ok
+                       kinds:test | test tests::statechart::a_guard_of_a_form_the_format_does_not_name ... ok
+                       kinds:test | test tests::same::two_kinds_read_the_same_twice ... ok
+                       kinds:test | test tests::statechart::a_landing_fix_on_a_statechart_kind_that_does_not_land ... ok
+                       kinds:test | test tests::statechart::a_join_of_all_any_or_a_count ... ok
+                       kinds:test | test tests::statechart::a_region_with_no_states ... ok
+                       kinds:test | test tests::statechart::a_nested_region_is_checked_as_any ... ok
+                       kinds:test | test tests::statechart::a_send_back_to_no_state_of_its_region ... ok
+                       kinds:test | test tests::statechart::a_simple_kinds_title_and_label_are_sections ... ok
+                       kinds:test | test tests::statechart::a_state_named_by_a_key_that_is_not_a_name ... ok
+                       kinds:test | test tests::statechart::a_state_whose_params_deliver_a_plan ... ok
+                       kinds:test | test tests::statechart::a_statechart_kind_checked_whole ... ok
+                       kinds:test | test tests::statechart::a_statechart_kind_reads_with_every_field ... ok
+                       kinds:test | test tests::statechart::a_statechart_kind_with_no_region ... ok
+                       kinds:test | test tests::statechart::a_statechart_kind_with_no_title ... ok
+                       kinds:test | test tests::statechart::a_statechart_kinds_fields_left_out ... ok
+                       kinds:test | test tests::statechart::a_statechart_kind_beside_a_simple_kind ... ok
+                       kinds:test | test tests::statechart::a_statechart_reads_as_written ... ok
+                       kinds:test | test tests::statechart::a_states_params_read_as_the_stage_templates ... ok
+                       kinds:test | test tests::statechart::a_transition_with_no_guard_or_target ... ok
+                       kinds:test | test tests::statechart::agents_beside_regions ... ok
+                       kinds:test | test tests::statechart::a_transition_to_a_state_its_region_does_not_hold ... ok
+                       kinds:test | test tests::statechart::an_agents_rule_of_the_wrong_shape ... ok
+                       kinds:test | test tests::statechart::an_effect_with_no_atom_and_a_decision_with_no_kind ... ok
+                       kinds:test | test tests::statechart::a_table_holding_both_stages_and_regions ... ok
+                       kinds:test | test tests::statechart::an_initial_state_the_region_does_not_hold ... ok
+                       kinds:test | test tests::statechart::an_older_that_is_no_duration ... ok
+                       kinds:test | test tests::statechart::any_template_or_atom_name_reads ... ok
+                       kinds:test | test tests::statechart::effects_and_decisions_read_as_written ... ok
+                       kinds:test | test tests::statechart::read_kinds_gives_the_engines_types ... ok
+                       kinds:test | test tests::statechart::every_form_of_guard_reads ... ok
+                       kinds:test | test tests::read::any_kind_of_claim_named_reads_as_written ... ok
+                       kinds:test | 
+                       kinds:test | test result: ok. 227 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+                       kinds:test | 
+▮▮▮▮ kinds:test (10s 384ms, 61651ca4)
+
+Tasks: 24 completed, 1 failed
+ Time: 2m 13s 888ms
+
