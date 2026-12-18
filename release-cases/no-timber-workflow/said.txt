@@ -1,0 +1,2 @@
+release: release-cases/no-timber-workflow/workflows/timber.yml: there is none, so nothing runs timber's publish of weir and main, the signer that the policy names, signs nothing, where the folder holds sluice.yml, sluice-pr.yml and timber.yml
+exit 1

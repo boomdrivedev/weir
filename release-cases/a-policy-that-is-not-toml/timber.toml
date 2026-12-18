@@ -11,7 +11,7 @@ features_always_bump_minor = true
 breaking_always_bump_major = false
 
 [signers.main]
-workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main"
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main"
 kinds = ["provenance", "promotion"]
 
 [acceptance]
