@@ -14,7 +14,7 @@ names a tool of the family
 
 ## 1. The reader's classes
 
-- [ ] 1.1 `crates/weir-ledger/src/teams.rs` classes each event of the
+- [x] 1.1 `crates/weir-ledger/src/teams.rs` classes each event of the
   ledger's definition as design decisions 1 and 2 give it: it imports
   `livestore_schema::Event` as `Defined` and `crate::events::{v1, v2, v3, Event}`;
   it holds the `pub(crate)` enum `Class`, `Team` or `Nothing`, and the
