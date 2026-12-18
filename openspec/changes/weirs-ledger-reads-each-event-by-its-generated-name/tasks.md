@@ -65,7 +65,7 @@ names a tool of the family
   `v<N>.<Name>`. True when
   `devenv shell -- moon run ledger:test-files -- tests::read` passes
   and `devenv shell -- moon run ledger:lint` passes.
-- [ ] 2.3 `crates/weir-ledger/src/tests/opening.rs`'s
+- [x] 2.3 `crates/weir-ledger/src/tests/opening.rs`'s
   `a_host_writes_no_team_event` reads its `TeamMade` by
   `<v3::TeamMade as Defined>::NAME`, and no string of the file spells a
   `v<N>.<Name>`. True when
