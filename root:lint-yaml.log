@@ -1,0 +1,92 @@
+--- stdout ---
+.github/workflows/sluice-pr.yml
+  17:62     warning  too few spaces before comment: expected 2  (comments)
+  26:5      warning  comment not indented like content  (comments-indentation)
+
+.github/workflows/sluice.yml
+  73:73     warning  too few spaces before comment: expected 2  (comments)
+  103:82    warning  too few spaces before comment: expected 2  (comments)
+  120:71    warning  too few spaces before comment: expected 2  (comments)
+  145:29    warning  too few spaces before comment: expected 2  (comments)
+  154:73    warning  too few spaces before comment: expected 2  (comments)
+  184:82    warning  too few spaces before comment: expected 2  (comments)
+  205:71    warning  too few spaces before comment: expected 2  (comments)
+
+release-cases/a-fourth-workflow/workflows/sluice-pr.yml
+  17:62     warning  too few spaces before comment: expected 2  (comments)
+  26:5      warning  comment not indented like content  (comments-indentation)
+
+release-cases/a-fourth-workflow/workflows/sluice.yml
+  73:73     warning  too few spaces before comment: expected 2  (comments)
+  103:82    warning  too few spaces before comment: expected 2  (comments)
+  120:71    warning  too few spaces before comment: expected 2  (comments)
+  145:29    warning  too few spaces before comment: expected 2  (comments)
+  154:73    warning  too few spaces before comment: expected 2  (comments)
+  184:82    warning  too few spaces before comment: expected 2  (comments)
+  205:71    warning  too few spaces before comment: expected 2  (comments)
+
+release-cases/a-job-of-hand-rolled-steps/workflows/sluice-pr.yml
+  17:62     warning  too few spaces before comment: expected 2  (comments)
+  26:5      warning  comment not indented like content  (comments-indentation)
+
+release-cases/a-job-of-hand-rolled-steps/workflows/sluice.yml
+  73:73     warning  too few spaces before comment: expected 2  (comments)
+  103:82    warning  too few spaces before comment: expected 2  (comments)
+  120:71    warning  too few spaces before comment: expected 2  (comments)
+  145:29    warning  too few spaces before comment: expected 2  (comments)
+  154:73    warning  too few spaces before comment: expected 2  (comments)
+  184:82    warning  too few spaces before comment: expected 2  (comments)
+  205:71    warning  too few spaces before comment: expected 2  (comments)
+
+release-cases/a-job-without-packages-write/workflows/sluice-pr.yml
+  17:62     warning  too few spaces before comment: expected 2  (comments)
+  26:5      warning  comment not indented like content  (comments-indentation)
+
+release-cases/a-job-without-packages-write/workflows/sluice.yml
+  73:73     warning  too few spaces before comment: expected 2  (comments)
+  103:82    warning  too few spaces before comment: expected 2  (comments)
+  120:71    warning  too few spaces before comment: expected 2  (comments)
+  145:29    warning  too few spaces before comment: expected 2  (comments)
+  154:73    warning  too few spaces before comment: expected 2  (comments)
+  184:82    warning  too few spaces before comment: expected 2  (comments)
+  205:71    warning  too few spaces before comment: expected 2  (comments)
+
+release-cases/a-step-of-another-action/workflows/sluice-pr.yml
+  17:62     warning  too few spaces before comment: expected 2  (comments)
+  26:5      warning  comment not indented like content  (comments-indentation)
+
+release-cases/a-step-of-another-action/workflows/sluice.yml
+  73:73     warning  too few spaces before comment: expected 2  (comments)
+  103:82    warning  too few spaces before comment: expected 2  (comments)
+  120:71    warning  too few spaces before comment: expected 2  (comments)
+  145:29    warning  too few spaces before comment: expected 2  (comments)
+  154:73    warning  too few spaces before comment: expected 2  (comments)
+  184:82    warning  too few spaces before comment: expected 2  (comments)
+  205:71    warning  too few spaces before comment: expected 2  (comments)
+
+release-cases/a-step-that-runs-a-command/workflows/sluice-pr.yml
+  17:62     warning  too few spaces before comment: expected 2  (comments)
+  26:5      warning  comment not indented like content  (comments-indentation)
+
+release-cases/a-step-that-runs-a-command/workflows/sluice.yml
+  73:73     warning  too few spaces before comment: expected 2  (comments)
+  103:82    warning  too few spaces before comment: expected 2  (comments)
+  120:71    warning  too few spaces before comment: expected 2  (comments)
+  145:29    warning  too few spaces before comment: expected 2  (comments)
+  154:73    warning  too few spaces before comment: expected 2  (comments)
+  184:82    warning  too few spaces before comment: expected 2  (comments)
+  205:71    warning  too few spaces before comment: expected 2  (comments)
+
+release-cases/no-timber-workflow/workflows/sluice-pr.yml
+  17:62     warning  too few spaces before comment: expected 2  (comments)
+  26:5      warning  comment not indented like content  (comments-indentation)
+
+release-cases/no-timber-workflow/workflows/sluice.yml
+  73:73     warning  too few spaces before comment: expected 2  (comments)
+  103:82    warning  too few spaces before comment: expected 2  (comments)
+  120:71    warning  too few spaces before comment: expected 2  (comments)
+  145:29    warning  too few spaces before comment: expected 2  (comments)
+  154:73    warning  too few spaces before comment: expected 2  (comments)
+  184:82    warning  too few spaces before comment: expected 2  (comments)
+  205:71    warning  too few spaces before comment: expected 2  (comments)
+

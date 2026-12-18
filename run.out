@@ -1,0 +1,723 @@
+elivery)
+▮▮▮▮ engine:format (90dcfc80)
+▮▮▮▮ engine:format (99ms, 90dcfc80)
+▮▮▮▮ engine:lint (de60bd61)
+                engine:lint |     Blocking waiting for file lock on build directory
+              delivery:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.85s
+▮▮▮▮ delivery:lint (1s 932ms, 25eed6d6)
+▮▮▮▮ engine:typecheck (0888f60d)
+              drive-id:lint |    Compiling curve25519-dalek v4.1.3
+              drive-id:lint |     Checking ed25519 v2.2.3
+              drive-id:lint |    Compiling num-traits v0.2.19
+           engine:typecheck |     Blocking waiting for file lock on build directory
+              drive-id:lint |     Checking ed25519-dalek v2.2.0
+              drive-id:lint |     Checking proptest v1.12.0
+              drive-id:lint |     Checking ssh-key v0.6.7
+              drive-id:lint |     Checking weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-sign)
+              drive-id:lint |     Checking weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-drive-id)
+              drive-id:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.97s
+         drive-id:typecheck |     Checking weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-sign)
+▮▮▮▮ drive-id:lint (2s 49ms, c61a6b98)
+▮▮▮▮ kinds:format (f8c6e8ef)
+         drive-id:typecheck |     Checking weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-drive-id)
+▮▮▮▮ kinds:format (116ms, f8c6e8ef)
+▮▮▮▮ instance:format (5eada888)
+         drive-id:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.87s
+                engine:lint |    Compiling serde_core v1.0.229
+▮▮▮▮ drive-id:typecheck (1s 914ms, bc5fcad7)
+▮▮▮▮ instance:lint (048c4724)
+▮▮▮▮ instance:format (84ms, 5eada888)
+▮▮▮▮ instance:typecheck (92304909)
+         instance:typecheck |     Blocking waiting for file lock on build directory
+              instance:lint |     Blocking waiting for file lock on build directory
+                engine:lint |     Checking toml_datetime v1.1.2+spec-1.1.0
+                engine:lint |     Checking serde_spanned v1.1.2
+                engine:lint |     Checking toml v1.1.8+spec-1.1.0
+                engine:lint |     Checking weir-engine v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-engine)
+                engine:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.75s
+           engine:typecheck |     Checking weir-engine v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-engine)
+▮▮▮▮ engine:lint (2s 825ms, de60bd61)
+▮▮▮▮ kinds:typecheck (d50f1c65)
+            kinds:typecheck |     Blocking waiting for file lock on build directory
+           engine:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.79s
+▮▮▮▮ engine:typecheck (2s 828ms, 0888f60d)
+         instance:typecheck |     Checking once_cell v1.21.4
+         instance:typecheck |    Compiling syn v2.0.119
+▮▮▮▮ kinds:lint (bc026fed)
+         instance:typecheck |     Checking ahash v0.8.12
+         instance:typecheck |    Compiling strum_macros v0.28.0
+         instance:typecheck |     Checking referencing v0.60.1
+         instance:typecheck |     Checking jsonschema-value v0.60.1
+                 kinds:lint |     Blocking waiting for file lock on build directory
+         instance:typecheck |     Checking strum v0.28.0
+         instance:typecheck |     Checking jsonschema v0.60.1
+         instance:typecheck |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-instance)
+         instance:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.32s
+▮▮▮▮ instance:typecheck (4s 361ms, 92304909)
+▮▮▮▮ ledger:format (f5b4cf1a)
+              instance:lint |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-instance)
+              instance:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.42s
+▮▮▮▮ instance:lint (4s 502ms, 048c4724)
+▮▮▮▮ ledger:lint (8c1d42ad)
+▮▮▮▮ ledger:format (84ms, f5b4cf1a)
+▮▮▮▮ ledger:typecheck (2ee453ad)
+            kinds:typecheck |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+           ledger:typecheck |     Blocking waiting for file lock on package cache
+                ledger:lint |     Blocking waiting for file lock on package cache
+           ledger:typecheck |     Blocking waiting for file lock on package cache
+                ledger:lint |     Blocking waiting for file lock on package cache
+           ledger:typecheck |     Blocking waiting for file lock on package cache
+                ledger:lint |     Blocking waiting for file lock on package cache
+                ledger:lint |     Blocking waiting for file lock on build directory
+           ledger:typecheck |     Blocking waiting for file lock on build directory
+            kinds:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.44s
+▮▮▮▮ kinds:typecheck (3s 486ms, d50f1c65)
+                 kinds:lint |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+▮▮▮▮ pack:format (edf23830)
+▮▮▮▮ pack:format (102ms, edf23830)
+▮▮▮▮ pack:lint (d5fd184e)
+                  pack:lint |     Blocking waiting for file lock on build directory
+                 kinds:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.87s
+▮▮▮▮ kinds:lint (3s 950ms, bc026fed)
+▮▮▮▮ pack:typecheck (505f1aa5)
+                ledger:lint |    Compiling libc v0.2.191
+                ledger:lint |    Compiling syn v2.0.119
+                ledger:lint |     Checking indexmap v2.14.2
+                ledger:lint |    Compiling serde_json v1.0.154
+             pack:typecheck |     Blocking waiting for file lock on build directory
+                ledger:lint |     Checking futures-sink v0.3.34
+                ledger:lint |     Checking futures-channel v0.3.34
+                ledger:lint |    Compiling futures-macro v0.3.34
+                ledger:lint |     Checking futures-io v0.3.34
+                ledger:lint |     Checking slab v0.4.12
+                ledger:lint |     Checking getrandom v0.2.17
+                ledger:lint |     Checking errno v0.3.14
+                ledger:lint |     Checking mio v1.2.5
+                ledger:lint |     Checking signal-hook-registry v1.4.8
+                ledger:lint |     Checking socket2 v0.6.5
+                ledger:lint |     Checking futures-task v0.3.34
+                ledger:lint |     Checking rand_core v0.6.4
+                ledger:lint |     Checking tokio v1.54.1
+                ledger:lint |     Checking futures-util v0.3.34
+                ledger:lint |     Checking cpufeatures v0.2.17
+                ledger:lint |     Checking getrandom v0.4.3
+                ledger:lint |     Checking sha2 v0.10.9
+                ledger:lint |     Checking getrandom v0.3.4
+                ledger:lint |    Compiling glob v0.3.4
+                ledger:lint |     Checking ahash v0.8.12
+                ledger:lint |    Compiling clang-sys v1.9.1
+                ledger:lint |     Checking parking_lot_core v0.9.12
+                ledger:lint |     Checking parking_lot v0.12.5
+                ledger:lint |    Compiling minimal-lexical v0.2.1
+                ledger:lint |     Checking ring v0.17.14
+                ledger:lint |    Compiling nom v7.1.3
+                ledger:lint |    Compiling tracing-attributes v0.1.31
+                ledger:lint |    Compiling libloading v0.8.9
+                ledger:lint |    Compiling either v1.19.0
+                ledger:lint |    Compiling bindgen v0.72.1
+                ledger:lint |    Compiling strum_macros v0.28.0
+                ledger:lint |     Checking tracing v0.1.44
+                ledger:lint |    Compiling itertools v0.13.0
+                ledger:lint |    Compiling cexpr v0.6.0
+                ledger:lint |     Checking rustls-webpki v0.103.17
+                ledger:lint |     Checking ff v0.13.1
+                ledger:lint |    Compiling bitflags v2.13.2
+                ledger:lint |    Compiling rustc-hash v2.1.3
+                ledger:lint |    Compiling shlex v1.3.0
+                ledger:lint |     Checking group v0.13.0
+                ledger:lint |     Checking strum v0.28.0
+                ledger:lint |     Checking rustls v0.23.46
+                ledger:lint |     Checking crypto-bigint v0.5.5
+                ledger:lint |     Checking signature v2.2.0
+                ledger:lint |     Checking cpufeatures v0.3.1
+                ledger:lint |    Compiling pkg-config v0.3.34
+                ledger:lint |    Compiling vcpkg v0.2.15
+                ledger:lint |     Checking elliptic-curve v0.13.8
+                ledger:lint |     Checking rustix v1.1.5
+                ledger:lint |    Compiling cfg_aliases v0.2.2
+                ledger:lint |     Checking foldhash v0.1.5
+                ledger:lint |     Checking hashbrown v0.15.5
+                ledger:lint |     Checking tempfile v3.27.0
+                ledger:lint |     Checking hyper v1.13.0
+                ledger:lint |     Checking ecdsa v0.16.9
+                ledger:lint |     Checking hashlink v0.10.0
+                ledger:lint |     Checking ssh-encoding v0.2.0
+                ledger:lint |     Checking security-framework-sys v2.17.0
+                ledger:lint |     Checking core-foundation v0.10.1
+                ledger:lint |     Checking primeorder v0.13.6
+                ledger:lint |     Checking ed25519 v2.2.3
+                ledger:lint |     Checking tokio-rustls v0.26.6
+                ledger:lint |    Compiling referencing v0.61.2
+                ledger:lint |     Checking futures-executor v0.3.34
+                ledger:lint |     Checking livestore-core v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                ledger:lint |    Compiling livestore-macros v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                ledger:lint |     Checking fallible-iterator v0.3.0
+                ledger:lint |     Checking fallible-streaming-iterator v0.1.9
+                ledger:lint |     Checking hyper-util v0.1.21
+                ledger:lint |     Checking tower v0.5.3
+                ledger:lint |    Compiling jsonschema-macros-core v0.61.2
+                ledger:lint |     Checking livestore-schema v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                ledger:lint |     Checking rand v0.10.4
+                ledger:lint |     Checking futures v0.3.34
+                ledger:lint |     Checking ed25519-dalek v2.2.0
+                ledger:lint |     Checking p256 v0.13.2
+                ledger:lint |     Checking security-framework v3.7.0
+                ledger:lint |    Compiling libsqlite3-sys v0.35.0
+                ledger:lint |     Checking ssh-cipher v0.2.0
+                ledger:lint |     Checking jsonschema-value v0.60.1
+                ledger:lint |     Checking referencing v0.60.1
+                ledger:lint |    Compiling serde_derive_internals v0.29.1
+                ledger:lint |    Compiling schemars_derive v0.8.22
+                ledger:lint |     Checking jsonschema v0.60.1
+                ledger:lint |     Checking ssh-key v0.6.7
+                ledger:lint |     Checking rustls-platform-verifier v0.7.1
+                ledger:lint |     Checking tower-http v0.6.11
+                ledger:lint |     Checking jsonschema-value v0.61.2
+                ledger:lint |     Checking hyper-rustls v0.27.10
+                ledger:lint |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-bounded)
+                ledger:lint |    Compiling nix v0.32.0
+                ledger:lint |    Compiling jsonschema-macros v0.61.2
+                ledger:lint |     Checking sha1 v0.11.0
+                ledger:lint |     Checking sha2 v0.11.1
+                ledger:lint |     Checking tokio-util v0.7.20
+                ledger:lint |     Checking rusqlite v0.37.0
+                ledger:lint |     Checking uuid v1.29.3
+                ledger:lint |     Checking schemars v0.8.22
+                ledger:lint |     Checking jsonschema v0.61.2
+                ledger:lint |     Checking livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                ledger:lint |     Checking weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-sign)
+                ledger:lint |     Checking livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                ledger:lint |     Checking reqwest v0.13.5
+                ledger:lint |     Checking tungstenite v0.30.0
+                ledger:lint |     Checking webpki-roots v0.26.11
+                ledger:lint |    Compiling nix v0.31.4
+                ledger:lint |     Checking objc2-core-foundation v0.3.2
+                ledger:lint |     Checking tokio-tungstenite v0.30.0
+                ledger:lint |     Checking objc2-io-kit v0.3.2
+                ledger:lint |     Checking weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-drive-id)
+                ledger:lint |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-instance)
+                ledger:lint |     Checking backon v1.7.0
+                ledger:lint |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-attach)
+                ledger:lint |     Checking process-wrap v11.0.0
+                ledger:lint |     Checking livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                ledger:lint |     Checking sysinfo v0.37.2
+                ledger:lint |     Checking livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                ledger:lint |     Checking wait-timeout v0.2.1
+                ledger:lint |     Checking rusty-fork v0.3.1
+                ledger:lint |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-branch)
+                ledger:lint |     Checking proptest v1.12.0
+                ledger:lint |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-resident)
+                ledger:lint |     Checking weir-ledger v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-ledger)
+                ledger:lint |     Checking typespace v0.1.4
+                ledger:lint |     Checking typify-impl v0.10.2
+                ledger:lint |     Checking typify v0.10.2
+                ledger:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+                ledger:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.19s
+           ledger:typecheck |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-bounded)
+▮▮▮▮ ledger:lint (14s 272ms, 8c1d42ad)
+▮▮▮▮ policy:format (323ec3e6)
+           ledger:typecheck |     Checking weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-sign)
+           ledger:typecheck |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-instance)
+           ledger:typecheck |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-branch)
+▮▮▮▮ policy:format (107ms, 323ec3e6)
+▮▮▮▮ policy:lint (6cd760e0)
+           ledger:typecheck |     Checking weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-drive-id)
+           ledger:typecheck |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-attach)
+           ledger:typecheck |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+                policy:lint |     Blocking waiting for file lock on build directory
+           ledger:typecheck |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-resident)
+           ledger:typecheck |     Checking weir-ledger v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-ledger)
+           ledger:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.64s
+▮▮▮▮ ledger:typecheck (16s 684ms, 2ee453ad)
+▮▮▮▮ policy:typecheck (de538aca)
+                  pack:lint |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+           policy:typecheck |     Blocking waiting for file lock on build directory
+                  pack:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.68s
+▮▮▮▮ pack:lint (16s 760ms, d5fd184e)
+▮▮▮▮ resident:format (1ea34914)
+             pack:typecheck |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+▮▮▮▮ resident:format (163ms, 1ea34914)
+▮▮▮▮ resident:lint (cf2ba413)
+              resident:lint |     Blocking waiting for file lock on build directory
+             pack:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.97s
+▮▮▮▮ pack:typecheck (17s 19ms, 505f1aa5)
+▮▮▮▮ resident:typecheck (b6b67784)
+                policy:lint |    Compiling serde_json v1.0.154
+                policy:lint |     Checking memchr v2.8.3
+         resident:typecheck |     Blocking waiting for file lock on build directory
+                policy:lint |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+                policy:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.77s
+▮▮▮▮ policy:lint (4s 852ms, 6cd760e0)
+[ WARN 2026-12-18 17:46:59.005] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-path-added/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.006] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-signer/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.007] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-policy/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.008] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-signer-of-another-workflow/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.008] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-key-left-out/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.008] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-policy-that-holds/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.009] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-path-left-out/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.010] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-key-the-policy-does-not-give/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.011] moon_task_hasher::task_hasher  Attempted to hash input release-cases/two-components/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.014] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-signer-of-provenance-alone/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.014] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-policy-that-is-not-toml/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.015] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-acceptance/workflows but only files can be hashed, try using a glob instead 
+[ WARN 17:46:59.017] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-key-that-gives-another-value/workflows but only files can be hashed, try using a glob instead 
+▮▮▮▮ root:format (d26f757c)
+           policy:typecheck |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+           policy:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.86s
+▮▮▮▮ policy:typecheck (2s 904ms, de538aca)
+▮▮▮▮ root:lint-json (2d94aa03)
+              resident:lint |     Checking tokio v1.54.1
+             root:lint-json | Checked 18 files in 13ms. No fixes applied.
+▮▮▮▮ root:lint-json (93ms, 2d94aa03)
+▮▮▮▮ root:lint-licenses (4a71c97f)
+         root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore = 0.0.0'
+         root:lint-licenses |  ├ livestore v0.0.0
+         root:lint-licenses |    └── weir-resident v0.0.0
+         root:lint-licenses |        └── weir-ledger v0.0.0
+         root:lint-licenses | 
+         root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-core = 0.0.0'
+         root:lint-licenses |  ├ livestore-core v0.0.0
+         root:lint-licenses |    ├── livestore v0.0.0
+         root:lint-licenses |    │   └── weir-resident v0.0.0
+         root:lint-licenses |    │       └── weir-ledger v0.0.0
+         root:lint-licenses |    ├── livestore-schema v0.0.0
+         root:lint-licenses |    │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |    │   ├── livestore-sqlite v0.0.0
+         root:lint-licenses |    │   │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |    │   │   ├── livestore-sync v0.0.0
+         root:lint-licenses |    │   │   │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |    │   │   │   ├── livestore-sync-cf v0.0.0
+         root:lint-licenses |    │   │   │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │   │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │   ├── livestore-sync v0.0.0 (*)
+         root:lint-licenses |    │   ├── weir-ledger v0.0.0 (*)
+         root:lint-licenses |    │   ├── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │   └── (dev) weir-schema v0.0.0
+         root:lint-licenses |    │       ├── weir v0.0.0
+         root:lint-licenses |    │       ├── (dev) weir-attach v0.0.0
+         root:lint-licenses |    │       │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │       ├── (dev) weir-ledger v0.0.0 (*)
+         root:lint-licenses |    │       └── (dev) weir-resident v0.0.0 (*)
+         root:lint-licenses |    ├── livestore-sqlite v0.0.0 (*)
+         root:lint-licenses |    ├── livestore-sync v0.0.0 (*)
+         root:lint-licenses |    ├── livestore-sync-cf v0.0.0 (*)
+         root:lint-licenses |    └── weir-resident v0.0.0 (*)
+         root:lint-licenses | 
+         root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-macros = 0.0.0'
+         root:lint-licenses |  ├ livestore-macros v0.0.0
+         root:lint-licenses |    └── livestore-schema v0.0.0
+         root:lint-licenses |        ├── livestore v0.0.0
+         root:lint-licenses |        │   └── weir-resident v0.0.0
+         root:lint-licenses |        │       └── weir-ledger v0.0.0
+         root:lint-licenses |        ├── livestore-sqlite v0.0.0
+         root:lint-licenses |        │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |        │   ├── livestore-sync v0.0.0
+         root:lint-licenses |        │   │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |        │   │   ├── livestore-sync-cf v0.0.0
+         root:lint-licenses |        │   │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |        │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |        │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |        ├── livestore-sync v0.0.0 (*)
+         root:lint-licenses |        ├── weir-ledger v0.0.0 (*)
+         root:lint-licenses |        ├── weir-resident v0.0.0 (*)
+         root:lint-licenses |        └── (dev) weir-schema v0.0.0
+         root:lint-licenses |            ├── weir v0.0.0
+         root:lint-licenses |            ├── (dev) weir-attach v0.0.0
+         root:lint-licenses |            │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |            ├── (dev) weir-ledger v0.0.0 (*)
+         root:lint-licenses |            └── (dev) weir-resident v0.0.0 (*)
+         root:lint-licenses | 
+         root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-schema = 0.0.0'
+         root:lint-licenses |  ├ livestore-schema v0.0.0
+         root:lint-licenses |    ├── livestore v0.0.0
+         root:lint-licenses |    │   └── weir-resident v0.0.0
+         root:lint-licenses |    │       └── weir-ledger v0.0.0
+         root:lint-licenses |    ├── livestore-sqlite v0.0.0
+         root:lint-licenses |    │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |    │   ├── livestore-sync v0.0.0
+         root:lint-licenses |    │   │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |    │   │   ├── livestore-sync-cf v0.0.0
+         root:lint-licenses |    │   │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    ├── livestore-sync v0.0.0 (*)
+         root:lint-licenses |    ├── weir-ledger v0.0.0 (*)
+         root:lint-licenses |    ├── weir-resident v0.0.0 (*)
+         root:lint-licenses |    └── (dev) weir-schema v0.0.0
+         root:lint-licenses |        ├── weir v0.0.0
+         root:lint-licenses |        ├── (dev) weir-attach v0.0.0
+         root:lint-licenses |        │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |        ├── (dev) weir-ledger v0.0.0 (*)
+         root:lint-licenses |        └── (dev) weir-resident v0.0.0 (*)
+         root:lint-licenses | 
+         root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-sqlite = 0.0.0'
+         root:lint-licenses |  ├ livestore-sqlite v0.0.0
+         root:lint-licenses |    ├── livestore v0.0.0
+         root:lint-licenses |    │   └── weir-resident v0.0.0
+         root:lint-licenses |    │       └── weir-ledger v0.0.0
+         root:lint-licenses |    ├── livestore-sync v0.0.0
+         root:lint-licenses |    │   ├── livestore v0.0.0 (*)
+         root:lint-licenses |    │   ├── livestore-sync-cf v0.0.0
+         root:lint-licenses |    │   │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    └── weir-resident v0.0.0 (*)
+         root:lint-licenses | 
+         root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-sync = 0.0.0'
+         root:lint-licenses |  ├ livestore-sync v0.0.0
+         root:lint-licenses |    ├── livestore v0.0.0
+         root:lint-licenses |    │   └── weir-resident v0.0.0
+         root:lint-licenses |    │       └── weir-ledger v0.0.0
+         root:lint-licenses |    ├── livestore-sync-cf v0.0.0
+         root:lint-licenses |    │   └── weir-resident v0.0.0 (*)
+         root:lint-licenses |    └── weir-resident v0.0.0 (*)
+         root:lint-licenses | 
+         root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-sync-cf = 0.0.0'
+         root:lint-licenses |  ├ livestore-sync-cf v0.0.0
+         root:lint-licenses |    └── weir-resident v0.0.0
+         root:lint-licenses |        └── weir-ledger v0.0.0
+         root:lint-licenses | 
+         root:lint-licenses | licenses ok
+▮▮▮▮ root:lint-licenses (556ms, 4a71c97f)
+▮▮▮▮ root:lint-nix (1ede8db3)
+▮▮▮▮ root:lint-nix (37ms, 1ede8db3)
+▮▮▮▮ root:lint-shell (2f05e41b)
+▮▮▮▮ root:lint-shell (331ms, 2f05e41b)
+▮▮▮▮ root:lint-toml (84499960)
+▮▮▮▮ root:lint-toml (78ms, 84499960)
+▮▮▮▮ root:lint-yaml (a0f16fa4)
+                root:format | traversed 1779 files
+                root:format | emitted 857 files for processing
+                root:format | formatted 857 files (0 changed) in 1.621s
+▮▮▮▮ root:format (1s 673ms, d26f757c)
+▮▮▮▮ root:install (f3739457)
+              resident:lint |     Checking tokio-rustls v0.26.6
+              resident:lint |     Checking hyper v1.13.0
+              resident:lint |     Checking tower v0.5.3
+              resident:lint |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-bounded)
+             root:lint-yaml | .github/workflows/sluice-pr.yml
+             root:lint-yaml |   17:62     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   26:5      warning  comment not indented like content  (comments-indentation)
+             root:lint-yaml | 
+             root:lint-yaml | .github/workflows/sluice.yml
+             root:lint-yaml |   73:73     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   103:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   120:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   145:29    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   154:73    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   184:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   205:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-fourth-workflow/workflows/sluice-pr.yml
+             root:lint-yaml |   17:62     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   26:5      warning  comment not indented like content  (comments-indentation)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-fourth-workflow/workflows/sluice.yml
+             root:lint-yaml |   73:73     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   103:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   120:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   145:29    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   154:73    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   184:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   205:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-job-of-hand-rolled-steps/workflows/sluice-pr.yml
+             root:lint-yaml |   17:62     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   26:5      warning  comment not indented like content  (comments-indentation)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-job-of-hand-rolled-steps/workflows/sluice.yml
+             root:lint-yaml |   73:73     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   103:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   120:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   145:29    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   154:73    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   184:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   205:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-job-without-packages-write/workflows/sluice-pr.yml
+             root:lint-yaml |   17:62     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   26:5      warning  comment not indented like content  (comments-indentation)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-job-without-packages-write/workflows/sluice.yml
+             root:lint-yaml |   73:73     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   103:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   120:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   145:29    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   154:73    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   184:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   205:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-step-of-another-action/workflows/sluice-pr.yml
+             root:lint-yaml |   17:62     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   26:5      warning  comment not indented like content  (comments-indentation)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-step-of-another-action/workflows/sluice.yml
+             root:lint-yaml |   73:73     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   103:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   120:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   145:29    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   154:73    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   184:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   205:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-step-that-runs-a-command/workflows/sluice-pr.yml
+             root:lint-yaml |   17:62     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   26:5      warning  comment not indented like content  (comments-indentation)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/a-step-that-runs-a-command/workflows/sluice.yml
+             root:lint-yaml |   73:73     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   103:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   120:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   145:29    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   154:73    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   184:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   205:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/no-timber-workflow/workflows/sluice-pr.yml
+             root:lint-yaml |   17:62     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   26:5      warning  comment not indented like content  (comments-indentation)
+             root:lint-yaml | 
+             root:lint-yaml | release-cases/no-timber-workflow/workflows/sluice.yml
+             root:lint-yaml |   73:73     warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   103:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   120:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   145:29    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   154:73    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   184:82    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml |   205:71    warning  too few spaces before comment: expected 2  (comments)
+             root:lint-yaml | 
+▮▮▮▮ root:lint-yaml (401ms, a0f16fa4)
+              resident:lint |     Checking tokio-util v0.7.20
+              resident:lint |     Checking tokio-tungstenite v0.30.0
+              resident:lint |     Checking tower-http v0.6.11
+              resident:lint |     Checking hyper-util v0.1.21
+▮▮▮▮ schema:format (3d78acbb)
+              resident:lint |     Checking backon v1.7.0
+              resident:lint |     Checking livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+              resident:lint |     Checking hyper-rustls v0.27.10
+▮▮▮▮ schema:format (146ms, 3d78acbb)
+▮▮▮▮ schema:lint (883bd2b3)
+              resident:lint |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-branch)
+               root:install | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+               root:install | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+              resident:lint |     Checking process-wrap v11.0.0
+              resident:lint |     Checking reqwest v0.13.5
+               root:install | Scope: all 2 workspace projects
+               root:install | ✓ Lockfile passes supply-chain policies (verified 17d ago)
+               root:install | Lockfile is up to date, resolution step is skipped
+               root:install | Packages are cloned from the content-addressable store to the virtual store.
+               root:install |   Content-addressable store is at: /Users/chuck/Library/pnpm/store/v11
+               root:install |   Virtual store is at:             node_modules/.pnpm
+               root:install | Packages: +71
+               root:install | +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+               root:install | Progress: resolved 71, reused 71, downloaded 0, added 71, done
+               root:install | Done in 376ms using pnpm v12.16.1
+▮▮▮▮ root:install (546ms, f3739457)
+▮▮▮▮ schema:typecheck (d1b70cab)
+                schema:lint |     Blocking waiting for file lock on package cache
+           schema:typecheck |     Blocking waiting for file lock on package cache
+                schema:lint |     Blocking waiting for file lock on package cache
+           schema:typecheck |     Blocking waiting for file lock on package cache
+                schema:lint |     Blocking waiting for file lock on package cache
+              resident:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+           schema:typecheck |     Blocking waiting for file lock on package cache
+           schema:typecheck |     Blocking waiting for file lock on build directory
+                schema:lint |     Blocking waiting for file lock on build directory
+              resident:lint |     Checking livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+              resident:lint |     Checking livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+              resident:lint |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-attach)
+              resident:lint |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-resident)
+              resident:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.93s
+▮▮▮▮ resident:lint (7s 25ms, cf2ba413)
+▮▮▮▮ sign:format (2307a982)
+         resident:typecheck |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-bounded)
+         resident:typecheck |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-branch)
+         resident:typecheck |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-attach)
+▮▮▮▮ sign:format (94ms, 2307a982)
+▮▮▮▮ sign:lint (c1bd6622)
+         resident:typecheck |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+                  sign:lint |     Blocking waiting for file lock on build directory
+         resident:typecheck |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-resident)
+         resident:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.11s
+▮▮▮▮ resident:typecheck (9s 166ms, b6b67784)
+▮▮▮▮ sign:typecheck (1b2d6a85)
+           schema:typecheck |    Compiling syn v3.0.9
+           schema:typecheck |     Checking smallvec v1.16.4
+           schema:typecheck |    Compiling generic-array v0.14.7
+           schema:typecheck |     Checking typenum v1.20.1
+           schema:typecheck |     Checking parking_lot_core v0.9.12
+           schema:typecheck |     Checking tempfile v3.27.0
+           schema:typecheck |    Compiling serde_derive v1.0.229
+           schema:typecheck |    Compiling ref-cast-impl v1.0.27
+           schema:typecheck |     Checking parking_lot v0.12.5
+             sign:typecheck |     Blocking waiting for file lock on build directory
+           schema:typecheck |    Compiling thiserror-impl v2.0.21
+           schema:typecheck |     Checking ref-cast v1.0.27
+           schema:typecheck |    Compiling fluent-uri v0.4.1
+           schema:typecheck |     Checking version-ranges v0.1.3
+           schema:typecheck |     Checking codespace v0.1.1
+           schema:typecheck |     Checking thiserror v2.0.21
+           schema:typecheck |     Checking block-buffer v0.10.4
+           schema:typecheck |     Checking crypto-common v0.1.7
+           schema:typecheck |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-bounded)
+           schema:typecheck |     Checking digest v0.10.7
+           schema:typecheck |     Checking rusty-fork v0.3.1
+           schema:typecheck |    Compiling referencing v0.61.2
+           schema:typecheck |     Checking sha2 v0.10.9
+           schema:typecheck |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-branch)
+           schema:typecheck |     Checking proptest v1.12.0
+           schema:typecheck |     Checking serde v1.0.229
+           schema:typecheck |    Compiling jsonschema-macros-core v0.61.2
+           schema:typecheck |     Checking ahash v0.8.12
+           schema:typecheck |     Checking email_address v0.2.9
+           schema:typecheck |     Checking schemars v0.8.22
+           schema:typecheck |     Checking jsonschema-value v0.61.2
+           schema:typecheck |     Checking referencing v0.60.1
+           schema:typecheck |     Checking jsonschema-value v0.60.1
+           schema:typecheck |     Checking livestore-core v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+           schema:typecheck |     Checking jsonschema v0.60.1
+           schema:typecheck |     Checking livestore-schema v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+           schema:typecheck |    Compiling jsonschema-macros v0.61.2
+           schema:typecheck |     Checking jsonschema v0.61.2
+           schema:typecheck |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-instance)
+           schema:typecheck |     Checking typespace v0.1.4
+           schema:typecheck |     Checking typify-impl v0.10.2
+           schema:typecheck |     Checking typify v0.10.2
+           schema:typecheck |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+           schema:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.26s
+▮▮▮▮ schema:typecheck (15s 318ms, d1b70cab)
+▮▮▮▮ signals:format (46354058)
+                schema:lint |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-bounded)
+                schema:lint |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-instance)
+                schema:lint |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-branch)
+▮▮▮▮ signals:format (144ms, 46354058)
+▮▮▮▮ weir:typecheck (d659a9f8)
+                schema:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+             weir:typecheck |     Blocking waiting for file lock on build directory
+                schema:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.29s
+                  sign:lint |     Checking zeroize v1.9.2
+                  sign:lint |     Checking generic-array v0.14.7
+                  sign:lint |     Checking der v0.7.10
+▮▮▮▮ schema:lint (16s 396ms, 883bd2b3)
+▮▮▮▮ signals:lint (5870f387)
+                  sign:lint |     Checking crypto-common v0.1.7
+                  sign:lint |     Checking block-buffer v0.10.4
+                  sign:lint |     Checking crypto-bigint v0.5.5
+               signals:lint |     Blocking waiting for file lock on build directory
+                  sign:lint |     Checking sec1 v0.7.3
+                  sign:lint |     Checking spki v0.7.3
+                  sign:lint |     Checking digest v0.10.7
+                  sign:lint |     Checking inout v0.1.4
+                  sign:lint |     Checking sha2 v0.10.9
+                  sign:lint |     Checking signature v2.2.0
+                  sign:lint |     Checking hmac v0.12.1
+                  sign:lint |     Checking elliptic-curve v0.13.8
+                  sign:lint |     Checking ed25519 v2.2.3
+                  sign:lint |     Checking rfc6979 v0.4.0
+                  sign:lint |     Checking ssh-encoding v0.2.0
+                  sign:lint |     Checking primeorder v0.13.6
+                  sign:lint |     Checking cipher v0.4.4
+                  sign:lint |     Checking ecdsa v0.16.9
+                  sign:lint |     Checking curve25519-dalek v4.1.3
+                  sign:lint |     Checking ssh-cipher v0.2.0
+                  sign:lint |     Checking p256 v0.13.2
+                  sign:lint |     Checking ed25519-dalek v2.2.0
+                  sign:lint |     Checking ssh-key v0.6.7
+                  sign:lint |     Checking weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-sign)
+                  sign:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.88s
+             sign:typecheck |     Checking weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-sign)
+▮▮▮▮ sign:lint (13s 970ms, c1bd6622)
+▮▮▮▮ signals:typecheck (94b0e167)
+             sign:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.53s
+          signals:typecheck |     Blocking waiting for file lock on build directory
+▮▮▮▮ sign:typecheck (11s 576ms, 1b2d6a85)
+▮▮▮▮ weir:format (c50e7ba9)
+             weir:typecheck |    Compiling syn v3.0.9
+             weir:typecheck |    Compiling darling_core v0.20.11
+             weir:typecheck |    Compiling strum_macros v0.27.2
+             weir:typecheck |     Checking utf8parse v0.2.2
+             weir:typecheck |     Checking anstyle-parse v1.0.0
+▮▮▮▮ weir:format (130ms, c50e7ba9)
+             weir:typecheck |     Checking anstyle-query v1.1.5
+             weir:typecheck |    Compiling darling_macro v0.20.11
+▮▮▮▮ weir:lint (4c1b6af5)
+             weir:typecheck |    Compiling serde_derive v1.0.229
+             weir:typecheck |    Compiling ref-cast-impl v1.0.27
+             weir:typecheck |    Compiling darling v0.20.11
+                  weir:lint |     Blocking waiting for file lock on build directory
+             weir:typecheck |     Checking ref-cast v1.0.27
+             weir:typecheck |    Compiling derive_builder_core v0.20.2
+             weir:typecheck |     Checking strum v0.27.2
+             weir:typecheck |    Compiling derive_builder_macro v0.20.2
+             weir:typecheck |    Compiling fluent-uri v0.4.1
+             weir:typecheck |    Compiling thiserror-impl v2.0.21
+             weir:typecheck |     Checking derive_builder v0.20.2
+             weir:typecheck |     Checking croner v4.0.2
+             weir:typecheck |    Compiling referencing v0.61.2
+             weir:typecheck |     Checking serde v1.0.229
+             weir:typecheck |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-cadence)
+             weir:typecheck |     Checking is_terminal_polyfill v1.70.2
+             weir:typecheck |     Checking thiserror v2.0.21
+             weir:typecheck |     Checking colorchoice v1.0.5
+             weir:typecheck |     Checking anstyle v1.0.14
+             weir:typecheck |     Checking anstream v1.0.0
+             weir:typecheck |     Checking clap_lex v1.1.1
+             weir:typecheck |     Checking ahash v0.8.12
+             weir:typecheck |     Checking email_address v0.2.9
+             weir:typecheck |    Compiling jsonschema-macros-core v0.61.2
+             weir:typecheck |     Checking jsonschema-value v0.60.1
+             weir:typecheck |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+             weir:typecheck |     Checking referencing v0.60.1
+             weir:typecheck |     Checking jsonschema-value v0.61.2
+             weir:typecheck |     Checking schemars v0.8.22
+             weir:typecheck |     Checking strsim v0.11.1
+             weir:typecheck |     Checking jsonschema v0.60.1
+             weir:typecheck |     Checking clap_builder v4.6.7
+             weir:typecheck |    Compiling clap_derive v4.6.7
+             weir:typecheck |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir)
+             weir:typecheck |     Checking clap v4.6.7
+             weir:typecheck |    Compiling jsonschema-macros v0.61.2
+             weir:typecheck |     Checking jsonschema v0.61.2
+             weir:typecheck |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-capture)
+             weir:typecheck |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-delivery)
+             weir:typecheck |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+             weir:typecheck |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-signals)
+             weir:typecheck |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-adapters)
+             weir:typecheck |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+             weir:typecheck |     Checking typespace v0.1.4
+             weir:typecheck |     Checking typify-impl v0.10.2
+             weir:typecheck |     Checking typify v0.10.2
+             weir:typecheck |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+             weir:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.07s
+▮▮▮▮ weir:typecheck (12s 130ms, d659a9f8)
+▮▮▮▮ schema-effect:typecheck (994dc9ee)
+               signals:lint |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-signals)
+    schema-effect:typecheck | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+    schema-effect:typecheck | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+▮▮▮▮ schema-effect:typecheck (582ms, 994dc9ee)
+▮▮▮▮ schema-effect:lint-licenses (23044248)
+schema-effect:lint-licenses | check-licenses: each package the emitter bundles (1) has a licence on deny.toml's list
+schema-effect:lint-licenses | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+schema-effect:lint-licenses | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+▮▮▮▮ schema-effect:lint-licenses (178ms, 23044248)
+               signals:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.18s
+          signals:typecheck |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-signals)
+▮▮▮▮ signals:lint (12s 275ms, 5870f387)
+          signals:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.04s
+▮▮▮▮ signals:typecheck (12s 92ms, 94b0e167)
+                  weir:lint |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-cadence)
+                  weir:lint |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir)
+                  weir:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+                  weir:lint |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+                  weir:lint |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-capture)
+                  weir:lint |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-delivery)
+                  weir:lint |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+                  weir:lint |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-signals)
+                  weir:lint |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-adapters)
+                  weir:lint |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+                  weir:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.45s
+▮▮▮▮ weir:lint (13s 557ms, 4c1b6af5)
+
+Tasks: 68 completed, 1 failed
+ Time: 1m 35s 908ms
+
