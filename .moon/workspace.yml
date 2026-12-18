@@ -1,9 +1,7 @@
-# moon runs weir's checks. A branch's policy requires checks by tag:
+# moon runs weir's checks. A branch's policy requires checks by tag, and
+# every branch requires both (.config/sluice.toml):
 #   check-static  each project's format, lint and typecheck, which run no
-#                 test and build no binary: the one tag every branch of
-#                 every boomdrive kit requires (the user, 2026-12-03)
-# Each check is tagged with its layer too, which agents and people run by
-# hand and no gate requires:
+#                 test and build no binary
 #   check-fast    format, the lint of the shell, Nix, YAML, TOML and
 #                 JSON, the licence of each crate and of each package the
 #                 emitter bundles, with their cases, a new place's first

@@ -1,2 +1,2 @@
-release: release-cases/no-signer/timber.toml: it gives no [signers.main], where it must give [signers.main] with workflow = "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main" and kinds = ["provenance", "promotion"], so timber would sign the publish and the follow as no signer that the policy names
+release: release-cases/no-signer/timber.toml: it gives no [signers.main], where it must give [signers.main] with workflow = "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main" and kinds = ["provenance", "promotion"], so timber would sign the publish and the follow as no signer that the policy names
 exit 1

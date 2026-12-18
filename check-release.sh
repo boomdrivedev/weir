@@ -1,8 +1,8 @@
 #!/bin/sh
 # Holds timber's policy for weir, <policy>, .config/timber.toml beside this
-# script unless given, and the workflow that publishes weir, <workflow>,
-# .github/workflows/release.yml beside it unless given, to the spec
-# versioning. timber reads the policy at a landed revision of main
+# script unless given, and weir's workflows, <workflows>, the folder
+# .github/workflows beside it unless given, to the spec versioning. timber
+# reads the policy at a landed revision of main
 # (`the-policy-is-read-from-a-landed-revision`) and versions only the
 # components it declares (`a-version-belongs-to-a-declared-component`), so
 # the file that lands says which landings make a version of weir, under
@@ -15,7 +15,7 @@
 #                  order: what a build of weir reads of its tree;
 #   the bump       [version] gives features_always_bump_minor = true and
 #                  breaking_always_bump_major = false, and no other key;
-#   the signer     [signers.main] gives the workflow release of
+#   the signer     [signers.main] gives the workflow timber of
 #                  boomdrivedev/weir on refs/heads/main and the kinds
 #                  provenance and promotion, in any order, and no other
 #                  key, and [acceptance] requires a provenance that main
@@ -23,25 +23,31 @@
 #                  timber's action signs each version and each move, and
 #                  only its versions count
 #                  (`timber-signs-in-a-ci-job-by-its-workflow-identity`).
-# It holds no other top-level key and no other signer. The workflow is
-# that job, whose one step is timber's action
-# (`mains-ci-job-runs-timber-follow-after-its-publish`,
-# `timbers-action-is-a-github-marketplace-action`): its steps use
-# boomdrivedev/timber-action@v1 and nothing else, no step runs a command,
-# and it gives the three permissions and the two inputs of the action.
+# It holds no other top-level key and no other signer. The folder holds
+# sluice.yml, sluice-pr.yml and timber.yml, the pool's two and timber's
+# one, and no other file
+# (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`,
+# `every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
+# timber.yml is the one job whose one step is timber's action
+# (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`):
+# its steps use boomdrivedev/timber-action@v1 and nothing else, no step
+# runs a command, and it gives the four permissions and the three inputs
+# of the action. `timber init actions` writes it, and sluice's own setup
+# writes the pool's two, so this check reads no more of them.
 # It reads the policy as JSON by taplo and holds the JSON by jq, the
 # releases devenv.nix pins (`tools-at-their-pinned-versions`). It reads
-# the workflow's lines by awk, each without its comment, since no tool
+# timber.yml's lines by awk, each without its comment, since no tool
 # the shell pins reads YAML. Each break is one line on standard error,
 # release: <file>: <what>, naming the file as it was given, and it exits
 # 1 where it finds any; otherwise it says on standard output what the
-# policy declares and what the workflow runs.
+# policy declares and what the workflows run.
 set -u
 if [ $# -eq 0 ]; then
   cd "$(dirname "$0")" || exit 1
 fi
 policy=${1:-.config/timber.toml}
-workflow=${2:-.github/workflows/release.yml}
+workflows=${2:-.github/workflows}
+workflow=$workflows/timber.yml
 
 scratch=$(mktemp -d "${SLUICE_TMP:-${TMPDIR:-/tmp}}/weir-release.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -73,7 +79,7 @@ def reads: {
 def wants: {name: "weir", outputs: [], paths: (reads | keys), prefix: "v"};
 def bump: {features_always_bump_minor: true, breaking_always_bump_major: false};
 def signer: {
-  workflow: "https://github.com/boomdrivedev/weir/.github/workflows/release.yml@refs/heads/main",
+  workflow: "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main",
   kinds: ["provenance", "promotion"]
 };
 def acceptance: {require: [{kind: "provenance", signers: ["main"]}]};
@@ -164,23 +170,49 @@ else
   found "$policy" "$scratch/found"
 fi
 
-# The workflow's breaks, one a line. Each line is read without its
-# comment, its indent and the dash of a list item, so `uses:` and `run:`
-# are the keys of a step, and each other line is matched whole.
+# The folder's breaks: each of the three workflows it holds that is not
+# there, and each other file, one a line.
+{
+  [ -f "$workflows/sluice.yml" ] ||
+    echo "$workflows/sluice.yml: there is none, so no run of the pool's is dispatched or signed, where the folder holds sluice.yml, sluice-pr.yml and timber.yml"
+  [ -f "$workflows/sluice-pr.yml" ] ||
+    echo "$workflows/sluice-pr.yml: there is none, so no pull request's head runs on the pool, where the folder holds sluice.yml, sluice-pr.yml and timber.yml"
+} >"$scratch/files"
+if [ -d "$workflows" ]; then
+  for file in "$workflows"/* "$workflows"/.[!.]*; do
+    [ -e "$file" ] || [ -L "$file" ] || continue
+    case ${file##*/} in
+    sluice.yml | sluice-pr.yml | timber.yml) ;;
+    *) echo "$file: it is no workflow of the pool's or timber's, where the folder holds sluice.yml, sluice-pr.yml and timber.yml alone" ;;
+    esac
+  done >>"$scratch/files"
+fi
+while IFS= read -r line; do
+  echo "release: $line" >&2
+  status=1
+done <"$scratch/files"
+
+# timber.yml's breaks, one a line. Each line is read without its comment,
+# its indent and the dash of a list item, so `uses:` and `run:` are the
+# keys of a step, and each other line is matched whole.
 steps=$(
   cat <<'EOF'
 BEGIN {
   action = "boomdrivedev/timber-action@v1"
   need[1] = "contents: write"
   why[1] = "which lets timber push the version's tag"
-  need[2] = "id-token: write"
-  why[2] = "which lets timber reach the drive's store and sign as main"
-  need[3] = "packages: write"
-  why[3] = "which lets the job's own token push to GitHub's registry"
-  need[4] = "registry: ${{ vars.TIMBER_REGISTRY }}"
-  why[4] = "the registry of timber's store, the action's input"
-  need[5] = "drive: ${{ vars.TIMBER_DRIVE }}"
-  why[5] = "the drive that a push publishes to, the action's input"
+  need[2] = "deployments: write"
+  why[2] = "which lets timber's action record each apply on GitHub"
+  need[3] = "id-token: write"
+  why[3] = "which lets timber reach the drive's store and sign as main"
+  need[4] = "packages: write"
+  why[4] = "which lets the job's own token push to GitHub's registry"
+  need[5] = "registry: ${{ vars.TIMBER_REGISTRY }}"
+  why[5] = "the registry of timber's store, the input that the action's current major requires"
+  need[6] = "drive: ${{ vars.TIMBER_DRIVE }}"
+  why[6] = "the drive that a push publishes to, the action's input"
+  need[7] = "credentials: ${{ secrets.TIMBER_CREDENTIALS }}"
+  why[7] = "the credentials of the dispatch's installation, the action's input"
 }
 /^[[:space:]]*#/ { next }
 {
@@ -198,7 +230,7 @@ line ~ /^uses:/ {
   uses[++n] = used
 }
 line ~ /^run:/ {
-  print "line " NR " runs a command, " line ", where the action alone installs timber, writes its settings and runs its publish and its follow"
+  print "line " NR " runs a command, " line ", where the action alone installs timber, writes its settings and runs its publish, its follow and its apply"
 }
 END {
   if (n == 0) {
@@ -208,7 +240,7 @@ END {
     for (i = 2; i <= n; i++) list = list (i == n ? " and " : ", ") uses[i]
     print "its steps use " list ", where its one step uses " action
   }
-  for (i = 1; i <= 5; i++) {
+  for (i = 1; i <= 7; i++) {
     if (!(need[i] in seen)) print "it holds no line " need[i] ", " why[i]
   }
 }
@@ -216,11 +248,11 @@ EOF
 )
 
 if [ ! -f "$workflow" ]; then
-  echo "there is none, so nothing runs timber's publish of weir and main, the signer that the policy names, signs nothing" >"$scratch/found"
+  echo "there is none, so nothing runs timber's publish of weir and main, the signer that the policy names, signs nothing, where the folder holds sluice.yml, sluice-pr.yml and timber.yml" >"$scratch/found"
 else
   awk "$steps" "$workflow" >"$scratch/found"
 fi
 found "$workflow" "$scratch/found"
 
-[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component that packs no output, over Cargo.lock, Cargo.toml, crates/** and pack/**, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. Its signer main is the workflow release on main, of provenance and promotion, and it requires main's provenance; $workflow runs boomdrivedev/timber-action@v1 as its one step, with the registry and the drive as its inputs"
+[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component that packs no output, over Cargo.lock, Cargo.toml, crates/** and pack/**, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. Its signer main is the workflow timber on main, of provenance and promotion, and it requires main's provenance; $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone, and timber.yml runs boomdrivedev/timber-action@v1 as its one step, with the registry, the drive and the credentials as its inputs"
 exit $status

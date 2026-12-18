@@ -1,0 +1,3 @@
+release: release-cases/no-pool-workflows/workflows/sluice.yml: there is none, so no run of the pool's is dispatched or signed, where the folder holds sluice.yml, sluice-pr.yml and timber.yml
+release: release-cases/no-pool-workflows/workflows/sluice-pr.yml: there is none, so no pull request's head runs on the pool, where the folder holds sluice.yml, sluice-pr.yml and timber.yml
+exit 1

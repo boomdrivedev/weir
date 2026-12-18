@@ -1,5 +1,5 @@
 # yamllint's rules for the YAML of the tree (root:lint-yaml): its own
-# defaults, but three that the tree's files do not follow, each with its
+# defaults, but four that the tree's files do not follow, each with its
 # reason.
 extends: default
 rules:
@@ -13,6 +13,11 @@ rules:
   # as a key and YAML 1.1 as a truth value, so the rule holds values alone.
   truthy:
     check-keys: false
+  # yamlfmt (treefmt.nix) writes one space before a comment on a line of
+  # content, as sluice's and timber's treefmt have it too, and the
+  # workflows take that layout from timber's own.
+  comments:
+    min-spaces-from-content: 1
 # pnpm writes its lock in its own layout.
 ignore: |
   pnpm-lock.yaml
