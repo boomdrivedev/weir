@@ -6,6 +6,7 @@
 
 use std::path::Path;
 
+use livestore_schema::Event as Defined;
 use weir_resident::check::Unfit;
 use weir_resident::store::{open, CommitError, OpenStore};
 use weir_resident::sync::Backend;
@@ -13,7 +14,7 @@ use weir_resident::tasks::Tasks;
 use weir_schema::Mark;
 
 use super::{at, build, folders, ledger_schema, made, runtime, team, ACCOUNT};
-use crate::events::{self, Event};
+use crate::events::{self, v3, Event};
 use crate::{opening, schema, spoken, SPOKEN};
 
 /// Opens the copy of [`ACCOUNT`] through weir's opening in the folders of
@@ -76,10 +77,13 @@ fn a_host_writes_no_team_event() {
     runtime().block_on(async {
         let tasks = Tasks::new();
         let copy = copy_of(state.path(), &tasks).await;
-        let made = Event::read("v3.TeamMade", made(&team(1), "release", &at("09:00")))
-            .expect("the event passes its check")
-            .input()
-            .expect("its input");
+        let made = Event::read(
+            <v3::TeamMade as Defined>::NAME,
+            made(&team(1), "release", &at("09:00")),
+        )
+        .expect("the event passes its check")
+        .input()
+        .expect("its input");
         let refusal = copy
             .commit(vec![made])
             .await

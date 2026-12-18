@@ -37,7 +37,11 @@
 //! answers no team
 //! (weir-ledger-reads-each-teams-members-from-the-copys-log,
 //! a-ledger-copy-whose-team-events-do-not-fold-answers-no-team,
-//! a-gate-counts-an-approval-only-from-its-teams).
+//! a-gate-counts-an-approval-only-from-its-teams). It names each event by
+//! the generated definition and classes each event of it, as a team event
+//! that it reads or one that carries nothing for the teams, so that a
+//! renamed or a new event of the ledger fails its build or its tests
+//! (a-reader-names-each-event-by-its-stores-generated-definition).
 #![deny(missing_docs)]
 
 #[rustfmt::skip]
