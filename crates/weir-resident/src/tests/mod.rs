@@ -18,6 +18,7 @@ use weir_instance::Refused;
 use crate::check::Spoken;
 use crate::store::{Build, Folders};
 
+mod ahead;
 mod backend;
 mod build;
 #[cfg(feature = "kit")]
@@ -35,6 +36,7 @@ mod ids;
 #[cfg(feature = "kit")]
 mod kit;
 mod names;
+mod object;
 mod run;
 mod sync;
 #[cfg(feature = "kit")]

@@ -37,23 +37,35 @@
 //! object takes them
 //! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
 //! a-refused-push-waits-on-its-copy-and-is-shown).
+//!
+//! The watch keeps the object's last answer to a push in the health too:
+//! that it took the push, that it is ahead of it, or that it refused it.
+//! Where the object answers that it is ahead, LiveStore's leader holds the
+//! push's events until its live pull brings the events after the store's
+//! head, and it pulls nothing of its own. A live pull that the object
+//! never sends them, as one that the object lost or listed after their
+//! push, would hold them for ever. So the watch ends each pull at the
+//! object's answer that it is ahead, as one that did not reach the object,
+//! and the leader pulls the events after its head after its backoff,
+//! rebases its waiting events on them and pushes them again
+//! (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
 
 use std::fmt;
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
 use futures::{FutureExt, Stream, StreamExt};
 use livestore_core::GlobalEvent;
 use livestore_sync::{
-    constructor, BackendMetadata, BackendOverride, ConnectError, InitialSyncOptions,
+    constructor, BackendMetadata, BackendOverride, Backoff, ConnectError, InitialSyncOptions,
     IsOfflineError, OnBackendIdMismatch, OnSyncError, PingError, PullCursor, PullError,
-    PullOptions, PullResItem, PullStream, PushError, Supports, SyncBackend, SyncBackendConstructor,
-    SyncOptions, UnknownError,
+    PullOptions, PullResItem, PullStream, PushError, Random, StdRandom, Supports, SyncBackend,
+    SyncBackendConstructor, SyncOptions, UnknownError,
 };
 use livestore_sync_cf::transport::{upgrade_headers, ClientOptions, UpgradeHeaders};
 use time::OffsetDateTime;
@@ -71,6 +83,11 @@ use crate::tasks::Panicked;
 /// How long a store's sync keeps the cloud's refusal of its sync token, and
 /// asks for no token, before it asks again.
 pub const REFUSAL_KEPT_FOR: Duration = Duration::from_secs(60 * 60);
+
+/// The words with which the watch ends a pull at the object's answer to a
+/// push that it is ahead, so that the leader pulls again from its head.
+const PULLS_AGAIN: &str =
+    "the object is ahead of the store's push, so the sync pulls again from the store's head";
 
 /// A store's backend. It is decided when the store opens and does not
 /// change while the store stays open.
@@ -392,7 +409,11 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// and LiveStore tries it again on its own backoff. If the cloud's object
 /// holds a different log from the one the store synced with, the leader
 /// stops rather than drop the host's events
-/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+/// (a-store-syncs-with-its-object-while-host-toml-names-its-drive). The
+/// watch ends each pull at the object's answer to a push that it is ahead,
+/// so the leader pulls again from its head, rebases and pushes again, and
+/// it opens the socket again once it closes, until the store's `halt`
+/// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
 ///
 /// Opening each connection (TCP connect, TLS and upgrade) times out at
 /// `TRY_FOR` and then fails like any socket that cannot open, so a server
@@ -423,6 +444,7 @@ pub(crate) fn leader_sync(
     let sync = SyncOptions {
         backend: Some(watched(
             memory.clone(),
+            halt,
             tried_again(make(
                 url_of(origin)?.as_str(),
                 ClientOptions {
@@ -591,16 +613,78 @@ pub(crate) fn headers(
 }
 
 /// The constructor of LiveStore's backend that `make` constructs, each
-/// backend it makes wrapped in the watch, which keeps its failures in
-/// `memory`.
-pub(crate) fn watched(memory: Arc<Memory>, make: SyncBackendConstructor) -> SyncBackendConstructor {
+/// backend it makes wrapped in the watch, which keeps its failures and the
+/// object's answers in `memory`, and keeps its socket open until `halt`
+/// is set ([`kept_open`]).
+pub(crate) fn watched(
+    memory: Arc<Memory>,
+    halt: &Halt,
+    make: SyncBackendConstructor,
+) -> SyncBackendConstructor {
+    let halt = halt.clone();
     Arc::new(move |args| {
-        let (made, memory) = (make(args), memory.clone());
+        let (made, memory, halt) = (make(args), memory.clone(), halt.clone());
         Box::pin(async move {
             let inner = made.await?;
-            Ok(Arc::new(Watched { inner, memory }) as Arc<dyn SyncBackend>)
+            let connected = inner.is_connected();
+            let ahead = Arc::new(watch::channel(0).0);
+            let watched = Arc::new(Watched {
+                inner,
+                memory,
+                ahead,
+            });
+            tokio::spawn(kept_open(Arc::downgrade(&watched), connected, halt));
+            Ok(watched as Arc<dyn SyncBackend>)
         })
     })
+}
+
+/// Keeps a store's socket open while the store is open: once the socket is
+/// closed, the watch opens it again after LiveStore's backoff with jitter,
+/// a second at first and at most 30 seconds, until it is open. It stops
+/// once `halt` is set at the store's shut, or the backend is gone.
+///
+/// LiveStore's Rust client opens its socket again only when its leader
+/// pulls or pushes, and its leader waits for the socket to be open before
+/// it pushes, and before it takes a page of its pull that came. A socket
+/// that closes as a page comes leaves the leader waiting for a connection
+/// that nothing opens, with its events unpushed for ever. LiveStore's
+/// TypeScript client opens its socket again on its own, and so does the
+/// watch. Each connection carries a fresh sync token, and each failed one
+/// is the last error, as for any other connection
+/// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head,
+/// an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+async fn kept_open(backend: Weak<Watched>, mut connected: watch::Receiver<bool>, halt: Halt) {
+    let backoff = Backoff::default();
+    let mut attempt: u32 = 0;
+    loop {
+        tokio::select! {
+            () = halt.wait() => return,
+            closed = connected.wait_for(|open| !*open) => if closed.is_err() {
+                return;
+            },
+        }
+        attempt = attempt.saturating_add(1);
+        let pause = backoff
+            .delay(attempt)
+            .mul_f64(StdRandom.next_between(0.8, 1.2));
+        tokio::select! {
+            () = halt.wait() => return,
+            () = tokio::time::sleep(pause) => {}
+        }
+        if !*connected.borrow() {
+            let Some(backend) = backend.upgrade() else {
+                return;
+            };
+            tokio::select! {
+                () = halt.wait() => return,
+                _ = backend.connect() => {}
+            }
+        }
+        if *connected.borrow() {
+            attempt = 0;
+        }
+    }
 }
 
 /// LiveStore's backend of a store's sync, watched: each call passes to the
@@ -612,9 +696,19 @@ pub(crate) fn watched(memory: Arc<Memory>, make: SyncBackendConstructor) -> Sync
 /// a push of one event or more that goes through drops it. A push of no
 /// event says nothing of a refused one, and no other call drops it
 /// (a-refused-push-waits-on-its-copy-and-is-shown).
+///
+/// `memory` keeps the object's answer to each push of one event or more
+/// that reaches it: that it took the push, that it is ahead of it, or the
+/// refusal. Each answer that it is ahead moves `ahead`, and each pull that
+/// began before it ends at once, as one that did not reach the object, so
+/// the leader pulls again from its head after its backoff
+/// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
 struct Watched {
     inner: Arc<dyn SyncBackend>,
     memory: Arc<Memory>,
+    /// How many of the store's pushes the object answered that it is
+    /// ahead of.
+    ahead: Arc<watch::Sender<u64>>,
 }
 
 /// A call of a backend, as LiveStore's trait of a backend gives it.
@@ -630,24 +724,47 @@ impl SyncBackend for Watched {
     }
 
     fn pull(&self, cursor: Option<PullCursor>, options: PullOptions) -> PullStream {
+        let mut told = self.ahead.subscribe();
+        let ahead = async move {
+            // The sender lives as long as the watch, which outlives each
+            // pull it gives; a sender gone ends no pull.
+            if told.changed().await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        };
         Box::pin(Pulled {
             inner: self.inner.pull(cursor, options),
             memory: self.memory.clone(),
+            ahead: Some(Box::pin(ahead)),
         })
     }
 
     fn push(&self, batch: Vec<GlobalEvent>) -> Call<(), PushError> {
         let pushed: Vec<String> = batch.iter().map(|event| event.name.clone()).collect();
-        let (call, memory) = (self.inner.push(batch), self.memory.clone());
+        let (call, memory, ahead) = (
+            self.inner.push(batch),
+            self.memory.clone(),
+            self.ahead.clone(),
+        );
         Box::pin(async move {
             let answer = call.await;
             match &answer {
-                Ok(()) if !pushed.is_empty() => memory.pushed(),
-                Ok(()) | Err(PushError::ServerAhead(_)) => {}
+                Ok(()) if !pushed.is_empty() => {
+                    memory.pushed();
+                    memory.answered(took(pushed.len()));
+                }
+                Ok(()) => {}
+                Err(PushError::ServerAhead(error)) => {
+                    memory.answered(format!(
+                        "the object is ahead of the push ({error}), so the sync pulls again from the store's head"
+                    ));
+                    ahead.send_modify(|answers| *answers += 1);
+                }
                 Err(error) => {
                     // The refusal is kept before the failure, so a health
                     // that shows a push's failure shows its refusal too.
                     if let Some(refused) = refusal_of(error, &pushed) {
+                        memory.answered(format!("the object refused the push: {}", refused.reason));
                         memory.refused(refused.event, refused.reason);
                     }
                     memory.failed(error.to_string());
@@ -678,17 +795,39 @@ impl SyncBackend for Watched {
     }
 }
 
+/// The object's answer that it took a push of `count` events, in weir's
+/// words.
+fn took(count: usize) -> String {
+    let events = if count == 1 { "event" } else { "events" };
+    format!("the object took the push of {count} {events}")
+}
+
 /// A pull of a watched backend: each item passes as it comes, and each
-/// failed one is the last error in `memory`.
+/// failed one is the last error in `memory`. Once `ahead` is ready, at the
+/// object's first answer to a push that it is ahead after the pull began,
+/// the pull ends with a failure to reach the object, which is no error of
+/// the sync's, so the leader pulls again from its head.
 struct Pulled {
     inner: PullStream,
     memory: Arc<Memory>,
+    /// Ready at the object's first answer that it is ahead after the pull
+    /// began; none once the pull has ended at it.
+    ahead: Option<Pin<Box<dyn Future<Output = ()> + Send>>>,
 }
 
 impl Stream for Pulled {
     type Item = Result<PullResItem, PullError>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let Some(ahead) = self.ahead.as_mut() else {
+            return Poll::Ready(None);
+        };
+        if ahead.as_mut().poll(cx).is_ready() {
+            self.ahead = None;
+            return Poll::Ready(Some(Err(PullError::IsOffline(IsOfflineError {
+                cause: PULLS_AGAIN.to_string(),
+            }))));
+        }
         let polled = self.inner.as_mut().poll_next(cx);
         if let Poll::Ready(Some(Err(error))) = &polled {
             self.memory.failed(error.to_string());
