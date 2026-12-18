@@ -17,7 +17,7 @@ use weir_resident::store::{open, OpenStore, Opening, ReadError};
 use weir_resident::tasks::Tasks;
 
 use super::{at, build, folders, made, member, of_member, runtime, team, ACCOUNT, SIGNATURE};
-use crate::events::{self, v3, Event};
+use crate::events::{self, v1, v3, Event};
 use crate::{schema, Teams, Unread};
 
 /// The ledger as a test commits to it: every version of the pinned copy,
@@ -56,9 +56,12 @@ fn input(name: &str, args: Value) -> EventInput {
 /// The make of `release` and the addition of `m1` to it.
 fn release_with_m1() -> Vec<EventInput> {
     vec![
-        input("v3.TeamMade", made(&team(1), "release", &at("09:00"))),
         input(
-            "v3.TeamMemberAdded",
+            <v3::TeamMade as Defined>::NAME,
+            made(&team(1), "release", &at("09:00")),
+        ),
+        input(
+            <v3::TeamMemberAdded as Defined>::NAME,
             of_member(&team(1), &member(1), &at("10:00")),
         ),
     ]
@@ -131,7 +134,13 @@ fn a_copy_opened_with_a_schema_of_the_tools_own() {
             .iter()
             .map(|row| row["name"].as_str().expect("a name"))
             .collect();
-        assert_eq!(names, vec!["v3.TeamMade", "v3.TeamMemberAdded"]);
+        assert_eq!(
+            names,
+            vec![
+                <v3::TeamMade as Defined>::NAME,
+                <v3::TeamMemberAdded as Defined>::NAME
+            ]
+        );
         assert_release_with_m1(&Teams::read(&copy).unwrap());
         copy.shut().await.unwrap();
     });
@@ -149,10 +158,9 @@ fn a_copy_with_no_team_event() {
             "signature": SIGNATURE,
             "at": at("09:00"),
         });
-        copy.commit(vec![input("v1.DriveStarted", started)])
-            .await
-            .unwrap();
-        assert_eq!(copy.events(&["v1.DriveStarted"]).unwrap().len(), 1);
+        let name = <v1::DriveStarted as Defined>::NAME;
+        copy.commit(vec![input(name, started)]).await.unwrap();
+        assert_eq!(copy.events(&[name]).unwrap().len(), 1);
         assert_eq!(Teams::read(&copy).unwrap().now().teams().count(), 0);
         copy.shut().await.unwrap();
     });

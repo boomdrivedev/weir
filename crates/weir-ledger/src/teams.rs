@@ -18,13 +18,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use livestore_schema::Event as Defined;
 use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_instance::Refused;
 use weir_resident::store::{OpenStore, ReadError};
 
-use crate::events::Event;
+use crate::events::{v1, v2, v3, Event};
 
 /// The account's teams, read from the team events of the copy's log and
 /// found in order, from which the teams that stand at any moment are
@@ -214,20 +215,65 @@ impl fmt::Display for Fault {
     }
 }
 
-/// The five team events of version 3, which the read asks the copy's log
-/// for by name.
-const TEAM_EVENTS: [&str; 5] = [
-    "v3.TeamMade",
-    "v3.TeamMemberAdded",
-    "v3.TeamMemberRemoved",
-    "v3.TeamRemoved",
-    "v3.TeamRenamed",
+/// How the read classes an event of the ledger's definition
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Class {
+    /// A team event, which the read asks the copy's log for.
+    Team,
+    /// An event that carries nothing for the teams.
+    Nothing,
+}
+
+/// Each event of the ledger's definition, by its generated name and in the
+/// order of the generated list of names, with its class. A renamed event
+/// fails the build here, and a test holds the table to that list, so a new
+/// event of the definition is classed before the reader builds and passes
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+pub(crate) const EVENTS: [(&str, Class); 21] = [
+    (<v1::DriveStarted as Defined>::NAME, Class::Nothing),
+    (<v1::FirstKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v1::FirstRoleRegistered as Defined>::NAME, Class::Nothing),
+    (<v1::HeadWritten as Defined>::NAME, Class::Nothing),
+    (<v1::HostKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v1::HostKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v1::HourlyHeadWritten as Defined>::NAME, Class::Nothing),
+    (<v1::MemberKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v1::MemberKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v1::RoleGranted as Defined>::NAME, Class::Nothing),
+    (<v1::RoleRemoved as Defined>::NAME, Class::Nothing),
+    (<v2::LocalDomainMade as Defined>::NAME, Class::Nothing),
+    (
+        <v2::LocalOwnerKeyRegistered as Defined>::NAME,
+        Class::Nothing,
+    ),
+    (<v2::LocalOwnerKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v2::MachineKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v2::MachineKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v3::TeamMade as Defined>::NAME, Class::Team),
+    (<v3::TeamMemberAdded as Defined>::NAME, Class::Team),
+    (<v3::TeamMemberRemoved as Defined>::NAME, Class::Team),
+    (<v3::TeamRemoved as Defined>::NAME, Class::Team),
+    (<v3::TeamRenamed as Defined>::NAME, Class::Team),
 ];
 
+/// The names of the team events, each by its generated name, in the order
+/// of [`EVENTS`]: the events that the read asks the copy's log for
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+pub(crate) fn team_events() -> Vec<&'static str> {
+    EVENTS
+        .iter()
+        .filter(|(_, class)| *class == Class::Team)
+        .map(|(name, _)| *name)
+        .collect()
+}
+
 impl Teams {
-    /// The teams of the copy `copy`: the five team events of version 3 that
-    /// its log holds, read by name in the log's order through
-    /// `OpenStore::events` and folded as [`Teams::fold`] folds them. It reads
+    /// The teams of the copy `copy`: the team events that its log holds,
+    /// read in the log's order through `OpenStore::events` by the names of
+    /// [`team_events`], each the generated definition's, and folded as
+    /// [`Teams::fold`] folds them
+    /// (a-reader-names-each-event-by-its-stores-generated-definition). It reads
     /// the log and never a table, so it reads the same teams whatever schema
     /// the tool opened the copy with, weir's opening or one of the tool's
     /// own (weir-ledger-reads-each-teams-members-from-the-copys-log). It
@@ -236,7 +282,7 @@ impl Teams {
     /// event does not fold
     /// (a-ledger-copy-whose-team-events-do-not-fold-answers-no-team).
     pub fn read(copy: &OpenStore) -> Result<Teams, Unread> {
-        let logged = copy.events(&TEAM_EVENTS).map_err(Unread::Log)?;
+        let logged = copy.events(&team_events()).map_err(Unread::Log)?;
         Teams::fold(
             logged
                 .into_iter()
@@ -308,8 +354,11 @@ impl Teams {
     }
 }
 
-/// The time and the change of a team event, or none for an event that is
-/// no team event.
+/// The time and the change of a team event, or none for an event that
+/// carries nothing for the teams. It names each variant of the generated
+/// `Event` and no wildcard, so a renamed or a new event of the definition
+/// fails the build until the reader classes it
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
 fn change_of(event: Event) -> Option<(String, Change)> {
     Some(match event {
         Event::TeamMade(made) => (
@@ -348,7 +397,22 @@ fn change_of(event: Event) -> Option<(String, Change)> {
                 team: removed.team.0,
             },
         ),
-        _ => return None,
+        Event::DriveStarted(_)
+        | Event::FirstKeyRegistered(_)
+        | Event::FirstRoleRegistered(_)
+        | Event::HeadWritten(_)
+        | Event::HostKeyRegistered(_)
+        | Event::HostKeyRevoked(_)
+        | Event::HourlyHeadWritten(_)
+        | Event::MemberKeyRegistered(_)
+        | Event::MemberKeyRevoked(_)
+        | Event::RoleGranted(_)
+        | Event::RoleRemoved(_)
+        | Event::LocalDomainMade(_)
+        | Event::LocalOwnerKeyRegistered(_)
+        | Event::LocalOwnerKeyRevoked(_)
+        | Event::MachineKeyRegistered(_)
+        | Event::MachineKeyRevoked(_) => return None,
     })
 }
 
