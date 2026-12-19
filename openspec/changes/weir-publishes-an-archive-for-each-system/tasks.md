@@ -35,7 +35,7 @@ hand before it is committed.
 
 ## 2. The archive's script and its cases
 
-- [ ] 2.1 `crates/weir/dist.sh` builds and packs an archive as decision
+- [x] 2.1 `crates/weir/dist.sh` builds and packs an archive as decision
   3's seven steps give it, for `x86_64-linux` and `aarch64-linux` alone.
   Its head comment says what it builds, with what, on which host, what it
   refuses and what it checks, that it follows sluice's
