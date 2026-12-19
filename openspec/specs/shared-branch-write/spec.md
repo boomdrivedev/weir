@@ -168,7 +168,7 @@ A stopped call's failure SHALL be git's last line on standard error and `; `, wh
 A halted push SHALL fail the write at its move step. It is no refusal: the protocol SHALL neither read the branch again nor form the write again (44; C.3; record 0008 as amended 2026-11-12; core.26, core.53).
 
 #### Scenario: A halt ends a push its remote never answers
-- **WHEN** a commit is moved onto a branch whose remote never answers, the branch's limit is the family's, and its caller's halt is set 300 ms after the move begins
+- **WHEN** a commit is moved onto a branch whose remote never answers, the branch's limit is the family's, and its caller's halt is set once the remote has taken the push
 - **THEN** the move fails at the move step in under five seconds, naming `git push`, the remote's address and that its caller asked it stopped, it is not a refusal, and the process the call started is gone
 
 ### Requirement: A branch with no remote takes no halt
@@ -224,7 +224,7 @@ A fetch that a write makes after a refused push, and that stops at its limit, SH
 A remote and a branch SHALL each be given its caller's halt, and each try of a fetch, or of a write's push or fetch, SHALL take that halt beside its limit and end at whichever comes first. A fetch begun with its halt set SHALL run no git. A remote or a branch given no halt SHALL run as before (C.3; record 0008 as amended 2026-11-12; core.53).
 
 #### Scenario: A halt ends a fetch its remote never answers
-- **WHEN** a remote takes the call and never answers, its limit is the family's, and its caller's halt is set 300 ms after a fetch of a branch begins
+- **WHEN** a remote takes the call and never answers, its limit is the family's, and its caller's halt is set once the remote has taken a fetch of a branch
 - **THEN** the fetch fails at the fetch step in under five seconds, naming `git fetch`, the remote's address and that its caller asked it stopped, and naming no limit, and the process the call started is gone
 
 #### Scenario: A fetch begun with its halt set reaches no remote
@@ -236,7 +236,7 @@ A remote and a branch SHALL each be given its caller's halt, and each try of a f
 A fetch that a write makes after a refused push, and that its caller's halt ends, SHALL fail the write at its fetch step, naming the halted fetch, and the machine's writers' lock SHALL be freed as on any failure (49; record 0008 as amended 2026-11-12; core.28, core.53).
 
 #### Scenario: A write halted while it fetches frees its lock
-- **WHEN** a write's push is refused because the remote's branch has moved, the remote then never answers the write's fetch, the remote's limit is the family's, and its caller's halt is set 300 ms after the write begins
+- **WHEN** a write's push is refused because the remote's branch has moved, the remote then never answers the write's fetch, the remote's limit is the family's, and its caller's halt is set once the remote has taken the write's fetch
 - **THEN** the write fails at the fetch step in under five seconds, naming the halted fetch, and the machine's writers' lock is freed
 
 ### Requirement: A whole write is formed and landed as every write

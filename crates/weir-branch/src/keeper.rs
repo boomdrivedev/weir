@@ -938,10 +938,9 @@ mod tests {
         let silent = Silent::new();
         let halt = Halt::default();
         let remote = silent.remote_halted_by(halt.clone());
-        // Stopped as its caller asked, and not at its limit: the halt ended it.
-        let fetched = silent::halted_after(&halt, Duration::from_millis(300), || {
-            remote.fetch(&["inbox"], &[])
-        });
+        // Stopped as its caller asked, and not at its limit: the halt ended it,
+        // once the remote held the call.
+        let fetched = silent.halted_once_called(&halt, || remote.fetch(&["inbox"], &[]));
         let failure = fetched.unwrap_err();
         assert_eq!(failure.step, Step::Fetch, "{failure}");
         for named in ["git fetch", silent::URL, "was stopped as its caller asked"] {
@@ -978,10 +977,9 @@ mod tests {
         let commit = an_empty_commit(&silent);
         let halt = Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
-        // Stopped as its caller asked, and not at its limit: the halt ended it.
-        let moved = silent::halted_after(&halt, Duration::from_millis(300), || {
-            move_to(&branch, None, &commit, "a write")
-        });
+        // Stopped as its caller asked, and not at its limit: the halt ended it,
+        // once the remote held the call.
+        let moved = silent.halted_once_called(&halt, || move_to(&branch, None, &commit, "a write"));
         let failure = match moved {
             Err(failure) => failure,
             Ok(Moved::Moved) => panic!("the branch moved on a silent remote"),

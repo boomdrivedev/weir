@@ -97,8 +97,8 @@ No source file of `weir-bounded` SHALL name a tool of the family (core.2).
 `output` and `output_kept` SHALL take, beside the limit, a halt the caller holds, and SHALL end a command at whichever of its limit and its halt comes first, by the one ending: its group asked to end, given `GRACE`, then killed, and the command said halted, `Stopped::Halted`, when the halt came first. The wait that reads the limit SHALL read the halt, with no thread (record 0008 as amended 2026-11-12; core.1, core.53).
 
 #### Scenario: A halt ends a command with its group
-- **WHEN** a command prints `begun` on standard output, starts a `sleep 60` in the background and prints its process id, then sleeps sixty seconds itself, and is run to a limit of ten seconds, its halt set from another thread 300 ms after the call begins
-- **THEN** it is said halted in under five seconds, its standard output begins with `begun`, and the background sleep is gone within a second of the call's return
+- **WHEN** a command prints `begun` on standard output, starts a `sleep 60` in the background and writes its process id to a file, then sleeps sixty seconds itself, and is run to a limit of ten seconds, its halt set from another thread once the file is written
+- **THEN** it is said halted in under five seconds, its standard output is `begun`, and the background sleep is gone within a second of the call's return
 
 ### Requirement: A command begun with its halt set runs no process
 
@@ -113,7 +113,7 @@ A command begun with its halt set SHALL run no process, and SHALL be said halted
 A command SHALL be said stopped by whichever of its limit and its halt came first, and a halt set once its group is being ended at its limit SHALL change nothing (record 0008 as amended 2026-11-12; core.53).
 
 #### Scenario: A halt after the limit changes nothing
-- **WHEN** a command that ignores being asked to end loops for ever, and is run to a limit of 300 ms, its halt set from another thread one second after the call begins, within its grace
+- **WHEN** a command that, asked to end, writes a file and goes on looping for ever, and is run to a limit of 300 ms, its halt set from another thread once the file is written, within its grace
 - **THEN** it is said stopped at its limit, not halted
 
 ### Requirement: A halt is one flag its caller holds

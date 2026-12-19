@@ -483,8 +483,9 @@ mod tests {
         let silent = Silent::new();
         let halt = weir_bounded::Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
-        // Stopped as its caller asked, which its words say: the halt ended it.
-        let written = silent::halted_after(&halt, Duration::from_millis(300), || a_write(&branch));
+        // Stopped as its caller asked, which its words say: the halt ended it,
+        // once the remote held the call.
+        let written = silent.halted_once_called(&halt, || a_write(&branch));
         let refused = written.unwrap_err();
         failed_at(
             &refused,
@@ -519,8 +520,9 @@ mod tests {
         let halt = weir_bounded::Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
         let began = Instant::now();
-        // Stopped as its caller asked, which its words say: the halt ended it.
-        let written = silent::halted_after(&halt, Duration::from_millis(300), || a_write(&branch));
+        // Stopped as its caller asked, which its words say: the halt ended it,
+        // once the remote held the call.
+        let written = silent.halted_once_called(&halt, || a_write(&branch));
         assert!(
             began.elapsed() < Duration::from_secs(5),
             "{:?}",
