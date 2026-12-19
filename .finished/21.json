@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 21,
+  "branch": "main",
+  "head": "4ff03f90b23271dd6ad54cc2dacedcccd9ace2d7",
+  "from": {
+    "agent": "bolt/a-host-downloads-a-drives-files-through-weir",
+    "worktree": "pull/81",
+    "head": "bolt/a-host-downloads-a-drives-files-through-weir"
+  },
+  "submitted": "2026-12-07T17:47:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "26dde797edda02869f30d64bad2841ea5c63e2bc",
+    "on": "e92852f0eefa91fdb04bb8840d3cdf20cfbba5c5",
+    "submissions": [
+      21
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7660469906bc7b549767a5588cadc6bc7f32cb34",
+  "subject": "bolt/a-host-downloads-a-drives-files-through-weir",
+  "under_test_ms": 47000
+}

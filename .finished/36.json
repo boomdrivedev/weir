@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 36,
+  "branch": "main",
+  "head": "e4b746e26e80556052c7b0ac6f92daa3e9925402",
+  "from": {
+    "agent": "bolt/weir-branch-reads-its-copy",
+    "worktree": "pull/90",
+    "head": "bolt/weir-branch-reads-its-copy"
+  },
+  "submitted": "2026-12-13T04:07:50Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "477228383d87829e092b376683546026d60ea286",
+    "on": "62f9caac58d90d457050c5d1f9bf5190542ed157",
+    "submissions": [
+      36
+    ]
+  },
+  "result": "passed",
+  "landed_as": "8904798324944e0867299a357b3f7e8370e53e3c",
+  "subject": "bolt/weir-branch-reads-its-copy",
+  "under_test_ms": 43000,
+  "span": "00-dae8ed897ec570ae76cdde1e8a7285ac-268d54151e9d1e0d-01"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 31,
+  "branch": "main",
+  "head": "e499f6cff5555d39206208cec6d52ed8d2ea8fbb",
+  "from": {
+    "agent": "bolt/weir-is-licensed",
+    "worktree": "pull/89",
+    "head": "bolt/weir-is-licensed"
+  },
+  "submitted": "2026-12-12T20:54:15Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "aecdd6d0b3da5643dbd311bf942b0b7da23a3a7c",
+    "on": "966eb7f14525c12def9af3320b90912ef1aa7659",
+    "submissions": [
+      31
+    ]
+  },
+  "result": "passed",
+  "landed_as": "62f9caac58d90d457050c5d1f9bf5190542ed157",
+  "subject": "bolt/weir-is-licensed",
+  "under_test_ms": 113000,
+  "span": "00-a756f702cbf2756615479e62321e4370-fc9673a08b5b0f5d-01"
+}

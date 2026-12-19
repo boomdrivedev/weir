@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 13,
+  "branch": "main",
+  "head": "8d9b1204a174625c73d9ab7cfb2891c52d67c756",
+  "from": {
+    "agent": "fix/main--the-resident-retries-what-can-pass",
+    "worktree": "pull/77",
+    "head": "fix/main--the-resident-retries-what-can-pass"
+  },
+  "submitted": "2026-12-07T13:41:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "daf0b134d917e13aa0a9c65b99d0e7d000f624d2",
+    "on": "50be9c3a1f3b872f443252a7b87e50a788352932",
+    "submissions": [
+      13
+    ]
+  },
+  "result": "passed",
+  "landed_as": "5d17713630232d7aefcdd00932e30d07d336a4c1",
+  "subject": "fix/main--the-resident-retries-what-can-pass",
+  "under_test_ms": 148000
+}

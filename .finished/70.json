@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 70,
+  "branch": "main",
+  "head": "e695f62bdf269ed32465c8c47bec7db7945bc4b0",
+  "from": {
+    "agent": "bolt/weir-reads-the-ledgers-copy-for-every-tool",
+    "worktree": "pull/101",
+    "head": "bolt/weir-reads-the-ledgers-copy-for-every-tool"
+  },
+  "submitted": "2026-12-15T18:33:05Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "2edd11021a0ac84c1d4530b4ef9d7aeef0d1ef76",
+    "on": "467eb1db1df7e3858cc960ffeaa8238dad62d40f",
+    "submissions": [
+      70
+    ]
+  },
+  "result": "passed",
+  "landed_as": "915a6cf630ed0bf3ad948889ff1c1ce2ded36123",
+  "subject": "bolt/weir-reads-the-ledgers-copy-for-every-tool",
+  "under_test_ms": 54000,
+  "span": "00-2e3fc31ca4811dc55cff97c916217d44-c44e604629679c2d-01"
+}

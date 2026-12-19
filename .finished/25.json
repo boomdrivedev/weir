@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 25,
+  "branch": "main",
+  "head": "637e7b57289da754e2dc28eaf5a406cd9ed00363",
+  "from": {
+    "agent": "bolt/weirs-deliveries-are-events-of-a-store",
+    "worktree": "pull/84",
+    "head": "bolt/weirs-deliveries-are-events-of-a-store"
+  },
+  "submitted": "2026-12-08T21:41:33Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "25e279e805e5eb64ac19557772cca7f485639c25",
+    "on": "d30fa6549133043236e8f835b2386a3bcf8b29b5",
+    "submissions": [
+      25
+    ]
+  },
+  "result": "passed",
+  "landed_as": "47487cc3b530ca373cf59ae531976bc45a1774e3",
+  "subject": "bolt/weirs-deliveries-are-events-of-a-store",
+  "under_test_ms": 36000
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 79,
+  "branch": "main",
+  "head": "51411ecfd086f8bfa9a8548cb491569aa12c4bbe",
+  "from": {
+    "agent": "bolt/weir-sign-takes-a-plain-ssh-key",
+    "worktree": "pull/104",
+    "head": "bolt/weir-sign-takes-a-plain-ssh-key"
+  },
+  "submitted": "2026-12-16T13:33:05Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9b53e072d562faa323e3b383ac4db3509a70ab3e",
+    "on": "0c37963dce3118046828186ce901d9eacee87293",
+    "submissions": [
+      79
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f87be64ebc76d8a90dad552b89414aca2c95be0a",
+  "subject": "bolt/weir-sign-takes-a-plain-ssh-key",
+  "under_test_ms": 36000,
+  "span": "00-5e0c1830d160c39ddbc56869bd6f53ae-6a9f96dace6fea85-01"
+}

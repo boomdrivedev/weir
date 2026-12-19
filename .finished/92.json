@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 92,
+  "branch": "main",
+  "head": "63fdf09d203f15342774732eb7ab1cbbcf60e56f",
+  "from": {
+    "agent": "bolt/weir-signs-each-drives-join-with-its-id-key",
+    "worktree": "pull/108",
+    "head": "bolt/weir-signs-each-drives-join-with-its-id-key"
+  },
+  "submitted": "2026-12-17T19:35:08Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "2ebad4fcb6ef874e32ff6dea59e609c229172af0",
+    "on": "7f6a346758adae3d8d240290686a8fac5033e883",
+    "submissions": [
+      92
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ebd2824e165c7f316913bf6f4a0134d91d364602",
+  "subject": "bolt/weir-signs-each-drives-join-with-its-id-key",
+  "under_test_ms": 53000,
+  "span": "00-1aa42a644e5ec22dc69313a9a9ee3e7d-b53d51cddbf4bbb9-01"
+}

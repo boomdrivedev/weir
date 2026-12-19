@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 26,
+  "branch": "main",
+  "head": "d10b1dcd078ca80170ab75ecc3f1728c296a28df",
+  "from": {
+    "agent": "bolt/weir-syncs-a-store-with-a-given-token",
+    "worktree": "pull/85",
+    "head": "bolt/weir-syncs-a-store-with-a-given-token"
+  },
+  "submitted": "2026-12-10T17:54:57Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "19fd3415f151998120a700cb85d2fa1c0a78cb48",
+    "on": "47487cc3b530ca373cf59ae531976bc45a1774e3",
+    "submissions": [
+      26
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f06753b0dcf01838a9064d120dfe9dbb1be4b287",
+  "subject": "bolt/weir-syncs-a-store-with-a-given-token",
+  "under_test_ms": 27000
+}

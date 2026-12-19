@@ -1,0 +1,48 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 40,
+  "branch": "main",
+  "head": "7e53494e8eac4a487069b8a8f38d01d59ca22da0",
+  "from": {
+    "agent": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches",
+    "worktree": "pull/92",
+    "head": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches"
+  },
+  "submitted": "2026-12-13T19:31:01Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-schema/Cargo.toml",
+      "crates/weir/src/main.rs",
+      "crates/weir/src/tests/mod.rs",
+      "openspec/specs/weir-command/spec.md"
+    ],
+    "with": [
+      {
+        "id": 39,
+        "from": {
+          "agent": "bolt/weir-is-released-by-timbers-publish",
+          "worktree": "pull/91",
+          "head": "bolt/weir-is-released-by-timbers-publish"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-13T20:35:18Z"
+  },
+  "subject": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches",
+  "beside": {
+    "behind": 39,
+    "why": "conflict"
+  },
+  "span": "00-162be4ad53b4e2e5b4e0f861776a17ce-f1ac092a64a6d862-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-13T19:31:20Z"
+  }
+}

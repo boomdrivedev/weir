@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 46,
+  "branch": "main",
+  "head": "9cd6cd036c37ecccfa72fea4d5f49a6d09d81b24",
+  "from": {
+    "agent": "bolt/weir-takes-every-kind-of-a-persons-key",
+    "worktree": "pull/94",
+    "head": "bolt/weir-takes-every-kind-of-a-persons-key"
+  },
+  "submitted": "2026-12-13T20:34:59Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "3d87183fe9ff453e477922c8393dd74992acd5da",
+    "on": "3bdfd5d10f3c26c1ee686c5154b1356b10d94597",
+    "submissions": [
+      46
+    ]
+  },
+  "result": "passed",
+  "landed_as": "2d402c0d827033026fd57cc8b12ee2f8a870b130",
+  "subject": "bolt/weir-takes-every-kind-of-a-persons-key",
+  "under_test_ms": 48000,
+  "span": "00-2d8f1b696fe0ba61efcf827be28517c3-4c90d32ee8cac3ea-01"
+}

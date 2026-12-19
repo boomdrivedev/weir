@@ -1,0 +1,47 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 54,
+  "branch": "main",
+  "head": "9282e41efae45d1cb9698f9d0c4dd7bfb442498b",
+  "from": {
+    "agent": "bolt/a-hosts-only-history-is-kept-in-its-data-folder",
+    "worktree": "pull/96",
+    "head": "bolt/a-hosts-only-history-is-kept-in-its-data-folder"
+  },
+  "submitted": "2026-12-14T18:37:50Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-resident/src/kit/mod.rs",
+      "crates/weir-resident/src/tests/end.rs",
+      "crates/weir-resident/src/tests/kit.rs"
+    ],
+    "with": [
+      {
+        "id": 53,
+        "from": {
+          "agent": "bolt/each-tool-reads-the-hosts-drives-through-weir",
+          "worktree": "pull/95",
+          "head": "bolt/each-tool-reads-the-hosts-drives-through-weir"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-14T20:29:23Z"
+  },
+  "subject": "bolt/a-hosts-only-history-is-kept-in-its-data-folder",
+  "beside": {
+    "behind": 53,
+    "why": "conflict"
+  },
+  "span": "00-e319b842626764dbb6c0daa00212766c-b5db57ac654b5ac1-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-14T18:38:02Z"
+  }
+}

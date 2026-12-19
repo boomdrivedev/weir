@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 67,
+  "branch": "main",
+  "head": "534d5318deacfbd7f3772710732669f44639c695",
+  "from": {
+    "agent": "bolt/weir-syncs-while-host-toml-names-them",
+    "worktree": "pull/100",
+    "head": "bolt/weir-syncs-while-host-toml-names-them"
+  },
+  "submitted": "2026-12-15T15:30:44Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "879ecb74208ba6c12296ff368f0f1f799068c282",
+    "on": "2cefaca7a9c19ab8f3bbcd3b7bbf4e6f06c41860",
+    "submissions": [
+      67
+    ]
+  },
+  "result": "passed",
+  "landed_as": "467eb1db1df7e3858cc960ffeaa8238dad62d40f",
+  "subject": "bolt/weir-syncs-while-host-toml-names-them",
+  "under_test_ms": 23000,
+  "span": "00-59c3ca1bc9941125e9b1c38d0e8769ba-915ec22f2f2d668c-01"
+}

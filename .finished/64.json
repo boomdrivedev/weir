@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 64,
+  "branch": "main",
+  "head": "5a31b9284b9f478c1f4c9588202ae498e2381123",
+  "from": {
+    "agent": "bolt/weir-reads-a-follows-releases-for-the-host",
+    "worktree": "pull/99",
+    "head": "bolt/weir-reads-a-follows-releases-for-the-host"
+  },
+  "submitted": "2026-12-15T14:07:49Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "bf8d1dc1b782b4bf5fbf8eddad68ceeef0027911",
+    "on": "d63eec2ea5c0d5f0dac627217394a84ddc615eaf",
+    "submissions": [
+      64
+    ]
+  },
+  "result": "passed",
+  "landed_as": "2cefaca7a9c19ab8f3bbcd3b7bbf4e6f06c41860",
+  "subject": "bolt/weir-reads-a-follows-releases-for-the-host",
+  "under_test_ms": 123000,
+  "span": "00-88d4edb8986bbb10b04ee07865b44511-615a3110ca7d7e4b-01"
+}

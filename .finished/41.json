@@ -1,0 +1,45 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 41,
+  "branch": "main",
+  "head": "9c740aad279261d14bfbdf18b555c79ee5365dec",
+  "from": {
+    "agent": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends",
+    "worktree": "pull/93",
+    "head": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends"
+  },
+  "submitted": "2026-12-13T19:31:09Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-resident/Cargo.toml"
+    ],
+    "with": [
+      {
+        "id": 39,
+        "from": {
+          "agent": "bolt/weir-is-released-by-timbers-publish",
+          "worktree": "pull/91",
+          "head": "bolt/weir-is-released-by-timbers-publish"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-13T20:35:09Z"
+  },
+  "subject": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends",
+  "beside": {
+    "behind": 39,
+    "why": "conflict"
+  },
+  "span": "00-b877e136fdf07cb9478582473d17ee3a-f8e072334002f0c1-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-13T19:31:20Z"
+  }
+}

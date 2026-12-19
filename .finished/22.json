@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 22,
+  "branch": "main",
+  "head": "6329d588197bf4872f36cc91539938726d45385b",
+  "from": {
+    "agent": "fix/main--the-store-opens-again-once-its-last-holder-lets-go",
+    "worktree": "pull/82",
+    "head": "fix/main--the-store-opens-again-once-its-last-holder-lets-go"
+  },
+  "submitted": "2026-12-08T17:19:35Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4ab013a77a4ec98ff22f7b293cf386b557ec421a",
+    "on": "7660469906bc7b549767a5588cadc6bc7f32cb34",
+    "submissions": [
+      22
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3721ce58a4b155b7a0c9022104f70394f683bb58",
+  "subject": "fix/main--the-store-opens-again-once-its-last-holder-lets-go",
+  "under_test_ms": 42000
+}

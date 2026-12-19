@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 48,
+  "branch": "main",
+  "head": "d55ba451f5f946455d255a9b534803da76e14616",
+  "from": {
+    "agent": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches",
+    "worktree": "pull/92",
+    "head": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches"
+  },
+  "submitted": "2026-12-13T20:35:18Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "127890f2dcfa55e2a4c4f45b25b7cd8519126926",
+    "on": "2d402c0d827033026fd57cc8b12ee2f8a870b130",
+    "submissions": [
+      47,
+      48
+    ]
+  },
+  "result": "passed",
+  "landed_as": "d752920886d19b7952a84a8387d65e6eba489d3c",
+  "subject": "bolt/weir-publishes-schema-sets-on-the-beta-and-stable-branches",
+  "under_test_ms": 130000,
+  "span": "00-7271566dba8c77149d6bd8bd476b354a-0ec70e8862b7d4bf-01"
+}

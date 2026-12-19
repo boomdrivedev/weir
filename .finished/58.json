@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 58,
+  "branch": "main",
+  "head": "0b10bbb87e37800e50ac13bbb91740e93fcb082c",
+  "from": {
+    "agent": "bolt/a-hosts-only-history-is-kept-in-its-data-folder",
+    "worktree": "pull/96",
+    "head": "bolt/a-hosts-only-history-is-kept-in-its-data-folder"
+  },
+  "submitted": "2026-12-14T20:29:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "aad6d8e4601d32e193894d30e08f0a096739e589",
+    "on": "d4e0076f6f72a437de7a67bdf0664e30b4893e41",
+    "submissions": [
+      58
+    ]
+  },
+  "result": "passed",
+  "landed_as": "6139b4289924cf68cf09a95d6e5014556d31ba09",
+  "subject": "bolt/a-hosts-only-history-is-kept-in-its-data-folder",
+  "under_test_ms": 104000,
+  "span": "00-5b5f7936eae8b0bd233ee0222338d8a6-62e06558553a23c1-01"
+}

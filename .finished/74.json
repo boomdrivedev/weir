@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 74,
+  "branch": "main",
+  "head": "80bd9751e314f681c20795d90509105e58b8df31",
+  "from": {
+    "agent": "bolt/weir-publishes-through-timbers-action",
+    "worktree": "pull/103",
+    "head": "bolt/weir-publishes-through-timbers-action"
+  },
+  "submitted": "2026-12-15T21:04:46Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "b0e02d535d85b883895eb241c04341e752a70429",
+    "on": "902164a6bab9728c3f46ea2279215d9510780cd6",
+    "submissions": [
+      74
+    ]
+  },
+  "result": "passed",
+  "landed_as": "0c37963dce3118046828186ce901d9eacee87293",
+  "subject": "bolt/weir-publishes-through-timbers-action",
+  "under_test_ms": 26000,
+  "span": "00-8ccedee621ab77670ebc73df5de4a910-8d475580cd40f331-01"
+}

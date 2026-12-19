@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 62,
+  "branch": "main",
+  "head": "776c012db520db161a835974173085d46ed719ed",
+  "from": {
+    "agent": "bolt/a-rule-tests-where-a-followed-release-runs",
+    "worktree": "pull/98",
+    "head": "bolt/a-rule-tests-where-a-followed-release-runs"
+  },
+  "submitted": "2026-12-15T02:32:59Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "3000c8e13ed0fdb635a61f15fa074281b3b5081a",
+    "on": "4cb9ff6cb6afa8856610b3dec67106c61e313124",
+    "submissions": [
+      62
+    ]
+  },
+  "result": "passed",
+  "landed_as": "d63eec2ea5c0d5f0dac627217394a84ddc615eaf",
+  "subject": "bolt/a-rule-tests-where-a-followed-release-runs",
+  "under_test_ms": 79000,
+  "span": "00-60c887be5cdff8f361e82346dae7644a-49a8c164a8c0e8c8-01"
+}

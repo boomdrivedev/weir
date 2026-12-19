@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 94,
+  "branch": "main",
+  "head": "5d44be3326487da3b08454a1196abeb4a20eb647",
+  "from": {
+    "agent": "chore/a-fix-edits-its-specs-text-in-the-same-commit",
+    "worktree": "pull/110",
+    "head": "chore/a-fix-edits-its-specs-text-in-the-same-commit"
+  },
+  "submitted": "2026-12-18T05:15:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "cd424e3898266b0a1f34bf8783154f242575f4d4",
+    "on": "c85d94c1c5c51663934381b78efae65daa237460",
+    "submissions": [
+      94
+    ]
+  },
+  "result": "passed",
+  "landed_as": "be46d1ee5fa751820f5a7c7a898d4830644239dd",
+  "subject": "chore/a-fix-edits-its-specs-text-in-the-same-commit",
+  "under_test_ms": 21000,
+  "span": "00-0d4b620acd0e45e4de2c3614a1910e65-15be889c052d5e25-01"
+}
