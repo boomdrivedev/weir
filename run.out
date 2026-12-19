@@ -1,0 +1,717 @@
+ num-integer v0.1.47
+                      ledger:test |    Compiling futures-macro v0.3.34
+                      ledger:test |    Compiling zerovec-derive v0.11.7
+                      ledger:test |    Compiling futures-io v0.3.34
+                      ledger:test |    Compiling borrow-or-share v0.2.4
+                      ledger:test |    Compiling slab v0.4.12
+                      ledger:test |    Compiling futures-task v0.3.34
+                      ledger:test |    Compiling getrandom v0.4.3
+                      ledger:test |    Compiling semver v1.0.28
+                      ledger:test |    Compiling zerovec v0.11.9
+                      ledger:test |    Compiling futures-util v0.3.34
+                      ledger:test |    Compiling rand_core v0.6.4
+                      ledger:test |    Compiling displaydoc v0.2.7
+                      ledger:test |    Compiling cpufeatures v0.2.17
+                      ledger:test |    Compiling thiserror v2.0.21
+                      ledger:test |    Compiling bit-vec v0.8.0
+                      ledger:test |    Compiling bit-set v0.8.0
+                      ledger:test |    Compiling sha2 v0.10.9
+                      ledger:test |    Compiling num-bigint v0.4.8
+                      ledger:test |    Compiling ring v0.17.14
+                      ledger:test |    Compiling thiserror-impl v2.0.21
+                      ledger:test |    Compiling micromap v0.3.0
+                      ledger:test |    Compiling glob v0.3.4
+                      ledger:test |    Compiling clang-sys v1.9.1
+                      ledger:test |    Compiling num-rational v0.4.2
+                      ledger:test |    Compiling num-iter v0.1.46
+                      ledger:test |    Compiling num-complex v0.4.6
+                      ledger:test |    Compiling rustls-pki-types v1.16.0
+                      ledger:test |    Compiling num v0.4.3
+                      ledger:test |    Compiling parking_lot v0.12.5
+                      ledger:test |    Compiling tinystr v0.8.5
+                      ledger:test |    Compiling http v1.5.0
+                      ledger:test |    Compiling hybrid-array v0.4.15
+                      ledger:test |    Compiling litemap v0.8.3
+                      ledger:test |    Compiling minimal-lexical v0.2.1
+                      ledger:test |    Compiling data-encoding v2.11.1
+                      ledger:test |    Compiling writeable v0.6.4
+                      ledger:test |    Compiling utf_types v1.0.0
+                      ledger:test |    Compiling untrusted v0.9.0
+                      ledger:test |    Compiling utf8_iter v1.1.0
+                      ledger:test |    Compiling icu_locale_core v2.4.0
+                      ledger:test |    Compiling nom v7.1.3
+                      ledger:test |    Compiling fraction v0.17.0
+                      ledger:test |    Compiling zerotrie v0.2.5
+                      ledger:test |    Compiling potential_utf v0.1.6
+                      ledger:test |    Compiling fluent-uri v0.4.1
+                      ledger:test |    Compiling der v0.7.10
+                      ledger:test |    Compiling tracing-attributes v0.1.31
+                      ledger:test |    Compiling tracing-core v0.1.36
+                      ledger:test |    Compiling libloading v0.8.9
+                      ledger:test |    Compiling icu_properties_data v2.4.0
+                      ledger:test |    Compiling rustls v0.23.46
+                      ledger:test |    Compiling unicode-general-category v1.1.0
+                      ledger:test |    Compiling log v0.4.34
+                      ledger:test |    Compiling httparse v1.10.1
+                      ledger:test |    Compiling bytecount v0.6.9
+                      ledger:test |    Compiling heck v0.5.0
+                      ledger:test |    Compiling bindgen v0.72.1
+                      ledger:test |    Compiling icu_normalizer_data v2.4.0
+                      ledger:test |    Compiling either v1.19.0
+                      ledger:test |    Compiling num-cmp v0.1.0
+                      ledger:test |    Compiling itertools v0.13.0
+                      ledger:test |    Compiling strum_macros v0.28.0
+                      ledger:test |    Compiling tracing v0.1.44
+                      ledger:test |    Compiling icu_provider v2.4.0
+                      ledger:test |    Compiling icu_collections v2.4.0
+                      ledger:test |    Compiling rustls-webpki v0.103.17
+                      ledger:test |    Compiling cexpr v0.6.0
+                      ledger:test |    Compiling block-buffer v0.12.1
+                      ledger:test |    Compiling crypto-common v0.2.2
+                      ledger:test |    Compiling ff v0.13.1
+                      ledger:test |    Compiling rustc-hash v2.1.3
+                      ledger:test |    Compiling winnow v1.0.4
+                      ledger:test |    Compiling vsimd v0.8.0
+                      ledger:test |    Compiling base16ct v0.2.0
+                      ledger:test |    Compiling outref v0.5.2
+                      ledger:test |    Compiling shlex v1.3.0
+                      ledger:test |    Compiling rustix v1.1.5
+                      ledger:test |    Compiling const-oid v0.10.2
+                      ledger:test |    Compiling uuid-simd v0.8.0
+                      ledger:test |    Compiling digest v0.11.3
+                      ledger:test |    Compiling sec1 v0.7.3
+                      ledger:test |    Compiling toml_parser v1.1.5+spec-1.1.0
+                      ledger:test |    Compiling group v0.13.0
+                      ledger:test |    Compiling strum v0.28.0
+                      ledger:test |    Compiling http-body v1.1.0
+                      ledger:test |    Compiling crypto-bigint v0.5.5
+                      ledger:test |    Compiling signature v2.2.0
+                      ledger:test |    Compiling rustc_version v0.4.1
+                      ledger:test |    Compiling email_address v0.2.9
+                      ledger:test |    Compiling cpufeatures v0.3.1
+                      ledger:test |    Compiling pkg-config v0.3.34
+                      ledger:test |    Compiling base64 v0.22.1
+                      ledger:test |    Compiling vcpkg v0.2.15
+                      ledger:test |    Compiling fastrand v2.5.0
+                      ledger:test |    Compiling toml_datetime v1.1.2+spec-1.1.0
+                      ledger:test |    Compiling toml_edit v0.25.18+spec-1.1.0
+                      ledger:test |    Compiling elliptic-curve v0.13.8
+                      ledger:test |    Compiling curve25519-dalek v4.1.3
+                      ledger:test |    Compiling icu_properties v2.4.0
+                      ledger:test |    Compiling icu_normalizer v2.4.0
+                      ledger:test |    Compiling hmac v0.12.1
+                      ledger:test |    Compiling core-foundation-sys v0.8.7
+                      ledger:test |    Compiling cfg_aliases v0.2.2
+                      ledger:test |    Compiling libsqlite3-sys v0.35.0
+                      ledger:test |    Compiling tower-service v0.3.3
+                      ledger:test |    Compiling try-lock v0.2.5
+                      ledger:test |    Compiling foldhash v0.1.5
+                      ledger:test |    Compiling base64ct v1.8.3
+                      ledger:test |    Compiling want v0.3.2
+                      ledger:test |    Compiling hashbrown v0.15.5
+                      ledger:test |    Compiling referencing v0.61.2
+                      ledger:test |    Compiling pem-rfc7468 v0.7.0
+                      ledger:test |    Compiling rfc6979 v0.4.0
+                      ledger:test |    Compiling idna_adapter v1.2.2
+                      ledger:test |    Compiling tempfile v3.27.0
+                      ledger:test |    Compiling proc-macro-crate v3.5.0
+                      ledger:test |    Compiling spki v0.7.3
+                      ledger:test |    Compiling fancy-regex v0.20.2
+                      ledger:test |    Compiling inout v0.1.4
+                      ledger:test |    Compiling jsonschema-regex v0.61.2
+                      ledger:test |    Compiling jsonschema-value v0.60.1
+                      ledger:test |    Compiling jsonschema-value v0.61.2
+                      ledger:test |    Compiling atomic-waker v1.1.2
+                      ledger:test |    Compiling hyper v1.13.0
+                      ledger:test |    Compiling jsonschema-macros-core v0.61.2
+                      ledger:test |    Compiling cipher v0.4.4
+                      ledger:test |    Compiling ecdsa v0.16.9
+                      ledger:test |    Compiling idna v1.1.0
+                      ledger:test |    Compiling ssh-encoding v0.2.0
+                      ledger:test |    Compiling hashlink v0.10.0
+                      ledger:test |    Compiling security-framework-sys v2.17.0
+                      ledger:test |    Compiling core-foundation v0.10.1
+                      ledger:test |    Compiling primeorder v0.13.6
+                      ledger:test |    Compiling ed25519 v2.2.3
+                      ledger:test |    Compiling tokio-rustls v0.26.6
+                      ledger:test |    Compiling livestore-core v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling futures-executor v0.3.34
+                      ledger:test |    Compiling chacha20 v0.10.2
+                      ledger:test |    Compiling sync_wrapper v1.0.2
+                      ledger:test |    Compiling form_urlencoded v1.2.3
+                      ledger:test |    Compiling livestore-macros v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling serde_derive_internals v0.29.1
+                      ledger:test |    Compiling fallible-streaming-iterator v0.1.9
+                      ledger:test |    Compiling schemars v0.8.22
+                      ledger:test |    Compiling fallible-iterator v0.3.0
+                      ledger:test |    Compiling tower-layer v0.3.3
+                      ledger:test |    Compiling ipnet v2.12.3
+                      ledger:test |    Compiling base64 v0.23.1
+                      ledger:test |    Compiling tower v0.5.3
+                      ledger:test |    Compiling hyper-util v0.1.21
+                      ledger:test |    Compiling rusqlite v0.37.0
+                      ledger:test |    Compiling livestore-schema v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling schemars_derive v0.8.22
+                      ledger:test |    Compiling jsonschema-macros v0.61.2
+                      ledger:test |    Compiling url v2.5.9
+                      ledger:test |    Compiling rand v0.10.4
+                      ledger:test |    Compiling futures v0.3.34
+                      ledger:test |    Compiling ed25519-dalek v2.2.0
+                      ledger:test |    Compiling p256 v0.13.2
+                      ledger:test |    Compiling security-framework v3.7.0
+                      ledger:test |    Compiling ssh-cipher v0.2.0
+                      ledger:test |    Compiling referencing v0.60.1
+                      ledger:test |    Compiling webpki-roots v1.0.12
+                      ledger:test |    Compiling fancy-regex v0.19.2
+                      ledger:test |    Compiling version-ranges v0.1.3
+                      ledger:test |    Compiling jsonschema-regex v0.60.1
+                      ledger:test |    Compiling powerfmt v0.2.1
+                      ledger:test |    Compiling num-conv v0.2.2
+                      ledger:test |    Compiling deranged v0.5.9
+                      ledger:test |    Compiling dyn-clone v1.0.20
+                      ledger:test |    Compiling time-core v0.1.9
+                      ledger:test |    Compiling jsonschema v0.60.1
+                      ledger:test |    Compiling jsonschema v0.61.2
+                      ledger:test |    Compiling time v0.3.55
+                      ledger:test |    Compiling codespace v0.1.1
+                      ledger:test |    Compiling livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling rustls-platform-verifier v0.7.1
+                      ledger:test |    Compiling ssh-key v0.6.7
+                      ledger:test |    Compiling tower-http v0.6.11
+                      ledger:test |    Compiling hyper-rustls v0.27.10
+                      ledger:test |    Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-bounded)
+                      ledger:test |    Compiling nix v0.32.0
+                      ledger:test |    Compiling sha1 v0.11.0
+                      ledger:test |    Compiling sha2 v0.11.1
+                      ledger:test |    Compiling http-body-util v0.1.5
+                      ledger:test |    Compiling tokio-util v0.7.20
+                      ledger:test |    Compiling regress v0.12.0
+                      ledger:test |    Compiling sha1_smol v1.0.1
+                      ledger:test |    Compiling uuid v1.29.3
+                      ledger:test |    Compiling livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling reqwest v0.13.5
+                      ledger:test |    Compiling weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-sign)
+                      ledger:test |    Compiling tungstenite v0.30.0
+                      ledger:test |    Compiling webpki-roots v0.26.11
+                      ledger:test |    Compiling nix v0.31.4
+                      ledger:test |    Compiling objc2-core-foundation v0.3.2
+                      ledger:test |    Compiling serde_spanned v1.1.2
+                      ledger:test |    Compiling toml_writer v1.1.3+spec-1.1.0
+                      ledger:test |    Compiling prettyplease v0.3.0
+                      ledger:test |    Compiling toml v1.1.8+spec-1.1.0
+                      ledger:test |    Compiling objc2-io-kit v0.3.2
+                      ledger:test |    Compiling tokio-tungstenite v0.30.0
+                      ledger:test |    Compiling weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-drive-id)
+                      ledger:test |    Compiling backon v1.7.0
+                      ledger:test |    Compiling wait-timeout v0.2.1
+                      ledger:test |    Compiling fnv v1.0.7
+                      ledger:test |    Compiling bit-vec v0.10.2
+                      ledger:test |    Compiling quick-error v1.2.3
+                      ledger:test |    Compiling bit-set v0.11.1
+                      ledger:test |    Compiling rusty-fork v0.3.1
+                      ledger:test |    Compiling process-wrap v11.0.0
+                      ledger:test |    Compiling livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-instance)
+                      ledger:test |    Compiling sysinfo v0.37.2
+                      ledger:test |    Compiling weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-attach)
+                      ledger:test |    Compiling livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-branch)
+                      ledger:test |    Compiling rand_xorshift v0.5.0
+                      ledger:test |    Compiling unarray v0.1.4
+                      ledger:test |    Compiling core_detect v1.0.0
+                      ledger:test |    Compiling proptest v1.12.0
+                      ledger:test |    Compiling weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-resident)
+                      ledger:test |    Compiling typespace v0.1.4
+                      ledger:test |    Compiling typify-impl v0.10.2
+                      ledger:test |    Compiling typify v0.10.2
+                      ledger:test |    Compiling weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-schema)
+                      ledger:test |    Compiling weir-ledger v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F4/crates/weir-ledger)
+                      ledger:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 32.00s
+                      ledger:test |      Running unittests src/lib.rs (target/debug/deps/weir_ledger-40207a086de97731)
+▮▮▮▮ ledger:test (cached, 9e6a286d)
+               adapters:typecheck | Blocking waiting for file lock on package cache
+               adapters:typecheck |     Blocking waiting for file lock on package cache
+               adapters:typecheck |     Blocking waiting for file lock on package cache
+               adapters:typecheck |    Compiling proc-macro2 v1.0.107
+               adapters:typecheck |    Compiling quote v1.0.47
+               adapters:typecheck |    Compiling unicode-ident v1.0.27
+               adapters:typecheck |    Compiling libc v0.2.191
+               adapters:typecheck |    Compiling serde_core v1.0.229
+               adapters:typecheck |    Compiling autocfg v1.5.1
+               adapters:typecheck |    Compiling num-traits v0.2.19
+               adapters:typecheck |     Checking cfg-if v1.0.5
+               adapters:typecheck |    Compiling ident_case v1.0.1
+               adapters:typecheck |    Compiling fnv v1.0.7
+               adapters:typecheck |     Checking memchr v2.8.3
+               adapters:typecheck |    Compiling syn v2.0.119
+               adapters:typecheck |    Compiling syn v3.0.9
+               adapters:typecheck |    Compiling serde v1.0.229
+               adapters:typecheck |    Compiling strsim v0.11.1
+               adapters:typecheck |    Compiling serde_derive v1.0.229
+               adapters:typecheck |    Compiling darling_core v0.20.11
+               adapters:typecheck |    Compiling heck v0.5.0
+               adapters:typecheck |    Compiling darling_macro v0.20.11
+               adapters:typecheck |     Checking num-integer v0.1.47
+               adapters:typecheck |    Compiling zmij v1.0.23
+               adapters:typecheck |    Compiling zerocopy v0.8.63
+               adapters:typecheck |    Compiling darling v0.20.11
+               adapters:typecheck |    Compiling getrandom v0.3.4
+               adapters:typecheck |    Compiling serde_json v1.0.154
+               adapters:typecheck |    Compiling version_check v0.9.5
+               adapters:typecheck |    Compiling ahash v0.8.12
+               adapters:typecheck |    Compiling derive_builder_core v0.20.2
+               adapters:typecheck |     Checking num-bigint v0.4.8
+               adapters:typecheck |     Checking itoa v1.0.18
+               adapters:typecheck |     Checking regex-syntax v0.8.11
+               adapters:typecheck |    Compiling parking_lot_core v0.9.12
+               adapters:typecheck |     Checking once_cell v1.21.4
+               adapters:typecheck |     Checking typenum v1.20.1
+               adapters:typecheck |    Compiling ref-cast v1.0.27
+               adapters:typecheck |     Checking hybrid-array v0.4.15
+               adapters:typecheck |     Checking num-rational v0.4.2
+               adapters:typecheck |    Compiling derive_builder_macro v0.20.2
+               adapters:typecheck |     Checking num-iter v0.1.46
+               adapters:typecheck |    Compiling strum_macros v0.27.2
+               adapters:typecheck |     Checking num-complex v0.4.6
+               adapters:typecheck |    Compiling ref-cast-impl v1.0.27
+               adapters:typecheck |     Checking aho-corasick v1.1.5
+               adapters:typecheck |     Checking smallvec v1.16.4
+               adapters:typecheck |     Checking scopeguard v1.2.0
+               adapters:typecheck |     Checking winnow v1.0.4
+               adapters:typecheck |     Checking jiff-core v0.1.1
+               adapters:typecheck |     Checking lock_api v0.4.14
+               adapters:typecheck |     Checking toml_parser v1.1.5+spec-1.1.0
+               adapters:typecheck |     Checking jiff v0.2.38
+               adapters:typecheck |     Checking regex-automata v0.4.18
+               adapters:typecheck |     Checking num v0.4.3
+               adapters:typecheck |     Checking derive_builder v0.20.2
+               adapters:typecheck |     Checking strum v0.27.2
+               adapters:typecheck |     Checking toml_datetime v1.1.2+spec-1.1.0
+               adapters:typecheck |     Checking serde_spanned v1.1.2
+               adapters:typecheck |     Checking time-core v0.1.9
+               adapters:typecheck |     Checking num-conv v0.2.2
+               adapters:typecheck |     Checking foldhash v0.2.0
+               adapters:typecheck |     Checking allocator-api2 v0.2.21
+               adapters:typecheck |    Compiling jsonschema-value v0.60.1
+               adapters:typecheck |     Checking powerfmt v0.2.1
+               adapters:typecheck |     Checking deranged v0.5.9
+               adapters:typecheck |     Checking bit-vec v0.8.0
+               adapters:typecheck |     Checking toml_writer v1.1.3+spec-1.1.0
+               adapters:typecheck |    Compiling unicode-general-category v1.1.0
+               adapters:typecheck |     Checking borrow-or-share v0.2.4
+               adapters:typecheck |     Checking equivalent v1.0.3
+               adapters:typecheck |     Checking time v0.3.55
+               adapters:typecheck |     Checking hashbrown v0.17.1
+               adapters:typecheck |     Checking fluent-uri v0.4.1
+               adapters:typecheck |     Checking toml v1.1.8+spec-1.1.0
+               adapters:typecheck |     Checking bit-set v0.8.0
+               adapters:typecheck |     Checking croner v4.0.2
+               adapters:typecheck |     Checking fraction v0.17.0
+               adapters:typecheck |     Checking parking_lot v0.12.5
+               adapters:typecheck |     Checking crypto-common v0.2.2
+               adapters:typecheck |     Checking block-buffer v0.12.1
+               adapters:typecheck |    Compiling strum_macros v0.28.0
+               adapters:typecheck |     Checking const-oid v0.10.2
+               adapters:typecheck |     Checking outref v0.5.2
+               adapters:typecheck |     Checking bytecount v0.6.9
+               adapters:typecheck |     Checking percent-encoding v2.3.2
+               adapters:typecheck |     Checking micromap v0.3.0
+               adapters:typecheck |     Checking num-cmp v0.1.0
+               adapters:typecheck |     Checking vsimd v0.8.0
+               adapters:typecheck |     Checking referencing v0.60.1
+               adapters:typecheck |     Checking uuid-simd v0.8.0
+               adapters:typecheck |     Checking digest v0.11.3
+               adapters:typecheck |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-cadence)
+               adapters:typecheck |     Checking fancy-regex v0.19.2
+               adapters:typecheck |     Checking regex v1.13.1
+               adapters:typecheck |     Checking email_address v0.2.9
+               adapters:typecheck |     Checking jsonschema-regex v0.60.1
+               adapters:typecheck |     Checking strum v0.28.0
+               adapters:typecheck |     Checking cpufeatures v0.3.1
+               adapters:typecheck |     Checking data-encoding v2.11.1
+               adapters:typecheck |     Checking sha2 v0.11.1
+               adapters:typecheck |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+               adapters:typecheck |    Compiling rustix v1.1.5
+               adapters:typecheck |     Checking jsonschema v0.60.1
+               adapters:typecheck |    Compiling getrandom v0.4.3
+               adapters:typecheck |     Checking weir-engine v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-engine)
+               adapters:typecheck |     Checking errno v0.3.14
+               adapters:typecheck |     Checking bitflags v2.13.2
+               adapters:typecheck |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+               adapters:typecheck |     Checking fastrand v2.5.0
+               adapters:typecheck |     Checking tempfile v3.27.0
+               adapters:typecheck |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-capture)
+               adapters:typecheck |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+               adapters:typecheck |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-delivery)
+               adapters:typecheck |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-adapters)
+               adapters:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.61s
+                    adapters:lint | Blocking waiting for file lock on package cache
+                    adapters:lint |     Blocking waiting for file lock on package cache
+                    adapters:lint |     Blocking waiting for file lock on package cache
+                    adapters:lint |     Blocking waiting for file lock on package cache
+                    adapters:lint |     Blocking waiting for file lock on build directory
+                    adapters:lint |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-cadence)
+                    adapters:lint |     Checking weir-engine v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-engine)
+                    adapters:lint |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+                    adapters:lint |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+                    adapters:lint |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-capture)
+                    adapters:lint |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+                    adapters:lint |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-delivery)
+                    adapters:lint |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-adapters)
+                    adapters:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.04s
+▮▮▮▮ adapters:typecheck (cached, c8457869)
+▮▮▮▮ adapters:lint (cached, 5c364003)
+                    adapters:test | running 77 tests
+                    adapters:test | test event_time::tests::a_day_alone ... ok
+                    adapters:test | test event_time::tests::a_file_that_is_not_there ... ok
+                    adapters:test | test event_time::tests::a_dated_name ... ok
+                    adapters:test | test event_time::tests::an_undated_name ... ok
+                    adapters:test | test event_time::tests::a_name_that_begins_with_no_day ... ok
+                    adapters:test | test folder::tests::a_folder_whose_name_the_key_rule_refuses ... ok
+                    adapters:test | test folder::tests::a_run_that_cannot_begin ... ok
+                    adapters:test | test folder::tests::a_symbolic_link_is_read_as_the_file_it_names ... ok
+                    adapters:test | test folder::tests::hidden_files_and_subfolders ... ok
+                    adapters:test | test folder::tests::a_file_dropped_twice_the_second_time_under_another_name ... ok
+                    adapters:test | test folder::tests::one_file_unreadable ... ok
+                    adapters:test | test folder::tests::the_raw_copy ... ok
+                    adapters:test | test folder::tests::the_event_time_is_the_names_day_or_else_the_last_write ... ok
+                    adapters:test | test folder::tests::two_files_with_one_content_in_one_run ... ok
+                    adapters:test | test folder::tests::the_same_file_keys_the_same_on_every_run ... ok
+                    adapters:test | test meeting::tests::a_date_field_and_no_start ... ok
+                    adapters:test | test meeting::tests::a_field_that_only_begins_with_a_day ... ok
+                    adapters:test | test meeting::tests::a_date_that_opens_the_first_line ... ok
+                    adapters:test | test meeting::tests::a_file_that_states_its_start ... ok
+                    adapters:test | test meeting::tests::a_file_that_says_nothing_of_when ... ok
+                    adapters:test | test meeting::tests::a_run_that_cannot_begin ... ok
+                    adapters:test | test meeting::tests::a_start_before_a_date ... ok
+                    adapters:test | test meeting::tests::a_time_that_opens_the_first_line_after_the_front_matter ... ok
+                    adapters:test | test meeting::tests::a_start_that_is_not_a_time ... ok
+                    adapters:test | test meeting::tests::a_transcript_offered ... ok
+                    adapters:test | test meeting::tests::a_start_outside_an_opening_block_is_not_read ... ok
+                    adapters:test | test meeting::tests::a_transcripts_header ... ok
+                    adapters:test | test meeting::tests::an_unreadable_file ... ok
+                    adapters:test | test signals_folder::tests::a_blueprints_repositorys_corpus ... ok
+                    adapters:test | test signals_folder::tests::a_blueprints_repositorys_corpus_read_alone ... ok
+                    adapters:test | test meeting::tests::a_line_that_opens_with_no_time ... ok
+                    adapters:test | test meeting::tests::one_transcript_under_two_names ... ok
+                    adapters:test | test signals_folder::tests::a_blueprints_repositorys_corpus_with_the_drive_branchs_moves ... ok
+                    adapters:test | test signals_folder::tests::a_day_and_no_time ... ok
+                    adapters:test | test signals_folder::tests::a_drive_branchs_tree ... ok
+                    adapters:test | test signals_folder::tests::a_key_the_rule_refuses_leaves_the_capture_unread ... ok
+                    adapters:test | test signals_folder::tests::a_folder_with_no_capture_md_beside_one_that_has_one ... ok
+                    adapters:test | test signals_folder::tests::a_move_of_a_capture_not_read_is_not_carried ... ok
+                    adapters:test | test signals_folder::tests::a_move_of_a_signal_in_another_body ... ok
+                    adapters:test | test signals_folder::tests::a_moves_file_named_that_cannot_be_read ... ok
+                    adapters:test | test signals_folder::tests::a_moves_file_named_is_read_in_place_of_the_roots ... ok
+                    adapters:test | test signals_folder::tests::a_quote_of_several_lines_crew_attributes ... ok
+                    adapters:test | test signals_folder::tests::a_moves_file_that_cannot_be_read ... ok
+                    adapters:test | test signals_folder::tests::a_pointer_kept ... ok
+                    adapters:test | test signals_folder::tests::a_root_with_no_signals_folder_is_refused ... ok
+                    adapters:test | test signals_folder::tests::a_release_capture ... ok
+                    adapters:test | test signals_folder::tests::a_release_captures_fields ... ok
+                    adapters:test | test signals_folder::tests::a_releases_signal ... ok
+                    adapters:test | test signals_folder::tests::a_sessions_capture ... ok
+                    adapters:test | test signals_folder::tests::a_route_and_a_drop ... ok
+                    adapters:test | test signals_folder::tests::a_sessions_signal ... ok
+                    adapters:test | test signals_folder::tests::a_signal_named_by_its_number_and_another_slug ... ok
+                    adapters:test | test signals_folder::tests::a_signal_of_no_nature ... ok
+                    adapters:test | test signals_folder::tests::a_signal_lacking_a_field_leaves_its_capture_unread ... ok
+                    adapters:test | test signals_folder::tests::a_signal_named_by_its_short_id ... ok
+                    adapters:test | test signals_folder::tests::a_signal_with_no_attribution_is_placed_by_its_file ... ok
+                    adapters:test | test signals_folder::tests::a_signal_part_that_names_no_number ... ok
+                    adapters:test | test signals_folder::tests::a_word_not_of_the_six_is_carried_as_it_stands ... ok
+                    adapters:test | test signals_folder::tests::front_matter_is_read_as_crew_reads_it ... ok
+                    adapters:test | test signals_folder::tests::an_attach_with_its_reason ... ok
+                    adapters:test | test signals_folder::tests::crews_new_territory ... ok
+                    adapters:test | test signals_folder::tests::neither_a_time_nor_a_day ... ok
+                    adapters:test | test signals_folder::tests::no_pointer ... ok
+                    adapters:test | test signals_folder::tests::crews_words_are_carried_as_the_six ... ok
+                    adapters:test | test signals_folder::tests::signals_are_ordered_by_their_number_and_then_their_name ... ok
+                    adapters:test | test signals_folder::tests::one_capture_of_three_not_read ... ok
+                    adapters:test | test signals_folder::tests::signals_numbered_with_a_gap ... ok
+                    adapters:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                    adapters:test | test signals_folder::tests::the_drive_branchs_own_moves_read_with_a_corpus ... ok
+                    adapters:test | test tests::names::only_the_signals_folder_import_names_a_tool ... ok
+                    adapters:test | test signals_folder::tests::two_signals_of_one_number ... ok
+                    adapters:test | test tests::pack::a_case_whose_lines_differ_fails_naming_it ... ok
+                    adapters:test | test tests::pack::a_meeting_file_with_its_start ... ok
+                    adapters:test | test tests::pack::a_file_dropped_twice ... ok
+                    adapters:test | test signals_folder::tests::one_folder_read_twice ... ok
+                    adapters:test | test tests::pack::the_cases_hold_both_adapters_and_their_clauses ... ok
+                    adapters:test | test tests::pack::the_built_in_adapters_pass_every_case ... ok
+                    adapters:test | 
+                    adapters:test | test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+                    adapters:test | Blocking waiting for file lock on build directory
+                    adapters:test |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-pack)
+                    adapters:test |    Compiling weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-adapters)
+                    adapters:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.01s
+                    adapters:test |      Running unittests src/lib.rs (target/debug/deps/weir_adapters-bdc7f004734fc4f5)
+▮▮▮▮ adapters:test (cached, 50ce89cf)
+▮▮▮▮ adapters:format (cached, a77d2de9)
+                   weir:typecheck | Blocking waiting for file lock on build directory
+                   weir:typecheck |    Compiling syn v3.0.9
+                   weir:typecheck |    Compiling darling_core v0.20.11
+                   weir:typecheck |    Compiling strum_macros v0.27.2
+                   weir:typecheck |     Checking utf8parse v0.2.2
+                   weir:typecheck |     Checking anstyle-parse v1.0.0
+                   weir:typecheck |     Checking anstyle-query v1.1.5
+                   weir:typecheck |    Compiling darling_macro v0.20.11
+                   weir:typecheck |    Compiling serde_derive v1.0.229
+                   weir:typecheck |    Compiling ref-cast-impl v1.0.27
+                   weir:typecheck |    Compiling darling v0.20.11
+                   weir:typecheck |     Checking ref-cast v1.0.27
+                   weir:typecheck |    Compiling derive_builder_core v0.20.2
+                   weir:typecheck |     Checking strum v0.27.2
+                   weir:typecheck |    Compiling derive_builder_macro v0.20.2
+                   weir:typecheck |    Compiling fluent-uri v0.4.1
+                   weir:typecheck |    Compiling thiserror-impl v2.0.21
+                   weir:typecheck |     Checking derive_builder v0.20.2
+                   weir:typecheck |     Checking croner v4.0.2
+                   weir:typecheck |    Compiling referencing v0.61.2
+                   weir:typecheck |     Checking serde v1.0.229
+                   weir:typecheck |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-cadence)
+                   weir:typecheck |     Checking is_terminal_polyfill v1.70.2
+                   weir:typecheck |     Checking thiserror v2.0.21
+                   weir:typecheck |     Checking colorchoice v1.0.5
+                   weir:typecheck |     Checking anstyle v1.0.14
+                   weir:typecheck |     Checking anstream v1.0.0
+                   weir:typecheck |     Checking clap_lex v1.1.1
+                   weir:typecheck |     Checking ahash v0.8.12
+                   weir:typecheck |     Checking email_address v0.2.9
+                   weir:typecheck |    Compiling jsonschema-macros-core v0.61.2
+                   weir:typecheck |     Checking jsonschema-value v0.60.1
+                   weir:typecheck |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+                   weir:typecheck |     Checking referencing v0.60.1
+                   weir:typecheck |     Checking jsonschema-value v0.61.2
+                   weir:typecheck |     Checking schemars v0.8.22
+                   weir:typecheck |     Checking strsim v0.11.1
+                   weir:typecheck |     Checking jsonschema v0.60.1
+                   weir:typecheck |     Checking clap_builder v4.6.7
+                   weir:typecheck |    Compiling clap_derive v4.6.7
+                   weir:typecheck |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir)
+                   weir:typecheck |     Checking clap v4.6.7
+                   weir:typecheck |    Compiling jsonschema-macros v0.61.2
+                   weir:typecheck |     Checking jsonschema v0.61.2
+                   weir:typecheck |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-capture)
+                   weir:typecheck |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-delivery)
+                   weir:typecheck |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+                   weir:typecheck |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-signals)
+                   weir:typecheck |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-adapters)
+                   weir:typecheck |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+                   weir:typecheck |     Checking typespace v0.1.4
+                   weir:typecheck |     Checking typify-impl v0.10.2
+                   weir:typecheck |     Checking typify v0.10.2
+                   weir:typecheck |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+                   weir:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.07s
+▮▮▮▮ weir:typecheck (cached, d659a9f8)
+                        weir:lint | Blocking waiting for file lock on build directory
+                        weir:lint |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-cadence)
+                        weir:lint |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir)
+                        weir:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-schema)
+                        weir:lint |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-policy)
+                        weir:lint |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-capture)
+                        weir:lint |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-delivery)
+                        weir:lint |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-kinds)
+                        weir:lint |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-signals)
+                        weir:lint |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-adapters)
+                        weir:lint |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F2/crates/weir-pack)
+                        weir:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.45s
+▮▮▮▮ weir:lint (cached, 4c1b6af5)
+▮▮▮▮ weir:format (cached, c50e7ba9)
+                        weir:test | running 69 tests
+                        weir:test | test tests::capture::an_unknown_command ... ok
+                        weir:test | test tests::capture::no_raw_place ... ok
+                        weir:test | test tests::capture::a_run_that_cannot_begin_prints_no_completion ... ok
+                        weir:test | test tests::check::a_declaration_that_is_refused ... ok
+                        weir:test | test tests::check::a_file_it_cannot_read_is_named ... ok
+                        weir:test | test tests::check::a_kind_that_lands_with_no_stages_is_listed ... ok
+                        weir:test | test tests::check::a_kind_that_names_its_fix_is_listed ... ok
+                        weir:test | test tests::check::a_conversation_and_an_elaboration_kind_are_listed ... ok
+                        weir:test | test tests::check::an_elaboration_section_is_checked_too ... ok
+                        weir:test | test tests::check::a_statechart_kind_is_listed ... ok
+                        weir:test | test tests::check::every_problem_of_the_kinds_is_named ... ok
+                        weir:test | test tests::conform::a_host_that_printed_no_report_is_named_by_how_it_ended ... ok
+                        weir:test | test tests::conform::a_pack_that_is_not_there ... ok
+                        weir:test | test tests::capture::a_hosts_take_of_the_commands_lines ... ok
+                        weir:test | test tests::conform::no_host_command ... ok
+                        weir:test | test tests::capture::a_cursor_handed_back ... ok
+                        weir:test | test tests::check::text_that_is_not_toml_is_refused_where_it_fails ... ok
+                        weir:test | test tests::conform::a_steps_words_name_the_step ... ok
+                        weir:test | test tests::import::a_root_that_cannot_be_read ... ok
+                        weir:test | test tests::import::a_moves_file_that_is_not_there ... ok
+                        weir:test | test tests::import::a_move_not_carried ... ok
+                        weir:test | test tests::import::the_imports_help_comes_from_the_reader ... ok
+                        weir:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                        weir:test | test tests::import::a_corpus_imported_with_the_drive_branchs_moves ... ok
+                        weir:test | test tests::names::the_commands_code_names_no_tool ... ok
+                        weir:test | test tests::pack_host_bank::tests::a_discard_beside_a_nested_key_keeps_its_bank ... ok
+                        weir:test | test tests::import::one_capture_not_read ... ok
+                        weir:test | test tests::import::run_twice ... ok
+                        weir:test | test tests::revision::revision_a_build_in_a_checkout ... ok
+                        weir:test | test tests::revision::revision_a_revision_given ... ok
+                        weir:test | test tests::revision::revision_no_checkout ... ok
+                        weir:test | test tests::schema::compare_a_folder_it_cannot_read ... ok
+                        weir:test | test tests::revision::revision_an_empty_revision_given ... ok
+                        weir:test | test tests::revision::revision_a_detached_head ... ok
+                        weir:test | test tests::schema::compare_a_stable_event_changed ... ok
+                        weir:test | test tests::schema::compare_a_stable_version_grown ... ok
+                        weir:test | test tests::schema::compare_each_stable_version_kept ... ok
+                        weir:test | test tests::schema::githubs_repository ... ok
+                        weir:test | test tests::schema::compare_a_remote_with_no_stable_branch ... ok
+                        weir:test | test tests::schema::compare_the_head_of_a_remotes_stable_branch ... ok
+                        weir:test | test tests::schema::publish_a_set_published_to_beta ... ok
+                        weir:test | test tests::revision::revision_a_commit_on_the_branch_builds_the_line_again ... ok
+                        weir:test | test tests::schema::publish_a_stable_version_changed ... ok
+                        weir:test | test tests::schema::published_a_branch_the_remote_lacks ... ok
+                        weir:test | test tests::schema::published_a_remote_that_cannot_be_fetched ... ok
+                        weir:test | test tests::schema::publish_a_version_that_no_beta_set_held ... ok
+                        weir:test | test tests::schema::published_a_head_that_no_publish_made ... ok
+                        weir:test | test tests::schema::publish_the_same_set_published_again ... ok
+                        weir:test | test tests::schema::published_the_answer_for_a_branch_the_remote_lacks ... ok
+                        weir:test | test tests::schema::repositories_refused ... ok
+                        weir:test | test tests::schema::schema_check_names_a_folder_not_there ... ok
+                        weir:test | test tests::schema::schema_gen_with_no_output_prints_the_usage ... ok
+                        weir:test | test tests::schema::schema_gen_writes_nothing_from_a_refused_schema ... ok
+                        weir:test | test tests::schema::set_commands_usage ... ok
+                        weir:test | test tests::schema::published_the_answer_for_a_head_that_no_publish_made ... ok
+                        weir:test | test tests::schema::stable_a_carried_event_changed ... ok
+                        weir:test | test tests::schema::stable_a_carried_event_grown ... ok
+                        weir:test | test tests::schema::published_the_answer_of_a_branch ... ok
+                        weir:test | test tests::schema::stable_a_schema_in_no_repository ... ok
+                        weir:test | test tests::schema::published_the_version_a_branch_holds ... ok
+                        weir:test | test tests::schema::stable_a_revision_the_repository_does_not_hold ... ok
+                        weir:test | test tests::schema::usage_no_check_named ... ok
+                        weir:test | test tests::schema::usage_the_stable_check_asked_of_gen ... ok
+                        weir:test | test tests::schema::usage_the_stable_check_with_no_revision ... ok
+                        weir:test | test tests::version::version_the_short_flag ... ok
+                        weir:test | test tests::version::version_the_version_line ... ok
+                        weir:test | test tests::schema::stable_a_schema_refused_with_stable ... ok
+                        weir:test | test tests::schema::stable_carried_versions_as_the_stable_release_held_them ... ok
+                        weir:test | test tests::schema::stable_both_checks_fail ... ok
+                        weir:test | 
+                        weir:test | test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+                        weir:test | 
+                        weir:test | 
+                        weir:test | running 18 tests
+                        weir:test | test check::a_declaration_that_reads ... ok
+                        weir:test | test capture::the_meeting_file_through_the_command ... ok
+                        weir:test | test capture::the_folder_drop_through_the_command ... ok
+                        weir:test | test import::a_body_imported ... ok
+                        weir:test | test schema::a_publish_leaves_its_temporary_folder_as_it_found_it ... ok
+                        weir:test | test schema::schema_calls_check_passes_where_alike ... ok
+                        weir:test | test conform::each_step_is_one_of_three_invocations_with_the_cases_flags ... ok
+                        weir:test | test schema::schema_calls_read_as_a_stores_is_refused ... ok
+                        weir:test | test schema::schema_calls_gen_writes_both_sides ... ok
+                        weir:test | test schema::schema_check_names_a_file_that_differs ... ok
+                        weir:test | test schema::schema_check_names_a_version_added_alone ... ok
+                        weir:test | test schema::schema_check_passes_where_alike ... ok
+                        weir:test | test schema::schema_gen_names_node_where_none_is ... ok
+                        weir:test | test schema::schema_gen_from_two_folders_writes_the_same_files ... ok
+                        weir:test | test schema::schema_gen_writes_the_rust_with_no_node ... ok
+                        weir:test | test schema::schema_gen_writes_both_sides ... ok
+                        weir:test | test conform::a_host_that_prints_no_report ... ok
+                        weir:test | test conform::a_host_that_keeps_the_contract ... ok
+                        weir:test | 
+                        weir:test | test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.04s
+                        weir:test | Blocking waiting for file lock on package cache
+                        weir:test |     Blocking waiting for file lock on package cache
+                        weir:test |     Blocking waiting for file lock on package cache
+                        weir:test |     Blocking waiting for file lock on build directory
+                        weir:test |    Compiling proc-macro2 v1.0.107
+                        weir:test |    Compiling unicode-ident v1.0.27
+                        weir:test |    Compiling quote v1.0.47
+                        weir:test |    Compiling heck v0.5.0
+                        weir:test |    Compiling smallvec v1.16.4
+                        weir:test |    Compiling strsim v0.11.1
+                        weir:test |    Compiling memchr v2.8.3
+                        weir:test |    Compiling parking_lot_core v0.9.12
+                        weir:test |    Compiling serde v1.0.229
+                        weir:test |    Compiling aho-corasick v1.1.5
+                        weir:test |    Compiling parking_lot v0.12.5
+                        weir:test |    Compiling winnow v1.0.4
+                        weir:test |    Compiling toml_parser v1.1.5+spec-1.1.0
+                        weir:test |    Compiling syn v3.0.9
+                        weir:test |    Compiling syn v2.0.119
+                        weir:test |    Compiling regex-automata v0.4.18
+                        weir:test |    Compiling serde_derive v1.0.229
+                        weir:test |    Compiling ref-cast-impl v1.0.27
+                        weir:test |    Compiling darling_core v0.20.11
+                        weir:test |    Compiling strum_macros v0.28.0
+                        weir:test |    Compiling darling_macro v0.20.11
+                        weir:test |    Compiling ref-cast v1.0.27
+                        weir:test |    Compiling strum_macros v0.27.2
+                        weir:test |    Compiling darling v0.20.11
+                        weir:test |    Compiling derive_builder_core v0.20.2
+                        weir:test |    Compiling strum v0.28.0
+                        weir:test |    Compiling derive_builder_macro v0.20.2
+                        weir:test |    Compiling indexmap v2.14.2
+                        weir:test |    Compiling derive_builder v0.20.2
+                        weir:test |    Compiling once_cell v1.21.4
+                        weir:test |    Compiling strum v0.27.2
+                        weir:test |    Compiling toml_datetime v1.1.2+spec-1.1.0
+                        weir:test |    Compiling ahash v0.8.12
+                        weir:test |    Compiling toml_edit v0.25.18+spec-1.1.0
+                        weir:test |    Compiling fluent-uri v0.4.1
+                        weir:test |    Compiling croner v4.0.2
+                        weir:test |    Compiling email_address v0.2.9
+                        weir:test |    Compiling jsonschema-value v0.60.1
+                        weir:test |    Compiling serde_json v1.0.154
+                        weir:test |    Compiling weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-cadence)
+                        weir:test |    Compiling referencing v0.60.1
+                        weir:test |    Compiling proc-macro-crate v3.5.0
+                        weir:test |    Compiling regex v1.13.1
+                        weir:test |    Compiling fancy-regex v0.20.2
+                        weir:test |    Compiling jsonschema-regex v0.61.2
+                        weir:test |    Compiling jsonschema-value v0.61.2
+                        weir:test |    Compiling weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-policy)
+                        weir:test |    Compiling serde_derive_internals v0.29.1
+                        weir:test |    Compiling referencing v0.61.2
+                        weir:test |    Compiling schemars v0.8.22
+                        weir:test |    Compiling jsonschema v0.60.1
+                        weir:test |    Compiling thiserror v2.0.21
+                        weir:test |    Compiling semver v1.0.28
+                        weir:test |    Compiling version-ranges v0.1.3
+                        weir:test |    Compiling schemars_derive v0.8.22
+                        weir:test |    Compiling jsonschema-macros-core v0.61.2
+                        weir:test |    Compiling thiserror-impl v2.0.21
+                        weir:test |    Compiling dyn-clone v1.0.20
+                        weir:test |    Compiling codespace v0.1.1
+                        weir:test |    Compiling regress v0.12.0
+                        weir:test |    Compiling utf8parse v0.2.2
+                        weir:test |    Compiling pin-project-lite v0.2.18
+                        weir:test |    Compiling log v0.4.34
+                        weir:test |    Compiling tokio v1.54.1
+                        weir:test |    Compiling anstyle-parse v1.0.0
+                        weir:test |    Compiling prettyplease v0.3.0
+                        weir:test |    Compiling is_terminal_polyfill v1.70.2
+                        weir:test |    Compiling anstyle-query v1.1.5
+                        weir:test |    Compiling jsonschema-macros v0.61.2
+                        weir:test |    Compiling colorchoice v1.0.5
+                        weir:test |    Compiling anstyle v1.0.14
+                        weir:test |    Compiling anstream v1.0.0
+                        weir:test |    Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-bounded)
+                        weir:test |    Compiling clap_lex v1.1.1
+                        weir:test |    Compiling clap_builder v4.6.7
+                        weir:test |    Compiling jsonschema v0.61.2
+                        weir:test |    Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-branch)
+                        weir:test |    Compiling clap_derive v4.6.7
+                        weir:test |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir)
+                        weir:test |    Compiling clap v4.6.7
+                        weir:test |    Compiling weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-capture)
+                        weir:test |    Compiling weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-delivery)
+                        weir:test |    Compiling weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-kinds)
+                        weir:test |    Compiling weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-signals)
+                        weir:test |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-pack)
+                        weir:test |    Compiling weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-adapters)
+                        weir:test |    Compiling typespace v0.1.4
+                        weir:test |    Compiling typify-impl v0.10.2
+                        weir:test |    Compiling typify v0.10.2
+                        weir:test |    Compiling weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-holds-only-the-pool-and-timber-workflows+2F5/crates/weir-schema)
+                        weir:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 30.79s
+                        weir:test |      Running unittests src/main.rs (target/debug/deps/weir-55869625560ced81)
+                        weir:test |      Running tests/cli/main.rs (target/debug/deps/cli-586fcde6c2728bc7)
+▮▮▮▮ weir:test (cached, 0229df45)
+
+Tasks: 99 completed (97 cached)
+ Time: 2s 540ms
+
