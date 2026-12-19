@@ -88,7 +88,7 @@ hand before it is committed.
   8, 9, 11]. True when
   `devenv shell -- moon run root:release root:lint-toml root:lint-yaml`
   passes.
-- [ ] 3.3 `check-release-cases.sh` gives `check-release.sh` each case's
+- [x] 3.3 `check-release-cases.sh` gives `check-release.sh` each case's
   `sluice.toml` beside its policy and its workflows, and its head comment
   says so. Each existing case holds `sluice.toml` as a link to
   `../../.config/sluice.toml`, and each case of timber's policy holds
