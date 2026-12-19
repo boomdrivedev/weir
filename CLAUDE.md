@@ -117,10 +117,12 @@ runs a family tool only as one step of its own action
 (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`),
 but the sign jobs of `sluice.yml`, which install sluice's fix build
 `sluice-a70d071`, checked by its SHA-256, to keep their record step (the
-person, 2026-12-17: "the sign job keeps today's record step"). No branch's
-gate trusts the pool's signer `forge`, so deneb runs every run of the
-gate. `root:release` holds the policy and the workflows to the spec
-`versioning`, and fails on any other file in the folder, and
+person, 2026-12-17: "the sign job keeps today's record step"). Every
+branch's runs are deneb's system, `macos-arm64`, so deneb runs
+`check-static` and `check-fast`, and each branch trusts the pool's signer
+`forge` for the `linux-x64` tasks its `systems_for` sends to the pool, as
+sluice's and boom's do. No branch sends one yet. `root:release` holds the
+policy and the workflows to the spec `versioning`, and fails on any other file in the folder, and
 `root:release-cases` holds the check to its cases in `release-cases/`.
 A change that makes a build of weir read a file outside the component's
 paths adds the path to the policy, to the spec `versioning` and to
