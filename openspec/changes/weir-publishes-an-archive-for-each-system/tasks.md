@@ -79,7 +79,7 @@ hand before it is committed.
   `/.config/sluice.toml` to the inputs of `release` and `release-cases`,
   and their comments say so [10]. True when
   `devenv shell -- moon run root:lint-shell` passes.
-- [ ] 3.2 `.config/timber.toml` is decision 9's policy and
+- [x] 3.2 `.config/timber.toml` is decision 9's policy and
   `.config/sluice.toml` decision 7's, each with comments that say why
   each part is there, the departures of decisions 1 and 2 among them;
   `.github/workflows/sluice.yml` and `sluice-pr.yml` are as decision 8

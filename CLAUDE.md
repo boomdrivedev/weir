@@ -94,10 +94,20 @@ in adds the license, or the crate by name, with its reason, or drops it.
 ## Releases
 
 **Releases.** `.config/timber.toml` declares what timber releases of
-weir: one component, `weir`, that packs no output, over `Cargo.lock`,
-`Cargo.toml`, `crates/**` and `pack/**`, what a tool's build and the
-cloud's build of `weir` read of the tree, with the prefix `v` and the
-family's bump. timber's one workflow, `.github/workflows/timber.yml`,
+weir: one component, `weir`, of the two Linux archives of the `weir`
+command line, `weir-x86_64-linux.tar.gz` and `weir-aarch64-linux.tar.gz`,
+each built by its dist task, `weir:dist-x86_64-linux` or
+`weir:dist-aarch64-linux`, which runs `crates/weir/dist.sh` with the zig
+and the cargo-zigbuild that `.prototools` lists
+(`the-linux-archives-build-with-zig-from-the-trees-pins@ec57965d6bd8`),
+over `Cargo.lock`, `Cargo.toml`, `crates/**`, `pack/**`,
+`rust-toolchain.toml` and `.prototools`, what a build of weir reads of
+the tree, with the prefix `v` and the family's bump. A publish takes each
+archive from the cache entry of its task's passing verdict, which the
+pool's workflow, the signer `forge`, signs
+(`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
+weir publishes no macOS archive until timber publishes a macOS build that
+timber-action takes. timber's one workflow, `.github/workflows/timber.yml`,
 publishes each landing of `main` and follows it by one job's one step,
 `boomdrivedev/timber-action@v1`, to the drive that the organization's
 variable `TIMBER_DRIVE` names
@@ -106,8 +116,8 @@ variable `TIMBER_DRIVE` names
 `timber init actions --force` writes it again; its `registry` line is
 the one written by hand, since timber-action's current major requires
 it. timber signs as `main`, which the policy lists as that workflow on
-`main`, of provenance and promotion, and only `main`'s provenance makes
-a version count
+`main`, of provenance and promotion, and a version counts only on
+`main`'s provenance and `forge`'s verdict of each archive
 (`timber-signs-in-a-ci-job-by-its-workflow-identity@35cbbb36cbfa`).
 
 ## The workflows
@@ -119,9 +129,17 @@ runs a family tool only as one step of its own action
 (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`),
 but the sign jobs of `sluice.yml`, which install sluice's fix build
 `sluice-a70d071`, checked by its SHA-256, to keep their record step (the
-person, 2026-12-17: "the sign job keeps today's record step"). No branch's
-gate trusts the pool's signer `forge`, so deneb runs every run of the
-gate. `root:release` holds the policy and the workflows to the spec
+person, 2026-12-17: "the sign job keeps today's record step"). Every
+branch's gate, main's and each bolt's, requires the two dist tasks, sends
+each to the pool on its own system, `linux-x64` or `linux-arm64`, and
+trusts the pool's signer `forge` beside `sessions`
+(`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`):
+the pool builds the archives, and its run job pushes each build's cache
+entry to timber's store by `boomdrivedev/timber-action/push@v1`. deneb,
+whose signer claims `macos-arm64` alone, runs `#check-static` and
+`#check-fast`. The pool names no setup: sluice's action installs proto
+for a pool that names none, and deneb's sluice, 0.133.0, refuses the
+key. `root:release` holds the two policies and the workflows to the spec
 `versioning`, and fails on any other file in the folder, and
 `root:release-cases` holds the check to its cases in `release-cases/`.
 A change that makes a build of weir read a file outside the component's
