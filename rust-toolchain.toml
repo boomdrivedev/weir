@@ -1,0 +1,15 @@
+# The Rust that rustup runs anywhere in this tree where the shell's
+# RUSTUP_TOOLCHAIN does not name it, as on the pool: the release
+# .prototools pins, with the tools the gate runs
+# (tools-at-their-pinned-versions). check-toolchain.sh holds the channel
+# to .prototools' rust. The two musl targets are the Linux archives',
+# static, which every branch's gate builds with zig on weir's pool
+# (crates/weir/dist.sh;
+# the-linux-archives-build-with-zig-from-the-trees-pins). proto's Rust
+# plugin adds no target: rustup adds each one listed here at the first
+# cargo in the tree. check-toolchain.sh holds the list.
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]
+targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+profile = "minimal"

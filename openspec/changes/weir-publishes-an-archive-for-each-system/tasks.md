@@ -12,7 +12,7 @@ hand before it is committed.
 
 ## 1. The toolchain's pins
 
-- [ ] 1.1 `.prototools` lists `zig = "0.17.1"` and
+- [x] 1.1 `.prototools` lists `zig = "0.17.1"` and
   `"cargo:cargo-zigbuild" = "0.24.1"`, with a comment that says what
   builds with them, that they are sluice's and timber's releases and how
   proto checks each, naming
