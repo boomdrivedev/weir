@@ -6,11 +6,12 @@
 # tools, proto and Biome among them, are devenv.nix's; the packages the
 # TypeScript part uses are pnpm-workspace.yaml's catalog.
 moon = "2.6.1"
-# Rust's one pin. rust-toolchain.toml names the same release, for rustup
-# on a pool, with the Linux archives' targets, and check-toolchain.sh
-# holds it to this one. The shell's activation puts this toolchain's bin
-# first on PATH, and check-toolchain.sh holds rustc, cargo, clippy-driver
-# and rustfmt to it (tools-at-their-pinned-versions). 1.99.1 is the least
+# Rust's one pin. rust-toolchain.toml names the same release, for rustup,
+# with the components the gate runs, the target wasm32-unknown-unknown
+# and the Linux archives' musl targets, and check-toolchain.sh fails when
+# the two differ. The shell's activation puts this toolchain's bin first
+# on PATH, and check-toolchain.sh holds rustc, cargo, clippy-driver and
+# rustfmt to it (tools-at-their-pinned-versions). 1.99.1 is the least
 # release that builds LiveStore's Rust client, which weir-schema's tests
 # build the generated Rust against (its workspace's rust-version is 1.99).
 rust = "1.99.1"

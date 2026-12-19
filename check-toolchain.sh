@@ -4,12 +4,13 @@
 # every host (tools-at-their-pinned-versions). Each pin is read from the
 # one file that names it: rustc, cargo, clippy-driver and rustfmt on PATH
 # must each be the Rust build, and node, pnpm and cargo-deny on PATH each
-# its release. rust-toolchain.toml names the same Rust and lists the Linux
-# archives' two musl targets, and zig and cargo-zigbuild, which build those
-# archives, are the releases .prototools lists. A tool missing, or found in
-# another toolchain, a runner's rustup default or the host's own node say,
-# fails here, named with what was found, rather than holding the tree to
-# another version's rules.
+# its release. rust-toolchain.toml names the same Rust, with its target
+# wasm32-unknown-unknown and the Linux archives' two musl targets, and zig
+# and cargo-zigbuild, which build those archives, are the releases
+# .prototools lists. A tool missing, or found in another toolchain, a
+# runner's rustup default or the host's own node say, fails here, named
+# with what was found, rather than holding the tree to another version's
+# rules.
 set -eu
 
 fail() {
@@ -19,9 +20,8 @@ fail() {
 
 pin=$(sed -n 's/^rust *= *"\(.*\)"$/\1/p' .prototools)
 [ -n "$pin" ] || fail ".prototools pins no rust"
-# rust-toolchain.toml, which rustup reads where the shell's
-# RUSTUP_TOOLCHAIN does not name the Rust, as on the pool, names the same
-# release.
+# rust-toolchain.toml, which rustup reads anywhere in the tree, names the
+# same release.
 channel=$(sed -n 's/^channel *= *"\(.*\)"$/\1/p' rust-toolchain.toml)
 [ "$channel" = "$pin" ] || fail "rust-toolchain.toml names ${channel:-no channel}, where .prototools pins $pin"
 
@@ -65,10 +65,19 @@ same clippy-driver clippy
 same rustfmt rustfmt
 echo "rustc, cargo, clippy-driver and rustfmt are $pin"
 
+# The pinned Rust builds weir-drive-id for wasm32-unknown-unknown, where
+# Rollway's brief crate checks a drive's id in the cloud
+# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run).
+rustup target list --installed | grep -qx wasm32-unknown-unknown ||
+  fail "the pinned Rust $pin has no target wasm32-unknown-unknown: run rustup toolchain install"
+echo "rust $pin has the target wasm32-unknown-unknown"
+
 # The Linux archives are static, against musl (crates/weir/dist.sh):
 # rust-toolchain.toml lists both targets, so rustup installs them beside
-# the toolchain on the pool's runner that builds an archive.
-targets=$(sed -n 's/^targets *= *\[\(.*\)\]$/\1/p' rust-toolchain.toml)
+# the toolchain, on the pool's runner that builds an archive as on a host.
+# The list is read from its key to its closing bracket, on one line or on
+# the several taplo gives it.
+targets=$(sed -n '/^targets *=/,/\]/p' rust-toolchain.toml)
 for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
   case $targets in
   *"\"$target\""*) ;;
