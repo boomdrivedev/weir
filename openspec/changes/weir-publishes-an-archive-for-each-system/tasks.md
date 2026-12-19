@@ -23,7 +23,7 @@ hand before it is committed.
   why the targets are listed and that `check-toolchain.sh` holds the file
   [6]. Entering the shell then installs both tools through proto. True
   when `devenv shell -- moon run root:lint-toml` passes.
-- [ ] 1.2 `check-toolchain.sh` fails, naming what it found, unless
+- [x] 1.2 `check-toolchain.sh` fails, naming what it found, unless
   `rust-toolchain.toml`'s channel is `.prototools`' `rust` and it lists
   `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, and unless
   the zig on `PATH` and the cargo-zigbuild that `cargo zigbuild` would

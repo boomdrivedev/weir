@@ -94,13 +94,14 @@ tasks:
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
-  # node and pnpm the releases it pins, and cargo-deny the release
-  # devenv.nix pins, on whichever host runs the gate
-  # (tools-at-their-pinned-versions). It reads the tools it checks
+  # which rust-toolchain.toml names too with the Linux archives' musl
+  # targets, node, pnpm, zig and cargo-zigbuild the releases it pins, and
+  # cargo-deny the release devenv.nix pins, on whichever host runs the
+  # gate (tools-at-their-pinned-versions). It reads the tools it checks
   # from outside the tree, so it never replays.
   toolchain:
     command: 'sh check-toolchain.sh'
-    inputs: ['/check-toolchain.sh', '/.prototools', '/devenv.nix', '/devenv.lock']
+    inputs: ['/check-toolchain.sh', '/.prototools', '/rust-toolchain.toml', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true, cache: false}
   # Every spec under openspec/specs passes openspec validate --strict, which
