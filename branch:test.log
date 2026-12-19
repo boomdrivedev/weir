@@ -1,0 +1,143 @@
+--- stdout ---
+
+running 30 tests
+test commit::tests::a_date_as_git_reads_it ... ok
+test git::tests::a_halted_calls_failure_follows_gits_last_line ... ok
+test git::tests::a_stopped_calls_failure_follows_gits_last_line ... ok
+test keeper::tests::a_branch_name_git_can_be_handed ... ok
+test commit::tests::a_path_taking_a_folders_place_or_lying_under_a_file ... ok
+test keeper::tests::a_password_in_the_address_is_refused_without_it ... ok
+test keeper::tests::a_path_a_write_may_add ... ok
+test keeper::tests::a_fetch_begun_with_its_halt_set_reaches_no_remote ... ok
+test keeper::tests::a_read_makes_no_call ... ok
+test keeper::tests::a_halt_ends_a_fetch_its_remote_never_answers ... ok
+test lock::tests::a_lock_record_reads_back ... ok
+test lock::tests::a_text_that_is_no_lock_record ... ok
+test tests::fetch::names_and_prefixes_git_cannot_be_handed ... ok
+test tests::names::a_tool_is_named_as_a_whole_word ... ok
+test tests::names::no_source_names_a_tool_of_the_family ... ok
+test tests::pack::a_case_read ... ok
+test tests::pack::a_case_that_cites_nothing ... ok
+test tests::pack::an_add_over_a_held_path ... ok
+test tests::pack::an_append_meeting_its_line ... ok
+test tests::pack::every_protocol_clause_is_cited ... ok
+test tests::pack::the_cases_named ... ok
+test tests::pack::writes_after_the_fetch_with_no_remote ... ok
+test tests::words::a_write_that_kept_moving_is_said_to_have_spent_its_replays ... ok
+test keeper::tests::a_remote_that_never_answers_a_fetch ... ok
+test keeper::tests::a_halt_ends_a_push_its_remote_never_answers ... ok
+test keeper::tests::a_remote_that_never_answers_a_push ... ok
+test write::tests::a_write_halted_while_it_pushes_frees_its_lock ... ok
+test write::tests::a_write_halted_while_it_fetches_frees_its_lock ... ok
+test write::tests::a_write_whose_remote_never_answers ... ok
+test write::tests::a_write_whose_fetch_is_never_answered ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+
+
+running 67 tests
+test calls::a_first_write_on_a_copy_that_no_fetch_has_made ... ok
+test calls::a_write_on_a_copy_at_the_remotes_tip ... ok
+test calls::two_writes_in_turn_from_one_copy ... ok
+test calls::a_write_on_a_copy_behind_its_remote ... ok
+test copy::a_copy_that_no_fetch_has_made ... ok
+test copy::a_branch_deleted_on_the_remote ... ok
+test copy::a_fetch_of_nothing ... ok
+test copy::a_branch_the_fetch_does_not_cover ... ok
+test copy::a_named_branch_the_remote_lacks ... ok
+test copy::several_branches_and_a_prefix_in_one_call ... ok
+test helpers::recfix_takes_a_record_and_refuses_a_line_that_is_no_field ... ok
+test copy::the_branches_under_a_prefix ... ok
+test helpers::a_seeded_branch_reads_back_as_it_was_seeded ... ok
+test history::a_branch_that_does_not_exist ... ok
+test environment::git_reads_and_writes_only_the_git_directory_named ... ok
+test history::three_writes ... ok
+test land::a_remote_that_refuses_every_push ... ok
+test land::a_write_formed_against_the_old_tip ... ok
+test land::a_branch_that_keeps_moving ... ok
+test land::the_first_write_makes_the_branch ... ok
+test land::the_branch_stands_where_it_was_read ... ok
+test land::the_first_write_meets_a_branch_made_meanwhile ... ok
+test land::two_machines_take_one_release_at_once ... ok
+test land::two_moves_of_one_signal_in_one_second ... ok
+test lock::a_lock_that_cannot_be_read ... ok
+test lock::a_stale_lock ... ok
+test lock::a_lock_let_go_while_a_writer_waits ... ok
+test land::the_bound_left_out ... ok
+test land::two_writes_from_one_tip_both_land_one_after_the_other ... ok
+test lock::reading_a_held_lock ... ok
+test lock::a_stale_lock_is_broken_once_however_many_find_it ... ok
+test lock::the_lock_is_let_go_after_a_refusal ... ok
+test lock::another_machine_writes_while_the_lock_is_held ... ok
+test lock::the_lock_is_let_go_on_every_end ... ok
+test pack::a_case_the_crate_fails ... ok
+test lock::two_writers_on_one_machine ... ok
+test pack::a_write_on_a_copy_behind_its_remote ... ok
+test pack::the_copy_holds_the_start ... ok
+test read::a_branch_that_does_not_exist ... ok
+test pack::every_record_a_case_holds_passes_recfix ... ok
+test read::a_commit_made_at_another_offset ... ok
+test lock::many_writers_on_one_machine_each_land_on_the_last ... ok
+test read::a_copy_that_no_fetch_has_made ... ok
+test read::a_folder_is_no_file ... ok
+test read::a_path_that_is_not_utf8_is_named ... ok
+test read::a_copy_behind_its_remote ... ok
+test read::a_file_that_is_not_utf8_is_named ... ok
+test read::a_repository_that_is_not_one_fails_the_read ... ok
+test read::a_writes_time_read_back ... ok
+test read::a_writes_message_read_back ... ok
+test whole::a_whole_write_holds_only_its_own_files ... ok
+test read::a_tip_read_stays_readable ... ok
+test whole::a_whole_write_whose_paths_collide ... ok
+test write::a_branch_git_cannot_be_handed ... ok
+test whole::a_whole_write_with_nothing_to_write ... ok
+test whole::a_whole_write_on_a_moved_branch ... ok
+test write::a_password_in_the_address ... ok
+test write::a_branch_with_no_remote_takes_no_halt ... ok
+test write::a_check_refuses_the_write_at_the_tip ... ok
+test write::a_record_recfix_refuses ... ok
+test write::a_path_no_write_may_add ... ok
+test write::no_one_named ... ok
+test write::nothing_to_write ... ok
+test write::only_record_files_are_held_to_recfix ... ok
+test write::the_commits_message ... ok
+test write::only_the_writes_files_change ... ok
+test pack::every_case_passes ... ok
+
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.22s
+
+--- stderr ---
+   Compiling libc v0.2.191
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.229
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling getrandom v0.4.3
+   Compiling rustix v1.1.5
+   Compiling errno v0.3.14
+   Compiling cfg-if v1.0.5
+   Compiling bitflags v2.13.2
+   Compiling pin-project-lite v0.2.18
+   Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
+   Compiling tokio v1.54.1
+   Compiling syn v3.0.9
+   Compiling tempfile v3.27.0
+   Compiling winnow v1.0.4
+   Compiling time-core v0.1.9
+   Compiling powerfmt v0.2.1
+   Compiling num-conv v0.2.2
+   Compiling deranged v0.5.9
+   Compiling serde v1.0.229
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/flume/places/2274b896deda/fix--main--mains-gate-trusts-the-github-pool/crates/weir-bounded)
+   Compiling time v0.3.55
+   Compiling serde_derive v1.0.229
+   Compiling toml_datetime v1.1.2+spec-1.1.0
+   Compiling serde_spanned v1.1.2
+   Compiling toml_writer v1.1.3+spec-1.1.0
+   Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/flume/places/2274b896deda/fix--main--mains-gate-trusts-the-github-pool/crates/weir-branch)
+   Compiling toml v1.1.8+spec-1.1.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.01s
+     Running unittests src/lib.rs (target/debug/deps/weir_branch-f4e2c44646c3b70b)
+     Running tests/git/main.rs (target/debug/deps/git-2d0e38a289405a2e)
