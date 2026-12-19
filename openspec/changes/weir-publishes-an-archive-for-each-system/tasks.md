@@ -70,7 +70,7 @@ hand before it is committed.
 
 ## 3. Publishing the archives
 
-- [ ] 3.1 `check-release.sh` takes the gate's policy as its third
+- [x] 3.1 `check-release.sh` takes the gate's policy as its third
   argument, `.config/sluice.toml` unless given, and holds the three
   inputs as decision 10's table gives them, each break one line; its
   pass line says what the two policies declare and what the workflows
