@@ -546,7 +546,7 @@ fn a_refusal_an_hour_old() {
             &halt,
             memory.clone(),
         );
-        let refusal = || memory.cloud(false, 0).token_refusal;
+        let refusal = || memory.cloud(false, 0, 0).token_refusal;
         provider()
             .await
             .expect_err("the cloud refuses the first ask");
@@ -562,7 +562,7 @@ fn a_refusal_an_hour_old() {
         );
         tokio::time::advance(Duration::from_secs(1)).await;
         provider().await.expect("no token after the hour");
-        let health = memory.cloud(false, 0);
+        let health = memory.cloud(false, 0, 0);
         assert_eq!(
             health.token_refusal, None,
             "the ask after the hour kept the refusal"

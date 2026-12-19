@@ -34,7 +34,7 @@ use weir_attach::write_attachment;
 use super::backend::{attachment, Refusing};
 use super::commit::notes_of;
 use super::{build, folders, note, runtime, schema, spoken};
-use crate::health::{CloudSync, PushAnswer, SyncFailure, SyncHealth};
+use crate::health::{CloudSync, Heads, PushAnswer, SyncFailure, SyncHealth};
 use crate::store::{open, open_with, OpenStore, Opening};
 use crate::sync::{refusal_of, Attached, Refused};
 
@@ -212,7 +212,12 @@ fn a_store_whose_backend_takes_each_event() {
             .await
             .unwrap();
         holding(&backend, 1).await;
-        let sync = once(&store, "no event waiting", |sync| sync.waiting == 0).await;
+        let sync = once(
+            &store,
+            "no event waiting, and the note on the copy",
+            |sync| sync.waiting == 0 && sync.heads.copy == 1,
+        )
+        .await;
         let answer = sync.last_answer.clone().expect("the object's answer");
         assert_eq!(answer.words, "the object took the push of 1 event");
         assert!(answer.at >= opened, "{answer:?}");
@@ -221,6 +226,11 @@ fn a_store_whose_backend_takes_each_event() {
             CloudSync {
                 connected: true,
                 waiting: 0,
+                caught_up: true,
+                heads: Heads {
+                    object: Some(0),
+                    copy: 1,
+                },
                 last_error: None,
                 token_refusal: None,
                 push_refusal: None,
@@ -282,6 +292,11 @@ fn the_words_of_what_waits() {
     let ahead = CloudSync {
         connected: true,
         waiting: 1,
+        caught_up: true,
+        heads: Heads {
+            object: Some(4),
+            copy: 4,
+        },
         last_error: None,
         token_refusal: None,
         push_refusal: None,
@@ -314,6 +329,11 @@ fn the_words_of_a_store_that_is_not_connected() {
     let fallen = CloudSync {
         connected: false,
         waiting: 2,
+        caught_up: true,
+        heads: Heads {
+            object: Some(4),
+            copy: 4,
+        },
         last_error: Some(SyncFailure {
             words: "IsOfflineError: socket closed".to_string(),
             at,

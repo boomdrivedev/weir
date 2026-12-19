@@ -58,7 +58,7 @@ impl Tokens for Named {
 
 /// Opens `notes_<drive>` with the folders of `root`, synced with the
 /// object as the tool gives, with `token` at each ask.
-async fn client(
+pub(crate) async fn client(
     root: &Path,
     object: &Object,
     token: &'static str,
@@ -77,7 +77,7 @@ async fn client(
 
 /// Waits up to `limit` for `done` to hold, and otherwise fails naming
 /// `what`.
-async fn within(limit: Duration, done: impl Fn() -> bool, what: &str) {
+pub(crate) async fn within(limit: Duration, done: impl Fn() -> bool, what: &str) {
     tokio::time::timeout(limit, async {
         while !done() {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -88,7 +88,7 @@ async fn within(limit: Duration, done: impl Fn() -> bool, what: &str) {
 }
 
 /// The ids of the notes that `store` holds, in their order.
-fn ids(store: &OpenStore) -> Vec<String> {
+pub(crate) fn ids(store: &OpenStore) -> Vec<String> {
     notes_of(&store.store().expect("the store is open"))
         .into_iter()
         .map(|(id, _)| id)

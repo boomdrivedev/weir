@@ -14,10 +14,12 @@
 //! that the object takes, whose page that pull never gets, as an object
 //! does where a push lands between a live pull's read and its listing,
 //! close a client's socket right after the object answers that client's
-//! push that it is ahead, and close a client's socket right after the
-//! object sends it the page of another client's push.
+//! push that it is ahead, close a client's socket right after the object
+//! sends it the page of another client's push, hold a client's pulls with
+//! no answer until the test lets them go, and answer a client's next pull
+//! with its first events and the count that remains, and nothing after.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use futures::{SinkExt, StreamExt};
@@ -66,6 +68,20 @@ struct State {
     /// The tokens whose socket the object closes once it sends them the
     /// page of a push.
     closed_after_page: HashSet<String>,
+    /// The tokens whose pulls the object holds with no answer.
+    held: HashSet<String>,
+    /// Each pull that the object holds: its token, its socket, its id and
+    /// the pull.
+    holding: Vec<(
+        String,
+        mpsc::UnboundedSender<String>,
+        RequestId,
+        PullRequest,
+    )>,
+    /// The tokens whose next pull the object answers with only as many of
+    /// its first events as each names, and the count that remains after
+    /// them, and then nothing.
+    stalled: HashMap<String, usize>,
 }
 
 /// The token of an upgrade's `authorization: Bearer <token>`, or none.
@@ -120,6 +136,33 @@ impl Object {
     /// sends it the page of the next push it takes.
     pub(crate) fn close_after_page_to(&self, token: &str) {
         self.state().closed_after_page.insert(token.to_string());
+    }
+
+    /// Holds each pull of the client of `token` with no answer, until
+    /// [`Object::let_pulls_go`].
+    pub(crate) fn hold_pulls_of(&self, token: &str) {
+        self.state().held.insert(token.to_string());
+    }
+
+    /// Answers each pull of the client of `token` that the object holds,
+    /// and each later one, as it answers any pull.
+    pub(crate) fn let_pulls_go(&self, token: &str) {
+        let mut state = self.state();
+        state.held.remove(token);
+        let (theirs, others) = std::mem::take(&mut state.holding)
+            .into_iter()
+            .partition(|(of, ..)| of == token);
+        state.holding = others;
+        for (_, out, id, pull) in theirs {
+            answer(&mut state, token, &out, id, pull);
+        }
+    }
+
+    /// Answers the next pull of the client of `token` with its first
+    /// `count` events and the count of the events that remain after them,
+    /// and sends that pull nothing more.
+    pub(crate) fn stall_after(&self, token: &str, count: usize) {
+        self.state().stalled.insert(token.to_string(), count);
     }
 
     /// The log: each event's number, its parent's, and its note's id.
@@ -217,11 +260,32 @@ async fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
     }
 }
 
+/// Takes a pull of the client of `token`: holds it where the test has the
+/// object hold this client's pulls, and otherwise answers it.
+fn pulled(
+    state: &mut State,
+    token: &str,
+    out: &mpsc::UnboundedSender<String>,
+    id: RequestId,
+    pull: PullRequest,
+) {
+    let cursor: Option<PullCursor> = pull.cursor.clone().into();
+    let from = cursor.as_ref().map(|cursor| cursor.event_sequence_number);
+    state.pulls.push((token.to_string(), from));
+    if state.held.contains(token) {
+        state
+            .holding
+            .push((token.to_string(), out.clone(), id, pull));
+        return;
+    }
+    answer(state, token, out, id, pull);
+}
+
 /// Answers a pull of the client of `token` with the events after its
 /// cursor, in one page, and then lists it as live, but where the test has
-/// the object leave this client's first live pull off its list, or list
-/// its next one only after the next push.
-fn pulled(
+/// the object leave this client's first live pull off its list, list its
+/// next one only after the next push, or stall it after its first events.
+fn answer(
     state: &mut State,
     token: &str,
     out: &mpsc::UnboundedSender<String>,
@@ -230,13 +294,18 @@ fn pulled(
 ) {
     let cursor: Option<PullCursor> = pull.cursor.into();
     let from = cursor.as_ref().map(|cursor| cursor.event_sequence_number);
-    state.pulls.push((token.to_string(), from));
     let after: Vec<GlobalEvent> = state
         .events
         .iter()
         .filter(|event| event.seq_num > from.unwrap_or(0))
         .cloned()
         .collect();
+    if let Some(count) = state.stalled.remove(token) {
+        let (first, rest) = after.split_at(count.min(after.len()));
+        let info = json!({"_tag": "MoreKnown", "remaining": rest.len()});
+        let _ = out.send(page(&id, first, &info));
+        return;
+    }
     let _ = out.send(chunk(&id, &after));
     if !pull.live || state.unlisted.remove(token) {
         return;
@@ -297,11 +366,17 @@ fn pushed(
 
 /// The page of a pull that carries `events`, the last page there is.
 fn chunk(id: &RequestId, events: &[GlobalEvent]) -> String {
+    page(id, events, &json!({"_tag": "NoMore"}))
+}
+
+/// The page of a pull that carries `events`, with `info`, which says how
+/// many remain.
+fn page(id: &RequestId, events: &[GlobalEvent], info: &Value) -> String {
     let batch: Vec<Value> = events
         .iter()
         .map(|event| json!({"eventEncoded": event, "metadata": {"_tag": "None"}}))
         .collect();
-    let page = json!({"batch": batch, "pageInfo": {"_tag": "NoMore"}, "backendId": BACKEND_ID});
+    let page = json!({"batch": batch, "pageInfo": info, "backendId": BACKEND_ID});
     json!({"_tag": "Chunk", "requestId": id, "values": [page]}).to_string()
 }
 

@@ -3,26 +3,32 @@
 //! sync's last error with when it happened, the cloud's refusal that stops
 //! its token asks for an hour, the cloud's refusal of its push, which
 //! names the refused event and the cloud's reason and lasts until a push
-//! goes through, and the object's last answer to a push of the store, with
-//! when it came
+//! goes through, the object's last answer to a push of the store, with
+//! when it came, and whether the store's copy has caught up with its
+//! object, with the object's head and the copy's
 //! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
 //! a-refused-push-waits-on-its-copy-and-is-shown,
-//! a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
+//! a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head,
+//! a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
 //!
 //! The health also gives the words of what waits to go: the store, how
 //! many of its events wait, the object's last answer to a push and the
 //! sync's last error, so a tool's wait that runs out names why in weir's
-//! words, and no tool writes them again.
+//! words, and no tool writes them again. It gives the words of a copy that
+//! has not caught up too, for the same reason.
 //!
 //! The health is plain data, read at the moment of the ask with no call to
 //! the network, so a tool's own test can build one to show with no store.
 //! No part of a token, a statement or a key is in it
 //! (no-record-of-weirs-holds-a-secret).
 
+use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
+use tokio::sync::watch;
 use tokio::time::Instant;
 use weir_bounded::Halt;
 
@@ -39,6 +45,19 @@ pub enum SyncHealth {
     Cloud(CloudSync),
 }
 
+impl SyncHealth {
+    /// Whether the store's copy has caught up with its source: always for a
+    /// store with no backend, which is its own source, and otherwise as
+    /// [`CloudSync::caught_up`] says
+    /// (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+    pub fn caught_up(&self) -> bool {
+        match self {
+            SyncHealth::NoBackend => true,
+            SyncHealth::Cloud(sync) => sync.caught_up,
+        }
+    }
+}
+
 /// The sync of a store whose backend is its object in the cloud.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CloudSync {
@@ -49,6 +68,14 @@ pub struct CloudSync {
     /// How many of the store's events its leader holds on the host that
     /// the cloud has not yet confirmed.
     pub waiting: usize,
+    /// Whether the store's copy has caught up with its object: it holds
+    /// the object's head as the object answered the sync's last pull when
+    /// it began, as [`Heads::caught_up`] says. False until a pull has had
+    /// the object's answer, so a fresh copy that holds nothing yet is not
+    /// caught up (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+    pub caught_up: bool,
+    /// The object's head and the copy's.
+    pub heads: Heads,
     /// The sync's last failure, of a token ask, a connection, a push or a
     /// pull. A later failure replaces it, and nothing else clears it while
     /// the store is open. A server's answer that it is ahead is none.
@@ -109,6 +136,126 @@ impl CloudSync {
         }
         Some(words)
     }
+
+    /// The words of a copy of the store `store` that has not caught up
+    /// with its object, or none where it has: the object's head as the
+    /// sync's last pull had it, or that no pull has had the object's
+    /// answer, the copy's head, whether it is connected, and the sync's
+    /// last error with when it happened. A tool's wait for its copy that
+    /// runs out gives these words, so it names why, and never reads the
+    /// copy as if the object held nothing
+    /// (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+    pub fn behind(&self, store: &str) -> Option<String> {
+        if self.caught_up {
+            return None;
+        }
+        let mut words =
+            format!("the copy of the store {store} has not caught up with its object: ");
+        match self.heads.object {
+            Some(object) => words.push_str(&format!(
+                "the object's head was event {object} when the sync connected"
+            )),
+            None => words.push_str("no pull of the sync has had the object's answer"),
+        }
+        match self.heads.copy {
+            0 => words.push_str(", and the copy holds none of its events"),
+            copy => words.push_str(&format!(
+                ", and the copy holds its events up to event {copy}"
+            )),
+        }
+        if !self.connected {
+            words.push_str("; the store is not connected to its object");
+        }
+        if let Some(failure) = &self.last_error {
+            words.push_str(&format!(
+                "; the sync's last error, at {}: {}",
+                stamp(failure.at),
+                failure.words
+            ));
+        }
+        Some(words)
+    }
+}
+
+/// The head of a store's object and of its copy, each the number of an
+/// event of the object's log, as LiveStore numbers it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Heads {
+    /// The number of the object's last event, as the object answered the
+    /// sync's last pull when the pull began: the last event of its first
+    /// answer, or the pull's cursor where that answer held none, and the
+    /// count of the events that the answer says remain after it. None
+    /// until a pull has had an answer that says how many remain.
+    pub object: Option<i64>,
+    /// The number of the last of the object's events that the copy holds,
+    /// as LiveStore's own pull brought them: the head that LiveStore's
+    /// session holds in the tables that the tool reads, never past the
+    /// head that its leader holds. 0 for a copy that holds none.
+    pub copy: i64,
+}
+
+impl Heads {
+    /// Whether the copy holds the object's head: a pull has had the
+    /// object's answer, and the copy's head is at it or past it.
+    pub fn caught_up(&self) -> bool {
+        self.object.is_some_and(|object| self.copy >= object)
+    }
+}
+
+/// A store's copy that has caught up with its source, as
+/// [`crate::store::OpenStore::caught_up`] answers it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaughtUp {
+    /// The store has no backend, so its copy is its own source.
+    NoBackend,
+    /// The copy holds the object's head: the heads of both.
+    At(Heads),
+}
+
+/// A store's copy that had not caught up with its object within the bound
+/// that its tool named, or before the store shut, as
+/// [`crate::store::OpenStore::caught_up`] answers it. A tool whose read
+/// needs the store's source answers that read as unreadable, in these
+/// words, and never as if the object held nothing
+/// (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotCaughtUp {
+    /// The store's id.
+    pub store: String,
+    /// The bound of the wait.
+    pub within: Duration,
+    /// The store's sync health at the end of the wait, with the object's
+    /// head and the copy's, boxed so that the answer of a wait stays small.
+    pub sync: Box<CloudSync>,
+}
+
+impl fmt::Display for NotCaughtUp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let behind = self.sync.behind(&self.store).unwrap_or_else(|| {
+            format!(
+                "the copy of the store {} has caught up with its object",
+                self.store
+            )
+        });
+        write!(f, "{behind}, after a wait of {}", spoken(self.within))
+    }
+}
+
+impl std::error::Error for NotCaughtUp {}
+
+/// `span` as a person reads a wait's bound: in seconds where it is whole
+/// seconds, and otherwise in milliseconds.
+fn spoken(span: Duration) -> String {
+    if span.subsec_nanos() == 0 {
+        let unit = if span.as_secs() == 1 {
+            "second"
+        } else {
+            "seconds"
+        };
+        format!("{} {unit}", span.as_secs())
+    } else {
+        format!("{} ms", span.as_millis())
+    }
 }
 
 /// `at` in RFC 3339, as a person reads a time in a tool's words.
@@ -155,15 +302,19 @@ pub struct SyncFailure {
 
 /// What the sync of a store with the cloud as its backend keeps while the
 /// store is open: its last failure, its token refusal, its push refusal
-/// and the object's last answer to a push, behind one lock, and the store's clock, made at its opening,
-/// that gives each failure and each push refusal its time. The header
-/// provider and the watch on LiveStore's backend write it, and the store
-/// reads it at each ask. Once the store's halt is set at its shut, it keeps
-/// and drops nothing more, so the health stays as it was at the shut
+/// and the object's last answer to a push, behind one lock, the object's
+/// head as the sync's last pull had it, on a watch that a wait for the
+/// copy follows, and the store's clock, made at its opening, that gives
+/// each failure and each push refusal its time. The header provider and
+/// the watch on LiveStore's backend write it, and the store reads it at
+/// each ask. Once the store's halt is set at its shut, it keeps and drops
+/// nothing more, so the health stays as it was at the shut
 /// (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
-/// a-refused-push-waits-on-its-copy-and-is-shown).
+/// a-refused-push-waits-on-its-copy-and-is-shown,
+/// a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
 pub(crate) struct Memory {
     kept: Mutex<Kept>,
+    object_head: watch::Sender<Option<i64>>,
     clock: Clock,
     halt: Halt,
 }
@@ -191,6 +342,7 @@ impl Memory {
     pub(crate) fn new(halt: &Halt) -> Arc<Memory> {
         Arc::new(Memory {
             kept: Mutex::default(),
+            object_head: watch::channel(None).0,
             clock: Clock::system(),
             halt: halt.clone(),
         })
@@ -263,6 +415,26 @@ impl Memory {
         self.kept().last_answer = Some(PushAnswer { words, at });
     }
 
+    /// Keeps `head` as the object's head, as a pull's first answer that
+    /// says how many events remain gives it, in place of the one before
+    /// it.
+    pub(crate) fn object_answered(&self, head: i64) {
+        if self.halt.halted() {
+            return;
+        }
+        self.object_head.send_if_modified(|kept| {
+            let moved = *kept != Some(head);
+            *kept = Some(head);
+            moved
+        });
+    }
+
+    /// The object's head that the memory keeps, on a watch that moves at
+    /// each new one.
+    pub(crate) fn object_head(&self) -> watch::Receiver<Option<i64>> {
+        self.object_head.subscribe()
+    }
+
     /// The cloud's refusal that stops the sync's token asks, while less
     /// than [`REFUSAL_KEPT_FOR`] has passed since it came. A refusal kept
     /// longer is dropped, and the sync asks again.
@@ -279,15 +451,22 @@ impl Memory {
         words
     }
 
-    /// The health of a store whose connection is `connected` and whose
-    /// leader holds `waiting` events that the cloud has not confirmed,
-    /// with the last failure, the token refusal, the push refusal and the
+    /// The health of a store whose connection is `connected`, whose
+    /// leader holds `waiting` events that the cloud has not confirmed and
+    /// whose copy holds the object's events up to `copy`, with the object's
+    /// head, the last failure, the token refusal, the push refusal and the
     /// object's last answer kept now.
-    pub(crate) fn cloud(&self, connected: bool, waiting: usize) -> CloudSync {
+    pub(crate) fn cloud(&self, connected: bool, waiting: usize, copy: i64) -> CloudSync {
+        let heads = Heads {
+            object: *self.object_head.borrow(),
+            copy,
+        };
         let kept = self.kept();
         CloudSync {
             connected,
             waiting,
+            caught_up: heads.caught_up(),
+            heads,
             last_error: kept.last_error.clone(),
             token_refusal: kept
                 .token_refusal
