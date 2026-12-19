@@ -292,13 +292,6 @@ in
     ${activate}
   '';
 
-  # rustup's proxies, which moon puts first on a task's PATH (~/.cargo/bin),
-  # run the Rust .prototools pins, not the host's rustup default: a pin
-  # other than that default is otherwise found outside its pin
-  # (tools-at-their-pinned-versions). The version is read from .prototools,
-  # which stays the one file that names it.
-  env.RUSTUP_TOOLCHAIN = (builtins.fromTOML (builtins.readFile ./.prototools)).rust;
-
   # The folder of the published schemas at the commit devenv.yaml pins,
   # read only in the Nix store: each schema weir builds from is read there
   # (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
@@ -307,11 +300,19 @@ in
   env.WEIR_PUBLISHED_SCHEMAS = "${inputs.schemas}";
 
   # The versions .prototools lists, installed on entering the shell, before
-  # enterShell activates them. A task, not part of enterShell: the script
-  # `devenv print-dev-env` prints holds enterShell and none of the tasks, so
-  # a check run sourcing it never installs.
+  # enterShell activates them. Rust is rustup's first, with the components
+  # and the target rust-toolchain.toml names: proto's own install of it
+  # leaves them out. rustup's proxies, which moon puts first on a task's
+  # PATH (~/.cargo/bin), run that file's toolchain anywhere in the tree,
+  # not the host's rustup default, and install what it lacks; no
+  # RUSTUP_TOOLCHAIN overrides the file (tools-at-their-pinned-versions). A
+  # task, not part of enterShell: the script `devenv print-dev-env` prints
+  # holds enterShell and none of the tasks, so a check run sourcing it
+  # never installs.
   tasks."weir:proto:install" = {
     exec = ''
+      cd "$(${lib.getExe pkgs.git} rev-parse --show-toplevel)"
+      ${pkgs.rustup}/bin/rustup toolchain install
       ${protoHome}
       ${proto}/bin/proto install --config-mode upwards
     '';

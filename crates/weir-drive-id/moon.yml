@@ -13,7 +13,7 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-drive-id --check'
-    inputs: &inputs ['/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:

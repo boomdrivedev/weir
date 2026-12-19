@@ -5,10 +5,11 @@
 # among them, are devenv.nix's; the packages the TypeScript part uses are
 # pnpm-workspace.yaml's catalog.
 moon = "2.6.1"
-# Rust's one pin: no other file names its version. The shell's activation
-# puts this toolchain's bin first on PATH, and check-toolchain.sh holds
-# rustc, cargo, clippy-driver and rustfmt to it
-# (tools-at-their-pinned-versions). 1.99.1 is the least release that builds
+# Rust's pin, which rust-toolchain.toml names too, for rustup, with the
+# components and the target the gate runs; check-toolchain.sh fails when
+# the two differ. The shell's activation puts this toolchain's bin first
+# on PATH, and check-toolchain.sh holds rustc, cargo, clippy-driver and
+# rustfmt to it (tools-at-their-pinned-versions). 1.99.1 is the least release that builds
 # LiveStore's Rust client, which weir-schema's tests build the generated
 # Rust against (its workspace's rust-version is 1.99).
 rust = "1.99.1"

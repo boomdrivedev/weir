@@ -1,10 +1,10 @@
 #!/bin/sh
-# Every Rust tool the gate runs is the build .prototools pins, node and
-# pnpm the releases it pins, and cargo-deny the release devenv.nix pins, on
-# every host (tools-at-their-pinned-versions). Each pin is read from the
-# one file that names it: rustc, cargo, clippy-driver and rustfmt on PATH
-# must each be the Rust build, and node, pnpm and cargo-deny on PATH each
-# its release. A tool missing, or found in another toolchain, a runner's
+# Every Rust tool the gate runs is the build .prototools pins, which
+# rust-toolchain.toml names too, with its target wasm32-unknown-unknown,
+# node and pnpm the releases .prototools pins, and cargo-deny the release
+# devenv.nix pins, on every host (tools-at-their-pinned-versions): rustc,
+# cargo, clippy-driver and rustfmt on PATH must each be the Rust build, and
+# node, pnpm and cargo-deny on PATH each its release. A tool missing, or found in another toolchain, a runner's
 # rustup default or the host's own node say, fails here, named with what
 # was found, rather than holding the tree to another version's rules.
 set -eu
@@ -16,6 +16,8 @@ fail() {
 
 pin=$(sed -n 's/^rust *= *"\(.*\)"$/\1/p' .prototools)
 [ -n "$pin" ] || fail ".prototools pins no rust"
+channel=$(sed -n 's/^channel *= *"\(.*\)"$/\1/p' rust-toolchain.toml)
+[ "$channel" = "$pin" ] || fail "rust-toolchain.toml names ${channel:-no channel}, .prototools pins $pin"
 
 # A tool the pinned toolchain lacks, with the component that brings it.
 missing() {
@@ -56,6 +58,13 @@ same() {
 same clippy-driver clippy
 same rustfmt rustfmt
 echo "rustc, cargo, clippy-driver and rustfmt are $pin"
+
+# The pinned Rust builds weir-drive-id for wasm32-unknown-unknown, where
+# Rollway's brief crate checks a drive's id in the cloud
+# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run).
+rustup target list --installed | grep -qx wasm32-unknown-unknown ||
+  fail "the pinned Rust $pin has no target wasm32-unknown-unknown: run rustup toolchain install"
+echo "rust $pin has the target wasm32-unknown-unknown"
 
 # node and pnpm, each the release .prototools pins: missing, or another
 # release, fails naming what PATH found.
