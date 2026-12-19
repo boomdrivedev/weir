@@ -59,7 +59,7 @@ hand before it is committed.
   "Checks" names the task in the fast layer [4, 11]. True when
   `devenv shell -- moon run weir:dist-cases root:lint-shell root:lint-toml root:format`
   passes.
-- [ ] 2.3 `crates/weir/moon.yml` gains `dist-x86_64-linux` and
+- [x] 2.3 `crates/weir/moon.yml` gains `dist-x86_64-linux` and
   `dist-aarch64-linux` as decision 5 gives them, with a comment that says
   why they carry no layer and why their inputs are the component's paths;
   `.gitignore` ignores `/crates/weir/dist/`, and the group `ignored` of
