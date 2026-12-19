@@ -94,8 +94,9 @@ tasks:
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
-  # which rust-toolchain.toml names too with the Linux archives' musl
-  # targets, node, pnpm, zig and cargo-zigbuild the releases it pins, and
+  # which rust-toolchain.toml names too, with its target
+  # wasm32-unknown-unknown and the Linux archives' musl targets, node,
+  # pnpm, zig and cargo-zigbuild the releases .prototools pins, and
   # cargo-deny the release devenv.nix pins, on whichever host runs the
   # gate (tools-at-their-pinned-versions). It reads the tools it checks
   # from outside the tree, so it never replays.

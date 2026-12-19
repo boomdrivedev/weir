@@ -136,8 +136,16 @@ ed25519-dalek = "2"
 # sk-ssh-ed25519 through the dalek project's Ed25519, and
 # sk-ecdsa-sha2-nistp256 through RustCrypto's P-256. It does not read a
 # passkey's signature, which weir-sign reads in its own code and verifies
-# with p256.
-ssh-key = { version = "0.6.7", features = ["ed25519", "p256"] }
+# with p256. Without its default std, whose rand_core reads the operating
+# system's random source, so weir-sign and weir-drive-id build for
+# wasm32-unknown-unknown, where Rollway's brief crate runs in the cloud
+# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run).
+ssh-key = { version = "0.6.7", default-features = false, features = [
+  "alloc",
+  "ecdsa",
+  "ed25519",
+  "p256",
+] }
 # The curve of an sk-ecdsa-sha2-nistp256 key: weir-sign verifies a
 # passkey's signature with it, and its tests sign with it as an
 # authenticator does. The release that ssh-key's p256 feature takes, so a
@@ -251,10 +259,12 @@ rustls = { version = "0.23", default-features = false, features = [
   "ring",
   "std",
 ] }
-# A random UUID of version 4, for the ids of a test's messages and notes,
-# and the UUID of version 5, which gives a host's drive's id from its id
-# key's public key (a-drive-keeps-the-id-it-was-made-with-for-life).
-uuid = { version = "1", features = ["v4", "v5"] }
+# The UUID of version 5, which gives a host's drive's id from its id key's
+# public key (a-drive-keeps-the-id-it-was-made-with-for-life). No random
+# UUID, whose random source keeps weir-drive-id from building for
+# wasm32-unknown-unknown: weir-resident's tests, which take one for the
+# ids of their messages and notes, add the feature v4 themselves.
+uuid = { version = "1", features = ["v5"] }
 # SemVer's grammar and precedence, which weir-resident's versions take
 # whole: a tool's version read as SemVer and two versions compared by
 # precedence, a prerelease below its release
