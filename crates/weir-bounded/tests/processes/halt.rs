@@ -12,9 +12,9 @@ use std::future::Future;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use weir_bounded::{output, Halt, Stopped};
+use weir_bounded::{output, output_given, Count, Halt, Stopped, GRACE};
 
-use crate::begun::{halted_once, written};
+use crate::begun::{counted_once, halted_once, written};
 
 #[test]
 fn a_halt_is_one_flag_its_clones_share() {
@@ -151,11 +151,37 @@ fn a_command_begun_with_its_halt_set_runs_no_process() {
 
 #[test]
 fn a_halt_after_the_limit_changes_nothing() {
-    // The script writes its file when its group is asked to end at the
-    // limit, and goes on: the halt is set within its grace.
-    let (ended, _folder, _file) = halted_once_written(
-        "trap 'echo asked > \"$0\"' TERM; while :; do :; done",
-        Duration::from_millis(300),
+    // The script writes its first file once it has set its trap, and its
+    // limit counts from then; it writes its second when its group is asked
+    // to end at the limit, and goes on: the halt is set within its grace.
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let (trapped, asked) = (folder.path().join("trapped"), folder.path().join("asked"));
+    let mut command =
+        sh("trap 'echo asked > \"$1\"' TERM; echo trapped > \"$0\"; while :; do :; done");
+    command.arg(&trapped).arg(&asked);
+    let halt = Halt::default();
+    let ended = counted_once(
+        || written(&trapped),
+        |count: &Count| {
+            halted_once(
+                &halt,
+                || written(&asked),
+                || {
+                    output_given(
+                        &mut command,
+                        None,
+                        Some(Duration::from_millis(300)),
+                        GRACE,
+                        u64::MAX,
+                        &halt,
+                        count,
+                        |_| {},
+                    )
+                    .expect("sh runs")
+                },
+            )
+        },
     );
     assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
+    assert!(halt.halted(), "the halt was never set within the grace");
 }

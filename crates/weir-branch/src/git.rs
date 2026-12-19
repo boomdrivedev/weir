@@ -17,7 +17,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use weir_bounded::{Halt, Stopped};
+use weir_bounded::{Count, Halt, Stopped, GRACE};
 
 /// The variables that would point git at another repository, index or
 /// object store than the one named.
@@ -167,8 +167,9 @@ impl<'a> Git<'a> {
     }
 
     /// Runs `git --git-dir <dir> <args>`, a call that reaches `remote`, as
-    /// one try to `limit` or `halt`, whichever comes first, in a process
-    /// group of its own, with nothing on its standard input. `Err` is git
+    /// one try to `limit`, counted as `count` says, or `halt`, whichever
+    /// comes first, in a process group of its own, with nothing on its
+    /// standard input. `Err` is git
     /// failing to start, or the try stopped at its limit or halted, its
     /// standard output never read; a try begun with its halt set runs no
     /// git (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
@@ -179,11 +180,21 @@ impl<'a> Git<'a> {
         remote: &str,
         limit: Duration,
         halt: &Halt,
+        count: &Count,
     ) -> Result<Ran, String> {
         let mut command = self.command();
         command.args(args).stdin(Stdio::null());
-        let ended = weir_bounded::output(&mut command, limit, halt)
-            .map_err(|error| format!("git could not be run: {error}"))?;
+        let ended = weir_bounded::output_given(
+            &mut command,
+            None,
+            Some(limit),
+            GRACE,
+            u64::MAX,
+            halt,
+            count,
+            |_| {},
+        )
+        .map_err(|error| format!("git could not be run: {error}"))?;
         let call = || {
             let verb = args
                 .first()

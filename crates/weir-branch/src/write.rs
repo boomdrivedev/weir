@@ -468,7 +468,9 @@ mod tests {
     #[test]
     fn a_write_whose_remote_never_answers() {
         let silent = Silent::new();
-        let refused = a_write(&silent.branch()).unwrap_err();
+        let refused = silent
+            .limited(|remote| a_write(&remote.branch("inbox")))
+            .unwrap_err();
         let words = weir_bounded::stopped("git push", silent::URL, Duration::from_millis(300));
         failed_at(&refused, Step::Move, &words);
         assert!(
@@ -504,7 +506,9 @@ mod tests {
         let silent = Silent::taking_pushes();
         // The push is refused, the remote's `inbox` having moved; the fetch
         // after it is ended at the remote's own limit, which its words name.
-        let refused = a_write(&silent.branch()).unwrap_err();
+        let refused = silent
+            .limited(|remote| a_write(&remote.branch("inbox")))
+            .unwrap_err();
         let words = weir_bounded::stopped("git fetch", silent::URL, Duration::from_millis(300));
         failed_at(&refused, Step::Fetch, &words);
         assert!(
