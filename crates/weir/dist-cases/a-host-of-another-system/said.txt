@@ -1,0 +1,3 @@
+dist: the archive for x86_64-linux is built on x86_64-linux alone, and this host is aarch64-darwin; it packed nothing
+archive: dist.sh packed none
+exit 1

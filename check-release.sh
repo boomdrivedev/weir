@@ -1,53 +1,84 @@
 #!/bin/sh
 # Holds timber's policy for weir, <policy>, .config/timber.toml beside this
-# script unless given, and weir's workflows, <workflows>, the folder
-# .github/workflows beside it unless given, to the spec versioning. timber
-# reads the policy at a landed revision of main
+# script unless given, weir's workflows, <workflows>, the folder
+# .github/workflows beside it unless given, and the gate's policy, <gate>,
+# .config/sluice.toml beside it unless given, to the spec versioning.
+# timber reads the policy at a landed revision of main
 # (`the-policy-is-read-from-a-landed-revision`) and versions only the
-# components it declares (`a-version-belongs-to-a-declared-component`), so
-# the file that lands says which landings make a version of weir, under
-# which tag, which bump and which signer:
-#   the component  one, named weir, that packs no output, outputs = [],
-#                  with the prefix v and no key but name, outputs, paths
-#                  and prefix, and no top-level outputs, projections or
-#                  build, each of which declares an output;
-#   its paths      Cargo.lock, Cargo.toml, crates/** and pack/**, in any
-#                  order: what a build of weir reads of its tree;
+# components it declares
+# (`a-version-belongs-to-a-declared-component@599ce9146994`), so the file
+# that lands says which landings make a version of weir, under which tag,
+# which bump and which signers, and which files each version carries:
+#   the component  one, named weir, whose outputs are
+#                  weir-x86_64-linux.tar.gz and weir-aarch64-linux.tar.gz,
+#                  each projected as file, its own bytes, with the prefix
+#                  v and no key but name, outputs, paths, prefix and
+#                  projections;
+#   its paths      Cargo.lock, Cargo.toml, crates/**, pack/**,
+#                  rust-toolchain.toml and .prototools, in any order: what
+#                  a build of weir reads of its tree, the toolchain's pins
+#                  among it;
 #   the bump       [version] gives features_always_bump_minor = true and
 #                  breaking_always_bump_major = false, and no other key;
-#   the signer     [signers.main] gives the workflow timber of
+#   the builds     [build.outputs] names for each archive, and no other
+#                  output, its dist task, weir:dist-x86_64-linux or
+#                  weir:dist-aarch64-linux, so a publish takes each archive
+#                  from the cache entry of its task's passing verdict and
+#                  builds nothing
+#                  (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`);
+#   the signers    [signers.main] gives the workflow timber of
 #                  boomdrivedev/weir on refs/heads/main and the kinds
-#                  provenance and promotion, in any order, and no other
-#                  key, and [acceptance] requires a provenance that main
-#                  signed, and no other claim, so the job that runs
-#                  timber's action signs each version and each move, and
-#                  only its versions count
-#                  (`timber-signs-in-a-ci-job-by-its-workflow-identity`).
-# It holds no other top-level key and no other signer. The folder holds
-# sluice.yml, sluice-pr.yml and timber.yml, the pool's two and timber's
-# one, and no other file
+#                  provenance and promotion, in any order
+#                  (`timber-signs-in-a-ci-job-by-its-workflow-identity@e93c0bf8dc9e`),
+#                  and [signers.forge] the workflow sluice on
+#                  refs/heads/main, the kind verdict and the checks of the
+#                  two dist tasks, in any order, each with no other key,
+#                  and no other signer;
+#   acceptance     [acceptance] requires main's provenance and forge's
+#                  verdict of each dist task, and no other claim, so only
+#                  a version that main signed and whose archives the pool
+#                  built counts
+#                  (`the-policy-names-the-artifacts-each-claim-is-asked-of@0aa230145305`).
+# It holds no other top-level key, so no installation follows a channel of
+# weir. The gate's policy has every branch's gate build each archive on
+# its own system: main and bolt/* each require both dist tasks, send each
+# by systems_for to its own system alone, linux-x64 or linux-arm64, and
+# trust forge, the pool's signer
+# (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`);
+# [pools.forge] signs as forge, with the runner ubuntu-24.04 for linux-x64
+# and ubuntu-24.04-arm for linux-arm64; and [signers.sessions] claims
+# macos-arm64 alone, so deneb never takes an archive's run. The folder
+# holds sluice.yml, sluice-pr.yml and timber.yml, the pool's two and
+# timber's one, and no other file
 # (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`,
 # `every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
 # timber.yml is the one job whose one step is timber's action
 # (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`):
 # its steps use boomdrivedev/timber-action@v1 and nothing else, no step
 # runs a command, and it gives the four permissions and the three inputs
-# of the action. `timber init actions` writes it, and sluice's own setup
-# writes the pool's two, so this check reads no more of them.
-# It reads the policy as JSON by taplo and holds the JSON by jq, the
+# of the action. sluice.yml's run job is granted packages: write and runs
+# boomdrivedev/timber-action/push@v1 given the checkout that sluice's
+# action names and the registry, so the cache entry of each archive that a
+# run built reaches timber's store
+# (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
+# `timber init actions` writes timber.yml, and sluice's own setup writes
+# the pool's two, so this check reads no more of them.
+# It reads each policy as JSON by taplo and holds the JSON by jq, the
 # releases devenv.nix pins (`tools-at-their-pinned-versions`). It reads
-# timber.yml's lines by awk, each without its comment, since no tool
-# the shell pins reads YAML. Each break is one line on standard error,
+# the workflows' lines by awk, each without its comment, since no tool the
+# shell pins reads YAML. Each break is one line on standard error,
 # release: <file>: <what>, naming the file as it was given, and it exits
-# 1 where it finds any; otherwise it says on standard output what the
-# policy declares and what the workflows run.
+# 1 where it finds any; otherwise it says on standard output what the two
+# policies declare and what the workflows run.
 set -u
 if [ $# -eq 0 ]; then
   cd "$(dirname "$0")" || exit 1
 fi
 policy=${1:-.config/timber.toml}
 workflows=${2:-.github/workflows}
+gate=${3:-.config/sluice.toml}
 workflow=$workflows/timber.yml
+pool=$workflows/sluice.yml
 
 scratch=$(mktemp -d "${SLUICE_TMP:-${TMPDIR:-/tmp}}/weir-release.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -62,33 +93,88 @@ found() {
   status=1
 }
 
-# The policy's breaks, one a line.
-program=$(
+# The TOML file $1 as JSON in $2. Where taplo cannot read it, its break is
+# in $scratch/found: taplo's words of where and why, from its first error,
+# the line and column and what it expected there, the path it names left
+# out.
+json() {
+  : >"$scratch/found"
+  taplo --colors never get -f "$1" -o json >"$2" 2>"$scratch/said" && return 0
+  where=$(sed -n 's/.*:\([0-9][0-9]*:[0-9][0-9]*\)$/\1/p' "$scratch/said" | head -n 1)
+  why=$(sed -n 's/.*\^ \(.*\)$/\1/p' "$scratch/said" | head -n 1)
+  [ -n "$why" ] || why=$(sed -n 's/^error: //p' "$scratch/said" | head -n 1)
+  [ -n "$why" ] || why=$(sed -n 's/.*error=//p' "$scratch/said" | head -n 1)
+  echo "it cannot be read as TOML: invalid TOML${where:+ at $where}${why:+, $why}" >"$scratch/found"
+  return 1
+}
+
+# The breaks of the TOML file $1, read as JSON into $2, by the jq program
+# $3, one a line in $scratch/found.
+hold() {
+  json "$1" "$2" || return 0
+  jq -r "$3" "$2" >"$scratch/found" 2>"$scratch/said" ||
+    echo "jq could not hold it: $(head -n 1 "$scratch/said")" >"$scratch/found"
+}
+
+# What both programs share: a value written as TOML, a list in words, and
+# the two archives, each with its dist task and the system it is built on.
+common=$(
   cat <<'EOF'
+def key: if test("^[A-Za-z0-9_-]+$") then . else tojson end;
 def toml:
   if type == "array" then "[" + (map(toml) | join(", ")) + "]"
-  elif type == "object" then "{ " + (to_entries | map("\(.key) = \(.value | toml)") | join(", ")) + " }"
+  elif type == "object" then "{ " + (to_entries | map("\(.key | key) = \(.value | toml)") | join(", ")) + " }"
   else tojson end;
 def listed: if length < 2 then .[0] // "" else (.[:-1] | join(", ")) + " and " + .[-1] end;
-def reads: {
-  "Cargo.lock": "the lock of the workspace, whose crates the cloud vendors to build weir",
-  "Cargo.toml": "the manifest of the workspace, which Cargo reads for what each crate takes of the workspace",
-  "crates/**": "the folder of each member of the workspace",
-  "pack/**": "the conformance pack, which weir-pack's build script builds into the crate"
-};
-def wants: {name: "weir", outputs: [], paths: (reads | keys), prefix: "v"};
-def bump: {features_always_bump_minor: true, breaking_always_bump_major: false};
-def signer: {
-  workflow: "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main",
-  kinds: ["provenance", "promotion"]
-};
-def acceptance: {require: [{kind: "provenance", signers: ["main"]}]};
+def archives: [
+  {output: "weir-x86_64-linux.tar.gz", task: "weir:dist-x86_64-linux", system: "linux-x64", runner: "ubuntu-24.04"},
+  {output: "weir-aarch64-linux.tar.gz", task: "weir:dist-aarch64-linux", system: "linux-arm64", runner: "ubuntu-24.04-arm"}
+];
 def holds($what; $key; $want):
   if has($key) | not then "\($what) gives no \($key), where it must give \($key) = \($want | toml)"
   elif .[$key] != $want then "\($what) gives \($key) = \(.[$key] | toml), where it must give \($key) = \($want | toml)"
   else empty end;
+def holds_any_order($what; $key; $want):
+  if has($key) and (.[$key] | type) == "array" and (.[$key] | sort) == ($want | sort) then empty
+  else holds($what; $key; $want) end;
 def unknown($what; $known):
   (keys - $known)[] | "\($what) gives \(.), a key that the policy does not give";
+EOF
+)
+
+# timber's policy's breaks, one a line.
+program=$common$(
+  cat <<'EOF'
+
+def reads: {
+  "Cargo.lock": "the lock of the workspace, whose crates the cloud vendors to build weir",
+  "Cargo.toml": "the manifest of the workspace, which Cargo reads for what each crate takes of the workspace",
+  "crates/**": "the folder of each member of the workspace",
+  "pack/**": "the conformance pack, which weir-pack's build script builds into the crate",
+  "rust-toolchain.toml": "the Rust and the musl targets that each archive is built with on the pool",
+  ".prototools": "the pins of the Rust, the zig and the cargo-zigbuild that each archive is built with"
+};
+def wants: {
+  name: "weir",
+  outputs: (archives | map(.output)),
+  paths: (reads | keys),
+  prefix: "v",
+  projections: (archives | map({key: .output, value: "file"}) | from_entries)
+};
+def bump: {features_always_bump_minor: true, breaking_always_bump_major: false};
+def main: {
+  workflow: "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main",
+  kinds: ["provenance", "promotion"]
+};
+def forge: {
+  workflow: "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main",
+  kinds: ["verdict"],
+  checks: (archives | map(.task))
+};
+def claims: [
+  {claim: {kind: "provenance", signers: ["main"]}, why: "main's provenance, so a version that main did not sign would count"},
+  (archives[] | {claim: {kind: "verdict", check: .task, signers: ["forge"]}, why: "forge's verdict of \(.task), so a version whose \(.output) the pool did not build would count"})
+];
 def paths:
   if (has("paths") | not) or (.paths | type) != "array" then holds("the component"; "paths"; wants.paths)
   else .paths as $p
@@ -106,9 +192,10 @@ def component:
     "it gives component = \(.component | toml), where it declares one [[component]], \"weir\""
   else .component[0]
     | holds("the component"; "name"; wants.name),
-      holds("the component"; "outputs"; wants.outputs),
+      holds_any_order("the component"; "outputs"; wants.outputs),
       paths,
       holds("the component"; "prefix"; wants.prefix),
+      holds("the component"; "projections"; wants.projections),
       unknown("the component"; wants | keys)
   end;
 def version:
@@ -121,60 +208,135 @@ def version:
       holds("[version]"; "breaking_always_bump_major"; bump.breaking_always_bump_major),
       unknown("[version]"; bump | keys)
   end;
-def outputs:
-  ("build", "outputs", "projections") as $key
-  | select(has($key))
-  | "it gives \($key), a key that the policy does not give: it declares an output, and weir packs none";
-def signers:
-  "[signers.main] with workflow = \(signer.workflow | toml) and kinds = \(signer.kinds | toml)" as $main
-  | if (.signers | type) != "object" or (.signers | has("main") | not) then
-      "it gives no [signers.main], where it must give \($main), so timber would sign the publish and the follow as no signer that the policy names"
-    elif (.signers.main | type) != "object" then
-      "it gives signers.main = \(.signers.main | toml), where it must give \($main)"
-    else .signers.main
-      | holds("[signers.main]"; "workflow"; signer.workflow),
-        (if has("kinds") and (.kinds | type) == "array" and (.kinds | sort) == (signer.kinds | sort) then empty
-         else holds("[signers.main]"; "kinds"; signer.kinds) end),
-        unknown("[signers.main]"; signer | keys)
+def build:
+  "[build.outputs] naming \(archives | map("\(.task) for \(.output)") | listed)" as $want
+  | if has("build") | not then
+      "it gives no [build], where it must give \($want), so a publish would build each archive itself"
+    elif (.build | type) != "object" or (.build.outputs | type) != "object" then
+      "it gives build = \(.build | toml), where it must give \($want)"
+    else .build
+      | unknown("[build]"; ["outputs"]),
+        (.outputs as $outputs
+          | (archives[] as $a
+              | "[build.outputs.\($a.output | tojson)]" as $what
+              | if $outputs | has($a.output) | not then
+                  "[build.outputs] names no task for \($a.output), where it names \($a.task)"
+                elif ($outputs[$a.output] | type) != "object" then
+                  "[build.outputs] gives \($a.output | tojson) = \($outputs[$a.output] | toml), where it must give \($what) with task = \($a.task | tojson)"
+                else $outputs[$a.output]
+                  | holds($what; "task"; $a.task), unknown($what; ["task"])
+                end),
+            (($outputs | keys) - (archives | map(.output)) | .[]
+              | "[build.outputs] names \(tojson), an output that weir's component does not pack"))
     end;
+def signer($name; $want; $why):
+  "[signers.\($name)] with \($want | to_entries | map("\(.key) = \(.value | toml)") | join(" and "))" as $whole
+  | if (.signers | type) != "object" or (.signers | has($name) | not) then
+      "it gives no [signers.\($name)], where it must give \($whole), \($why)"
+    elif (.signers[$name] | type) != "object" then
+      "it gives signers.\($name) = \(.signers[$name] | toml), where it must give \($whole)"
+    else .signers[$name]
+      | holds("[signers.\($name)]"; "workflow"; $want.workflow),
+        holds_any_order("[signers.\($name)]"; "kinds"; $want.kinds),
+        (if $want | has("checks") then holds_any_order("[signers.\($name)]"; "checks"; $want.checks) else empty end),
+        unknown("[signers.\($name)]"; $want | keys)
+    end;
+def signers:
+  signer("main"; main; "so timber would sign the publish and the follow as no signer that the policy names"),
+  signer("forge"; forge; "so no verdict of the pool's would count toward a version"),
+  (if (.signers | type) == "object" then
+     (.signers | keys) - ["forge", "main"] | .[] | "it gives [signers.\(key)], a signer that the policy does not name"
+   else empty end);
 def accepts:
-  "[acceptance] with require = \(acceptance.require | toml)" as $want
+  "[acceptance] with require = \(claims | map(.claim) | toml)" as $want
   | if has("acceptance") | not then
-      "it gives no [acceptance], where it must give \($want), so a version that main did not sign would count"
+      "it gives no [acceptance], where it must give \($want), so a version that main did not sign, or whose archives the pool did not build, would count"
     elif (.acceptance | type) != "object" then
       "it gives acceptance = \(.acceptance | toml), where it must give \($want)"
+    elif (.acceptance.require | type) != "array" then
+      .acceptance | holds("[acceptance]"; "require"; claims | map(.claim))
     else .acceptance
-      | holds("[acceptance]"; "require"; acceptance.require),
-        unknown("[acceptance]"; acceptance | keys)
+      | .require as $require
+      | (claims[] | select(.claim as $c | any($require[]; . == $c) | not)
+          | "[acceptance] does not require \(.claim | toml), \(.why)"),
+        ($require[] | select(. as $c | any(claims[]; .claim == $c) | not)
+          | "[acceptance] requires \(toml), a claim that the policy does not require"),
+        unknown("[acceptance]"; ["require"])
     end;
-component, version, outputs, signers, accepts
+def top:
+  unknown("it"; ["component", "version", "build", "signers", "acceptance"]);
+component, version, build, signers, accepts, top
+EOF
+)
+
+# The gate's policy's breaks, one a line.
+gates=$common$(
+  cat <<'EOF'
+
+def branch($name):
+  "[branches.\($name | key)]" as $what
+  | "[branches.\($name | key).systems_for]" as $systems
+  | if (.branches | type) != "object" or (.branches | has($name) | not) then
+      "it gives no \($what), so no merge into \($name) builds an archive, where it requires \(archives | map(.task) | listed)"
+    else .branches[$name] as $b
+      | (archives[] | select(.task as $t | any(($b.required // [])[]; . == $t) | not)
+          | "\($what) does not require \(.task), so a merge into \($name) builds no \(.output)"),
+        (archives[] as $a
+          | ($b.systems_for // {})[$a.task] as $on
+          | if $on == [$a.system] then empty
+            elif $on == null then "\($systems) sends \($a.task) to no system, where it sends it to \($a.system) alone, the pool's runner of the archive's own system"
+            else "\($systems) sends \($a.task) to \($on | toml), where it sends it to \($a.system) alone, the pool's runner of the archive's own system"
+            end),
+        (if any(($b.trust // [])[]; . == "forge") then empty
+         else "\($what) trusts \(($b.trust // []) | toml), where it trusts forge too, so it would not count forge's verdicts of the archives"
+         end)
+    end;
+def pool:
+  if (.pools | type) != "object" or (.pools | has("forge") | not) then
+    "it gives no [pools.forge], so no runner builds an archive, where it gives the pool that builds each on its own system"
+  else .pools.forge as $p
+    | ($p | holds("[pools.forge]"; "signer"; "forge")),
+      (archives[] as $a
+        | ($p.runners // {})[$a.system] as $runner
+        | if $runner == $a.runner then empty
+          elif $runner == null then "[pools.forge] gives no runner for \($a.system), which \($a.task) runs on, where it gives \($a.system) = \($a.runner | tojson)"
+          else "[pools.forge] gives \($a.system) = \($runner | toml), which \($a.task) runs on, where it gives \($a.system) = \($a.runner | tojson)"
+          end)
+  end;
+def sessions:
+  if (.signers | type) != "object" or (.signers | has("sessions") | not) then
+    "it gives no [signers.sessions], deneb's signer, where it gives one that claims macos-arm64 alone"
+  elif (.signers.sessions | type) != "object" then
+    "it gives signers.sessions = \(.signers.sessions | toml), where it gives [signers.sessions] that claims macos-arm64 alone"
+  elif .signers.sessions.systems == ["macos-arm64"] then empty
+  elif .signers.sessions | has("systems") | not then
+    "[signers.sessions] names no systems, so it would claim the archives' runs, where it claims macos-arm64 alone"
+  else
+    "[signers.sessions] gives systems = \(.signers.sessions.systems | toml), so it would claim other runs than deneb's, where it claims macos-arm64 alone"
+  end;
+branch("main"), branch("bolt/*"), pool, sessions
 EOF
 )
 
 if [ ! -f "$policy" ]; then
   echo "there is none, so timber would take the whole tree as one component, repository, under its given rule" >"$scratch/found"
-  found "$policy" "$scratch/found"
-elif ! taplo --colors never get -f "$policy" -o json >"$scratch/policy.json" 2>"$scratch/said"; then
-  # taplo's words of where and why, from its first error: the line and
-  # column, and what it expected there. The path it names is left out.
-  where=$(sed -n 's/.*:\([0-9][0-9]*:[0-9][0-9]*\)$/\1/p' "$scratch/said" | head -n 1)
-  why=$(sed -n 's/.*\^ \(.*\)$/\1/p' "$scratch/said" | head -n 1)
-  [ -n "$why" ] || why=$(sed -n 's/^error: //p' "$scratch/said" | head -n 1)
-  [ -n "$why" ] || why=$(sed -n 's/.*error=//p' "$scratch/said" | head -n 1)
-  echo "it cannot be read as TOML: invalid TOML${where:+ at $where}${why:+, $why}" >"$scratch/found"
-  found "$policy" "$scratch/found"
-elif ! jq -r "$program" "$scratch/policy.json" >"$scratch/found" 2>"$scratch/said"; then
-  echo "jq could not hold it: $(head -n 1 "$scratch/said")" >"$scratch/found"
-  found "$policy" "$scratch/found"
 else
-  found "$policy" "$scratch/found"
+  hold "$policy" "$scratch/policy.json" "$program"
 fi
+found "$policy" "$scratch/found"
+
+if [ ! -f "$gate" ]; then
+  echo "there is none, so no gate builds an archive, where main and bolt/* each build both on the pool" >"$scratch/found"
+else
+  hold "$gate" "$scratch/gate.json" "$gates"
+fi
+found "$gate" "$scratch/found"
 
 # The folder's breaks: each of the three workflows it holds that is not
 # there, and each other file, one a line.
 {
-  [ -f "$workflows/sluice.yml" ] ||
-    echo "$workflows/sluice.yml: there is none, so no run of the pool's is dispatched or signed, where the folder holds sluice.yml, sluice-pr.yml and timber.yml"
+  [ -f "$pool" ] ||
+    echo "$pool: there is none, so no run of the pool's is dispatched or signed, where the folder holds sluice.yml, sluice-pr.yml and timber.yml"
   [ -f "$workflows/sluice-pr.yml" ] ||
     echo "$workflows/sluice-pr.yml: there is none, so no pull request's head runs on the pool, where the folder holds sluice.yml, sluice-pr.yml and timber.yml"
 } >"$scratch/files"
@@ -192,11 +354,27 @@ while IFS= read -r line; do
   status=1
 done <"$scratch/files"
 
-# timber.yml's breaks, one a line. Each line is read without its comment,
-# its indent and the dash of a list item, so `uses:` and `run:` are the
-# keys of a step, and each other line is matched whole.
-steps=$(
+# Each line of a workflow without its comment, its indent and the dash of
+# a list item, so `uses:` and `run:` are the keys of a step, and each
+# other line is matched whole.
+lines=$(
   cat <<'EOF'
+/^[[:space:]]*#/ { next }
+{
+  line = $0
+  sub(/[[:space:]]+#.*$/, "", line)
+  sub(/^[[:space:]]+/, "", line)
+  sub(/[[:space:]]+$/, "", line)
+  sub(/^-[[:space:]]+/, "", line)
+  seen[line] = 1
+}
+EOF
+)
+
+# timber.yml's breaks, one a line.
+steps=$lines$(
+  cat <<'EOF'
+
 BEGIN {
   action = "boomdrivedev/timber-action@v1"
   need[1] = "contents: write"
@@ -213,15 +391,6 @@ BEGIN {
   why[6] = "the drive that a push publishes to, the action's input"
   need[7] = "credentials: ${{ secrets.TIMBER_CREDENTIALS }}"
   why[7] = "the credentials of the dispatch's installation, the action's input"
-}
-/^[[:space:]]*#/ { next }
-{
-  line = $0
-  sub(/[[:space:]]+#.*$/, "", line)
-  sub(/^[[:space:]]+/, "", line)
-  sub(/[[:space:]]+$/, "", line)
-  sub(/^-[[:space:]]+/, "", line)
-  seen[line] = 1
 }
 line ~ /^uses:/ {
   used = line
@@ -254,5 +423,33 @@ else
 fi
 found "$workflow" "$scratch/found"
 
-[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component that packs no output, over Cargo.lock, Cargo.toml, crates/** and pack/**, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. Its signer main is the workflow timber on main, of provenance and promotion, and it requires main's provenance; $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone, and timber.yml runs boomdrivedev/timber-action@v1 as its one step, with the registry, the drive and the credentials as its inputs"
+# sluice.yml's breaks, one a line: the run job's push of each build's
+# cache entry. Where it is not there, the folder's break names it.
+push=$lines$(
+  cat <<'EOF'
+
+BEGIN {
+  need[1] = "uses: boomdrivedev/timber-action/push@v1"
+  why[1] = "the step that pushes each build's cache entry to timber's store"
+  need[2] = "checkout: ${{ steps.sluice.outputs.checkout }}"
+  why[2] = "the checkout that the checks ran in, which the push reads its cache entries from"
+  need[3] = "registry: ${{ vars.TIMBER_REGISTRY }}"
+  why[3] = "the registry of timber's store, which the push writes to"
+  need[4] = "packages: write"
+  why[4] = "which lets the run job's own token push to GitHub's registry"
+}
+END {
+  for (i = 1; i <= 4; i++) {
+    if (!(need[i] in seen)) print "it holds no line " need[i] ", " why[i]
+  }
+}
+EOF
+)
+
+if [ -f "$pool" ]; then
+  awk "$push" "$pool" >"$scratch/found"
+  found "$pool" "$scratch/found"
+fi
+
+[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component of weir-x86_64-linux.tar.gz and weir-aarch64-linux.tar.gz, each packed as its own file, over Cargo.lock, Cargo.toml, crates/**, pack/**, rust-toolchain.toml and .prototools, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. weir:dist-x86_64-linux and weir:dist-aarch64-linux build the two archives. Its signer main is the workflow timber on main, of provenance and promotion, and its signer forge is the workflow sluice on main, of the verdicts of the two dist tasks; it requires main's provenance and each verdict. $gate has main and bolt/* each build both archives, each on its own system on the pool, which has a runner for linux-x64 and linux-arm64, and sessions claims macos-arm64 alone. $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone; the pool's run pushes each build's cache entry by boomdrivedev/timber-action/push@v1, and timber.yml runs boomdrivedev/timber-action@v1 as its one step, with the registry, the drive and the credentials as its inputs"
 exit $status

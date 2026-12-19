@@ -6,6 +6,10 @@
 # the bump below and renders the notes of under cliff.toml, and timber tags
 # the landed commit
 # (`a-version-is-timbers-name-for-a-landing-and-beta-and-stable-share-it`).
+# Each version carries weir-x86_64-linux.tar.gz and
+# weir-aarch64-linux.tar.gz, the weir command line that the family's jobs
+# install on GitHub's Linux runners
+# (`every-family-tool-has-a-command-line-for-each-system-and-a-site`).
 # timber's one workflow, .github/workflows/timber.yml, which `timber init
 # actions` writes from this file, publishes each landing and then follows
 # it by the one step of timber's action
@@ -13,24 +17,40 @@
 # root:release holds this file and that workflow to the spec versioning
 # (check-release.sh).
 
-# weir, the one component. It packs no output: each tool takes weir's
-# crates by git at one revision of weir
-# (`each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision`),
-# and the cloud builds the weir command from weir's source at one
-# revision, so a version is a name and a tag on the commit that main
-# landed. Its paths are what those builds read of weir's tree: the
-# workspace's manifest and lock, the folder of each member whole, and the
+# weir, the one component, whose outputs are the two Linux archives, each
+# packed as its own bytes. Each tool still takes weir's crates by git at
+# one revision of weir
+# (`each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision`).
+# No macOS archive is among them: a publish takes each archive from the
+# cache entry its verdict names, and no macOS build of timber that
+# timber-action takes can push one's entry to timber's store, so every
+# version that declared it would be refused. It comes back when timber
+# publishes that build; until then weir departs, for macOS, from
+# `every-family-tool-has-a-command-line-for-each-system-and-a-site`, as
+# sluice and timber do. weir has no site: its archives serve the family's
+# jobs, not people. Its paths are what a build of weir reads of its tree:
+# the workspace's manifest and lock, the folder of each member whole, the
 # conformance pack, which weir-pack's build script builds into the crate
-# (`a-builds-table-of-fixed-bytes-is-no-state`). So a landing of the specs,
-# the shell, the moon configuration or the TypeScript package alone makes
-# no version, and a new crate or a new case of the pack needs no change
-# here. weir has no tag, so its first version is v0.1.0, the initial
-# version timber gives.
+# (`a-builds-table-of-fixed-bytes-is-no-state`), and the toolchain's pins
+# that each archive is built with
+# (`a-components-paths-hold-every-file-its-release-is-built-from`). So a
+# landing of the specs, the shell, the moon configuration or the
+# TypeScript package alone makes no version, and a new crate or a new case
+# of the pack needs no change here. weir has no tag, so its first version
+# is v0.1.0, the initial version timber gives.
 [[component]]
 name = "weir"
-outputs = []
-paths = ["Cargo.lock", "Cargo.toml", "crates/**", "pack/**"]
+outputs = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz"]
+paths = [
+  "Cargo.lock",
+  "Cargo.toml",
+  "crates/**",
+  "pack/**",
+  "rust-toolchain.toml",
+  ".prototools",
+]
 prefix = "v"
+projections = { "weir-x86_64-linux.tar.gz" = "file", "weir-aarch64-linux.tar.gz" = "file" }
 
 # weir's bump, the family's: a feature bumps the minor version, and while
 # weir's major version is 0, a breaking change does too, where timber's
@@ -38,6 +58,26 @@ prefix = "v"
 [version]
 features_always_bump_minor = true
 breaking_always_bump_major = false
+
+# Each archive is the output of its dist task, which every branch's gate
+# runs on the pool on the archive's own system (.config/sluice.toml), and
+# whose run pushes its cache entry to timber's store
+# (.github/workflows/sluice.yml). A publish takes each archive from the
+# cache entry of its task's passing verdict and builds nothing
+# (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
+[build.outputs."weir-x86_64-linux.tar.gz"]
+task = "weir:dist-x86_64-linux"
+
+[build.outputs."weir-aarch64-linux.tar.gz"]
+task = "weir:dist-aarch64-linux"
+
+# forge, the pool's workflow sluice on main, which signs the verdict of
+# each dist task that it runs: the gate's [signers.forge] names the same
+# workflow.
+[signers.forge]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main"
+kinds = ["verdict"]
+checks = ["weir:dist-x86_64-linux", "weir:dist-aarch64-linux"]
 
 # main, the signer of each version's provenance and of each move that
 # the follow makes: the workflow timber on main, by the job's ID token
@@ -47,9 +87,22 @@ breaking_always_bump_major = false
 workflow = "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main"
 kinds = ["provenance", "promotion"]
 
-# A version of weir counts only with a provenance that main signed, so a
-# version published by hand or from another host counts for nothing. No
-# installation follows a channel of weir: each tool takes its crates by a
-# revision, and the cloud builds the weir command from one.
+# A version of weir counts only with a provenance that main signed and
+# forge's passing verdict of each dist task, each asked of its own archive
+# alone (`the-policy-names-the-artifacts-each-claim-is-asked-of`), so a
+# version published by hand or from another host, or one whose archives
+# the pool did not build and test, counts for nothing. No installation
+# follows a channel of weir: weir has no GitHub release, is in no
+# Boomdrive set and has no docs page.
 [acceptance]
-require = [{ kind = "provenance", signers = ["main"] }]
+require = [
+  { kind = "provenance", signers = [
+    "main",
+  ] },
+  { kind = "verdict", check = "weir:dist-x86_64-linux", signers = [
+    "forge",
+  ] },
+  { kind = "verdict", check = "weir:dist-aarch64-linux", signers = [
+    "forge",
+  ] },
+]

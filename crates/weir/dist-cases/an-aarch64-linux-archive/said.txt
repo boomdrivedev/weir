@@ -1,0 +1,5 @@
+dist: crates/weir/dist/weir-aarch64-linux.tar.gz holds weir: weir revision 4b825dc642cb6eb9a060e54bf8d69288fbee4904, built by dist-cases
+cargo ran: cargo zigbuild --release --locked -p weir --target aarch64-unknown-linux-musl
+cargo was given CARGO_ZIGBUILD_ZIG_PATH=<tree>/bin/zig
+archive: crates/weir/dist/weir-aarch64-linux.tar.gz holds weir
+exit 0

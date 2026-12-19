@@ -47,18 +47,35 @@ jobs:
     runs-on: ${{ inputs.runner }}
     permissions:
       contents: read
+      packages: write
     steps:
       # sluice's action at its release v1.0.0, 1d8f0b5, by its full hash,
       # since the action has no tag v1 yet: it installs sluice-a70d071,
-      # checked by its digest, and proto, since the pool names no setup,
-      # and runs the claimed run on the run's own machine
+      # checked by its digest, and proto, since the pool names no setup
+      # (.config/sluice.toml says why), and runs the claimed run on the
+      # run's own machine
       # (`a-pools-runner-holds-the-sandbox-as-the-runs-own-machine`). Its
       # post step releases the checkout and keeps the run's report as the
       # artifact sluice-run, which the sign job signs.
       - uses: boomdrivedev/sluice-action@1d8f0b597d684172bf3a7cf15592889d1210b481
         id: sluice
-        # sluice: your own steps, after the checks, in $SLUICE_CHECKOUT
-        # sluice: end of your own steps
+      # sluice: your own steps, after the checks, in $SLUICE_CHECKOUT
+      # Each build that the checks ran left with a pass, an archive among
+      # them, pushed to timber's store from the checkout they ran in, so a
+      # publish after the landing takes its cache entry and builds nothing
+      # (`a-publish-with-verdicts-asks-the-build-seam-for-nothing`), by
+      # timber's own action, which installs the timber release its v1 names
+      # on each of the pool's runners
+      # (`timbers-action-pushes-a-checks-jobs-cache-entries`). Its bindings
+      # name the store, the registry the repository's variable
+      # TIMBER_REGISTRY names, which the job's own token, given packages:
+      # write, reaches through a Docker configuration of the step's own.
+      - uses: boomdrivedev/timber-action/push@v1
+        if: ${{ !cancelled() && steps.sluice.outputs.checkout != '' }}
+        with:
+          checkout: ${{ steps.sluice.outputs.checkout }}
+          registry: ${{ vars.TIMBER_REGISTRY }}
+          # sluice: end of your own steps
   sign:
     needs: run
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
@@ -142,7 +159,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [linux-x64] # the pool's systems
+        system: [linux-arm64, linux-x64] # the pool's systems
     runs-on: ubuntu-latest
     environment: sluice
     permissions:
