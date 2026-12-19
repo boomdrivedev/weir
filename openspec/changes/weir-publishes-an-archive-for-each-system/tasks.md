@@ -44,7 +44,7 @@ hand before it is committed.
   `a-build-names-its-revision-and-takes-nothing-from-outside-its-tree`
   and `tools-at-their-pinned-versions` [1, 3]. True when
   `devenv shell -- moon run root:lint-shell` passes.
-- [ ] 2.2 `crates/weir/check-dist-cases.sh` runs `dist.sh` over each case
+- [x] 2.2 `crates/weir/check-dist-cases.sh` runs `dist.sh` over each case
   of `crates/weir/dist-cases/` with the stand-ins of decision 4, compares
   each answer with its `said.txt` and writes each with `--write`; the nine
   cases each hold their `case.toml`. Write each `said.txt` with

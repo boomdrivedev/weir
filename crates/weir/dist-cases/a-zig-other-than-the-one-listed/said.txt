@@ -1,0 +1,3 @@
+dist: zig is 0.16.0, where .prototools lists 0.17.1: <tree>/bin/zig; it packed nothing
+archive: dist.sh packed none
+exit 1

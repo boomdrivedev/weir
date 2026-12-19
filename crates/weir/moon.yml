@@ -39,6 +39,20 @@ tasks:
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
+  # dist.sh's answer over each case of dist-cases/, the two archives and
+  # each kind of refusal, compared byte for byte with the case's said.txt,
+  # so each kind of answer it gives is one case
+  # (check-dist-cases.sh;
+  # wrong-input-is-one-table-of-cases-for-each-input). Each case runs a
+  # copy of dist.sh in a scratch tree with stand-ins for the tools it
+  # calls, so it builds nothing and runs in a second, on any host. Its
+  # inputs are the script, its cases and the shell that gives taplo, jq
+  # and tar.
+  dist-cases:
+    command: 'sh crates/weir/check-dist-cases.sh'
+    inputs: ['dist.sh', 'check-dist-cases.sh', 'dist-cases/**/*', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
   # No layer, never cached and never run in CI: it runs the tests named
   # after `--`, as `moon run weir:test-files -- --test <target>`, for a
   # place at work. It is no check, so a run of some tests never stands for

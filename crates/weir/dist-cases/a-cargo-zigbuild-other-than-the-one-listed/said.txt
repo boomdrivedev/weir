@@ -1,0 +1,3 @@
+dist: cargo-zigbuild is 0.23.0, where .prototools lists 0.24.1: <tree>/cargo-home/bin/cargo-zigbuild; it packed nothing
+archive: dist.sh packed none
+exit 1
