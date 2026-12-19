@@ -23,6 +23,9 @@ tokio-tungstenite.workspace = true
 rustls.workspace = true
 weir-attach = { path = "../weir-attach" }
 weir-bounded = { path = "../weir-bounded" }
+# The one form of a drive's id, DriveId, whose check a store's opening
+# makes (a-rule-two-tools-apply-has-one-owner).
+weir-drive-id = { path = "../weir-drive-id" }
 time.workspace = true
 getrandom.workspace = true
 url.workspace = true
@@ -64,7 +67,9 @@ livestore-sync = { workspace = true, features = ["testing"] }
 # The tests' events, and the stand-in member's routes of the cloud's stage.
 serde.workspace = true
 reqwest.workspace = true
-uuid.workspace = true
+# The random ids of the tests' messages and notes, UUIDs of version 4,
+# which the workspace's uuid leaves out.
+uuid = { workspace = true, features = ["v4"] }
 # The property tests of a resident's versions: their order, the record of
 # the newest never lowered, and an older client never ending a newer
 # resident (a-rule-over-every-input-is-one-property-test).
