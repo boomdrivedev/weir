@@ -186,7 +186,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   (`a_first_head_that_the_copy_does_not_produce`). True when
   `devenv shell -- moon run resident:test-files -- tests::ledger_head`
   passes.
-- [ ] 3.5 The last head taken lies in `ledger-head` of the copy's folder,
+- [x] 3.5 The last head taken lies in `ledger-head` of the copy's folder,
   its note byte for byte, written to `ledger-head.new` and renamed into
   place, read at each take, and a file that does not read fails the
   take, naming it (design 5). `tests/ledger_head.rs` holds "A head kept
