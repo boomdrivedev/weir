@@ -61,7 +61,8 @@ echo "rustc, cargo, clippy-driver and rustfmt are $pin"
 
 # The pinned Rust builds weir-drive-id for wasm32-unknown-unknown, where
 # Rollway's brief crate checks a drive's id in the cloud
-# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run).
+# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run),
+# and weir-tree, whose tree timber's page and Boom's judge run there.
 rustup target list --installed | grep -qx wasm32-unknown-unknown ||
   fail "the pinned Rust $pin has no target wasm32-unknown-unknown: run rustup toolchain install"
 echo "rust $pin has the target wasm32-unknown-unknown"

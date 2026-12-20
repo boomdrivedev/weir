@@ -101,13 +101,24 @@ impl Body {
 /// value itself, since a body may contain a code or a token.
 pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
     let name = format!("v{VERSION}.{}", body.name());
-    let failures = match written::check(&name, value) {
+    refused_in_words(body.name(), VERSION, written::check(&name, value))
+}
+
+/// The words of a generated check's answer for the body `body` of
+/// `version`: each failing location and the keyword that failed there, and
+/// none of the value itself. Each folder of generated bodies gives its
+/// refusals in these words.
+pub(crate) fn refused_in_words(
+    body: &str,
+    version: u32,
+    answer: Result<(), Refused>,
+) -> Result<(), String> {
+    let failures = match answer {
         Ok(()) => return Ok(()),
         Err(Refused::Failed { failures, .. }) => failures,
         Err(fault) => {
             return Err(format!(
-                "{}'s schema of version {VERSION} does not build: {fault}",
-                body.name()
+                "{body}'s schema of version {version} does not build: {fault}"
             ))
         }
     };
@@ -125,8 +136,7 @@ pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
     places.sort();
     places.dedup();
     Err(format!(
-        "{} is not of its schema of version {VERSION}: {}",
-        body.name(),
+        "{body} is not of its schema of version {version}: {}",
         places.join(", ")
     ))
 }

@@ -404,9 +404,10 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 }
 
 /// The leader's sync options for a store with the backend `backend`, with
-/// the memory of its sync's health where the backend is the cloud's
-/// object, or a refusal naming the cloud's origin when its address does
-/// not parse. `tokens` is the source of the store's sync tokens that its
+/// the memory of its sync's health and the store's own source of tokens,
+/// which each take of its ledger head asks too, where the backend is the
+/// cloud's object, or a refusal naming the cloud's origin when its address
+/// does not parse. `tokens` is the source of the store's sync tokens that its
 /// opening gives: `host.toml`'s, or the tool's own, which the sync asks
 /// through [`GivenTokens`], so only where the token it holds is due
 /// (a-sync-token-is-renewed-five-minutes-before-its-end). Both backends
@@ -448,7 +449,7 @@ pub(crate) fn leader_sync(
     tokens: Option<Arc<dyn Tokens>>,
     halt: &Halt,
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
-) -> Result<(SyncOptions, Option<Arc<Memory>>), OpenError> {
+) -> Result<(SyncOptions, Option<(Arc<Memory>, Arc<TokenSource>)>), OpenError> {
     let (origin, tokens) = match (backend, tokens) {
         (Backend::Cloud { origin, .. }, Some(tokens)) => (origin, tokens),
         (Backend::Given { origin, .. }, Some(tokens)) => (
@@ -464,6 +465,7 @@ pub(crate) fn leader_sync(
         }
     };
     let memory = Memory::new(halt);
+    let source = Arc::new(TokenSource::new(tokens));
     let sync = SyncOptions {
         backend: Some(watched(
             memory.clone(),
@@ -471,7 +473,12 @@ pub(crate) fn leader_sync(
             tried_again(make(
                 url_of(origin)?.as_str(),
                 ClientOptions {
-                    upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
+                    upgrade_headers: Some(headers_from(
+                        store_id,
+                        source.clone(),
+                        halt,
+                        memory.clone(),
+                    )),
                     connect_timeout: Some(TRY_FOR),
                     ..ClientOptions::default()
                 },
@@ -483,7 +490,7 @@ pub(crate) fn leader_sync(
         on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
         ..SyncOptions::default()
     };
-    Ok((sync, Some(memory)))
+    Ok((sync, Some((memory, source))))
 }
 
 /// The backend that `make` makes, changed so that the leader can stop with
@@ -563,9 +570,51 @@ fn held(held: &Mutex<Option<SyncToken>>) -> MutexGuard<'_, Option<SyncToken>> {
     held.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A store's own source of sync tokens and the token its sync holds, which
+/// each upgrade of its socket and each take of its ledger head ask alike,
+/// by one rule: the held token while it is for the store and not due, and
+/// otherwise the source's next
+/// (a-sync-token-is-renewed-five-minutes-before-its-end).
+pub(crate) struct TokenSource {
+    tokens: Arc<dyn Tokens>,
+    holding: Mutex<Option<SyncToken>>,
+}
+
+impl TokenSource {
+    /// The source `tokens`, holding no token yet.
+    pub(crate) fn new(tokens: Arc<dyn Tokens>) -> TokenSource {
+        TokenSource {
+            tokens,
+            holding: Mutex::new(None),
+        }
+    }
+
+    /// A sync token of the store `store_id`, given the token held, ended
+    /// at once by `halt`; the token given is held from then on.
+    pub(crate) async fn token(&self, store_id: &str, halt: &Halt) -> Result<SyncToken, CallError> {
+        let kept = held(&self.holding).clone();
+        let given = self.tokens.token(store_id, kept, halt).await?;
+        *held(&self.holding) = Some(given.clone());
+        Ok(given)
+    }
+}
+
+/// [`headers_from`] a source of `tokens` of its own, which holds no token
+/// yet, as a test of the provider makes one.
+#[cfg(test)]
+pub(crate) fn headers(
+    store_id: &str,
+    tokens: Arc<dyn Tokens>,
+    halt: &Halt,
+    memory: Arc<Memory>,
+) -> UpgradeHeaders {
+    headers_from(store_id, Arc::new(TokenSource::new(tokens)), halt, memory)
+}
+
 /// Supplies the upgrade headers for each connection of the store
 /// `store_id`. Before every connection, the first and each reconnection,
-/// it awaits its ask of `tokens` in the header provider's future, on the
+/// it awaits its ask of `source`, the store's own source of tokens, in the
+/// header provider's future, on the
 /// store's runtime and with no blocking task, passing the token it holds
 /// and the store's `halt`; it keeps the token it gets back, and returns the
 /// header `authorization: Bearer <token>`. The token exists only in this
@@ -586,19 +635,20 @@ fn held(held: &Mutex<Option<SyncToken>>) -> MutexGuard<'_, Option<SyncToken>> {
 /// connection
 /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff,
 /// a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
-pub(crate) fn headers(
+///
+/// Each take of the store's ledger head asks `source` too, so it shares
+/// the token held (a-sync-token-is-renewed-five-minutes-before-its-end).
+pub(crate) fn headers_from(
     store_id: &str,
-    tokens: Arc<dyn Tokens>,
+    source: Arc<TokenSource>,
     halt: &Halt,
     memory: Arc<Memory>,
 ) -> UpgradeHeaders {
-    let holding: Arc<Mutex<Option<SyncToken>>> = Arc::default();
     let store_id = store_id.to_string();
     let halt = halt.clone();
     upgrade_headers(move || {
-        let (tokens, holding, memory, store_id, halt) = (
-            tokens.clone(),
-            holding.clone(),
+        let (source, memory, store_id, halt) = (
+            source.clone(),
             memory.clone(),
             store_id.clone(),
             halt.clone(),
@@ -612,8 +662,7 @@ pub(crate) fn headers(
             if let Some(refusal) = memory.refusal() {
                 return Err(refusal.into());
             }
-            let kept = held(&holding).clone();
-            let answer = tokens.token(&store_id, kept, &halt).await;
+            let answer = source.token(&store_id, &halt).await;
             let given = match answer {
                 Ok(given) => given,
                 Err(error) => {
@@ -629,7 +678,6 @@ pub(crate) fn headers(
                 }
             };
             let authorization = format!("Bearer {}", given.token());
-            *held(&holding) = Some(given);
             Ok(vec![("authorization".to_string(), authorization)])
         }
     })

@@ -6,7 +6,9 @@
 # (tools-at-their-pinned-versions). check-toolchain.sh holds the channel
 # to .prototools. The target wasm32-unknown-unknown builds weir-drive-id,
 # whose form of a drive's id Rollway's brief crate checks in the cloud
-# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run).
+# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run),
+# and weir-tree, whose tree of a store's log timber's page and Boom's
+# judge run there (tree:build-wasm).
 [toolchain]
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]

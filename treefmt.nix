@@ -66,6 +66,10 @@
     # out with prettyplease from the crate's schema of calls, and a test
     # compares byte for byte.
     "crates/weir-attach/src/bodies/**"
+    # weir-attach's Rust of the sync calls' bodies, which weir schema gen
+    # lays out with prettyplease from calls/sync of the pinned published
+    # copy, and a test compares byte for byte.
+    "crates/weir-attach/src/sync_bodies/**"
     # weir-resident's Rust of the cloud's test store, which weir schema gen
     # lays out with prettyplease from the store's schema, and a test
     # compares byte for byte.

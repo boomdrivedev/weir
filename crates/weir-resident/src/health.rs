@@ -4,12 +4,15 @@
 //! its token asks for an hour, the cloud's refusal of its push, which
 //! names the refused event and the cloud's reason and lasts until a push
 //! goes through, the object's last answer to a push of the store, with
-//! when it came, and whether the store's copy has caught up with its
-//! object, with the object's head and the copy's
+//! when it came, whether the store's copy has caught up with its object,
+//! with the object's head and the copy's, and, of an account's ledger
+//! copy, the head that its last take refused, with the last head it took,
+//! until a later take takes a head
 //! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
 //! a-refused-push-waits-on-its-copy-and-is-shown,
 //! a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head,
-//! a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+//! a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up,
+//! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took).
 //!
 //! The health also gives the words of what waits to go: the store, how
 //! many of its events wait, the object's last answer to a push and the
@@ -32,6 +35,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 use weir_bounded::Halt;
 
+use crate::ledger_head::HeadRefusal;
 use crate::sync::REFUSAL_KEPT_FOR;
 use crate::tasks::Clock;
 
@@ -98,6 +102,16 @@ pub struct CloudSync {
     /// was, and nothing else clears it while the store is open
     /// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
     pub last_answer: Option<PushAnswer>,
+    /// The head that the last take of an account's ledger copy refused, as
+    /// the copy's events do not give it, with the last head the copy took,
+    /// each root that the events do not give, and the time of the refusal
+    /// on the store's clock. A later refusal replaces it, the first take
+    /// that takes a head drops it, and no other take, failure or sync does
+    /// while the store is open. A store that is not a ledger copy never
+    /// holds one
+    /// (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+    /// a-refused-push-waits-on-its-copy-and-is-shown).
+    pub head_refusal: Option<HeadRefusal>,
 }
 
 impl CloudSync {
@@ -326,6 +340,7 @@ struct Kept {
     token_refusal: Option<Refusal>,
     push_refusal: Option<PushRefusal>,
     last_answer: Option<PushAnswer>,
+    head_refusal: Option<HeadRefusal>,
 }
 
 /// The cloud's refusal of the sync's token: its words, and when it came,
@@ -415,6 +430,25 @@ impl Memory {
         self.kept().last_answer = Some(PushAnswer { words, at });
     }
 
+    /// Keeps `refusal` as the head that a take of the ledger copy's head
+    /// refused, at the clock's time now, in place of the one before it,
+    /// and gives it with its time.
+    pub(crate) fn head_refused(&self, mut refusal: HeadRefusal) -> HeadRefusal {
+        refusal.at = self.clock.now();
+        if !self.halt.halted() {
+            self.kept().head_refusal = Some(refusal.clone());
+        }
+        refusal
+    }
+
+    /// Drops the head that a take refused, once a take takes a head.
+    pub(crate) fn head_taken(&self) {
+        if self.halt.halted() {
+            return;
+        }
+        self.kept().head_refusal = None;
+    }
+
     /// Keeps `head` as the object's head, as a pull's first answer that
     /// says how many events remain gives it, in place of the one before
     /// it.
@@ -474,6 +508,7 @@ impl Memory {
                 .map(|refusal| refusal.words.clone()),
             push_refusal: kept.push_refusal.clone(),
             last_answer: kept.last_answer.clone(),
+            head_refusal: kept.head_refusal.clone(),
         }
     }
 }

@@ -16,21 +16,56 @@
 //! close a client's socket right after the object answers that client's
 //! push that it is ahead, close a client's socket right after the object
 //! sends it the page of another client's push, hold a client's pulls with
-//! no answer until the test lets them go, and answer a client's next pull
-//! with its first events and the count that remains, and nothing after.
+//! no answer until the test lets them go, answer a client's next pull with
+//! its first events and the count that remains, and nothing after, answer
+//! each pull of a client with no more than a number of its first events
+//! and the count that remains, and hold each push of a client with no
+//! answer, so its events wait on the client.
+//!
+//! It also answers plain `GET`s at its origin, as the cloud answers them
+//! (a-hosts-snapshot-ask-cuts-its-account-ledger, the cloud's): the head
+//! key's address, `/.well-known/<word>/tree-head-key`, with the served line
+//! of a test seed's key, and the snapshot ask, `/sync/snapshot?storeId=<id>`,
+//! with a snapshot at its log's size whose checkpoint is a head that the
+//! seed signs over its log under `example.dev/Ledger/<store id>`, through
+//! the tree's crate. The test can have it serve another seed's key, sign
+//! with another seed, sign under another store's origin, sign a head at an
+//! older size, answer a snapshot whose event is not its head's size, sign
+//! over its log with one event changed, keep no snapshot, or answer the
+//! key's address with a status and no body. It records each `GET`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use futures::{SinkExt, StreamExt};
 use livestore_sync_cf::transport::{
     ClientMessage, GlobalEvent, PullCursor, PullRequest, PushRequest, RequestId,
 };
 use serde_json::{json, Value};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::Message;
+use weir_tree::{chain_of, Document, TreeHash};
+
+/// The seed of the key that the object serves and signs its heads with,
+/// unless the test names another: a fixed test seed that signs no real
+/// head (no-credential-in-the-repository).
+pub(crate) const SEED: [u8; 32] = [7; 32];
+
+/// A seed other than [`SEED`].
+pub(crate) const OTHER_SEED: [u8; 32] = [9; 32];
+
+/// The domain of each head's origin
+/// (weirs-test-code-names-no-tool-either).
+pub(crate) const DOMAIN: &str = "example.dev";
+
+/// The class of an account's ledger's object.
+const LEDGER_CLASS: &str = "Ledger";
 
 /// The object's backend id, which each pull's answer carries.
 const BACKEND_ID: &str = "object-1";
@@ -82,6 +117,54 @@ struct State {
     /// its first events as each names, and the count that remains after
     /// them, and then nothing.
     stalled: HashMap<String, usize>,
+    /// The tokens each of whose pulls the object answers with no more than
+    /// as many of the log's first events as each names, and the count that
+    /// remains, and then nothing.
+    past: HashMap<String, usize>,
+    /// The tokens whose pushes the object holds with no answer.
+    unpushed: HashSet<String>,
+    /// What the object answers at its key's address and to a snapshot ask.
+    heads: Heads,
+    /// Each plain `GET`: its path and query, and its `Authorization`.
+    gets: Vec<(String, Option<String>)>,
+}
+
+/// What the object answers at its key's address and to a snapshot ask.
+struct Heads {
+    /// The seed whose key the key's address serves.
+    served: [u8; 32],
+    /// The seed that signs each head.
+    signer: [u8; 32],
+    /// The store whose origin each head names, where it is not the store
+    /// asked.
+    store: Option<String>,
+    /// The size of each head, where it is not the log's.
+    size: Option<u64>,
+    /// The snapshot's event, where it is not its head's size.
+    event: Option<u64>,
+    /// The event whose arguments the log that each head is signed over
+    /// changes.
+    changed: Option<i64>,
+    /// Whether the object keeps no snapshot.
+    none: bool,
+    /// The status with which the key's address answers, with no body,
+    /// where it does not serve the key.
+    key: Option<u16>,
+}
+
+impl Default for Heads {
+    fn default() -> Heads {
+        Heads {
+            served: SEED,
+            signer: SEED,
+            store: None,
+            size: None,
+            event: None,
+            changed: None,
+            none: false,
+            key: None,
+        }
+    }
 }
 
 /// The token of an upgrade's `authorization: Bearer <token>`, or none.
@@ -165,6 +248,79 @@ impl Object {
         self.state().stalled.insert(token.to_string(), count);
     }
 
+    /// Answers each pull of the client of `token` with no more than the
+    /// first `count` events of the log, and the count that remains, and
+    /// sends that pull nothing more.
+    pub(crate) fn hold_past(&self, token: &str, count: usize) {
+        self.state().past.insert(token.to_string(), count);
+    }
+
+    /// Holds each push of the client of `token` with no answer, and takes
+    /// none of its events, so they wait on the client.
+    pub(crate) fn hold_pushes_of(&self, token: &str) {
+        self.state().unpushed.insert(token.to_string());
+    }
+
+    /// Serves the key of `seed` at the key's address.
+    pub(crate) fn serve_key_of(&self, seed: [u8; 32]) {
+        self.state().heads.served = seed;
+    }
+
+    /// Signs each head with `seed`.
+    pub(crate) fn sign_with(&self, seed: [u8; 32]) {
+        self.state().heads.signer = seed;
+    }
+
+    /// Signs each head under the origin of the store `store`, or of the
+    /// store asked where none.
+    pub(crate) fn sign_as_store(&self, store: Option<&str>) {
+        self.state().heads.store = store.map(str::to_string);
+    }
+
+    /// Signs each head at `size`, or at the log's size where none.
+    pub(crate) fn head_at(&self, size: Option<u64>) {
+        self.state().heads.size = size;
+    }
+
+    /// Answers each snapshot at the event `event`, or at its head's size
+    /// where none.
+    pub(crate) fn snapshot_at(&self, event: Option<u64>) {
+        self.state().heads.event = event;
+    }
+
+    /// Signs each head over the log with the arguments of its event
+    /// `number` changed, or over the log as it holds it where none.
+    pub(crate) fn change_event(&self, number: Option<i64>) {
+        self.state().heads.changed = number;
+    }
+
+    /// Keeps no snapshot of the store.
+    pub(crate) fn keep_no_snapshot(&self) {
+        self.state().heads.none = true;
+    }
+
+    /// Answers the key's address with `status` and no body, or with the
+    /// key where none.
+    pub(crate) fn answer_key(&self, status: Option<u16>) {
+        self.state().heads.key = status;
+    }
+
+    /// Each plain `GET` the object took: its path and query, and its
+    /// `Authorization`.
+    pub(crate) fn gets(&self) -> Vec<(String, Option<String>)> {
+        self.state().gets.clone()
+    }
+
+    /// The root of the tree over the first `size` events of the log, with
+    /// the event that the object's heads change changed.
+    pub(crate) fn root_at(&self, size: u64) -> TreeHash {
+        let state = self.state();
+        signed_log(&state)
+            .get(&size)
+            .copied()
+            .expect("the log gives the size")
+    }
+
     /// The log: each event's number, its parent's, and its note's id.
     pub(crate) fn log(&self) -> Vec<(i64, i64, String)> {
         self.state()
@@ -203,9 +359,175 @@ impl Object {
     }
 }
 
-/// Serves one socket: takes its upgrade, keeps its token, and answers each
-/// frame.
+/// The served line of the key of `seed`: the base64 of the byte 1 and the
+/// key's 32 bytes.
+fn served_line(seed: [u8; 32]) -> String {
+    let signing = ed25519_dalek::SigningKey::from_bytes(&seed);
+    STANDARD.encode([&[1u8][..], signing.verifying_key().as_bytes()].concat())
+}
+
+/// `text` signed as a C2SP signed note by `seed` under `origin`.
+pub(crate) fn signed(text: &str, seed: [u8; 32], origin: &str) -> String {
+    let signing = ed25519_dalek::SigningKey::from_bytes(&seed);
+    let public = [&[1u8][..], signing.verifying_key().as_bytes()].concat();
+    let private = [&[1u8][..], &seed[..]].concat();
+    let skey = format!(
+        "PRIVATE+KEY+{origin}+{:08x}+{}",
+        signed_note::key_id(origin, &public),
+        STANDARD.encode(private)
+    );
+    let signer = signed_note::StandardSigner::new(&skey).expect("a signer");
+    let mut note = signed_note::Note::new(text.as_bytes(), &[]).expect("a note");
+    note.add_sigs(&[&signer]).expect("a signature");
+    String::from_utf8(note.to_bytes()).expect("a note's text")
+}
+
+/// The head at `size` with `root` under `origin`, signed by `seed`, as the
+/// cloud's object writes one.
+pub(crate) fn head_note(origin: &str, size: u64, root: TreeHash, seed: [u8; 32]) -> String {
+    let root = STANDARD.encode(root.0);
+    signed(&format!("{origin}\n{size}\n{root}\n"), seed, origin)
+}
+
+/// The root of the tree over the log's first events at each size, through
+/// the tree's crate, with the event that the heads change changed.
+fn signed_log(state: &State) -> BTreeMap<u64, TreeHash> {
+    let events = state
+        .events
+        .iter()
+        .map(|event| weir_tree::Event {
+            number: u64::try_from(event.seq_num).expect("a number from 1"),
+            parent: u64::try_from(event.parent_seq_num).expect("a number from 0"),
+            name: event.name.clone(),
+            args: if state.heads.changed == Some(event.seq_num) {
+                json!({"changed": true})
+            } else {
+                event.args.clone()
+            },
+            client: event.client_id.clone(),
+            session: event.session_id.clone(),
+        })
+        .collect();
+    let document = Document {
+        store: String::new(),
+        class: String::new(),
+        events,
+        heads: Vec::new(),
+        before: Vec::new(),
+        consistency: Vec::new(),
+        included: Vec::new(),
+    };
+    chain_of(&document).roots
+}
+
+/// The first line of the request on `stream`, peeked and left in it, or
+/// none where it holds no line in its first KiB.
+async fn first_line(stream: &TcpStream) -> Option<String> {
+    let mut bytes = [0u8; 1024];
+    for _ in 0..1000 {
+        let read = stream.peek(&mut bytes).await.ok()?;
+        if read == 0 {
+            return None;
+        }
+        if let Some(end) = bytes[..read].windows(2).position(|pair| pair == b"\r\n") {
+            return Some(String::from_utf8_lossy(&bytes[..end]).into_owned());
+        }
+        if read == bytes.len() {
+            return None;
+        }
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    None
+}
+
+/// Answers one plain `GET` on `stream`, at the key's address or the
+/// snapshot ask, and records it.
+async fn answer_get(state: &Mutex<State>, stream: TcpStream) {
+    let (read, mut write) = stream.into_split();
+    let mut lines = BufReader::new(read).lines();
+    let Ok(Some(line)) = lines.next_line().await else {
+        return;
+    };
+    let path = line
+        .split_whitespace()
+        .nth(1)
+        .unwrap_or_default()
+        .to_string();
+    let mut authorization = None;
+    while let Ok(Some(header)) = lines.next_line().await {
+        if header.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = header.split_once(':') {
+            if name.trim().eq_ignore_ascii_case("authorization") {
+                authorization = Some(value.trim().to_string());
+            }
+        }
+    }
+    let (status, kind, body) = {
+        let mut state = state.lock().unwrap();
+        state.gets.push((path.clone(), authorization));
+        answered(&state, &path)
+    };
+    let head = format!(
+        "HTTP/1.1 {status} Answer\r\ncontent-type: {kind}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+        body.len()
+    );
+    let _ = write.write_all(head.as_bytes()).await;
+    let _ = write.write_all(body.as_bytes()).await;
+    let _ = write.shutdown().await;
+}
+
+/// The status, the type and the body of the object's answer to a `GET` of
+/// `path`.
+fn answered(state: &State, path: &str) -> (u16, &'static str, String) {
+    let none = |status| (status, "text/plain", String::new());
+    if path.starts_with("/.well-known/") {
+        return match state.heads.key {
+            Some(status) => none(status),
+            None => (
+                200,
+                "text/plain",
+                format!("{}\n", served_line(state.heads.served)),
+            ),
+        };
+    }
+    let Some(store) = path.strip_prefix("/sync/snapshot?storeId=") else {
+        return none(404);
+    };
+    if state.heads.none {
+        let answer = json!({"store": store, "snapshot": null});
+        return (200, "application/json", answer.to_string());
+    }
+    let roots = signed_log(state);
+    let size = state.heads.size.unwrap_or(state.events.len() as u64);
+    let root = roots.get(&size).copied().expect("the log gives the size");
+    let named = state.heads.store.as_deref().unwrap_or(store);
+    let origin = format!("{DOMAIN}/{LEDGER_CLASS}/{named}");
+    let checkpoint = head_note(&origin, size, root, state.heads.signer);
+    let answer = json!({
+        "store": store,
+        "snapshot": {
+            "event": state.heads.event.unwrap_or(size),
+            "checkpoint": checkpoint,
+            "sha256": "e59112e7e7f0085c60ee4c71e1769975424f828d9a29b0c1d7ee0a535f8580cf",
+            "size": 4096,
+            "tables": null
+        }
+    });
+    (200, "application/json", answer.to_string())
+}
+
+/// Serves one connection: a plain `GET` at the key's address or of a
+/// snapshot, or a socket, whose upgrade it takes, keeping its token, and
+/// each of whose frames it answers.
 async fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
+    let line = first_line(&stream).await.unwrap_or_default();
+    let path = line.split_whitespace().nth(1).unwrap_or_default();
+    if path.starts_with("/.well-known/") || path.starts_with("/sync/snapshot") {
+        answer_get(&state, stream).await;
+        return;
+    }
     let token: Arc<Mutex<String>> = Arc::default();
     let kept = token.clone();
     // tungstenite defines the callback's type, and its error is a whole
@@ -300,7 +622,11 @@ fn answer(
         .filter(|event| event.seq_num > from.unwrap_or(0))
         .cloned()
         .collect();
-    if let Some(count) = state.stalled.remove(token) {
+    let past = state.past.get(token).map(|past| {
+        let from = usize::try_from(from.unwrap_or(0)).unwrap_or_default();
+        past.saturating_sub(from)
+    });
+    if let Some(count) = state.stalled.remove(token).or(past) {
         let (first, rest) = after.split_at(count.min(after.len()));
         let info = json!({"_tag": "MoreKnown", "remaining": rest.len()});
         let _ = out.send(page(&id, first, &info));
@@ -329,6 +655,9 @@ fn pushed(
     id: &RequestId,
     push: PushRequest,
 ) {
+    if state.unpushed.contains(token) {
+        return;
+    }
     let head = state.events.last().map_or(0, |event| event.seq_num);
     let parent = push
         .batch
