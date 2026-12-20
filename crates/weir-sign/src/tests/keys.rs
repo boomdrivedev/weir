@@ -7,7 +7,7 @@ use base64::Engine as _;
 use sha2::{Digest as _, Sha256};
 
 use super::keygen::StandIn;
-use super::soft::{Made, SoftKey};
+use crate::soft::{Made, SoftKey};
 use crate::{fingerprint, key_line, public_key_path, signing_key, Key, Keys, SignError};
 
 #[test]

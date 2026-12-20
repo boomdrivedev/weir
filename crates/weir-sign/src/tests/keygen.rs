@@ -12,7 +12,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use super::soft::{Made, SoftKey, ABSENT};
+use crate::soft::{Made, SoftKey, ABSENT};
 use crate::{Key, Keys, Refusal, SignError, SshKeygen};
 
 const ACT: &[u8] = b"{\"act\":\"accepted\"}\n";

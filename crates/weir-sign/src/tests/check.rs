@@ -9,7 +9,7 @@
 use proptest::prelude::*;
 use ssh_key::{HashAlg, SshSig};
 
-use super::soft::{Assertion, Made, SoftKey, ABSENT, PRESENT};
+use crate::soft::{Assertion, Made, SoftKey, ABSENT, PRESENT};
 use crate::{check_key_type, signing_key, verify, PublicKey, Refusal, Touch};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;

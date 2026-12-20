@@ -5,7 +5,7 @@
 
 use ssh_key::{HashAlg, SshSig};
 
-use super::soft::{Assertion, Made, SoftKey};
+use crate::soft::{Assertion, Made, SoftKey};
 use crate::{form, signed_data, verify, Form, Touch};
 
 const ACT: &[u8] = br#"{"act":"accepted","version":"0123456789ab"}"#;

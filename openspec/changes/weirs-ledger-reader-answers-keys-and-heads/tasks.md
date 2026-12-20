@@ -23,7 +23,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
 
 ## 1. weir-sign's software keys
 
-- [ ] 1.1 `crates/weir-sign/src/tests/soft.rs` moves to `src/soft.rs`,
+- [x] 1.1 `crates/weir-sign/src/tests/soft.rs` moves to `src/soft.rs`,
   item for item, as `pub mod soft` under `#[cfg(feature = "soft")]`
   (design 9):
   - `Cargo.toml` gains the feature `soft`, which takes `ed25519-dalek`
@@ -33,7 +33,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
     run with `--all-features`.
   True when `devenv shell -- moon run sign:lint` and
   `devenv shell -- moon run sign:typecheck` pass.
-- [ ] 1.2 A test of the module holds "A software key's signature taken
+- [x] 1.2 A test of the module holds "A software key's signature taken
   by the check" (`a_software_keys_signature_taken_by_the_check`): the
   `sk-ecdsa-sha2-nistp256` key of seed 1 signs an act in `timber-key`
   with its person present, and `verify` takes it with a touch. True when
