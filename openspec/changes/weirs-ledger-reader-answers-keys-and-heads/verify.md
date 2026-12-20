@@ -1,55 +1,62 @@
 # Verify
 
 The change `weirs-ledger-reader-answers-keys-and-heads`, on
-`change/weirs-ledger-reader-answers-keys-and-heads` at `e5cb9c81`,
-against `bolt/a-host-takes-only-a-ledger-head-that-extends-its-last`.
-The work holds against the base it was cut from, `21cab874`, but the
-bolt has since landed `1b80fd9f` (#121,
-`a-restored-history-waits-for-the-ledger-to-extend-it`), and the branch
-does not merge with it. The change is not archived: it goes back to its
-apply stage to merge the bolt and resolve the conflicts.
+`change/weirs-ledger-reader-answers-keys-and-heads` at `1dc6cef9`,
+against `bolt/a-host-takes-only-a-ledger-head-that-extends-its-last` at
+`1b80fd9f`. The branch holds the bolt's head: `483c0a3a` merges it, with
+#121 (`a-restored-history-waits-for-the-ledger-to-extend-it`), and
+`1dc6cef9` gives #121's tests of a restored history the kit's fake cloud
+(task 3.6). The checks pass, every task is done, and each scenario of the
+change's specs is held by its test. The change is archived.
 
 ## The gate
 
 `sluice exec bolt/a-host-takes-only-a-ledger-head-that-extends-its-last`,
 run once, with no command after it, on the branch as it stands:
 
-    Tasks: 87 completed
-     Time: 2m 35s 192ms
+    Tasks: 87 completed (74 cached)
+     Time: 43s 60ms
 
-    passed: 87 tasks
-    recorded 87 results under their keys for e5cb9c8
+    passed: 87 tasks (74 replayed)
+    recorded 13 results under their keys for 1dc6cef
 
-It exited 0.
+It exited 0. The tasks run anew over the merged tree are weir-resident's
+and weir-ledger's format, lint, typecheck and test, and the root's
+format, `lint-licenses`, `lint-toml`, `lint-yaml` and `changes`.
+`resident:test` passed 268 tests, the 24 of `tests::restored` among
+them, and `ledger:test` passed 69.
 
 ## The base
 
-The bolt's landing of #121 changes weir-resident, which this change
-also changes. `git merge-tree --write-tree HEAD
-origin/bolt/a-host-takes-only-a-ledger-head-that-extends-its-last`
-gives three conflicts:
+The merge resolves the three conflicts with the bolt:
 
-    CONFLICT (content): Merge conflict in crates/weir-resident/Cargo.toml
-    CONFLICT (content): Merge conflict in crates/weir-resident/src/ledger_head.rs
-    CONFLICT (content): Merge conflict in crates/weir-resident/src/tests/mod.rs
+- `crates/weir-resident/Cargo.toml`: the package's description names
+  the read of the last head taken and of the events under it beside
+  #121's judge of a store's head and its restored history. `base64` is
+  the bolt's plain dependency, so the feature `kit` takes
+  `signed_note` and `ed25519-dalek` alone, and the tests' dependencies
+  on the fake cloud's crates go with `tests::object`.
+- `crates/weir-resident/src/ledger_head.rs`: `UnderHead` stands beside
+  the bolt's doc of `HeadAt`, a head of any log.
+- `crates/weir-resident/src/tests/mod.rs`: `mod object` goes, moved to
+  `kit::Cloud` by task 3.1, and the bolt's `mod restored` stays under
+  the feature `kit`.
 
-#121 also changes `crates/weir-resident/src/tests/object.rs` by 105
-lines ("have the fake object refuse upgrades, replace an event and
-record each ask"). This change moves that file to
-`src/kit/cloud.rs` (task 3.1), and git merges those lines into the
-moved file automatically. But #121's new tests still take the fake
-object from the module that this change removes:
-`src/tests/restored/mod.rs` (`use super::object::Object`) and
-`src/tests/restored/proof.rs` (`use crate::tests::object::Asked`).
-After the merge they must take `kit::Cloud` and its items.
-Neither the gate above nor this report has checked the merged tree.
+No file of the crates names `tests::object`. `src/tests/restored/mod.rs`
+takes `kit::Cloud` and `src/tests/restored/proof.rs` takes
+`kit::cloud::Asked`. The fake cloud's `refuse_upgrades_of`,
+`take_in_place`, `upgrades_of`, `asks_of` and `pushes_of` and `Asked`
+are `pub`, each of `Asked`'s fields with a doc.
+
+The bolt's specs that #121 wrote, `restored-histories` and
+`store-sync-health`, are not among this change's eight delta specs.
 
 ## OpenSpec
 
 - `openspec validate weirs-ledger-reader-answers-keys-and-heads --strict`:
   `Change 'weirs-ledger-reader-answers-keys-and-heads' is valid`.
 - `openspec instructions apply --change weirs-ledger-reader-answers-keys-and-heads --json`:
-  `state` `all_done`, 22 of 22 tasks complete, none remaining.
+  `state` `all_done`, 23 of 23 tasks complete, none remaining.
 
 ## The tasks
 
@@ -64,6 +71,7 @@ Neither the gate above nor this report has checked the merged tree.
 | 3.3 `ledger_head` | `tests::ledger_head`: `the_head_that_a_copy_took`, `a_copy_that_has_taken_no_head`, `a_kept_head_that_does_not_read_for_the_read`, `a_store_that_is_not_a_ledger_copy` | pass |
 | 3.4 `under_ledger_head` | `tests::ledger_head`: `the_events_under_the_head`, `an_event_of_the_hosts_own_under_no_head`, `a_kept_head_that_the_copys_events_do_not_give` | pass |
 | 3.5 weir-resident's docs | `tests::names`, `resident:lint` | pass |
+| 3.6 The restored history's tests on the kit's fake cloud | `tests::restored`, 24 tests, on `kit::Cloud` and `kit::cloud::Asked`; `resident:lint` | pass |
 | 4.1 weir-ledger's dependencies | `crates/weir-ledger/Cargo.toml`; `ledger:typecheck` | pass |
 | 4.2 The classes of events | `tests::teams::the_readers_classes_of_events` | pass |
 | 4.3 The one read | `Ledger::read`, `Unread`; `tests::read`: `a_synced_copy_with_no_head`, `a_copy_opened_with_no_host_toml`, `a_kept_head_that_the_copys_events_do_not_give`, `a_copy_that_is_shut` | pass |
@@ -105,18 +113,15 @@ test asserts what its scenario's THEN states:
 - `ledger-teams`: the teams come from the one read, under the head; the
   classes cover the generated list exactly once, with the stated team,
   key and head events; a failing key event refuses the teams.
-- `ledger-heads`, `resident-test-kit`, `host-calls` and
-  `person-signature`: each scenario held by its named test, as the
-  table gives.
+- `resident-test-kit`: the fake cloud's two events of its own reach the
+  attached copy with the fake's client and session, and the copy takes
+  the head at size 2.
+- `ledger-heads`, `host-calls` and `person-signature`: each scenario
+  held by its named test, as the table gives.
 
 ## Outcome
 
-The checks pass and the work holds on its own base, but the branch
-conflicts with what its bolt has landed. Archiving here would archive a
-change whose merge is not yet written and whose merged tree no check
-has run. The change goes back to its apply stage to merge
-`bolt/a-host-takes-only-a-ledger-head-that-extends-its-last` and
-resolve the conflicts in `crates/weir-resident/Cargo.toml`,
-`crates/weir-resident/src/ledger_head.rs` and
-`crates/weir-resident/src/tests/mod.rs`. It also moves the uses of
-`tests::object` in `src/tests/restored/` to `kit::Cloud`.
+The gate passes over the tree merged with the bolt, OpenSpec takes the
+change as valid with every task done, and the work meets each
+requirement and scenario of its specs. The change is archived with
+`openspec archive weirs-ledger-reader-answers-keys-and-heads --yes`.
