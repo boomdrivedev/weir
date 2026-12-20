@@ -63,11 +63,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use futures::StreamExt;
 use livestore::adapter::InMemoryAdapter;
-use livestore::{create_store, Store, StoreOptions};
-use livestore_core::{SeqNum, SyncState};
+use livestore::{create_store, ClientSession, PullItem, Store, StoreOptions};
+use livestore_core::{Payload, SeqNum, SyncState};
 use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
-use livestore_sqlite::EventQuery;
+use livestore_sqlite::{state, EventQuery};
 use livestore_sync::{Leader, Storage, SyncBackendConstructor};
 use livestore_sync_cf::make_ws_sync;
 use livestore_sync_cf::transport::ClientOptions;
@@ -589,7 +590,18 @@ pub struct Opening {
     /// that fills it
     /// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
     pub build: Build,
+    /// A step that a test runs with the store's leader after LiveStore
+    /// copies the leader's tables into the store's session and before it
+    /// reads the leader's head, so that the test forces the order in which
+    /// the leader takes an event between the two.
+    #[cfg(test)]
+    pub(crate) between: Option<Between>,
 }
+
+/// A step that a test runs with the store's leader, as
+/// [`Opening::between`] runs it.
+#[cfg(test)]
+pub(crate) type Between = Arc<dyn Fn(&Leader) + Send + Sync>;
 
 impl Opening {
     /// An opening of the store `name` for the drive `drive`, with the
@@ -616,6 +628,8 @@ impl Opening {
             attached: None,
             given: None,
             build,
+            #[cfg(test)]
+            between: None,
         }
     }
 
@@ -738,8 +752,8 @@ impl fmt::Debug for OpenStore {
 /// or lock taken, works out the store's backend, finds the store's folder,
 /// creates it, takes the folder's lock without waiting, waits until
 /// LiveStore's lock is free, reads the client id or creates and saves
-/// one, and boots LiveStore's leader on the folder and the session. The
-/// task that owns shutdown runs on `tasks` and shuts the store when `stop`
+/// one, and boots LiveStore's leader on the folder and the session, which
+/// starts at the head that its own tables hold. The task that owns shutdown runs on `tasks` and shuts the store when `stop`
 /// is cancelled or the tool shuts it, whichever comes first.
 ///
 /// The store's folder is `stores/<store id>/` of the data folder where it
@@ -834,6 +848,7 @@ pub(crate) async fn open_with(
     let leader_folder = folder.clone();
     let booted: Arc<Mutex<Option<Leader>>> = Arc::default();
     let keep = booted.clone();
+    let unread: Arc<Mutex<Option<String>>> = Arc::default();
     let adapter = InMemoryAdapter {
         client_id: client_id.clone(),
         session_id: SESSION.into(),
@@ -845,6 +860,11 @@ pub(crate) async fn open_with(
         on_leader: Some(Arc::new(move |leader| {
             *keep.lock().expect("the leader's slot") = Some(leader.clone());
         })),
+        #[cfg(test)]
+        leader_thread_proxy: opening
+            .between
+            .map(|between| head_read_after(between, booted.clone())),
+        client_session: Some(Arc::new(at_its_tables(unread.clone()))),
         ..InMemoryAdapter::default()
     }
     .build();
@@ -860,6 +880,13 @@ pub(crate) async fn open_with(
         store.shutdown(None).await;
         return Err(livestore("its leader did not boot".to_string()));
     };
+    let unread = unread.lock().expect("the head's slot").take();
+    if let Some(why) = unread {
+        store.shutdown(None).await;
+        return Err(livestore(format!(
+            "the head of its session's tables could not be read: {why}"
+        )));
+    }
 
     let health = memory.map(|memory| HealthSources {
         memory,
@@ -890,6 +917,69 @@ pub(crate) async fn open_with(
         parts,
         shut,
         ended,
+    })
+}
+
+/// The session that LiveStore's adapter makes, at the head that its own
+/// tables hold. The adapter copies the leader's tables into the session and
+/// reads the leader's head apart from them, so the leader can take events
+/// between the two. The session's head would then be past its tables, its
+/// pull would start after those events, and its tables would never hold
+/// them, while its health named them as the copy's
+/// (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up). So
+/// the session starts at the head that its tables record, and its pull
+/// leaves out each event at the pull's cursor or before it, which its
+/// tables already hold, as LiveStore's leader leaves them out of what it
+/// took before the pull began. Where the head of its tables cannot be
+/// read, `unread` keeps why, and the opening is refused.
+fn at_its_tables(
+    unread: Arc<Mutex<Option<String>>>,
+) -> impl Fn(ClientSession) -> ClientSession + Send + Sync {
+    move |mut session| {
+        match session.sqlite_db.with_conn(state::head) {
+            Ok(head) => session.leader_thread.leader_head = head,
+            Err(error) => *unread.lock().expect("the head's slot") = Some(error.to_string()),
+        }
+        let pull = session.leader_thread.pull.clone();
+        session.leader_thread.pull = Arc::new(move |cursor| {
+            pull(cursor)
+                .map(move |item| item.map(|item| after(cursor, item)))
+                .boxed()
+        });
+        session
+    }
+}
+
+/// `item`, where it advances the session, without the events at `cursor`
+/// or before it, nor their hashes.
+fn after(cursor: SeqNum, mut item: PullItem) -> PullItem {
+    if let Payload::UpstreamAdvance { new_events } = &mut item.payload {
+        new_events.retain(|event| event.seq_num.is_greater_than(&cursor));
+        item.materializer_hashes
+            .retain(|hash| hash.event_num.is_greater_than(&cursor));
+    }
+    item
+}
+
+/// The change of the proxy that LiveStore's adapter makes over the leader
+/// in `booted`: it runs `between` with the leader, and then reads the
+/// leader's head again, as the adapter reads it where the leader takes
+/// events after the adapter's copy of the leader's tables and before its
+/// read of the head.
+#[cfg(test)]
+fn head_read_after(
+    between: Between,
+    booted: Arc<Mutex<Option<Leader>>>,
+) -> livestore::adapter::ProxyOverride {
+    Arc::new(move |mut proxy| {
+        let leader = booted
+            .lock()
+            .expect("the leader's slot")
+            .clone()
+            .expect("the leader booted");
+        between(&leader);
+        proxy.leader_head = leader.sync_state().borrow().local_head;
+        proxy
     })
 }
 
