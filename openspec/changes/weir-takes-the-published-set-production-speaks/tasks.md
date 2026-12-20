@@ -73,7 +73,7 @@ written only by `weir schema gen`, never by hand.
   `devenv shell -- moon run ledger:test-files -- tests::events` and
   `devenv shell -- moon run ledger:test-files -- tests::teams::the_readers_classes_of_events`
   pass.
-- [ ] 2.2 The opening speaks ledger versions 1, 2 and 3 (design 4):
+- [x] 2.2 The opening speaks ledger versions 1, 2 and 3 (design 4):
   `SPOKEN` is `[1, 2, 3]`, and `schema()` takes the four new events,
   each with a materializer that writes nothing. The docs of `SPOKEN`,
   `spoken()` and the crate no longer say that version 3 is beta or that

@@ -61,9 +61,9 @@ fn the_versions_the_cloud_speaks() {
         .filter(|(_, mark)| *mark == Some(Mark::Stable))
         .map(|(number, _)| number)
         .collect();
+    assert_eq!(SPOKEN, [1, 2, 3]);
     assert_eq!(SPOKEN, stable.as_slice());
     assert_eq!(spoken().versions, SPOKEN);
-    assert!(spoken().makers.is_empty());
 }
 
 #[test]

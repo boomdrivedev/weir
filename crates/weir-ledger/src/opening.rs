@@ -15,11 +15,12 @@ use crate::events::{self, v1, v2, v3};
 /// Each version of the ledger's schema that the cloud speaks: each version
 /// that the pinned copy's `stores/ledger/marks.json` marks stable, which a
 /// test holds to the marks
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks). Version 3,
-/// the team events, is beta at the pinned commit, so a commit of a team
-/// event to the copy is refused, and the reader reads version 3 from the
-/// copy's log all the same.
-pub const SPOKEN: &[u32] = &[1, 2];
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks). The ledger is
+/// a signed history, so the copy speaks every stable version, and the
+/// reader reads every event that its entries hold
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format,
+/// timbers-ledger-is-one-object-for-each-account).
+pub const SPOKEN: &[u32] = &[1, 2, 3];
 
 /// The ledger as the cloud speaks it: the versions of [`SPOKEN`], the
 /// generated check of an event against its version, and no event that
@@ -61,6 +62,10 @@ pub fn schema() -> SchemaBuilder {
     let builder = nothing::<v2::LocalOwnerKeyRevoked>(builder);
     let builder = nothing::<v2::MachineKeyRegistered>(builder);
     let builder = nothing::<v2::MachineKeyRevoked>(builder);
+    let builder = nothing::<v3::DriveAccessGranted>(builder);
+    let builder = nothing::<v3::DriveAccessRemoved>(builder);
+    let builder = nothing::<v3::HostKeyRegistered>(builder);
+    let builder = nothing::<v3::LocalDomainJoined>(builder);
     let builder = nothing::<v3::TeamMade>(builder);
     let builder = nothing::<v3::TeamMemberAdded>(builder);
     let builder = nothing::<v3::TeamMemberRemoved>(builder);
