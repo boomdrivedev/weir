@@ -5,14 +5,17 @@
 //! names the refused event and the cloud's reason and lasts until a push
 //! goes through, the object's last answer to a push of the store, with
 //! when it came, whether the store's copy has caught up with its object,
-//! with the object's head and the copy's, and, of an account's ledger
-//! copy, the head that its last take refused, with the last head it took,
-//! until a later take takes a head
+//! with the object's head and the copy's, of an account's ledger copy,
+//! the head that its last take refused, with the last head it took, until
+//! a later take takes a head, and, of a copy restored behind the ledger's
+//! head, the proof that its restored history waits on, until it holds, or
+//! the restore that the proof refused, while the store is open
 //! (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
 //! a-refused-push-waits-on-its-copy-and-is-shown,
 //! a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head,
 //! a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up,
-//! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took).
+//! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+//! a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
 //!
 //! The health also gives the words of what waits to go: the store, how
 //! many of its events wait, the object's last answer to a push and the
@@ -35,7 +38,8 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 use weir_bounded::Halt;
 
-use crate::ledger_head::HeadRefusal;
+use crate::ledger_head::{HeadAt, HeadRefusal};
+use crate::restored::RestoreRefusal;
 use crate::sync::REFUSAL_KEPT_FOR;
 use crate::tasks::Clock;
 
@@ -77,6 +81,9 @@ pub struct CloudSync {
     /// it began, as [`Heads::caught_up`] says. False until a pull has had
     /// the object's answer, so a fresh copy that holds nothing yet is not
     /// caught up (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+    /// False too while a proof that its restored history waits on, or the
+    /// restore that the proof refused, stands
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
     pub caught_up: bool,
     /// The object's head and the copy's.
     pub heads: Heads,
@@ -112,6 +119,33 @@ pub struct CloudSync {
     /// (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
     /// a-refused-push-waits-on-its-copy-and-is-shown).
     pub head_refusal: Option<HeadRefusal>,
+    /// The proof that the copy's restored history waits on, from the
+    /// opening of a copy behind the ledger's head until the proof holds,
+    /// or the restore that the proof refused, for as long as the store is
+    /// open. While either stands, the copy is not caught up. A store that
+    /// its opening judged nothing of, or whose history holds the ledger's
+    /// head, never holds one
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+    /// a-refused-push-waits-on-its-copy-and-is-shown).
+    pub proof: Option<Proof>,
+}
+
+/// The proof that a synced store's restored history waits on, or the
+/// restore that it refused
+/// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Proof {
+    /// The proof waits: the store's sync is held until the object's events
+    /// after the restored head show that the ledger's head extends it.
+    Waits {
+        /// The store's head at its opening.
+        restored: HeadAt,
+        /// The ledger's head that the tool gave.
+        ledger: HeadAt,
+    },
+    /// The proof refused the restore, so the store's sync stays held while
+    /// it is open and it takes no commit.
+    Refused(RestoreRefusal),
 }
 
 impl CloudSync {
@@ -152,10 +186,12 @@ impl CloudSync {
     }
 
     /// The words of a copy of the store `store` that has not caught up
-    /// with its object, or none where it has: the object's head as the
-    /// sync's last pull had it, or that no pull has had the object's
-    /// answer, the copy's head, whether it is connected, and the sync's
-    /// last error with when it happened. A tool's wait for its copy that
+    /// with its object, or none where it has: the proof that its restored
+    /// history waits on, with both heads, or the restore that the proof
+    /// refused, where either stands, the object's head as the sync's last
+    /// pull had it, or that no pull has had the object's answer, the
+    /// copy's head, whether it is connected, and the sync's last error with
+    /// when it happened. A tool's wait for its copy that
     /// runs out gives these words, so it names why, and never reads the
     /// copy as if the object held nothing
     /// (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
@@ -165,6 +201,14 @@ impl CloudSync {
         }
         let mut words =
             format!("the copy of the store {store} has not caught up with its object: ");
+        match &self.proof {
+            Some(Proof::Waits { restored, ledger }) => words.push_str(&format!(
+                "it waits for the proof that the ledger's head at size {} with the root {} extends its head at size {} with the root {}; ",
+                ledger.size, ledger.root, restored.size, restored.root
+            )),
+            Some(Proof::Refused(refusal)) => words.push_str(&format!("{refusal}; ")),
+            None => {}
+        }
         match self.heads.object {
             Some(object) => words.push_str(&format!(
                 "the object's head was event {object} when the sync connected"
@@ -341,6 +385,7 @@ struct Kept {
     push_refusal: Option<PushRefusal>,
     last_answer: Option<PushAnswer>,
     head_refusal: Option<HeadRefusal>,
+    proof: Option<Proof>,
 }
 
 /// The cloud's refusal of the sync's token: its words, and when it came,
@@ -441,6 +486,42 @@ impl Memory {
         refusal
     }
 
+    /// Keeps the proof that the store's restored history, at `restored`,
+    /// waits on, against the ledger's head `ledger`.
+    pub(crate) fn proof_waits(&self, restored: HeadAt, ledger: HeadAt) {
+        if self.halt.halted() {
+            return;
+        }
+        self.kept().proof = Some(Proof::Waits { restored, ledger });
+    }
+
+    /// Drops the proof that waits, once it holds.
+    pub(crate) fn proof_held(&self) {
+        if self.halt.halted() {
+            return;
+        }
+        self.kept().proof = None;
+    }
+
+    /// Keeps `refusal` as the refusal of the store's restore that its proof
+    /// made, at the clock's time now, for as long as the store is open, and
+    /// gives it with its time.
+    pub(crate) fn restore_refused(&self, mut refusal: RestoreRefusal) -> RestoreRefusal {
+        refusal.at = self.clock.now();
+        if !self.halt.halted() {
+            self.kept().proof = Some(Proof::Refused(refusal.clone()));
+        }
+        refusal
+    }
+
+    /// The refusal of the store's restore that its proof made, or none.
+    pub(crate) fn restore_refusal(&self) -> Option<RestoreRefusal> {
+        match &self.kept().proof {
+            Some(Proof::Refused(refusal)) => Some(refusal.clone()),
+            _ => None,
+        }
+    }
+
     /// Drops the head that a take refused, once a take takes a head.
     pub(crate) fn head_taken(&self) {
         if self.halt.halted() {
@@ -499,7 +580,7 @@ impl Memory {
         CloudSync {
             connected,
             waiting,
-            caught_up: heads.caught_up(),
+            caught_up: heads.caught_up() && kept.proof.is_none(),
             heads,
             last_error: kept.last_error.clone(),
             token_refusal: kept
@@ -509,6 +590,7 @@ impl Memory {
             push_refusal: kept.push_refusal.clone(),
             last_answer: kept.last_answer.clone(),
             head_refusal: kept.head_refusal.clone(),
+            proof: kept.proof.clone(),
         }
     }
 }

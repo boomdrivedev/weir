@@ -41,6 +41,8 @@ mod kit;
 #[cfg(feature = "kit")]
 mod ledger_head;
 mod names;
+#[cfg(feature = "kit")]
+mod restored;
 mod run;
 mod sync;
 #[cfg(feature = "kit")]

@@ -76,6 +76,23 @@
 //! a-key-event-counts-only-with-its-domains-proof). The take and the two
 //! reads are weir-resident's, the one weir crate that keeps state
 //! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state).
+//!
+//! An open store gives its head ([`OpenStore::head`]): the size and the
+//! root of the tree over its history, its events that its object took for
+//! a synced store and every event of its log for a store with no backend,
+//! which its tool writes into the ledger after each write
+//! (each-store-writes-its-signed-head-into-the-ledger). A tool gives at
+//! each opening the newest head that the host's copy of its ledger holds
+//! for the store, and the event of its store that records a loss
+//! ([`Opening::ledger_head`], [`Opening::lost`]). Where it gives a head,
+//! the opening judges the store's history against it before it returns,
+//! with the judge of [`restored`](crate::restored): a history whose events
+//! give another root at the head's size is shut and refused, and a store
+//! with no backend that is behind the head commits one loss entry, the
+//! tool's event with weir's fields, through its own commit, and answers it
+//! from [`OpenStore::loss`]
+//! (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+//! weir-alone-spells-a-restored-historys-loss-entry).
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
@@ -98,11 +115,16 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::Origin;
 use weir_bounded::Halt;
+use weir_instance::Refused;
+use weir_tree::TreeHash;
 
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
-use crate::ledger_head::{HeadError, HeadTake};
-use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given, TokenSource};
+use crate::ledger_head::{HeadAt, HeadError, HeadTake};
+use crate::restored::{self, Loss, RestoreRefusal};
+use crate::sync::{
+    backend_of, install_tls, leader_sync, Attached, Backend, Given, Holding, SyncHold, TokenSource,
+};
 
 /// The name of the store whose copy is the account's ledger, `ledger`. It
 /// opens through [`Opening::ledger`] with the account's id in place of a
@@ -333,6 +355,53 @@ pub enum OpenError {
         /// LiveStore's error message.
         why: String,
     },
+    /// The store's history holds the ledger head's size, and its events
+    /// give another root there, so the ledger's head does not cover it. The
+    /// opening shut the store before it synced or took a commit, and its
+    /// lock went
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+    Unextended {
+        /// The store's id.
+        store: String,
+        /// The ledger's head that the tool gave.
+        ledger: HeadAt,
+        /// The root that the store's events give at the head's size.
+        root: TreeHash,
+    },
+    /// The store has no backend and holds fewer events than the ledger
+    /// head's size, so it lost the events after its restored head, and its
+    /// tool names no event that records a loss. The opening committed
+    /// nothing and shut the store, and its lock went
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+    /// weir-alone-spells-a-restored-historys-loss-entry).
+    Unrecorded {
+        /// The store's id.
+        store: String,
+        /// The store's head at its opening.
+        restored: HeadAt,
+        /// The ledger's head that the tool gave.
+        ledger: HeadAt,
+    },
+    /// The entry that records a restored history's loss was refused: the
+    /// tool's maker of its input or the store's check refused it, or the
+    /// commit failed. The opening committed nothing and shut the store,
+    /// and its lock went.
+    Entry {
+        /// The store's id.
+        store: String,
+        /// The name of the tool's event of a loss.
+        event: String,
+        /// The words of the refusal: the check's, or the commit's.
+        why: String,
+    },
+    /// The store's log did not read when the opening judged it against the
+    /// ledger's head. The opening shut the store, and its lock went.
+    Log {
+        /// The store's id.
+        store: String,
+        /// SQLite's words, as LiveStore gives them.
+        why: String,
+    },
 }
 
 impl fmt::Display for OpenError {
@@ -399,6 +468,32 @@ impl fmt::Display for OpenError {
                 "LiveStore could not open the store at {}: {why}",
                 folder.display()
             ),
+            OpenError::Unextended {
+                store,
+                ledger,
+                root,
+            } => write!(
+                f,
+                "the store {store} did not open, as the ledger's head at size {} with the root {} does not cover its history, whose events give the root {root} at size {}",
+                ledger.size, ledger.root, ledger.size
+            ),
+            OpenError::Unrecorded {
+                store,
+                restored,
+                ledger,
+            } => write!(
+                f,
+                "the store {store} did not open, as its history, restored at size {} with the root {}, is behind the ledger's head at size {} with the root {}, and its tool names no event that records the events it lost; nothing was committed",
+                restored.size, restored.root, ledger.size, ledger.root
+            ),
+            OpenError::Entry { store, event, why } => write!(
+                f,
+                "the store {store} did not open, as the entry `{event}` that records the events its restored history lost was refused: {why}; nothing was committed"
+            ),
+            OpenError::Log { store, why } => write!(
+                f,
+                "the store {store} did not open, as its log did not read when it was judged against the ledger's head: {why}"
+            ),
         }
     }
 }
@@ -443,6 +538,17 @@ pub enum CommitError {
         /// The time it was given.
         within: Duration,
     },
+    /// The store's proof refused its restore, so its sync stays held while
+    /// it is open and it takes no commit; LiveStore took none of the
+    /// commit's events
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+    /// Boxed, so that a commit's answer stays small.
+    Restore {
+        /// The store's id.
+        store: String,
+        /// The refusal of the store's restore.
+        refusal: Box<RestoreRefusal>,
+    },
 }
 
 impl fmt::Display for CommitError {
@@ -468,6 +574,10 @@ impl fmt::Display for CommitError {
                 f,
                 "the leader of the store {store} did not hold the commit within {} seconds",
                 within.as_secs()
+            ),
+            CommitError::Restore { store, refusal } => write!(
+                f,
+                "the store {store} refused the commit, as {refusal}; LiveStore took none of its events"
             ),
         }
     }
@@ -616,15 +726,52 @@ pub struct Opening {
     /// that fills it
     /// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
     pub build: Build,
+    /// The newest head that the host's copy of its ledger holds for the
+    /// store, its size and its root, or none where it holds none: for a
+    /// store with no backend, the newest head that this host wrote for the
+    /// store's name and drive; for a store whose backend is the cloud's
+    /// object, the newest head that its object wrote. The tool reads it
+    /// through weir's reader of the ledger copy
+    /// (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+    /// each-store-writes-its-signed-head-into-the-ledger). Where it is
+    /// given, the opening judges the store's history against it before the
+    /// store syncs or takes a commit; with none, it judges nothing
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+    pub ledger_head: Option<HeadAt>,
+    /// The event of the tool's store that records a restored history's
+    /// loss, its name and the tool's maker of its input, or none where the
+    /// tool names none
+    /// (weir-alone-spells-a-restored-historys-loss-entry).
+    pub lost: Option<Lost>,
+}
+
+/// The event of a tool's store that records the events that a restored
+/// history lost, as its tool names it at an opening: its name, by which
+/// weir finds each earlier entry, and the tool's maker of its input, by
+/// which weir commits the entry whose arguments it spells
+/// (weir-alone-spells-a-restored-historys-loss-entry).
+#[derive(Debug, Clone)]
+pub struct Lost {
+    /// The event's name `v<N>.<Name>`, as the tool's generated definition
+    /// gives it
+    /// (a-reader-names-each-event-by-its-stores-generated-definition).
+    pub name: String,
+    /// The tool's maker of an event's input from its name and its
+    /// arguments, as the store's generated Rust reads an event and gives
+    /// its input: `Event::read(name, args)` and then its `input`. LiveStore
+    /// builds an event's input only from a typed event, so weir takes the
+    /// tool's type of the entry to commit the arguments that it spells. The
+    /// maker's refusal refuses the entry, as the store's check does.
+    pub input: fn(&str, Value) -> Result<EventInput, Refused>,
 }
 
 impl Opening {
     /// An opening of the store `name` for the drive `drive`, with the
     /// tool's data folder and state folder `folders`, the schema `schema`,
     /// the store as the cloud speaks it `spoken`, the tool's build `build`,
-    /// no `host.toml` and no sync of the tool's own. weir adds the table
-    /// [`BUILD_TABLE`] to the schema, whose one column's default is the
-    /// build's name
+    /// no `host.toml`, no sync of the tool's own, no ledger head and no
+    /// event of a loss. weir adds the table [`BUILD_TABLE`] to the schema,
+    /// whose one column's default is the build's name
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub fn new(
         folders: &Folders,
@@ -643,6 +790,8 @@ impl Opening {
             attached: None,
             given: None,
             build,
+            ledger_head: None,
+            lost: None,
         }
     }
 
@@ -650,8 +799,10 @@ impl Opening {
     /// [`LEDGER`] with the account's id in place of a drive's, so its id is
     /// `ledger_<account>`, with the tool's data folder and state folder
     /// `folders`, the schema `schema`, the store as the cloud speaks it
-    /// `spoken`, the tool's build `build`, no `host.toml` and no sync of
-    /// the tool's own. weir adds the table [`BUILD_TABLE`] to the schema,
+    /// `spoken`, the tool's build `build`, no `host.toml`, no sync of the
+    /// tool's own, no ledger head and no event of a loss: the copy takes
+    /// its ledger's heads as its take does, and no judge of a restored
+    /// history reads it. weir adds the table [`BUILD_TABLE`] to the schema,
     /// whose one column's default is the build's name
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     /// Through a `host.toml`, it syncs where the file names the account,
@@ -689,6 +840,8 @@ pub struct OpenStore {
     ended: watch::Receiver<Ended>,
     /// The store's halt, set at its shut, which ends each of its calls.
     halt: Halt,
+    /// The loss that the store's opening recorded, or none.
+    loss: Option<Loss>,
 }
 
 /// What a store with the cloud as its backend reads its sync's health
@@ -705,6 +858,20 @@ struct HealthSources {
     states: watch::Receiver<SyncState>,
     /// The store's own source of sync tokens and the token its sync holds.
     source: Arc<TokenSource>,
+    /// The hold on its sync, and the backend that LiveStore made.
+    holding: Holding,
+}
+
+/// What the proof of a restored copy reads of the open store, each part its
+/// own, so that the proof runs on the store's tracker past the opening: the
+/// hold on its sync, the backend that LiveStore made, the memory of its
+/// sync and its halt.
+pub(crate) struct ProofSide {
+    pub(crate) store: String,
+    pub(crate) hold: SyncHold,
+    pub(crate) made: watch::Receiver<Option<std::sync::Weak<dyn livestore_sync::SyncBackend>>>,
+    pub(crate) memory: Arc<Memory>,
+    pub(crate) halt: Halt,
 }
 
 /// What a take of a ledger copy's head reads of the open store: the
@@ -904,11 +1071,12 @@ pub(crate) async fn open_with(
         return Err(livestore("its leader did not boot".to_string()));
     };
 
-    let health = synced.map(|(memory, source)| HealthSources {
-        memory,
+    let health = synced.map(|synced| HealthSources {
+        memory: synced.memory,
         connected: leader.is_connected(),
         states: leader.sync_state(),
-        source,
+        source: synced.source,
+        holding: synced.holding,
     });
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
@@ -923,7 +1091,7 @@ pub(crate) async fn open_with(
         shut.clone(),
         ended_tx,
     ));
-    Ok(OpenStore {
+    let store = OpenStore {
         id,
         folder,
         client_id,
@@ -935,7 +1103,15 @@ pub(crate) async fn open_with(
         shut,
         ended,
         halt,
-    })
+        loss: None,
+    };
+    match opening.ledger_head {
+        None => {
+            store.let_go();
+            Ok(store)
+        }
+        Some(ledger) => restored::judge(store, ledger, opening.lost.as_ref(), tasks).await,
+    }
 }
 
 impl OpenStore {
@@ -960,6 +1136,43 @@ impl OpenStore {
     /// The store's backend, which does not change while it is open.
     pub fn backend(&self) -> &Backend {
         &self.backend
+    }
+
+    /// The loss that the store's opening recorded: the restored head and
+    /// the ledger's head that its entry names, or none where the opening
+    /// recorded no entry. The tool writes the store's head into the ledger
+    /// after it, as after each write
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+    /// each-store-writes-its-signed-head-into-the-ledger).
+    pub fn loss(&self) -> Option<Loss> {
+        self.loss
+    }
+
+    /// Keeps `loss` as the loss that the store's opening recorded.
+    pub(crate) fn lost(&mut self, loss: Loss) {
+        self.loss = Some(loss);
+    }
+
+    /// Ends the hold on the store's sync, where it has a backend, so the
+    /// sync goes on as any sync does.
+    pub(crate) fn let_go(&self) {
+        if let Some(sources) = &self.health {
+            sources.holding.hold.let_go();
+        }
+    }
+
+    /// What the proof of a restored copy reads of the store, or none where
+    /// the store has no backend: the hold on its sync with the backend that
+    /// LiveStore made, the memory of its sync, and its halt.
+    pub(crate) fn proof_side(&self) -> Option<ProofSide> {
+        let sources = self.health.as_ref()?;
+        Some(ProofSide {
+            store: self.id.clone(),
+            hold: sources.holding.hold.clone(),
+            made: sources.holding.made.clone(),
+            memory: sources.memory.clone(),
+            halt: self.halt.clone(),
+        })
     }
 
     /// The store's sync health now, read with no call to the network:
@@ -1076,6 +1289,11 @@ impl OpenStore {
     /// refuses the whole commit with [`CommitError::Unfit`], naming the
     /// event's place, its name and why, and LiveStore takes none of them
     /// (a-refused-push-waits-on-its-copy-and-is-shown).
+    ///
+    /// A store whose proof refused its restore refuses each commit, after a
+    /// shut store's refusal, with [`CommitError::Restore`], naming the
+    /// refusal, and LiveStore takes none of its events
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
     pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
         let store_id = || self.id.clone();
         let taken = parts(&self.parts).clone();
@@ -1085,6 +1303,16 @@ impl OpenStore {
                 why: "the store is shut".to_string(),
             });
         };
+        if let Some(refusal) = self
+            .health
+            .as_ref()
+            .and_then(|sources| sources.memory.restore_refusal())
+        {
+            return Err(CommitError::Restore {
+                store: store_id(),
+                refusal: Box::new(refusal),
+            });
+        }
         for (at, event) in events.iter().enumerate() {
             check(
                 &self.spoken,
@@ -1297,6 +1525,38 @@ impl OpenStore {
             halt: &self.halt,
             shut: &self.shut,
         })
+    }
+
+    /// The store's head: the number of the events of its history and the
+    /// root of the tree over them, through the tree's crate. A store whose
+    /// backend is the cloud's object, or a sync of its tool's own, has as
+    /// its history its events that its object took, up to the leader's
+    /// upstream head, in the log's order; a store with no backend has every
+    /// event of its log. Neither holds an event that LiveStore keeps on the
+    /// client alone. The tool writes this head into the ledger after each
+    /// write of a store kept on its host, and the judge of a restored
+    /// history computes the store's head the same way, so the two never
+    /// differ by how each was made
+    /// (each-store-writes-its-signed-head-into-the-ledger,
+    /// a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+    /// a-capability-is-built-once-in-the-context-responsible-for-it).
+    ///
+    /// A store that is shut refuses with [`ReadError::Shut`], and a log that
+    /// SQLite cannot read with [`ReadError::Log`], each naming the store.
+    pub fn head(&self) -> Result<HeadAt, ReadError> {
+        Ok(restored::head(&self.history()?))
+    }
+
+    /// The store's history, as [`OpenStore::head`] reads it, its events as
+    /// the tree's crate reads an event.
+    pub(crate) fn history(&self) -> Result<Vec<weir_tree::Event>, ReadError> {
+        let until = match &self.health {
+            Some(sources) => {
+                u64::try_from(sources.states.borrow().upstream_head.global).unwrap_or_default()
+            }
+            None => u64::MAX,
+        };
+        self.synced_events(until)
     }
 
     /// Each event of the store's log up to the event `until` of its object,
