@@ -22,16 +22,45 @@ use crate::events::{self, v1, v2, v3};
 /// timbers-ledger-is-one-object-for-each-account).
 pub const SPOKEN: &[u32] = &[1, 2, 3];
 
+/// Each event of the pinned set whose maker the cloud's definition of the
+/// ledger names, by its generated name, with the field that names the
+/// maker. The cloud takes such an event only from the principal that the
+/// field names, so the copy's commit refuses a host's event whose field
+/// names another, before it waits on the copy
+/// (an-event-that-names-its-maker-is-pushed-by-its-maker,
+/// weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
+const MAKERS: &[(&str, &str)] = &[
+    (<v1::HeadWritten as Event>::NAME, "host"),
+    (<v1::DriveStarted as Event>::NAME, "member"),
+    (<v1::FirstKeyRegistered as Event>::NAME, "member"),
+    (<v1::FirstRoleRegistered as Event>::NAME, "member"),
+    (<v1::MemberKeyRegistered as Event>::NAME, "member"),
+    (<v3::LocalDomainJoined as Event>::NAME, "member"),
+    (<v1::MemberKeyRevoked as Event>::NAME, "by"),
+    (<v1::RoleGranted as Event>::NAME, "by"),
+    (<v1::RoleRemoved as Event>::NAME, "by"),
+    (<v2::MachineKeyRegistered as Event>::NAME, "by"),
+    (<v2::MachineKeyRevoked as Event>::NAME, "by"),
+    (<v3::DriveAccessGranted as Event>::NAME, "by"),
+    (<v3::DriveAccessRemoved as Event>::NAME, "by"),
+    (<v3::TeamMade as Event>::NAME, "by"),
+    (<v3::TeamMemberAdded as Event>::NAME, "by"),
+    (<v3::TeamMemberRemoved as Event>::NAME, "by"),
+    (<v3::TeamRemoved as Event>::NAME, "by"),
+    (<v3::TeamRenamed as Event>::NAME, "by"),
+];
+
 /// The ledger as the cloud speaks it: the versions of [`SPOKEN`], the
-/// generated check of an event against its version, and no event that
-/// names its maker, as the ledger's object writes each event and no host
-/// pushes one (each-tool-offers-only-schema-versions-the-cloud-speaks,
+/// generated check of an event against its version, and each event's
+/// maker as the cloud's definition of the ledger names it
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
+/// an-event-that-names-its-maker-is-pushed-by-its-maker,
 /// weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
 pub fn spoken() -> Spoken {
     Spoken {
         versions: SPOKEN,
         check: events::check,
-        makers: &[],
+        makers: MAKERS,
     }
 }
 

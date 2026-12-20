@@ -86,7 +86,7 @@ written only by `weir schema gen`, never by hand.
   `devenv shell -- moon run ledger:test-files -- tests::opening::the_versions_the_cloud_speaks`
   and `devenv shell -- moon run ledger:test-files -- tests::read`, whose
   copies open with `schema()`, pass.
-- [ ] 2.3 The spoken ledger names each maker as the cloud does (design
+- [x] 2.3 The spoken ledger names each maker as the cloud does (design
   5): `spoken().makers` lists the eighteen events and fields of design
   5's table, each event by its generated type, `<v1::HeadWritten as Event>::NAME`,
   with a doc naming `an-event-that-names-its-maker-is-pushed-by-its-maker`

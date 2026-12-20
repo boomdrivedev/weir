@@ -1,6 +1,7 @@
 //! The crate's tests of its logic, as units: the fold of team events over
 //! entries built in the test, and the copy opened in the scratch folders of
-//! a `tempfile` folder, with no `host.toml`, reaching no network
+//! a `tempfile` folder, with no `host.toml` or with one whose source of
+//! sync tokens refuses each ask, reaching no network
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 use std::ffi::OsString;

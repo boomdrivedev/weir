@@ -3646,6 +3646,8 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "weir-attach",
+ "weir-bounded",
  "weir-instance",
  "weir-resident",
  "weir-schema",
