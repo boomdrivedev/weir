@@ -8,10 +8,12 @@ use proptest::prelude::*;
 use ssh_key::public::KeyData;
 use ssh_key::PublicKey;
 
+use serde_json::Value;
+
 use super::log::{line, person, plain, Log};
-use super::{member, runtime};
+use super::{at, made, member, runtime, team};
 use crate::keys::{Change, Keys, Step};
-use crate::{At, Held, Principal, StandingKey};
+use crate::{At, Fault, Held, Principal, StandingKey, Unread};
 
 /// The member `m<n>` as a principal.
 fn m(n: u32) -> Principal {
@@ -232,4 +234,187 @@ fn a_key_line_is_compared_by_its_key() {
     })
     .unwrap();
     assert!(keys.holder(key.key_data(), 2).is_some());
+}
+
+/// The refusal of the read of a copy that took the head over `log`.
+async fn refusal(log: &Log) -> Unread {
+    let scene = log.taken().await;
+    let unread = scene.read().expect_err("the copy is refused whole");
+    scene.end().await;
+    unread
+}
+
+/// Asserts that `unread` refuses the copy whole at the entry `number` of
+/// `event`, for `why`, and that its words name each of `named`.
+fn assert_entry(unread: &Unread, number: i64, event: &str, why: &Fault, named: &[&str]) {
+    assert_eq!(
+        unread,
+        &Unread::Entry {
+            number,
+            event: event.to_string(),
+            why: why.clone(),
+        }
+    );
+    let words = unread.to_string();
+    assert!(words.contains("no team, no key and no head"), "{words}");
+    for named in [format!("`{number}`"), format!("`{event}`")]
+        .iter()
+        .map(String::as_str)
+        .chain(named.iter().copied())
+    {
+        assert!(words.contains(named), "{words} names no {named}");
+    }
+}
+
+/// A `v3.TeamMade` of `release`, so that a refusal is seen to take the
+/// teams too.
+fn release() -> Value {
+    made(&team(1), "release", &at("09:00"))
+}
+
+#[test]
+fn a_wrong_previous() {
+    runtime().block_on(async {
+        let (a, b) = (person(1), person(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.push("v3.TeamMade", release());
+        let (first, other) = (log.digest(1), log.digest(2));
+        log.set_last(&member(1), &other);
+        assert_eq!(log.member_key(&member(1), &b, &a), 3);
+        let unread = refusal(&log).await;
+        let why = Fault::Chain {
+            principal: m(1),
+            named: Some(other.clone()),
+            last: Some(first),
+        };
+        assert_entry(&unread, 3, "v1.MemberKeyRegistered", &why, &[&other]);
+    });
+}
+
+#[test]
+fn a_second_first_key() {
+    runtime().block_on(async {
+        let mut log = Log::new();
+        log.first_key(&member(1), &person(1));
+        log.first_key(&member(1), &person(2));
+        let unread = refusal(&log).await;
+        let why = Fault::Chain {
+            principal: m(1),
+            named: None,
+            last: Some(log.digest(1)),
+        };
+        assert_entry(
+            &unread,
+            2,
+            "v1.FirstKeyRegistered",
+            &why,
+            &["has key events already"],
+        );
+    });
+}
+
+#[test]
+fn a_key_registered_for_a_second_member() {
+    runtime().block_on(async {
+        let (a, k, c) = (person(1), person(2), person(3));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        assert_eq!(log.member_key(&member(1), &k, &a), 2);
+        log.first_key(&member(2), &c);
+        assert_eq!(log.member_key(&member(2), &k, &c), 4);
+        let unread = refusal(&log).await;
+        let why = Fault::HeldAlready {
+            key: line(&k),
+            holder: m(1),
+        };
+        assert_entry(
+            &unread,
+            4,
+            "v1.MemberKeyRegistered",
+            &why,
+            &[&line(&k), &member(1)],
+        );
+    });
+}
+
+#[test]
+fn a_revocation_of_a_key_never_held() {
+    runtime().block_on(async {
+        let (a, x) = (person(1), person(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        assert_eq!(log.revoke_member_key(&member(1), &x, &a), 2);
+        let unread = refusal(&log).await;
+        let why = Fault::NotHeld {
+            key: line(&x),
+            principal: m(1),
+        };
+        assert_entry(&unread, 2, "v1.MemberKeyRevoked", &why, &[&line(&x)]);
+    });
+}
+
+#[test]
+fn a_machines_keys() {
+    runtime().block_on(async {
+        let (a, d) = (person(1), plain(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.nothing();
+        assert_eq!(log.machine_key("deploy", &d, 2, &member(1), &a), 3);
+        log.nothing();
+        assert_eq!(log.revoke_machine_key("deploy", &d, 4, &member(1), &a), 5);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let deploy = Principal::Machine("deploy".to_string());
+        let at_four = ledger.keys(&deploy, At::Entry(4)).unwrap().value;
+        assert_eq!(standing(&at_four), [(data(&d.public_key()), 3)]);
+        assert_eq!(ledger.keys(&deploy, At::Head).unwrap().value, []);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_head_that_is_not_its_entrys_digest() {
+    runtime().block_on(async {
+        let a = person(1);
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.nothing();
+        let mut args = log.machine_key_args("deploy", &plain(2), 2, &member(1), &a);
+        let wrong = log.digest(1);
+        args["head"] = Value::from(wrong.clone());
+        assert_eq!(log.push_key("deploy", "v2.MachineKeyRegistered", args), 3);
+        let unread = refusal(&log).await;
+        let why = Fault::MachineHead {
+            size: 2,
+            head: wrong.clone(),
+        };
+        assert_entry(
+            &unread,
+            3,
+            "v2.MachineKeyRegistered",
+            &why,
+            &["size 2", &wrong],
+        );
+    });
+}
+
+#[test]
+fn a_size_that_does_not_come_before_its_event() {
+    runtime().block_on(async {
+        let a = person(1);
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.nothing();
+        let mut args = log.machine_key_args("deploy", &plain(2), 2, &member(1), &a);
+        args["size"] = Value::from(3);
+        assert_eq!(log.push_key("deploy", "v2.MachineKeyRegistered", args), 3);
+        let unread = refusal(&log).await;
+        let why = Fault::MachineHead {
+            size: 3,
+            head: log.digest(2),
+        };
+        assert_entry(&unread, 3, "v2.MachineKeyRegistered", &why, &["size 3"]);
+    });
 }

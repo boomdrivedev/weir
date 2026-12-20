@@ -110,6 +110,12 @@ impl Log {
         self.digest(1)
     }
 
+    /// Makes `digest` the last key event of `of`, as the next key event of
+    /// `of` names it.
+    pub(crate) fn set_last(&mut self, of: &str, digest: &str) {
+        self.last.insert(of.to_string(), digest.to_string());
+    }
+
     /// The digest of the last key event of `of`.
     pub(crate) fn last(&self, of: &str) -> String {
         self.last

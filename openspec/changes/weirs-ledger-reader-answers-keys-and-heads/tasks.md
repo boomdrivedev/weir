@@ -194,7 +194,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   - "Keys asked past the head" (`keys_asked_past_the_head`).
   True when `devenv shell -- moon run ledger:test-files -- tests::keys`
   and `devenv shell -- moon run ledger:test-files -- tests::read` pass.
-- [ ] 5.2 The fold checks each key event's order (design 6): the chain,
+- [x] 5.2 The fold checks each key event's order (design 6): the chain,
   no key twice, a revocation's key, and the machine's `size` and `head`.
   Each fault is a `Fault` variant, whose text names ids, keys and
   digests and never a signature. `src/tests/keys.rs` holds seven
