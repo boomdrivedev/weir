@@ -70,7 +70,7 @@ event `v2.HistoryRestored` of the tests' own schema
   True when
   `devenv shell -- moon run resident:test-files -- tests::restored::opening`
   passes.
-- [ ] 2.3 A store with no backend that the judge finds behind commits the
+- [x] 2.3 A store with no backend that the judge finds behind commits the
   loss entry through its own commit and answers it from
   `OpenStore::loss()`; with no `lost` the opening shuts the store and
   fails with `OpenError::Unrecorded`, and an entry that the store's check

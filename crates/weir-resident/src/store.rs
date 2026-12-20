@@ -71,6 +71,23 @@
 //! (a-refused-push-waits-on-its-copy-and-is-shown). The take is
 //! weir-resident's, the one weir crate that keeps state
 //! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state).
+//!
+//! An open store gives its head ([`OpenStore::head`]): the size and the
+//! root of the tree over its history, its events that its object took for
+//! a synced store and every event of its log for a store with no backend,
+//! which its tool writes into the ledger after each write
+//! (each-store-writes-its-signed-head-into-the-ledger). A tool gives at
+//! each opening the newest head that the host's copy of its ledger holds
+//! for the store, and the event of its store that records a loss
+//! ([`Opening::ledger_head`], [`Opening::lost`]). Where it gives a head,
+//! the opening judges the store's history against it before it returns,
+//! with the judge of [`restored`](crate::restored): a history whose events
+//! give another root at the head's size is shut and refused, and a store
+//! with no backend that is behind the head commits one loss entry, the
+//! tool's event with weir's fields, through its own commit, and answers it
+//! from [`OpenStore::loss`]
+//! (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+//! weir-alone-spells-a-restored-historys-loss-entry).
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
@@ -344,6 +361,32 @@ pub enum OpenError {
         /// The root that the store's events give at the head's size.
         root: TreeHash,
     },
+    /// The store has no backend and holds fewer events than the ledger
+    /// head's size, so it lost the events after its restored head, and its
+    /// tool names no event that records a loss. The opening committed
+    /// nothing and shut the store, and its lock went
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+    /// weir-alone-spells-a-restored-historys-loss-entry).
+    Unrecorded {
+        /// The store's id.
+        store: String,
+        /// The store's head at its opening.
+        restored: HeadAt,
+        /// The ledger's head that the tool gave.
+        ledger: HeadAt,
+    },
+    /// The entry that records a restored history's loss was refused: the
+    /// tool's maker of its input or the store's check refused it, or the
+    /// commit failed. The opening committed nothing and shut the store,
+    /// and its lock went.
+    Entry {
+        /// The store's id.
+        store: String,
+        /// The name of the tool's event of a loss.
+        event: String,
+        /// The words of the refusal: the check's, or the commit's.
+        why: String,
+    },
     /// The store's log did not read when the opening judged it against the
     /// ledger's head. The opening shut the store, and its lock went.
     Log {
@@ -426,6 +469,19 @@ impl fmt::Display for OpenError {
                 f,
                 "the store {store} did not open, as the ledger's head at size {} with the root {} does not cover its history, whose events give the root {root} at size {}",
                 ledger.size, ledger.root, ledger.size
+            ),
+            OpenError::Unrecorded {
+                store,
+                restored,
+                ledger,
+            } => write!(
+                f,
+                "the store {store} did not open, as its history, restored at size {} with the root {}, is behind the ledger's head at size {} with the root {}, and its tool names no event that records the events it lost; nothing was committed",
+                restored.size, restored.root, ledger.size, ledger.root
+            ),
+            OpenError::Entry { store, event, why } => write!(
+                f,
+                "the store {store} did not open, as the entry `{event}` that records the events its restored history lost was refused: {why}; nothing was committed"
             ),
             OpenError::Log { store, why } => write!(
                 f,
@@ -1050,6 +1106,11 @@ impl OpenStore {
     /// each-store-writes-its-signed-head-into-the-ledger).
     pub fn loss(&self) -> Option<Loss> {
         self.loss
+    }
+
+    /// Keeps `loss` as the loss that the store's opening recorded.
+    pub(crate) fn lost(&mut self, loss: Loss) {
+        self.loss = Some(loss);
     }
 
     /// The store's sync health now, read with no call to the network:

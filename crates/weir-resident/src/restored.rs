@@ -3,6 +3,13 @@
 //! (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
 //! each-store-writes-its-signed-head-into-the-ledger).
 //!
+//! A store's head is the size and the root of the tree over its history,
+//! which its tool writes into the ledger after each write, and the judge
+//! computes the restored head the same way, so the two never differ by how
+//! each was made. The tool gives the ledger's head at each opening, read
+//! through weir's reader of the ledger copy
+//! (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool).
+//!
 //! The judge is one pure function over the store's history, as the tree's
 //! crate reads its events, the ledger's head, and the ledger heads that
 //! the store's loss entries name. It lets the store stand where an entry
@@ -14,6 +21,15 @@
 //! each root with the tree's crate, `weir_tree`, and never with a tree of
 //! its own (a-capability-is-built-once-in-the-context-responsible-for-it,
 //! a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments).
+//!
+//! A store with no backend that is behind the ledger's head lost the
+//! events after its restored head, since only its host held them. Its
+//! opening commits one entry, the event that the tool names for a loss,
+//! whose arguments [`Entry`] alone spells: the restored head and the
+//! ledger's head. Each later opening finds the entry by the event's name
+//! and records none again
+//! (weir-alone-spells-a-restored-historys-loss-entry). A refused restore
+//! stays on the host as it is, for a person to decide on.
 
 use std::collections::BTreeMap;
 
@@ -25,6 +41,7 @@ use weir_tree::{chain_of, Document, Event, TreeHash};
 
 use crate::ledger_head::HeadAt;
 use crate::store::{Lost, OpenError, OpenStore, ReadError};
+use crate::sync::Backend;
 
 /// How the judge of a store's history against the ledger's head came out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,12 +87,19 @@ pub(crate) fn judged(history: &[Event], ledger: HeadAt, recorded: &[HeadAt]) -> 
 /// weir's entry, an event that does not read so naming no head, and
 /// judges them. Where the store stands, it gives the store back. Where the
 /// judge refuses it, it shuts the store as its end does, so its lock goes,
-/// and fails with [`OpenError::Unextended`]. Every read is of the host's
-/// own disk, so the opening still waits on no network
+/// and fails with [`OpenError::Unextended`]. Where a store with no backend
+/// is behind, only its host held the events after its restored head, so
+/// it commits one entry of `lost`, with weir's fields, through the store's
+/// own commit, and keeps the loss for [`OpenStore::loss`]; with no `lost`,
+/// it shuts the store and fails with [`OpenError::Unrecorded`], and where
+/// the tool's maker, the store's check or the commit refuses the entry,
+/// with [`OpenError::Entry`]. Every read is of the host's own disk, so the
+/// opening still waits on no network
 /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+/// weir-alone-spells-a-restored-historys-loss-entry,
 /// a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
 pub(crate) async fn judge(
-    store: OpenStore,
+    mut store: OpenStore,
     ledger: HeadAt,
     lost: Option<&Lost>,
 ) -> Result<OpenStore, OpenError> {
@@ -97,7 +121,21 @@ pub(crate) async fn judge(
         }
     };
     match judged {
-        Judged::Stands | Judged::Behind { .. } => Ok(store),
+        Judged::Stands => Ok(store),
+        Judged::Behind { restored } if *store.backend() == Backend::None => {
+            let entry = Entry { restored, ledger };
+            match recorded(&store, lost, entry).await {
+                Ok(()) => {
+                    store.lost(entry);
+                    Ok(store)
+                }
+                Err(error) => {
+                    let _ = store.shut().await;
+                    Err(error)
+                }
+            }
+        }
+        Judged::Behind { .. } => Ok(store),
         Judged::Refused { root } => {
             let id = store.id().to_string();
             let _ = store.shut().await;
@@ -108,6 +146,30 @@ pub(crate) async fn judge(
             })
         }
     }
+}
+
+/// Commits `entry` to `store`, the event `lost` with weir's fields, through
+/// the store's own commit, so the store's check, its maker's rule and the
+/// commit's bound hold as for any commit.
+async fn recorded(store: &OpenStore, lost: Option<&Lost>, entry: Entry) -> Result<(), OpenError> {
+    let id = || store.id().to_string();
+    let Some(lost) = lost else {
+        return Err(OpenError::Unrecorded {
+            store: id(),
+            restored: entry.restored,
+            ledger: entry.ledger,
+        });
+    };
+    let refused = |why: String| OpenError::Entry {
+        store: id(),
+        event: lost.name.clone(),
+        why,
+    };
+    let input = (lost.input)(&lost.name, entry.args()).map_err(|why| refused(why.to_string()))?;
+    store
+        .commit(vec![input])
+        .await
+        .map_err(|why| refused(why.to_string()))
 }
 
 /// The ledger head that each loss entry of `store`'s log names, each event
