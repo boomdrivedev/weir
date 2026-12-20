@@ -41,6 +41,11 @@ weir-resident = { path = "../weir-resident", features = ["kit"] }
 # The software keys that sign the tests' key events in `timber-key`, as a
 # security key signs.
 weir-sign = { path = "../weir-sign", features = ["soft"] }
+# The host's statements of the tests' signed host keys, each signed by RFC
+# 8032's first test key or a seed's key with Ed25519, and its signature in
+# base64url, as a host signs one.
+ed25519-dalek.workspace = true
+base64.workspace = true
 # The halt that the copy's sync hands its source of tokens with each ask.
 weir-bounded = { path = "../weir-bounded" }
 # Each test's scratch data folder and state folder.

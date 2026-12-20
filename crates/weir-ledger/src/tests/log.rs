@@ -116,6 +116,11 @@ impl Log {
         self.last.insert(of.to_string(), digest.to_string());
     }
 
+    /// Whether `of` has a key event.
+    pub(crate) fn has_key_events(&self, of: &str) -> bool {
+        self.last.contains_key(of)
+    }
+
     /// The digest of the last key event of `of`.
     pub(crate) fn last(&self, of: &str) -> String {
         self.last

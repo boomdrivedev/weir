@@ -238,7 +238,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   signature and possession under the key that it carries. True when
   `devenv shell -- moon run ledger:test-files -- tests::examples`
   passes.
-- [ ] 5.5 A `v3.HostKeyRegistered`'s `signed` is checked with
+- [x] 5.5 A `v3.HostKeyRegistered`'s `signed` is checked with
   `check_statement`, under the event's key and `Words`' calls' first
   word (design 6). `src/tests/keys.rs` holds two scenarios, each
   signed by RFC 8032's first test key under the word `example`:
