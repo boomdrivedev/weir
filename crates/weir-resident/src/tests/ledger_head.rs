@@ -14,7 +14,6 @@
 //! take's calls would stop at their limit.
 
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Duration;
 
 use proptest::prelude::*;
@@ -22,18 +21,18 @@ use serde_json::json;
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{write_attachment, HeadWords, SyncToken};
-use weir_bounded::Halt;
+use weir_attach::HeadWords;
 use weir_tree::{leaf, Event, TreeHash};
 
 use super::ahead::{client, within};
-use super::backend::attachment;
 use super::health::cloud;
-use super::object::{head_note, signed, Object, DOMAIN, OTHER_SEED, SEED};
-use super::{build, folders, note, runtime, schema, spoken, Asked};
-use crate::ledger_head::{judged, HeadAt, HeadError, HeadRefusal, HeadTake, Judged, LEDGER_HEAD};
+use super::{build, folders, note, runtime, schema, spoken};
+use crate::kit::cloud::{head_note, signed, CLIENT, DOMAIN, OTHER_SEED, SEED, SESSION, TOKEN};
+use crate::kit::Cloud;
+use crate::ledger_head::{
+    judged, HeadAt, HeadError, HeadRefusal, HeadTake, Judged, UnderHead, LEDGER_HEAD,
+};
 use crate::store::{open, OpenStore, Opening};
-use crate::sync::{Attached, Tokens};
 
 /// The event `number` of a ledger's log, with the arguments `args`.
 pub(crate) fn logged(number: u64, args: u64) -> Event {
@@ -148,8 +147,9 @@ proptest! {
 /// take but the one that stays behind.
 const STEP: Duration = Duration::from_secs(10);
 
-/// The token of the ledger copy, which names it to the object.
-const COPY: &str = "token-ledger";
+/// The token of the ledger copy, which names it to the object: the one
+/// that the kit's attachment gives.
+const COPY: &str = TOKEN;
 
 /// The token of the writer, which puts its notes on the object.
 const WRITER: &str = "token-writer";
@@ -167,30 +167,12 @@ fn origin() -> String {
     format!("{DOMAIN}/Ledger/{STORE}")
 }
 
-/// A source that gives the one token `.0` at each ask, valid for fifteen
-/// minutes.
-struct Named(&'static str);
-
-impl Tokens for Named {
-    fn token<'a>(&'a self, store_id: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
-        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
-        Box::pin(std::future::ready(Ok(SyncToken::new(
-            self.0, store_id, ends,
-        ))))
-    }
-}
-
 /// Opens the ledger copy of the account `acct-1` with the folders of
-/// `root`, synced with `object` as the host that the `host.toml` in `root`
-/// attaches, with [`COPY`] at each ask.
-async fn copy(root: &Path, object: &Object, tasks: &TaskTracker) -> OpenStore {
-    let host_toml = root.join("host.toml");
-    write_attachment(&host_toml, &attachment(&object.origin, &[])).unwrap();
+/// `root`, synced with `object` as the host that the kit's attachment in
+/// `root` attaches, with [`COPY`] at each ask.
+async fn copy(root: &Path, object: &Cloud, tasks: &TaskTracker) -> OpenStore {
     let mut opening = Opening::ledger(&folders(root), "acct-1", schema(), spoken(), build());
-    opening.attached = Some(Attached {
-        host_toml,
-        tokens: Arc::new(Named(COPY)),
-    });
+    opening.attached = Some(object.attached(root, "acct-1"));
     open(opening, tasks, CancellationToken::new())
         .await
         .expect("the copy opens")
@@ -215,7 +197,7 @@ struct Writer {
 }
 
 impl Writer {
-    async fn new(root: &Path, object: &Object, tasks: &TaskTracker) -> Writer {
+    async fn new(root: &Path, object: &Cloud, tasks: &TaskTracker) -> Writer {
         Writer {
             store: client(root, object, WRITER, tasks).await,
             written: 0,
@@ -223,7 +205,7 @@ impl Writer {
     }
 
     /// Puts `count` more notes on `object`.
-    async fn put(&mut self, object: &Object, count: usize) {
+    async fn put(&mut self, object: &Cloud, count: usize) {
         let notes = (self.written + 1..=self.written + count)
             .map(|at| note(&format!("note-{at}"), "Milk.").into())
             .collect();
@@ -244,7 +226,7 @@ impl Writer {
 struct Scene {
     root: tempfile::TempDir,
     writer_root: tempfile::TempDir,
-    object: Object,
+    object: Cloud,
     tasks: TaskTracker,
     writer: Writer,
     copy: OpenStore,
@@ -255,9 +237,9 @@ impl Scene {
     /// The scene with `notes` notes on the object, the object directed by
     /// `direct` before the copy opens, and the copy holding `held` of the
     /// notes.
-    async fn new(notes: usize, held: usize, direct: impl FnOnce(&Object)) -> Scene {
+    async fn new(notes: usize, held: usize, direct: impl FnOnce(&Cloud)) -> Scene {
         let (root, writer_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         let mut writer = Writer::new(writer_root.path(), &object, &tasks).await;
         writer.put(&object, notes).await;
@@ -348,7 +330,7 @@ fn not_checked(take: Result<HeadTake, HeadError>) -> String {
 fn a_store_that_is_not_the_ledgers_copy() {
     let (root, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         let notes = client(root.path(), &object, WRITER, &tasks).await;
         let error = notes.take_ledger_head(&words(), STEP).await.unwrap_err();
@@ -745,6 +727,169 @@ fn a_take_that_fails_after_a_refusal() {
         scene.object.answer_key(Some(404));
         assert!(matches!(scene.take().await, Err(HeadError::Call(_))));
         assert_eq!(cloud(&scene.copy).head_refusal, Some(refusal));
+        scene.end().await;
+    });
+}
+
+#[test]
+fn the_head_that_a_copy_took() {
+    runtime().block_on(async {
+        let scene = Scene::holding(4).await;
+        let (_, _, note) = taken(scene.take().await);
+        let last = scene
+            .copy
+            .ledger_head(&words())
+            .unwrap()
+            .expect("the copy took a head");
+        assert_eq!(last.at(), scene.head(4));
+        assert_eq!(last.note(), note, "the head is not the note as signed");
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_copy_that_has_taken_no_head() {
+    runtime().block_on(async {
+        let scene = Scene::holding(3).await;
+        assert_eq!(scene.copy.ledger_head(&words()).unwrap(), None);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_kept_head_that_does_not_read_for_the_read() {
+    runtime().block_on(async {
+        let scene = Scene::holding(2).await;
+        let file = scene.copy.folder().join(LEDGER_HEAD);
+        std::fs::write(
+            &file,
+            signed("a note that is no checkpoint\n", SEED, &origin()),
+        )
+        .unwrap();
+        let error = scene.copy.ledger_head(&words()).unwrap_err();
+        assert!(
+            matches!(&error, HeadError::Kept { file: named, .. } if *named == file),
+            "{error:?}"
+        );
+        assert!(
+            error.to_string().contains(&file.display().to_string()),
+            "{error}"
+        );
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_store_that_is_not_a_ledger_copy() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let object = Cloud::serve().await;
+        let tasks = TaskTracker::new();
+        let notes = client(root.path(), &object, WRITER, &tasks).await;
+        let error = notes.ledger_head(&words()).unwrap_err();
+        assert!(
+            matches!(&error, HeadError::NotALedgerCopy { store } if store == notes.id()),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains(notes.id()), "{error}");
+        notes.shut().await.unwrap();
+    });
+}
+
+/// The events under the copy's last head, which `under_ledger_head` gives.
+fn under(copy: &OpenStore) -> UnderHead {
+    copy.under_ledger_head(&words())
+        .unwrap()
+        .expect("the copy took a head")
+}
+
+#[test]
+fn the_events_under_the_head() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let object = Cloud::serve().await;
+        let written: Vec<_> = (1..=250)
+            .map(|at| json!({"id": format!("note-{at}"), "text": format!("Milk {at}.")}))
+            .collect();
+        for args in &written {
+            object.write("v1.NoteWritten", args.clone());
+        }
+        let tasks = TaskTracker::new();
+        let copy = copy(root.path(), &object, &tasks).await;
+        holds(&copy, 250).await;
+        assert_eq!(taken(copy.take_ledger_head(&words(), STEP).await).0, 250);
+        let under = under(&copy);
+        assert_eq!(under.head.at().size, 250);
+        assert_eq!(under.head.root(), object.root_at(250));
+        let read: Vec<Event> = under.events;
+        let expected: Vec<Event> = written
+            .into_iter()
+            .enumerate()
+            .map(|(at, args)| Event {
+                number: at as u64 + 1,
+                parent: at as u64,
+                name: "v1.NoteWritten".into(),
+                args,
+                client: CLIENT.into(),
+                session: SESSION.into(),
+            })
+            .collect();
+        assert_eq!(read, expected);
+        copy.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn an_event_of_the_hosts_own_under_no_head() {
+    runtime().block_on(async {
+        let scene = Scene::new(3, 3, |object| object.hold_pushes_of(COPY)).await;
+        scene
+            .copy
+            .commit(vec![note("note-own", "Bread.").into()])
+            .await
+            .unwrap();
+        assert_eq!(cloud(&scene.copy).waiting, 1, "the copy's own event");
+        assert_eq!(taken(scene.take().await).0, 3);
+        let under = under(&scene.copy);
+        assert_eq!(under.head.size(), 3);
+        let ids: Vec<&str> = under
+            .events
+            .iter()
+            .map(|event| event.args["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["note-1", "note-2", "note-3"]);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_kept_head_that_the_copys_events_do_not_give() {
+    runtime().block_on(async {
+        let scene = Scene::holding(2).await;
+        let signed = TreeHash([3; 32]);
+        std::fs::write(
+            scene.copy.folder().join(LEDGER_HEAD),
+            head_note(&origin(), 2, signed, SEED),
+        )
+        .unwrap();
+        let error = scene.copy.under_ledger_head(&words()).unwrap_err();
+        let given = scene.object.root_at(2);
+        assert!(
+            matches!(
+                &error,
+                HeadError::Unproduced { store, head, root }
+                    if store == STORE && *head == HeadAt { size: 2, root: signed } && *root == Some(given)
+            ),
+            "{error:?}"
+        );
+        let words = error.to_string();
+        for part in [
+            STORE.to_string(),
+            format!("at size 2 with the root {signed}"),
+            format!("they give the root {given} at size 2"),
+        ] {
+            assert!(words.contains(&part), "{words} names no {part}");
+        }
         scene.end().await;
     });
 }

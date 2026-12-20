@@ -5,8 +5,10 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # key's, a passkey's or a plain key's, in the namespace its caller gives,
 # the person present required of the first two, which answers whether a
 # touch signed the act
-# (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace). One
-# task per check (one-task-per-check), each declaring everything it reads.
+# (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace), and
+# the software keys of its feature `soft`, which the lint, the typecheck
+# and the tests check with every feature on. One task per check
+# (one-task-per-check), each declaring everything it reads.
 language: 'rust'
 
 tasks:
@@ -16,12 +18,12 @@ tasks:
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
-    command: 'cargo clippy -p weir-sign --all-targets -- -D warnings'
+    command: 'cargo clippy -p weir-sign --all-targets --all-features -- -D warnings'
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
-    command: 'cargo check -p weir-sign --all-targets'
+    command: 'cargo check -p weir-sign --all-targets --all-features'
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
@@ -31,7 +33,7 @@ tasks:
   # it takes no argument after `--`, always runs the whole suite, and a
   # replay of it stands for the whole suite (see .moon/workspace.yml).
   test:
-    script: 'cargo test -p weir-sign'
+    script: 'cargo test -p weir-sign --all-features'
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
@@ -40,5 +42,5 @@ tasks:
   # place at work. It is no check, so a run of some tests never stands for
   # the suite.
   test-files:
-    command: 'cargo test -p weir-sign'
+    command: 'cargo test -p weir-sign --all-features'
     options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

@@ -68,8 +68,13 @@
 //! the client id is, so it survives the store's shut and a new opening,
 //! and the store's one leader is its one writer. A head refused is named
 //! in the take's answer and in the store's health
-//! (a-refused-push-waits-on-its-copy-and-is-shown). The take is
-//! weir-resident's, the one weir crate that keeps state
+//! (a-refused-push-waits-on-its-copy-and-is-shown). A tool reads the last
+//! head taken ([`OpenStore::ledger_head`]) and the copy's synced events
+//! under it, held again to its root ([`OpenStore::under_ledger_head`]),
+//! the one boundary of every read of the ledger
+//! (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//! a-key-event-counts-only-with-its-domains-proof). The take and the two
+//! reads are weir-resident's, the one weir crate that keeps state
 //! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state).
 //!
 //! An open store gives its head ([`OpenStore::head`]): the size and the
@@ -1452,6 +1457,48 @@ impl OpenStore {
         within: Duration,
     ) -> Result<HeadTake, HeadError> {
         crate::ledger_head::take(self, words, within).await
+    }
+
+    /// The last head that this ledger copy took, read from
+    /// [`LEDGER_HEAD`] of the store's folder as a take reads it, a signed
+    /// note of the origin `<domain>/Ledger/<store id>` that `words` gives:
+    /// its size, its root and its note as the cloud signed it, or none
+    /// where the copy has taken no head. Its signature is not checked
+    /// again, since the take checked it
+    /// (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took).
+    /// A kept head that does not read fails with [`HeadError::Kept`],
+    /// naming its file, and is never read as no head. A store that is no
+    /// copy of the ledger whose backend is the cloud's object is refused
+    /// with [`HeadError::NotALedgerCopy`], and a shut one with
+    /// [`HeadError::Shut`].
+    ///
+    /// [`LEDGER_HEAD`]: crate::ledger_head::LEDGER_HEAD
+    pub fn ledger_head(
+        &self,
+        words: &weir_attach::HeadWords,
+    ) -> Result<Option<crate::ledger_head::LedgerHead>, HeadError> {
+        crate::ledger_head::last_taken(self, words)
+    }
+
+    /// The last head that this ledger copy took, as
+    /// [`OpenStore::ledger_head`] reads it, and the copy's synced events up
+    /// to the head's size, in the log's order, each with its number, its
+    /// parent's, its name, its arguments, and the client and session that
+    /// wrote it, or none where the copy has taken no head. It leaves out
+    /// each event that LiveStore keeps on the client alone and each of the
+    /// host's own that waits to go. It holds the events to the head again,
+    /// since the copy's folder is read anew: their count must be the
+    /// head's size, and their root at that size, through the tree's crate,
+    /// the head's root. Otherwise it refuses with
+    /// [`HeadError::Unproduced`], naming the head and the root that the
+    /// events give
+    /// (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+    /// a-key-event-counts-only-with-its-domains-proof).
+    pub fn under_ledger_head(
+        &self,
+        words: &weir_attach::HeadWords,
+    ) -> Result<Option<crate::ledger_head::UnderHead>, HeadError> {
+        crate::ledger_head::under_last(self, words)
     }
 
     /// What a take of a ledger copy's head reads of the store, or none

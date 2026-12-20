@@ -1,6 +1,6 @@
 [package]
 name = "weir-ledger"
-description = "The reader of the host's copy of an account's ledger, for every tool that counts approvals: the ledger's events as weir's generator writes them from the published schema, the copy's opening, and each team of the account with its members at a moment, read from the copy's log whatever schema the tool opened it with"
+description = "The reader of the host's copy of an account's ledger, for every tool that counts approvals: the ledger's events as weir's generator writes them from the published schema, the copy's opening, and one read of the copy up to the last head that it took, which gives each team of the account with its members at a moment, each principal's keys at an entry with every key event checked again, and each store's heads with whether an act's key counts for good, whatever schema the tool opened the copy with"
 edition.workspace = true
 license.workspace = true
 
@@ -17,16 +17,35 @@ serde_json.workspace = true
 # The time of each team event, and the moment at which a tool asks for the
 # teams that stand.
 time.workspace = true
+# Each event's leaf, whose digest names it in its principal's chain and
+# names the domain (a-capability-is-built-once-in-the-context-responsible-for-it).
+weir-tree = { path = "../weir-tree" }
+# The check of each `timber-key` signature of a key event, a person's
+# signature (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace).
+weir-sign = { path = "../weir-sign" }
+# The words of the cloud's heads and of the calls, and the check of a
+# host's signed registration, a host's statement over its call.
+weir-attach = { path = "../weir-attach" }
+# Each key of a key event read from its OpenSSH line, and keys compared by
+# their key data, never by their comment.
+ssh-key.workspace = true
 
 [dev-dependencies]
 # The test of the committed Rust compares it with what weir's generator
 # writes from the pinned copy's stores/ledger, and the test of the versions
 # the cloud speaks reads its marks.
 weir-schema = { path = "../weir-schema" }
-# The test of a host's team event writes the host.toml that attaches the
-# host to the account, and gives the copy's sync a source of tokens that
-# refuses each ask with weir-attach's refusal of the sync token call.
-weir-attach = { path = "../weir-attach" }
+# The fake cloud of the kit, which the tests' copies sync with, pull their
+# events from and take their heads from.
+weir-resident = { path = "../weir-resident", features = ["kit"] }
+# The software keys that sign the tests' key events in `timber-key`, as a
+# security key signs.
+weir-sign = { path = "../weir-sign", features = ["soft"] }
+# The host's statements of the tests' signed host keys, each signed by RFC
+# 8032's first test key or a seed's key with Ed25519, and its signature in
+# base64url, as a host signs one.
+ed25519-dalek.workspace = true
+base64.workspace = true
 # The halt that the copy's sync hands its source of tokens with each ask.
 weir-bounded = { path = "../weir-bounded" }
 # Each test's scratch data folder and state folder.

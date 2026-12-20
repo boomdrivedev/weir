@@ -10,22 +10,26 @@
 //! that holds no member is told apart from a name that no team holds
 //! (a-gate-counts-an-approval-only-from-its-teams).
 //!
-//! Each team event is read through its version's check once, at the read,
-//! and the whole copy is refused where one does not fold, so that every
-//! later answer is a fold of events already found in order
-//! (a-ledger-copy-whose-team-events-do-not-fold-answers-no-team).
+//! The one read, [`crate::Ledger::read`], gives the team events under the
+//! copy's last head taken to the team fold, each read through its
+//! version's check once, and the whole copy is refused where any event
+//! does not fold, so that every later answer is a fold of events already
+//! found in order
+//! (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold). The
+//! module also classes each event of the ledger's definition, and gives
+//! each event's step by its class
+//! (a-reader-names-each-event-by-its-stores-generated-definition).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
+use crate::events::{v1, v2, v3, Event};
+use crate::heads::HeadEvent;
+use crate::keys::KeyEvent;
+use crate::read::{Fault, Unread};
 use livestore_schema::Event as Defined;
 use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_instance::Refused;
-use weir_resident::store::{OpenStore, ReadError};
-
-use crate::events::{v1, v2, v3, Event};
 
 /// The account's teams, read from the team events of the copy's log and
 /// found in order, from which the teams that stand at any moment are
@@ -46,7 +50,7 @@ struct Step {
 
 /// What a team event changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Change {
+pub(crate) enum Change {
     Made {
         team: String,
         name: String,
@@ -117,111 +121,18 @@ pub enum Members {
     },
 }
 
-/// Why a copy's teams were not read: an entry whose team event does not
-/// fold, which refuses the whole copy, or the store's refusal of the read
-/// of its log (a-ledger-copy-whose-team-events-do-not-fold-answers-no-team).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Unread {
-    /// The entry's team event fails its version's check, or comes out of
-    /// its team's order.
-    Entry {
-        /// The entry's number in the copy's log.
-        number: i64,
-        /// The entry's event, `v<N>.<Name>`.
-        event: String,
-        /// Why it does not fold.
-        why: Fault,
-    },
-    /// The store refused the read of its log.
-    Log(ReadError),
-}
-
-/// Why a team event does not fold. Its text names ids, names and times,
-/// and never a signature.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Fault {
-    /// Its version's check refuses it, as the check refuses it.
-    Refused(Refused),
-    /// Its time passed its check and is still no RFC 3339 time.
-    Time {
-        /// The time, as the event holds it.
-        at: String,
-    },
-    /// A make of a team that was made already.
-    MadeAlready {
-        /// The team.
-        team: String,
-    },
-    /// An event of a team that no make made.
-    NeverMade {
-        /// The team.
-        team: String,
-    },
-    /// An event of a team that was removed.
-    Removed {
-        /// The team.
-        team: String,
-    },
-    /// A make or a rename to a name that another standing team holds.
-    NameHeld {
-        /// The name.
-        name: String,
-        /// The standing team that holds it.
-        holder: String,
-    },
-    /// An addition of a member who is on the team.
-    OnTeam {
-        /// The member.
-        member: String,
-    },
-    /// A removal of a member who is not on the team.
-    NotOnTeam {
-        /// The member.
-        member: String,
-    },
-}
-
-impl fmt::Display for Unread {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Unread::Entry { number, event, why } => write!(
-                f,
-                "the ledger's copy answers no team, as its entry `{number}`, `{event}`, does not fold: {why}"
-            ),
-            Unread::Log(error) => write!(f, "the ledger's copy answers no team: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for Unread {}
-
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Fault::Refused(refused) => write!(f, "its check refuses it: {refused}"),
-            Fault::Time { at } => write!(f, "its time `{at}` is no RFC 3339 time"),
-            Fault::MadeAlready { team } => write!(f, "its team `{team}` was made already"),
-            Fault::NeverMade { team } => write!(f, "its team `{team}` was never made"),
-            Fault::Removed { team } => write!(f, "its team `{team}` was removed"),
-            Fault::NameHeld { name, holder } => write!(
-                f,
-                "its name `{name}` is the name of another team that stands, `{holder}`"
-            ),
-            Fault::OnTeam { member } => {
-                write!(f, "its member `{member}` is on the team already")
-            }
-            Fault::NotOnTeam { member } => write!(f, "its member `{member}` is not on the team"),
-        }
-    }
-}
-
 /// How the read classes an event of the ledger's definition
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Class {
-    /// A team event, which the read asks the copy's log for.
+    /// A team event, which the team fold reads.
     Team,
-    /// An event that carries nothing for the teams.
+    /// A key event, which the key fold reads.
+    Key,
+    /// A store's head, which the heads read.
+    Head,
+    /// An event that carries nothing for the teams, the keys or the
+    /// heads.
     Nothing,
 }
 
@@ -232,14 +143,14 @@ pub(crate) enum Class {
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 pub(crate) const EVENTS: [(&str, Class); 25] = [
     (<v1::DriveStarted as Defined>::NAME, Class::Nothing),
-    (<v1::FirstKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v1::FirstKeyRegistered as Defined>::NAME, Class::Key),
     (<v1::FirstRoleRegistered as Defined>::NAME, Class::Nothing),
-    (<v1::HeadWritten as Defined>::NAME, Class::Nothing),
-    (<v1::HostKeyRegistered as Defined>::NAME, Class::Nothing),
-    (<v1::HostKeyRevoked as Defined>::NAME, Class::Nothing),
-    (<v1::HourlyHeadWritten as Defined>::NAME, Class::Nothing),
-    (<v1::MemberKeyRegistered as Defined>::NAME, Class::Nothing),
-    (<v1::MemberKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v1::HeadWritten as Defined>::NAME, Class::Head),
+    (<v1::HostKeyRegistered as Defined>::NAME, Class::Key),
+    (<v1::HostKeyRevoked as Defined>::NAME, Class::Key),
+    (<v1::HourlyHeadWritten as Defined>::NAME, Class::Head),
+    (<v1::MemberKeyRegistered as Defined>::NAME, Class::Key),
+    (<v1::MemberKeyRevoked as Defined>::NAME, Class::Key),
     (<v1::RoleGranted as Defined>::NAME, Class::Nothing),
     (<v1::RoleRemoved as Defined>::NAME, Class::Nothing),
     (<v2::LocalDomainMade as Defined>::NAME, Class::Nothing),
@@ -248,11 +159,11 @@ pub(crate) const EVENTS: [(&str, Class); 25] = [
         Class::Nothing,
     ),
     (<v2::LocalOwnerKeyRevoked as Defined>::NAME, Class::Nothing),
-    (<v2::MachineKeyRegistered as Defined>::NAME, Class::Nothing),
-    (<v2::MachineKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v2::MachineKeyRegistered as Defined>::NAME, Class::Key),
+    (<v2::MachineKeyRevoked as Defined>::NAME, Class::Key),
     (<v3::DriveAccessGranted as Defined>::NAME, Class::Nothing),
     (<v3::DriveAccessRemoved as Defined>::NAME, Class::Nothing),
-    (<v3::HostKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v3::HostKeyRegistered as Defined>::NAME, Class::Key),
     (<v3::LocalDomainJoined as Defined>::NAME, Class::Nothing),
     (<v3::TeamMade as Defined>::NAME, Class::Team),
     (<v3::TeamMemberAdded as Defined>::NAME, Class::Team),
@@ -261,39 +172,85 @@ pub(crate) const EVENTS: [(&str, Class); 25] = [
     (<v3::TeamRenamed as Defined>::NAME, Class::Team),
 ];
 
-/// The names of the team events, each by its generated name, in the order
-/// of [`EVENTS`]: the events that the read asks the copy's log for
-/// (a-reader-names-each-event-by-its-stores-generated-definition).
-pub(crate) fn team_events() -> Vec<&'static str> {
+/// The class of the event named `name`, or none where weir's pinned
+/// definition lacks it, which ends the read just before it
+/// (a-reader-names-each-event-by-its-stores-generated-definition,
+/// each-event-is-critical-unless-its-schema-marks-it-skippable).
+pub(crate) fn class_of(name: &str) -> Option<Class> {
     EVENTS
         .iter()
-        .filter(|(_, class)| *class == Class::Team)
+        .find(|(named, _)| *named == name)
+        .map(|(_, class)| *class)
+}
+
+/// The names of the events of `class`, each by its generated name, in the
+/// order of [`EVENTS`]
+/// (a-reader-names-each-event-by-its-stores-generated-definition).
+#[cfg(test)]
+pub(crate) fn of_class(class: Class) -> Vec<&'static str> {
+    EVENTS
+        .iter()
+        .filter(|(_, of)| *of == class)
         .map(|(name, _)| *name)
         .collect()
 }
 
-impl Teams {
-    /// The teams of the copy `copy`: the team events that its log holds,
-    /// read in the log's order through `OpenStore::events` by the names of
-    /// [`team_events`], each the generated definition's, and folded as
-    /// [`Teams::fold`] folds them
-    /// (a-reader-names-each-event-by-its-stores-generated-definition). It reads
-    /// the log and never a table, so it reads the same teams whatever schema
-    /// the tool opened the copy with, weir's opening or one of the tool's
-    /// own (weir-ledger-reads-each-teams-members-from-the-copys-log). It
-    /// refuses with [`Unread::Log`] where the store refuses the read, as a
-    /// store that is shut does, and as [`Teams::fold`] refuses where a team
-    /// event does not fold
-    /// (a-ledger-copy-whose-team-events-do-not-fold-answers-no-team).
-    pub fn read(copy: &OpenStore) -> Result<Teams, Unread> {
-        let logged = copy.events(&team_events()).map_err(Unread::Log)?;
-        Teams::fold(
-            logged
-                .into_iter()
-                .map(|logged| (logged.number, logged.name, logged.args)),
-        )
+/// The names of the team events, each by its generated name, in the order
+/// of [`EVENTS`].
+#[cfg(test)]
+pub(crate) fn team_events() -> Vec<&'static str> {
+    of_class(Class::Team)
+}
+
+/// What one event of the ledger is to the read, by its class: a team
+/// event's time and change, a key event, a store's head, or nothing.
+#[derive(Debug, Clone)]
+pub(crate) enum Classed {
+    /// A team event: its time, as the event holds it, and its change.
+    Team(String, Change),
+    /// A key event.
+    Key(KeyEvent),
+    /// A store's head.
+    Head(HeadEvent),
+    /// An event that carries nothing for the teams, the keys or the
+    /// heads.
+    Nothing,
+}
+
+/// The team fold as the read walks the copy's events: the teams that
+/// stand after each team event so far, each team id ever made, and each
+/// step found in order
+/// (weir-ledger-reads-each-teams-members-from-the-copys-log).
+#[derive(Debug, Default)]
+pub(crate) struct TeamFold {
+    standing: Standing,
+    made: BTreeSet<String>,
+    steps: Vec<Step>,
+}
+
+impl TeamFold {
+    /// Folds the team event of time `at` and change `change`, or refuses
+    /// it where its time is no RFC 3339 time or it comes out of its team's
+    /// order (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
+    pub(crate) fn step(&mut self, at: String, change: Change) -> Result<(), Fault> {
+        let at =
+            OffsetDateTime::parse(&at, &Rfc3339).map_err(|_| Fault::Time { at: at.clone() })?;
+        self.standing.check(&self.made, &change)?;
+        if let Change::Made { team, .. } = &change {
+            self.made.insert(team.clone());
+        }
+        self.standing.apply(&change);
+        self.steps.push(Step { at, change });
+        Ok(())
     }
 
+    /// The teams of the steps folded.
+    pub(crate) fn teams(self) -> Teams {
+        Teams { steps: self.steps }
+    }
+}
+
+impl Teams {
     /// The teams of the team events `entries`, each `(number, name, args)`
     /// in the log's order: each read through its version's check, the
     /// generated `Event::read`, and folded in order. An entry of an event
@@ -309,9 +266,7 @@ impl Teams {
     where
         I: IntoIterator<Item = (i64, String, Value)>,
     {
-        let mut standing = Standing::default();
-        let mut made = BTreeSet::new();
-        let mut steps = Vec::new();
+        let mut fold = TeamFold::default();
         for (number, name, args) in entries {
             let unread = |why: Fault| Unread::Entry {
                 number,
@@ -320,19 +275,12 @@ impl Teams {
             };
             let event =
                 Event::read(&name, args).map_err(|refused| unread(Fault::Refused(refused)))?;
-            let Some((at, change)) = change_of(event) else {
+            let Classed::Team(at, change) = change_of(event) else {
                 continue;
             };
-            let at = OffsetDateTime::parse(&at, &Rfc3339)
-                .map_err(|_| unread(Fault::Time { at: at.clone() }))?;
-            standing.check(&made, &change).map_err(unread)?;
-            if let Change::Made { team, .. } = &change {
-                made.insert(team.clone());
-            }
-            standing.apply(&change);
-            steps.push(Step { at, change });
+            fold.step(at, change).map_err(unread)?;
         }
-        Ok(Teams { steps })
+        Ok(fold.teams())
     }
 
     /// The teams that stand at `moment`: the fold of the team events up to
@@ -358,14 +306,14 @@ impl Teams {
     }
 }
 
-/// The time and the change of a team event, or none for an event that
-/// carries nothing for the teams. It names each variant of the generated
-/// `Event` and no wildcard, so a renamed or a new event of the definition
-/// fails the build until the reader classes it
+/// The step of `event` by its class: a team event's time and change, a
+/// key event, a store's head, or nothing. It names each variant of the
+/// generated `Event` and no wildcard, so a renamed or a new event of the
+/// definition fails the build until the reader classes it
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-fn change_of(event: Event) -> Option<(String, Change)> {
-    Some(match event {
-        Event::TeamMade(made) => (
+pub(crate) fn change_of(event: Event) -> Classed {
+    match event {
+        Event::TeamMade(made) => Classed::Team(
             made.at,
             Change::Made {
                 team: made.team.0,
@@ -373,7 +321,7 @@ fn change_of(event: Event) -> Option<(String, Change)> {
                 description: made.description.0,
             },
         ),
-        Event::TeamRenamed(renamed) => (
+        Event::TeamRenamed(renamed) => Classed::Team(
             renamed.at,
             Change::Renamed {
                 team: renamed.team.0,
@@ -381,47 +329,51 @@ fn change_of(event: Event) -> Option<(String, Change)> {
                 description: renamed.description.0,
             },
         ),
-        Event::TeamMemberAdded(added) => (
+        Event::TeamMemberAdded(added) => Classed::Team(
             added.at,
             Change::Added {
                 team: added.team.0,
                 member: added.member.0,
             },
         ),
-        Event::TeamMemberRemoved(taken) => (
+        Event::TeamMemberRemoved(taken) => Classed::Team(
             taken.at,
             Change::Taken {
                 team: taken.team.0,
                 member: taken.member.0,
             },
         ),
-        Event::TeamRemoved(removed) => (
+        Event::TeamRemoved(removed) => Classed::Team(
             removed.at,
             Change::Removed {
                 team: removed.team.0,
             },
         ),
+        Event::FirstKeyRegistered(first) => Classed::Key(KeyEvent::First(first)),
+        Event::MemberKeyRegistered(registered) => {
+            Classed::Key(KeyEvent::MemberRegistered(registered))
+        }
+        Event::MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked)),
+        Event::HostKeyRegistered(registered) => Classed::Key(KeyEvent::HostRegistered(registered)),
+        Event::HostKeyRevoked(revoked) => Classed::Key(KeyEvent::HostRevoked(revoked)),
+        Event::MachineKeyRegistered(registered) => {
+            Classed::Key(KeyEvent::MachineRegistered(registered))
+        }
+        Event::MachineKeyRevoked(revoked) => Classed::Key(KeyEvent::MachineRevoked(revoked)),
+        Event::V3HostKeyRegistered(signed) => Classed::Key(KeyEvent::HostSigned(signed)),
+        Event::HeadWritten(written) => Classed::Head(HeadEvent::Written(written)),
+        Event::HourlyHeadWritten(hourly) => Classed::Head(HeadEvent::Hourly(hourly)),
         Event::DriveStarted(_)
-        | Event::FirstKeyRegistered(_)
         | Event::FirstRoleRegistered(_)
-        | Event::HeadWritten(_)
-        | Event::HostKeyRegistered(_)
-        | Event::HostKeyRevoked(_)
-        | Event::HourlyHeadWritten(_)
-        | Event::MemberKeyRegistered(_)
-        | Event::MemberKeyRevoked(_)
         | Event::RoleGranted(_)
         | Event::RoleRemoved(_)
         | Event::LocalDomainMade(_)
         | Event::LocalOwnerKeyRegistered(_)
         | Event::LocalOwnerKeyRevoked(_)
-        | Event::MachineKeyRegistered(_)
-        | Event::MachineKeyRevoked(_)
         | Event::DriveAccessGranted(_)
         | Event::DriveAccessRemoved(_)
-        | Event::V3HostKeyRegistered(_)
-        | Event::LocalDomainJoined(_) => return None,
-    })
+        | Event::LocalDomainJoined(_) => Classed::Nothing,
+    }
 }
 
 impl Standing {

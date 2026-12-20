@@ -3712,10 +3712,13 @@ dependencies = [
 name = "weir-ledger"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
+ "ed25519-dalek",
  "livestore-schema",
  "proptest",
  "serde",
  "serde_json",
+ "ssh-key",
  "tempfile",
  "time",
  "tokio",
@@ -3724,6 +3727,8 @@ dependencies = [
  "weir-instance",
  "weir-resident",
  "weir-schema",
+ "weir-sign",
+ "weir-tree",
 ]
 
 [[package]]

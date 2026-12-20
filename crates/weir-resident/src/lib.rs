@@ -47,7 +47,11 @@
 //!   and size are the copy's, and the copy's own synced events give it and
 //!   the last head it took, which it keeps in its folder through its shut
 //!   and a new opening; a head that the events do not give is refused and
-//!   named in the copy's health until a take takes a head. The tree that
+//!   named in the copy's health until a take takes a head. A tool reads
+//!   the last head that its copy took, and the copy's synced events under
+//!   it, held again to the head's root, so that each answer about the
+//!   ledger counts only the events that the head proves
+//!   (a-key-event-counts-only-with-its-domains-proof). The tree that
 //!   checks it is `weir_tree`'s
 //!   (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
 //!   a-hosts-snapshot-ask-cuts-its-account-ledger,
@@ -89,7 +93,11 @@
 //!   (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
 //! - **The kit** (`kit`, the feature `kit`): what a unit test of a tool
 //!   takes from the skeleton, on a paused clock, ending all that the test
-//!   started (weir-residents-kit-makes-a-unit-test-the-easy-test).
+//!   started, and a fake cloud of a store on 127.0.0.1, which writes
+//!   events of its own, signs its heads with a test seed and gives the
+//!   attachment that syncs an opening with it
+//!   (weir-residents-kit-makes-a-unit-test-the-easy-test,
+//!   no-credential-in-the-repository).
 //! - **The version** ([`version`]): the comparison of a tool's versions,
 //!   which order by SemVer precedence, a prerelease below its release and
 //!   no version below every version; the record of the newest version

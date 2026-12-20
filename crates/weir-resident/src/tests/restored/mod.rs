@@ -37,9 +37,9 @@ use weir_bounded::Halt;
 use weir_instance::{Failure, Refused};
 
 use super::ahead::{client, within};
-use super::object::Object;
 use super::{build, folders, note, schema, spoken, test_store, Asked};
 use crate::check::Spoken;
+use crate::kit::Cloud;
 use crate::ledger_head::HeadAt;
 use crate::restored::Entry;
 use crate::store::{open, Lost, OpenError, OpenStore, Opening};
@@ -264,7 +264,7 @@ fn upstream(store: &OpenStore) -> i64 {
 struct Synced {
     root: tempfile::TempDir,
     writer_root: tempfile::TempDir,
-    object: Object,
+    object: Cloud,
     tasks: TaskTracker,
     writer: OpenStore,
     written: usize,
@@ -273,7 +273,7 @@ struct Synced {
 impl Synced {
     async fn new() -> Synced {
         let (root, writer_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         let writer = client(writer_root.path(), &object, WRITER, &tasks).await;
         Synced {

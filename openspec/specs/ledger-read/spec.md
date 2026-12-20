@@ -1,0 +1,62 @@
+# ledger-read Specification
+
+## Purpose
+weir's one read of the host's copy of an account's ledger. It reads the copy up to the last head that the copy took. From that read it gives every answer about teams, keys and store heads, each answer naming that head, and it counts no entry that the head does not prove.
+
+## Requirements
+
+### Requirement: The read counts only the entries under the last head taken
+
+weir SHALL read an account's ledger copy once, from its first entry up to the size of the last head that the copy took, and SHALL count no entry past that size. This holds whether the object took the later entry or it waits on the host. Each answer of the read SHALL name that head's size and root.
+
+#### Scenario: Entries pulled past the head
+- **WHEN** the copy took the head at size 4, and then pulls entries 5 and 6 from the fake cloud, where entry 6 registers a key for a member
+- **THEN** the read names the head at size 4, and the key stands for no principal at the head
+
+#### Scenario: A key event of the host's own
+- **WHEN** a tool commits a `v1.HostKeyRegistered` to a copy that took the head at size 3
+- **THEN** the read names the head at size 3, and the host of that event holds no key
+
+### Requirement: The read holds the copy's events to the head it took
+
+weir SHALL compute the tree's root over the copy's first n events, n the size of the last head taken, through the tree's crate. Where the copy holds fewer than n synced events, or where that root is not the head's root, weir SHALL refuse the whole read, naming the head, and give no team, no key and no head.
+
+#### Scenario: A kept head that the copy's events do not give
+- **WHEN** the copy's kept head is a note of the copy's origin at size 2, and the copy's first 2 events do not give that note's root
+- **THEN** the read is refused, naming the head at size 2, and gives no team, no key and no head
+
+### Requirement: A copy that has taken no head answers behind
+
+weir SHALL answer a read of a ledger copy that has taken no head as behind, naming the store and that it has taken no head. It SHALL give no team, no key and no head, however many events the copy holds.
+
+#### Scenario: A synced copy with no head
+- **WHEN** a copy synced with the fake cloud holds 3 events and has taken no head
+- **THEN** the read answers behind, naming `ledger_acct-1` and that it has taken no head, and gives no team, no key and no head
+
+### Requirement: A copy with no backend answers that it has none
+
+weir SHALL answer a read of a ledger copy that has no backend by saying that the copy has no backend, naming the store. It SHALL give no team, no key and no head.
+
+#### Scenario: A copy opened with no host.toml
+- **WHEN** a tool opens the copy of `acct-1` with no `host.toml`, commits a `v3.TeamMade` to it and reads it
+- **THEN** the read answers that `ledger_acct-1` has no backend, and gives no team, no key and no head
+
+### Requirement: An entry asked past the head answers behind
+
+weir SHALL answer each question asked at an entry past the size of the last head taken as behind. The answer SHALL name the entry asked and the head's size, and give no key, no holder and no standing.
+
+#### Scenario: Keys asked past the head
+- **WHEN** the copy took the head at size 4, and a tool asks for a member's standing keys at entry 6
+- **THEN** the answer is behind, naming entry 6 and the head at size 4
+
+### Requirement: The read stops just before an event that its definition lacks
+
+Where the copy's log holds an event under the last head taken whose name weir's pinned definition lacks, weir SHALL read up to the entry before it and no further. Each answer that depends on that entry or a later one SHALL be given as of the entry before, marked stale, naming the entry and its event. An answer about earlier entries SHALL not be stale.
+
+#### Scenario: An event that weir's definition lacks
+- **WHEN** the fake cloud writes a member's first key A at entry 1, an event of no key at entry 2, a `v3.DriveRetired` at entry 3 and a later key B of the member at entry 4, and the copy takes the head at size 4
+- **THEN** the member's standing keys at entry 2 are A and are not stale, and at the head they are A, marked stale, naming entry 3 and `v3.DriveRetired`
+
+#### Scenario: Teams past the stop
+- **WHEN** the fake cloud writes an event of no team at entry 1, a `v3.TeamMade` of `release` at entry 2, a `v3.DriveRetired` at entry 3 and a `v3.TeamMemberAdded` of `m1` to `release` at entry 4, and the copy takes the head at size 4
+- **THEN** the read gives the team `release` with no member, and marks the read stale, naming entry 3 and `v3.DriveRetired`

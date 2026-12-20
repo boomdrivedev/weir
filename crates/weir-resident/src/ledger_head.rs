@@ -31,6 +31,16 @@
 //! head's signature is not checked again: it was checked when it was
 //! taken.
 //!
+//! A tool reads the last head taken through [`OpenStore::ledger_head`],
+//! from the copy's folder as the take reads it, and the copy's synced
+//! events under it through [`OpenStore::under_ledger_head`], as
+//! [`UnderHead`]: their count is the head's size, and their root at that
+//! size, through the judge's own roots, is the head's root, or the read is
+//! refused with [`HeadError::Unproduced`]. That root proves every event
+//! under the head at once, so a reader of the ledger counts only those
+//! (a-key-event-counts-only-with-its-domains-proof,
+//! weir-reads-the-hosts-copy-of-the-ledger-for-every-tool).
+//!
 //! A head taken is the last head from then on: its signed note, as the
 //! cloud signed it, lies in [`LEDGER_HEAD`] of the copy's folder, written
 //! whole by a file beside it renamed into place, through the store's shut
@@ -222,7 +232,20 @@ pub enum HeadError {
         /// SQLite's words, as LiveStore gives them.
         why: String,
     },
-    /// The store is shut, or shut while the take waited.
+    /// The copy's synced events do not give the last head taken: they are
+    /// fewer than its size, or their root at its size, through the tree's
+    /// crate, is not its root. Nothing under the head is read.
+    Unproduced {
+        /// The store's id.
+        store: String,
+        /// The last head taken.
+        head: HeadAt,
+        /// The root that the copy's events give at the head's size, or
+        /// none where they are too few to give one.
+        root: Option<TreeHash>,
+    },
+    /// The store is shut, or shut while the take waited, so it takes and
+    /// reads no head.
     Shut {
         /// The store's id.
         store: String,
@@ -263,14 +286,39 @@ impl fmt::Display for HeadError {
             HeadError::Log { store, why } => {
                 write!(f, "the log of the ledger copy {store} does not read: {why}")
             }
+            HeadError::Unproduced { store, head, root } => {
+                let HeadAt { size, root: signed } = head;
+                write!(
+                    f,
+                    "the events of the ledger copy {store} do not give its last head, at size {size} with the root {signed}"
+                )?;
+                match root {
+                    Some(root) => write!(f, ": they give the root {root} at size {size}"),
+                    None => write!(f, ": they are too few to give a root at size {size}"),
+                }
+            }
             HeadError::Shut { store } => {
-                write!(f, "the ledger copy {store} is shut, so it takes no head")
+                write!(f, "the ledger copy {store} is shut, so it takes and reads no head")
             }
         }
     }
 }
 
 impl std::error::Error for HeadError {}
+
+/// The last head that a ledger copy took, and the copy's synced events
+/// under it, number 1 to the head's size in the log's order, each with its
+/// number, its parent's, its name, its arguments, and the client and
+/// session that wrote it. The events give the head's root at its size, so
+/// the head's signed root proves each of them
+/// (a-key-event-counts-only-with-its-domains-proof).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnderHead {
+    /// The last head taken.
+    pub head: LedgerHead,
+    /// The copy's synced events under it.
+    pub events: Vec<Event>,
+}
 
 /// A head of any log: its size, the number of the log's first events that
 /// it covers, and the root of the tree over them, each leaf as the tree's
@@ -435,6 +483,54 @@ pub(crate) async fn take(
             Err(HeadError::Refused(Box::new(refusal)))
         }
     }
+}
+
+/// The last head that `store` took, as [`OpenStore::ledger_head`] gives
+/// it: read from the copy's folder as the take reads it, or none where the
+/// copy has taken none.
+pub(crate) fn last_taken(
+    store: &OpenStore,
+    words: &HeadWords,
+) -> Result<Option<LedgerHead>, HeadError> {
+    let id = store.id().to_string();
+    let Some(side) = store.ledger_side() else {
+        return Err(HeadError::NotALedgerCopy { store: id });
+    };
+    if side.shut.is_cancelled() {
+        return Err(HeadError::Shut { store: id });
+    }
+    kept_head(store.folder(), &words.origin(LEDGER_CLASS, &id))
+}
+
+/// The last head that `store` took and the copy's synced events under it,
+/// as [`OpenStore::under_ledger_head`] gives them, or none where the copy
+/// has taken no head.
+pub(crate) fn under_last(
+    store: &OpenStore,
+    words: &HeadWords,
+) -> Result<Option<UnderHead>, HeadError> {
+    let Some(head) = last_taken(store, words)? else {
+        return Ok(None);
+    };
+    let events = store
+        .synced_events(head.size())
+        .map_err(|error| match error {
+            crate::store::ReadError::Shut { store } => HeadError::Shut { store },
+            crate::store::ReadError::Log { store, why } => HeadError::Log { store, why },
+        })?;
+    let root = if events.len() as u64 == head.size() {
+        roots_of(&events).get(&head.size()).copied()
+    } else {
+        None
+    };
+    if root != Some(head.root()) {
+        return Err(HeadError::Unproduced {
+            store: store.id().to_string(),
+            head: head.at(),
+            root,
+        });
+    }
+    Ok(Some(UnderHead { head, events }))
 }
 
 /// The number of the object's events that the copy's leader holds, once it

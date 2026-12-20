@@ -12,7 +12,7 @@ use weir_instance::Refused;
 
 use super::{at, ledger_schema, made, member, of_member, removed, renamed, team};
 use crate::events::{self, v3};
-use crate::teams::{team_events, Class, EVENTS};
+use crate::teams::{of_class, team_events, Class, EVENTS};
 use crate::{Fault, Members, Teams, Unread};
 
 /// The entries of `events`, each `(name, args)`, numbered from 1 in their
@@ -129,26 +129,35 @@ fn the_readers_classes_of_events() {
         "v3.TeamRenamed",
     ];
     assert_eq!(team_events(), team);
-    let others: Vec<&str> = named
-        .iter()
-        .map(String::as_str)
-        .filter(|name| !team.contains(name))
-        .collect();
-    assert_eq!(
-        others,
-        [
-            "v3.DriveAccessGranted",
-            "v3.DriveAccessRemoved",
-            "v3.HostKeyRegistered",
-            "v3.LocalDomainJoined"
-        ]
-    );
-    for name in others {
+    for name in &team {
         assert!(
-            EVENTS.contains(&(name, Class::Nothing)),
-            "{name} is not classed as carrying nothing for the teams"
+            named.iter().any(|named| named == name),
+            "{name} is not of version 3"
         );
     }
+    assert_eq!(
+        of_class(Class::Key),
+        [
+            "v1.FirstKeyRegistered",
+            "v1.HostKeyRegistered",
+            "v1.HostKeyRevoked",
+            "v1.MemberKeyRegistered",
+            "v1.MemberKeyRevoked",
+            "v2.MachineKeyRegistered",
+            "v2.MachineKeyRevoked",
+            "v3.HostKeyRegistered",
+        ]
+    );
+    assert_eq!(
+        of_class(Class::Head),
+        ["v1.HeadWritten", "v1.HourlyHeadWritten"]
+    );
+    let classes = [Class::Team, Class::Key, Class::Head, Class::Nothing];
+    let mut in_classes: Vec<&str> = classes.iter().flat_map(|class| of_class(*class)).collect();
+    in_classes.sort_unstable();
+    let mut names = events::NAMES.to_vec();
+    names.sort_unstable();
+    assert_eq!(in_classes, names, "a name is in no class or in two");
 }
 
 #[test]
