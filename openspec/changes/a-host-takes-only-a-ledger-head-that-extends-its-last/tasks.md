@@ -21,7 +21,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
 
 ## 1. The crate weir-tree
 
-- [ ] 1.1 `crates/weir-tree` is a crate and a moon project (design 1, 9):
+- [x] 1.1 `crates/weir-tree` is a crate and a moon project (design 1, 9):
   `Cargo.toml` lists it in `members` and in its list of crates, and
   takes `tlog_tiles = "=0.2.0"`, `signed_note = "=0.2.0"` and
   `serde_json_canonicalizer = "0.4"` among the workspace's dependencies,

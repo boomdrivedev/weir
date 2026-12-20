@@ -48,6 +48,7 @@ projects:
   schema-effect: 'packages/schema-effect'
   sign: 'crates/weir-sign'
   signals: 'crates/weir-signals'
+  tree: 'crates/weir-tree'
   weir: 'crates/weir'
   root: '.'
 
