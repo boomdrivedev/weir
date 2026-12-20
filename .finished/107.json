@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 107,
+  "branch": "bolt/weir-builds-its-command-line-for-the-familys-jobs",
+  "head": "c92445364c2ecfa3ca515daa6ff4c07c8cd6280f",
+  "from": {
+    "agent": "fix/weir-builds-its-command-line-for-the-familys-jobs-1",
+    "worktree": "fix/weir-builds-its-command-line-for-the-familys-jobs-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-builds-its-command-line-for-the-familys-jobs-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-19T23:48:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "8e2f618464c0e3e3ea62b270da9ba4ff816d6962",
+    "on": "0f8f71f5bcc139f678e76f3f10539fc0fd0327ee",
+    "submissions": [
+      107
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4f35523cdc6d77f6486ab2bcbf206c842f60a3e8",
+  "drive": "local",
+  "under_test_ms": 375000,
+  "span": "00-5d9dbfebade7cf60c90ccc2a779e681f-14ee2ab1f7b9371f-01"
+}

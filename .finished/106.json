@@ -1,0 +1,48 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 106,
+  "branch": "bolt/weir-builds-its-command-line-for-the-familys-jobs",
+  "head": "c92445364c2ecfa3ca515daa6ff4c07c8cd6280f",
+  "from": {
+    "agent": "fix/weir-builds-its-command-line-for-the-familys-jobs-1",
+    "worktree": "fix/weir-builds-its-command-line-for-the-familys-jobs-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-builds-its-command-line-for-the-familys-jobs-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-19T23:40:47Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "8e2f618464c0e3e3ea62b270da9ba4ff816d6962",
+    "on": "0f8f71f5bcc139f678e76f3f10539fc0fd0327ee",
+    "submissions": [
+      106
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "weir:dist-aarch64-linux",
+      "system": "linux-arm64",
+      "unsigned_pass": "no result of it on this combination is signed by a signer bolt/weir-builds-its-command-line-for-the-familys-jobs's policy at 0f8f71f trusts (sessions, forge)"
+    },
+    {
+      "task": "weir:dist-x86_64-linux",
+      "system": "linux-x64",
+      "unsigned_pass": "no result of it on this combination is signed by a signer bolt/weir-builds-its-command-line-for-the-familys-jobs's policy at 0f8f71f trusts (sessions, forge)"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-19T23:48:04Z"
+  },
+  "drive": "local",
+  "under_test_ms": 296000,
+  "span": "00-cce33dbf272005355cb8f26901a4ca6c-a215622362eed94a-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-19T23:45:46Z"
+  }
+}

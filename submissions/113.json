@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 113,
+  "branch": "bolt/weir-builds-its-command-line-for-the-familys-jobs",
+  "head": "a0419ab149b06971ec27df6418e15a86eaa5ad7e",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-20T00:11:33Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 3,
+  "state": "conflict",
+  "conflict": {
+    "paths": [
+      ".config/sluice.toml",
+      "CLAUDE.md"
+    ],
+    "with": []
+  },
+  "span": "00-67929affcd9a6a471932c4d1188d087f-2b262f3348a6b9c4-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-20T00:12:33Z"
+  }
+}
