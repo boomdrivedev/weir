@@ -63,7 +63,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
 
 ## 3. weir-resident's fake cloud and its reads of the head
 
-- [ ] 3.1 `src/tests/object.rs` moves to `src/kit/cloud.rs` as
+- [x] 3.1 `src/tests/object.rs` moves to `src/kit/cloud.rs` as
   `kit::Cloud`, under the feature `kit`, item for item, with `pub` in
   place of `pub(crate)` and a doc for each (design 11). `SEED`,
   `OTHER_SEED`, `DOMAIN`, `head_note` and `signed` move with it.

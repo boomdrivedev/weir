@@ -21,9 +21,9 @@ use tokio_util::task::TaskTracker;
 
 use super::ahead::{client, ids, within};
 use super::health::{cloud, once};
-use super::object::Object;
 use super::{build, folders, note, runtime, schema, spoken};
 use crate::health::{CaughtUp, CloudSync, Heads, NotCaughtUp, SyncFailure, SyncHealth};
+use crate::kit::Cloud;
 use crate::store::{open, Opening};
 use crate::sync::object_head;
 
@@ -41,7 +41,7 @@ const NOTES: usize = 3;
 
 /// Puts [`NOTES`] notes on `object` through a first client of the store
 /// with the folders of `root`, and shuts that client.
-async fn put_notes(object: &Object, root: &std::path::Path, tasks: &TaskTracker) {
+async fn put_notes(object: &Cloud, root: &std::path::Path, tasks: &TaskTracker) {
     let first = client(root, object, FIRST, tasks).await;
     let notes = (1..=NOTES)
         .map(|at| note(&format!("note-{at}"), "Milk.").into())
@@ -60,7 +60,7 @@ async fn put_notes(object: &Object, root: &std::path::Path, tasks: &TaskTracker)
 fn a_fresh_copy_of_a_store_whose_object_holds_events() {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         put_notes(&object, first_root.path(), &tasks).await;
         object.hold_pulls_of(SECOND);
@@ -104,7 +104,7 @@ fn a_fresh_copy_of_a_store_whose_object_holds_events() {
 fn a_wait_whose_pull_stalls() {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         put_notes(&object, first_root.path(), &tasks).await;
         object.stall_after(SECOND, 1);

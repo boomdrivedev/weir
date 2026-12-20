@@ -6,8 +6,15 @@ license.workspace = true
 
 [features]
 # The test kit, which a tool takes in its dev-dependencies alone: a test's
-# runtime on tokio's paused clock.
-kit = ["tokio/test-util"]
+# runtime on tokio's paused clock, and the fake cloud of a store on
+# 127.0.0.1, its listener and its heads signed by a test seed.
+kit = [
+  "tokio/test-util",
+  "tokio/net",
+  "dep:signed_note",
+  "dep:ed25519-dalek",
+  "dep:base64",
+]
 
 [dependencies]
 livestore.workspace = true
@@ -49,6 +56,12 @@ serde_json.workspace = true
 # A tool's version read and compared as SemVer, a prerelease below its
 # release (a-tool-reads-its-version-from-the-package-that-installed-it).
 semver.workspace = true
+# The kit's fake cloud's heads, each a C2SP signed note that a test seed
+# signs with Ed25519, and the line of its served key and each checkpoint's
+# root in base64.
+signed_note = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The tests' runtime of several threads, the paused clock of the test of a
@@ -80,12 +93,6 @@ uuid = { workspace = true, features = ["v4"] }
 # resident, and of the judge of a ledger head
 # (a-rule-over-every-input-is-one-property-test).
 proptest.workspace = true
-# The fake cloud's heads, each a C2SP signed note that a test seed signs
-# with Ed25519, and the line of its served key and each checkpoint's root
-# in base64.
-signed_note.workspace = true
-ed25519-dalek.workspace = true
-base64.workspace = true
 # The tests' own root of a tree, apart from the tree's crate.
 sha2.workspace = true
 

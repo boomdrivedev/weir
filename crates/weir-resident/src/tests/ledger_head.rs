@@ -29,8 +29,9 @@ use weir_tree::{leaf, Event, TreeHash};
 use super::ahead::{client, within};
 use super::backend::attachment;
 use super::health::cloud;
-use super::object::{head_note, signed, Object, DOMAIN, OTHER_SEED, SEED};
 use super::{build, folders, note, runtime, schema, spoken, Asked};
+use crate::kit::cloud::{head_note, signed, DOMAIN, OTHER_SEED, SEED};
+use crate::kit::Cloud;
 use crate::ledger_head::{judged, HeadAt, HeadError, HeadRefusal, HeadTake, Judged, LEDGER_HEAD};
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{Attached, Tokens};
@@ -183,7 +184,7 @@ impl Tokens for Named {
 /// Opens the ledger copy of the account `acct-1` with the folders of
 /// `root`, synced with `object` as the host that the `host.toml` in `root`
 /// attaches, with [`COPY`] at each ask.
-async fn copy(root: &Path, object: &Object, tasks: &TaskTracker) -> OpenStore {
+async fn copy(root: &Path, object: &Cloud, tasks: &TaskTracker) -> OpenStore {
     let host_toml = root.join("host.toml");
     write_attachment(&host_toml, &attachment(&object.origin, &[])).unwrap();
     let mut opening = Opening::ledger(&folders(root), "acct-1", schema(), spoken(), build());
@@ -215,7 +216,7 @@ struct Writer {
 }
 
 impl Writer {
-    async fn new(root: &Path, object: &Object, tasks: &TaskTracker) -> Writer {
+    async fn new(root: &Path, object: &Cloud, tasks: &TaskTracker) -> Writer {
         Writer {
             store: client(root, object, WRITER, tasks).await,
             written: 0,
@@ -223,7 +224,7 @@ impl Writer {
     }
 
     /// Puts `count` more notes on `object`.
-    async fn put(&mut self, object: &Object, count: usize) {
+    async fn put(&mut self, object: &Cloud, count: usize) {
         let notes = (self.written + 1..=self.written + count)
             .map(|at| note(&format!("note-{at}"), "Milk.").into())
             .collect();
@@ -244,7 +245,7 @@ impl Writer {
 struct Scene {
     root: tempfile::TempDir,
     writer_root: tempfile::TempDir,
-    object: Object,
+    object: Cloud,
     tasks: TaskTracker,
     writer: Writer,
     copy: OpenStore,
@@ -255,9 +256,9 @@ impl Scene {
     /// The scene with `notes` notes on the object, the object directed by
     /// `direct` before the copy opens, and the copy holding `held` of the
     /// notes.
-    async fn new(notes: usize, held: usize, direct: impl FnOnce(&Object)) -> Scene {
+    async fn new(notes: usize, held: usize, direct: impl FnOnce(&Cloud)) -> Scene {
         let (root, writer_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         let mut writer = Writer::new(writer_root.path(), &object, &tasks).await;
         writer.put(&object, notes).await;
@@ -348,7 +349,7 @@ fn not_checked(take: Result<HeadTake, HeadError>) -> String {
 fn a_store_that_is_not_the_ledgers_copy() {
     let (root, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         let notes = client(root.path(), &object, WRITER, &tasks).await;
         let error = notes.take_ledger_head(&words(), STEP).await.unwrap_err();

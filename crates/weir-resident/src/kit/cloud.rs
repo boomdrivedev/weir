@@ -1,6 +1,8 @@
-//! A store's object on 127.0.0.1, for the tests of a sync that more than
-//! one client of the store shares: LiveStore's sync protocol over a
-//! WebSocket, as the cloud's object speaks it. It keeps one log, answers
+//! A fake cloud of one store on 127.0.0.1, for a test of a sync, of a
+//! ledger copy's head or of a read of a copy: LiveStore's sync protocol
+//! over a WebSocket, as the cloud's object speaks it, which reaches no
+//! other network (weir-residents-kit-makes-a-unit-test-the-easy-test). It
+//! keeps one log, answers
 //! each pull with the events after its cursor and then lists it as live,
 //! takes a push whose first event follows its head and sends the pushed
 //! events to each live pull, the pusher's own among them, before it answers
@@ -32,9 +34,19 @@
 //! with another seed, sign under another store's origin, sign a head at an
 //! older size, answer a snapshot whose event is not its head's size, sign
 //! over its log with one event changed, keep no snapshot, or answer the
-//! key's address with a status and no body. It records each `GET`.
+//! key's address with a status and no body. It records each `GET`. Its
+//! seeds sign no real head (no-credential-in-the-repository).
+//!
+//! It writes events of its own, which no client pushed, after its head,
+//! and sends each to every live pull, as the cloud's object writes the
+//! events of its methods
+//! (an-event-a-method-writes-comes-from-no-client-push), and it gives the
+//! attachment that syncs a store of an account with it: a `host.toml` that
+//! attaches a host to the account at its origin, and a source of the
+//! token that it takes.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -45,34 +57,53 @@ use livestore_sync_cf::transport::{
     ClientMessage, GlobalEvent, PullCursor, PullRequest, PushRequest, RequestId,
 };
 use serde_json::{json, Value};
+use time::OffsetDateTime;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::Message;
+use weir_attach::{write_attachment, Attachment, Origin, SyncToken};
+use weir_bounded::Halt;
 use weir_tree::{chain_of, Document, TreeHash};
+
+use crate::sync::{Attached, Tokens};
 
 /// The seed of the key that the object serves and signs its heads with,
 /// unless the test names another: a fixed test seed that signs no real
 /// head (no-credential-in-the-repository).
-pub(crate) const SEED: [u8; 32] = [7; 32];
+pub const SEED: [u8; 32] = [7; 32];
 
 /// A seed other than [`SEED`].
-pub(crate) const OTHER_SEED: [u8; 32] = [9; 32];
+pub const OTHER_SEED: [u8; 32] = [9; 32];
 
 /// The domain of each head's origin
 /// (weirs-test-code-names-no-tool-either).
-pub(crate) const DOMAIN: &str = "example.dev";
+pub const DOMAIN: &str = "example.dev";
 
 /// The class of an account's ledger's object.
 const LEDGER_CLASS: &str = "Ledger";
 
+/// The client id of each event that the fake cloud writes of its own.
+pub const CLIENT: &str = "cloud-client";
+
+/// The session id of each event that the fake cloud writes of its own.
+pub const SESSION: &str = "cloud-session";
+
+/// The sync token that the source of [`Cloud::attached`] gives at each
+/// ask, which names its client to the fake cloud.
+pub const TOKEN: &str = "token-host";
+
+/// The host that the `host.toml` of [`Cloud::attached`] attaches.
+pub const HOST: &str = "hst-21fe31dfa154a261626bf854046fd227";
+
 /// The object's backend id, which each pull's answer carries.
 const BACKEND_ID: &str = "object-1";
 
-/// The object, served on 127.0.0.1: its origin and what it holds.
-pub(crate) struct Object {
-    pub(crate) origin: String,
+/// The fake cloud, served on 127.0.0.1: its origin and what it holds.
+pub struct Cloud {
+    /// The fake cloud's origin, `http://127.0.0.1:<port>`.
+    pub origin: String,
     state: Arc<Mutex<State>>,
 }
 
@@ -167,6 +198,28 @@ impl Default for Heads {
     }
 }
 
+/// The source of [`Cloud::attached`]: [`TOKEN`] at each ask, valid for
+/// fifteen minutes on the system's clock.
+struct Token;
+
+impl Tokens for Token {
+    fn token<'a>(
+        &'a self,
+        store_id: &'a str,
+        _: Option<SyncToken>,
+        _: &'a Halt,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = Result<SyncToken, weir_attach::CallError>> + Send + 'a,
+        >,
+    > {
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            TOKEN, store_id, ends,
+        ))))
+    }
+}
+
 /// The token of an upgrade's `authorization: Bearer <token>`, or none.
 fn token_of(request: &Request) -> String {
     request
@@ -178,9 +231,9 @@ fn token_of(request: &Request) -> String {
         .to_string()
 }
 
-impl Object {
+impl Cloud {
     /// Serves on a free port on 127.0.0.1.
-    pub(crate) async fn serve() -> Object {
+    pub async fn serve() -> Cloud {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let state: Arc<Mutex<State>> = Arc::default();
@@ -190,46 +243,90 @@ impl Object {
                 tokio::spawn(serve(served.clone(), stream));
             }
         });
-        Object { origin, state }
+        Cloud { origin, state }
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap()
     }
 
+    /// Writes the event `name` with `args` of the fake cloud's own, its
+    /// client [`CLIENT`] and its session [`SESSION`], after its head, and
+    /// sends it to each live pull, as the cloud's object writes an event
+    /// that no client pushes. Gives the event's number.
+    pub fn write(&self, name: &str, args: Value) -> i64 {
+        let mut state = self.state();
+        let head = state.events.last().map_or(0, |event| event.seq_num);
+        let event = GlobalEvent {
+            name: name.to_string(),
+            args,
+            seq_num: head + 1,
+            parent_seq_num: head,
+            client_id: CLIENT.to_string(),
+            session_id: SESSION.to_string(),
+        };
+        state.events.push(event.clone());
+        let batch = [event];
+        state
+            .live
+            .retain(|(live, id)| live.send(chunk(id, &batch)).is_ok());
+        head + 1
+    }
+
+    /// Writes `host.toml` in `folder`, which attaches the host [`HOST`] to
+    /// `account` at the fake cloud's origin and serves no drive, and gives
+    /// the attachment that opens a store with it: that file, and a source
+    /// that gives the token [`TOKEN`] at each ask, which the fake cloud
+    /// takes.
+    pub fn attached(&self, folder: &Path, account: &str) -> Attached {
+        let host_toml = folder.join("host.toml");
+        let attachment = Attachment {
+            host_id: HOST.to_string(),
+            account_id: account.to_string(),
+            cloud_origin: Origin::of_address(&self.origin).expect("the fake cloud's origin"),
+            drives: Vec::new(),
+            tools: Default::default(),
+        };
+        write_attachment(&host_toml, &attachment).expect("the fake cloud's host.toml");
+        Attached {
+            host_toml,
+            tokens: Arc::new(Token),
+        }
+    }
+
     /// Leaves the first live pull of the client of `token` off the list.
-    pub(crate) fn unlist_first_pull_of(&self, token: &str) {
+    pub fn unlist_first_pull_of(&self, token: &str) {
         self.state().unlisted.insert(token.to_string());
     }
 
     /// Lists the next live pull of the client of `token` only after the
     /// next push that the object takes, and sends that pull none of the
     /// push's page.
-    pub(crate) fn list_late(&self, token: &str) {
+    pub fn list_late(&self, token: &str) {
         self.state().late.insert(token.to_string());
     }
 
     /// Closes the socket of the client of `token` once the object answers
     /// a push of theirs that it is ahead.
-    pub(crate) fn drop_after_ahead(&self, token: &str) {
+    pub fn drop_after_ahead(&self, token: &str) {
         self.state().dropped.insert(token.to_string());
     }
 
     /// Closes the socket of the client of `token` right after the object
     /// sends it the page of the next push it takes.
-    pub(crate) fn close_after_page_to(&self, token: &str) {
+    pub fn close_after_page_to(&self, token: &str) {
         self.state().closed_after_page.insert(token.to_string());
     }
 
     /// Holds each pull of the client of `token` with no answer, until
-    /// [`Object::let_pulls_go`].
-    pub(crate) fn hold_pulls_of(&self, token: &str) {
+    /// [`Cloud::let_pulls_go`].
+    pub fn hold_pulls_of(&self, token: &str) {
         self.state().held.insert(token.to_string());
     }
 
     /// Answers each pull of the client of `token` that the object holds,
     /// and each later one, as it answers any pull.
-    pub(crate) fn let_pulls_go(&self, token: &str) {
+    pub fn let_pulls_go(&self, token: &str) {
         let mut state = self.state();
         state.held.remove(token);
         let (theirs, others) = std::mem::take(&mut state.holding)
@@ -244,76 +341,76 @@ impl Object {
     /// Answers the next pull of the client of `token` with its first
     /// `count` events and the count of the events that remain after them,
     /// and sends that pull nothing more.
-    pub(crate) fn stall_after(&self, token: &str, count: usize) {
+    pub fn stall_after(&self, token: &str, count: usize) {
         self.state().stalled.insert(token.to_string(), count);
     }
 
     /// Answers each pull of the client of `token` with no more than the
     /// first `count` events of the log, and the count that remains, and
     /// sends that pull nothing more.
-    pub(crate) fn hold_past(&self, token: &str, count: usize) {
+    pub fn hold_past(&self, token: &str, count: usize) {
         self.state().past.insert(token.to_string(), count);
     }
 
     /// Holds each push of the client of `token` with no answer, and takes
     /// none of its events, so they wait on the client.
-    pub(crate) fn hold_pushes_of(&self, token: &str) {
+    pub fn hold_pushes_of(&self, token: &str) {
         self.state().unpushed.insert(token.to_string());
     }
 
     /// Serves the key of `seed` at the key's address.
-    pub(crate) fn serve_key_of(&self, seed: [u8; 32]) {
+    pub fn serve_key_of(&self, seed: [u8; 32]) {
         self.state().heads.served = seed;
     }
 
     /// Signs each head with `seed`.
-    pub(crate) fn sign_with(&self, seed: [u8; 32]) {
+    pub fn sign_with(&self, seed: [u8; 32]) {
         self.state().heads.signer = seed;
     }
 
     /// Signs each head under the origin of the store `store`, or of the
     /// store asked where none.
-    pub(crate) fn sign_as_store(&self, store: Option<&str>) {
+    pub fn sign_as_store(&self, store: Option<&str>) {
         self.state().heads.store = store.map(str::to_string);
     }
 
     /// Signs each head at `size`, or at the log's size where none.
-    pub(crate) fn head_at(&self, size: Option<u64>) {
+    pub fn head_at(&self, size: Option<u64>) {
         self.state().heads.size = size;
     }
 
     /// Answers each snapshot at the event `event`, or at its head's size
     /// where none.
-    pub(crate) fn snapshot_at(&self, event: Option<u64>) {
+    pub fn snapshot_at(&self, event: Option<u64>) {
         self.state().heads.event = event;
     }
 
     /// Signs each head over the log with the arguments of its event
     /// `number` changed, or over the log as it holds it where none.
-    pub(crate) fn change_event(&self, number: Option<i64>) {
+    pub fn change_event(&self, number: Option<i64>) {
         self.state().heads.changed = number;
     }
 
     /// Keeps no snapshot of the store.
-    pub(crate) fn keep_no_snapshot(&self) {
+    pub fn keep_no_snapshot(&self) {
         self.state().heads.none = true;
     }
 
     /// Answers the key's address with `status` and no body, or with the
     /// key where none.
-    pub(crate) fn answer_key(&self, status: Option<u16>) {
+    pub fn answer_key(&self, status: Option<u16>) {
         self.state().heads.key = status;
     }
 
     /// Each plain `GET` the object took: its path and query, and its
     /// `Authorization`.
-    pub(crate) fn gets(&self) -> Vec<(String, Option<String>)> {
+    pub fn gets(&self) -> Vec<(String, Option<String>)> {
         self.state().gets.clone()
     }
 
     /// The root of the tree over the first `size` events of the log, with
     /// the event that the object's heads change changed.
-    pub(crate) fn root_at(&self, size: u64) -> TreeHash {
+    pub fn root_at(&self, size: u64) -> TreeHash {
         let state = self.state();
         signed_log(&state)
             .get(&size)
@@ -322,7 +419,7 @@ impl Object {
     }
 
     /// The log: each event's number, its parent's, and its note's id.
-    pub(crate) fn log(&self) -> Vec<(i64, i64, String)> {
+    pub fn log(&self) -> Vec<(i64, i64, String)> {
         self.state()
             .events
             .iter()
@@ -334,7 +431,7 @@ impl Object {
     }
 
     /// Each pull of the client of `token`, by its cursor's number.
-    pub(crate) fn pulls_of(&self, token: &str) -> Vec<Option<i64>> {
+    pub fn pulls_of(&self, token: &str) -> Vec<Option<i64>> {
         self.state()
             .pulls
             .iter()
@@ -344,7 +441,7 @@ impl Object {
     }
 
     /// How many sockets of the client of `token` the object took.
-    pub(crate) fn sockets_of(&self, token: &str) -> usize {
+    pub fn sockets_of(&self, token: &str) -> usize {
         self.state()
             .sockets
             .iter()
@@ -354,7 +451,7 @@ impl Object {
 
     /// How many pushes of the client of `token` the object answered that
     /// it is ahead.
-    pub(crate) fn aheads_of(&self, token: &str) -> usize {
+    pub fn aheads_of(&self, token: &str) -> usize {
         self.state().aheads.iter().filter(|of| *of == token).count()
     }
 }
@@ -367,7 +464,7 @@ fn served_line(seed: [u8; 32]) -> String {
 }
 
 /// `text` signed as a C2SP signed note by `seed` under `origin`.
-pub(crate) fn signed(text: &str, seed: [u8; 32], origin: &str) -> String {
+pub fn signed(text: &str, seed: [u8; 32], origin: &str) -> String {
     let signing = ed25519_dalek::SigningKey::from_bytes(&seed);
     let public = [&[1u8][..], signing.verifying_key().as_bytes()].concat();
     let private = [&[1u8][..], &seed[..]].concat();
@@ -384,7 +481,7 @@ pub(crate) fn signed(text: &str, seed: [u8; 32], origin: &str) -> String {
 
 /// The head at `size` with `root` under `origin`, signed by `seed`, as the
 /// cloud's object writes one.
-pub(crate) fn head_note(origin: &str, size: u64, root: TreeHash, seed: [u8; 32]) -> String {
+pub fn head_note(origin: &str, size: u64, root: TreeHash, seed: [u8; 32]) -> String {
     let root = STANDARD.encode(root.0);
     signed(&format!("{origin}\n{size}\n{root}\n"), seed, origin)
 }
