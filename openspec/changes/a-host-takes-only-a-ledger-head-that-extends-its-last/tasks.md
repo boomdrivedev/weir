@@ -170,7 +170,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   (`no_key_at_the_address`). True when
   `devenv shell -- moon run resident:test-files -- tests::ledger_head`
   passes.
-- [ ] 3.4 The take waits within its bound for the leader to hold the
+- [x] 3.4 The take waits within its bound for the leader to hold the
   object's events up to the larger of n and m, reads the copy's events up
   to the leader's upstream head with no client-only event, judges the
   head, and answers taken, kept or refused (design 4, steps 5 to 7).
