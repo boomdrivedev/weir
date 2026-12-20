@@ -440,6 +440,201 @@ fn compare_a_stable_event_changed() {
     assert_eq!(output.status.code(), Some(1));
 }
 
+/// The event `v4.Declared` of a store of policies, as a stable set holds
+/// it: each installation of its array holds `applied_by`, an object or
+/// null, and an `address` it does not require.
+fn declared() -> serde_json::Value {
+    serde_json::json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "A policy a landing declares",
+        "x-permission": "policy.publish",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repository", "installations", "at"],
+        "properties": {
+            "repository": {"$ref": "shared.schema.json#/$defs/repository"},
+            "installations": {
+                "description": "Each installation the policy declares.",
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["installation", "applied_by"],
+                    "properties": {
+                        "installation": {"$ref": "shared.schema.json#/$defs/installation"},
+                        "applied_by": {
+                            "description": "What runs the installation's apply.",
+                            "type": ["object", "null"],
+                            "additionalProperties": false,
+                            "required": ["by", "name"],
+                            "properties": {
+                                "by": {"type": "string", "enum": ["ci", "kind", "schedule"]},
+                                "name": {"type": "string", "minLength": 1}
+                            }
+                        },
+                        "address": {"type": "string", "pattern": "^https://\\S+$"}
+                    }
+                }
+            },
+            "at": {"type": "string", "format": "date-time"}
+        }
+    })
+}
+
+/// The shared definitions of version 4 of the store of policies, as a
+/// stable set holds them: `source` is an object.
+fn policies_shared() -> serde_json::Value {
+    serde_json::json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$defs": {
+            "repository": {"type": "string", "pattern": "^[^/A-Z]+/[^/A-Z]+$"},
+            "installation": {"type": "string", "minLength": 1},
+            "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["seam"],
+                "properties": {"seam": {"type": "string", "enum": ["store", "build"]}}
+            }
+        }
+    })
+}
+
+/// The members of the schema at `pointer` in `value`.
+fn members<'a>(
+    value: &'a mut serde_json::Value,
+    pointer: &str,
+) -> &'a mut serde_json::Map<String, serde_json::Value> {
+    value.pointer_mut(pointer).unwrap().as_object_mut().unwrap()
+}
+
+const APPLIED_BY: &str = "/properties/installations/items/properties/applied_by";
+
+#[test]
+fn compare_a_stable_events_objects_grown_or_changed() {
+    // Each case: what it does to `v4.Declared` and to the version's shared
+    // definitions, and the growth it gives, or none where it is a change
+    // (a-released-schema-version-only-grows).
+    type Edit = fn(&mut serde_json::Value, &mut serde_json::Value);
+    let cases: [(&str, Edit, Option<&str>); 6] = [
+        (
+            "an optional property added inside an object of an array",
+            |event, _| {
+                members(event, &format!("{APPLIED_BY}/properties"))
+                    .insert("machine".into(), serde_json::json!({"type": "string"}));
+            },
+            Some("the property `installations[].applied_by.machine` of v4.Declared"),
+        ),
+        (
+            "an optional property added inside an object of a shared definition",
+            |_, shared| {
+                members(shared, "/$defs/source/properties").insert(
+                    "profile".into(),
+                    serde_json::json!({"type": "string", "minLength": 1}),
+                );
+            },
+            Some("the property `profile` of the shared definition `source`"),
+        ),
+        (
+            "a property added inside an object, and its `required` names it",
+            |event, _| {
+                members(event, &format!("{APPLIED_BY}/properties"))
+                    .insert("machine".into(), serde_json::json!({"type": "string"}));
+                event
+                    .pointer_mut(&format!("{APPLIED_BY}/required"))
+                    .unwrap()
+                    .as_array_mut()
+                    .unwrap()
+                    .push(serde_json::json!("machine"));
+            },
+            None,
+        ),
+        (
+            "a nested property removed",
+            |event, _| {
+                members(event, "/properties/installations/items/properties").remove("address");
+            },
+            None,
+        ),
+        (
+            "a nested property's type changed",
+            |event, _| {
+                members(event, &format!("{APPLIED_BY}/properties/name"))
+                    .insert("type".into(), serde_json::json!("integer"));
+            },
+            None,
+        ),
+        (
+            "a nested bound tightened",
+            |event, _| {
+                members(event, &format!("{APPLIED_BY}/properties/name"))
+                    .insert("minLength".into(), serde_json::json!(2));
+            },
+            None,
+        ),
+    ];
+    let file = |value: &serde_json::Value| serde_json::to_string_pretty(value).unwrap() + "\n";
+    let mut wrong = Vec::new();
+    for (case, edit, growth) in cases {
+        let scratch = tempfile::tempdir().unwrap();
+        let stable = scratch.path().join("stable");
+        let candidate = scratch.path().join("candidate");
+        let (event, shared) = (declared(), policies_shared());
+        set_folder(
+            &stable,
+            &[
+                ("stores/policies/v4/Declared.schema.json", &file(&event)),
+                ("stores/policies/v4/shared.schema.json", &file(&shared)),
+            ],
+        );
+        let (mut event, mut shared) = (event, shared);
+        edit(&mut event, &mut shared);
+        set_folder(
+            &candidate,
+            &[
+                ("stores/policies/v4/Declared.schema.json", &file(&event)),
+                ("stores/policies/v4/shared.schema.json", &file(&shared)),
+            ],
+        );
+        let stable = stable.to_str().unwrap();
+
+        let output = weir(&[
+            "schema",
+            "compare",
+            "--stable",
+            stable,
+            candidate.to_str().unwrap(),
+        ]);
+
+        let said = (
+            text(&output.stdout).to_string(),
+            text(&output.stderr).to_string(),
+            output.status.code(),
+        );
+        let says = match growth {
+            Some(growth) => (
+                format!(
+                    "compared 1 version of the stable set {stable}, and none changed other \
+                     than by growth\nstores/policies: version 4 grew by {growth}\n"
+                ),
+                String::new(),
+                Some(0),
+            ),
+            None => (
+                String::new(),
+                format!(
+                    "weir schema compare: stores/policies: v4.Declared: changed since the \
+                     stable set {stable}\n"
+                ),
+                Some(1),
+            ),
+        };
+        if said != says {
+            wrong.push(format!("{case}: {said:?}, not {says:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn compare_a_folder_it_cannot_read() {
     let scratch = tempfile::tempdir().unwrap();

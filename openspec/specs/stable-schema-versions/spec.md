@@ -119,7 +119,7 @@ The check SHALL fail, naming the schema's folder, the revision and why, where th
 
 ### Requirement: A file grows by properties that no event requires and by shared definitions
 
-Two files that hold the same JSON value, their notes taken out, SHALL be the same. An event's file SHALL grow where both hold JSON objects, each member but `properties` is the same in both, and the later file's `properties` holds each property of the earlier's, the same, and others that its `required` does not name. A `shared.schema.json` SHALL grow likewise by the definitions of its `$defs`, and one the stable release did not hold, whose `$defs` is an object, SHALL grow by each of them.
+Two files that hold the same JSON value, their notes taken out, SHALL be the same. An event's file SHALL grow where both hold JSON objects and its schema grew, by each property added at its root or beneath it. A `shared.schema.json` SHALL grow where each member but `$defs` is the same and each earlier definition is the same or grown, by each definition and each property added; one the stable release did not hold, whose `$defs` is an object, SHALL grow by each of its definitions.
 
 #### Scenario: A property that no event requires added
 - **WHEN** `v1/NoteWritten.schema.json` holds what it held at `v0.1.0`, the stable release before, and a property `summary` more, which its `required` does not name
@@ -149,9 +149,29 @@ Two files that hold the same JSON value, their notes taken out, SHALL be the sam
 - **WHEN** `v1/NoteWritten.schema.json` differs from the file at `v0.1.0`, and either of the two is not a JSON object
 - **THEN** the check fails, naming the event `v1.NoteWritten` as changed, and `v0.1.0`
 
+### Requirement: A schema grows by properties that no object requires, at any depth
+
+A schema SHALL grow where both are JSON objects, each member but `properties` and `items` is the same, each earlier property is the same or grown, each property added is one its `required` does not name, and `items`, where both hold one, is the same or grown. Any other value SHALL grow only by being the same. Each property added SHALL be named by its path from its file's root or from its definition, as `installations[].applied_by.machine`.
+
+#### Scenario: A property that no object requires added inside an object of an array
+- **WHEN** `v4/Declared.schema.json` holds what it held at the stable release before, and, in the object `applied_by` of the items of its array `installations`, a property `machine` more, which that object's `required` does not name
+- **THEN** the check passes, and gives version 4 as grown by the property `installations[].applied_by.machine` of `v4.Declared`
+
+#### Scenario: A property that the object requires added inside an object
+- **WHEN** `v4/Declared.schema.json` holds what it held at the stable release before, and, in the object `applied_by` of the items of its array `installations`, a property `machine` more, which that object's `required` names
+- **THEN** the check fails, naming the event `v4.Declared` as changed
+
+#### Scenario: A property inside an object removed, its type changed or its bound tightened
+- **WHEN** `v4/Declared.schema.json` differs from the file at the stable release before only in a property of an object of the items of its array `installations`, removed, given another `type` or a greater `minLength`
+- **THEN** the check fails, naming the event `v4.Declared` as changed
+
+#### Scenario: A property that no object requires added inside a shared definition
+- **WHEN** `v4/shared.schema.json` holds what it held at the stable release before, and, in its definition `source`, an object, a property `profile` more, which the definition's `required` does not name
+- **THEN** the check passes, and gives version 4 as grown by the property `profile` of the shared definition `source`
+
 ### Requirement: The check gives what each carried version grew by
 
-With its differences, the check SHALL give each growth of each carried version, whether or not it fails: each event's file added, each property added to an event, and each shared definition added, each naming its version. It SHALL give them in the order of their versions' numbers, then of their files as it orders its differences, then of the properties' or the definitions' names.
+With its differences, the check SHALL give each growth of each carried version, whether or not it fails: each event's file added, each property added to an event, each shared definition added, and each property added in a shared definition, each naming its version. It SHALL give them in the order of their versions' numbers, then of their files as it orders its differences, then of the definitions' names, then of the properties' paths.
 
 #### Scenario: Growths in order
 - **WHEN** since `v0.1.0`, `v1` gained the shared definition `tag`, the event `NoteArchived` and the property `summary` of `NoteWritten`, and `v2` gained the property `labels` of `NoteWritten`
