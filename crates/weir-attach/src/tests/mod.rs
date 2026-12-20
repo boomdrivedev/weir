@@ -34,6 +34,7 @@ mod resolve;
 mod retry;
 mod schema;
 mod secret;
+mod snapshot;
 mod socket;
 mod sources;
 mod statement;

@@ -117,7 +117,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   (`no_key_at_the_address`) and the key's half of "A halted ask"
   (`a_halted_read_of_the_key`). True when
   `devenv shell -- moon run attach:test-files -- tests::head_key` passes.
-- [ ] 2.4 `snapshot(origin, token, halt)` asks
+- [x] 2.4 `snapshot(origin, token, halt)` asks
   `GET <origin>/sync/snapshot?storeId=<id>` on the sync token, under the
   same policy, limit and halt, as `Call::Snapshot`, and reads the answer
   through `v1.SnapshotAnswer`'s check into the store and its snapshot or
