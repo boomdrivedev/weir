@@ -152,6 +152,7 @@ pub(crate) async fn judge(
         Judged::Behind { restored } => {
             match store.proof_side() {
                 Some(side) if restored.size > 0 => {
+                    side.memory.proof_waits(restored, ledger);
                     tasks.spawn(prove(side, history, restored, ledger));
                 }
                 // Every head extends the empty tree, so a copy that holds
@@ -264,6 +265,7 @@ async fn prove(side: ProofSide, history: Vec<Event>, restored: HeadAt, ledger: H
     let events: Vec<Event> = history.into_iter().chain(pulled).collect();
     let why = match judged(&events, ledger, &[]) {
         Judged::Stands => {
+            memory.proof_held();
             hold.let_go();
             return;
         }

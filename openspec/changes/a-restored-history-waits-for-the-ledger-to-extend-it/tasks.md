@@ -142,7 +142,7 @@ event `v2.HistoryRestored` of the tests' own schema
 
 ## 4. The health
 
-- [ ] 4.1 `CloudSync` gains `proof: Option<Proof>`, `Proof::Waits` with
+- [x] 4.1 `CloudSync` gains `proof: Option<Proof>`, `Proof::Waits` with
   the restored head and the ledger's head and `Proof::Refused` with a
   `RestoreRefusal` of the store, both heads, why and the time on the
   store's clock; each place that builds a `CloudSync` gives it; the store

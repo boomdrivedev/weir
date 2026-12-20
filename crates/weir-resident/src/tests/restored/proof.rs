@@ -31,7 +31,7 @@ const QUIET: Duration = Duration::from_millis(500);
 /// Puts the object's first `taken` events on a copy of the writer's store,
 /// backs the copy up, puts `after` more on the object, which the copy
 /// takes too where `takes_after`, and restores the copy from its backup.
-async fn restored(synced: &mut Synced, taken: usize, after: usize, takes_after: bool) {
+pub(super) async fn restored(synced: &mut Synced, taken: usize, after: usize, takes_after: bool) {
     synced.put(taken).await;
     let copy = synced.copy(None).await.unwrap();
     synced.holds(&copy, taken as i64).await;
@@ -48,7 +48,7 @@ async fn restored(synced: &mut Synced, taken: usize, after: usize, takes_after: 
 }
 
 /// The proof's pull of the copy from the event `from`, with no live pull.
-fn proofs_pull(from: i64) -> Asked {
+pub(super) fn proofs_pull(from: i64) -> Asked {
     Asked::Pull {
         from: Some(from),
         live: false,
