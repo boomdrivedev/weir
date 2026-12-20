@@ -222,6 +222,18 @@ pub enum HeadError {
         /// SQLite's words, as LiveStore gives them.
         why: String,
     },
+    /// The copy's synced events do not give the last head taken: they are
+    /// fewer than its size, or their root at its size, through the tree's
+    /// crate, is not its root. Nothing under the head is read.
+    Unproduced {
+        /// The store's id.
+        store: String,
+        /// The last head taken.
+        head: HeadAt,
+        /// The root that the copy's events give at the head's size, or
+        /// none where they are too few to give one.
+        root: Option<TreeHash>,
+    },
     /// The store is shut, or shut while the take waited, so it takes and
     /// reads no head.
     Shut {
@@ -264,6 +276,17 @@ impl fmt::Display for HeadError {
             HeadError::Log { store, why } => {
                 write!(f, "the log of the ledger copy {store} does not read: {why}")
             }
+            HeadError::Unproduced { store, head, root } => {
+                let HeadAt { size, root: signed } = head;
+                write!(
+                    f,
+                    "the events of the ledger copy {store} do not give its last head, at size {size} with the root {signed}"
+                )?;
+                match root {
+                    Some(root) => write!(f, ": they give the root {root} at size {size}"),
+                    None => write!(f, ": they are too few to give a root at size {size}"),
+                }
+            }
             HeadError::Shut { store } => {
                 write!(f, "the ledger copy {store} is shut, so it takes and reads no head")
             }
@@ -272,6 +295,20 @@ impl fmt::Display for HeadError {
 }
 
 impl std::error::Error for HeadError {}
+
+/// The last head that a ledger copy took, and the copy's synced events
+/// under it, number 1 to the head's size in the log's order, each with its
+/// number, its parent's, its name, its arguments, and the client and
+/// session that wrote it. The events give the head's root at its size, so
+/// the head's signed root proves each of them
+/// (a-key-event-counts-only-with-its-domains-proof).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnderHead {
+    /// The last head taken.
+    pub head: LedgerHead,
+    /// The copy's synced events under it.
+    pub events: Vec<Event>,
+}
 
 /// A head's size and root: the number of the ledger's events that it
 /// covers, and the root of the tree over them.
@@ -463,6 +500,37 @@ pub(crate) fn last_taken(
         return Err(HeadError::Shut { store: id });
     }
     kept_head(store.folder(), &words.origin(LEDGER_CLASS, &id))
+}
+
+/// The last head that `store` took and the copy's synced events under it,
+/// as [`OpenStore::under_ledger_head`] gives them, or none where the copy
+/// has taken no head.
+pub(crate) fn under_last(
+    store: &OpenStore,
+    words: &HeadWords,
+) -> Result<Option<UnderHead>, HeadError> {
+    let Some(head) = last_taken(store, words)? else {
+        return Ok(None);
+    };
+    let events = store
+        .synced_events(head.size())
+        .map_err(|error| match error {
+            crate::store::ReadError::Shut { store } => HeadError::Shut { store },
+            crate::store::ReadError::Log { store, why } => HeadError::Log { store, why },
+        })?;
+    let root = if events.len() as u64 == head.size() {
+        roots_of(&events).get(&head.size()).copied()
+    } else {
+        None
+    };
+    if root != Some(head.root()) {
+        return Err(HeadError::Unproduced {
+            store: store.id().to_string(),
+            head: head.at(),
+            root,
+        });
+    }
+    Ok(Some(UnderHead { head, events }))
 }
 
 /// The number of the object's events that the copy's leader holds, once it

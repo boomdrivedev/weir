@@ -1247,6 +1247,27 @@ impl OpenStore {
         crate::ledger_head::last_taken(self, words)
     }
 
+    /// The last head that this ledger copy took, as
+    /// [`OpenStore::ledger_head`] reads it, and the copy's synced events up
+    /// to the head's size, in the log's order, each with its number, its
+    /// parent's, its name, its arguments, and the client and session that
+    /// wrote it, or none where the copy has taken no head. It leaves out
+    /// each event that LiveStore keeps on the client alone and each of the
+    /// host's own that waits to go. It holds the events to the head again,
+    /// since the copy's folder is read anew: their count must be the
+    /// head's size, and their root at that size, through the tree's crate,
+    /// the head's root. Otherwise it refuses with
+    /// [`HeadError::Unproduced`], naming the head and the root that the
+    /// events give
+    /// (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+    /// a-key-event-counts-only-with-its-domains-proof).
+    pub fn under_ledger_head(
+        &self,
+        words: &weir_attach::HeadWords,
+    ) -> Result<Option<crate::ledger_head::UnderHead>, HeadError> {
+        crate::ledger_head::under_last(self, words)
+    }
+
     /// What a take of a ledger copy's head reads of the store, or none
     /// where the store is no copy of the ledger whose backend is the
     /// cloud's object.

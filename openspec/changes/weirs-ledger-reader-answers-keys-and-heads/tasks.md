@@ -95,7 +95,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
     (`a_store_that_is_not_a_ledger_copy`).
   True when `devenv shell -- moon run resident:test-files -- tests::ledger_head`
   passes.
-- [ ] 3.4 `OpenStore::under_ledger_head(words)` answers
+- [x] 3.4 `OpenStore::under_ledger_head(words)` answers
   `UnderHead { head, events }`: the kept head, and
   `synced_events(head.size())` held to the head's size and to its root
   through `roots_of`. It refuses otherwise with
