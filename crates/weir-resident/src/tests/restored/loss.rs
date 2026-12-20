@@ -156,7 +156,7 @@ fn the_entrys_arguments() {
             "restored": {"size": 3, "root": STANDARD.encode(restored.root.0)},
             "ledger": {"size": 5, "root": STANDARD.encode(ledger.root.0)},
         });
-        assert_eq!(entries(&store), [spelt.clone()]);
+        assert_eq!(entries(&store), std::slice::from_ref(&spelt));
         assert!(
             spelt["ledger"]["root"].as_str().unwrap().ends_with('='),
             "a root without its padding"

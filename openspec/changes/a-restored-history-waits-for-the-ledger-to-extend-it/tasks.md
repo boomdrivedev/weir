@@ -88,7 +88,7 @@ event `v2.HistoryRestored` of the tests' own schema
 
 ## 3. The hold and the proof of a synced store
 
-- [ ] 3.1 The fake object of `src/tests/object.rs` also refuses a number
+- [x] 3.1 The fake object of `src/tests/object.rs` also refuses a number
   of a client's upgrades with a status, takes an event in place of one of
   its log, and records each push that it takes; its doc says so
   (design 8). True when `devenv shell -- moon run resident:lint` passes.

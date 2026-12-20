@@ -19,8 +19,11 @@
 //! no answer until the test lets them go, answer a client's next pull with
 //! its first events and the count that remains, and nothing after, answer
 //! each pull of a client with no more than a number of its first events
-//! and the count that remains, and hold each push of a client with no
-//! answer, so its events wait on the client.
+//! and the count that remains, hold each push of a client with no
+//! answer, so its events wait on the client, refuse a number of a
+//! client's upgrades with a status, and take an event in place of one of
+//! its log, as a log that another history wrote. It records each upgrade,
+//! and each pull and each push that it takes, in their order.
 //!
 //! It also answers plain `GET`s at its origin, as the cloud answers them
 //! (a-hosts-snapshot-ask-cuts-its-account-ledger, the cloud's): the head
@@ -49,6 +52,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
+use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::Message;
 use weir_tree::{chain_of, Document, TreeHash};
 
@@ -123,10 +127,27 @@ struct State {
     past: HashMap<String, usize>,
     /// The tokens whose pushes the object holds with no answer.
     unpushed: HashSet<String>,
+    /// The tokens whose next upgrades the object refuses: how many more,
+    /// and the status of each refusal.
+    refusing: HashMap<String, (usize, u16)>,
+    /// The token of each upgrade, refused or taken.
+    upgrades: Vec<String>,
+    /// Each pull and each push that the object took, in their order, with
+    /// the token of its socket.
+    asks: Vec<(String, Asked)>,
     /// What the object answers at its key's address and to a snapshot ask.
     heads: Heads,
     /// Each plain `GET`: its path and query, and its `Authorization`.
     gets: Vec<(String, Option<String>)>,
+}
+
+/// A pull or a push that the object took.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Asked {
+    /// A pull: its cursor's number, and whether it is live.
+    Pull { from: Option<i64>, live: bool },
+    /// A push: the number of each of its events.
+    Push { numbers: Vec<i64> },
 }
 
 /// What the object answers at its key's address and to a snapshot ask.
@@ -259,6 +280,65 @@ impl Object {
     /// none of its events, so they wait on the client.
     pub(crate) fn hold_pushes_of(&self, token: &str) {
         self.state().unpushed.insert(token.to_string());
+    }
+
+    /// Refuses the next `count` upgrades of the client of `token` with
+    /// `status`, and takes each after them.
+    #[allow(dead_code)]
+    pub(crate) fn refuse_upgrades_of(&self, token: &str, count: usize, status: u16) {
+        self.state()
+            .refusing
+            .insert(token.to_string(), (count, status));
+    }
+
+    /// Takes the arguments `args` in place of those of its event `number`,
+    /// as a log that another history wrote, so each later pull and each
+    /// head over the log has it.
+    #[allow(dead_code)]
+    pub(crate) fn take_in_place(&self, number: i64, args: Value) {
+        let mut state = self.state();
+        let event = state
+            .events
+            .iter_mut()
+            .find(|event| event.seq_num == number)
+            .expect("the log holds the event");
+        event.args = args;
+    }
+
+    /// How many upgrades of the client of `token` the object had, refused
+    /// or taken.
+    #[allow(dead_code)]
+    pub(crate) fn upgrades_of(&self, token: &str) -> usize {
+        self.state()
+            .upgrades
+            .iter()
+            .filter(|of| *of == token)
+            .count()
+    }
+
+    /// Each pull and each push of the client of `token` that the object
+    /// took, in their order.
+    #[allow(dead_code)]
+    pub(crate) fn asks_of(&self, token: &str) -> Vec<Asked> {
+        self.state()
+            .asks
+            .iter()
+            .filter(|(of, _)| of == token)
+            .map(|(_, asked)| asked.clone())
+            .collect()
+    }
+
+    /// The numbers of the events of each push of the client of `token` that
+    /// the object took, whether it answered it or not.
+    #[allow(dead_code)]
+    pub(crate) fn pushes_of(&self, token: &str) -> Vec<Vec<i64>> {
+        self.asks_of(token)
+            .into_iter()
+            .filter_map(|asked| match asked {
+                Asked::Push { numbers } => Some(numbers),
+                Asked::Pull { .. } => None,
+            })
+            .collect()
     }
 
     /// Serves the key of `seed` at the key's address.
@@ -530,11 +610,24 @@ async fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
     }
     let token: Arc<Mutex<String>> = Arc::default();
     let kept = token.clone();
+    let directed = state.clone();
     // tungstenite defines the callback's type, and its error is a whole
     // HTTP response, hence the large error type.
     #[allow(clippy::result_large_err)]
     let upgrade = move |request: &Request, response: Response| -> Result<Response, ErrorResponse> {
-        *kept.lock().unwrap() = token_of(request);
+        let token = token_of(request);
+        *kept.lock().unwrap() = token.clone();
+        let mut state = directed.lock().unwrap();
+        state.upgrades.push(token.clone());
+        if let Some((left, status)) = state.refusing.get_mut(&token) {
+            if *left > 0 {
+                *left -= 1;
+                let mut refusal =
+                    ErrorResponse::new(Some("the object refuses the upgrade".to_string()));
+                *refusal.status_mut() = StatusCode::from_u16(*status).unwrap();
+                return Err(refusal);
+            }
+        }
         Ok(response)
     };
     let Ok(socket) = tokio_tungstenite::accept_hdr_async(stream, upgrade).await else {
@@ -594,6 +687,13 @@ fn pulled(
     let cursor: Option<PullCursor> = pull.cursor.clone().into();
     let from = cursor.as_ref().map(|cursor| cursor.event_sequence_number);
     state.pulls.push((token.to_string(), from));
+    state.asks.push((
+        token.to_string(),
+        Asked::Pull {
+            from,
+            live: pull.live,
+        },
+    ));
     if state.held.contains(token) {
         state
             .holding
@@ -655,6 +755,10 @@ fn pushed(
     id: &RequestId,
     push: PushRequest,
 ) {
+    let numbers = push.batch.iter().map(|event| event.seq_num).collect();
+    state
+        .asks
+        .push((token.to_string(), Asked::Push { numbers }));
     if state.unpushed.contains(token) {
         return;
     }
