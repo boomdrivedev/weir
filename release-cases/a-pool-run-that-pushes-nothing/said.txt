@@ -1,0 +1,5 @@
+release: release-cases/a-pool-run-that-pushes-nothing/workflows/sluice.yml: it holds no line uses: boomdrivedev/timber-action/push@v1, the step that pushes each build's cache entry to timber's store
+release: release-cases/a-pool-run-that-pushes-nothing/workflows/sluice.yml: it holds no line checkout: ${{ steps.sluice.outputs.checkout }}, the checkout that the checks ran in, which the push reads its cache entries from
+release: release-cases/a-pool-run-that-pushes-nothing/workflows/sluice.yml: it holds no line registry: ${{ vars.TIMBER_REGISTRY }}, the registry of timber's store, which the push writes to
+release: release-cases/a-pool-run-that-pushes-nothing/workflows/sluice.yml: it holds no line packages: write, which lets the run job's own token push to GitHub's registry
+exit 1

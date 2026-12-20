@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{system: linux-x64, runner: ubuntu-24.04}] # the pool's runners
+        include: [{system: linux-arm64, runner: ubuntu-24.04-arm}, {system: linux-x64, runner: ubuntu-24.04}] # the pool's runners
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read

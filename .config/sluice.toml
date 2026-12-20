@@ -1,17 +1,20 @@
 # sluice gates every merge into a bolt and onto main: the checks moon
-# tags, in weir's devenv shell. main and the bolts live on GitHub: every
-# round fetches them from origin and forms on what it holds, and a landing
-# is a leased push as the host's [forge] app. crew makes each bolt there
-# with `sluice branch create`.
+# tags, in weir's devenv shell, and the two Linux archives of weir, each
+# built on the pool on its own system. main and the bolts live on GitHub:
+# every round fetches them from origin and forms on what it holds, and a
+# landing is a leased push as the host's [forge] app. crew makes each bolt
+# there with `sluice branch create`. root:release holds this file to the
+# spec versioning (check-release.sh).
 [tests]
 runner = "moon"
 toolchain = ["devenv", "print-dev-env"]
 
 # deneb, where the sessions run and submit, signing as sessions with its
-# own key, as sluice's own policy names it. Naming a signer keeps every
-# branch with a remote on it, its state there beside the branch, so the host
-# that keeps main on origin takes main's pull requests in. It claims the
-# runs of deneb's own system alone, as sluice's and boom's sessions do.
+# own key, as sluice's own policy names it. Its runs are of macos-arm64
+# alone, so it never takes an archive's run, which only the pool's runner
+# of the archive's system can build. Naming a signer keeps every branch
+# with a remote on it, its state there beside the branch, so the host that
+# keeps main on origin takes main's pull requests in.
 [signers.sessions]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 systems = ["macos-arm64"]
@@ -24,52 +27,89 @@ systems = ["macos-arm64"]
 # they could run by hand using `sluice exec`". So an agent runs the gate's
 # layers before a submit with `sluice exec`. No slow tier is in any gate of
 # a boomdrive kit: the user, 2026-12-03: "we do not want the slow tests
-# running anywhere". Every branch's runs are deneb's system, macos-arm64,
-# so check-static and check-fast run on deneb, and each branch trusts
-# forge for the linux-x64 tasks that a systems_for of its own sends to the
-# pool, as sluice's and boom's branches do. weir has none yet: its Linux
-# archive tasks, as they land, are the first.
+# running anywhere".
+#
+# Every branch requires the two dist tasks too, which build weir's Linux
+# archives: a bolt's merge builds the same files as a merge into main, so
+# every version, a bolt's or main's, carries its archives
+# (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+# Each goes to the pool on its own system, by systems_for, and the gate
+# trusts forge, the pool's signer, beside sessions, so it counts the
+# pool's verdicts of them, which timber's publish takes. #check-static and
+# #check-fast run on deneb, macos-arm64, as the branch's systems name it.
+# A pool run installs proto's pins, cargo-zigbuild built from crates.io
+# among them, and then builds weir with --release from a cold cache, so
+# each branch gives a run timber's time limit, 20m.
 [branches."bolt/*"]
-required = ["#check-static", "#check-fast"]
+required = [
+  "#check-static",
+  "#check-fast",
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
 parallel = 4
 batch = false
 flaky = "fail"
-timeout = "10m"
+timeout = "20m"
 remote = "origin"
 
+[branches."bolt/*".systems_for]
+"weir:dist-x86_64-linux" = ["linux-x64"]
+"weir:dist-aarch64-linux" = ["linux-arm64"]
+
 [branches.main]
-required = ["#check-static", "#check-fast"]
+required = [
+  "#check-static",
+  "#check-fast",
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
 parallel = 2
 batch = false
 flaky = "fail"
-timeout = "10m"
+timeout = "20m"
 remote = "origin"
 
 [branches.main.pull_requests]
 reviews = 0
 
-# deneb's system, which every branch's runs are, and the pool's, as
-# `sluice init actions` named it for a policy that named none: the one
-# system of the pool's runner, which deneb's signer does not claim.
+[branches.main.systems_for]
+"weir:dist-x86_64-linux" = ["linux-x64"]
+"weir:dist-aarch64-linux" = ["linux-arm64"]
+
+# The systems a run says it ran on: deneb's, and the pool's two, each the
+# system of one Linux archive. No gate builds a macOS archive, which weir
+# does not publish: a publish takes each archive from the cache entry its
+# build pushed to timber's store, and no macOS build of timber that
+# timber-action takes can push one.
 [systems]
 macos-arm64 = { os = "macos", arch = "aarch64" }
 linux-x64 = { os = "linux", arch = "x86_64" }
+linux-arm64 = { os = "linux", arch = "aarch64" }
 
 # weir's Actions pool, on GitHub's runners: the workflow
 # .github/workflows/sluice.yml on main signs its runs by its own identity,
 # and each run of a pull request's head that .github/workflows/sluice-pr.yml
-# makes (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`). It
-# takes only linux-x64 runs, of the tasks a branch's systems_for sends it,
-# and no branch sends one yet, so it names no setup: the change that sends
-# the first names the setup its tasks need.
+# makes (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`).
+# timber's policy accepts a version on its verdicts of the archives
+# (.config/timber.toml).
 [signers.forge]
 github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 
+# The pool that builds the Linux archives, each on a runner of its system.
+# Its run job pushes each build's cache entry to timber's store
+# (.github/workflows/sluice.yml). It names no setup: sluice's action, at
+# the commit the pool's workflows run, installs proto for a pool that
+# names none, as sluice's and timber's pools rely on, and the sluice that
+# leads weir's branches on deneb, 0.133.0, refuses a pool that names one.
+# So weir departs from `a-pool-names-the-setup-of-its-machines@07e1ef77d719`
+# until deneb runs a sluice that reads the key; the commit that moves it
+# writes setup = "proto" here.
 [pools.forge]
 github = { workflow = ".github/workflows/sluice.yml" }
 signer = "forge"
-runners = { linux-x64 = "ubuntu-24.04" }
+runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }

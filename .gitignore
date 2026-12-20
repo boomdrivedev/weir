@@ -13,6 +13,9 @@ devenv.local.nix
 /result
 .DS_Store
 node_modules/
+# The Linux archives of weir, which crates/weir/dist.sh packs as the dist
+# tasks' outputs
+/crates/weir/dist/
 
 # Claude Code's project files, which devenv writes from devenv.nix at each
 # entry to the shell and at a place's readiness

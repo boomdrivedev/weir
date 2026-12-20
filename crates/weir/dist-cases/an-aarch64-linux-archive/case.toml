@@ -1,0 +1,12 @@
+# The archive for aarch64-linux on a host of that system, with the listed
+# zig and cargo-zigbuild, the latter in cargo's home too: it packs weir
+# alone.
+system = "aarch64-linux"
+host = "Linux aarch64"
+zig_listed = "0.17.1"
+zig = "0.17.1"
+zigbuild_listed = "0.24.1"
+zigbuild = "0.24.1"
+zigbuild_in_home = "0.24.1"
+version = "weir revision 4b825dc642cb6eb9a060e54bf8d69288fbee4904, built by dist-cases"
+interpreter = false

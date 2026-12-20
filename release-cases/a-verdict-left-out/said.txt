@@ -1,0 +1,3 @@
+release: release-cases/a-verdict-left-out/timber.toml: [acceptance] does not require { kind = "verdict", check = "weir:dist-x86_64-linux", signers = ["forge"] }, forge's verdict of weir:dist-x86_64-linux, so a version whose weir-x86_64-linux.tar.gz the pool did not build would count
+release: release-cases/a-verdict-left-out/timber.toml: [acceptance] does not require { kind = "verdict", check = "weir:dist-aarch64-linux", signers = ["forge"] }, forge's verdict of weir:dist-aarch64-linux, so a version whose weir-aarch64-linux.tar.gz the pool did not build would count
+exit 1
