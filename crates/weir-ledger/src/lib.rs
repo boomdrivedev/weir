@@ -47,6 +47,8 @@
 #[rustfmt::skip]
 #[path = "events/mod.rs"]
 mod events;
+mod heads;
+mod keys;
 mod opening;
 mod teams;
 

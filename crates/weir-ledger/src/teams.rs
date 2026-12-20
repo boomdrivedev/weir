@@ -26,6 +26,8 @@ use weir_instance::Refused;
 use weir_resident::store::{OpenStore, ReadError};
 
 use crate::events::{v1, v2, v3, Event};
+use crate::heads::HeadEvent;
+use crate::keys::KeyEvent;
 
 /// The account's teams, read from the team events of the copy's log and
 /// found in order, from which the teams that stand at any moment are
@@ -46,7 +48,7 @@ struct Step {
 
 /// What a team event changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Change {
+pub(crate) enum Change {
     Made {
         team: String,
         name: String,
@@ -219,9 +221,14 @@ impl fmt::Display for Fault {
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Class {
-    /// A team event, which the read asks the copy's log for.
+    /// A team event, which the team fold reads.
     Team,
-    /// An event that carries nothing for the teams.
+    /// A key event, which the key fold reads.
+    Key,
+    /// A store's head, which the heads read.
+    Head,
+    /// An event that carries nothing for the teams, the keys or the
+    /// heads.
     Nothing,
 }
 
@@ -232,14 +239,14 @@ pub(crate) enum Class {
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 pub(crate) const EVENTS: [(&str, Class); 25] = [
     (<v1::DriveStarted as Defined>::NAME, Class::Nothing),
-    (<v1::FirstKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v1::FirstKeyRegistered as Defined>::NAME, Class::Key),
     (<v1::FirstRoleRegistered as Defined>::NAME, Class::Nothing),
-    (<v1::HeadWritten as Defined>::NAME, Class::Nothing),
-    (<v1::HostKeyRegistered as Defined>::NAME, Class::Nothing),
-    (<v1::HostKeyRevoked as Defined>::NAME, Class::Nothing),
-    (<v1::HourlyHeadWritten as Defined>::NAME, Class::Nothing),
-    (<v1::MemberKeyRegistered as Defined>::NAME, Class::Nothing),
-    (<v1::MemberKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v1::HeadWritten as Defined>::NAME, Class::Head),
+    (<v1::HostKeyRegistered as Defined>::NAME, Class::Key),
+    (<v1::HostKeyRevoked as Defined>::NAME, Class::Key),
+    (<v1::HourlyHeadWritten as Defined>::NAME, Class::Head),
+    (<v1::MemberKeyRegistered as Defined>::NAME, Class::Key),
+    (<v1::MemberKeyRevoked as Defined>::NAME, Class::Key),
     (<v1::RoleGranted as Defined>::NAME, Class::Nothing),
     (<v1::RoleRemoved as Defined>::NAME, Class::Nothing),
     (<v2::LocalDomainMade as Defined>::NAME, Class::Nothing),
@@ -248,11 +255,11 @@ pub(crate) const EVENTS: [(&str, Class); 25] = [
         Class::Nothing,
     ),
     (<v2::LocalOwnerKeyRevoked as Defined>::NAME, Class::Nothing),
-    (<v2::MachineKeyRegistered as Defined>::NAME, Class::Nothing),
-    (<v2::MachineKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v2::MachineKeyRegistered as Defined>::NAME, Class::Key),
+    (<v2::MachineKeyRevoked as Defined>::NAME, Class::Key),
     (<v3::DriveAccessGranted as Defined>::NAME, Class::Nothing),
     (<v3::DriveAccessRemoved as Defined>::NAME, Class::Nothing),
-    (<v3::HostKeyRegistered as Defined>::NAME, Class::Nothing),
+    (<v3::HostKeyRegistered as Defined>::NAME, Class::Key),
     (<v3::LocalDomainJoined as Defined>::NAME, Class::Nothing),
     (<v3::TeamMade as Defined>::NAME, Class::Team),
     (<v3::TeamMemberAdded as Defined>::NAME, Class::Team),
@@ -261,15 +268,36 @@ pub(crate) const EVENTS: [(&str, Class); 25] = [
     (<v3::TeamRenamed as Defined>::NAME, Class::Team),
 ];
 
-/// The names of the team events, each by its generated name, in the order
-/// of [`EVENTS`]: the events that the read asks the copy's log for
+/// The names of the events of `class`, each by its generated name, in the
+/// order of [`EVENTS`]
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-pub(crate) fn team_events() -> Vec<&'static str> {
+pub(crate) fn of_class(class: Class) -> Vec<&'static str> {
     EVENTS
         .iter()
-        .filter(|(_, class)| *class == Class::Team)
+        .filter(|(_, of)| *of == class)
         .map(|(name, _)| *name)
         .collect()
+}
+
+/// The names of the team events, each by its generated name, in the order
+/// of [`EVENTS`].
+pub(crate) fn team_events() -> Vec<&'static str> {
+    of_class(Class::Team)
+}
+
+/// What one event of the ledger is to the read, by its class: a team
+/// event's time and change, a key event, a store's head, or nothing.
+#[derive(Debug, Clone)]
+pub(crate) enum Classed {
+    /// A team event: its time, as the event holds it, and its change.
+    Team(String, Change),
+    /// A key event.
+    Key(KeyEvent),
+    /// A store's head.
+    Head(HeadEvent),
+    /// An event that carries nothing for the teams, the keys or the
+    /// heads.
+    Nothing,
 }
 
 impl Teams {
@@ -320,7 +348,7 @@ impl Teams {
             };
             let event =
                 Event::read(&name, args).map_err(|refused| unread(Fault::Refused(refused)))?;
-            let Some((at, change)) = change_of(event) else {
+            let Classed::Team(at, change) = change_of(event) else {
                 continue;
             };
             let at = OffsetDateTime::parse(&at, &Rfc3339)
@@ -358,14 +386,14 @@ impl Teams {
     }
 }
 
-/// The time and the change of a team event, or none for an event that
-/// carries nothing for the teams. It names each variant of the generated
-/// `Event` and no wildcard, so a renamed or a new event of the definition
-/// fails the build until the reader classes it
+/// The step of `event` by its class: a team event's time and change, a
+/// key event, a store's head, or nothing. It names each variant of the
+/// generated `Event` and no wildcard, so a renamed or a new event of the
+/// definition fails the build until the reader classes it
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-fn change_of(event: Event) -> Option<(String, Change)> {
-    Some(match event {
-        Event::TeamMade(made) => (
+pub(crate) fn change_of(event: Event) -> Classed {
+    match event {
+        Event::TeamMade(made) => Classed::Team(
             made.at,
             Change::Made {
                 team: made.team.0,
@@ -373,7 +401,7 @@ fn change_of(event: Event) -> Option<(String, Change)> {
                 description: made.description.0,
             },
         ),
-        Event::TeamRenamed(renamed) => (
+        Event::TeamRenamed(renamed) => Classed::Team(
             renamed.at,
             Change::Renamed {
                 team: renamed.team.0,
@@ -381,47 +409,51 @@ fn change_of(event: Event) -> Option<(String, Change)> {
                 description: renamed.description.0,
             },
         ),
-        Event::TeamMemberAdded(added) => (
+        Event::TeamMemberAdded(added) => Classed::Team(
             added.at,
             Change::Added {
                 team: added.team.0,
                 member: added.member.0,
             },
         ),
-        Event::TeamMemberRemoved(taken) => (
+        Event::TeamMemberRemoved(taken) => Classed::Team(
             taken.at,
             Change::Taken {
                 team: taken.team.0,
                 member: taken.member.0,
             },
         ),
-        Event::TeamRemoved(removed) => (
+        Event::TeamRemoved(removed) => Classed::Team(
             removed.at,
             Change::Removed {
                 team: removed.team.0,
             },
         ),
+        Event::FirstKeyRegistered(first) => Classed::Key(KeyEvent::First(first)),
+        Event::MemberKeyRegistered(registered) => {
+            Classed::Key(KeyEvent::MemberRegistered(registered))
+        }
+        Event::MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked)),
+        Event::HostKeyRegistered(registered) => Classed::Key(KeyEvent::HostRegistered(registered)),
+        Event::HostKeyRevoked(revoked) => Classed::Key(KeyEvent::HostRevoked(revoked)),
+        Event::MachineKeyRegistered(registered) => {
+            Classed::Key(KeyEvent::MachineRegistered(registered))
+        }
+        Event::MachineKeyRevoked(revoked) => Classed::Key(KeyEvent::MachineRevoked(revoked)),
+        Event::V3HostKeyRegistered(signed) => Classed::Key(KeyEvent::HostSigned(signed)),
+        Event::HeadWritten(written) => Classed::Head(HeadEvent::Written(written)),
+        Event::HourlyHeadWritten(hourly) => Classed::Head(HeadEvent::Hourly(hourly)),
         Event::DriveStarted(_)
-        | Event::FirstKeyRegistered(_)
         | Event::FirstRoleRegistered(_)
-        | Event::HeadWritten(_)
-        | Event::HostKeyRegistered(_)
-        | Event::HostKeyRevoked(_)
-        | Event::HourlyHeadWritten(_)
-        | Event::MemberKeyRegistered(_)
-        | Event::MemberKeyRevoked(_)
         | Event::RoleGranted(_)
         | Event::RoleRemoved(_)
         | Event::LocalDomainMade(_)
         | Event::LocalOwnerKeyRegistered(_)
         | Event::LocalOwnerKeyRevoked(_)
-        | Event::MachineKeyRegistered(_)
-        | Event::MachineKeyRevoked(_)
         | Event::DriveAccessGranted(_)
         | Event::DriveAccessRemoved(_)
-        | Event::V3HostKeyRegistered(_)
-        | Event::LocalDomainJoined(_) => return None,
-    })
+        | Event::LocalDomainJoined(_) => Classed::Nothing,
+    }
 }
 
 impl Standing {

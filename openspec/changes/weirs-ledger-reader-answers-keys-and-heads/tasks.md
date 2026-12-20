@@ -122,7 +122,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   its reason. Its package description names the keys and the store
   heads beside the teams. True when
   `devenv shell -- moon run ledger:typecheck` passes.
-- [ ] 4.2 `EVENTS` classes each generated event as `Team`, `Key`, `Head`
+- [x] 4.2 `EVENTS` classes each generated event as `Team`, `Key`, `Head`
   or `Nothing`, as design 5's table gives, and `change_of` becomes a
   match over every variant, with no wildcard, that answers each class's
   step. `the_readers_classes_of_events` holds "The reader's classes of
