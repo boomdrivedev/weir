@@ -84,7 +84,7 @@ Where the copy's root at n is not the new head's root, or its root at m is not t
 
 #### Scenario: A head over a changed ledger
 - **WHEN** the copy took the head at size 2, and the fake cloud answers a head at size 4 over a ledger whose event 2 it changed
-- **THEN** weir refuses the head at size 4, the last head stays the head at size 2, and the refusal names both heads and the root at size 2
+- **THEN** weir refuses the head at size 4, the last head stays the head at size 2, and the refusal names both heads and the new head's root at size 4 as the root that the copy's events do not produce
 
 #### Scenario: A first head that the copy does not produce
 - **WHEN** a copy that has taken no head asks, and the fake cloud answers a head at size 2 whose root its events do not give

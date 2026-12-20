@@ -235,6 +235,7 @@ fn a_store_whose_backend_takes_each_event() {
                 token_refusal: None,
                 push_refusal: None,
                 last_answer: Some(answer),
+                head_refusal: None,
             }
         );
         assert_eq!(sync.waits(store.id()), None);
@@ -306,6 +307,7 @@ fn the_words_of_what_waits() {
                 .to_string(),
             at,
         }),
+        head_refusal: None,
     };
     assert_eq!(
         ahead.waits("notes_d1").as_deref(),
@@ -341,6 +343,7 @@ fn the_words_of_a_store_that_is_not_connected() {
         token_refusal: None,
         push_refusal: None,
         last_answer: None,
+        head_refusal: None,
     };
     assert_eq!(
         fallen.waits("notes_d1").as_deref(),

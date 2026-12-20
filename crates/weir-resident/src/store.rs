@@ -80,13 +80,19 @@ use weir_bounded::Halt;
 
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
-use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given};
+use crate::ledger_head::{HeadError, HeadTake};
+use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given, TokenSource};
 
 /// The name of the store whose copy is the account's ledger, `ledger`. It
 /// opens through [`Opening::ledger`] with the account's id in place of a
 /// drive's, so its id is `ledger_<account>`
 /// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account).
 pub use weir_attach::LEDGER;
+
+/// The class of an account's ledger's object, as the cloud names it, as in
+/// the origin of each of its signed heads, `<domain>/Ledger/<store id>`
+/// (a-hosts-snapshot-ask-cuts-its-account-ledger).
+pub const LEDGER_CLASS: &str = "Ledger";
 
 /// The folder, in the tool's data folder and in its state folder, that
 /// holds its stores, one subfolder per store, named by the store's id
@@ -660,6 +666,8 @@ pub struct OpenStore {
     parts: Parts,
     shut: CancellationToken,
     ended: watch::Receiver<Ended>,
+    /// The store's halt, set at its shut, which ends each of its calls.
+    halt: Halt,
 }
 
 /// What a store with the cloud as its backend reads its sync's health
@@ -674,6 +682,20 @@ struct HealthSources {
     memory: Arc<Memory>,
     connected: watch::Receiver<bool>,
     states: watch::Receiver<SyncState>,
+    /// The store's own source of sync tokens and the token its sync holds.
+    source: Arc<TokenSource>,
+}
+
+/// What a take of a ledger copy's head reads of the open store: the
+/// cloud's origin, the memory of the store's sync, its leader's sync state,
+/// its own source of sync tokens, its halt and its shut.
+pub(crate) struct LedgerSide<'a> {
+    pub(crate) origin: &'a Origin,
+    pub(crate) memory: &'a Memory,
+    pub(crate) states: watch::Receiver<SyncState>,
+    pub(crate) source: &'a TokenSource,
+    pub(crate) halt: &'a Halt,
+    pub(crate) shut: &'a CancellationToken,
 }
 
 /// How often a wait for the store's copy looks again at its session while
@@ -806,7 +828,7 @@ pub(crate) async fn open_with(
         .attached
         .map(|attached| attached.tokens)
         .or(opening.given.map(|given| given.tokens));
-    let (sync, memory) = leader_sync(&backend, &id, tokens, &halt, make)?;
+    let (sync, synced) = leader_sync(&backend, &id, tokens, &halt, make)?;
     let folder = folder_of(&opening.folders, &id, &backend)?;
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
@@ -861,10 +883,11 @@ pub(crate) async fn open_with(
         return Err(livestore("its leader did not boot".to_string()));
     };
 
-    let health = memory.map(|memory| HealthSources {
+    let health = synced.map(|(memory, source)| HealthSources {
         memory,
         connected: leader.is_connected(),
         states: leader.sync_state(),
+        source,
     });
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
@@ -874,7 +897,7 @@ pub(crate) async fn open_with(
         tasks.clone(),
         folder.clone(),
         lock,
-        halt,
+        halt.clone(),
         stop,
         shut.clone(),
         ended_tx,
@@ -890,6 +913,7 @@ pub(crate) async fn open_with(
         parts,
         shut,
         ended,
+        halt,
     })
 }
 
@@ -1145,6 +1169,117 @@ impl OpenStore {
                 number: event.seq_num.global,
                 name: event.name,
                 args: event.args,
+            }));
+            if short {
+                return Ok(read);
+            }
+        }
+    }
+
+    /// Takes the head of the account's ledger copy that this store is: the
+    /// store [`LEDGER`] whose backend is the cloud's object, through
+    /// `host.toml` or a sync of its tool's own. Any other store is refused
+    /// with [`HeadError::NotALedgerCopy`] and no request
+    /// (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took).
+    ///
+    /// The take reads the last head taken, kept in [`LEDGER_HEAD`] of the
+    /// store's folder; reads the cloud's head key at the address that
+    /// `words` gives and asks the ledger's snapshot, each at the store's
+    /// cloud origin, on a sync token from the store's own source by the
+    /// rule of each upgrade, and each ended at the store's shut; and checks
+    /// the snapshot's head before the copy: its signed note under the key
+    /// served and the origin `<domain>/Ledger/<store id>`, and its size
+    /// against the snapshot's event. It then waits up to `within`, the
+    /// bound that the tool names, for the copy to hold the object's events
+    /// up to the larger of the two heads' sizes, and judges the head
+    /// against the copy's synced events
+    /// (a-hosts-snapshot-ask-cuts-its-account-ledger,
+    /// each-stores-log-is-proved-by-a-hash-tree). It answers the head taken
+    /// with the head before it, the last head kept with the head answered,
+    /// or no snapshot, and fails as [`HeadError`] names: a head refused is
+    /// kept in the store's health too, until a take takes a head
+    /// (a-refused-push-waits-on-its-copy-and-is-shown). No call or setting
+    /// takes a head unchecked.
+    ///
+    /// [`LEDGER_HEAD`]: crate::ledger_head::LEDGER_HEAD
+    pub async fn take_ledger_head(
+        &self,
+        words: &weir_attach::HeadWords,
+        within: Duration,
+    ) -> Result<HeadTake, HeadError> {
+        crate::ledger_head::take(self, words, within).await
+    }
+
+    /// What a take of a ledger copy's head reads of the store, or none
+    /// where the store is no copy of the ledger whose backend is the
+    /// cloud's object.
+    pub(crate) fn ledger_side(&self) -> Option<LedgerSide<'_>> {
+        if !self
+            .id
+            .strip_prefix(LEDGER)
+            .is_some_and(|rest| rest.starts_with('_'))
+        {
+            return None;
+        }
+        let origin = match &self.backend {
+            Backend::Cloud { origin, .. } | Backend::Given { origin, .. } => origin,
+            Backend::None => return None,
+        };
+        let sources = self.health.as_ref()?;
+        Some(LedgerSide {
+            origin,
+            memory: &sources.memory,
+            states: sources.states.clone(),
+            source: &sources.source,
+            halt: &self.halt,
+            shut: &self.shut,
+        })
+    }
+
+    /// Each event of the store's log up to the event `until` of its object,
+    /// in the log's order, as the tree's crate reads an event: its number,
+    /// its parent's, its name, its arguments, and the client and session
+    /// that wrote it. It leaves out the events that LiveStore keeps on the
+    /// client alone, and each event of the host's own past `until` that
+    /// waits to go.
+    pub(crate) fn synced_events(&self, until: u64) -> Result<Vec<weir_tree::Event>, ReadError> {
+        let Some(leader) = self.leader() else {
+            return Err(ReadError::Shut {
+                store: self.id.clone(),
+            });
+        };
+        let until = SeqNum::new(i64::try_from(until).unwrap_or(i64::MAX), 0, 0);
+        let number = |at: i64| u64::try_from(at).unwrap_or_default();
+        let mut read = Vec::new();
+        let mut since = SeqNum::ROOT;
+        loop {
+            let query = EventQuery {
+                since: Some(since),
+                until: Some(until),
+                batch_size: Some(PAGE),
+                include_client_only: false,
+                ..EventQuery::default()
+            };
+            let page = leader
+                .db()
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .query_events(&query)
+                .map_err(|error| ReadError::Log {
+                    store: self.id.clone(),
+                    why: error.to_string(),
+                })?;
+            let short = page.len() < PAGE;
+            if let Some(last) = page.last() {
+                since = last.seq_num;
+            }
+            read.extend(page.into_iter().map(|event| weir_tree::Event {
+                number: number(event.seq_num.global),
+                parent: number(event.parent_seq_num.global),
+                name: event.name,
+                args: event.args,
+                client: event.client_id,
+                session: event.session_id,
             }));
             if short {
                 return Ok(read);

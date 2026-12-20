@@ -154,7 +154,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   older size, no snapshot, or a status; and it can hold a client's pulls
   past a number of events. Its doc says so. True when
   `devenv shell -- moon run resident:lint` passes.
-- [ ] 3.3 `OpenStore::take_ledger_head(words, within)` takes the head of
+- [x] 3.3 `OpenStore::take_ledger_head(words, within)` takes the head of
   a ledger copy whose backend is the cloud's object, and refuses any
   other store with no request; it reads the key and asks the snapshot
   at the copy's origin, on a token from the copy's own source by the
