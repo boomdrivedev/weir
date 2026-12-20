@@ -8,7 +8,7 @@ use serde_json::json;
 use tokio_util::task::TaskTracker;
 use weir_tree::{chain_of, Document, Event};
 
-use super::{local, Synced, COPY};
+use super::{local, note_id, write, Synced, COPY};
 use crate::ledger_head::HeadAt;
 use crate::store::{OpenStore, ReadError, SESSION};
 use crate::tests::{note, runtime};
@@ -31,16 +31,15 @@ fn root_over(events: Vec<Event>) -> HeadAt {
     }
 }
 
-/// The tree's events of the notes `ids` that `store` wrote, in order, each
-/// with the text `Milk.`.
-fn written_by(store: &OpenStore, ids: &[&str]) -> Vec<Event> {
-    ids.iter()
-        .enumerate()
-        .map(|(at, id)| Event {
-            number: at as u64 + 1,
-            parent: at as u64,
+/// The tree's events of the first `count` notes that `store` wrote, in
+/// order, each with the text `Milk.`.
+fn written_by(store: &OpenStore, count: usize) -> Vec<Event> {
+    (1..=count)
+        .map(|number| Event {
+            number: number as u64,
+            parent: number as u64 - 1,
             name: "v1.NoteWritten".into(),
-            args: json!({"id": id, "text": "Milk."}),
+            args: json!({"id": note_id(number), "text": "Milk."}),
             client: store.client_id().to_string(),
             session: SESSION.to_string(),
         })
@@ -52,14 +51,11 @@ fn the_head_of_a_store_with_no_backend() {
     let root = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let store = local(root.path(), &tasks).await.unwrap();
-        let ids = ["note-1", "note-2", "note-3"];
-        for id in ids {
-            store.commit(vec![note(id, "Milk.").into()]).await.unwrap();
-        }
+        let store = local(root.path(), &tasks, None).await.unwrap();
+        write(&store, 1..=3).await;
         let head = store.head().unwrap();
         assert_eq!(head.size, 3);
-        assert_eq!(head, root_over(written_by(&store, &ids)));
+        assert_eq!(head, root_over(written_by(&store, 3)));
         store.shut().await.unwrap();
     });
 }
@@ -87,7 +83,7 @@ fn the_head_of_a_store_that_is_shut() {
     let root = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let store = local(root.path(), &tasks).await.unwrap();
+        let store = local(root.path(), &tasks, None).await.unwrap();
         store.shut().await.unwrap();
         let error = store.head().unwrap_err();
         assert!(

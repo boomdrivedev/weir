@@ -93,11 +93,12 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::Origin;
 use weir_bounded::Halt;
+use weir_instance::Refused;
 
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
 use crate::ledger_head::{HeadAt, HeadError, HeadTake};
-use crate::restored;
+use crate::restored::{self, Loss};
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given, TokenSource};
 
 /// The name of the store whose copy is the account's ledger, `ledger`. It
@@ -612,15 +613,52 @@ pub struct Opening {
     /// that fills it
     /// (every-copy-of-a-stores-tables-names-the-build-that-filled-them).
     pub build: Build,
+    /// The newest head that the host's copy of its ledger holds for the
+    /// store, its size and its root, or none where it holds none: for a
+    /// store with no backend, the newest head that this host wrote for the
+    /// store's name and drive; for a store whose backend is the cloud's
+    /// object, the newest head that its object wrote. The tool reads it
+    /// through weir's reader of the ledger copy
+    /// (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+    /// each-store-writes-its-signed-head-into-the-ledger). Where it is
+    /// given, the opening judges the store's history against it before the
+    /// store syncs or takes a commit; with none, it judges nothing
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+    pub ledger_head: Option<HeadAt>,
+    /// The event of the tool's store that records a restored history's
+    /// loss, its name and the tool's maker of its input, or none where the
+    /// tool names none
+    /// (weir-alone-spells-a-restored-historys-loss-entry).
+    pub lost: Option<Lost>,
+}
+
+/// The event of a tool's store that records the events that a restored
+/// history lost, as its tool names it at an opening: its name, by which
+/// weir finds each earlier entry, and the tool's maker of its input, by
+/// which weir commits the entry whose arguments it spells
+/// (weir-alone-spells-a-restored-historys-loss-entry).
+#[derive(Debug, Clone)]
+pub struct Lost {
+    /// The event's name `v<N>.<Name>`, as the tool's generated definition
+    /// gives it
+    /// (a-reader-names-each-event-by-its-stores-generated-definition).
+    pub name: String,
+    /// The tool's maker of an event's input from its name and its
+    /// arguments, as the store's generated Rust reads an event and gives
+    /// its input: `Event::read(name, args)` and then its `input`. LiveStore
+    /// builds an event's input only from a typed event, so weir takes the
+    /// tool's type of the entry to commit the arguments that it spells. The
+    /// maker's refusal refuses the entry, as the store's check does.
+    pub input: fn(&str, Value) -> Result<EventInput, Refused>,
 }
 
 impl Opening {
     /// An opening of the store `name` for the drive `drive`, with the
     /// tool's data folder and state folder `folders`, the schema `schema`,
     /// the store as the cloud speaks it `spoken`, the tool's build `build`,
-    /// no `host.toml` and no sync of the tool's own. weir adds the table
-    /// [`BUILD_TABLE`] to the schema, whose one column's default is the
-    /// build's name
+    /// no `host.toml`, no sync of the tool's own, no ledger head and no
+    /// event of a loss. weir adds the table [`BUILD_TABLE`] to the schema,
+    /// whose one column's default is the build's name
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub fn new(
         folders: &Folders,
@@ -639,6 +677,8 @@ impl Opening {
             attached: None,
             given: None,
             build,
+            ledger_head: None,
+            lost: None,
         }
     }
 
@@ -646,8 +686,10 @@ impl Opening {
     /// [`LEDGER`] with the account's id in place of a drive's, so its id is
     /// `ledger_<account>`, with the tool's data folder and state folder
     /// `folders`, the schema `schema`, the store as the cloud speaks it
-    /// `spoken`, the tool's build `build`, no `host.toml` and no sync of
-    /// the tool's own. weir adds the table [`BUILD_TABLE`] to the schema,
+    /// `spoken`, the tool's build `build`, no `host.toml`, no sync of the
+    /// tool's own, no ledger head and no event of a loss: the copy takes
+    /// its ledger's heads as its take does, and no judge of a restored
+    /// history reads it. weir adds the table [`BUILD_TABLE`] to the schema,
     /// whose one column's default is the build's name
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     /// Through a `host.toml`, it syncs where the file names the account,
@@ -685,6 +727,8 @@ pub struct OpenStore {
     ended: watch::Receiver<Ended>,
     /// The store's halt, set at its shut, which ends each of its calls.
     halt: Halt,
+    /// The loss that the store's opening recorded, or none.
+    loss: Option<Loss>,
 }
 
 /// What a store with the cloud as its backend reads its sync's health
@@ -931,6 +975,7 @@ pub(crate) async fn open_with(
         shut,
         ended,
         halt,
+        loss: None,
     })
 }
 
@@ -956,6 +1001,16 @@ impl OpenStore {
     /// The store's backend, which does not change while it is open.
     pub fn backend(&self) -> &Backend {
         &self.backend
+    }
+
+    /// The loss that the store's opening recorded: the restored head and
+    /// the ledger's head that its entry names, or none where the opening
+    /// recorded no entry. The tool writes the store's head into the ledger
+    /// after it, as after each write
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+    /// each-store-writes-its-signed-head-into-the-ledger).
+    pub fn loss(&self) -> Option<Loss> {
+        self.loss
     }
 
     /// The store's sync health now, read with no call to the network:

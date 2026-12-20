@@ -17,6 +17,10 @@
 
 use std::collections::BTreeMap;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use weir_tree::{chain_of, Document, Event, TreeHash};
 
 use crate::ledger_head::HeadAt;
@@ -93,4 +97,96 @@ pub(crate) fn roots_of(events: &[Event]) -> BTreeMap<u64, TreeHash> {
         included: Vec::new(),
     };
     chain_of(&document).roots
+}
+
+/// The arguments of the entry that records the events that a restored
+/// history lost, which weir alone spells
+/// (weir-alone-spells-a-restored-historys-loss-entry): `restored`, the
+/// store's head at its opening, and `ledger`, the ledger's head, each with
+/// its `size` and its `root`, the root's 32 bytes in base64 with its
+/// padding, as a checkpoint and the ledger write a root, and no other
+/// field:
+///
+/// ```json
+/// {
+///   "restored": { "size": 3, "root": "<root at size 3, base64>" },
+///   "ledger": { "size": 5, "root": "<root at size 5, base64>" }
+/// }
+/// ```
+///
+/// The heads are public, so the entry holds no secret
+/// (no-record-of-weirs-holds-a-secret).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Entry {
+    /// The store's head at its opening, after which its events were lost.
+    pub restored: HeadAt,
+    /// The ledger's head that the store's events did not reach.
+    pub ledger: HeadAt,
+}
+
+/// The loss that an opening recorded: the restored head and the ledger's
+/// head, as its entry names them.
+pub type Loss = Entry;
+
+/// An entry's arguments as their JSON spells them.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Spelt {
+    restored: SpeltHead,
+    ledger: SpeltHead,
+}
+
+/// A head of an entry's arguments as their JSON spells it.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpeltHead {
+    size: u64,
+    root: String,
+}
+
+impl SpeltHead {
+    fn of(head: HeadAt) -> SpeltHead {
+        SpeltHead {
+            size: head.size,
+            root: STANDARD.encode(head.root.0),
+        }
+    }
+
+    fn read(self, field: &str) -> Result<HeadAt, String> {
+        let bytes = STANDARD.decode(&self.root).map_err(|why| {
+            format!("the root of `{field}` is not base64 with its padding: {why}")
+        })?;
+        let root = <[u8; 32]>::try_from(bytes).map_err(|bytes| {
+            format!(
+                "the root of `{field}` holds {} bytes, and a root holds 32",
+                bytes.len()
+            )
+        })?;
+        Ok(HeadAt {
+            size: self.size,
+            root: TreeHash(root),
+        })
+    }
+}
+
+impl Entry {
+    /// The entry's arguments, as the opening commits them.
+    pub fn args(&self) -> Value {
+        let spelt = Spelt {
+            restored: SpeltHead::of(self.restored),
+            ledger: SpeltHead::of(self.ledger),
+        };
+        serde_json::to_value(spelt).expect("an entry's arguments are JSON")
+    }
+
+    /// The entry whose arguments are `args`, or the words why they are
+    /// none: a field missing, a field of no form or any other field, or a
+    /// root that is not 32 bytes in base64 with its padding.
+    pub fn read(args: &Value) -> Result<Entry, String> {
+        let spelt = Spelt::deserialize(args).map_err(|why| why.to_string())?;
+        Ok(Entry {
+            restored: spelt.restored.read("restored")?,
+            ledger: spelt.ledger.read("ledger")?,
+        })
+    }
 }

@@ -102,9 +102,16 @@ leave as none:
   newest `HeadWritten` that this host wrote for the store's name and
   drive. For a synced store, it is the newest head that its object wrote.
   The tool reads it through weir's reader of the ledger copy.
-- `lost: Option<String>`: the name `v<N>.<Name>` of the event of the
-  tool's store that records a loss, as the tool's generated definition
-  gives it (`a-reader-names-each-event-by-its-stores-generated-definition`).
+- `lost: Option<Lost>`: the event of the tool's store that records a
+  loss. `Lost` holds its `name`, `v<N>.<Name>`, as the tool's generated
+  definition gives it
+  (`a-reader-names-each-event-by-its-stores-generated-definition`), and
+  `input`, the tool's maker of an event's input from its name and its
+  arguments, `fn(&str, Value) -> Result<EventInput, Refused>`, as the
+  store's generated Rust reads an event and gives its input
+  (`Event::read`, then `input`). LiveStore builds an `EventInput` only
+  from a typed event, so weir, which spells the entry's arguments, commits
+  them through the tool's type.
 
 With no ledger head, the opening judges nothing and opens the store as
 it does today.
@@ -115,6 +122,9 @@ it does today.
 - Not taken: an opening that takes an `OpenStore` of the ledger copy. A
   tool opens its copy where its own claims say, and a test of a store
   would open a second store to give a number and a root.
+- Not taken: the event's name alone. LiveStore's one constructor of an
+  input from a name and arguments, `EventInput::raw`, is its tests' alone,
+  behind its feature `testing`.
 
 ### 3. The judge is one pure function
 
@@ -231,7 +241,8 @@ naming the refusal. The store's events on the host stay as they are.
 
 Each root is its 32 bytes in base64 with its padding, as a checkpoint and
 the ledger's `root` write it. The entry is read with no other field. The
-opening commits `EventInput { name: lost, args }` through the store's own
+opening makes the entry's input with the tool's maker,
+`(lost.input)(&lost.name, args)`, and commits it through the store's own
 commit, so the store's check, its maker's rule and the commit's bound of
 30 seconds hold as for any commit. Each tool's store holds the event in a
 version of its own schema

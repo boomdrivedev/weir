@@ -23,8 +23,8 @@ its host carries on past its lost events with no entry to show the loss.
   each write (`each-store-writes-its-signed-head-into-the-ledger`), and
   weir judges a restored history by the same head.
 - A tool gives, at each opening, the newest head that the host's copy of
-  the ledger holds for the store, and the name of the event of its store
-  that records a loss. weir judges the store's head against the ledger's
+  the ledger holds for the store, and the event of its store that records
+  a loss: its name and the tool's maker of its input. weir judges the store's head against the ledger's
   head before the store syncs or takes a commit.
 - A store that holds the ledger's head opens only where its events give
   the head's root at its size. Otherwise weir refuses the opening, naming

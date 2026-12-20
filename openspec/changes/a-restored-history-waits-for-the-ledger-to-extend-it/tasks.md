@@ -44,8 +44,9 @@ event `v2.HistoryRestored` of the tests' own schema
 
 ## 2. The opening's judge and the loss entry
 
-- [ ] 2.1 `Opening` gains `ledger_head: Option<HeadAt>` and
-  `lost: Option<String>`, each with its doc as design 2 gives it, and
+- [x] 2.1 `Opening` gains `ledger_head: Option<HeadAt>` and
+  `lost: Option<Lost>`, `Lost` the event's name and the tool's maker of
+  its input, each with its doc as design 2 gives it, and
   `Opening::new` and `Opening::ledger` leave both none; an opening with
   no ledger head judges nothing. `restored::Entry` spells the loss
   entry's arguments, `restored` and `ledger`, each `size` and `root` in
