@@ -7,25 +7,32 @@
 //! fresh copy of the store, on a second client, syncs with the object in
 //! an order the test forces: the object holds the second client's pull
 //! with no answer until the test lets it go, or answers it with its first
-//! events and the count that remains, and nothing after.
+//! events and the count that remains, and nothing after. The test can let
+//! the pull go while LiveStore makes the copy's session, after it copies
+//! the leader's tables into the session and before it reads the leader's
+//! head, so that the leader takes the first events between the two.
 
-use std::time::Duration;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use livestore_core::GlobalEvent;
-use livestore_sync::{PageInfo, PullItem, PullResItem};
+use livestore_sync::{Leader, PageInfo, PullItem, PullResItem};
 use proptest::prelude::*;
 use serde_json::json;
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+use weir_attach::{Origin, SyncToken};
+use weir_bounded::Halt;
 
 use super::ahead::{client, ids, within};
 use super::health::{cloud, once};
 use super::object::Object;
-use super::{build, folders, note, runtime, schema, spoken};
+use super::{build, folders, note, runtime, schema, spoken, Asked};
 use crate::health::{CaughtUp, CloudSync, Heads, NotCaughtUp, SyncFailure, SyncHealth};
-use crate::store::{open, Opening};
-use crate::sync::object_head;
+use crate::store::{open, Between, OpenStore, Opening};
+use crate::sync::{object_head, Given, Tokens};
 
 /// How long a test waits for a step of its order.
 const STEP: Duration = Duration::from_secs(10);
@@ -38,6 +45,62 @@ const SECOND: &str = "token-second";
 
 /// How many notes the object holds before the fresh copy opens.
 const NOTES: usize = 3;
+
+/// The drive of the tests' store.
+const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+/// A source that gives one token at each ask, valid for fifteen minutes.
+struct Named(&'static str);
+
+impl Tokens for Named {
+    fn token<'a>(&'a self, store_id: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
+        Box::pin(std::future::ready(Ok(SyncToken::new(
+            self.0, store_id, ends,
+        ))))
+    }
+}
+
+/// Opens `notes_<drive>` with the folders of `root`, synced with `object`
+/// with `token` at each ask, and with `between` run after LiveStore copies
+/// the leader's tables into the store's session and before it reads the
+/// leader's head.
+async fn forced(
+    root: &Path,
+    object: &Object,
+    token: &'static str,
+    between: Between,
+    tasks: &TaskTracker,
+) -> OpenStore {
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken(), build());
+    opening.given = Some(Given {
+        origin: Origin::of_address(&object.origin).unwrap(),
+        principal: "principal-1".to_string(),
+        tokens: Arc::new(Named(token)),
+    });
+    opening.between = Some(between);
+    open(opening, tasks, CancellationToken::new())
+        .await
+        .expect("the store opens")
+}
+
+/// Returns once `leader` holds the object's events up to `head`, looking
+/// every 10 ms for at most [`STEP`]. It blocks its thread, since LiveStore
+/// runs the step that calls it with no await.
+fn leader_holds(leader: &Leader, head: i64) {
+    let states = leader.sync_state();
+    let ends = Instant::now() + STEP;
+    tokio::task::block_in_place(|| {
+        while states.borrow().upstream_head.global < head {
+            assert!(
+                Instant::now() < ends,
+                "the leader did not hold event {head} within {STEP:?}: {:?}",
+                *states.borrow()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    });
+}
 
 /// Puts [`NOTES`] notes on `object` through a first client of the store
 /// with the folders of `root`, and shuts that client.
@@ -104,12 +167,18 @@ fn a_fresh_copy_of_a_store_whose_object_holds_events() {
 fn a_wait_whose_pull_stalls() {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Arc::new(Object::serve().await);
         let tasks = TaskTracker::new();
         put_notes(&object, first_root.path(), &tasks).await;
+        object.hold_pulls_of(SECOND);
         object.stall_after(SECOND, 1);
 
-        let fresh = client(second_root.path(), &object, SECOND, &tasks).await;
+        let held = object.clone();
+        let between: Between = Arc::new(move |leader| {
+            held.let_pulls_go(SECOND);
+            leader_holds(leader, 1);
+        });
+        let fresh = forced(second_root.path(), &object, SECOND, between, &tasks).await;
         once(&fresh, "the copy's first note", |sync| sync.heads.copy == 1).await;
         let within = Duration::from_millis(200);
         let Err(not) = fresh.caught_up(within).await else {
