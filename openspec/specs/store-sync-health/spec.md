@@ -1,7 +1,7 @@
 # store-sync-health Specification
 
 ## Purpose
-What an open store of a tool answers of its sync with the cloud when its tool asks: whether it is connected, how many of its events wait to go, its sync's last error and when it happened, and the refusal that stopped its token asks.
+What an open store of a tool answers of its sync with the cloud when its tool asks: whether it is connected, how many of its events wait to go, whether its copy has caught up with its object, with the object's head and the copy's, its sync's last error and when it happened, and the refusal that stopped its token asks; and the wait of a tool whose read needs the store's source, for its copy to catch up within the bound that the tool names.
 
 ## Requirements
 
@@ -144,3 +144,44 @@ A store's push refusal SHALL hold the refused event's name and the cloud's words
 #### Scenario: A refused note with a text of its own
 - **WHEN** a store's tool commits a note whose text is `private-text-1`, and the backend refuses each push as the cloud's object does, with words that name the event and the reason
 - **THEN** neither the push refusal's parts nor the health's debug form hold `private-text-1`
+
+### Requirement: A store's health says whether its copy has caught up
+
+A store's health SHALL give the object's head, as the object answered the sync's last pull when it began, and the copy's head: the number of the last of the object's events that LiveStore's own pull brought into the tables that the tool reads. It SHALL say that the copy has caught up once a pull has had the object's answer and the copy's head is at the object's head or past it, and not caught up at all other times, so a fresh copy that holds nothing yet is not caught up.
+
+#### Scenario: A fresh copy of a store whose object holds events
+- **WHEN** the store's object holds 3 notes of another client, and a fresh copy of the store opens while the object holds the copy's pull with no answer, and the object then answers it
+- **THEN** while the pull waits, the health says not caught up, with no object's head and the copy's head 0, and the copy holds no note; once the copy's pull has taken the 3 notes, the health says caught up, with both heads 3, and the copy holds the 3 notes
+
+### Requirement: The object's head is read from a pull's first answer
+
+The object's head SHALL be the number of the last event of the sync's pull's first answer that says how many events remain after it, or the pull's cursor where that answer holds none, and that count. An answer that does not say how many remain SHALL give no head.
+
+#### Scenario: A first answer however the object pages it
+- **WHEN** a pull's cursor is at any event, the object holds any count of events after it, and its first answer to the pull holds any number of them and says how many remain, or does not say
+- **THEN** the object's head that the answer gives is the cursor's number and that count, and an answer that does not say how many remain gives none
+
+### Requirement: A store's health gives the words of a copy that is behind
+
+Where a store's copy has not caught up, its health SHALL give words that name the store, the object's head or that no pull has had the object's answer, the copy's head or that it holds none of the object's events, that the store is not connected where it is not, and the sync's last error with its time where there is one. Where the copy has caught up, it SHALL give no words.
+
+#### Scenario: The words of a copy that no pull has reached
+- **WHEN** the health of `notes_d1` is not connected, says not caught up, has no object's head and the copy's head 0, and holds the last error `IsOfflineError: socket closed` at `2026-12-18T03:35:20Z`
+- **THEN** its words are `the copy of the store notes_d1 has not caught up with its object: no pull of the sync has had the object's answer, and the copy holds none of its events; the store is not connected to its object; the sync's last error, at 2026-12-18T03:35:20Z: IsOfflineError: socket closed`
+
+### Requirement: A store with no backend is caught up
+
+A store with no backend is its own source, so its health SHALL say that its copy has caught up, and a wait for its copy SHALL answer at once that the store has no backend.
+
+#### Scenario: A store of the drive local is caught up
+- **WHEN** a tool opens `notes_local` and waits for its copy with a bound of zero
+- **THEN** the store's health says that it has no backend and that its copy has caught up, and the wait answers at once that the store has no backend
+
+### Requirement: A tool waits for its store's copy within its bound
+
+A store SHALL give its tool one wait for its copy to catch up, within a bound that the tool names. The wait SHALL answer caught up, with the object's head and the copy's, once the copy has caught up, and not yet, with the store's health at the end of the wait, both heads among it, where the bound passes first or the store shuts first. The words of not yet SHALL be the health's words of a copy that has not caught up, and the bound. Opening a store SHALL NOT wait for the copy.
+
+#### Scenario: A wait whose pull stalls
+- **WHEN** the store's object holds 3 notes of another client, a fresh copy of the store opens, the object answers the copy's pull with its first note and the count of 2 that remain, and sends nothing more, and the tool waits for the copy with a bound of 200 ms once the copy holds the first note
+- **THEN** the wait answers not yet, with the bound of 200 ms, the object's head 3 and the copy's head 1, in the words `the copy of the store notes_<drive> has not caught up with its object: the object's head was event 3 when the sync connected, and the copy holds its events up to event 1, after a wait of 200 ms`
+

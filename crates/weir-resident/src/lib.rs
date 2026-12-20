@@ -24,11 +24,16 @@
 //!   a-drive-joins-the-cloud-by-turning-on-its-sync). No secret lies in a
 //!   file, a line or a log. An open store answers its sync's
 //!   health when its tool asks: whether it is connected, how many of its
-//!   events wait to go, its sync's last error, its token refusal, and the
-//!   cloud's refusal of its push, which names the refused event and the
-//!   cloud's reason while the events wait
+//!   events wait to go, whether its copy has caught up with its object,
+//!   with the object's head and the copy's, its sync's last error, its
+//!   token refusal, and the cloud's refusal of its push, which names the
+//!   refused event and the cloud's reason while the events wait
 //!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
-//!   a-refused-push-waits-on-its-copy-and-is-shown). A tool reads the
+//!   a-refused-push-waits-on-its-copy-and-is-shown). A tool whose read
+//!   needs the store's source waits for its copy to catch up, within the
+//!   bound that it names, and the opening waits for no pull
+//!   (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+//!   A tool reads the
 //!   events of its store's log by name, in the log's order, whatever
 //!   tables its schema keeps. Each store holds the table `build`, with no
 //!   row and the name of its tool's build as its one column's default, so

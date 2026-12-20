@@ -21,6 +21,7 @@ use crate::store::{Build, Folders};
 mod ahead;
 mod backend;
 mod build;
+mod caught_up;
 #[cfg(feature = "kit")]
 mod check;
 mod children;

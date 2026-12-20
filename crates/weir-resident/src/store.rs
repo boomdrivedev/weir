@@ -65,7 +65,7 @@ use std::time::Duration;
 
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, Store, StoreOptions};
-use livestore_core::SeqNum;
+use livestore_core::{SeqNum, SyncState};
 use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
 use livestore_sqlite::EventQuery;
 use livestore_sync::{Leader, Storage, SyncBackendConstructor};
@@ -79,7 +79,7 @@ use weir_attach::Origin;
 use weir_bounded::Halt;
 
 use crate::check::{check, Spoken, Unfit};
-use crate::health::{Memory, SyncHealth};
+use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given};
 
 /// The name of the store whose copy is the account's ledger, `ledger`. It
@@ -664,13 +664,47 @@ pub struct OpenStore {
 
 /// What a store with the cloud as its backend reads its sync's health
 /// from, each kept from its opening, so that each outlasts the leader:
-/// the memory of its sync, LiveStore's report of its connection, and the
-/// count of the events that its leader holds past the cloud's confirmed
-/// head (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+/// the memory of its sync, LiveStore's report of its connection, and its
+/// leader's sync state, which holds the events that the leader holds past
+/// the cloud's confirmed head and the head of the object's events that the
+/// leader holds
+/// (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
+/// a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
 struct HealthSources {
     memory: Arc<Memory>,
     connected: watch::Receiver<bool>,
-    waiting: Box<dyn Fn() -> usize + Send + Sync>,
+    states: watch::Receiver<SyncState>,
+}
+
+/// How often a wait for the store's copy looks again at its session while
+/// the leader holds the object's head and the session, which follows the
+/// leader in the process with no event of its own, does not yet.
+const SESSION_FOLLOWS_EVERY: Duration = Duration::from_millis(10);
+
+impl HealthSources {
+    /// The number of the last of the object's events that the copy holds,
+    /// and that the leader holds. While the store is open, the copy's is the
+    /// one that its session holds in the tables that the tool reads, which
+    /// follows the leader's, and never past it; after its shut, it is the
+    /// leader's last.
+    fn copy_heads(&self, held: &Parts) -> (i64, i64) {
+        let leader = self.states.borrow().upstream_head.global;
+        let session = parts(held)
+            .as_ref()
+            .map(|(store, _)| store.sync_processor().sync_state().upstream_head.global);
+        (
+            session.map_or(leader, |session| session.min(leader)),
+            leader,
+        )
+    }
+
+    /// The health now, `connected` where the store's shut has not begun.
+    fn cloud(&self, connected: bool, held: &Parts) -> CloudSync {
+        let waiting = self.states.borrow().pending.len();
+        let (copy, _) = self.copy_heads(held);
+        self.memory
+            .cloud(connected && *self.connected.borrow(), waiting, copy)
+    }
 }
 
 /// The result of shutdown once it has finished: the locks released, or
@@ -827,13 +861,10 @@ pub(crate) async fn open_with(
         return Err(livestore("its leader did not boot".to_string()));
     };
 
-    let health = memory.map(|memory| {
-        let states = leader.sync_state();
-        HealthSources {
-            memory,
-            connected: leader.is_connected(),
-            waiting: Box::new(move || states.borrow().pending.len()),
-        }
+    let health = memory.map(|memory| HealthSources {
+        memory,
+        connected: leader.is_connected(),
+        states: leader.sync_state(),
     });
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
@@ -889,16 +920,77 @@ impl OpenStore {
     /// The store's sync health now, read with no call to the network:
     /// [`SyncHealth::NoBackend`] for a store with no backend, and otherwise
     /// whether it is connected, which it is not once its shut has begun,
-    /// how many of its events wait to go, its sync's last error and its
+    /// how many of its events wait to go, whether its copy has caught up
+    /// with its object, with both heads, its sync's last error and its
     /// token refusal. After the shut, each part but the connection stays as
     /// it was at the shut
-    /// (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend).
+    /// (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
+    /// a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
     pub fn health(&self) -> SyncHealth {
+        match &self.health {
+            None => SyncHealth::NoBackend,
+            Some(sources) => {
+                SyncHealth::Cloud(sources.cloud(!self.shut.is_cancelled(), &self.parts))
+            }
+        }
+    }
+
+    /// Waits up to `within`, the bound that the tool names, for the store's
+    /// copy to catch up with its object: to hold the object's head as the
+    /// object answered the sync's last pull. A store with no backend is its
+    /// own source, so it answers [`CaughtUp::NoBackend`] at once. Otherwise
+    /// it answers [`CaughtUp::At`] with both heads once the copy holds the
+    /// object's head, and [`NotCaughtUp`] with the store's health, both
+    /// heads among it, where `within` passes first or the store shuts
+    /// first. It only waits: the opening of a store waits for no pull, and
+    /// a tool whose read needs the store's source waits here, so that it
+    /// never reads a copy that holds nothing yet as an object that holds
+    /// nothing (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+    pub async fn caught_up(&self, within: Duration) -> Result<CaughtUp, NotCaughtUp> {
         let Some(sources) = &self.health else {
-            return SyncHealth::NoBackend;
+            return Ok(CaughtUp::NoBackend);
         };
-        let connected = !self.shut.is_cancelled() && *sources.connected.borrow();
-        SyncHealth::Cloud(sources.memory.cloud(connected, (sources.waiting)()))
+        let mut object = sources.memory.object_head();
+        let mut states = sources.states.clone();
+        let reached = async {
+            loop {
+                let object_head = *object.borrow_and_update();
+                states.borrow_and_update();
+                let (copy, leader) = sources.copy_heads(&self.parts);
+                let heads = Heads {
+                    object: object_head,
+                    copy,
+                };
+                if heads.caught_up() {
+                    return;
+                }
+                let follows = object_head.is_some_and(|head| leader >= head);
+                // The memory and the leader's state outlive the wait; where
+                // the leader is gone, the copy moves no more, and the shut
+                // that took it ends the wait.
+                tokio::select! {
+                    () = self.shut.cancelled() => return,
+                    _ = object.changed() => {}
+                    moved = states.changed() => if moved.is_err() {
+                        self.shut.cancelled().await;
+                        return;
+                    },
+                    () = tokio::time::sleep(SESSION_FOLLOWS_EVERY), if follows => {}
+                }
+            }
+        };
+        // Whether the wait reached its end or its bound, the health now
+        // says which.
+        let _ = tokio::time::timeout(within, reached).await;
+        let sync = sources.cloud(!self.shut.is_cancelled(), &self.parts);
+        if sync.caught_up {
+            return Ok(CaughtUp::At(sync.heads));
+        }
+        Err(NotCaughtUp {
+            store: self.id.clone(),
+            within,
+            sync: Box::new(sync),
+        })
     }
 
     /// LiveStore's store, for the tool's reads, until shutdown. A clone
