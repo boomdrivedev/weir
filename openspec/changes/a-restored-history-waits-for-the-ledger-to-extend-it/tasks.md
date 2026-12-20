@@ -31,7 +31,7 @@ event `v2.HistoryRestored` of the tests' own schema
   and
   `devenv shell -- moon run resident:test-files -- tests::ledger_head::any_log_and_any_two_heads`
   pass.
-- [ ] 1.2 `OpenStore::head()` gives the store's `HeadAt` over its history
+- [x] 1.2 `OpenStore::head()` gives the store's `HeadAt` over its history
   (design 1): a synced store's events up to the leader's upstream head, a
   store with no backend's every event, neither with a client-only event,
   and a shut store refused with `ReadError::Shut`. `tests/restored/head.rs`

@@ -96,7 +96,8 @@ use weir_bounded::Halt;
 
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
-use crate::ledger_head::{HeadError, HeadTake};
+use crate::ledger_head::{HeadAt, HeadError, HeadTake};
+use crate::restored;
 use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given, TokenSource};
 
 /// The name of the store whose copy is the account's ledger, `ledger`. It
@@ -1250,6 +1251,38 @@ impl OpenStore {
             halt: &self.halt,
             shut: &self.shut,
         })
+    }
+
+    /// The store's head: the number of the events of its history and the
+    /// root of the tree over them, through the tree's crate. A store whose
+    /// backend is the cloud's object, or a sync of its tool's own, has as
+    /// its history its events that its object took, up to the leader's
+    /// upstream head, in the log's order; a store with no backend has every
+    /// event of its log. Neither holds an event that LiveStore keeps on the
+    /// client alone. The tool writes this head into the ledger after each
+    /// write of a store kept on its host, and the judge of a restored
+    /// history computes the store's head the same way, so the two never
+    /// differ by how each was made
+    /// (each-store-writes-its-signed-head-into-the-ledger,
+    /// a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+    /// a-capability-is-built-once-in-the-context-responsible-for-it).
+    ///
+    /// A store that is shut refuses with [`ReadError::Shut`], and a log that
+    /// SQLite cannot read with [`ReadError::Log`], each naming the store.
+    pub fn head(&self) -> Result<HeadAt, ReadError> {
+        Ok(restored::head(&self.history()?))
+    }
+
+    /// The store's history, as [`OpenStore::head`] reads it, its events as
+    /// the tree's crate reads an event.
+    pub(crate) fn history(&self) -> Result<Vec<weir_tree::Event>, ReadError> {
+        let until = match &self.health {
+            Some(sources) => {
+                u64::try_from(sources.states.borrow().upstream_head.global).unwrap_or_default()
+            }
+            None => u64::MAX,
+        };
+        self.synced_events(until)
     }
 
     /// Each event of the store's log up to the event `until` of its object,

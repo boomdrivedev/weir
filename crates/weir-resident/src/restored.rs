@@ -58,6 +58,12 @@ pub(crate) fn judged(history: &[Event], ledger: HeadAt, recorded: &[HeadAt]) -> 
     }
 }
 
+/// The head of `history`: the number of its events that their chain
+/// gives, and the root of the tree over them, through the tree's crate.
+pub(crate) fn head(history: &[Event]) -> HeadAt {
+    head_of(&roots_of(history))
+}
+
 /// The head of the events whose roots are `roots`: the largest size that
 /// their chain gives, with its root. A log whose chain gives no root,
 /// which no store's log is, has the empty tree's head.
