@@ -25,9 +25,12 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use time::format_description::well_known::Rfc3339;
-use weir_branch::{write, Ask, Branch, Files, Remote, Tip, WriteError, Written, LOCK};
+use weir_branch::{write, Ask, Branch, Files, Remote, Tip, WriteError, Written};
 
-use super::common::{bare, commits_since, land, message, now, parents, recfix_says, tip};
+use super::common::{
+    bare, commits_since, free_placed, land, message, now, parents, place_lock_text, recfix_says,
+    tip,
+};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -329,26 +332,24 @@ fn run_case(name: &str, case: &Case) -> Result<(), String> {
     } else {
         Branch::local("inbox", &repo)
     };
-    let lock_path = branch.git_dir().join(LOCK);
     if let Some(lock) = &case.lock {
         fs::create_dir_all(branch.git_dir()).unwrap();
         let taken_at = (now() - Duration::from_secs(lock.age_seconds))
             .format(&Rfc3339)
             .unwrap();
-        fs::write(
-            &lock_path,
-            format!("holder: {}\ntaken_at: {taken_at}\n", lock.holder),
-        )
-        .unwrap();
+        place_lock_text(
+            branch.git_dir(),
+            &format!("holder: {}\ntaken_at: {taken_at}\n", lock.holder),
+        );
     }
 
     let mut differs = Vec::new();
     thread::scope(|scope| {
         if let Some(after) = case.lock.as_ref().and_then(|lock| lock.let_go_after_ms) {
-            let lock_path = lock_path.clone();
+            let git_dir = branch.git_dir().to_path_buf();
             scope.spawn(move || {
                 thread::sleep(Duration::from_millis(after));
-                fs::remove_file(lock_path).unwrap();
+                free_placed(&git_dir);
             });
         }
         for (n, (asked, expected)) in case.write.iter().zip(&case.expect.write).enumerate() {
