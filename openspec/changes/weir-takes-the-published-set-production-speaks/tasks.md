@@ -42,7 +42,7 @@ written only by `weir schema gen`, never by hand.
   `devenv shell -- moon run attach:test-files` and
   `devenv shell -- moon run attach:lint attach:format root:lint-toml`
   pass.
-- [ ] 1.3 A refusal of `drive` or `issuer` is read as a refusal (design
+- [x] 1.3 A refusal of `drive` or `issuer` is read as a refusal (design
   3). `tests/schema.rs` holds `the_refusals_of_a_drive_and_of_an_issuer`,
   which holds each to version 4's `Refusal`, and `tests/refusals.rs`
   holds `a_drive_refused`: the Worker answers a sync token's ask 404 with

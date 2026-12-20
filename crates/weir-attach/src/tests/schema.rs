@@ -423,6 +423,14 @@ fn the_refusals_of_a_follows_read() {
     }
 }
 
+#[test]
+fn the_refusals_of_a_drive_and_of_an_issuer() {
+    for refused in ["drive", "issuer"] {
+        let refusal = json!({"refused": refused, "words": "Refused."});
+        assert!(takes("Refusal", &refusal), "{refused}");
+    }
+}
+
 /// The published schema's first example of `body` at the version that the
 /// crate writes, its repository `example/app`.
 fn published(body: &str) -> Value {
