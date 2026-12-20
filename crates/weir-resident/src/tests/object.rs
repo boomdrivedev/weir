@@ -294,7 +294,6 @@ impl Object {
     /// Takes the arguments `args` in place of those of its event `number`,
     /// as a log that another history wrote, so each later pull and each
     /// head over the log has it.
-    #[allow(dead_code)]
     pub(crate) fn take_in_place(&self, number: i64, args: Value) {
         let mut state = self.state();
         let event = state

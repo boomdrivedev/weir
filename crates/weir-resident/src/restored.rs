@@ -32,6 +32,7 @@
 //! stays on the host as it is, for a person to decide on.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::{Arc, Weak};
 
 use base64::engine::general_purpose::STANDARD;
@@ -41,6 +42,7 @@ use livestore_core::GlobalEvent;
 use livestore_sync::{PageInfo, PullCursor, PullOptions, SyncBackend};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use time::OffsetDateTime;
 use tokio_util::task::TaskTracker;
 use weir_bounded::Halt;
 use weir_tree::{chain_of, Document, Event, TreeHash};
@@ -211,9 +213,10 @@ async fn recorded(store: &OpenStore, lost: Option<&Lost>, entry: Entry) -> Resul
 /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
 async fn prove(side: ProofSide, history: Vec<Event>, restored: HeadAt, ledger: HeadAt) {
     let ProofSide {
+        store,
         hold,
         mut made,
-        memory: _,
+        memory,
         halt,
     } = side;
     let backend = tokio::select! {
@@ -231,9 +234,82 @@ async fn prove(side: ProofSide, history: Vec<Event>, restored: HeadAt, ledger: H
     };
     drop(backend);
     let events: Vec<Event> = history.into_iter().chain(pulled).collect();
-    match judged(&events, ledger, &[]) {
-        Judged::Stands => hold.let_go(),
-        Judged::Refused { .. } | Judged::Behind { .. } => hold.refuse(),
+    let why = match judged(&events, ledger, &[]) {
+        Judged::Stands => {
+            hold.let_go();
+            return;
+        }
+        Judged::Refused { root } => Unproved::Root(root),
+        Judged::Behind { restored: object } => Unproved::Short { head: object.size },
+    };
+    memory.restore_refused(RestoreRefusal {
+        store,
+        restored,
+        ledger,
+        why,
+        at: OffsetDateTime::UNIX_EPOCH,
+    });
+    hold.refuse();
+}
+
+/// A synced store's restore that its proof refused: the store, its
+/// restored head, the ledger's head, why, and when the proof refused it,
+/// on the store's clock. Its sync stays held while it is open, and it
+/// takes no commit. The heads are public, so it holds no secret
+/// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+/// no-record-of-weirs-holds-a-secret).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestoreRefusal {
+    /// The store's id.
+    pub store: String,
+    /// The store's head at its opening.
+    pub restored: HeadAt,
+    /// The ledger's head that the tool gave.
+    pub ledger: HeadAt,
+    /// Why the proof refused it.
+    pub why: Unproved,
+    /// When the proof refused it, on the store's clock.
+    pub at: OffsetDateTime,
+}
+
+/// Why a restore's proof refused it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unproved {
+    /// The restored events, then the object's, give this root at the
+    /// ledger head's size, which is not the head's.
+    Root(TreeHash),
+    /// The object holds its events up to the event `head` alone, short of
+    /// the ledger head's size.
+    Short {
+        /// The number of the object's last event.
+        head: u64,
+    },
+}
+
+impl fmt::Display for RestoreRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (restored, ledger) = (self.restored, self.ledger);
+        write!(
+            f,
+            "the proof refused the restore of the store {} at size {} with the root {}, ",
+            self.store, restored.size, restored.root
+        )?;
+        match self.why {
+            Unproved::Root(root) => write!(
+                f,
+                "as its events, then its object's, give the root {root} at size {}, and the ledger's head at size {} has the root {}",
+                ledger.size, ledger.size, ledger.root
+            )?,
+            Unproved::Short { head } => write!(
+                f,
+                "as its object holds its events up to event {head} alone, short of the ledger's head at size {} with the root {}",
+                ledger.size, ledger.root
+            )?,
+        }
+        write!(
+            f,
+            "; its sync stays held while it is open, and it takes no commit"
+        )
     }
 }
 

@@ -36,6 +36,7 @@ use tokio::time::Instant;
 use weir_bounded::Halt;
 
 use crate::ledger_head::HeadRefusal;
+use crate::restored::RestoreRefusal;
 use crate::sync::REFUSAL_KEPT_FOR;
 use crate::tasks::Clock;
 
@@ -341,6 +342,7 @@ struct Kept {
     push_refusal: Option<PushRefusal>,
     last_answer: Option<PushAnswer>,
     head_refusal: Option<HeadRefusal>,
+    restore_refusal: Option<RestoreRefusal>,
 }
 
 /// The cloud's refusal of the sync's token: its words, and when it came,
@@ -439,6 +441,22 @@ impl Memory {
             self.kept().head_refusal = Some(refusal.clone());
         }
         refusal
+    }
+
+    /// Keeps `refusal` as the refusal of the store's restore that its proof
+    /// made, at the clock's time now, for as long as the store is open, and
+    /// gives it with its time.
+    pub(crate) fn restore_refused(&self, mut refusal: RestoreRefusal) -> RestoreRefusal {
+        refusal.at = self.clock.now();
+        if !self.halt.halted() {
+            self.kept().restore_refusal = Some(refusal.clone());
+        }
+        refusal
+    }
+
+    /// The refusal of the store's restore that its proof made, or none.
+    pub(crate) fn restore_refusal(&self) -> Option<RestoreRefusal> {
+        self.kept().restore_refusal.clone()
     }
 
     /// Drops the head that a take refused, once a take takes a head.

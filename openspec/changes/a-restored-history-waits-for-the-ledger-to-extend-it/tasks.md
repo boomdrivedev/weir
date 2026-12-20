@@ -111,7 +111,7 @@ event `v2.HistoryRestored` of the tests' own schema
   and
   `devenv shell -- moon run resident:test-files -- tests::restored::proof::a_copy_that_holds_none_of_its_objects_events`
   pass.
-- [ ] 3.3 The proof judges the restored events, then the object's, with
+- [x] 3.3 The proof judges the restored events, then the object's, with
   the judge of task 1.1: `Stands` ends the hold, so the leader pulls and
   pushes; `Refused` and `Behind` refuse the restore with the root or the
   object's head, set the hold to refused, and each later commit fails

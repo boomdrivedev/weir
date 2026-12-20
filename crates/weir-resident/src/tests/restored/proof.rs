@@ -3,13 +3,21 @@
 //! its sync holding every connection, pull and push of its leader, while
 //! the proof pulls the object's events after the restored head past the
 //! hold, with no live pull; a copy that holds none of its object's events
-//! proves nothing (restored-histories, "A synced store behind the ledger's
-//! head holds its sync until its proof", "A synced store's proof pulls its
-//! object's events and takes none").
+//! proves nothing; a proof that holds lets the sync go on, and one that
+//! fails refuses the restore and each later commit (restored-histories, "A
+//! synced store behind the ledger's head holds its sync until its proof",
+//! "A synced store's proof pulls its object's events and takes none", "A
+//! synced store whose proof fails is refused").
 
 use std::time::Duration;
 
+use serde_json::json;
+use weir_tree::TreeHash;
+
 use super::{upstream, within, Backup, Synced, COPY, STEP};
+use crate::ledger_head::HeadAt;
+use crate::restored::{RestoreRefusal, Unproved};
+use crate::store::CommitError;
 use crate::tests::object::Asked;
 use crate::tests::{note, runtime};
 
@@ -81,6 +89,132 @@ fn a_copy_that_holds_none_of_its_objects_events() {
             .filter(|asked| matches!(asked, Asked::Pull { live: false, .. }))
             .count();
         assert_eq!(proofs, 0, "weir pulled for a proof");
+        copy.shut().await.unwrap();
+        synced.end().await;
+    });
+}
+
+/// The refusal of `copy`'s restore that its proof made, once it made one.
+async fn refusal_of(copy: &crate::store::OpenStore) -> RestoreRefusal {
+    let memory = copy.proof_side().expect("a synced copy").memory;
+    within(
+        STEP,
+        || memory.restore_refusal().is_some(),
+        "the proof's refusal",
+    )
+    .await;
+    memory.restore_refusal().unwrap()
+}
+
+/// The refusal that `commit`, a later commit of a refused copy, names.
+fn refused_commit(commit: Result<(), CommitError>) -> RestoreRefusal {
+    match commit {
+        Err(CommitError::Restore { refusal, .. }) => *refusal,
+        other => panic!("the commit was not refused: {other:?}"),
+    }
+}
+
+#[test]
+fn a_synced_copy_restored() {
+    runtime().block_on(async {
+        let mut synced = Synced::new().await;
+        restored(&mut synced, 3, 2, true).await;
+        synced.object.hold_pulls_of(COPY);
+        let copy = synced.copy(Some(synced.head(5))).await.unwrap();
+        copy.commit(vec![note("note-own", "Bread.").into()])
+            .await
+            .unwrap();
+        within(
+            STEP,
+            || synced.object.asks_of(COPY).contains(&proofs_pull(3)),
+            "the proof's pull",
+        )
+        .await;
+        synced.object.let_pulls_go(COPY);
+        within(
+            STEP,
+            || synced.object.log().len() == 6,
+            "the copy's note at the object",
+        )
+        .await;
+        let (number, parent, id) = synced.object.log()[5].clone();
+        assert_eq!((number, parent, id.as_str()), (6, 5, "note-own"));
+        synced.holds(&copy, 6).await;
+        let asks = synced.object.asks_of(COPY);
+        let proofs = asks
+            .iter()
+            .position(|asked| *asked == proofs_pull(3))
+            .unwrap();
+        let first_push = asks
+            .iter()
+            .position(|asked| matches!(asked, Asked::Push { .. }))
+            .unwrap();
+        assert!(
+            proofs < first_push,
+            "a push came before the proof's pull: {asks:?}"
+        );
+        assert_eq!(copy.proof_side().unwrap().memory.restore_refusal(), None);
+        copy.shut().await.unwrap();
+        synced.end().await;
+    });
+}
+
+#[test]
+fn a_restored_copy_that_the_objects_events_do_not_extend() {
+    runtime().block_on(async {
+        let mut synced = Synced::new().await;
+        restored(&mut synced, 3, 2, false).await;
+        let (restored_head, given) = (synced.head(3), synced.head(5));
+        synced
+            .object
+            .take_in_place(2, json!({"id": "note-other", "text": "Tea."}));
+        let ledger = synced.head(5);
+        assert_ne!(ledger, given);
+        let copy = synced.copy(Some(ledger)).await.unwrap();
+        let refusal = refusal_of(&copy).await;
+        assert_eq!(refusal.store, copy.id());
+        assert_eq!(refusal.restored, restored_head);
+        assert_eq!(refusal.ledger, ledger);
+        assert_eq!(refusal.why, Unproved::Root(given.root));
+        let words = refusal.to_string();
+        for part in [
+            format!("size 3 with the root {}", restored_head.root),
+            format!("the root {} at size 5", given.root),
+            format!("size 5 has the root {}", ledger.root),
+        ] {
+            assert!(words.contains(&part), "{words} names no {part}");
+        }
+        let commit = copy.commit(vec![note("note-own", "Bread.").into()]).await;
+        let named = refused_commit(commit);
+        assert_eq!(named, refusal);
+        tokio::time::sleep(QUIET).await;
+        assert_eq!(synced.object.pushes_of(COPY), Vec::<Vec<i64>>::new());
+        copy.shut().await.unwrap();
+        synced.end().await;
+    });
+}
+
+#[test]
+fn an_object_short_of_the_ledgers_head() {
+    runtime().block_on(async {
+        let mut synced = Synced::new().await;
+        restored(&mut synced, 3, 2, false).await;
+        let ledger = HeadAt {
+            size: 7,
+            root: TreeHash([5; 32]),
+        };
+        let copy = synced.copy(Some(ledger)).await.unwrap();
+        let refusal = refusal_of(&copy).await;
+        assert_eq!(refusal.ledger, ledger);
+        assert_eq!(refusal.why, Unproved::Short { head: 5 });
+        let words = refusal.to_string();
+        for part in ["up to event 5", "the ledger's head at size 7"] {
+            assert!(words.contains(part), "{words} names no {part}");
+        }
+        let commit = copy.commit(vec![note("note-own", "Bread.").into()]).await;
+        refused_commit(commit);
+        tokio::time::sleep(QUIET).await;
+        assert_eq!(synced.object.pushes_of(COPY), Vec::<Vec<i64>>::new());
         copy.shut().await.unwrap();
         synced.end().await;
     });

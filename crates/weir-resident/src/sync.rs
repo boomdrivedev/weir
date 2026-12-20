@@ -564,11 +564,6 @@ impl SyncHold {
     pub(crate) fn refuse(&self) {
         self.0.send_replace(Hold::Refused);
     }
-
-    /// Whether the proof refused the restore.
-    pub(crate) fn refused(&self) -> bool {
-        *self.0.borrow() == Hold::Refused
-    }
 }
 
 /// What the watch reads of the hold: the hold, and where it gives the

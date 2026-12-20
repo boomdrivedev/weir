@@ -116,7 +116,7 @@ use weir_tree::TreeHash;
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
 use crate::ledger_head::{HeadAt, HeadError, HeadTake};
-use crate::restored::{self, Loss};
+use crate::restored::{self, Loss, RestoreRefusal};
 use crate::sync::{
     backend_of, install_tls, leader_sync, Attached, Backend, Given, Holding, SyncHold, TokenSource,
 };
@@ -533,6 +533,17 @@ pub enum CommitError {
         /// The time it was given.
         within: Duration,
     },
+    /// The store's proof refused its restore, so its sync stays held while
+    /// it is open and it takes no commit; LiveStore took none of the
+    /// commit's events
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+    /// Boxed, so that a commit's answer stays small.
+    Restore {
+        /// The store's id.
+        store: String,
+        /// The refusal of the store's restore.
+        refusal: Box<RestoreRefusal>,
+    },
 }
 
 impl fmt::Display for CommitError {
@@ -558,6 +569,10 @@ impl fmt::Display for CommitError {
                 f,
                 "the leader of the store {store} did not hold the commit within {} seconds",
                 within.as_secs()
+            ),
+            CommitError::Restore { store, refusal } => write!(
+                f,
+                "the store {store} refused the commit, as {refusal}; LiveStore took none of its events"
             ),
         }
     }
@@ -847,6 +862,7 @@ struct HealthSources {
 /// hold on its sync, the backend that LiveStore made, the memory of its
 /// sync and its halt.
 pub(crate) struct ProofSide {
+    pub(crate) store: String,
     pub(crate) hold: SyncHold,
     pub(crate) made: watch::Receiver<Option<std::sync::Weak<dyn livestore_sync::SyncBackend>>>,
     pub(crate) memory: Arc<Memory>,
@@ -1146,6 +1162,7 @@ impl OpenStore {
     pub(crate) fn proof_side(&self) -> Option<ProofSide> {
         let sources = self.health.as_ref()?;
         Some(ProofSide {
+            store: self.id.clone(),
             hold: sources.holding.hold.clone(),
             made: sources.holding.made.clone(),
             memory: sources.memory.clone(),
@@ -1267,6 +1284,11 @@ impl OpenStore {
     /// refuses the whole commit with [`CommitError::Unfit`], naming the
     /// event's place, its name and why, and LiveStore takes none of them
     /// (a-refused-push-waits-on-its-copy-and-is-shown).
+    ///
+    /// A store whose proof refused its restore refuses each commit, after a
+    /// shut store's refusal, with [`CommitError::Restore`], naming the
+    /// refusal, and LiveStore takes none of its events
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
     pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
         let store_id = || self.id.clone();
         let taken = parts(&self.parts).clone();
@@ -1276,6 +1298,16 @@ impl OpenStore {
                 why: "the store is shut".to_string(),
             });
         };
+        if let Some(refusal) = self
+            .health
+            .as_ref()
+            .and_then(|sources| sources.memory.restore_refusal())
+        {
+            return Err(CommitError::Restore {
+                store: store_id(),
+                refusal: Box::new(refusal),
+            });
+        }
         for (at, event) in events.iter().enumerate() {
             check(
                 &self.spoken,
