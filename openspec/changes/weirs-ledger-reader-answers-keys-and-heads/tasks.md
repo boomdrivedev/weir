@@ -42,7 +42,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
 
 ## 2. weir-attach's check of a host's statement
 
-- [ ] 2.1 `statement.rs` gives `check_statement(labels, key, statement, signature)`
+- [x] 2.1 `statement.rs` gives `check_statement(labels, key, statement, signature)`
   over `Statement::{Attach, Connect, Sync}`. It rebuilds the context
   through the same `context` that the signing calls use, decodes the
   nonce and the signature from base64url, verifies under the key with
@@ -50,7 +50,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   naming it (design 10). The crate exports `Statement`,
   `StatementRefused` and `check_statement`. True when
   `devenv shell -- moon run attach:lint` passes.
-- [ ] 2.2 `src/tests/statement.rs` holds four scenarios, each through
+- [x] 2.2 `src/tests/statement.rs` holds four scenarios, each through
   the statements that weir forms of RFC 8032's first test key:
   - "An attach's statement checked" (`an_attachs_statement_checked`);
   - "A statement checked under another word"

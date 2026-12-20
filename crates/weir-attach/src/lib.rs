@@ -98,6 +98,12 @@
 //!   the tree's crate, `weir_tree`.
 //! - The crate builds the signed upgrade for the host's version 1 socket.
 //!   The caller opens the socket; weir sends nothing for it.
+//! - [`check_statement`] checks a host's signed statement of an attach, a
+//!   connect or a sync from its fields, with the first word that its
+//!   caller gives, as a ledger's entry carries it. Its context comes from
+//!   the same form that the crate signs with, so the forming and the
+//!   checking have one owner
+//!   (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 //!
 //! Here a host is a machine attached to the cloud. The crate keeps no
 //! state between calls, reads no environment variable, setting, clock or
@@ -157,7 +163,7 @@ pub use secret::{
 };
 pub use snapshot::{snapshot, Snapshot, StoreSnapshot};
 pub use socket::{socket_upgrade, SocketUpgrade};
-pub use statement::CallLabels;
+pub use statement::{check_statement, CallLabels, Statement, StatementRefused};
 pub use systemd::SystemdCreds;
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 pub use uploads::{file_uploads, FileUpload, FileUploads, Upload};
