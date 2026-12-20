@@ -2,7 +2,7 @@
 //! schema the tool opened the copy with (ledger-teams, "weir reads the
 //! teams from the copy's log"). Each test opens `ledger_acct-1` with no
 //! backend through `Opening::ledger`, and commits its events with a spoken
-//! of its own that takes version 3, as no host commits a team event.
+//! of its own that names no maker, as a copy with no backend checks none.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -21,7 +21,7 @@ use crate::events::{self, v1, v3, Event};
 use crate::{schema, Teams, Unread};
 
 /// The ledger as a test commits to it: every version of the pinned copy,
-/// version 3 among them, with the generated check and no maker.
+/// with the generated check and no maker.
 fn committing() -> Spoken {
     Spoken {
         versions: events::VERSIONS,

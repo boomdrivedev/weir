@@ -37,7 +37,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
-use crate::bodies::v3;
+use crate::bodies::v4;
 use crate::calls::ask_file_downloads;
 use crate::error::{Call, CallError};
 use crate::files::{answered, at, requested, StoreFile};
@@ -185,12 +185,12 @@ pub(crate) async fn file_downloads_within(
 pub(crate) fn request(
     store: &str,
     files: &[StoreFile],
-) -> Result<v3::FileDownloadsRequest, CallError> {
+) -> Result<v4::FileDownloadsRequest, CallError> {
     let files = requested(Call::FileDownloads, files)?
         .into_iter()
-        .map(|(fingerprint, size)| v3::FileDownloadsRequestFilesItem { fingerprint, size })
+        .map(|(fingerprint, size)| v4::FileDownloadsRequestFilesItem { fingerprint, size })
         .collect();
-    Ok(v3::FileDownloadsRequest {
+    Ok(v4::FileDownloadsRequest {
         store: store.to_string(),
         files,
     })
@@ -203,7 +203,7 @@ impl FileDownloads {
     /// file not held with a URL, or an end not in RFC 3339. The words name
     /// no URL.
     pub(crate) fn of_answer(
-        answer: v3::FileDownloadsAnswer,
+        answer: v4::FileDownloadsAnswer,
         store: &str,
         files: &[StoreFile],
     ) -> Result<FileDownloads, String> {
@@ -235,7 +235,7 @@ impl FileDownloads {
 /// fingerprint and size [`answered`] has checked.
 fn download_of(
     place: usize,
-    given: v3::FileDownloadsAnswerFilesItem,
+    given: v4::FileDownloadsAnswerFilesItem,
     asked: &StoreFile,
 ) -> Result<FileDownload, String> {
     let at = at(place);

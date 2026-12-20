@@ -24,6 +24,10 @@ pub const NAMES: &[&str] = &[
     "v2.LocalOwnerKeyRevoked",
     "v2.MachineKeyRegistered",
     "v2.MachineKeyRevoked",
+    "v3.DriveAccessGranted",
+    "v3.DriveAccessRemoved",
+    "v3.HostKeyRegistered",
+    "v3.LocalDomainJoined",
     "v3.TeamMade",
     "v3.TeamMemberAdded",
     "v3.TeamMemberRemoved",
@@ -65,6 +69,10 @@ pub enum Event {
     LocalOwnerKeyRevoked(v2::LocalOwnerKeyRevoked),
     MachineKeyRegistered(v2::MachineKeyRegistered),
     MachineKeyRevoked(v2::MachineKeyRevoked),
+    DriveAccessGranted(v3::DriveAccessGranted),
+    DriveAccessRemoved(v3::DriveAccessRemoved),
+    V3HostKeyRegistered(v3::HostKeyRegistered),
+    LocalDomainJoined(v3::LocalDomainJoined),
     TeamMade(v3::TeamMade),
     TeamMemberAdded(v3::TeamMemberAdded),
     TeamMemberRemoved(v3::TeamMemberRemoved),
@@ -151,6 +159,26 @@ impl ::std::convert::From<v2::MachineKeyRevoked> for Event {
         Event::MachineKeyRevoked(event)
     }
 }
+impl ::std::convert::From<v3::DriveAccessGranted> for Event {
+    fn from(event: v3::DriveAccessGranted) -> Self {
+        Event::DriveAccessGranted(event)
+    }
+}
+impl ::std::convert::From<v3::DriveAccessRemoved> for Event {
+    fn from(event: v3::DriveAccessRemoved) -> Self {
+        Event::DriveAccessRemoved(event)
+    }
+}
+impl ::std::convert::From<v3::HostKeyRegistered> for Event {
+    fn from(event: v3::HostKeyRegistered) -> Self {
+        Event::V3HostKeyRegistered(event)
+    }
+}
+impl ::std::convert::From<v3::LocalDomainJoined> for Event {
+    fn from(event: v3::LocalDomainJoined) -> Self {
+        Event::LocalDomainJoined(event)
+    }
+}
 impl ::std::convert::From<v3::TeamMade> for Event {
     fn from(event: v3::TeamMade) -> Self {
         Event::TeamMade(event)
@@ -199,6 +227,10 @@ impl Event {
             Event::LocalOwnerKeyRevoked(_) => "v2.LocalOwnerKeyRevoked",
             Event::MachineKeyRegistered(_) => "v2.MachineKeyRegistered",
             Event::MachineKeyRevoked(_) => "v2.MachineKeyRevoked",
+            Event::DriveAccessGranted(_) => "v3.DriveAccessGranted",
+            Event::DriveAccessRemoved(_) => "v3.DriveAccessRemoved",
+            Event::V3HostKeyRegistered(_) => "v3.HostKeyRegistered",
+            Event::LocalDomainJoined(_) => "v3.LocalDomainJoined",
             Event::TeamMade(_) => "v3.TeamMade",
             Event::TeamMemberAdded(_) => "v3.TeamMemberAdded",
             Event::TeamMemberRemoved(_) => "v3.TeamMemberRemoved",
@@ -225,6 +257,10 @@ impl Event {
             Event::LocalOwnerKeyRevoked(_) => 2,
             Event::MachineKeyRegistered(_) => 2,
             Event::MachineKeyRevoked(_) => 2,
+            Event::DriveAccessGranted(_) => 3,
+            Event::DriveAccessRemoved(_) => 3,
+            Event::V3HostKeyRegistered(_) => 3,
+            Event::LocalDomainJoined(_) => 3,
             Event::TeamMade(_) => 3,
             Event::TeamMemberAdded(_) => 3,
             Event::TeamMemberRemoved(_) => 3,
@@ -252,6 +288,10 @@ impl Event {
             Event::LocalOwnerKeyRevoked(event) => ::serde_json::to_value(event),
             Event::MachineKeyRegistered(event) => ::serde_json::to_value(event),
             Event::MachineKeyRevoked(event) => ::serde_json::to_value(event),
+            Event::DriveAccessGranted(event) => ::serde_json::to_value(event),
+            Event::DriveAccessRemoved(event) => ::serde_json::to_value(event),
+            Event::V3HostKeyRegistered(event) => ::serde_json::to_value(event),
+            Event::LocalDomainJoined(event) => ::serde_json::to_value(event),
             Event::TeamMade(event) => ::serde_json::to_value(event),
             Event::TeamMemberAdded(event) => ::serde_json::to_value(event),
             Event::TeamMemberRemoved(event) => ::serde_json::to_value(event),
@@ -356,6 +396,26 @@ impl Event {
                     .map(Event::MachineKeyRevoked)
                     .map_err(|_| unread())
             }
+            "v3.DriveAccessGranted" => {
+                ::serde_json::from_value(args)
+                    .map(Event::DriveAccessGranted)
+                    .map_err(|_| unread())
+            }
+            "v3.DriveAccessRemoved" => {
+                ::serde_json::from_value(args)
+                    .map(Event::DriveAccessRemoved)
+                    .map_err(|_| unread())
+            }
+            "v3.HostKeyRegistered" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V3HostKeyRegistered)
+                    .map_err(|_| unread())
+            }
+            "v3.LocalDomainJoined" => {
+                ::serde_json::from_value(args)
+                    .map(Event::LocalDomainJoined)
+                    .map_err(|_| unread())
+            }
             "v3.TeamMade" => {
                 ::serde_json::from_value(args).map(Event::TeamMade).map_err(|_| unread())
             }
@@ -442,6 +502,18 @@ impl Event {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::MachineKeyRevoked(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::DriveAccessGranted(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::DriveAccessRemoved(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::V3HostKeyRegistered(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::LocalDomainJoined(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::TeamMade(event) => {

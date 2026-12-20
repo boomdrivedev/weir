@@ -23,6 +23,12 @@ time.workspace = true
 # writes from the pinned copy's stores/ledger, and the test of the versions
 # the cloud speaks reads its marks.
 weir-schema = { path = "../weir-schema" }
+# The test of a host's team event writes the host.toml that attaches the
+# host to the account, and gives the copy's sync a source of tokens that
+# refuses each ask with weir-attach's refusal of the sync token call.
+weir-attach = { path = "../weir-attach" }
+# The halt that the copy's sync hands its source of tokens with each ask.
+weir-bounded = { path = "../weir-bounded" }
 # Each test's scratch data folder and state folder.
 tempfile.workspace = true
 # The runtime on which a test opens the copy.

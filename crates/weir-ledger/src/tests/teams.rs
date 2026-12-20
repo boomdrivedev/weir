@@ -12,7 +12,7 @@ use weir_instance::Refused;
 
 use super::{at, ledger_schema, made, member, of_member, removed, renamed, team};
 use crate::events::{self, v3};
-use crate::teams::{team_events, EVENTS};
+use crate::teams::{team_events, Class, EVENTS};
 use crate::{Fault, Members, Teams, Unread};
 
 /// The entries of `events`, each `(name, args)`, numbered from 1 in their
@@ -116,12 +116,39 @@ fn the_readers_classes_of_events() {
         .iter()
         .find(|version| version.number == 3)
         .expect("the pinned copy holds version 3");
-    let team: Vec<String> = third
+    let named: Vec<String> = third
         .events
         .iter()
         .map(|event| format!("v{}.{}", third.number, event.name))
         .collect();
+    let team = [
+        "v3.TeamMade",
+        "v3.TeamMemberAdded",
+        "v3.TeamMemberRemoved",
+        "v3.TeamRemoved",
+        "v3.TeamRenamed",
+    ];
     assert_eq!(team_events(), team);
+    let others: Vec<&str> = named
+        .iter()
+        .map(String::as_str)
+        .filter(|name| !team.contains(name))
+        .collect();
+    assert_eq!(
+        others,
+        [
+            "v3.DriveAccessGranted",
+            "v3.DriveAccessRemoved",
+            "v3.HostKeyRegistered",
+            "v3.LocalDomainJoined"
+        ]
+    );
+    for name in others {
+        assert!(
+            EVENTS.contains(&(name, Class::Nothing)),
+            "{name} is not classed as carrying nothing for the teams"
+        );
+    }
 }
 
 #[test]
