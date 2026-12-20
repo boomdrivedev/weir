@@ -10,10 +10,10 @@ use ssh_key::PublicKey;
 
 use serde_json::Value;
 
-use super::log::{line, person, plain, Log};
+use super::log::{host, line, person, plain, Log, NAMESPACE};
 use super::{at, made, member, runtime, team};
 use crate::keys::{Change, Keys, Step};
-use crate::{At, Fault, Held, Principal, StandingKey, Unread};
+use crate::{At, Fault, Held, Part, Principal, StandingKey, Unread};
 
 /// The member `m<n>` as a principal.
 fn m(n: u32) -> Principal {
@@ -416,5 +416,106 @@ fn a_size_that_does_not_come_before_its_event() {
             head: log.digest(2),
         };
         assert_entry(&unread, 3, "v2.MachineKeyRegistered", &why, &["size 3"]);
+    });
+}
+
+/// The fault of `unread`, which refuses the entry `number` of `event`, and
+/// its words, which name the entry and the event.
+fn fault_at(unread: &Unread, number: i64, event: &str) -> (Fault, String) {
+    let Unread::Entry {
+        number: at,
+        event: of,
+        why,
+    } = unread
+    else {
+        panic!("the read was not refused at an entry: {unread:?}");
+    };
+    assert_eq!((*at, of.as_str()), (number, event));
+    let words = unread.to_string();
+    for named in [format!("`{number}`"), format!("`{event}`")] {
+        assert!(words.contains(&named), "{words} names no {named}");
+    }
+    (why.clone(), words)
+}
+
+#[test]
+fn a_signature_that_fails() {
+    runtime().block_on(async {
+        let (a, b) = (person(1), person(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.member_key(&member(1), &b, &a);
+        let mut args = log.revoke_member_key_args(&member(1), &b.public_key(), &member(1), &a);
+        args["signature"] = Value::from(a.sign(NAMESPACE, b"another message\n"));
+        assert_eq!(log.push_key(&member(1), "v1.MemberKeyRevoked", args), 3);
+        let unread = refusal(&log).await;
+        let (why, words) = fault_at(&unread, 3, "v1.MemberKeyRevoked");
+        assert!(
+            matches!(&why, Fault::Signature { part: Part::Signature, signer, .. } if *signer == member(1)),
+            "{why:?}"
+        );
+        assert!(words.contains("signature") && words.contains("fails"), "{words}");
+    });
+}
+
+#[test]
+fn a_signature_by_another_members_key() {
+    runtime().block_on(async {
+        let (a, c, k) = (person(1), person(2), person(3));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.first_key(&member(2), &c);
+        assert_eq!(log.member_key(&member(2), &k, &a), 3);
+        let unread = refusal(&log).await;
+        let (why, words) = fault_at(&unread, 3, "v1.MemberKeyRegistered");
+        assert!(
+            matches!(&why, Fault::Signature { part: Part::Signature, signer, .. } if *signer == member(2)),
+            "{why:?}"
+        );
+        let named = format!("no key that stands for the member `{}` signed it", member(2));
+        assert!(words.contains(&named), "{words}");
+    });
+}
+
+#[test]
+fn a_host_removed_by_a_member_with_no_signature() {
+    runtime().block_on(async {
+        let a = person(1);
+        let key = line(&plain(7));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.host_key(&host(1), &key);
+        let args = log.revoke_host_key_args(&host(1), &key, &member(1), None);
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRevoked", args), 3);
+        let unread = refusal(&log).await;
+        let (why, words) = fault_at(&unread, 3, "v1.HostKeyRevoked");
+        assert_eq!(why, Fault::Unsigned { by: member(1) });
+        assert!(words.contains("unsigned"), "{words}");
+    });
+}
+
+#[test]
+fn a_possession_that_fails() {
+    runtime().block_on(async {
+        let (a, k, other) = (person(1), person(2), person(3));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        let mut args = log.member_key_args(&member(1), &k, &a);
+        let holds = format!("timber-key/1\nholds\n{}\n{}\n", member(1), line(&k));
+        args["possession"] = Value::from(other.sign(NAMESPACE, holds.as_bytes()));
+        assert_eq!(log.push_key(&member(1), "v1.MemberKeyRegistered", args), 2);
+        let unread = refusal(&log).await;
+        let (why, words) = fault_at(&unread, 2, "v1.MemberKeyRegistered");
+        assert!(
+            matches!(
+                &why,
+                Fault::Signature {
+                    part: Part::Possession,
+                    ..
+                }
+            ),
+            "{why:?}"
+        );
+        assert!(words.contains("possession"), "{words}");
     });
 }

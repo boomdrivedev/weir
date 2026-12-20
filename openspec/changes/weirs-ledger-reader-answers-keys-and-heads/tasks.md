@@ -212,7 +212,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
     (`a_size_that_does_not_come_before_its_event`).
   True when `devenv shell -- moon run ledger:test-files -- tests::keys`
   passes.
-- [ ] 5.3 Each `timber-key` signature is checked over its message, as
+- [x] 5.3 Each `timber-key` signature is checked over its message, as
   design 6's table lists it, under a key that stands for its signer
   before the event. The carried key is read with `signing_key`, held to
   the signer's standing keys, and verified with `verify`. A member's

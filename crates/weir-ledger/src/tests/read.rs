@@ -21,7 +21,7 @@ use weir_resident::store::{open, OpenStore, Opening};
 use weir_resident::tasks::Tasks;
 use weir_tree::TreeHash;
 
-use super::log::{host, line, person, plain, Log, CODE};
+use super::log::{host, line, person, plain, Log, CODE, NAMESPACE};
 use super::{
     at, build, folders, head_error, made, member, of_member, runtime, taken_over, team, words,
     Scene, ACCOUNT, SIGNATURE,
@@ -396,6 +396,30 @@ fn keys_asked_past_the_head() {
             words.contains("entry 6") && words.contains("size 4"),
             "{words}"
         );
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_key_event_that_does_not_fold_refuses_the_teams() {
+    runtime().block_on(async {
+        let (a, b) = (person(1), person(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        for (name, args) in release_with_m1() {
+            log.push(name, args);
+        }
+        log.member_key(&member(1), &b, &a);
+        let mut args = log.revoke_member_key_args(&member(1), &b.public_key(), &member(1), &a);
+        args["signature"] = Value::from(a.sign(NAMESPACE, b"another message\n"));
+        assert_eq!(log.push_key(&member(1), "v1.MemberKeyRevoked", args), 5);
+        let scene = log.taken().await;
+        let unread = scene.read().expect_err("a key event that does not fold");
+        assert!(
+            matches!(&unread, Unread::Entry { number: 5, event, .. } if event == "v1.MemberKeyRevoked"),
+            "{unread:?}"
+        );
+        assert_nothing(&unread, &["`5`", "`v1.MemberKeyRevoked`"]);
         scene.end().await;
     });
 }
