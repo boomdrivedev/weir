@@ -229,7 +229,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   `devenv shell -- moon run ledger:test-files -- tests::keys` and
   `devenv shell -- moon run ledger:test-files -- tests::read::a_key_event_that_does_not_fold_refuses_the_teams`
   pass.
-- [ ] 5.4 `src/tests/examples.rs` holds "The schema's examples"
+- [x] 5.4 `src/tests/examples.rs` holds "The schema's examples"
   (`the_schemas_examples`). It reads the examples of
   `v1.MemberKeyRegistered`, `v1.MemberKeyRevoked`, `v1.HostKeyRevoked`,
   `v2.MachineKeyRegistered` and `v2.MachineKeyRevoked` from the pinned
