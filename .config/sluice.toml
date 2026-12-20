@@ -33,10 +33,11 @@ systems = ["macos-arm64"]
 # archives: a bolt's merge builds the same files as a merge into main, so
 # every version, a bolt's or main's, carries its archives
 # (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
-# Each goes to the pool on its own system, by systems_for, and the gate
-# trusts forge, the pool's signer, beside sessions, so it counts the
-# pool's verdicts of them, which timber's publish takes. #check-static and
-# #check-fast run on deneb, macos-arm64, as the branch's systems name it.
+# Each goes to the pool on its own system, by systems_for and [place], and
+# the gate trusts forge, the pool's signer, beside sessions, so it counts
+# the pool's verdicts of them, which timber's publish takes. #check-static
+# and #check-fast run on the hosts, deneb, macos-arm64, as [place] and the
+# branch's systems name them.
 # A pool run installs proto's pins, cargo-zigbuild built from crates.io
 # among them, and then builds weir with --release from a cold cache, so
 # each branch gives a run timber's time limit, 20m.
@@ -102,14 +103,31 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 
 # The pool that builds the Linux archives, each on a runner of its system.
 # Its run job pushes each build's cache entry to timber's store
-# (.github/workflows/sluice.yml). It names no setup: sluice's action, at
-# the commit the pool's workflows run, installs proto for a pool that
-# names none, as sluice's and timber's pools rely on, and the sluice that
-# leads weir's branches on deneb, 0.133.0, refuses a pool that names one.
-# So weir departs from `a-pool-names-the-setup-of-its-machines@07e1ef77d719`
-# until deneb runs a sluice that reads the key; the commit that moves it
-# writes setup = "proto" here.
+# (.github/workflows/sluice.yml). It names the setup of its machines from
+# sluice's list (`a-pool-names-the-setup-of-its-machines`): proto, which
+# sluice's action installs by its digest, and which installs .prototools'
+# pins, the Rust, the zig and the cargo-zigbuild that build the archives
+# (`the-linux-archives-build-with-zig-from-the-trees-pins@ec57965d6bd8`).
+# No check that the pool runs builds a Nix package, so its setup names
+# neither nix nor devenv
+# (`nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages@13f8d66e317d`).
 [pools.forge]
 github = { workflow = ".github/workflows/sluice.yml" }
 signer = "forge"
 runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
+setup = "proto"
+
+# Where each check may run, by the name the gate requires it by
+# (`a-policy-lists-where-a-check-may-run@45e88444965b`). The person,
+# 2026-12-20: "Cheap on the host; Linux and heavy tests on GitHub's pool".
+# #check-static and #check-fast, the cheap layers, run on the hosts, deneb.
+# The two dist tasks run in the pool forge: they are the checks the gate
+# runs on a Linux system, and weir's one heavy tier, each building an
+# archive. weir has no Nix check and no other binary, archive or
+# end-to-end tier; root:lint-nix, deadnix's lint of the Nix files, is in
+# both cheap layers, on the hosts.
+[place]
+"#check-static" = ["hosts"]
+"#check-fast" = ["hosts"]
+"weir:dist-x86_64-linux" = ["forge"]
+"weir:dist-aarch64-linux" = ["forge"]
