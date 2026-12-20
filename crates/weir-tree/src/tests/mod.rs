@@ -19,6 +19,7 @@ mod chain;
 mod document;
 mod heads;
 mod leaf;
+mod names;
 mod proofs;
 
 /// The domain of each test head's origin.

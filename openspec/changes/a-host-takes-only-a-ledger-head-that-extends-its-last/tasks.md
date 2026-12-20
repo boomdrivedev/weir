@@ -70,7 +70,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   changed", "Subtrees that no head gives", "An event held alone" and "An
   event at a size with no head", each by its moved test. True when
   `devenv shell -- moon run tree:test-files` passes.
-- [ ] 1.4 `src/tests/names.rs` reads every file of the crate but itself
+- [x] 1.4 `src/tests/names.rs` reads every file of the crate but itself
   for the family's names, each a whole word in any case, as
   `crates/weir-ledger/src/tests/names.rs` does, and holds "The crate's
   files". True when
