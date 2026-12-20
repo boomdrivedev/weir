@@ -68,8 +68,13 @@
 //! the client id is, so it survives the store's shut and a new opening,
 //! and the store's one leader is its one writer. A head refused is named
 //! in the take's answer and in the store's health
-//! (a-refused-push-waits-on-its-copy-and-is-shown). The take is
-//! weir-resident's, the one weir crate that keeps state
+//! (a-refused-push-waits-on-its-copy-and-is-shown). A tool reads the last
+//! head taken ([`OpenStore::ledger_head`]) and the copy's synced events
+//! under it, held again to its root ([`OpenStore::under_ledger_head`]),
+//! the one boundary of every read of the ledger
+//! (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//! a-key-event-counts-only-with-its-domains-proof). The take and the two
+//! reads are weir-resident's, the one weir crate that keeps state
 //! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state).
 
 use std::fmt;

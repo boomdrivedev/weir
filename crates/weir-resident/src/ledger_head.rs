@@ -31,6 +31,16 @@
 //! head's signature is not checked again: it was checked when it was
 //! taken.
 //!
+//! A tool reads the last head taken through [`OpenStore::ledger_head`],
+//! from the copy's folder as the take reads it, and the copy's synced
+//! events under it through [`OpenStore::under_ledger_head`], as
+//! [`UnderHead`]: their count is the head's size, and their root at that
+//! size, through the judge's own roots, is the head's root, or the read is
+//! refused with [`HeadError::Unproduced`]. That root proves every event
+//! under the head at once, so a reader of the ledger counts only those
+//! (a-key-event-counts-only-with-its-domains-proof,
+//! weir-reads-the-hosts-copy-of-the-ledger-for-every-tool).
+//!
 //! A head taken is the last head from then on: its signed note, as the
 //! cloud signed it, lies in [`LEDGER_HEAD`] of the copy's folder, written
 //! whole by a file beside it renamed into place, through the store's shut

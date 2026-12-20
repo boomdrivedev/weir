@@ -109,7 +109,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
     (`a_kept_head_that_the_copys_events_do_not_give`).
   True when `devenv shell -- moon run resident:test-files -- tests::ledger_head`
   passes.
-- [ ] 3.5 The docs of the kit, of `ledger_head.rs` and of `store.rs`
+- [x] 3.5 The docs of the kit, of `ledger_head.rs` and of `store.rs`
   name the fake cloud, the two reads and the claims they rest on. True
   when `devenv shell -- moon run resident:test-files -- tests::names`
   and `devenv shell -- moon run resident:lint` pass.
