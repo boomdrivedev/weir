@@ -53,6 +53,7 @@ mod opening;
 mod read;
 mod teams;
 
+pub use heads::{Act, Counted, StoreHead};
 pub use keys::{Held, Part, Principal, StandingKey};
 pub use opening::{opening, schema, spoken, SPOKEN};
 pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, Unread, Words};

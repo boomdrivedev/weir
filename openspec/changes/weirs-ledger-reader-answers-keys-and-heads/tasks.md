@@ -258,7 +258,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
 
 ## 6. weir-ledger's store heads
 
-- [ ] 6.1 Each head event under the head is a `StoreHead`, as written,
+- [x] 6.1 Each head event under the head is a `StoreHead`, as written,
   and `Ledger::holding(act)` answers the first head that holds an act,
   of `host` alone for the drive `local` (design 8). `src/tests/heads.rs`
   holds four scenarios:

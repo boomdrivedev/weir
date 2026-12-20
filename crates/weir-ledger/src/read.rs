@@ -42,6 +42,7 @@ use weir_tree::leaf;
 pub use weir_resident::ledger_head::HeadAt;
 
 use crate::events::Event;
+use crate::heads::{Act, Counted, StoreHead};
 use crate::keys::{Entry, Held, KeyFold, Part, Principal, StandingKey};
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
@@ -405,6 +406,7 @@ pub struct Ledger {
     domain: Option<String>,
     teams: Teams,
     keys: KeyFold,
+    heads: Vec<StoreHead>,
 }
 
 /// `sha256:` and the lowercase hex of `event`'s leaf in the ledger's tree,
@@ -434,6 +436,7 @@ impl Ledger {
         let domain = under.events.first().map(digest_of);
         let mut teams = TeamFold::default();
         let mut keys = KeyFold::default();
+        let mut heads = Vec::new();
         let mut digests: Vec<String> = Vec::with_capacity(under.events.len());
         let mut stop = None;
         for event in under.events {
@@ -465,7 +468,8 @@ impl Ledger {
                     };
                     keys.event(&entry, key).map_err(unread)?;
                 }
-                Classed::Head(_) | Classed::Nothing => {}
+                Classed::Head(written) => heads.push(StoreHead::of(event.number, written)),
+                Classed::Nothing => {}
             }
             digests.push(digest);
         }
@@ -475,6 +479,7 @@ impl Ledger {
             domain,
             teams: teams.teams(),
             keys,
+            heads,
         })
     }
 
@@ -539,6 +544,59 @@ impl Ledger {
     pub fn keys(&self, principal: &Principal, at: At) -> Result<Answer<Vec<StandingKey>>, Behind> {
         let (before, stale) = self.before(at)?;
         Ok(self.answer(self.keys.keys().standing(principal, before), stale))
+    }
+
+    /// Each store's head that the read counted, in the ledger's order, as
+    /// the ledger holds it (each-store-writes-its-signed-head-into-the-ledger).
+    pub fn heads(&self) -> &[StoreHead] {
+        &self.heads
+    }
+
+    /// The first head that the read counted that holds `act`: of its store
+    /// and its drive, and of its host for the drive `local`, with a size of
+    /// at least its number, or none. A head found is exact, since no later
+    /// entry comes before it; none found is stale where the read stopped.
+    pub fn holding(&self, act: &Act) -> Answer<Option<StoreHead>> {
+        let held = self.heads.iter().find(|head| head.holds(act)).cloned();
+        let stale = if held.is_some() {
+            None
+        } else {
+            self.stop.clone()
+        };
+        self.answer(held, stale)
+    }
+
+    /// Whether `key` stood for `principal` for `act`
+    /// (an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
+    /// With E the entry of the first head that holds the act, it is for
+    /// good at E where the key was registered for the principal before E
+    /// and no revocation of it comes before E, revoked where one does, and
+    /// never held where no registration of it for the principal comes
+    /// before E: a registration after E never counts the act, since its
+    /// head entered the ledger before the key. With no head that holds the
+    /// act, it is on the host only where the key stands for the principal
+    /// at the head, revoked where its revocation comes under the head, and
+    /// never held otherwise, and never for good.
+    pub fn counts(&self, key: &PublicKey, principal: &Principal, act: &Act) -> Answer<Counted> {
+        let keys = self.keys.keys();
+        let data = key.key_data();
+        let holding = self.holding(act);
+        let (before, stale) = match &holding.value {
+            Some(head) => (head.entry, holding.stale),
+            None => (self.head.size.saturating_add(1), self.stop.clone()),
+        };
+        let registered = keys
+            .registered_for(data, principal)
+            .filter(|registered| *registered < before);
+        let counted = match (registered, keys.revoked_before(data, principal, before)) {
+            (None, _) => Counted::NeverHeld,
+            (Some(_), Some(revoked)) => Counted::Revoked { entry: revoked },
+            (Some(_), None) => match holding.value {
+                Some(head) => Counted::ForGood { entry: head.entry },
+                None => Counted::HostOnly,
+            },
+        };
+        self.answer(counted, stale)
     }
 
     /// The holder of `key` at `at`: the one principal that the ledger

@@ -27,6 +27,7 @@ use crate::{Ledger, Unread, Words};
 
 mod events;
 mod examples;
+mod heads;
 mod keys;
 mod log;
 mod names;
