@@ -248,7 +248,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
     (`a_statement_signed_by_another_key`).
   True when `devenv shell -- moon run ledger:test-files -- tests::keys`
   passes.
-- [ ] 5.6 `src/tests/stop.rs` holds two scenarios, each with a
+- [x] 5.6 `src/tests/stop.rs` holds two scenarios, each with a
   `v3.DriveRetired` that the fake cloud writes and the copy pulls:
   - "An event that weir's definition lacks"
     (`an_event_that_weirs_definition_lacks`);

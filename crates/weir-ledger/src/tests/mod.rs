@@ -32,6 +32,7 @@ mod log;
 mod names;
 mod opening;
 mod read;
+mod stop;
 mod teams;
 
 /// How long a test waits for a step of its order, and the bound of each
