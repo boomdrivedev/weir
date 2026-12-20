@@ -294,8 +294,8 @@ impl Synced {
 
     /// The opening of the copy of the writer's store in the scratch
     /// folder, synced with the object as the tool gives, with [`COPY`] at
-    /// each ask.
-    fn opening(&self) -> Opening {
+    /// each ask, and the ledger head `ledger_head`.
+    fn opening(&self, ledger_head: Option<HeadAt>) -> Opening {
         let mut opening = Opening::new(
             &folders(self.root.path()),
             "notes",
@@ -309,12 +309,13 @@ impl Synced {
             principal: "principal-1".to_string(),
             tokens: Arc::new(Named(COPY)),
         });
+        opening.ledger_head = ledger_head;
         opening
     }
 
-    /// Opens the copy.
-    async fn copy(&self) -> Result<OpenStore, OpenError> {
-        open(self.opening(), &self.tasks, CancellationToken::new()).await
+    /// Opens the copy, with the ledger head `ledger_head`.
+    async fn copy(&self, ledger_head: Option<HeadAt>) -> Result<OpenStore, OpenError> {
+        opened(self.opening(ledger_head), &self.tasks).await
     }
 
     /// Returns once `copy` holds `count` of the object's events.

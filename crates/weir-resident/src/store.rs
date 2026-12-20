@@ -94,6 +94,7 @@ use tokio_util::task::TaskTracker;
 use weir_attach::Origin;
 use weir_bounded::Halt;
 use weir_instance::Refused;
+use weir_tree::TreeHash;
 
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
@@ -330,6 +331,27 @@ pub enum OpenError {
         /// LiveStore's error message.
         why: String,
     },
+    /// The store's history holds the ledger head's size, and its events
+    /// give another root there, so the ledger's head does not cover it. The
+    /// opening shut the store before it synced or took a commit, and its
+    /// lock went
+    /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+    Unextended {
+        /// The store's id.
+        store: String,
+        /// The ledger's head that the tool gave.
+        ledger: HeadAt,
+        /// The root that the store's events give at the head's size.
+        root: TreeHash,
+    },
+    /// The store's log did not read when the opening judged it against the
+    /// ledger's head. The opening shut the store, and its lock went.
+    Log {
+        /// The store's id.
+        store: String,
+        /// SQLite's words, as LiveStore gives them.
+        why: String,
+    },
 }
 
 impl fmt::Display for OpenError {
@@ -395,6 +417,19 @@ impl fmt::Display for OpenError {
                 f,
                 "LiveStore could not open the store at {}: {why}",
                 folder.display()
+            ),
+            OpenError::Unextended {
+                store,
+                ledger,
+                root,
+            } => write!(
+                f,
+                "the store {store} did not open, as the ledger's head at size {} with the root {} does not cover its history, whose events give the root {root} at size {}",
+                ledger.size, ledger.root, ledger.size
+            ),
+            OpenError::Log { store, why } => write!(
+                f,
+                "the store {store} did not open, as its log did not read when it was judged against the ledger's head: {why}"
             ),
         }
     }
@@ -963,7 +998,7 @@ pub(crate) async fn open_with(
         shut.clone(),
         ended_tx,
     ));
-    Ok(OpenStore {
+    let store = OpenStore {
         id,
         folder,
         client_id,
@@ -976,7 +1011,11 @@ pub(crate) async fn open_with(
         ended,
         halt,
         loss: None,
-    })
+    };
+    match opening.ledger_head {
+        None => Ok(store),
+        Some(ledger) => restored::judge(store, ledger, opening.lost.as_ref()).await,
+    }
 }
 
 impl OpenStore {

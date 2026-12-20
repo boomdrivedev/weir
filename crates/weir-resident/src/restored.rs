@@ -24,6 +24,7 @@ use serde_json::Value;
 use weir_tree::{chain_of, Document, Event, TreeHash};
 
 use crate::ledger_head::HeadAt;
+use crate::store::{Lost, OpenError, OpenStore, ReadError};
 
 /// How the judge of a store's history against the ledger's head came out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +61,68 @@ pub(crate) fn judged(history: &[Event], ledger: HeadAt, recorded: &[HeadAt]) -> 
             restored: head_of(&roots),
         },
     }
+}
+
+/// The judge of the open store `store` against the ledger's head
+/// `ledger`, before it syncs or takes a commit, with `lost`, the tool's
+/// event of a loss, or none. It reads the store's history and the
+/// arguments of each event of its log that `lost` names, each read as
+/// weir's entry, an event that does not read so naming no head, and
+/// judges them. Where the store stands, it gives the store back. Where the
+/// judge refuses it, it shuts the store as its end does, so its lock goes,
+/// and fails with [`OpenError::Unextended`]. Every read is of the host's
+/// own disk, so the opening still waits on no network
+/// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+/// a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+pub(crate) async fn judge(
+    store: OpenStore,
+    ledger: HeadAt,
+    lost: Option<&Lost>,
+) -> Result<OpenStore, OpenError> {
+    let read = |error: ReadError| match error {
+        ReadError::Shut { store } => OpenError::Log {
+            store,
+            why: "the store shut as it opened".to_string(),
+        },
+        ReadError::Log { store, why } => OpenError::Log { store, why },
+    };
+    let judged = match recorded_by(&store, lost).and_then(|recorded| {
+        let history = store.history()?;
+        Ok(judged(&history, ledger, &recorded))
+    }) {
+        Ok(judged) => judged,
+        Err(error) => {
+            let _ = store.shut().await;
+            return Err(read(error));
+        }
+    };
+    match judged {
+        Judged::Stands | Judged::Behind { .. } => Ok(store),
+        Judged::Refused { root } => {
+            let id = store.id().to_string();
+            let _ = store.shut().await;
+            Err(OpenError::Unextended {
+                store: id,
+                ledger,
+                root,
+            })
+        }
+    }
+}
+
+/// The ledger head that each loss entry of `store`'s log names, each event
+/// that `lost` names read as weir's entry; an event that does not read so
+/// names no head. With no `lost`, none.
+fn recorded_by(store: &OpenStore, lost: Option<&Lost>) -> Result<Vec<HeadAt>, ReadError> {
+    let Some(lost) = lost else {
+        return Ok(Vec::new());
+    };
+    let logged = store.events(&[lost.name.as_str()])?;
+    Ok(logged
+        .iter()
+        .filter_map(|event| Entry::read(&event.args).ok())
+        .map(|entry| entry.ledger)
+        .collect())
 }
 
 /// The head of `history`: the number of its events that their chain

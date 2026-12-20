@@ -66,7 +66,7 @@ fn the_head_of_a_synced_store() {
         let mut synced = Synced::new().await;
         synced.object.hold_pushes_of(COPY);
         synced.put(2).await;
-        let copy = synced.copy().await.unwrap();
+        let copy = synced.copy(None).await.unwrap();
         synced.holds(&copy, 2).await;
         copy.commit(vec![note("note-own", "Bread.").into()])
             .await

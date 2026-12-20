@@ -58,7 +58,7 @@ event `v2.HistoryRestored` of the tests' own schema
   holds "No ledger head" (`no_ledger_head`). True when
   `devenv shell -- moon run resident:test-files -- tests::restored::opening::no_ledger_head`
   passes.
-- [ ] 2.2 An opening with a ledger head reads the store's history and its
+- [x] 2.2 An opening with a ledger head reads the store's history and its
   loss entries by `lost`, judges them before it returns, and on
   `Refused` shuts the store and fails with `OpenError::Unextended`,
   naming the store, the ledger's head and the root that the history
