@@ -268,7 +268,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   - "A host's own store" (`a_hosts_own_store`).
   True when `devenv shell -- moon run ledger:test-files -- tests::heads`
   passes.
-- [ ] 6.2 `Ledger::counts(key, principal, act)` answers `ForGood`,
+- [x] 6.2 `Ledger::counts(key, principal, act)` answers `ForGood`,
   `Revoked`, `HostOnly` or `NeverHeld`, as design 8 gives.
   `src/tests/heads.rs` holds five scenarios:
   - "A key revoked before the head" (`a_key_revoked_before_the_head`);

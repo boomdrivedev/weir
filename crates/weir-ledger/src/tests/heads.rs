@@ -10,7 +10,7 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 
 use super::log::{host, person, Log};
-use super::{at, member, runtime};
+use super::{at, member, runtime, taken_over};
 use crate::{Act, Counted, Principal, StoreHead};
 
 /// The drive of the tests' store, D.
@@ -162,6 +162,97 @@ fn a_hosts_own_store() {
             ledger.holding(&on_its_host).value.map(|head| head.entry),
             Some(2)
         );
+        scene.end().await;
+    });
+}
+
+/// The member `m1` as a principal.
+fn m1() -> Principal {
+    Principal::Member(member(1))
+}
+
+/// The ledger of a member's first key K at entry 1 and a later key B at
+/// entry 2, with K revoked by B's signature at the entry `revoked`, and
+/// the `v1.HourlyHeadWritten` of `notes` of D at size 9 at entry 5, events
+/// of no key filling the other entries; and K.
+fn revoked_at(revoked: u64) -> (Log, weir_sign::soft::SoftKey) {
+    let (k, b) = (person(1), person(2));
+    let mut log = Log::new();
+    log.first_key(&member(1), &k);
+    log.member_key(&member(1), &b, &k);
+    for entry in 3..=revoked.max(5) {
+        if entry == revoked {
+            log.revoke_member_key(&member(1), &k, &b);
+        } else if entry == 5 {
+            log.push("v1.HourlyHeadWritten", hourly(9));
+        } else {
+            log.nothing();
+        }
+    }
+    (log, k)
+}
+
+#[test]
+fn a_key_revoked_before_the_head() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(4);
+        let scene = log.taken().await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(7));
+        assert_eq!(counted.value, Counted::Revoked { entry: 4 });
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_key_revoked_after_the_head() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(6);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        assert_eq!(ledger.head().size, 6);
+        let counted = ledger.counts(&k.public_key(), &m1(), &act(7));
+        assert_eq!(counted.value, Counted::ForGood { entry: 5 });
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_key_that_the_member_never_held() {
+    runtime().block_on(async {
+        let (a, k) = (person(1), person(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.first_key(&member(2), &k);
+        log.nothing();
+        log.nothing();
+        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+        let scene = log.taken().await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(7));
+        assert_eq!(counted.value, Counted::NeverHeld);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn no_head_yet_and_a_standing_key() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(7);
+        // The head taken is at size 6, before K's revocation at entry 7.
+        let scene = taken_over(log.from(1)[..6].to_vec()).await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(12));
+        assert_eq!(counted.value, Counted::HostOnly);
+        assert_eq!(counted.head.size, 6);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn no_head_yet_and_a_revoked_key() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(6);
+        let scene = log.taken().await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(12));
+        assert_eq!(counted.value, Counted::Revoked { entry: 6 });
         scene.end().await;
     });
 }
