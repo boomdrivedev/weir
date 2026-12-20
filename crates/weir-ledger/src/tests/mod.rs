@@ -1,21 +1,162 @@
-//! The crate's tests of its logic, as units: the fold of team events over
-//! entries built in the test, and the copy opened in the scratch folders of
-//! a `tempfile` folder, with no `host.toml` or with one whose source of
-//! sync tokens refuses each ask, reaching no network
-//! (logic-is-tested-as-units-and-few-tests-run-the-binary).
+//! The crate's tests of its logic, as units: the folds over entries built
+//! in the test, and the copy opened in the scratch folders of a `tempfile`
+//! folder, synced with the kit's fake cloud on 127.0.0.1, which writes each
+//! test's events of its own and gives the head that the copy takes, or with
+//! no `host.toml`, or with one whose source of sync tokens refuses each
+//! ask, reaching no other network
+//! (logic-is-tested-as-units-and-few-tests-run-the-binary,
+//! weir-residents-kit-makes-a-unit-test-the-easy-test). Each test runs on
+//! the real clock, as weir-resident's tests of a take do: a paused clock
+//! jumps past each try's limit while a socket's answer is on its way.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::{json, Value};
-use weir_resident::store::{Build, Folders};
+use tempfile::TempDir;
+use weir_attach::{CallLabels, HeadWords};
+use weir_resident::kit::cloud::DOMAIN;
+use weir_resident::kit::Cloud;
+use weir_resident::ledger_head::{HeadError, HeadTake};
+use weir_resident::store::{open, Build, Folders, OpenStore};
+use weir_resident::tasks::Tasks;
 use weir_schema::{check_schema, read_schema, Form, Schema};
+
+use crate::{Ledger, Unread, Words};
 
 mod events;
 mod names;
 mod opening;
 mod read;
 mod teams;
+
+/// How long a test waits for a step of its order, and the bound of each
+/// take of a head.
+pub(crate) const STEP: Duration = Duration::from_secs(10);
+
+/// The tests' words: the heads of the domain `example.dev`, whose key's
+/// address names the word `example`, and the calls' first word `example`
+/// (weirs-test-code-names-no-tool-either).
+pub(crate) fn words() -> Words {
+    Words::new(
+        HeadWords::new(DOMAIN, "example").unwrap(),
+        CallLabels::new("example", "ExampleHost").unwrap(),
+    )
+}
+
+/// A test's scene: the kit's fake cloud, and the ledger copy of
+/// [`ACCOUNT`] opened through weir's opening in a scratch folder of its
+/// own, attached to the fake cloud.
+pub(crate) struct Scene {
+    root: TempDir,
+    pub(crate) cloud: Cloud,
+    tasks: Tasks,
+    pub(crate) copy: OpenStore,
+}
+
+impl Scene {
+    /// The scene of a new fake cloud, whose copy is opened through weir's
+    /// opening.
+    pub(crate) async fn new() -> Scene {
+        Scene::with(|folders, account| crate::opening(folders, account, build())).await
+    }
+
+    /// The scene of a new fake cloud, whose copy is the opening that
+    /// `opened` gives for its folders and the account, attached to the fake
+    /// cloud.
+    pub(crate) async fn with(
+        opened: impl FnOnce(&Folders, &str) -> weir_resident::store::Opening,
+    ) -> Scene {
+        let root = tempfile::tempdir().unwrap();
+        let cloud = Cloud::serve().await;
+        let tasks = Tasks::new();
+        let mut opening = opened(&folders(root.path()), ACCOUNT);
+        opening.attached = Some(cloud.attached(root.path(), ACCOUNT));
+        let copy = open(opening, tasks.tracker(), tasks.token().clone())
+            .await
+            .expect("the copy opens");
+        Scene {
+            root,
+            cloud,
+            tasks,
+            copy,
+        }
+    }
+
+    /// Writes each of `events`, each `(name, args)`, as the fake cloud's
+    /// own, in order.
+    pub(crate) fn write(&self, events: Vec<(&str, Value)>) {
+        for (name, args) in events {
+            self.cloud.write(name, args);
+        }
+    }
+
+    /// Takes the copy's head, once the copy holds the fake cloud's events,
+    /// and gives its size.
+    pub(crate) async fn take(&self) -> u64 {
+        match self.copy.take_ledger_head(words().head(), STEP).await {
+            Ok(HeadTake::Taken { head, .. }) => head.size(),
+            other => panic!("no head was taken: {other:?}"),
+        }
+    }
+
+    /// Returns once the copy holds `count` of the fake cloud's events.
+    pub(crate) async fn holds(&self, count: i64) {
+        let upstream = || {
+            self.copy.leader().map_or(0, |leader| {
+                leader.sync_state().borrow().upstream_head.global
+            })
+        };
+        tokio::time::timeout(STEP, async {
+            while upstream() < count {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the copy did not hold {count} events within {STEP:?}"));
+    }
+
+    /// The read of the copy.
+    pub(crate) fn read(&self) -> Result<Ledger, Unread> {
+        Ledger::read(&self.copy, &words())
+    }
+
+    /// The read of the copy, which reads.
+    pub(crate) fn ledger(&self) -> Ledger {
+        self.read().expect("the copy reads")
+    }
+
+    /// The copy's folder.
+    pub(crate) fn folder(&self) -> &Path {
+        self.copy.folder()
+    }
+
+    /// Shuts the copy, and ends the scene.
+    pub(crate) async fn end(self) {
+        self.copy.shut().await.unwrap();
+        self.tasks.tracker().close();
+        drop(self.root);
+    }
+}
+
+/// The scene whose fake cloud wrote `events`, each `(name, args)`, and
+/// whose copy took the head over them all.
+pub(crate) async fn taken_over(events: Vec<(&str, Value)>) -> Scene {
+    let scene = Scene::new().await;
+    let count = events.len() as u64;
+    scene.write(events);
+    assert_eq!(scene.take().await, count);
+    scene
+}
+
+/// The refusal of weir-resident's that `unread` holds.
+pub(crate) fn head_error(unread: Unread) -> HeadError {
+    match unread {
+        Unread::Head(error) => error,
+        other => panic!("the read was not refused by its head: {other:?}"),
+    }
+}
 
 /// The variable that names the folder of the published schemas at the
 /// commit weir pins.

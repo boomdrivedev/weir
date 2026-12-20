@@ -129,7 +129,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   events" with the key and head classes. True when
   `devenv shell -- moon run ledger:test-files -- tests::teams::the_readers_classes_of_events`
   passes.
-- [ ] 4.3 `Words::new(head, calls)` and `Ledger::read(copy, words)` read
+- [x] 4.3 `Words::new(head, calls)` and `Ledger::read(copy, words)` read
   the copy as design 1 gives:
   - steps 1 and 2: `Unread::NoBackend`, `Unread::NoHead` and
     `Unread::Head`;
@@ -151,7 +151,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   - "A copy that is shut" (`a_copy_that_is_shut`), kept.
   True when `devenv shell -- moon run ledger:test-files -- tests::read`
   passes.
-- [ ] 4.4 The teams come from the read alone. `src/tests/read.rs`'s
+- [x] 4.4 The teams come from the read alone. `src/tests/read.rs`'s
   tests of the teams open their copies on the fake cloud, and hold four
   scenarios:
   - "A copy opened through weir's opening"
