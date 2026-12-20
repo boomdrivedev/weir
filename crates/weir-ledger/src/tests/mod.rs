@@ -26,6 +26,8 @@ use weir_schema::{check_schema, read_schema, Form, Schema};
 use crate::{Ledger, Unread, Words};
 
 mod events;
+mod keys;
+mod log;
 mod names;
 mod opening;
 mod read;

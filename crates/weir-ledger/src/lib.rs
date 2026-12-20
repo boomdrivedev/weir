@@ -53,8 +53,9 @@ mod opening;
 mod read;
 mod teams;
 
+pub use keys::{Held, Part, Principal, StandingKey};
 pub use opening::{opening, schema, spoken, SPOKEN};
-pub use read::{Fault, HeadAt, Ledger, Stop, Unread, Words};
+pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, Unread, Words};
 pub use teams::{Members, Standing, Team, Teams};
 
 #[cfg(test)]

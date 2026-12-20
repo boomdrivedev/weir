@@ -175,7 +175,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
 
 ## 5. weir-ledger's keys
 
-- [ ] 5.1 The key fold of design 6 keeps each principal's registrations
+- [x] 5.1 The key fold of design 6 keeps each principal's registrations
   and revocations as key steps, each event's digest through
   `weir_tree::leaf`, and the domain's digest. `Ledger::domain`,
   `Ledger::id`, `Ledger::keys` and `Ledger::holder` answer from them as

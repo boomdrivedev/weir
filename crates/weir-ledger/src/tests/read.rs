@@ -21,12 +21,14 @@ use weir_resident::store::{open, OpenStore, Opening};
 use weir_resident::tasks::Tasks;
 use weir_tree::TreeHash;
 
+use super::log::{host, line, person, plain, Log, CODE};
 use super::{
     at, build, folders, head_error, made, member, of_member, runtime, taken_over, team, words,
     Scene, ACCOUNT, SIGNATURE,
 };
 use crate::events::{self, v1, v3, Event};
-use crate::{schema, spoken, Ledger, Teams, Unread};
+use crate::{schema, spoken, At, Behind, Ledger, Principal, Teams, Unread};
+use weir_resident::kit::cloud::TOKEN;
 
 /// The ledger as a test commits to it: every version of the pinned copy,
 /// with the generated check and no maker.
@@ -299,6 +301,101 @@ fn a_team_event_past_the_head() {
             .map(|team| (team.name.as_str(), team.members.len()))
             .collect();
         assert_eq!(standing, vec![("release", 0)]);
+        scene.end().await;
+    });
+}
+
+/// A ledger of a member's first key A and three events of no key, and A.
+fn four_entries() -> (Log, weir_sign::soft::SoftKey) {
+    let a = person(1);
+    let mut log = Log::new();
+    log.first_key(&member(1), &a);
+    log.nothing();
+    log.nothing();
+    log.nothing();
+    (log, a)
+}
+
+#[test]
+fn entries_pulled_past_the_head() {
+    runtime().block_on(async {
+        let (mut log, a) = four_entries();
+        let scene = log.taken().await;
+        let k = person(2);
+        log.nothing();
+        assert_eq!(log.member_key(&member(1), &k, &a), 6);
+        scene.write(log.from(5));
+        scene.holds(6).await;
+        let ledger = scene.ledger();
+        assert_eq!(ledger.head().size, 4);
+        let held = ledger.holder(&k.public_key(), At::Head).unwrap();
+        assert_eq!(held.value, None, "a key past the head stands");
+        assert_eq!(held.head.size, 4);
+        let keys = ledger
+            .keys(&Principal::Member(member(1)), At::Head)
+            .unwrap()
+            .value;
+        assert_eq!(keys.len(), 1, "{keys:?}");
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_key_event_of_the_hosts_own() {
+    runtime().block_on(async {
+        let (log, _) = four_entries();
+        let scene = taken_over(log.from(1)[..3].to_vec()).await;
+        scene.cloud.hold_pushes_of(TOKEN);
+        let key = line(&plain(7));
+        let registered = json!({"host": host(1), "key": key, "code": CODE, "at": at("14:00")});
+        scene
+            .copy
+            .commit(vec![input(
+                <v1::HostKeyRegistered as Defined>::NAME,
+                registered,
+            )])
+            .await
+            .unwrap();
+        let ledger = scene.ledger();
+        assert_eq!(ledger.head().size, 3);
+        assert_eq!(
+            ledger
+                .holder(&plain(7).public_key(), At::Head)
+                .unwrap()
+                .value,
+            None
+        );
+        let hosts = ledger
+            .keys(&Principal::Host(host(1)), At::Head)
+            .unwrap()
+            .value;
+        assert!(hosts.is_empty(), "{hosts:?}");
+        scene.end().await;
+    });
+}
+
+#[test]
+fn keys_asked_past_the_head() {
+    runtime().block_on(async {
+        let (log, _) = four_entries();
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let behind = ledger
+            .keys(&Principal::Member(member(1)), At::Entry(6))
+            .expect_err("entry 6 is past the head");
+        assert_eq!(
+            behind,
+            Behind {
+                asked: 6,
+                head: ledger.head()
+            }
+        );
+        assert_eq!(behind.head.size, 4);
+        let words = behind.to_string();
+        assert!(
+            words.contains("entry 6") && words.contains("size 4"),
+            "{words}"
+        );
         scene.end().await;
     });
 }

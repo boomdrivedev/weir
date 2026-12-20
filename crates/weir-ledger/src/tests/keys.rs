@@ -1,0 +1,235 @@
+//! Each principal's keys, read from the key events under the copy's head
+//! and checked again as every copy checks them (ledger-keys): the digests
+//! of a copy, the keys and holders at entries, the rule of the pure fold
+//! of key steps as one property test, and each refusal of an event that
+//! does not fold (a-rule-over-every-input-is-one-property-test).
+
+use proptest::prelude::*;
+use ssh_key::public::KeyData;
+use ssh_key::PublicKey;
+
+use super::log::{line, person, plain, Log};
+use super::{member, runtime};
+use crate::keys::{Change, Keys, Step};
+use crate::{At, Held, Principal, StandingKey};
+
+/// The member `m<n>` as a principal.
+fn m(n: u32) -> Principal {
+    Principal::Member(member(n))
+}
+
+/// Each of `keys` by its key data and its registration's entry.
+fn standing(keys: &[StandingKey]) -> Vec<(KeyData, u64)> {
+    keys.iter()
+        .map(|standing| (standing.key.key_data().clone(), standing.registered))
+        .collect()
+}
+
+/// The key data of `key`.
+fn data(key: &PublicKey) -> KeyData {
+    key.key_data().clone()
+}
+
+#[test]
+fn the_digests_of_a_copy() {
+    runtime().block_on(async {
+        let a = person(1);
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.machine_key("deploy", &plain(2), 1, &member(1), &a);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let (first, second) = (log.digest(1), log.digest(2));
+        assert_ne!(first, second);
+        assert_eq!(ledger.domain(), Some(first.as_str()));
+        assert_eq!(ledger.id(&m(1)), Some(first));
+        assert_eq!(
+            ledger.id(&Principal::Machine("deploy".to_string())),
+            Some(second)
+        );
+        scene.end().await;
+    });
+}
+
+/// The ledger of "Keys at entries": a member's first key A at entry 1, a
+/// later key B at entry 3 and A's revocation at entry 6, with events of no
+/// key between them, and its two keys.
+fn keys_at_entries_log() -> (Log, PublicKey, PublicKey) {
+    let (a, b) = (person(1), person(2));
+    let mut log = Log::new();
+    log.first_key(&member(1), &a);
+    log.nothing();
+    log.member_key(&member(1), &b, &a);
+    log.nothing();
+    log.nothing();
+    log.revoke_member_key(&member(1), &a, &b);
+    log.nothing();
+    assert_eq!(log.len(), 7);
+    (log, a.public_key(), b.public_key())
+}
+
+#[test]
+fn keys_at_entries() {
+    runtime().block_on(async {
+        let (log, a, b) = keys_at_entries_log();
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let at = |entry| standing(&ledger.keys(&m(1), At::Entry(entry)).unwrap().value);
+        assert_eq!(at(2), [(data(&a), 1)]);
+        assert_eq!(at(4), [(data(&a), 1), (data(&b), 3)]);
+        assert_eq!(at(7), [(data(&b), 3)]);
+        let head = ledger.keys(&m(1), At::Head).unwrap();
+        assert_eq!(standing(&head.value), [(data(&b), 3)]);
+        assert_eq!(head.head, ledger.head());
+        assert_eq!(head.stale, None);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn holders_of_the_keys_at_entries() {
+    runtime().block_on(async {
+        let (log, a, b) = keys_at_entries_log();
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        assert_eq!(
+            ledger.holder(&b, At::Entry(4)).unwrap().value,
+            Some(Held {
+                principal: m(1),
+                registered: 3,
+                revoked: None,
+            })
+        );
+        assert_eq!(
+            ledger.holder(&a, At::Entry(7)).unwrap().value,
+            Some(Held {
+                principal: m(1),
+                registered: 1,
+                revoked: Some(6),
+            })
+        );
+        let never = person(9).public_key();
+        assert_eq!(ledger.holder(&never, At::Head).unwrap().value, None);
+        scene.end().await;
+    });
+}
+
+/// A drawn key step: its principal, its key and whether it revokes.
+#[derive(Debug, Clone)]
+struct Drawn {
+    principal: usize,
+    key: u8,
+    revokes: bool,
+}
+
+fn drawn() -> impl Strategy<Value = Drawn> {
+    (0usize..3, 1u8..=4, proptest::bool::weighted(0.4)).prop_map(|(principal, key, revokes)| {
+        Drawn {
+            principal,
+            key,
+            revokes,
+        }
+    })
+}
+
+/// The principals that the property's steps draw from.
+fn principals() -> [Principal; 3] {
+    [
+        m(1),
+        Principal::Machine("deploy".to_string()),
+        Principal::Host("hst-1".to_string()),
+    ]
+}
+
+proptest! {
+    /// For every sequence of key steps, the fold refuses exactly a
+    /// registration of a key that it took before and a revocation of a key
+    /// that does not stand for its principal, and of the steps that it
+    /// takes, a key stands for its principal at an entry exactly where its
+    /// registration comes before the entry and no revocation of it does,
+    /// and its holder is the principal of its registration before the
+    /// entry, with its revocation before the entry.
+    #[test]
+    fn any_sequence_of_key_events(steps in proptest::collection::vec(drawn(), 0..16)) {
+        let principals = principals();
+        let key = |seed: u8| plain(seed).public_key();
+        let mut keys = Keys::default();
+        // Each step taken: its entry, its principal, its key and whether it
+        // revokes.
+        let mut taken: Vec<(u64, usize, u8, bool)> = Vec::new();
+        for (at, step) in steps.iter().enumerate() {
+            let entry = at as u64 + 1;
+            let registered = taken
+                .iter()
+                .find(|(_, _, of, revokes)| *of == step.key && !revokes);
+            let revoked = taken.iter().any(|(_, _, of, revokes)| *of == step.key && *revokes);
+            let refused_by_rule = if step.revokes {
+                !matches!(registered, Some((_, principal, _, _)) if *principal == step.principal)
+                    || revoked
+            } else {
+                registered.is_some()
+            };
+            let change = if step.revokes {
+                Change::Revoked
+            } else {
+                Change::Registered { credential: None }
+            };
+            let folded = keys.step(Step {
+                entry,
+                principal: principals[step.principal].clone(),
+                key: key(step.key),
+                change,
+            });
+            prop_assert_eq!(folded.is_err(), refused_by_rule, "step {}: {:?}", entry, step);
+            if folded.is_ok() {
+                taken.push((entry, step.principal, step.key, step.revokes));
+            }
+        }
+        for entry in 0..=steps.len() as u64 + 1 {
+            for (of, principal) in principals.iter().enumerate() {
+                let expected: Vec<(KeyData, u64)> = taken
+                    .iter()
+                    .filter(|(at, by, _, revokes)| *at < entry && *by == of && !revokes)
+                    .filter(|(_, _, seed, _)| {
+                        !taken.iter().any(|(at, by, other, revokes)| {
+                            *revokes && *at < entry && *by == of && other == seed
+                        })
+                    })
+                    .map(|(at, _, seed, _)| (data(&key(*seed)), *at))
+                    .collect();
+                prop_assert_eq!(standing(&keys.standing(principal, entry)), expected);
+            }
+            for seed in 1..=4u8 {
+                let registration = taken
+                    .iter()
+                    .find(|(at, _, of, revokes)| *of == seed && !revokes && *at < entry);
+                let expected = registration.map(|(registered, by, _, _)| Held {
+                    principal: principals[*by].clone(),
+                    registered: *registered,
+                    revoked: taken
+                        .iter()
+                        .find(|(at, _, of, revokes)| *of == seed && *revokes && *at < entry)
+                        .map(|(at, _, _, _)| *at),
+                });
+                prop_assert_eq!(keys.holder(&data(&key(seed)), entry), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_key_line_is_compared_by_its_key() {
+    let key = person(1).public_key();
+    let mut commented = key.clone();
+    commented.set_comment("a comment");
+    assert_ne!(line(&person(1)), commented.to_openssh().unwrap());
+    let mut keys = Keys::default();
+    keys.step(Step {
+        entry: 1,
+        principal: m(1),
+        key: commented,
+        change: Change::Registered { credential: None },
+    })
+    .unwrap();
+    assert!(keys.holder(key.key_data(), 2).is_some());
+}

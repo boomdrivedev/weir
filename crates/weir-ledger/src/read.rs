@@ -30,6 +30,7 @@
 
 use std::fmt;
 
+use ssh_key::PublicKey;
 use weir_attach::{CallLabels, HeadWords};
 use weir_instance::Refused;
 use weir_resident::ledger_head::HeadError;
@@ -41,6 +42,7 @@ use weir_tree::leaf;
 pub use weir_resident::ledger_head::HeadAt;
 
 use crate::events::Event;
+use crate::keys::{Entry, Held, KeyFold, Part, Principal, StandingKey};
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
@@ -90,6 +92,54 @@ impl fmt::Display for Stop {
         )
     }
 }
+
+/// The entry at which a question is asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum At {
+    /// The entry `e`, from 1 to the head's size: the answer is of the
+    /// entries before it.
+    Entry(u64),
+    /// The head: the answer is of every entry that the read counts.
+    Head,
+}
+
+/// An answer of the read, which names the head that it was read up to, and
+/// the stop where the answer needs an entry at or past it
+/// (a-gate-check-fails-what-it-cannot-read).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer<T> {
+    /// The answer, of the entries that it is asked of, and before the stop
+    /// where there is one.
+    pub value: T,
+    /// The head that the read counted up to.
+    pub head: HeadAt,
+    /// The stop, where the answer needs an entry at or past it, so that it
+    /// is given as of the entry before the stop.
+    pub stale: Option<Stop>,
+}
+
+/// A question asked at an entry past the head that the read counted up
+/// to: it names the entry asked and the head, and gives nothing
+/// (a-gate-check-fails-what-it-cannot-read).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Behind {
+    /// The entry asked.
+    pub asked: u64,
+    /// The head that the read counted up to.
+    pub head: HeadAt,
+}
+
+impl fmt::Display for Behind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "entry {} is past the head that the read counted up to, at size {} with the root {}",
+            self.asked, self.head.size, self.head.root
+        )
+    }
+}
+
+impl std::error::Error for Behind {}
 
 /// Why a copy was not read: no team, no key and no head comes from it
 /// (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
@@ -220,6 +270,71 @@ pub enum Fault {
         /// The member.
         member: String,
     },
+    /// A key event that does not follow its principal's chain: a first
+    /// event of a principal that has key events, or one that names a
+    /// previous digest other than its principal's last
+    /// (each-principals-key-events-form-their-own-chain).
+    Chain {
+        /// Whose chain it is.
+        principal: Principal,
+        /// The previous digest that the event names, or none.
+        named: Option<String>,
+        /// The digest of the principal's last key event, or none where it
+        /// has none.
+        last: Option<String>,
+    },
+    /// A registration of a key that the ledger has held for a principal,
+    /// standing or revoked
+    /// (a-key-the-ledger-has-held-is-never-registered-in-it-again).
+    HeldAlready {
+        /// The key, as OpenSSH writes it, with no comment.
+        key: String,
+        /// The principal it was registered for.
+        holder: Principal,
+    },
+    /// A revocation of a key that does not stand for its principal before
+    /// the revocation's entry.
+    NotHeld {
+        /// The key, as OpenSSH writes it, with no comment.
+        key: String,
+        /// The principal it names.
+        principal: Principal,
+    },
+    /// A machine event whose `size` does not come before its own entry, or
+    /// whose `head` is not the digest of the entry `size`.
+    MachineHead {
+        /// The size it names.
+        size: i64,
+        /// The head it names.
+        head: String,
+    },
+    /// A `timber-key` signature that fails, or that no key that stands for
+    /// its signer before the entry made.
+    Signature {
+        /// Which of the event's signatures.
+        part: Part,
+        /// Its signer, as the event names them.
+        signer: String,
+        /// Why it fails.
+        why: String,
+    },
+    /// A host's removal by a member that carries no signature.
+    Unsigned {
+        /// The member who removed it.
+        by: String,
+    },
+    /// A host's signed registration whose statement fails its check.
+    Statement {
+        /// Why it fails.
+        why: String,
+    },
+    /// A key whose OpenSSH line does not read.
+    KeyLine {
+        /// The line, as the event holds it.
+        line: String,
+        /// Why it does not read.
+        why: String,
+    },
 }
 
 impl fmt::Display for Fault {
@@ -238,6 +353,43 @@ impl fmt::Display for Fault {
                 write!(f, "its member `{member}` is on the team already")
             }
             Fault::NotOnTeam { member } => write!(f, "its member `{member}` is not on the team"),
+            Fault::Chain {
+                principal,
+                named,
+                last,
+            } => match (named, last) {
+                (None, Some(last)) => write!(
+                    f,
+                    "{principal} has key events already, the last `{last}`, and it names no previous"
+                ),
+                (Some(named), None) => write!(
+                    f,
+                    "{principal} has no key event, and it names the previous `{named}`"
+                ),
+                (Some(named), Some(last)) => write!(
+                    f,
+                    "it names the previous `{named}`, and the last key event of {principal} is `{last}`"
+                ),
+                (None, None) => write!(f, "it names no previous of {principal}"),
+            },
+            Fault::HeldAlready { key, holder } => {
+                write!(f, "its key `{key}` is held already, by {holder}")
+            }
+            Fault::NotHeld { key, principal } => {
+                write!(f, "its key `{key}` does not stand for {principal}")
+            }
+            Fault::MachineHead { size, head } => write!(
+                f,
+                "its size {size} and its head `{head}` name no entry before it whose digest is that head"
+            ),
+            Fault::Signature { part, signer, why } => {
+                write!(f, "its {part} by `{signer}` fails: {why}")
+            }
+            Fault::Unsigned { by } => {
+                write!(f, "its removal by the member `{by}` is unsigned")
+            }
+            Fault::Statement { why } => write!(f, "its statement fails: {why}"),
+            Fault::KeyLine { line, why } => write!(f, "its key `{line}` does not read: {why}"),
         }
     }
 }
@@ -252,6 +404,7 @@ pub struct Ledger {
     stop: Option<Stop>,
     domain: Option<String>,
     teams: Teams,
+    keys: KeyFold,
 }
 
 /// `sha256:` and the lowercase hex of `event`'s leaf in the ledger's tree,
@@ -280,6 +433,8 @@ impl Ledger {
         let head = under.head.at();
         let domain = under.events.first().map(digest_of);
         let mut teams = TeamFold::default();
+        let mut keys = KeyFold::default();
+        let mut digests: Vec<String> = Vec::with_capacity(under.events.len());
         let mut stop = None;
         for event in under.events {
             if class_of(&event.name).is_none() {
@@ -295,18 +450,31 @@ impl Ledger {
                 event: event.name.clone(),
                 why,
             };
+            let digest = digest_of(&event);
             let read = Event::read(&event.name, event.args.clone())
                 .map_err(|refused| unread(Fault::Refused(refused)))?;
             match change_of(read) {
                 Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
-                Classed::Key(_) | Classed::Head(_) | Classed::Nothing => {}
+                Classed::Key(key) => {
+                    let entry = Entry {
+                        number: event.number,
+                        digest: &digest,
+                        before: &digests,
+                        domain: domain.as_deref().unwrap_or_default(),
+                        calls: words.calls(),
+                    };
+                    keys.event(&entry, key).map_err(unread)?;
+                }
+                Classed::Head(_) | Classed::Nothing => {}
             }
+            digests.push(digest);
         }
         Ok(Ledger {
             head,
             stop,
             domain,
             teams: teams.teams(),
+            keys,
         })
     }
 
@@ -332,5 +500,54 @@ impl Ledger {
     /// (weir-ledger-reads-each-teams-members-from-the-copys-log).
     pub fn teams(&self) -> &Teams {
         &self.teams
+    }
+
+    /// The entry before which an answer at `at` is folded, and the stop
+    /// that it carries as stale: the entries before `e` at `At::Entry(e)`,
+    /// stale where `e` is past the stop, and every entry at the head,
+    /// stale where the read stopped. An entry past the head is behind.
+    fn before(&self, at: At) -> Result<(u64, Option<Stop>), Behind> {
+        match at {
+            At::Entry(asked) if asked > self.head.size => Err(Behind {
+                asked,
+                head: self.head,
+            }),
+            At::Entry(asked) => Ok((asked, self.stop.clone().filter(|stop| asked > stop.number))),
+            At::Head => Ok((self.head.size.saturating_add(1), self.stop.clone())),
+        }
+    }
+
+    /// `value`, answered as of the head, with the stop `stale`.
+    fn answer<T>(&self, value: T, stale: Option<Stop>) -> Answer<T> {
+        Answer {
+            value,
+            head: self.head,
+            stale,
+        }
+    }
+
+    /// The id of `principal`: the digest of its first key event that the
+    /// read counted, or none where it has none.
+    pub fn id(&self, principal: &Principal) -> Option<String> {
+        self.keys.id(principal)
+    }
+
+    /// The keys that stand for `principal` at `at`: each registered for it
+    /// before the entry and not revoked before it, with its registration's
+    /// entry and a passkey's credential, in the order of their
+    /// registrations, or behind where `at` is past the head.
+    pub fn keys(&self, principal: &Principal, at: At) -> Result<Answer<Vec<StandingKey>>, Behind> {
+        let (before, stale) = self.before(at)?;
+        Ok(self.answer(self.keys.keys().standing(principal, before), stale))
+    }
+
+    /// The holder of `key` at `at`: the one principal that the ledger
+    /// registered it for before the entry, with its registration's entry
+    /// and its revocation's where one comes before the entry, found by the
+    /// key asked and never by a key that a signature carries, or none, or
+    /// behind where `at` is past the head.
+    pub fn holder(&self, key: &PublicKey, at: At) -> Result<Answer<Option<Held>>, Behind> {
+        let (before, stale) = self.before(at)?;
+        Ok(self.answer(self.keys.keys().holder(key.key_data(), before), stale))
     }
 }
