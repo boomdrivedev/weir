@@ -222,7 +222,8 @@ pub enum HeadError {
         /// SQLite's words, as LiveStore gives them.
         why: String,
     },
-    /// The store is shut, or shut while the take waited.
+    /// The store is shut, or shut while the take waited, so it takes and
+    /// reads no head.
     Shut {
         /// The store's id.
         store: String,
@@ -264,7 +265,7 @@ impl fmt::Display for HeadError {
                 write!(f, "the log of the ledger copy {store} does not read: {why}")
             }
             HeadError::Shut { store } => {
-                write!(f, "the ledger copy {store} is shut, so it takes no head")
+                write!(f, "the ledger copy {store} is shut, so it takes and reads no head")
             }
         }
     }
@@ -445,6 +446,23 @@ pub(crate) async fn take(
             Err(HeadError::Refused(Box::new(refusal)))
         }
     }
+}
+
+/// The last head that `store` took, as [`OpenStore::ledger_head`] gives
+/// it: read from the copy's folder as the take reads it, or none where the
+/// copy has taken none.
+pub(crate) fn last_taken(
+    store: &OpenStore,
+    words: &HeadWords,
+) -> Result<Option<LedgerHead>, HeadError> {
+    let id = store.id().to_string();
+    let Some(side) = store.ledger_side() else {
+        return Err(HeadError::NotALedgerCopy { store: id });
+    };
+    if side.shut.is_cancelled() {
+        return Err(HeadError::Shut { store: id });
+    }
+    kept_head(store.folder(), &words.origin(LEDGER_CLASS, &id))
 }
 
 /// The number of the object's events that the copy's leader holds, once it

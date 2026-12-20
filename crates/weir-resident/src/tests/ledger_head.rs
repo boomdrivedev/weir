@@ -749,3 +749,68 @@ fn a_take_that_fails_after_a_refusal() {
         scene.end().await;
     });
 }
+
+#[test]
+fn the_head_that_a_copy_took() {
+    runtime().block_on(async {
+        let scene = Scene::holding(4).await;
+        let (_, _, note) = taken(scene.take().await);
+        let last = scene
+            .copy
+            .ledger_head(&words())
+            .unwrap()
+            .expect("the copy took a head");
+        assert_eq!(last.at(), scene.head(4));
+        assert_eq!(last.note(), note, "the head is not the note as signed");
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_copy_that_has_taken_no_head() {
+    runtime().block_on(async {
+        let scene = Scene::holding(3).await;
+        assert_eq!(scene.copy.ledger_head(&words()).unwrap(), None);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_kept_head_that_does_not_read_for_the_read() {
+    runtime().block_on(async {
+        let scene = Scene::holding(2).await;
+        let file = scene.copy.folder().join(LEDGER_HEAD);
+        std::fs::write(
+            &file,
+            signed("a note that is no checkpoint\n", SEED, &origin()),
+        )
+        .unwrap();
+        let error = scene.copy.ledger_head(&words()).unwrap_err();
+        assert!(
+            matches!(&error, HeadError::Kept { file: named, .. } if *named == file),
+            "{error:?}"
+        );
+        assert!(
+            error.to_string().contains(&file.display().to_string()),
+            "{error}"
+        );
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_store_that_is_not_a_ledger_copy() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let object = Cloud::serve().await;
+        let tasks = TaskTracker::new();
+        let notes = client(root.path(), &object, WRITER, &tasks).await;
+        let error = notes.ledger_head(&words()).unwrap_err();
+        assert!(
+            matches!(&error, HeadError::NotALedgerCopy { store } if store == notes.id()),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains(notes.id()), "{error}");
+        notes.shut().await.unwrap();
+    });
+}

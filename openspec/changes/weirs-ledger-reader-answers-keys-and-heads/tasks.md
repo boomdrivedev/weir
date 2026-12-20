@@ -83,7 +83,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   (`a_copy_of_a_fake_clouds_own_events`). True when
   `devenv shell -- moon run resident:test-files -- tests::kit::a_copy_of_a_fake_clouds_own_events`
   passes.
-- [ ] 3.3 `OpenStore::ledger_head(words)` reads the last head taken
+- [x] 3.3 `OpenStore::ledger_head(words)` reads the last head taken
   through `kept_head`, and refuses a store that is not a ledger copy
   whose backend is the cloud's object (design 2).
   `src/tests/ledger_head.rs` holds four scenarios:

@@ -1226,6 +1226,27 @@ impl OpenStore {
         crate::ledger_head::take(self, words, within).await
     }
 
+    /// The last head that this ledger copy took, read from
+    /// [`LEDGER_HEAD`] of the store's folder as a take reads it, a signed
+    /// note of the origin `<domain>/Ledger/<store id>` that `words` gives:
+    /// its size, its root and its note as the cloud signed it, or none
+    /// where the copy has taken no head. Its signature is not checked
+    /// again, since the take checked it
+    /// (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took).
+    /// A kept head that does not read fails with [`HeadError::Kept`],
+    /// naming its file, and is never read as no head. A store that is no
+    /// copy of the ledger whose backend is the cloud's object is refused
+    /// with [`HeadError::NotALedgerCopy`], and a shut one with
+    /// [`HeadError::Shut`].
+    ///
+    /// [`LEDGER_HEAD`]: crate::ledger_head::LEDGER_HEAD
+    pub fn ledger_head(
+        &self,
+        words: &weir_attach::HeadWords,
+    ) -> Result<Option<crate::ledger_head::LedgerHead>, HeadError> {
+        crate::ledger_head::last_taken(self, words)
+    }
+
     /// What a take of a ledger copy's head reads of the store, or none
     /// where the store is no copy of the ledger whose backend is the
     /// cloud's object.
