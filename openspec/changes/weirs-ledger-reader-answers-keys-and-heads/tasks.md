@@ -74,7 +74,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   True when `devenv shell -- moon run resident:lint` and
   `devenv shell -- moon run resident:test-files -- tests::ledger_head`
   pass.
-- [ ] 3.2 `Cloud::write(name, args)` appends an event of the fake's own
+- [x] 3.2 `Cloud::write(name, args)` appends an event of the fake's own
   client and session after its head, and sends it to each live pull.
   `Cloud::attached(folder, account)` writes the `host.toml` that
   attaches a host to `account` at the fake's origin, and gives the
