@@ -87,7 +87,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
 
 ## 2. weir-attach's words, key and snapshot
 
-- [ ] 2.1 `crates/weir-attach/src/sync_bodies/` holds what
+- [x] 2.1 `crates/weir-attach/src/sync_bodies/` holds what
   `devenv shell -- sh -c 'cargo run -q -p weir -- schema gen "$WEIR_PUBLISHED_SCHEMAS/calls/sync" --calls --rust crates/weir-attach/src/sync_bodies'`
   writes, and a module `sync_bodies.rs` takes it with a check of a body
   against version 1, as `bodies.rs` does for `calls/host` (design 3).

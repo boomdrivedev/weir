@@ -153,5 +153,11 @@ pub use uploads::{file_uploads, FileUpload, FileUploads, Upload};
 #[path = "bodies.rs"]
 mod bodies;
 
+// The sync calls' answer body. weir's generator writes the folder
+// `sync_bodies`, including its `mod.rs`, so this module's own file is
+// named with `#[path]`.
+#[path = "sync_bodies.rs"]
+mod sync_bodies;
+
 #[cfg(test)]
 mod tests;

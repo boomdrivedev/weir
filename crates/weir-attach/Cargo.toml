@@ -12,6 +12,9 @@ weir-instance = { path = "../weir-instance" }
 # A drive's id key, its id and the proof of its join, which the crate keeps,
 # makes and signs at the attach.
 weir-drive-id = { path = "../weir-drive-id" }
+# The cloud's tree-head key, which the read of its address gives as the
+# tree's own key, so its caller checks each signed head with it.
+weir-tree = { path = "../weir-tree" }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
