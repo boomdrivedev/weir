@@ -1,0 +1,662 @@
+        resident:test | test tests::run::last_run_a_mark_that_does_not_read ... ok
+                    resident:test | test tests::run::last_run_a_run_that_was_killed ... ok
+                    resident:test | test tests::run::last_run_a_run_that_wrote_its_line ... ok
+                    resident:test | test tests::run::end_each_reason_to_end ... ok
+                    resident:test | test tests::run::last_run_marks_that_do_not_read ... ok
+                    resident:test | test tests::run::start_a_newer_run_raises_the_record ... ok
+                    resident:test | test tests::run::start_a_person_removes_the_record ... ok
+                    resident:test | test tests::run::start_a_prerelease_after_its_release_is_refused ... ok
+                    resident:test | test tests::run::start_a_prerelease_and_its_release ... ok
+                    resident:test | test tests::run::start_a_run_of_no_version ... ok
+                    resident:test | test tests::run::start_a_run_of_no_version_is_refused ... ok
+                    resident:test | test tests::run::start_a_state_folder_that_is_gone ... ok
+                    resident:test | test tests::run::start_an_older_run_is_refused ... ok
+                    resident:test | test tests::kit::past_limit::a_test_that_awaits_what_nothing_sends_fails_at_its_limit ... ok
+                    resident:test | test tests::run::start_each_record_that_does_not_read ... ok
+                    resident:test | test tests::run::start_the_mark_of_a_run_that_runs ... ok
+                    resident:test | test tests::sync::a_cloud_served_on_this_machine ... ok
+                    resident:test | test tests::sync::a_cloud_that_refuses_the_ask ... ok
+                    resident:test | test tests::sync::a_cloud_that_refuses_the_hosts_key ... ok
+                    resident:test | test tests::sync::a_commit_to_a_synced_store_whose_leader_stops ... ok
+                    resident:test | test tests::sync::a_failure_that_is_not_the_clouds_refusal ... ok
+                    resident:test | test tests::sync::a_given_token_due ... ok
+                    resident:test | test tests::sync::a_given_token_not_due ... ok
+                    resident:test | test tests::sync::a_given_token_of_another_store ... ok
+                    resident:test | test tests::sync::a_pull_the_object_fails ... ok
+                    resident:test | test tests::run::older_every_client_of_no_version ... ok
+                    resident:test | test tests::sync::a_refusal_an_hour_old ... ok
+                    resident:test | test tests::sync::a_server_that_never_answers_the_upgrade ... ok
+                    resident:test | test tests::sync::a_reconnection_after_the_cloud_ends_the_socket ... ok
+                    resident:test | test tests::sync::a_sync_over_tls ... ok
+                        pack:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 47.73s
+                        pack:test |      Running unittests src/lib.rs (target/debug/deps/weir_pack-f02fff41e2313a11)
+                    resident:test | test tests::sync::a_store_shut_during_its_tokens_ask ... ok
+                    resident:test | test tests::sync::a_token_ask_that_reaches_no_cloud ... ok
+                    resident:test | test tests::sync::a_tools_source_whose_ask_the_cloud_refuses ... ok
+                        pack:test | 
+                        pack:test | running 89 tests
+                        pack:test | test tests::adapter_cases::a_case_out_of_its_format ... ok
+                        pack:test | test tests::adapter_cases::a_case_whose_lines_must_fail ... ok
+                        pack:test | test tests::adapter_cases::a_case_the_checks_answer_otherwise ... ok
+                        pack:test | test tests::adapter_cases::every_case_of_lines_gives_its_verdict ... ok
+                        pack:test | test tests::adapter_cases::each_check_is_passed_and_failed_by_a_case ... ok
+                        pack:test | test tests::adapter_checks::a_run_that_keeps_the_contract ... ok
+                        pack:test | test tests::adapter_checks::an_adapter_that_cut_its_own_excerpt ... ok
+                        pack:test | test tests::adapter_checks::every_breach_of_a_line_names_its_clause ... ok
+                        pack:test | test tests::adapter_checks::success_with_no_completion ... ok
+                        pack:test | test tests::adapter_checks::two_offers_under_one_key ... ok
+                        pack:test | test tests::adapter_cases::the_lines_cases_cite_every_clause_on_offers_and_the_meeting_checks ... ok
+                        pack:test | test tests::adapter_checks::raw_material_read_from_a_folder ... ok
+                        pack:test | test tests::check::a_case_cites_a_clause_that_names_nothing ... ok
+                    resident:test | test tests::sync::a_token_given_and_its_upgrade_refused ... ok
+                        pack:test | test tests::check::a_cadence_or_branch_case_counts_as_any_other ... ok
+                        pack:test | test tests::check::a_case_that_is_no_folder ... ok
+                    resident:test | test tests::sync::an_object_that_cannot_be_reached ... ok
+                    resident:test | test tests::sync::the_address_of_a_stores_sync ... ok
+                 ledger:typecheck |     Checking tokio v1.54.1
+                        pack:test | test tests::check::a_clause_of_part_a_cited_by_no_case ... ok
+                        pack:test | test tests::check::a_case_that_cites_nothing ... ok
+                 ledger:typecheck |     Checking weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-drive-id)
+                        pack:test | test tests::check::a_clause_the_check_does_not_count ... ok
+                    resident:test | test tests::sync::the_first_connection ... ok
+                        pack:test | test tests::check::a_delivery_clause_cited_by_no_case ... ok
+                        pack:test | test tests::check::a_delivery_case_is_a_case_of_the_pack ... ok
+                        pack:test | test tests::check::a_clause_with_a_letter ... ok
+                    resident:test | test tests::sync::the_ledgers_copys_first_connection ... ok
+                    resident:test | test tests::tasks::clock::moves_with_tokios_clock ... ok
+                    resident:test | test tests::tasks::core::a_panic_reaches_the_caller ... ok
+                    resident:test | test tests::tasks::core::holds_the_stop_until_it_answers ... ok
+                    resident:test | test tests::tasks::core_caught::gives_a_panic_back_as_its_words_and_the_next_call_runs ... ok
+                        pack:test | test tests::check::a_pack_that_passes_says_how_many_cases_of_each_shape ... ok
+                    resident:test | test tests::tasks::core_caught::holds_the_stop_until_it_answers ... ok
+                    resident:test | test tests::tasks::core_caught::says_where_a_panic_had_no_words ... ok
+                    resident:test | test tests::tasks::runtime::runs_at_most_its_bound_of_core_calls ... ok
+                    resident:test | test tests::tasks::stop::ends_every_task_and_waits_for_each ... ok
+                    resident:test | test tests::tasks::stop::of_one_scope_ends_its_tasks_alone ... ok
+                    resident:test | test tests::tasks::stop::of_the_resident_ends_every_scope ... ok
+                    resident:test | test tests::version::order_a_bolts_prerelease ... ok
+                    resident:test | test tests::version::order_every_pair_of_versions ... ok
+                    resident:test | test tests::version::order_no_version_against_every_version ... ok
+                    resident:test | test tests::version::order_numbers_compared_in_order ... ok
+                    resident:test | test tests::version::order_texts_that_are_no_version ... ok
+                    resident:test | test tests::version::reach_a_newer_client ... ok
+                    resident:test | test tests::run::older_every_older_client ... ok
+                        pack:test | test tests::check::a_pack_with_no_index ... ok
+                        pack:test | test tests::check::a_folder_of_no_shape ... ok
+                    resident:test | test tests::version::reach_clients_that_use_the_resident_as_it_is ... ok
+                    resident:test | test tests::version::reach_no_resident_answers_a_client_of_no_version ... ok
+                    resident:test | test tests::version::reach_no_resident_answers_a_client_of_the_newest_version ... ok
+                    resident:test | test tests::version::reach_no_resident_answers_an_older_client ... ok
+                        pack:test | test tests::check::a_tick_case_is_a_case_of_the_pack ... ok
+                    resident:test | test tests::version::reach_other_clients_that_take_over ... ok
+                    resident:test | test tests::version::record_a_record_written_and_read_again ... ok
+                        pack:test | test tests::check::an_engine_clause_cited_by_no_case ... ok
+                        pack:test | test tests::clauses::a_clause_is_a_number_or_a_number_with_its_letter ... ok
+                        pack:test | test tests::clauses::an_index_lacking_a_counted_section ... ok
+                    resident:test | test tests::version::record_records_that_do_not_read ... ok
+                        pack:test | test tests::clauses::an_index_out_of_its_shape_is_refused ... ok
+                        pack:test | test tests::clauses::the_check_counts_its_sections_and_the_clause_beside_them ... ok
+                        pack:test | test tests::clauses::the_index_holds_every_clause_under_its_section ... ok
+                        pack:test | test tests::compare::a_field_of_the_hosts_own ... ok
+                        pack:test | test tests::compare::a_host_keeps_raw_material_beside_its_record ... ok
+                        pack:test | test tests::compare::a_host_keeps_raw_material_in_a_record ... ok
+                        pack:test | test tests::compare::a_pointer_to_a_bank_that_lacks_a_file ... ok
+                        pack:test | test tests::compare::a_refusal_with_another_reason ... ok
+                        pack:test | test tests::compare::a_report_that_agrees ... ok
+                        pack:test | test tests::compare::a_run_whose_cursor_is_kept_from_an_incomplete_run ... ok
+                        pack:test | test tests::compare::a_tip_that_agrees ... ok
+                        pack:test | test tests::compare::no_report ... ok
+                        pack:test | test tests::compare::what_a_report_took_held_and_refused_otherwise ... ok
+                        pack:test | test tests::delivery_cases::a_case_out_of_its_shape ... ok
+                        pack:test | test tests::check::every_fault_is_named_at_once ... ok
+                        pack:test | test tests::delivery_cases::a_case_that_calls_read_after ... ok
+                        pack:test | test tests::delivery_cases::a_case_that_expects_both_records_and_a_refusal ... ok
+                        pack:test | test tests::delivery_cases::a_case_that_expects_what_its_call_never_gives ... ok
+                        pack:test | test tests::delivery_cases::a_case_through_a_store_whose_numbers_skip ... ok
+                        pack:test | test tests::delivery_cases::a_case_whose_answer_differs ... ok
+                        pack:test | test tests::delivery_cases::a_misspelt_call ... ok
+                        pack:test | test tests::delivery_cases::a_prune_case_read ... ok
+                        pack:test | test tests::delivery_cases::a_store_implemented_outside_the_crate ... ok
+                        pack:test | test tests::delivery_cases::a_store_that_drops_expired_deliveries ... ok
+                        pack:test | test tests::delivery_cases::a_store_that_loses_known_names ... ok
+                        pack:test | test tests::delivery_cases::a_case_read_from_its_folder ... ok
+                        pack:test | test tests::delivery_cases::a_store_whose_numbers_do_not_rise ... ok
+                        pack:test | test tests::delivery_cases::every_case_through_weirs_crate ... ok
+                        pack:test | test tests::delivery_cases::the_cases_named ... ok
+                        pack:test | test tests::host_cases::a_case_read ... ok
+                        pack:test | test tests::host_cases::a_misspelt_field ... ok
+                        pack:test | test tests::host_cases::a_step_out_of_its_shape ... ok
+                        pack:test | test tests::host_cases::an_intake_and_an_import_read ... ok
+                        pack:test | test tests::host_cases::what_the_offers_name_of_each_capture ... ok
+                        pack:test | test tests::meeting_checks::a_meeting_adapter_that_keeps_the_meeting_checks ... ok
+                        pack:test | test tests::meeting_checks::a_short_meeting_not_counted ... ok
+                        pack:test | test tests::meeting_checks::an_event_time_that_is_not_the_start ... ok
+                        pack:test | test tests::meeting_checks::every_breach_of_the_meeting_checks_and_of_the_contract ... ok
+                        pack:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                        pack:test | test tests::names::the_crates_code_names_no_tool ... ok
+                        pack:test | test tests::delivery_cases::the_cases_through_a_store_of_each_spelling ... ok
+                        pack:test | test tests::pack::a_folder_read_as_a_pack ... ok
+                        pack:test | test tests::pack::a_folder_that_is_not_there ... ok
+                        pack:test | test tests::pack::the_built_in_pack_holds_the_index_and_a_case_of_each_shape ... ok
+                    resident:test | test tests::wait::changed::sleeps_through_a_commit_about_another_thing ... ok
+                    resident:test | test tests::wait::changed::sleeps_through_another_waits_read ... ok
+                        pack:test | test tests::check::the_same_pack_on_two_machines ... ok
+                        pack:test | test tests::the_pack::the_branch_cases_cite_every_counted_clause_on_the_shared_branch ... ok
+                        pack:test | test tests::the_pack::the_delivery_cases_cite_every_counted_clause_on_deliveries ... ok
+                        pack:test | test tests::the_pack::the_repositorys_pack ... ok
+                        pack:test | test tests::the_pack::the_tick_cases_cite_every_clause_on_the_engine_and_the_tick ... ok
+                        pack:test | test tests::tick_cases::a_case_read_from_its_folder ... ok
+                        pack:test | test tests::tick_cases::a_case_whose_effects_differ ... ok
+                        pack:test | test tests::tick_cases::a_case_whose_next_state_differs ... ok
+                    resident:test | test tests::wait::changed::sleeps_through_reads_with_no_commit ... ok
+                        pack:test | test tests::tick_cases::a_chart_that_is_no_statechart ... ok
+                        pack:test | test tests::tick_cases::a_declaration_the_kind_format_refuses ... ok
+                        pack:test | test tests::tick_cases::a_misspelt_field ... ok
+                        pack:test | test tests::tick_cases::a_well_formed_case_reads ... ok
+                        pack:test | test tests::tick_cases::the_cases_named ... ok
+                        pack:test | test tests::tick_cases::the_tick_cases ... ok
+                    resident:test | test tests::wait::changed::wakes_at_once_for_a_commit_after_seen ... ok
+                        pack:test | test tests::pack::a_case_reads_the_same_from_both ... ok
+                        pack:test | test tests::pack::the_built_in_pack_is_the_folder ... ok
+                    resident:test | test tests::wait::changed::wakes_on_a_commit_about_its_thing ... ok
+                    resident:test | test tests::wait::changed::wakes_sixty_times_in_an_idle_hour ... ok
+                    resident:test | test tests::wait::until::ends_saying_shut_when_the_store_shuts ... ok
+                    resident:test | test tests::wait::until::ends_saying_stopped_at_the_stop ... ok
+                    resident:test | test tests::wait::until::returns_at_once_where_the_fact_holds ... ok
+                    resident:test | test tests::wait::until::returns_once_a_commit_makes_the_fact_hold ... ok
+                        pack:test | test tests::adapter_cases::the_checks_over_one_cases_lines_on_two_machines ... ok
+                        pack:test | 
+                        pack:test | test result: ok. 89 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.74s
+                        pack:test | 
+▮▮▮▮ pack:test (50s 754ms, e487276b)
+▮▮▮▮ ledger:format (5a9a7fed)
+                 ledger:typecheck |     Checking tokio-rustls v0.26.6
+                 ledger:typecheck |     Checking hyper v1.13.0
+                 ledger:typecheck |     Checking tower v0.5.3
+                 ledger:typecheck |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-bounded)
+▮▮▮▮ ledger:format (160ms, 5a9a7fed)
+▮▮▮▮ ledger:lint (b0780f06)
+                 ledger:typecheck |     Checking tokio-util v0.7.20
+                 ledger:typecheck |     Checking tokio-tungstenite v0.30.0
+                 ledger:typecheck |     Checking hyper-util v0.1.21
+                 ledger:typecheck |     Checking tower-http v0.6.11
+                 ledger:typecheck |     Checking livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                 ledger:typecheck |     Checking backon v1.7.0
+                 ledger:typecheck |     Checking hyper-rustls v0.27.10
+                 ledger:typecheck |     Checking process-wrap v11.0.0
+                 ledger:typecheck |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-branch)
+                 ledger:typecheck |     Checking reqwest v0.13.5
+                      ledger:lint |     Blocking waiting for file lock on build directory
+                    resident:test | test tests::sync::a_worker_that_refuses_the_ask ... ok
+                 ledger:typecheck |     Checking livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                 ledger:typecheck |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-schema)
+                    resident:test |      Running tests/cloud.rs (target/debug/deps/cloud-35f6bf6dbb43fb8a)
+                    resident:test | test tests::run::start_any_order_of_runs ... ok
+                    resident:test | 
+                    resident:test | test result: ok. 209 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.28s
+                    resident:test | 
+                 ledger:typecheck |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-attach)
+                 ledger:typecheck |     Checking livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                    resident:test |      Running tests/end_to_end/main.rs (target/debug/deps/end_to_end-14f0457b10da44a3)
+                    resident:test | 
+                    resident:test | running 1 test
+                    resident:test | test a_note_reaches_a_second_host ... ignored, needs the cloud in its local stage: cloud.sh runs it
+                    resident:test | 
+                    resident:test | test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+                    resident:test | 
+                    resident:test | 
+                    resident:test | running 37 tests
+                    resident:test | test children::count::a_count_that_follows_the_children ... ok
+                    resident:test | test children::direct::a_call_runs_with_its_input_through_weir_bounded ... ok
+                    resident:test | test children::direct::a_dropped_child_ends_with_its_group ... ok
+                    resident:test | test children::direct::a_look_before_and_after_the_leader_ends ... ok
+                    resident:test | test children::end::a_child_that_ends_on_sigterm_ends_in_its_grace ... ok
+                    resident:test | test children::end::a_child_that_ignores_sigterm_is_killed_after_its_grace ... ok
+                    resident:test | test children::end::a_start_after_the_stop_is_refused ... ok
+                    resident:test | test children::end::a_stop_ends_each_child_and_removes_each_record ... ok
+                    resident:test | test children::kit::a_forgotten_child_ends_with_the_kit ... ok
+                    resident:test | test children::kit::a_grace_passes_only_when_the_test_moves_the_clock ... ok
+                    resident:test | test children::limit::a_third_child_waits_for_one_of_two_to_end ... ok
+                    resident:test | test children::direct::a_child_of_a_process_with_no_runtime_that_ignores_sigterm ... ok
+                 ledger:typecheck |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-resident)
+                    resident:test | test children::direct::a_child_of_a_process_with_no_runtime_that_ends_on_sigterm ... ok
+                 ledger:typecheck |     Checking weir-ledger v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-ledger)
+                    resident:test | test children::past_limit::a_child_that_never_ends_fails_its_test_at_its_limit ... ok
+                 ledger:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 20.15s
+▮▮▮▮ ledger:typecheck (20s 247ms, 84d61190)
+▮▮▮▮ adapters:typecheck (f45b4f50)
+                      ledger:test |    Compiling tokio v1.54.1
+                      ledger:test |    Compiling weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-drive-id)
+               adapters:typecheck |     Blocking waiting for file lock on build directory
+                    resident:test | test children::direct::a_call_is_given_its_own_grace ... ok
+                    resident:test | test children::past_limit::a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process ... ok
+                    resident:test | test children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_of_its_process ... ok
+                    resident:test | test children::run::a_call_answers_though_a_process_that_left_its_group_keeps_its_output ... ok
+                    resident:test | test children::run::a_core_call_runs_its_child_on_the_edge ... ok
+                    resident:test | test children::run::a_core_call_that_holds_the_whole_blocking_pool_gets_its_answer ... ok
+                    resident:test | test children::start::a_child_and_its_process_share_its_group ... ok
+                    resident:test | test children::start::a_child_whose_owner_task_drops_ends_with_its_whole_group ... ok
+                    resident:test | test children::start::a_dropped_child_ends_with_its_whole_group ... ok
+                    resident:test | test children::start::a_folder_that_takes_no_record_refuses_the_start ... ok
+                    resident:test | test children::start::a_running_child_holds_its_record ... ok
+                    resident:test | test children::start::a_state_folder_that_is_gone_takes_no_children ... ok
+                    resident:test | test children::start::what_is_left_of_a_group_ends_with_its_leader ... ok
+                    resident:test | test children::sweep::a_child_of_an_earlier_image_counts ... ok
+                    resident:test | test children::sweep::a_child_of_an_earlier_image_is_waited_on_again ... ok
+                    resident:test | test children::sweep::a_leftover_group_of_an_ended_owner_is_killed ... ok
+                    resident:test | test children::teardown::a_panic_ends_the_childs_group ... ok
+                    resident:test | test children::teardown::a_server_is_stopped_with_its_own_command ... ok
+                    resident:test | test helper::a_kits_test_that_blocks_its_thread ... ignored, a helper of the kit's limit's tests, run by those tests alone
+                    resident:test | test helper::a_server_in_a_session_of_its_own ... ignored, a helper of the children's tests, run by those tests alone
+                    resident:test | test children::past_limit::each_stop_command_left_runs_after_one_that_hangs_at_the_limit ... ok
+                      ledger:test |    Compiling tokio-rustls v0.26.6
+                      ledger:test |    Compiling hyper v1.13.0
+                      ledger:test |    Compiling tower v0.5.3
+                      ledger:test |    Compiling tokio-util v0.7.20
+                      ledger:test |    Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-bounded)
+                      ledger:test |    Compiling hyper-util v0.1.21
+                      ledger:test |    Compiling livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling tower-http v0.6.11
+                      ledger:test |    Compiling tokio-tungstenite v0.30.0
+                      ledger:test |    Compiling hyper-rustls v0.27.10
+                      ledger:test |    Compiling backon v1.7.0
+                    resident:test | test children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_process_ends ... ok
+                      ledger:test |    Compiling reqwest v0.13.5
+                      ledger:test |    Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-branch)
+                    resident:test | test children::past_limit::a_test_that_blocks_its_thread_fails_at_its_limit ... ok
+                    resident:test | 
+                    resident:test | test result: ok. 35 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 5.85s
+                    resident:test | 
+                      ledger:test |    Compiling process-wrap v11.0.0
+▮▮▮▮ resident:test (1m 21s 924ms, 74d35f4d)
+▮▮▮▮ adapters:format (a6edd7f7)
+▮▮▮▮ adapters:format (118ms, a6edd7f7)
+▮▮▮▮ adapters:lint (66d51675)
+                      ledger:test |    Compiling weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-schema)
+                    adapters:lint |     Blocking waiting for file lock on build directory
+                      ledger:test |    Compiling livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea)
+                      ledger:test |    Compiling weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-attach)
+                      ledger:test |    Compiling weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-resident)
+                      ledger:test |    Compiling weir-ledger v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-ledger)
+▮▮▮▮ ledger:test (running for 30s)
+                      ledger:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 31.09s
+                      ledger:test |      Running unittests src/lib.rs (target/debug/deps/weir_ledger-56f9b8eb01d1fce4)
+                      ledger:lint |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-bounded)
+                      ledger:lint |     Checking weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-drive-id)
+                      ledger:lint |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-branch)
+                      ledger:lint |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-attach)
+                      ledger:test | 
+                      ledger:test | running 30 tests
+                      ledger:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                      ledger:test | test tests::names::the_crates_files_read_for_tool_names ... ok
+                      ledger:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                      ledger:test | test tests::events::the_team_events ... ok
+                      ledger:test | test tests::opening::the_copy_names_the_tools_build ... ok
+                      ledger:test | test tests::opening::the_versions_the_cloud_speaks ... ok
+                      ledger:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-schema)
+                      ledger:test | test tests::opening::the_copy_of_an_account ... ok
+                      ledger:test | test tests::opening::a_host_writes_no_team_event ... ok
+                      ledger:test | test tests::events::the_committed_rust ... ok
+                      ledger:test | test tests::read::a_copy_opened_through_weirs_opening ... ok
+                      ledger:test | test tests::teams::a_member_added_after_the_moment ... ok
+                      ledger:test | test tests::read::a_copy_opened_with_a_schema_of_the_tools_own ... ok
+                      ledger:test | test tests::teams::a_member_added_twice ... ok
+                      ledger:test | test tests::read::a_copy_with_no_team_event ... ok
+                      ledger:test | test tests::read::a_copy_that_is_shut ... ok
+                      ledger:test | test tests::teams::a_member_removed_after_the_moment ... ok
+                      ledger:test | test tests::teams::a_member_removed_who_is_not_on_the_team ... ok
+                      ledger:test | test tests::teams::a_name_that_no_team_holds ... ok
+                      ledger:test | test tests::teams::a_team_made_after_the_moment ... ok
+                      ledger:test | test tests::teams::a_renamed_team ... ok
+                      ledger:test | test tests::teams::a_removed_team_and_a_new_team_of_its_name ... ok
+                      ledger:test | test tests::teams::a_team_made_twice ... ok
+                      ledger:test | test tests::teams::a_team_that_holds_no_member ... ok
+                      ledger:test | test tests::teams::a_name_that_another_team_holds ... ok
+                      ledger:test | test tests::teams::an_event_that_fails_its_check ... ok
+                      ledger:test | test tests::teams::an_event_of_a_team_never_made ... ok
+                      ledger:test | test tests::teams::an_event_of_a_removed_team ... ok
+                      ledger:test | test tests::teams::a_team_with_members ... ok
+                      ledger:test | test tests::teams::the_readers_classes_of_events ... ok
+                      ledger:lint |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-resident)
+                      ledger:lint |     Checking weir-ledger v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-ledger)
+                      ledger:test | test tests::teams::any_sequence_of_team_events ... ok
+                      ledger:test | 
+                      ledger:test | test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
+                      ledger:test | 
+▮▮▮▮ ledger:test (34s 362ms, 105b2179)
+▮▮▮▮ adapters:test (0efd9337)
+                      ledger:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.23s
+▮▮▮▮ ledger:lint (21s 357ms, b0780f06)
+▮▮▮▮ weir:typecheck (5e4a1906)
+               adapters:typecheck |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-adapters)
+                   weir:typecheck |     Blocking waiting for file lock on package cache
+                    adapters:test |     Blocking waiting for file lock on package cache
+                    adapters:test |     Blocking waiting for file lock on build directory
+                   weir:typecheck |     Blocking waiting for file lock on build directory
+               adapters:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.32s
+▮▮▮▮ adapters:typecheck (17s 386ms, f45b4f50)
+▮▮▮▮ weir:dist-cases (ed061206)
+                    adapters:lint |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-adapters)
+                    adapters:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.63s
+▮▮▮▮ adapters:lint (13s 741ms, 66d51675)
+▮▮▮▮ weir:format (040beed1)
+                    adapters:test |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-pack)
+▮▮▮▮ weir:format (146ms, 040beed1)
+▮▮▮▮ weir:lint (726a67dd)
+                        weir:lint |     Blocking waiting for file lock on build directory
+                    adapters:test |    Compiling weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-adapters)
+                    adapters:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.47s
+                    adapters:test |      Running unittests src/lib.rs (target/debug/deps/weir_adapters-bdc7f004734fc4f5)
+                  weir:dist-cases | dist-cases: dist.sh's answer holds in each of 9 cases
+                   weir:typecheck |    Compiling syn v3.0.9
+▮▮▮▮ weir:dist-cases (4s 940ms, ed061206)
+                   weir:typecheck |    Compiling darling_core v0.20.11
+                   weir:typecheck |    Compiling strum_macros v0.27.2
+                   weir:typecheck |     Checking utf8parse v0.2.2
+                    adapters:test | 
+                    adapters:test | running 77 tests
+                    adapters:test | test event_time::tests::a_day_alone ... ok
+                    adapters:test | test event_time::tests::a_dated_name ... ok
+                    adapters:test | test event_time::tests::a_file_that_is_not_there ... ok
+                    adapters:test | test event_time::tests::a_name_that_begins_with_no_day ... ok
+                    adapters:test | test event_time::tests::an_undated_name ... ok
+                    adapters:test | test folder::tests::a_folder_whose_name_the_key_rule_refuses ... ok
+                    adapters:test | test folder::tests::a_run_that_cannot_begin ... ok
+                    adapters:test | test folder::tests::a_symbolic_link_is_read_as_the_file_it_names ... ok
+                    adapters:test | test folder::tests::hidden_files_and_subfolders ... ok
+                    adapters:test | test folder::tests::a_file_dropped_twice_the_second_time_under_another_name ... ok
+                    adapters:test | test folder::tests::one_file_unreadable ... ok
+                    adapters:test | test folder::tests::the_event_time_is_the_names_day_or_else_the_last_write ... ok
+                    adapters:test | test folder::tests::the_raw_copy ... ok
+                    adapters:test | test folder::tests::two_files_with_one_content_in_one_run ... ok
+                    adapters:test | test meeting::tests::a_field_that_only_begins_with_a_day ... ok
+                    adapters:test | test folder::tests::the_same_file_keys_the_same_on_every_run ... ok
+                    adapters:test | test meeting::tests::a_date_that_opens_the_first_line ... ok
+                    adapters:test | test meeting::tests::a_date_field_and_no_start ... ok
+                    adapters:test | test meeting::tests::a_file_that_says_nothing_of_when ... ok
+                    adapters:test | test meeting::tests::a_run_that_cannot_begin ... ok
+                    adapters:test | test meeting::tests::a_file_that_states_its_start ... ok
+                    adapters:test | test meeting::tests::a_start_before_a_date ... ok
+                    adapters:test | test meeting::tests::a_time_that_opens_the_first_line_after_the_front_matter ... ok
+                    adapters:test | test meeting::tests::a_transcript_offered ... ok
+                    adapters:test | test meeting::tests::a_start_that_is_not_a_time ... ok
+                    adapters:test | test meeting::tests::a_start_outside_an_opening_block_is_not_read ... ok
+                    adapters:test | test meeting::tests::an_unreadable_file ... ok
+                    adapters:test | test meeting::tests::a_transcripts_header ... ok
+                    adapters:test | test meeting::tests::one_transcript_under_two_names ... ok
+                    adapters:test | test signals_folder::tests::a_blueprints_repositorys_corpus ... ok
+                    adapters:test | test signals_folder::tests::a_blueprints_repositorys_corpus_read_alone ... ok
+                    adapters:test | test signals_folder::tests::a_blueprints_repositorys_corpus_with_the_drive_branchs_moves ... ok
+                    adapters:test | test signals_folder::tests::a_day_and_no_time ... ok
+                    adapters:test | test signals_folder::tests::a_drive_branchs_tree ... ok
+                    adapters:test | test signals_folder::tests::a_key_the_rule_refuses_leaves_the_capture_unread ... ok
+                    adapters:test | test signals_folder::tests::a_folder_with_no_capture_md_beside_one_that_has_one ... ok
+                    adapters:test | test signals_folder::tests::a_move_of_a_capture_not_read_is_not_carried ... ok
+                    adapters:test | test signals_folder::tests::a_move_of_a_signal_in_another_body ... ok
+                    adapters:test | test signals_folder::tests::a_moves_file_named_is_read_in_place_of_the_roots ... ok
+                    adapters:test | test signals_folder::tests::a_moves_file_named_that_cannot_be_read ... ok
+                    adapters:test | test signals_folder::tests::a_moves_file_that_cannot_be_read ... ok
+                    adapters:test | test signals_folder::tests::a_pointer_kept ... ok
+                    adapters:test | test signals_folder::tests::a_quote_of_several_lines_crew_attributes ... ok
+                    adapters:test | test signals_folder::tests::a_release_captures_fields ... ok
+                    adapters:test | test signals_folder::tests::a_release_capture ... ok
+                    adapters:test | test signals_folder::tests::a_releases_signal ... ok
+                    adapters:test | test signals_folder::tests::a_root_with_no_signals_folder_is_refused ... ok
+                    adapters:test | test signals_folder::tests::a_sessions_signal ... ok
+                    adapters:test | test signals_folder::tests::a_route_and_a_drop ... ok
+                    adapters:test | test signals_folder::tests::a_sessions_capture ... ok
+                    adapters:test | test meeting::tests::a_line_that_opens_with_no_time ... ok
+                    adapters:test | test signals_folder::tests::a_signal_named_by_its_number_and_another_slug ... ok
+                    adapters:test | test signals_folder::tests::a_signal_named_by_its_short_id ... ok
+                    adapters:test | test signals_folder::tests::a_signal_of_no_nature ... ok
+                    adapters:test | test signals_folder::tests::a_signal_with_no_attribution_is_placed_by_its_file ... ok
+                    adapters:test | test signals_folder::tests::a_signal_lacking_a_field_leaves_its_capture_unread ... ok
+                    adapters:test | test signals_folder::tests::a_signal_part_that_names_no_number ... ok
+                    adapters:test | test signals_folder::tests::an_attach_with_its_reason ... ok
+                    adapters:test | test signals_folder::tests::front_matter_is_read_as_crew_reads_it ... ok
+                    adapters:test | test signals_folder::tests::a_word_not_of_the_six_is_carried_as_it_stands ... ok
+                    adapters:test | test signals_folder::tests::crews_new_territory ... ok
+                    adapters:test | test signals_folder::tests::no_pointer ... ok
+                    adapters:test | test signals_folder::tests::neither_a_time_nor_a_day ... ok
+                    adapters:test | test signals_folder::tests::crews_words_are_carried_as_the_six ... ok
+                    adapters:test | test signals_folder::tests::one_capture_of_three_not_read ... ok
+                    adapters:test | test signals_folder::tests::signals_are_ordered_by_their_number_and_then_their_name ... ok
+                    adapters:test | test signals_folder::tests::the_drive_branchs_own_moves_read_with_a_corpus ... ok
+                   weir:typecheck |     Checking anstyle-parse v1.0.0
+                    adapters:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                    adapters:test | test signals_folder::tests::signals_numbered_with_a_gap ... ok
+                    adapters:test | test signals_folder::tests::two_signals_of_one_number ... ok
+                    adapters:test | test tests::names::only_the_signals_folder_import_names_a_tool ... ok
+                    adapters:test | test tests::pack::a_case_whose_lines_differ_fails_naming_it ... ok
+                    adapters:test | test tests::pack::a_meeting_file_with_its_start ... ok
+▮▮▮▮ weir:test (19c93129)
+                    adapters:test | test signals_folder::tests::one_folder_read_twice ... ok
+                    adapters:test | test tests::pack::a_file_dropped_twice ... ok
+                    adapters:test | test tests::pack::the_cases_hold_both_adapters_and_their_clauses ... ok
+                    adapters:test | test tests::pack::the_built_in_adapters_pass_every_case ... ok
+                    adapters:test | 
+                    adapters:test | test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+                    adapters:test | 
+▮▮▮▮ adapters:test (5s 792ms, 0efd9337)
+                   weir:typecheck |    Compiling serde_derive v1.0.229
+                   weir:typecheck |    Compiling ref-cast-impl v1.0.27
+                   weir:typecheck |    Compiling darling_macro v0.20.11
+                        weir:test |     Blocking waiting for file lock on build directory
+                   weir:typecheck |    Compiling darling v0.20.11
+                   weir:typecheck |     Checking ref-cast v1.0.27
+                   weir:typecheck |    Compiling derive_builder_core v0.20.2
+                   weir:typecheck |     Checking strum v0.27.2
+                   weir:typecheck |    Compiling derive_builder_macro v0.20.2
+                   weir:typecheck |    Compiling fluent-uri v0.4.1
+                   weir:typecheck |    Compiling thiserror-impl v2.0.21
+                   weir:typecheck |     Checking derive_builder v0.20.2
+                   weir:typecheck |     Checking serde v1.0.229
+                   weir:typecheck |    Compiling referencing v0.61.2
+                   weir:typecheck |     Checking croner v4.0.2
+                   weir:typecheck |     Checking thiserror v2.0.21
+                   weir:typecheck |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-cadence)
+                   weir:typecheck |     Checking ahash v0.8.12
+                   weir:typecheck |     Checking email_address v0.2.9
+                   weir:typecheck |     Checking jsonschema-value v0.60.1
+                   weir:typecheck |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-policy)
+                   weir:typecheck |     Checking referencing v0.60.1
+                   weir:typecheck |    Compiling jsonschema-macros-core v0.61.2
+                   weir:typecheck |     Checking jsonschema-value v0.61.2
+                   weir:typecheck |     Checking schemars v0.8.22
+                   weir:typecheck |     Checking jsonschema v0.60.1
+                   weir:typecheck |     Checking anstyle-query v1.1.5
+                   weir:typecheck |     Checking is_terminal_polyfill v1.70.2
+                   weir:typecheck |     Checking colorchoice v1.0.5
+                   weir:typecheck |     Checking anstyle v1.0.14
+                   weir:typecheck |     Checking anstream v1.0.0
+                   weir:typecheck |     Checking clap_lex v1.1.1
+                   weir:typecheck |     Checking strsim v0.11.1
+                   weir:typecheck |    Compiling clap_derive v4.6.7
+                   weir:typecheck |     Checking clap_builder v4.6.7
+                   weir:typecheck |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir)
+                   weir:typecheck |     Checking clap v4.6.7
+                   weir:typecheck |    Compiling jsonschema-macros v0.61.2
+                   weir:typecheck |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-capture)
+                   weir:typecheck |     Checking jsonschema v0.61.2
+                   weir:typecheck |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-kinds)
+                   weir:typecheck |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-delivery)
+                   weir:typecheck |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-adapters)
+                   weir:typecheck |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-signals)
+                   weir:typecheck |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-pack)
+                   weir:typecheck |     Checking typespace v0.1.4
+                   weir:typecheck |     Checking typify-impl v0.10.2
+                   weir:typecheck |     Checking typify v0.10.2
+                   weir:typecheck |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-schema)
+                   weir:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 18.85s
+▮▮▮▮ weir:typecheck (18s 926ms, 5e4a1906)
+                        weir:lint |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-cadence)
+                        weir:lint |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir)
+                        weir:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-schema)
+                        weir:lint |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-policy)
+                        weir:lint |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-capture)
+                        weir:lint |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-kinds)
+                        weir:lint |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-delivery)
+                        weir:lint |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-signals)
+                        weir:lint |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-adapters)
+                        weir:lint |     Checking weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-pack)
+                        weir:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 19.90s
+▮▮▮▮ weir:lint (20s 16ms, 726a67dd)
+                        weir:test |    Compiling serde_derive v1.0.229
+                        weir:test |    Compiling ref-cast-impl v1.0.27
+                        weir:test |    Compiling strsim v0.11.1
+                        weir:test |    Compiling strum_macros v0.27.2
+                        weir:test |    Compiling darling_core v0.20.11
+                        weir:test |    Compiling darling_macro v0.20.11
+                        weir:test |    Compiling ref-cast v1.0.27
+                        weir:test |    Compiling fluent-uri v0.4.1
+                        weir:test |    Compiling darling v0.20.11
+                        weir:test |    Compiling strum v0.27.2
+                        weir:test |    Compiling derive_builder_core v0.20.2
+                        weir:test |    Compiling derive_builder_macro v0.20.2
+                        weir:test |    Compiling thiserror-impl v2.0.21
+                        weir:test |    Compiling referencing v0.61.2
+                        weir:test |    Compiling serde v1.0.229
+                        weir:test |    Compiling derive_builder v0.20.2
+                        weir:test |    Compiling croner v4.0.2
+                        weir:test |    Compiling thiserror v2.0.21
+                        weir:test |    Compiling weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-cadence)
+                        weir:test |    Compiling ahash v0.8.12
+                        weir:test |    Compiling email_address v0.2.9
+                        weir:test |    Compiling jsonschema-value v0.60.1
+                        weir:test |    Compiling jsonschema-macros-core v0.61.2
+                        weir:test |    Compiling weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-policy)
+                        weir:test |    Compiling referencing v0.60.1
+                        weir:test |    Compiling jsonschema-value v0.61.2
+                        weir:test |    Compiling jsonschema v0.60.1
+                        weir:test |    Compiling schemars v0.8.22
+                        weir:test |    Compiling utf8parse v0.2.2
+                        weir:test |    Compiling anstyle-parse v1.0.0
+                        weir:test |    Compiling colorchoice v1.0.5
+                        weir:test |    Compiling anstyle v1.0.14
+                        weir:test |    Compiling is_terminal_polyfill v1.70.2
+                        weir:test |    Compiling anstyle-query v1.1.5
+                        weir:test |    Compiling anstream v1.0.0
+                        weir:test |    Compiling clap_lex v1.1.1
+                        weir:test |    Compiling clap_derive v4.6.7
+                        weir:test |    Compiling clap_builder v4.6.7
+                        weir:test |    Compiling jsonschema-macros v0.61.2
+                        weir:test |    Compiling clap v4.6.7
+                        weir:test |    Compiling jsonschema v0.61.2
+                        weir:test |    Compiling weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-capture)
+                        weir:test |    Compiling weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-kinds)
+                        weir:test |    Compiling weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-delivery)
+                        weir:test |    Compiling weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-signals)
+                        weir:test |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-pack)
+                        weir:test |    Compiling weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-adapters)
+                        weir:test |    Compiling typespace v0.1.4
+▮▮▮▮ weir:test (running for 30s)
+                        weir:test |    Compiling typify-impl v0.10.2
+                        weir:test |    Compiling typify v0.10.2
+                        weir:test |    Compiling weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-schema)
+                        weir:test |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir)
+                        weir:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 37.38s
+                        weir:test |      Running unittests src/main.rs (target/debug/deps/weir-55869625560ced81)
+                        weir:test | 
+                        weir:test | running 69 tests
+                        weir:test | test tests::capture::an_unknown_command ... ok
+                        weir:test | test tests::capture::no_raw_place ... ok
+                        weir:test | test tests::capture::a_run_that_cannot_begin_prints_no_completion ... ok
+                        weir:test | test tests::check::a_declaration_that_is_refused ... ok
+                        weir:test | test tests::check::a_file_it_cannot_read_is_named ... ok
+                        weir:test | test tests::capture::a_cursor_handed_back ... ok
+                        weir:test | test tests::check::a_kind_that_lands_with_no_stages_is_listed ... ok
+                        weir:test | test tests::check::a_kind_that_names_its_fix_is_listed ... ok
+                        weir:test | test tests::check::a_conversation_and_an_elaboration_kind_are_listed ... ok
+                        weir:test | test tests::check::every_problem_of_the_kinds_is_named ... ok
+                        weir:test | test tests::check::an_elaboration_section_is_checked_too ... ok
+                        weir:test | test tests::conform::a_host_that_printed_no_report_is_named_by_how_it_ended ... ok
+                        weir:test | test tests::capture::a_hosts_take_of_the_commands_lines ... ok
+                        weir:test | test tests::check::a_statechart_kind_is_listed ... ok
+                        weir:test | test tests::conform::a_pack_that_is_not_there ... ok
+                        weir:test | test tests::conform::no_host_command ... ok
+                        weir:test | test tests::check::text_that_is_not_toml_is_refused_where_it_fails ... ok
+                        weir:test | test tests::conform::a_steps_words_name_the_step ... ok
+                        weir:test | test tests::import::a_root_that_cannot_be_read ... ok
+                        weir:test | test tests::import::a_moves_file_that_is_not_there ... ok
+                        weir:test | test tests::import::a_move_not_carried ... ok
+                        weir:test | test tests::import::the_imports_help_comes_from_the_reader ... ok
+                        weir:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                        weir:test | test tests::import::a_corpus_imported_with_the_drive_branchs_moves ... ok
+                        weir:test | test tests::import::one_capture_not_read ... ok
+                        weir:test | test tests::names::the_commands_code_names_no_tool ... ok
+                        weir:test | test tests::pack_host_bank::tests::a_discard_beside_a_nested_key_keeps_its_bank ... ok
+                        weir:test | test tests::import::run_twice ... ok
+                        weir:test | test tests::revision::revision_a_build_in_a_checkout ... ok
+                        weir:test | test tests::revision::revision_a_revision_given ... ok
+                        weir:test | test tests::revision::revision_no_checkout ... ok
+                        weir:test | test tests::schema::compare_a_folder_it_cannot_read ... ok
+                        weir:test | test tests::revision::revision_an_empty_revision_given ... ok
+                        weir:test | test tests::revision::revision_a_detached_head ... ok
+                        weir:test | test tests::schema::compare_a_stable_event_changed ... ok
+                        weir:test | test tests::schema::compare_a_stable_version_grown ... ok
+                        weir:test | test tests::schema::compare_each_stable_version_kept ... ok
+                        weir:test | test tests::schema::githubs_repository ... ok
+                        weir:test | test tests::schema::compare_a_remote_with_no_stable_branch ... ok
+                        weir:test | test tests::schema::compare_the_head_of_a_remotes_stable_branch ... ok
+                        weir:test | test tests::schema::publish_a_set_published_to_beta ... ok
+                        weir:test | test tests::revision::revision_a_commit_on_the_branch_builds_the_line_again ... ok
+                        weir:test | test tests::schema::publish_a_stable_version_changed ... ok
+                        weir:test | test tests::schema::published_a_branch_the_remote_lacks ... ok
+                        weir:test | test tests::schema::publish_a_version_that_no_beta_set_held ... ok
+                        weir:test | test tests::schema::published_a_remote_that_cannot_be_fetched ... ok
+                        weir:test | test tests::schema::publish_the_same_set_published_again ... ok
+                        weir:test | test tests::schema::published_a_head_that_no_publish_made ... ok
+                        weir:test | test tests::schema::published_the_answer_for_a_branch_the_remote_lacks ... ok
+                        weir:test | test tests::schema::repositories_refused ... ok
+                        weir:test | test tests::schema::schema_check_names_a_folder_not_there ... ok
+                        weir:test | test tests::schema::schema_gen_with_no_output_prints_the_usage ... ok
+                        weir:test | test tests::schema::schema_gen_writes_nothing_from_a_refused_schema ... ok
+                        weir:test | test tests::schema::set_commands_usage ... ok
+                        weir:test | test tests::schema::published_the_answer_for_a_head_that_no_publish_made ... ok
+                        weir:test | test tests::schema::stable_a_carried_event_changed ... ok
+                        weir:test | test tests::schema::stable_a_carried_event_grown ... ok
+                        weir:test | test tests::schema::stable_a_schema_in_no_repository ... ok
+                        weir:test | test tests::schema::published_the_version_a_branch_holds ... ok
+                        weir:test | test tests::schema::published_the_answer_of_a_branch ... ok
+                        weir:test | test tests::schema::stable_a_revision_the_repository_does_not_hold ... ok
+                        weir:test | test tests::schema::usage_no_check_named ... ok
+                        weir:test | test tests::schema::usage_the_stable_check_asked_of_gen ... ok
+                        weir:test | test tests::schema::usage_the_stable_check_with_no_revision ... ok
+                        weir:test | test tests::version::version_the_short_flag ... ok
+                        weir:test | test tests::version::version_the_version_line ... ok
+                        weir:test |      Running tests/cli/main.rs (target/debug/deps/cli-586fcde6c2728bc7)
+                        weir:test | test tests::schema::stable_a_schema_refused_with_stable ... ok
+                        weir:test | test tests::schema::stable_carried_versions_as_the_stable_release_held_them ... ok
+                        weir:test | test tests::schema::stable_both_checks_fail ... ok
+                        weir:test | 
+                        weir:test | test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+                        weir:test | 
+                        weir:test | 
+                        weir:test | running 18 tests
+                        weir:test | test check::a_declaration_that_reads ... ok
+                        weir:test | test capture::the_meeting_file_through_the_command ... ok
+                        weir:test | test capture::the_folder_drop_through_the_command ... ok
+                        weir:test | test import::a_body_imported ... ok
+                        weir:test | test schema::a_publish_leaves_its_temporary_folder_as_it_found_it ... ok
+                        weir:test | test schema::schema_calls_check_passes_where_alike ... ok
+                        weir:test | test conform::each_step_is_one_of_three_invocations_with_the_cases_flags ... ok
+                        weir:test | test schema::schema_calls_read_as_a_stores_is_refused ... ok
+                        weir:test | test schema::schema_calls_gen_writes_both_sides ... ok
+                        weir:test | test schema::schema_check_names_a_file_that_differs ... ok
+                        weir:test | test schema::schema_check_names_a_version_added_alone ... ok
+                        weir:test | test schema::schema_check_passes_where_alike ... ok
+                        weir:test | test schema::schema_gen_names_node_where_none_is ... ok
+                        weir:test | test schema::schema_gen_from_two_folders_writes_the_same_files ... ok
+                        weir:test | test schema::schema_gen_writes_the_rust_with_no_node ... ok
+                        weir:test | test schema::schema_gen_writes_both_sides ... ok
+                        weir:test | test conform::a_host_that_prints_no_report ... ok
+                        weir:test | test conform::a_host_that_keeps_the_contract ... ok
+                        weir:test | 
+                        weir:test | test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.89s
+                        weir:test | 
+▮▮▮▮ weir:test (46s 331ms, 19c93129)
+
+Tasks: 97 completed, 1 failed
+ Time: 5m 21s 84ms
+

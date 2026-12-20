@@ -1,0 +1,66 @@
+--- stdout ---
+
+running 30 tests
+test commit::tests::a_date_as_git_reads_it ... ok
+test git::tests::a_stopped_calls_failure_follows_gits_last_line ... ok
+test git::tests::a_halted_calls_failure_follows_gits_last_line ... ok
+test keeper::tests::a_branch_name_git_can_be_handed ... ok
+test commit::tests::a_path_taking_a_folders_place_or_lying_under_a_file ... ok
+test keeper::tests::a_password_in_the_address_is_refused_without_it ... ok
+test keeper::tests::a_path_a_write_may_add ... ok
+test keeper::tests::a_fetch_begun_with_its_halt_set_reaches_no_remote ... ok
+test keeper::tests::a_read_makes_no_call ... ok
+test keeper::tests::a_halt_ends_a_fetch_its_remote_never_answers ... ok
+test lock::tests::a_lock_record_reads_back ... ok
+test lock::tests::a_text_that_is_no_lock_record ... ok
+test tests::fetch::names_and_prefixes_git_cannot_be_handed ... ok
+test tests::names::a_tool_is_named_as_a_whole_word ... ok
+test tests::names::no_source_names_a_tool_of_the_family ... ok
+test tests::pack::a_case_read ... ok
+test tests::pack::a_case_that_cites_nothing ... ok
+test tests::pack::an_add_over_a_held_path ... ok
+test tests::pack::an_append_meeting_its_line ... ok
+test tests::pack::every_protocol_clause_is_cited ... ok
+test tests::pack::the_cases_named ... ok
+test tests::pack::writes_after_the_fetch_with_no_remote ... ok
+test tests::words::a_write_that_kept_moving_is_said_to_have_spent_its_replays ... ok
+test keeper::tests::a_halt_ends_a_push_its_remote_never_answers ... ok
+test keeper::tests::a_remote_that_never_answers_a_fetch ... ok
+test keeper::tests::a_remote_that_never_answers_a_push ... ok
+test write::tests::a_write_halted_while_it_pushes_frees_its_lock ... FAILED
+test write::tests::a_write_halted_while_it_fetches_frees_its_lock ... FAILED
+test write::tests::a_write_whose_remote_never_answers ... ok
+test write::tests::a_write_whose_fetch_is_never_answered ... ok
+
+failures:
+
+---- write::tests::a_write_halted_while_it_pushes_frees_its_lock stdout ----
+
+thread 'write::tests::a_write_halted_while_it_pushes_frees_its_lock' (20071046) panicked at crates/weir-branch/src/silent.rs:132:14:
+the silent remote was called: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- write::tests::a_write_halted_while_it_fetches_frees_its_lock stdout ----
+
+thread 'write::tests::a_write_halted_while_it_fetches_frees_its_lock' (20070970) panicked at crates/weir-branch/src/silent.rs:132:14:
+the silent remote was called: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+
+
+failures:
+    write::tests::a_write_halted_while_it_fetches_frees_its_lock
+    write::tests::a_write_halted_while_it_pushes_frees_its_lock
+
+test result: FAILED. 28 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+--- stderr ---
+    Blocking waiting for file lock on build directory
+   Compiling errno v0.3.14
+   Compiling tokio v1.54.1
+   Compiling serde v1.0.229
+   Compiling rustix v1.1.5
+   Compiling tempfile v3.27.0
+   Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-bounded)
+   Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fmain+2F51/crates/weir-branch)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.49s
+     Running unittests src/lib.rs (target/debug/deps/weir_branch-f4e2c44646c3b70b)
+error: test failed, to rerun pass `-p weir-branch --lib`
