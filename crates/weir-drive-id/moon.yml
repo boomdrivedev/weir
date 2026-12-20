@@ -13,7 +13,7 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-drive-id --check'
-    inputs: &inputs ['/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
@@ -25,6 +25,16 @@ tasks:
     command: 'cargo check -p weir-drive-id --all-targets'
     inputs: *inputs
     tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The crate built for wasm32-unknown-unknown, where the cloud runs the
+  # code that checks a drive's id
+  # (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run).
+  # A dependency that reads the operating system's random source, or any
+  # other runtime, fails it.
+  build-wasm:
+    command: 'cargo build -p weir-drive-id --target wasm32-unknown-unknown'
+    inputs: *inputs
+    tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # The tests sign with RFC 8032's test keys and keys made from random
   # seeds, in the process. They run no program, read no file but the

@@ -5,13 +5,16 @@
 //! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
 //! a-halt-can-be-awaited-on-tokios-notify). Each command
 //! is `sh`, and reaches no network. A halt
-//! set mid-call is set from a thread the test makes, never the crate.
+//! set mid-call is set from a thread the test makes, never the crate, once
+//! the command has written a file to say it has begun.
 
 use std::future::Future;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use weir_bounded::{output, Halt, Stopped};
+use weir_bounded::{output, output_given, Count, Halt, Stopped, GRACE};
+
+use crate::begun::{counted_once, halted_once, written};
 
 #[test]
 fn a_halt_is_one_flag_its_clones_share() {
@@ -87,34 +90,36 @@ fn sh(script: &str) -> Command {
     command
 }
 
-/// `command` run to `limit`, its halt set from a thread of the test's
-/// `after` the call begins.
-fn halted_after(command: &mut Command, limit: Duration, after: Duration) -> weir_bounded::Ended {
+/// `script` run by `sh` to `limit`, given a file of the test's as `$0`,
+/// its halt set from a thread of the test's once the script has written
+/// that file; gives how it ended and the file.
+fn halted_once_written(
+    script: &str,
+    limit: Duration,
+) -> (weir_bounded::Ended, tempfile::TempDir, std::path::PathBuf) {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let file = folder.path().join("begun");
+    let mut command = sh(script);
+    command.arg(&file);
     let halt = Halt::default();
-    std::thread::scope(|scope| {
-        let setter = halt.clone();
-        scope.spawn(move || {
-            std::thread::sleep(after);
-            setter.halt();
-        });
-        output(command, limit, &halt).expect("sh runs")
-    })
+    let ended = halted_once(
+        &halt,
+        || written(&file),
+        || output(&mut command, limit, &halt).expect("sh runs"),
+    );
+    (ended, folder, file)
 }
 
 #[test]
 fn a_halt_ends_a_command_with_its_group() {
     // Halted, and not at its limit or by its own end: the halt ended it.
-    let ended = halted_after(
-        &mut sh("echo begun; sleep 60 >/dev/null 2>&1 & echo $!; sleep 60"),
+    let (ended, _folder, file) = halted_once_written(
+        "echo begun; sleep 60 >/dev/null 2>&1 & echo $! > \"$0\"; sleep 60",
         Duration::from_secs(10),
-        Duration::from_millis(300),
     );
     assert_eq!(ended.stopped, Some(Stopped::Halted), "{ended:?}");
-    let printed = String::from_utf8_lossy(&ended.stdout);
-    assert!(printed.starts_with("begun\n"), "{ended:?}");
-    let pid: libc::pid_t = printed
-        .lines()
-        .nth(1)
+    assert_eq!(ended.stdout, b"begun\n", "{ended:?}");
+    let pid: libc::pid_t = std::fs::read_to_string(&file)
         .expect("the background sleep's id")
         .trim()
         .parse()
@@ -146,10 +151,37 @@ fn a_command_begun_with_its_halt_set_runs_no_process() {
 
 #[test]
 fn a_halt_after_the_limit_changes_nothing() {
-    let ended = halted_after(
-        &mut sh("trap '' TERM; while :; do :; done"),
-        Duration::from_millis(300),
-        Duration::from_secs(1),
+    // The script writes its first file once it has set its trap, and its
+    // limit counts from then; it writes its second when its group is asked
+    // to end at the limit, and goes on: the halt is set within its grace.
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let (trapped, asked) = (folder.path().join("trapped"), folder.path().join("asked"));
+    let mut command =
+        sh("trap 'echo asked > \"$1\"' TERM; echo trapped > \"$0\"; while :; do :; done");
+    command.arg(&trapped).arg(&asked);
+    let halt = Halt::default();
+    let ended = counted_once(
+        || written(&trapped),
+        |count: &Count| {
+            halted_once(
+                &halt,
+                || written(&asked),
+                || {
+                    output_given(
+                        &mut command,
+                        None,
+                        Some(Duration::from_millis(300)),
+                        GRACE,
+                        u64::MAX,
+                        &halt,
+                        count,
+                        |_| {},
+                    )
+                    .expect("sh runs")
+                },
+            )
+        },
     );
     assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
+    assert!(halt.halted(), "the halt was never set within the grace");
 }

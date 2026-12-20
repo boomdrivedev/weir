@@ -159,33 +159,20 @@ impl StoreName {
     }
 }
 
-/// A drive's id: a non-empty string of letters, digits, `-` and `_`, the
-/// one form of id that `weir-attach` checks for the host's `host.toml`
-/// files too. That is the set of characters LiveStore allows in a store's
-/// id, and both a UUID and `local` fit it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DriveId(String);
+/// A drive's id, in the one form that weir-drive-id owns and the host's
+/// `host.toml` files take too (a-rule-two-tools-apply-has-one-owner).
+pub use weir_drive_id::DriveId;
 
-impl DriveId {
-    /// Checks `drive`, or refuses it by name.
-    pub fn new(drive: &str) -> Result<DriveId, OpenError> {
-        if weir_attach::is_drive_id(drive) {
-            Ok(DriveId(drive.to_string()))
-        } else {
-            Err(OpenError::Drive(drive.to_string()))
-        }
-    }
-
-    /// The drive's id.
-    pub fn as_str(&self) -> &str {
-        &self.0
+impl From<weir_drive_id::NotADriveId> for OpenError {
+    fn from(refusal: weir_drive_id::NotADriveId) -> OpenError {
+        OpenError::Drive(refusal.drive)
     }
 }
 
 /// The id of the store `name` for the drive `drive`: `<name>_<drive>`
 /// (a-store-of-a-drive-is-named-by-its-store-and-its-drive).
 pub fn store_id(name: &StoreName, drive: &DriveId) -> String {
-    format!("{}_{}", name.0, drive.0)
+    format!("{}_{}", name.0, drive.as_str())
 }
 
 /// A tool's build: its revision and what built it, the two parts of the
@@ -328,10 +315,10 @@ impl fmt::Display for OpenError {
                 f,
                 "the store's name `{name}` is not one the cloud takes: 1 to {NAME_MOST} lowercase letters and digits, starting with a letter"
             ),
-            OpenError::Drive(drive) => write!(
-                f,
-                "the drive `{drive}` is not a drive's id: letters, digits, `-` and `_`, and not empty"
-            ),
+            OpenError::Drive(drive) => weir_drive_id::NotADriveId {
+                drive: drive.clone(),
+            }
+            .fmt(f),
             OpenError::Build { name, why } => {
                 // A control character of the name is written escaped, so
                 // the refusal stays one line.
