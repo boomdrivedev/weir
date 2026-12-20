@@ -145,7 +145,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   two heads" (`any_log_and_any_two_heads`), one property test. True when
   `devenv shell -- moon run resident:test-files -- tests::ledger_head::any_log_and_any_two_heads`
   passes.
-- [ ] 3.2 The fake object of `tests/object.rs` answers plain `GET`s at
+- [x] 3.2 The fake object of `tests/object.rs` answers plain `GET`s at
   its origin (design 8): the key's address with the line of a test
   seed's key, and the snapshot ask with a head that the seed signs over
   its log at its size under `example.dev/Ledger/<store id>`, through
