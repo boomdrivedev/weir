@@ -57,7 +57,7 @@ written only by `weir schema gen`, never by hand.
 
 ## 2. weir-ledger's version 3 and its makers
 
-- [ ] 2.1 `crates/weir-ledger/src/events/` holds what
+- [x] 2.1 `crates/weir-ledger/src/events/` holds what
   `devenv shell -- sh -c 'cargo run -q -p weir -- schema gen "$WEIR_PUBLISHED_SCHEMAS/stores/ledger" --rust crates/weir-ledger/src/events'`
   writes from the new pin, with version 3's `DriveAccessGranted`,
   `DriveAccessRemoved`, `HostKeyRegistered`, as the variant
