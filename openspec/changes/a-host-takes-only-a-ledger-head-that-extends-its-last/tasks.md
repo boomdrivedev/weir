@@ -39,7 +39,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   `devenv shell -- moon run tree:typecheck`,
   `devenv shell -- moon run root:lint-toml` and
   `devenv shell -- moon run root:lint-yaml` pass.
-- [ ] 1.2 `src/lib.rs` holds lines 1 to 676 of the moved `export.rs`,
+- [x] 1.2 `src/lib.rs` holds lines 1 to 676 of the moved `export.rs`,
   item for item, with only design 1's changes: the arguments' hash on
   the workspace's `sha2`, `Document::origin(&self, domain)` and
   `proved(document, domain, keys)`, `leaf_data` with `leaf` its hash,
