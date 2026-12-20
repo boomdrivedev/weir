@@ -1,6 +1,6 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, its tables named by its tool's build, the events of its log read by name in the log's order, an account's ledger copy's take of its ledger's signed head, checked under the cloud's key against the copy's own events and the last head taken, which its folder keeps, with a refused head named in its health, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, a tool's versions compared by SemVer precedence, the newest that has run as the resident and a client's reach of it, the line of why a resident ends, and the test kit on a paused clock"
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, its tables named by its tool's build, the events of its log read by name in the log's order, an account's ledger copy's take of its ledger's signed head, checked under the cloud's key against the copy's own events and the last head taken, which its folder keeps, with a refused head named in its health, a store's head and its history judged at its opening against the ledger's head that its tool gives, a restored copy's sync held until its object's events prove it and the loss of a history kept on its host recorded once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, a tool's versions compared by SemVer precedence, the newest that has run as the resident and a client's reach of it, the line of why a resident ends, and the test kit on a paused clock"
 edition.workspace = true
 license.workspace = true
 
@@ -46,6 +46,11 @@ weir-instance = { path = "../weir-instance" }
 # An event's arguments as the store's check takes them, and the one message
 # of the sync that would carry the event, whose size the check measures.
 serde_json.workspace = true
+# The arguments of a restored history's loss entry, read with no other
+# field, and each of its roots in base64 with its padding, as a checkpoint
+# writes a root (weir-alone-spells-a-restored-historys-loss-entry).
+serde.workspace = true
+base64.workspace = true
 # A tool's version read and compared as SemVer, a prerelease below its
 # release (a-tool-reads-its-version-from-the-package-that-installed-it).
 semver.workspace = true
@@ -69,8 +74,7 @@ libc.workspace = true
 # LiveStore's own mock sync backend, from the feature `testing`, which the
 # tests of a store's sync health sync with in place of the cloud.
 livestore-sync = { workspace = true, features = ["testing"] }
-# The tests' events, and the stand-in member's routes of the cloud's stage.
-serde.workspace = true
+# The stand-in member's routes of the cloud's stage.
 reqwest.workspace = true
 # The random ids of the tests' messages and notes, UUIDs of version 4,
 # which the workspace's uuid leaves out.
@@ -81,11 +85,9 @@ uuid = { workspace = true, features = ["v4"] }
 # (a-rule-over-every-input-is-one-property-test).
 proptest.workspace = true
 # The fake cloud's heads, each a C2SP signed note that a test seed signs
-# with Ed25519, and the line of its served key and each checkpoint's root
-# in base64.
+# with Ed25519.
 signed_note.workspace = true
 ed25519-dalek.workspace = true
-base64.workspace = true
 # The tests' own root of a tree, apart from the tree's crate.
 sha2.workspace = true
 

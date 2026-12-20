@@ -40,7 +40,6 @@
 //! the take's answer and kept in the store's health until a take takes a
 //! head (a-refused-push-waits-on-its-copy-and-is-shown).
 
-use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -48,8 +47,9 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 use weir_attach::{snapshot, tree_head_key, CallError, HeadWords};
-use weir_tree::{chain_of, read_head, Document, Event, TreeHash};
+use weir_tree::{read_head, Event, TreeHash};
 
+use crate::restored::roots_of;
 use crate::store::{OpenStore, LEDGER_CLASS};
 
 /// The file in the ledger copy's folder that keeps the last head taken:
@@ -272,11 +272,16 @@ impl fmt::Display for HeadError {
 
 impl std::error::Error for HeadError {}
 
-/// A head's size and root: the number of the ledger's events that it
-/// covers, and the root of the tree over them.
+/// A head of any log: its size, the number of the log's first events that
+/// it covers, and the root of the tree over them, each leaf as the tree's
+/// crate makes it. A ledger's signed head is one, and so is a store's head
+/// over its history, which its tool writes into the ledger and the judge
+/// of a restored history reads
+/// (each-stores-log-is-proved-by-a-hash-tree,
+/// each-store-writes-its-signed-head-into-the-ledger).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HeadAt {
-    /// The head's size.
+    /// The head's size: the number of the log's events that it covers.
     pub size: u64,
     /// The root of the tree over the head's events.
     pub root: TreeHash,
@@ -319,21 +324,6 @@ pub(crate) fn judged(events: &[Event], last: Option<HeadAt>, new: HeadAt) -> Jud
         Some(last) if new.size <= last.size => Judged::Kept,
         _ => Judged::Taken,
     }
-}
-
-/// The root of the tree over the first n of `events` at each size n that
-/// their chain gives, through the tree's crate.
-fn roots_of(events: &[Event]) -> BTreeMap<u64, TreeHash> {
-    let document = Document {
-        store: String::new(),
-        class: String::new(),
-        events: events.to_vec(),
-        heads: Vec::new(),
-        before: Vec::new(),
-        consistency: Vec::new(),
-        included: Vec::new(),
-    };
-    chain_of(&document).roots
 }
 
 /// The take of `store`'s ledger head, as [`OpenStore::take_ledger_head`]

@@ -36,7 +36,7 @@ use crate::store::{open, OpenStore, Opening};
 use crate::sync::{Attached, Tokens};
 
 /// The event `number` of a ledger's log, with the arguments `args`.
-fn logged(number: u64, args: u64) -> Event {
+pub(crate) fn logged(number: u64, args: u64) -> Event {
     Event {
         number,
         parent: number - 1,
@@ -49,7 +49,7 @@ fn logged(number: u64, args: u64) -> Event {
 
 /// The root of the tree over `leaves`, as RFC 9162's MTH defines it,
 /// written apart from the tree's crate's edge.
-fn mth(leaves: &[TreeHash]) -> TreeHash {
+pub(crate) fn mth(leaves: &[TreeHash]) -> TreeHash {
     match leaves {
         [] => TreeHash(sha256(&[])),
         [one] => *one,
@@ -68,7 +68,7 @@ fn sha256(bytes: &[u8]) -> [u8; 32] {
 }
 
 /// The head at `size` over `log`.
-fn head_over(log: &[Event], size: usize) -> HeadAt {
+pub(crate) fn head_over(log: &[Event], size: usize) -> HeadAt {
     let leaves: Vec<TreeHash> = log[..size].iter().map(leaf).collect();
     HeadAt {
         size: size as u64,

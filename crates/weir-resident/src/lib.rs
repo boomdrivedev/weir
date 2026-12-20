@@ -53,6 +53,22 @@
 //!   a-hosts-snapshot-ask-cuts-its-account-ledger,
 //!   weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
 //!   a-capability-is-built-once-in-the-context-responsible-for-it).
+//! - **The restored history** ([`restored`]): an open store gives its
+//!   head, the size and the root of the tree over its history, which its
+//!   tool writes into the ledger after each write; at each opening the
+//!   tool gives the newest head that the host's copy of the ledger holds
+//!   for the store, and the event of its store that records a loss; and
+//!   weir judges the store's history against that head before the store
+//!   syncs or takes a commit. A history whose events give another root at
+//!   the head's size is refused, and a store with no backend that is
+//!   behind the head records one entry, the tool's event with weir's
+//!   fields, that names its restored head and the ledger's, since only its
+//!   host held the events after it. The judge and the store's head are
+//!   built on `weir_tree`
+//!   (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+//!   each-store-writes-its-signed-head-into-the-ledger,
+//!   weir-alone-spells-a-restored-historys-loss-entry,
+//!   a-capability-is-built-once-in-the-context-responsible-for-it).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
@@ -99,7 +115,8 @@
 //! folder and its state folder, its schema and the store as the cloud
 //! speaks it, its build, its queries, its commands, its limits, the path
 //! of `host.toml` or a sync of its own, the words of the cloud's heads, and
-//! its resident's name, its version and its log.
+//! its resident's name, its version and its log, and, at an opening, the
+//! ledger's head for the store and its event of a loss.
 #![deny(missing_docs)]
 
 pub mod check;
@@ -108,6 +125,7 @@ pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;
+pub mod restored;
 pub mod run;
 pub mod store;
 pub mod sync;
