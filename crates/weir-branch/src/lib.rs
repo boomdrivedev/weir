@@ -38,6 +38,10 @@
 //! (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
 //! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
 
+// The tests' one helper for a halt set mid-call, weir-bounded's own.
+#[cfg(test)]
+#[path = "../../weir-bounded/tests/processes/begun.rs"]
+mod begun;
 mod commit;
 mod git;
 pub mod keeper;

@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use nix::sys::signal::Signal;
 use process_wrap::std::{ChildWrapper, CommandWrap, KillOnDrop, ProcessGroup};
-use weir_bounded::{end_group, output_given, span, Ended, Halt, KILLED_FOR};
+use weir_bounded::{end_group, output_given, span, Count, Ended, Halt, KILLED_FOR};
 
 use super::owner::signal_group;
 use super::record::{self, Owner, Recorder};
@@ -157,6 +157,7 @@ impl Direct {
             grace,
             kept,
             &Halt::default(),
+            &Count::default(),
             |pid| leader = Some(pid),
         );
         if let Some(pid) = leader {
