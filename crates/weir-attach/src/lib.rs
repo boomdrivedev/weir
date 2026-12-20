@@ -46,8 +46,8 @@
 //!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
 //!   No file in the clear, error or debug form holds a byte of one
 //!   (no-record-of-weirs-holds-a-secret).
-//! - The crate makes six version 3 calls to the cloud's Worker, each
-//!   posted to `/host/v3/<call>`, the newest version of the calls and the
+//! - The crate makes six version 4 calls to the cloud's Worker, each
+//!   posted to `/host/v4/<call>`, the newest version of the calls and the
 //!   one whose bodies alone it sends and reads
 //!   (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
 //!   attach, sync token, forge token, file uploads, file downloads and the

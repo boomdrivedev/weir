@@ -20,7 +20,7 @@ use super::calls::{LIMIT, TIME};
 use super::key::{rfc_8032_key, MemoryStore};
 use super::statement::{example, verifies};
 use super::worker::{Answer, Worker};
-use crate::bodies::{check, v3, Body};
+use crate::bodies::{check, v4, Body};
 use crate::follows::follow_releases_within;
 use crate::policy::Policy;
 use crate::{write_attachment, CallError, Failure, FollowReleases, KeyName, KeyStore, Origin};
@@ -40,7 +40,7 @@ const ENVELOPE: &str = "eyJwYXlsb2FkX3R5cGUiOiJhcHBsaWNhdGlvbi92bmQuaW4tdG90bytq
 /// The published schema's example `at` of `FollowReleasesAnswer`, as the
 /// generated Rust holds it, its repository `example/app`.
 pub(crate) fn published(at: usize) -> Value {
-    let text = v3::SCHEMA
+    let text = v4::SCHEMA
         .files
         .iter()
         .find(|(name, _)| *name == "FollowReleasesAnswer")
@@ -130,7 +130,7 @@ async fn a_follows_read() {
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
     assert_eq!(request.method, "POST");
-    assert_eq!(request.path, "/host/v3/follow-releases");
+    assert_eq!(request.path, "/host/v4/follow-releases");
     assert_eq!(
         request.json(),
         json!({"drive": DRIVE, "follow": FOLLOW, "repository": REPOSITORY})

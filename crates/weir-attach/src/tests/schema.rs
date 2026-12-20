@@ -1,6 +1,6 @@
 //! The calls' bodies, defined by the published schema of calls
 //! `calls/host` at the commit weir pins, whose folder weir's shell names in
-//! `WEIR_PUBLISHED_SCHEMAS`: each body of version 3, the version whose
+//! `WEIR_PUBLISHED_SCHEMAS`: each body of version 4, the version whose
 //! bodies the crate sends and reads, is closed to unknown fields and
 //! carries the limits that the Worker checks
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
@@ -87,12 +87,14 @@ fn the_schema_read() {
     let schema = schema();
     assert_eq!(schema.form, Form::Calls);
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
-    assert_eq!(numbers, [1, 2, 3]);
-    let version = &schema.versions[2];
+    assert_eq!(numbers, [1, 2, 3, 4]);
+    let version = &schema.versions[3];
     let bodies: Vec<&str> = version.events.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(
         bodies,
         [
+            "AgentIdentityAnswer",
+            "AgentIdentityRequest",
             "AttachAnswer",
             "AttachRequest",
             "FileDownloadsAnswer",
@@ -103,6 +105,10 @@ fn the_schema_read() {
             "FollowReleasesRequest",
             "ForgeTokenAnswer",
             "ForgeTokenRequest",
+            "JoinAnswer",
+            "JoinRequest",
+            "LocalLedgerAnswer",
+            "LocalLedgerRequest",
             "MachineKeyAnswer",
             "MachineKeyRequest",
             "Refusal",
@@ -123,9 +129,13 @@ fn the_schema_read() {
             "expires_at",
             "fingerprint",
             "follow",
+            "ledger_size",
+            "local_entry",
+            "member",
             "repository",
             "revision",
             "size",
+            "sshsig",
             "store"
         ]
     );
@@ -521,10 +531,20 @@ fn the_version_written_is_stable() {
         .iter()
         .map(|version| (version.number, version.mark))
         .collect();
-    assert_eq!(VERSION, 3);
+    assert_eq!(VERSION, 4);
     assert!(
         marks.contains(&(VERSION, Some(Mark::Stable))),
         "the pinned copy does not mark version {VERSION} stable: {marks:?}"
+    );
+    let newer: Vec<u32> = marks
+        .iter()
+        .map(|(number, _)| *number)
+        .filter(|number| *number > VERSION)
+        .collect();
+    assert_eq!(
+        newer,
+        Vec::<u32>::new(),
+        "the pinned copy holds a version newer than {VERSION}"
     );
 }
 

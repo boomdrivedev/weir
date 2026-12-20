@@ -3,9 +3,9 @@
 //! weir pins, whose folder weir's shell names in `WEIR_PUBLISHED_SCHEMAS`
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 //! The generator writes each version of the pinned set, and the crate
-//! sends and reads the bodies of version 3 alone, the newest
+//! sends and reads the bodies of version 4 alone, the newest
 //! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
-//! it posts each call to `/host/v3/<call>`. The statement keeps its form,
+//! it posts each call to `/host/v4/<call>`. The statement keeps its form,
 //! `<word>.v1 <name>`, at every version of the calls, and the socket's
 //! upgrade keeps `/host/v1/connect`.
 //!
@@ -24,7 +24,7 @@
 #[path = "bodies/mod.rs"]
 mod written;
 
-pub(crate) use written::v3;
+pub(crate) use written::v4;
 
 use serde_json::Value;
 use weir_instance::Refused;
@@ -34,10 +34,10 @@ use weir_instance::Refused;
 /// one that the pinned published copy marks stable, which a test holds
 /// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format,
 /// each-tool-offers-only-schema-versions-the-cloud-speaks). The types it
-/// names are the version's own, `v3`.
-pub(crate) const VERSION: u32 = 3;
+/// names are the version's own, `v4`.
+pub(crate) const VERSION: u32 = 4;
 
-/// A version 3 request or answer body that the crate sends or reads. Each
+/// A version 4 request or answer body that the crate sends or reads. Each
 /// has its own file in the version of the published schema of calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Body {
@@ -57,7 +57,7 @@ pub(crate) enum Body {
 }
 
 impl Body {
-    /// Every version 3 body that the crate sends or reads.
+    /// Every version 4 body that the crate sends or reads.
     #[cfg(test)]
     pub(crate) const ALL: [Body; 13] = [
         Body::AttachRequest,
@@ -95,7 +95,7 @@ impl Body {
     }
 }
 
-/// Checks `value` against the version 3 JSON Schema of `body`, through
+/// Checks `value` against the version 4 JSON Schema of `body`, through
 /// the generated `check`. When the check fails, the error lists each
 /// failing location and the keyword that failed there, and none of the
 /// value itself, since a body may contain a code or a token.

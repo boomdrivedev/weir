@@ -25,7 +25,7 @@ written only by `weir schema gen`, never by hand.
   writes from the new pin, `v4.rs` among it. True when
   `devenv shell -- moon run attach:test-files -- tests::schema::the_committed_rust`
   and `devenv shell -- moon run root:lint-yaml` pass.
-- [ ] 1.2 weir-attach speaks host calls version 4 (design 2):
+- [x] 1.2 weir-attach speaks host calls version 4 (design 2):
   `bodies.rs` takes `written::v4` in place of `written::v3`, `VERSION` is
   4, and each module that names `v3::` names `v4::`; every doc of the
   crate that names version 3 or `/host/v3/`, `bodies.rs`, `calls.rs`,

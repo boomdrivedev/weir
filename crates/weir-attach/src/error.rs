@@ -11,7 +11,7 @@ use crate::attachment::AttachmentError;
 use crate::key::KeyError;
 use crate::policy::LONGEST_WAIT;
 
-/// A version 3 call to the cloud's Worker, posted to `/host/v3/<call>`:
+/// A version 4 call to the cloud's Worker, posted to `/host/v4/<call>`:
 /// the crate makes the calls of the newest version alone
 /// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
 /// Its statement keeps the form `<word>.v1 <name>` at every version of the
@@ -22,19 +22,19 @@ use crate::policy::LONGEST_WAIT;
 /// (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
-    /// `POST /host/v3/attach`.
+    /// `POST /host/v4/attach`.
     Attach,
-    /// `POST /host/v3/sync-token`.
+    /// `POST /host/v4/sync-token`.
     SyncToken,
-    /// `POST /host/v3/forge-token`.
+    /// `POST /host/v4/forge-token`.
     ForgeToken,
-    /// `POST /host/v3/file-uploads`, made on a store's sync token with no
+    /// `POST /host/v4/file-uploads`, made on a store's sync token with no
     /// statement.
     FileUploads,
-    /// `POST /host/v3/file-downloads`, made on a store's sync token with no
+    /// `POST /host/v4/file-downloads`, made on a store's sync token with no
     /// statement.
     FileDownloads,
-    /// `POST /host/v3/follow-releases`, a host's read of one follow's
+    /// `POST /host/v4/follow-releases`, a host's read of one follow's
     /// releases, under a statement over the following drive, the follow and
     /// the repository.
     FollowReleases,
@@ -53,7 +53,7 @@ impl Call {
         }
     }
 
-    /// The call's path under `<origin>/host/v3/`.
+    /// The call's path under `<origin>/host/v4/`.
     pub(crate) fn path(self) -> &'static str {
         match self {
             Call::Attach => "attach",
