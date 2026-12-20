@@ -136,7 +136,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
 
 ## 3. weir-resident's take of a ledger head
 
-- [ ] 3.1 The judge of a head (design 6) is one pure function over the
+- [x] 3.1 The judge of a head (design 6) is one pure function over the
   copy's synced events as `weir_tree::Event`s, the last head's size and
   root or none, and the new head's, computing roots with
   `weir_tree::chain_of` alone. weir-resident takes `weir-tree` by path,
