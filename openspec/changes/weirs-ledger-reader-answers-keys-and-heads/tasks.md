@@ -116,7 +116,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
 
 ## 4. weir-ledger's one read
 
-- [ ] 4.1 weir-ledger takes `weir-tree`, `weir-sign`, `weir-attach` and
+- [x] 4.1 weir-ledger takes `weir-tree`, `weir-sign`, `weir-attach` and
   `ssh-key` as dependencies, and `weir-resident` with the feature `kit`
   and `weir-sign` with the feature `soft` as dev-dependencies, each with
   its reason. Its package description names the keys and the store

@@ -3716,6 +3716,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "ssh-key",
  "tempfile",
  "time",
  "tokio",
@@ -3724,6 +3725,8 @@ dependencies = [
  "weir-instance",
  "weir-resident",
  "weir-schema",
+ "weir-sign",
+ "weir-tree",
 ]
 
 [[package]]
