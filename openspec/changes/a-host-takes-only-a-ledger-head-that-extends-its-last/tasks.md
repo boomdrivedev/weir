@@ -47,7 +47,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   it rests on and the domain as the caller's, and no word that names a
   tool. True when `devenv shell -- moon run tree:lint` and
   `devenv shell -- moon run tree:build-wasm` pass.
-- [ ] 1.3 `src/tests/` holds the moved tests, lines 1166 to 1917, with
+- [x] 1.3 `src/tests/` holds the moved tests, lines 1166 to 1917, with
   design 1's renames (`notes_d1`, `NotesStore`, the domain
   `example.dev`, the cloud's test cited by role) and
   `head_verifier_key_is_the_clouds_vector` as design 1 gives it; Boom's

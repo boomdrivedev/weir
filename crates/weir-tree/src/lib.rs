@@ -739,3 +739,6 @@ fn included(alone: &Included, at: &[TreeHash]) -> Answer {
         alone.size
     ))
 }
+
+#[cfg(test)]
+mod tests;
