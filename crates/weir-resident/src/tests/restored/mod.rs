@@ -57,6 +57,17 @@ const COPY: &str = "token-copy";
 /// The token of the writer, which puts its notes on the object.
 const WRITER: &str = "token-writer";
 
+/// A single-threaded runtime with a paused clock, whose clock jumps to the
+/// next timer when it has nothing to do, so a test waits out a backoff in
+/// no real time. The fake cloud answers on 127.0.0.1 in the same runtime.
+fn paused() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .expect("a runtime")
+}
+
 /// A source that gives the one token `.0` at each ask, valid for fifteen
 /// minutes.
 struct Named(&'static str);

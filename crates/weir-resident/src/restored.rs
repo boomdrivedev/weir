@@ -33,13 +33,13 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use futures::StreamExt;
 use livestore_core::GlobalEvent;
-use livestore_sync::{PageInfo, PullCursor, PullOptions, SyncBackend};
+use livestore_sync::{Backoff, PageInfo, PullCursor, PullOptions, Random, StdRandom, SyncBackend};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use time::OffsetDateTime;
@@ -211,6 +211,13 @@ async fn recorded(store: &OpenStore, lost: Option<&Lost>, entry: Entry) -> Resul
 /// waiting events on them and pushes them; otherwise it keeps the sync
 /// held while the store is open
 /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+///
+/// A try that does not reach the object, a connection, a pull's failure or
+/// an answer that ends before it says that no more remain, is the sync's
+/// last error, and the proof tries again on LiveStore's backoff with
+/// jitter, a second at first and at most 30 seconds, as the watch's kept
+/// socket does, until it reaches the object or the store shuts
+/// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
 async fn prove(side: ProofSide, history: Vec<Event>, restored: HeadAt, ledger: HeadAt) {
     let ProofSide {
         store,
@@ -219,20 +226,41 @@ async fn prove(side: ProofSide, history: Vec<Event>, restored: HeadAt, ledger: H
         memory,
         halt,
     } = side;
-    let backend = tokio::select! {
+    let made = tokio::select! {
         () = halt.wait() => return,
         made = made.wait_for(Option::is_some) => match made {
-            Ok(made) => made.as_ref().and_then(Weak::upgrade),
+            Ok(made) => made.clone(),
             Err(_) => None,
         },
     };
-    let Some(backend) = backend else {
+    let Some(made) = made else {
         return;
     };
-    let Ok(pulled) = pulled(&backend, restored, ledger, &halt).await else {
-        return;
+    let backoff = Backoff::default();
+    let mut attempt: u32 = 0;
+    let pulled = loop {
+        // The backend lives as long as the leader, and the proof holds it
+        // only for a try, so the store's end finds its databases free.
+        let Some(backend) = made.upgrade() else {
+            return;
+        };
+        match pulled(&backend, restored, ledger, &halt).await {
+            Ok(pulled) => break pulled,
+            Err(Unreached::Halted) => return,
+            Err(Unreached::Failed(why)) => memory.failed(format!(
+                "the proof of the restored copy {store} did not reach its object: {why}"
+            )),
+        }
+        drop(backend);
+        attempt = attempt.saturating_add(1);
+        let pause = backoff
+            .delay(attempt)
+            .mul_f64(StdRandom.next_between(0.8, 1.2));
+        tokio::select! {
+            () = halt.wait() => return,
+            () = tokio::time::sleep(pause) => {}
+        }
     };
-    drop(backend);
     let events: Vec<Event> = history.into_iter().chain(pulled).collect();
     let why = match judged(&events, ledger, &[]) {
         Judged::Stands => {
@@ -313,21 +341,29 @@ impl fmt::Display for RestoreRefusal {
     }
 }
 
+/// Why a try of a proof did not end with the object's events.
+enum Unreached {
+    /// The store's halt ended it.
+    Halted,
+    /// It did not reach the object, in these words.
+    Failed(String),
+}
+
 /// The object's events after `restored`, pulled through `backend` past the
 /// hold, with no live pull, until they reach the size of `ledger` or the
-/// object has no more, each read as the tree's crate reads an event; or
-/// the words of the try that did not reach the object, or of the store's
-/// halt, which ends each call.
+/// object says that no more remain, each read as the tree's crate reads an
+/// event; or why the try did not reach the object, or the store's halt,
+/// which ends each call.
 async fn pulled(
     backend: &Arc<dyn SyncBackend>,
     restored: HeadAt,
     ledger: HeadAt,
     halt: &Halt,
-) -> Result<Vec<Event>, String> {
-    let shut = || "the store shut while its proof waited".to_string();
+) -> Result<Vec<Event>, Unreached> {
+    let failed = |error: &dyn fmt::Display| Unreached::Failed(error.to_string());
     tokio::select! {
-        () = halt.wait() => return Err(shut()),
-        connected = backend.connect() => connected.map_err(|error| error.to_string())?,
+        () = halt.wait() => return Err(Unreached::Halted),
+        connected = backend.connect() => connected.map_err(|error| failed(&error))?,
     }
     let cursor = PullCursor {
         event_sequence_number: i64::try_from(restored.size).unwrap_or(i64::MAX),
@@ -338,13 +374,15 @@ async fn pulled(
     let mut events = Vec::new();
     loop {
         let item = tokio::select! {
-            () = halt.wait() => return Err(shut()),
+            () = halt.wait() => return Err(Unreached::Halted),
             item = pulls.next() => item,
         };
         let Some(item) = item else {
-            return Ok(events);
+            return Err(failed(
+                &"the object's answer ended before it said that no more of its events remain",
+            ));
         };
-        let item = item.map_err(|error| error.to_string())?;
+        let item = item.map_err(|error| failed(&error))?;
         events.extend(
             item.batch
                 .into_iter()

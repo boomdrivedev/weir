@@ -284,7 +284,6 @@ impl Object {
 
     /// Refuses the next `count` upgrades of the client of `token` with
     /// `status`, and takes each after them.
-    #[allow(dead_code)]
     pub(crate) fn refuse_upgrades_of(&self, token: &str, count: usize, status: u16) {
         self.state()
             .refusing
@@ -306,7 +305,6 @@ impl Object {
 
     /// How many upgrades of the client of `token` the object had, refused
     /// or taken.
-    #[allow(dead_code)]
     pub(crate) fn upgrades_of(&self, token: &str) -> usize {
         self.state()
             .upgrades

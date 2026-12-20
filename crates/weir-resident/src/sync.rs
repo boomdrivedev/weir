@@ -65,6 +65,26 @@
 //! session whose tables the tool reads, hold the object's events up to
 //! that head, as LiveStore's own pull brings them
 //! (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+//!
+//! The watch holds the store's sync from the leader's boot: while the hold
+//! is not gone, each connection, pull, push and ping of the leader's waits,
+//! and the watch opens no socket, so no event enters the store from the
+//! object and none leaves; the store's shut ends each wait. The opening
+//! lets the hold go at once where its tool gives no ledger head, where the
+//! store's history holds the ledger's head, and where a copy holds none of
+//! its object's events. A copy behind the ledger's head proves its
+//! restored history first: its proof, on the store's tracker, takes the
+//! backend that the watch wraps through the watch's slot, so its calls
+//! carry the store's own sync token on the leader's own socket, pulls the
+//! object's events after the restored head past the hold, with no live
+//! pull, and passes none to the leader. Where the restored events, then
+//! the object's, give the ledger head's root at its size, the hold goes,
+//! and the leader pulls, rebases its waiting events and pushes them; where
+//! they do not, the hold stays while the store is open. A try of the proof
+//! that does not reach the object is the sync's last error, and the proof
+//! tries again on LiveStore's backoff
+//! (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+//! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
 
 use std::fmt;
 use std::future::Future;

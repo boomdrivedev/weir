@@ -7,17 +7,21 @@
 //! fails refuses the restore and each later commit (restored-histories, "A
 //! synced store behind the ledger's head holds its sync until its proof",
 //! "A synced store's proof pulls its object's events and takes none", "A
-//! synced store whose proof fails is refused").
+//! synced store whose proof fails is refused"); and a proof that does not
+//! reach the object tries again on LiveStore's backoff until it does or
+//! the store shuts, on tokio's paused clock ("A proof that does not reach
+//! the object is tried again").
 
 use std::time::Duration;
 
 use serde_json::json;
 use weir_tree::TreeHash;
 
-use super::{upstream, within, Backup, Synced, COPY, STEP};
+use super::{paused, upstream, within, Backup, Synced, COPY, STEP};
 use crate::ledger_head::HeadAt;
 use crate::restored::{RestoreRefusal, Unproved};
 use crate::store::CommitError;
+use crate::tests::health::cloud;
 use crate::tests::object::Asked;
 use crate::tests::{note, runtime};
 
@@ -216,6 +220,55 @@ fn an_object_short_of_the_ledgers_head() {
         tokio::time::sleep(QUIET).await;
         assert_eq!(synced.object.pushes_of(COPY), Vec::<Vec<i64>>::new());
         copy.shut().await.unwrap();
+        synced.end().await;
+    });
+}
+
+#[test]
+fn a_proof_tried_again() {
+    paused().block_on(async {
+        let mut synced = Synced::new().await;
+        restored(&mut synced, 3, 2, false).await;
+        synced.object.refuse_upgrades_of(COPY, 2, 503);
+        let before = synced.object.upgrades_of(COPY);
+        let copy = synced.copy(Some(synced.head(5))).await.unwrap();
+        synced.holds(&copy, 5).await;
+        assert!(
+            synced.object.upgrades_of(COPY) - before >= 3,
+            "the proof did not try a third time"
+        );
+        assert!(
+            synced.object.asks_of(COPY).contains(&proofs_pull(3)),
+            "no pull of the proof"
+        );
+        let failure = cloud(&copy).last_error.expect("no failure of the proof");
+        assert!(failure.words.contains("proof"), "{failure:?}");
+        assert_eq!(copy.proof_side().unwrap().memory.restore_refusal(), None);
+        copy.shut().await.unwrap();
+        synced.end().await;
+    });
+}
+
+#[test]
+fn a_store_shut_while_its_proof_waits() {
+    paused().block_on(async {
+        let mut synced = Synced::new().await;
+        restored(&mut synced, 3, 2, false).await;
+        synced.object.refuse_upgrades_of(COPY, usize::MAX, 503);
+        let before = synced.object.upgrades_of(COPY);
+        let copy = synced.copy(Some(synced.head(5))).await.unwrap();
+        within(
+            STEP,
+            || synced.object.upgrades_of(COPY) - before >= 2,
+            "the proof's second try",
+        )
+        .await;
+        tokio::time::timeout(STEP, copy.shut())
+            .await
+            .expect("the shut did not return")
+            .unwrap();
+        assert_eq!(synced.object.pushes_of(COPY), Vec::<Vec<i64>>::new());
+        assert!(copy.leader().is_none(), "the shut store kept its leader");
         synced.end().await;
     });
 }

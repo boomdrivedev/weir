@@ -126,7 +126,7 @@ event `v2.HistoryRestored` of the tests' own schema
   and
   `devenv shell -- moon run resident:test-files -- tests::restored::proof::an_object_short_of_the_ledgers_head`
   pass.
-- [ ] 3.4 A try of the proof that does not reach the object is the sync's
+- [x] 3.4 A try of the proof that does not reach the object is the sync's
   last error, and the proof tries again on LiveStore's backoff with
   jitter, a second at first and at most 30 seconds, until it reaches the
   object or the store shuts (design 5, step 4). The doc of `sync.rs`
