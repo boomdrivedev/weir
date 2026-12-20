@@ -17,7 +17,7 @@ event `v2.HistoryRestored` of the tests' own schema
 
 ## 1. The store's head and the judge
 
-- [ ] 1.1 `src/restored.rs` is a module of the crate, with its doc
+- [x] 1.1 `src/restored.rs` is a module of the crate, with its doc
   (design 3): `roots_of` moves into it from `ledger_head.rs`, whose take
   calls it there; `HeadAt`'s doc names any log's head; and the judge,
   `judged(history, ledger, recorded)`, one pure function that answers

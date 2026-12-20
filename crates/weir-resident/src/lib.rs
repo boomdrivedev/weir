@@ -108,6 +108,7 @@ pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;
+pub mod restored;
 pub mod run;
 pub mod store;
 pub mod sync;
