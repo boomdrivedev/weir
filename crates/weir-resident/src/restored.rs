@@ -32,15 +32,21 @@
 //! stays on the host as it is, for a person to decide on.
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, Weak};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
+use futures::StreamExt;
+use livestore_core::GlobalEvent;
+use livestore_sync::{PageInfo, PullCursor, PullOptions, SyncBackend};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio_util::task::TaskTracker;
+use weir_bounded::Halt;
 use weir_tree::{chain_of, Document, Event, TreeHash};
 
 use crate::ledger_head::HeadAt;
-use crate::store::{Lost, OpenError, OpenStore, ReadError};
+use crate::store::{Lost, OpenError, OpenStore, ProofSide, ReadError};
 use crate::sync::Backend;
 
 /// How the judge of a store's history against the ledger's head came out.
@@ -102,6 +108,7 @@ pub(crate) async fn judge(
     mut store: OpenStore,
     ledger: HeadAt,
     lost: Option<&Lost>,
+    tasks: &TaskTracker,
 ) -> Result<OpenStore, OpenError> {
     let read = |error: ReadError| match error {
         ReadError::Shut { store } => OpenError::Log {
@@ -110,18 +117,23 @@ pub(crate) async fn judge(
         },
         ReadError::Log { store, why } => OpenError::Log { store, why },
     };
-    let judged = match recorded_by(&store, lost).and_then(|recorded| {
+    let read = match recorded_by(&store, lost).and_then(|recorded| {
         let history = store.history()?;
-        Ok(judged(&history, ledger, &recorded))
+        let judged = judged(&history, ledger, &recorded);
+        Ok((history, judged))
     }) {
-        Ok(judged) => judged,
+        Ok(read) => read,
         Err(error) => {
             let _ = store.shut().await;
             return Err(read(error));
         }
     };
+    let (history, judged) = read;
     match judged {
-        Judged::Stands => Ok(store),
+        Judged::Stands => {
+            store.let_go();
+            Ok(store)
+        }
         Judged::Behind { restored } if *store.backend() == Backend::None => {
             let entry = Entry { restored, ledger };
             match recorded(&store, lost, entry).await {
@@ -135,7 +147,17 @@ pub(crate) async fn judge(
                 }
             }
         }
-        Judged::Behind { .. } => Ok(store),
+        Judged::Behind { restored } => {
+            match store.proof_side() {
+                Some(side) if restored.size > 0 => {
+                    tasks.spawn(prove(side, history, restored, ledger));
+                }
+                // Every head extends the empty tree, so a copy that holds
+                // none of its object's events has nothing to prove.
+                _ => store.let_go(),
+            }
+            Ok(store)
+        }
         Judged::Refused { root } => {
             let id = store.id().to_string();
             let _ = store.shut().await;
@@ -170,6 +192,105 @@ async fn recorded(store: &OpenStore, lost: Option<&Lost>, entry: Entry) -> Resul
         .commit(vec![input])
         .await
         .map_err(|why| refused(why.to_string()))
+}
+
+/// The proof of a synced store's restored history, at `restored`, against
+/// the ledger's head `ledger`, on the store's tracker, ended at the store's
+/// halt. It takes the backend that LiveStore made through the watch's
+/// slot, and calls it past the hold, so its connection carries the store's
+/// own sync token from the store's own source, as each upgrade does. It
+/// connects, and pulls from the restored head's number with no live pull
+/// until it holds the events up to the ledger head's size or an answer
+/// says that no more remain, reading each as the tree's crate reads an
+/// event and passing none to the leader. It then judges the restored
+/// events, `history`, and then the object's: where they give the ledger
+/// head's root at its size, it ends the hold, and the leader's own pull
+/// takes the object's events after the restored head, rebases the store's
+/// waiting events on them and pushes them; otherwise it keeps the sync
+/// held while the store is open
+/// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+async fn prove(side: ProofSide, history: Vec<Event>, restored: HeadAt, ledger: HeadAt) {
+    let ProofSide {
+        hold,
+        mut made,
+        memory: _,
+        halt,
+    } = side;
+    let backend = tokio::select! {
+        () = halt.wait() => return,
+        made = made.wait_for(Option::is_some) => match made {
+            Ok(made) => made.as_ref().and_then(Weak::upgrade),
+            Err(_) => None,
+        },
+    };
+    let Some(backend) = backend else {
+        return;
+    };
+    let Ok(pulled) = pulled(&backend, restored, ledger, &halt).await else {
+        return;
+    };
+    drop(backend);
+    let events: Vec<Event> = history.into_iter().chain(pulled).collect();
+    match judged(&events, ledger, &[]) {
+        Judged::Stands => hold.let_go(),
+        Judged::Refused { .. } | Judged::Behind { .. } => hold.refuse(),
+    }
+}
+
+/// The object's events after `restored`, pulled through `backend` past the
+/// hold, with no live pull, until they reach the size of `ledger` or the
+/// object has no more, each read as the tree's crate reads an event; or
+/// the words of the try that did not reach the object, or of the store's
+/// halt, which ends each call.
+async fn pulled(
+    backend: &Arc<dyn SyncBackend>,
+    restored: HeadAt,
+    ledger: HeadAt,
+    halt: &Halt,
+) -> Result<Vec<Event>, String> {
+    let shut = || "the store shut while its proof waited".to_string();
+    tokio::select! {
+        () = halt.wait() => return Err(shut()),
+        connected = backend.connect() => connected.map_err(|error| error.to_string())?,
+    }
+    let cursor = PullCursor {
+        event_sequence_number: i64::try_from(restored.size).unwrap_or(i64::MAX),
+        metadata: None,
+    };
+    let mut pulls = backend.pull(Some(cursor), PullOptions { live: false });
+    let needed = ledger.size.saturating_sub(restored.size);
+    let mut events = Vec::new();
+    loop {
+        let item = tokio::select! {
+            () = halt.wait() => return Err(shut()),
+            item = pulls.next() => item,
+        };
+        let Some(item) = item else {
+            return Ok(events);
+        };
+        let item = item.map_err(|error| error.to_string())?;
+        events.extend(
+            item.batch
+                .into_iter()
+                .map(|item| tree_event(item.event_encoded)),
+        );
+        if events.len() as u64 >= needed || item.page_info == PageInfo::NoMore {
+            return Ok(events);
+        }
+    }
+}
+
+/// `event`, an event of the object's log, as the tree's crate reads it.
+fn tree_event(event: GlobalEvent) -> Event {
+    let number = |at: i64| u64::try_from(at).unwrap_or_default();
+    Event {
+        number: number(event.seq_num),
+        parent: number(event.parent_seq_num),
+        name: event.name,
+        args: event.args,
+        client: event.client_id,
+        session: event.session_id,
+    }
 }
 
 /// The ledger head that each loss entry of `store`'s log names, each event

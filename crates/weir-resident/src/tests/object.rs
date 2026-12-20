@@ -318,7 +318,6 @@ impl Object {
 
     /// Each pull and each push of the client of `token` that the object
     /// took, in their order.
-    #[allow(dead_code)]
     pub(crate) fn asks_of(&self, token: &str) -> Vec<Asked> {
         self.state()
             .asks
@@ -330,7 +329,6 @@ impl Object {
 
     /// The numbers of the events of each push of the client of `token` that
     /// the object took, whether it answered it or not.
-    #[allow(dead_code)]
     pub(crate) fn pushes_of(&self, token: &str) -> Vec<Vec<i64>> {
         self.asks_of(token)
             .into_iter()

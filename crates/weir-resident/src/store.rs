@@ -117,7 +117,9 @@ use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
 use crate::ledger_head::{HeadAt, HeadError, HeadTake};
 use crate::restored::{self, Loss};
-use crate::sync::{backend_of, install_tls, leader_sync, Attached, Backend, Given, TokenSource};
+use crate::sync::{
+    backend_of, install_tls, leader_sync, Attached, Backend, Given, Holding, SyncHold, TokenSource,
+};
 
 /// The name of the store whose copy is the account's ledger, `ledger`. It
 /// opens through [`Opening::ledger`] with the account's id in place of a
@@ -836,6 +838,19 @@ struct HealthSources {
     states: watch::Receiver<SyncState>,
     /// The store's own source of sync tokens and the token its sync holds.
     source: Arc<TokenSource>,
+    /// The hold on its sync, and the backend that LiveStore made.
+    holding: Holding,
+}
+
+/// What the proof of a restored copy reads of the open store, each part its
+/// own, so that the proof runs on the store's tracker past the opening: the
+/// hold on its sync, the backend that LiveStore made, the memory of its
+/// sync and its halt.
+pub(crate) struct ProofSide {
+    pub(crate) hold: SyncHold,
+    pub(crate) made: watch::Receiver<Option<std::sync::Weak<dyn livestore_sync::SyncBackend>>>,
+    pub(crate) memory: Arc<Memory>,
+    pub(crate) halt: Halt,
 }
 
 /// What a take of a ledger copy's head reads of the open store: the
@@ -1035,11 +1050,12 @@ pub(crate) async fn open_with(
         return Err(livestore("its leader did not boot".to_string()));
     };
 
-    let health = synced.map(|(memory, source)| HealthSources {
-        memory,
+    let health = synced.map(|synced| HealthSources {
+        memory: synced.memory,
         connected: leader.is_connected(),
         states: leader.sync_state(),
-        source,
+        source: synced.source,
+        holding: synced.holding,
     });
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
@@ -1069,8 +1085,11 @@ pub(crate) async fn open_with(
         loss: None,
     };
     match opening.ledger_head {
-        None => Ok(store),
-        Some(ledger) => restored::judge(store, ledger, opening.lost.as_ref()).await,
+        None => {
+            store.let_go();
+            Ok(store)
+        }
+        Some(ledger) => restored::judge(store, ledger, opening.lost.as_ref(), tasks).await,
     }
 }
 
@@ -1111,6 +1130,27 @@ impl OpenStore {
     /// Keeps `loss` as the loss that the store's opening recorded.
     pub(crate) fn lost(&mut self, loss: Loss) {
         self.loss = Some(loss);
+    }
+
+    /// Ends the hold on the store's sync, where it has a backend, so the
+    /// sync goes on as any sync does.
+    pub(crate) fn let_go(&self) {
+        if let Some(sources) = &self.health {
+            sources.holding.hold.let_go();
+        }
+    }
+
+    /// What the proof of a restored copy reads of the store, or none where
+    /// the store has no backend: the hold on its sync with the backend that
+    /// LiveStore made, the memory of its sync, and its halt.
+    pub(crate) fn proof_side(&self) -> Option<ProofSide> {
+        let sources = self.health.as_ref()?;
+        Some(ProofSide {
+            hold: sources.holding.hold.clone(),
+            made: sources.holding.made.clone(),
+            memory: sources.memory.clone(),
+            halt: self.halt.clone(),
+        })
     }
 
     /// The store's sync health now, read with no call to the network:

@@ -92,7 +92,7 @@ event `v2.HistoryRestored` of the tests' own schema
   of a client's upgrades with a status, takes an event in place of one of
   its log, and records each push that it takes; its doc says so
   (design 8). True when `devenv shell -- moon run resident:lint` passes.
-- [ ] 3.2 The watch holds the sync (design 5): its hold is held, gone or
+- [x] 3.2 The watch holds the sync (design 5): its hold is held, gone or
   refused; while it is not gone, `connect`, `pull` and `push` wait and
   `kept_open` opens no socket, each wait ended at the store's halt. The
   opening of a store with a backend holds the sync from the leader's
