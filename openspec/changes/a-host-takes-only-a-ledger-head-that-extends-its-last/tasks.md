@@ -99,7 +99,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   `attach`, `resident` and `ledger` take `/crates/weir-tree/**/*`. True
   when `devenv shell -- moon run attach:test-files -- tests::schema` and
   `devenv shell -- moon run attach:test-files -- tests::names` pass.
-- [ ] 2.2 `HeadWords::new(domain, word)` takes the words of the cloud's
+- [x] 2.2 `HeadWords::new(domain, word)` takes the words of the cloud's
   heads and checks their form before any call (design 2), exported by
   the crate. `tests/head_key.rs` holds "The words of the tests"
   (`the_words_of_the_tests`) and "A word of no form"

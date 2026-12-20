@@ -17,6 +17,7 @@ mod calls;
 mod downloads;
 mod drives;
 mod follows;
+mod head_key;
 mod id_key;
 #[cfg(unix)]
 mod joins;
