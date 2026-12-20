@@ -78,7 +78,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
 - [x] 1.5 Each crate that `weir-tree` takes in is under a licence of
   `deny.toml`'s list. True when
   `devenv shell -- moon run root:lint-licenses` passes.
-- [ ] 1.6 `CLAUDE.md`'s `check-fast` row, `.moon/workspace.yml`'s comment
+- [x] 1.6 `CLAUDE.md`'s `check-fast` row, `.moon/workspace.yml`'s comment
   and `rust-toolchain.toml`'s comment name weir-tree's build for
   wasm32-unknown-unknown, `tree:build-wasm`, beside weir-drive-id's,
   and its reason: timber's page and Boom's judge run the tree there.

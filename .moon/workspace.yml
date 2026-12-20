@@ -8,8 +8,9 @@
 #                 commit through the hooks, the toolchain's pins, the
 #                 specs read strictly, each open change as it would
 #                 archive, each crate's format, lint, typecheck and
-#                 tests, and weir-drive-id's build for
-#                 wasm32-unknown-unknown: seconds
+#                 tests, and the builds for wasm32-unknown-unknown of
+#                 weir-drive-id and of weir-tree, whose tree timber's
+#                 page and Boom's judge run there: seconds
 # Each crate is a project of its own, holding its own checks
 # (each-part-is-a-moon-project); the root holds what spans the tree. No
 # task reads a Markdown file of the tree's own but OpenSpec's validation
