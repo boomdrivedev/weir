@@ -55,6 +55,22 @@
 //! gives LiveStore no snapshot of tables and deletes no event, so a store's
 //! tables on its host come from its own log alone
 //! (compaction-moves-old-events-to-the-archive).
+//!
+//! An account's ledger copy whose backend is the cloud's object takes its
+//! ledger's signed head when its tool asks
+//! ([`OpenStore::take_ledger_head`]): it checks the head that the snapshot
+//! ask answers under the cloud's key, against the copy's origin, the
+//! snapshot's event and its own synced events, and takes it only where it
+//! extends the last head taken
+//! (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+//! a-hosts-snapshot-ask-cuts-its-account-ledger). The last head taken lies
+//! in the copy's folder, its note as the cloud signed it, written whole as
+//! the client id is, so it survives the store's shut and a new opening,
+//! and the store's one leader is its one writer. A head refused is named
+//! in the take's answer and in the store's health
+//! (a-refused-push-waits-on-its-copy-and-is-shown). The take is
+//! weir-resident's, the one weir crate that keeps state
+//! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state).
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};

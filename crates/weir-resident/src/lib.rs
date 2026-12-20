@@ -41,6 +41,18 @@
 //!   build's tables from the store's own log
 //!   (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
 //!   a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+//! - **The ledger's head** ([`ledger_head`]): an account's ledger copy
+//!   takes its ledger's signed head, which the snapshot ask cuts, only
+//!   where the head's signature checks under the cloud's key, its origin
+//!   and size are the copy's, and the copy's own synced events give it and
+//!   the last head it took, which it keeps in its folder through its shut
+//!   and a new opening; a head that the events do not give is refused and
+//!   named in the copy's health until a take takes a head. The tree that
+//!   checks it is `weir_tree`'s
+//!   (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+//!   a-hosts-snapshot-ask-cuts-its-account-ledger,
+//!   weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//!   a-capability-is-built-once-in-the-context-responsible-for-it).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
@@ -86,8 +98,8 @@
 //! The crate names no tool: the tool gives its store's name, its data
 //! folder and its state folder, its schema and the store as the cloud
 //! speaks it, its build, its queries, its commands, its limits, the path
-//! of `host.toml` or a sync of its own, and its resident's name, its
-//! version and its log.
+//! of `host.toml` or a sync of its own, the words of the cloud's heads, and
+//! its resident's name, its version and its log.
 #![deny(missing_docs)]
 
 pub mod check;

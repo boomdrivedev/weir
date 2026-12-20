@@ -203,7 +203,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   a refusal" (`a_take_that_fails_after_a_refusal`). True when
   `devenv shell -- moon run resident:test-files -- tests::ledger_head`
   passes.
-- [ ] 3.7 The docs of weir-resident's crate, of `store.rs` and of
+- [x] 3.7 The docs of weir-resident's crate, of `store.rs` and of
   `health.rs` name the take, the kept head and the head refusal, and the
   claims they rest on. True when
   `devenv shell -- moon run resident:lint` and
