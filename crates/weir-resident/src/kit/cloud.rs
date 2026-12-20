@@ -174,11 +174,20 @@ struct State {
 
 /// A pull or a push that the object took.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Asked {
+pub enum Asked {
     /// A pull: its cursor's number, and whether it is live.
-    Pull { from: Option<i64>, live: bool },
+    Pull {
+        /// The number of the event at the pull's cursor, or none for a
+        /// pull from the log's start.
+        from: Option<i64>,
+        /// Whether the pull is live.
+        live: bool,
+    },
     /// A push: the number of each of its events.
-    Push { numbers: Vec<i64> },
+    Push {
+        /// The number of each of the push's events, in its order.
+        numbers: Vec<i64>,
+    },
 }
 
 /// What the object answers at its key's address and to a snapshot ask.
@@ -381,7 +390,7 @@ impl Cloud {
 
     /// Refuses the next `count` upgrades of the client of `token` with
     /// `status`, and takes each after them.
-    pub(crate) fn refuse_upgrades_of(&self, token: &str, count: usize, status: u16) {
+    pub fn refuse_upgrades_of(&self, token: &str, count: usize, status: u16) {
         self.state()
             .refusing
             .insert(token.to_string(), (count, status));
@@ -390,7 +399,7 @@ impl Cloud {
     /// Takes the arguments `args` in place of those of its event `number`,
     /// as a log that another history wrote, so each later pull and each
     /// head over the log has it.
-    pub(crate) fn take_in_place(&self, number: i64, args: Value) {
+    pub fn take_in_place(&self, number: i64, args: Value) {
         let mut state = self.state();
         let event = state
             .events
@@ -402,7 +411,7 @@ impl Cloud {
 
     /// How many upgrades of the client of `token` the object had, refused
     /// or taken.
-    pub(crate) fn upgrades_of(&self, token: &str) -> usize {
+    pub fn upgrades_of(&self, token: &str) -> usize {
         self.state()
             .upgrades
             .iter()
@@ -412,7 +421,7 @@ impl Cloud {
 
     /// Each pull and each push of the client of `token` that the object
     /// took, in their order.
-    pub(crate) fn asks_of(&self, token: &str) -> Vec<Asked> {
+    pub fn asks_of(&self, token: &str) -> Vec<Asked> {
         self.state()
             .asks
             .iter()
@@ -423,7 +432,7 @@ impl Cloud {
 
     /// The numbers of the events of each push of the client of `token` that
     /// the object took, whether it answered it or not.
-    pub(crate) fn pushes_of(&self, token: &str) -> Vec<Vec<i64>> {
+    pub fn pushes_of(&self, token: &str) -> Vec<Vec<i64>> {
         self.asks_of(token)
             .into_iter()
             .filter_map(|asked| match asked {

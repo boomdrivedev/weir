@@ -113,6 +113,14 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   name the fake cloud, the two reads and the claims they rest on. True
   when `devenv shell -- moon run resident:test-files -- tests::names`
   and `devenv shell -- moon run resident:lint` pass.
+- [x] 3.6 The tests of a restored history, which the base gives, take
+  `kit::Cloud` and `kit::cloud::Asked` in place of `tests::object`. The
+  fake cloud's record of each upgrade, pull and push, its refusal of a
+  client's upgrades and its event taken in place, which come with them,
+  are `pub`, `Asked` and each of its fields with a doc (design 11). True
+  when `devenv shell -- moon run resident:lint` and
+  `devenv shell -- moon run resident:test-files -- tests::restored`
+  pass.
 
 ## 4. weir-ledger's one read
 

@@ -18,11 +18,11 @@ use serde_json::json;
 use weir_tree::TreeHash;
 
 use super::{paused, upstream, within, Backup, Synced, COPY, STEP};
+use crate::kit::cloud::Asked;
 use crate::ledger_head::HeadAt;
 use crate::restored::{RestoreRefusal, Unproved};
 use crate::store::CommitError;
 use crate::tests::health::cloud;
-use crate::tests::object::Asked;
 use crate::tests::{note, runtime};
 
 /// How long a test waits to see that the object takes no push.
