@@ -194,7 +194,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   kept head that does not read" (`a_kept_head_that_does_not_read`). True
   when `devenv shell -- moon run resident:test-files -- tests::ledger_head`
   passes.
-- [ ] 3.6 `CloudSync` gains `head_refusal`, which the health's memory
+- [x] 3.6 `CloudSync` gains `head_refusal`, which the health's memory
   keeps with the time on the store's clock, replaced by a later
   refusal and dropped by a head taken (design 7); each place that builds
   a `CloudSync` gives it. `tests/ledger_head.rs` holds "A refused head in
