@@ -147,10 +147,17 @@ fn serve(
         Some(Answer::Silent) | None => (500, Vec::new(), b"{}".to_vec()),
     };
     let mut stream = stream;
+    // An answer whose headers name its type is of that type alone.
+    let typed = extra
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("content-type"));
     let mut head = format!(
-        "HTTP/1.1 {status} Answer\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n",
+        "HTTP/1.1 {status} Answer\r\ncontent-length: {}\r\nconnection: close\r\n",
         body.len()
     );
+    if !typed {
+        head.push_str("content-type: application/json\r\n");
+    }
     for (name, value) in extra {
         head.push_str(&format!("{name}: {value}\r\n"));
     }

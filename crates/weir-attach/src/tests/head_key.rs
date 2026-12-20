@@ -3,7 +3,16 @@
 //! weirs-test-code-names-no-tool-either), and the read of the cloud's
 //! tree-head key at its origin.
 
-use crate::{CallError, HeadWords};
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+use weir_bounded::Halt;
+use weir_tree::HeadKey;
+
+use super::calls::LIMIT;
+use super::worker::{Answer, Worker};
+use crate::head_key::tree_head_key_within;
+use crate::policy::Policy;
+use crate::{CallError, Failure, HeadWords, Origin};
 
 /// The words of the tests' heads.
 pub(crate) fn words() -> HeadWords {
@@ -41,4 +50,101 @@ fn a_word_of_no_form() {
         assert!(words.starts_with(named), "{domain} {word}: {words}");
     }
     assert!(HeadWords::new("example.dev", "ex-ample-2").is_ok());
+}
+
+/// The served line of the cloud's local stage's vector key.
+const LINE: &str = "AX8jjWR1nVV/kJTZiZ+he/POZnBVf/C63yeHFy4zT9Pi";
+
+/// A 200 answer of `kind` with `body`.
+fn served(kind: &str, body: &str) -> Answer {
+    Answer::Raw(
+        200,
+        vec![("content-type".into(), kind.into())],
+        body.as_bytes().to_vec(),
+    )
+}
+
+/// Reads the key from `worker` with the tests' words, under the family's
+/// policy and `halt`.
+async fn read_with(worker: &Worker, halt: &Halt) -> Result<HeadKey, CallError> {
+    let origin = Origin::read(&worker.origin).unwrap();
+    tree_head_key_within(&origin, &words(), halt, LIMIT, &Policy::default()).await
+}
+
+/// Reads the key from `worker` with the tests' words, under the family's
+/// policy.
+async fn read(worker: &Worker) -> Result<HeadKey, CallError> {
+    read_with(worker, &Halt::default()).await
+}
+
+#[tokio::test]
+async fn the_key_served() {
+    let worker = Worker::start(vec![served("text/plain", &format!("{LINE}\n"))]);
+    let key = read(&worker).await.unwrap();
+    assert_eq!(key, HeadKey::served(LINE).unwrap());
+    let requests = worker.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].method, "GET");
+    assert_eq!(requests[0].path, "/.well-known/example/tree-head-key");
+    assert_eq!(requests[0].header("authorization"), None);
+    // The line with no newline, and a type with its charset, read alike.
+    let worker = Worker::start(vec![served("text/plain; charset=utf-8", LINE)]);
+    assert_eq!(read(&worker).await.unwrap(), key);
+}
+
+#[tokio::test]
+async fn a_key_served_as_json() {
+    let worker = Worker::start(vec![served("application/json", &format!("\"{LINE}\""))]);
+    let error = read(&worker).await.unwrap_err();
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    let words = error.to_string();
+    assert!(words.contains("the read of the tree-head key"), "{words}");
+    assert!(words.contains("application/json"), "{words}");
+    assert_eq!(worker.requests().len(), 1);
+    // Two lines are no key either.
+    let worker = Worker::start(vec![served("text/plain", &format!("{LINE}\n{LINE}\n"))]);
+    let words = read(&worker).await.unwrap_err().to_string();
+    assert!(words.contains("more than one line"), "{words}");
+}
+
+#[tokio::test]
+async fn a_key_of_31_bytes() {
+    let short = STANDARD.encode([&[1u8][..], &[7; 31]].concat());
+    let worker = Worker::start(vec![served("text/plain", &format!("{short}\n"))]);
+    let error = read(&worker).await.unwrap_err();
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    let words = error.to_string();
+    assert!(words.contains("a key of 31 bytes"), "{words}");
+}
+
+#[tokio::test]
+async fn no_key_at_the_address() {
+    let worker = Worker::start(vec![Answer::Raw(404, Vec::new(), Vec::new())]);
+    let error = read(&worker).await.unwrap_err();
+    let words = error.to_string();
+    assert!(words.contains("the read of the tree-head key"), "{words}");
+    assert!(words.contains("404"), "{words}");
+    assert!(!error.is_tried_again(), "{error:?}");
+    assert_eq!(worker.requests().len(), 1, "the read was tried again");
+}
+
+#[tokio::test]
+async fn a_halted_read_of_the_key() {
+    let worker = Worker::start(vec![Answer::Silent]);
+    let halt = Halt::default();
+    halt.halt();
+    let error = read_with(&worker, &halt).await.unwrap_err();
+    assert_eq!(error.failure(), Some(&Failure::Halted));
+    assert_eq!(
+        error.to_string(),
+        weir_bounded::halted("the read of the tree-head key", &worker.origin)
+    );
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(worker.connections(), 0, "a connection reached the cloud");
 }

@@ -79,6 +79,7 @@
 //! (no-record-of-weirs-holds-a-secret).
 
 use std::fmt;
+use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -204,6 +205,8 @@ pub(crate) struct Ask<'a> {
     client: reqwest::Client,
     call: Call,
     origin: &'a Origin,
+    url: String,
+    answer: Body,
     body: Vec<u8>,
     limit: Duration,
 }
@@ -266,18 +269,42 @@ pub(crate) async fn asked<A: DeserializeOwned, R>(
     halt: &Halt,
     policy: Option<&Policy>,
 ) -> Result<R, CallError> {
+    let (asking, authorization, read) = (&ask, &authorization, &read);
+    let once = move |run| async move {
+        let header = sendable(asking.call, &authorization(run).map_err(Missed::Given)?)
+            .map_err(Missed::Given)?;
+        asking.try_once(&header, read).await
+    };
+    tried(ask.call, ask.origin, once, halt, policy).await
+}
+
+/// Tries `call` to `origin` by `once`, given the whole seconds the call has
+/// run, measured on tokio's clock. Each try reads `halt` first, and a
+/// halted call sends nothing more. With no policy the call makes one try;
+/// under `policy` it tries again as the policy's backoff draws, each wait
+/// the larger of the draw and the answer's `Retry-After`. The whole call
+/// runs against `halt`'s wait, and its error names the tries it sent.
+async fn tried<R, Once, Tried>(
+    call: Call,
+    origin: &Origin,
+    once: Once,
+    halt: &Halt,
+    policy: Option<&Policy>,
+) -> Result<R, CallError>
+where
+    Once: Fn(i64) -> Tried + Sync,
+    Tried: Future<Output = Result<R, Missed>>,
+{
     let began = tokio::time::Instant::now();
     let sent = AtomicUsize::new(0);
-    let (ask, sent, authorization, read) = (&ask, &sent, &authorization, &read);
+    let (sent, once) = (&sent, &once);
     let tried = move || async move {
         if halt.halted() {
             return Err(Missed::from(Failure::Halted));
         }
         let run = i64::try_from(began.elapsed().as_secs()).unwrap_or(i64::MAX);
-        let header = sendable(ask.call, &authorization(run).map_err(Missed::Given)?)
-            .map_err(Missed::Given)?;
         sent.fetch_add(1, Ordering::SeqCst);
-        ask.try_once(&header, read).await
+        once(run).await
     };
     let ended = match policy {
         None => {
@@ -304,19 +331,23 @@ pub(crate) async fn asked<A: DeserializeOwned, R>(
     };
     ended.map_err(|missed| match missed {
         Missed::Given(error) => error,
-        Missed::Failed { failure, .. } => ask.failed(failure).after(sent.load(Ordering::SeqCst)),
+        Missed::Failed { failure, .. } => {
+            CallError::failed(call, origin.as_str(), failure).after(sent.load(Ordering::SeqCst))
+        }
     })
 }
 
-/// The body of `call`'s answer.
-fn answer_of(call: Call) -> Body {
+/// The body of the answer to `call`, a call posted to `/host/v4/`, or none
+/// for the two calls at the cloud's other doors, which read no host body.
+fn answer_of(call: Call) -> Option<Body> {
     match call {
-        Call::Attach => Body::AttachAnswer,
-        Call::SyncToken => Body::SyncTokenAnswer,
-        Call::ForgeToken => Body::ForgeTokenAnswer,
-        Call::FileUploads => Body::FileUploadsAnswer,
-        Call::FileDownloads => Body::FileDownloadsAnswer,
-        Call::FollowReleases => Body::FollowReleasesAnswer,
+        Call::Attach => Some(Body::AttachAnswer),
+        Call::SyncToken => Some(Body::SyncTokenAnswer),
+        Call::ForgeToken => Some(Body::ForgeTokenAnswer),
+        Call::FileUploads => Some(Body::FileUploadsAnswer),
+        Call::FileDownloads => Some(Body::FileDownloadsAnswer),
+        Call::FollowReleases => Some(Body::FollowReleasesAnswer),
+        Call::TreeHeadKey | Call::Snapshot => None,
     }
 }
 
@@ -356,11 +387,25 @@ fn client() -> Result<reqwest::Client, Failure> {
 }
 
 /// What a try was answered: the status, the wait its `Retry-After` names,
-/// and at most 64 KiB of the body, which is not read for a busy status.
-struct Answered {
+/// its type, and at most 64 KiB of the body, which is not read for a busy
+/// status.
+pub(crate) struct Answered {
     status: u16,
     retry_after: Option<Duration>,
+    content_type: Option<String>,
     bytes: Vec<u8>,
+}
+
+impl Answered {
+    /// The answer's `Content-Type`, where it has one.
+    pub(crate) fn content_type(&self) -> Option<&str> {
+        self.content_type.as_deref()
+    }
+
+    /// The answer's body, at most 64 KiB.
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 impl<'a> Ask<'a> {
@@ -386,20 +431,24 @@ impl<'a> Ask<'a> {
             ))
         })?;
         let body = serde_json::to_vec(&request).map_err(unwritten)?;
+        let (Some(path), Some(answer)) = (call.path(), answer_of(call)) else {
+            return Err(CallError::Given(format!(
+                "{} is no call of /host/v{VERSION}/",
+                call.words()
+            )));
+        };
+        let url = format!("{}/host/v{VERSION}/{path}", origin.as_str());
         let client =
             client().map_err(|failure| CallError::failed(call, origin.as_str(), failure))?;
         Ok(Ask {
             client,
             call,
             origin,
+            url,
+            answer,
             body,
             limit,
         })
-    }
-
-    /// The call's failure `failure`, on its one try.
-    fn failed(&self, failure: Failure) -> CallError {
-        CallError::failed(self.call, self.origin.as_str(), failure)
     }
 
     /// Sends one try with `authorization`, and reads its answer, checked
@@ -410,63 +459,166 @@ impl<'a> Ask<'a> {
         read: &impl Fn(A) -> Result<R, String>,
     ) -> Result<R, Missed> {
         let answered = self.send(authorization).await?;
-        let answer =
-            read_answer(&answered, answer_of(self.call)).map_err(|failure| Missed::Failed {
-                failure,
-                retry_after: answered.retry_after,
-            })?;
+        let answer = read_answer(&answered, self.answer).map_err(|failure| Missed::Failed {
+            failure,
+            retry_after: answered.retry_after,
+        })?;
         read(answer).map_err(|why| Missed::from(Failure::Unreadable(why)))
     }
 
     /// Sends the request, its timeout `limit`, and reads the answer chunk
     /// by chunk, failing past 64 KiB.
     async fn send(&self, authorization: &HeaderValue) -> Result<Answered, Failure> {
-        let url = format!(
-            "{}/host/v{VERSION}/{}",
-            self.origin.as_str(),
-            self.call.path()
-        );
-        let failure = |error: reqwest::Error| failure_of(&error, self.limit);
-        let mut response = self
+        let response = self
             .client
-            .post(url)
+            .post(&self.url)
             .header(AUTHORIZATION, authorization.clone())
             .header(CONTENT_TYPE, "application/json")
             .timeout(self.limit)
             .body(self.body.clone())
             .send()
             .await
-            .map_err(failure)?;
-        let status = response.status().as_u16();
-        let retry_after = retry_after(
-            response
-                .headers()
-                .get(RETRY_AFTER)
-                .and_then(|value| value.to_str().ok()),
-        );
-        let mut bytes = Vec::new();
-        if BUSY.contains(&status) {
-            return Ok(Answered {
-                status,
-                retry_after,
-                bytes,
-            });
-        }
-        while let Some(chunk) = response.chunk().await.map_err(failure)? {
-            if bytes.len() + chunk.len() > ANSWER_LIMIT {
-                return Err(Failure::Unreadable(format!(
-                    "its answer is longer than {} KiB",
-                    ANSWER_LIMIT / 1024
-                )));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok(Answered {
-            status,
-            retry_after,
-            bytes,
+            .map_err(|error| failure_of(&error, self.limit))?;
+        answered(response, self.limit).await
+    }
+}
+
+/// One `GET` of the cloud, at a door other than `/host/v4/`, ready for its
+/// tries: its URL, the credential each try sends, if any, and the one
+/// client that sends each try.
+pub(crate) struct Fetch<'a> {
+    client: reqwest::Client,
+    call: Call,
+    origin: &'a Origin,
+    url: String,
+    authorization: Option<HeaderValue>,
+    limit: Duration,
+}
+
+impl<'a> Fetch<'a> {
+    /// `call`, a `GET` of `path`, the path and query after `origin`, each
+    /// try sending `authorization` as its `Authorization`, or none, and
+    /// timed out at `limit`.
+    pub(crate) fn new(
+        call: Call,
+        origin: &'a Origin,
+        path: &str,
+        authorization: Option<&str>,
+        limit: Duration,
+    ) -> Result<Fetch<'a>, CallError> {
+        let authorization = authorization
+            .map(|authorization| sendable(call, authorization))
+            .transpose()?;
+        let client =
+            client().map_err(|failure| CallError::failed(call, origin.as_str(), failure))?;
+        Ok(Fetch {
+            client,
+            call,
+            origin,
+            url: format!("{}{path}", origin.as_str()),
+            authorization,
+            limit,
         })
     }
+
+    /// Sends one try, its timeout `limit`, and reads the answer chunk by
+    /// chunk, failing past 64 KiB.
+    async fn send(&self) -> Result<Answered, Failure> {
+        let mut request = self.client.get(&self.url).timeout(self.limit);
+        if let Some(authorization) = &self.authorization {
+            request = request.header(AUTHORIZATION, authorization.clone());
+        }
+        let response = request
+            .send()
+            .await
+            .map_err(|error| failure_of(&error, self.limit))?;
+        answered(response, self.limit).await
+    }
+}
+
+/// Fetches `fetch` under `policy`, and reads each try's answer with `read`,
+/// whose failure ends the call or, where it is busy or reached no cloud,
+/// tries it again. The whole call runs against `halt`'s wait.
+pub(crate) async fn fetched<R>(
+    fetch: Fetch<'_>,
+    read: impl Fn(&Answered) -> Result<R, Failure> + Sync,
+    halt: &Halt,
+    policy: &Policy,
+) -> Result<R, CallError> {
+    let (fetching, read) = (&fetch, &read);
+    let once = move |_| async move {
+        let answered = fetching.send().await?;
+        read(&answered).map_err(|failure| Missed::Failed {
+            failure,
+            retry_after: answered.retry_after,
+        })
+    };
+    tried(fetch.call, fetch.origin, once, halt, Some(policy)).await
+}
+
+/// What `response` answered: its status, the wait its `Retry-After` names,
+/// its type, and its body read chunk by chunk to 64 KiB, which is not read
+/// for a busy status.
+async fn answered(mut response: reqwest::Response, limit: Duration) -> Result<Answered, Failure> {
+    let failure = |error: reqwest::Error| failure_of(&error, limit);
+    let status = response.status().as_u16();
+    let header = |name| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value: &HeaderValue| value.to_str().ok())
+            .map(str::to_string)
+    };
+    let retry_after = retry_after(header(RETRY_AFTER).as_deref());
+    let content_type = header(CONTENT_TYPE);
+    let mut bytes = Vec::new();
+    if BUSY.contains(&status) {
+        return Ok(Answered {
+            status,
+            retry_after,
+            content_type,
+            bytes,
+        });
+    }
+    while let Some(chunk) = response.chunk().await.map_err(failure)? {
+        if bytes.len() + chunk.len() > ANSWER_LIMIT {
+            return Err(Failure::Unreadable(format!(
+                "its answer is longer than {} KiB",
+                ANSWER_LIMIT / 1024
+            )));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(Answered {
+        status,
+        retry_after,
+        content_type,
+        bytes,
+    })
+}
+
+/// The status of an answer to a `GET` at a door other than `/host/v4/`,
+/// whose body is never a refusal: a busy status fails `Busy`, naming the
+/// wait the cloud asked for where it is past the policy's bound, and any
+/// other but 200 fails naming it, as weir reads a status whose body is no
+/// refusal.
+pub(crate) fn fetched_status(answered: &Answered) -> Result<(), Failure> {
+    let status = answered.status;
+    if BUSY.contains(&status) {
+        return Err(Failure::Busy {
+            status,
+            wait: answered.retry_after.filter(|wait| *wait > LONGEST_WAIT),
+        });
+    }
+    if status != 200 {
+        return Err(no_refusal(status));
+    }
+    Ok(())
+}
+
+/// The failure of an answer of `status` whose body is no refusal.
+fn no_refusal(status: u16) -> Failure {
+    Failure::Unreadable(format!("it answered {status} with no refusal"))
 }
 
 /// A `reqwest` error as a [`Failure`], in words of weir's own that hold
@@ -532,7 +684,7 @@ fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result
                 refused: refused_name(&refusal.refused),
                 words: refusal.words,
             },
-            None => Failure::Unreadable(format!("it answered {status} with no refusal")),
+            None => no_refusal(status),
         });
     }
     let value = value.ok_or_else(|| Failure::Unreadable("its 200 answer is not JSON".into()))?;

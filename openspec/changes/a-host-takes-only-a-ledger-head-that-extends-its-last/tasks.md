@@ -107,7 +107,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   `devenv shell -- moon run attach:test-files -- tests::head_key::the_words_of_the_tests`
   and `devenv shell -- moon run attach:test-files -- tests::head_key::a_word_of_no_form`
   pass.
-- [ ] 2.3 `tree_head_key(origin, words, halt)` reads the key at
+- [x] 2.3 `tree_head_key(origin, words, halt)` reads the key at
   `<origin>/.well-known/<word>/tree-head-key` with no credential, under
   the sync token call's policy, limit and halt, as `Call::TreeHeadKey`
   (design 3). `tests/head_key.rs`, on the Worker stand-in of

@@ -129,7 +129,7 @@ pub use drives::{
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
 pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
-pub use head_key::HeadWords;
+pub use head_key::{tree_head_key, HeadWords};
 pub use id_key::{
     id_key_store, id_key_store_for, IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE,
 };
