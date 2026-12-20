@@ -64,6 +64,9 @@ libc.workspace = true
 # LiveStore's own mock sync backend, from the feature `testing`, which the
 # tests of a store's sync health sync with in place of the cloud.
 livestore-sync = { workspace = true, features = ["testing"] }
+# The test of a read of a client's notes that its pull's write meets holds
+# the read at LiveStore's span of its select, on the reading thread alone.
+tracing.workspace = true
 # The tests' events, and the stand-in member's routes of the cloud's stage.
 serde.workspace = true
 reqwest.workspace = true

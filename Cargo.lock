@@ -3706,6 +3706,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "tokio-util",
+ "tracing",
  "url",
  "uuid",
  "weir-attach",

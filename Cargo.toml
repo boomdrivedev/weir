@@ -235,6 +235,11 @@ process-wrap = { version = "11", default-features = false, features = [
 nix = { version = "0.31", features = ["signal", "process", "fs"] }
 # A process's start time, read by the sweep of leftover groups.
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+# The spans that LiveStore's Rust client makes, at the version it takes,
+# so a build holds one copy: a test of weir-resident holds a read of a
+# session's tables at the span of its select, between the select and the
+# keep of its rows in the session's cache.
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 # TaskTracker and CancellationToken, the resident's tasks and their stop,
 # and no actor crate.
 tokio-util = { version = "0.7", features = ["rt"] }
