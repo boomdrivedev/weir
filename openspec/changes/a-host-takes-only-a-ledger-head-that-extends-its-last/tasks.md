@@ -75,7 +75,7 @@ at Boom's main `c3f2f763`. Neither repository is changed.
   `crates/weir-ledger/src/tests/names.rs` does, and holds "The crate's
   files". True when
   `devenv shell -- moon run tree:test-files -- tests::names` passes.
-- [ ] 1.5 Each crate that `weir-tree` takes in is under a licence of
+- [x] 1.5 Each crate that `weir-tree` takes in is under a licence of
   `deny.toml`'s list. True when
   `devenv shell -- moon run root:lint-licenses` passes.
 - [ ] 1.6 `CLAUDE.md`'s `check-fast` row, `.moon/workspace.yml`'s comment
