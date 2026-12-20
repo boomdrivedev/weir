@@ -10,10 +10,15 @@
 //! that holds no member is told apart from a name that no team holds
 //! (a-gate-counts-an-approval-only-from-its-teams).
 //!
-//! Each team event is read through its version's check once, at the read,
-//! and the whole copy is refused where one does not fold, so that every
-//! later answer is a fold of events already found in order
-//! (a-ledger-copy-whose-team-events-do-not-fold-answers-no-team).
+//! The one read, [`crate::Ledger::read`], gives the team events under the
+//! copy's last head taken to the team fold, each read through its
+//! version's check once, and the whole copy is refused where any event
+//! does not fold, so that every later answer is a fold of events already
+//! found in order
+//! (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold). The
+//! module also classes each event of the ledger's definition, and gives
+//! each event's step by its class
+//! (a-reader-names-each-event-by-its-stores-generated-definition).
 
 use std::collections::{BTreeMap, BTreeSet};
 

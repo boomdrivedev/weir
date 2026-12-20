@@ -279,7 +279,7 @@ The generated folder `crates/weir-ledger/src/events/` is written only by
   - "No head yet and a revoked key" (`no_head_yet_and_a_revoked_key`).
   True when `devenv shell -- moon run ledger:test-files -- tests::heads`
   passes.
-- [ ] 6.3 The docs of weir-ledger's crate and of each module name the
+- [x] 6.3 The docs of weir-ledger's crate and of each module name the
   one read, its boundary, the keys, the store heads and the claims they
   rest on. `src/tests/names.rs` passes over every new file. True when
   `devenv shell -- moon run ledger:test-files -- tests::names` and
