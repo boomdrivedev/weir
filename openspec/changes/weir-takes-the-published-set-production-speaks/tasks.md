@@ -17,7 +17,7 @@ written only by `weir schema gen`, never by hand.
 
 ## 1. The pin and weir-attach's version 4
 
-- [ ] 1.1 `devenv.yaml` pins `boomdrivedev/schemas` at
+- [x] 1.1 `devenv.yaml` pins `boomdrivedev/schemas` at
   `ac3cdcf11df06eff7eb14e14e7c8a3bf4425d736`, and `devenv.lock` holds it
   as `devenv update schemas` writes it (design 1).
   `crates/weir-attach/src/bodies/` holds what
