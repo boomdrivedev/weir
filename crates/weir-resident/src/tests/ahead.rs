@@ -9,14 +9,26 @@
 //! through, and the object never sends it to the second, whose first live
 //! pull it leaves off its list, so the second's push meets the object's
 //! answer that it is ahead.
+//!
+//! A read of the first client's notes can meet the write of the second
+//! note into its session: the test holds the read between LiveStore's
+//! select and the keep of its rows in the session's cache until the second
+//! note is in the session. A cache that kept the read's rows after the
+//! write would give the first note alone to every later read, and the
+//! next read must give both notes.
 
+use std::fmt;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::subscriber::Interest;
+use tracing::{Event, Metadata, Subscriber};
 use weir_attach::{Origin, SyncToken};
 use weir_bounded::Halt;
 
@@ -171,6 +183,181 @@ fn two_clients_of_one_store() {
     let (object, sync) = forced(|_| {});
     assert_eq!(object.sockets_of(SECOND), 1, "the second client's sockets");
     assert_eq!(sync.last_error, None, "{sync:?}");
+}
+
+/// The name of LiveStore's span of each select of a session's database,
+/// which records whether the select's rows came from the session's cache
+/// after the select and before the cache keeps them.
+const SELECT: &str = "sql-in-memory-select";
+
+/// A read held at LiveStore's span of its select where the select missed
+/// the session's cache: after the select read its rows and before the
+/// cache keeps them, until the test lets it go. It holds one read alone.
+#[derive(Default)]
+struct Hold {
+    /// Whether a read is held, and whether the test let it go.
+    state: Mutex<(bool, bool)>,
+    changed: Condvar,
+}
+
+impl Hold {
+    fn state(&self) -> MutexGuard<'_, (bool, bool)> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Holds the reading thread until the test lets it go, where no read
+    /// was held before.
+    fn hold(&self) {
+        let mut state = self.state();
+        if state.0 {
+            return;
+        }
+        state.0 = true;
+        self.changed.notify_all();
+        while !state.1 {
+            state = self
+                .changed
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Whether a read is held.
+    fn held(&self) -> bool {
+        self.state().0
+    }
+
+    /// Lets the held read go.
+    fn let_go(&self) {
+        self.state().1 = true;
+        self.changed.notify_all();
+    }
+}
+
+/// The subscriber of the reading thread: it takes LiveStore's span of each
+/// select alone, and holds the thread where the span records that the
+/// select missed the cache.
+struct Holding(Arc<Hold>);
+
+/// Whether a span's record says that its select missed the cache.
+struct Missed(bool);
+
+impl Visit for Missed {
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        if field.name() == "sql.cached" && !value {
+            self.0 = true;
+        }
+    }
+
+    fn record_debug(&mut self, _: &Field, _: &dyn fmt::Debug) {}
+}
+
+impl Subscriber for Holding {
+    fn register_callsite(&self, _: &'static Metadata<'static>) -> Interest {
+        Interest::sometimes()
+    }
+
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        metadata.name() == SELECT
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, values: &Record<'_>) {
+        let mut missed = Missed(false);
+        values.record(&mut missed);
+        if missed.0 {
+            self.0.hold();
+        }
+    }
+
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+    fn event(&self, _: &Event<'_>) {}
+
+    fn enter(&self, _: &Id) {}
+
+    fn exit(&self, _: &Id) {}
+}
+
+/// The first client reads its notes while it holds the first note alone,
+/// and the read is held after its select and before the session's cache
+/// keeps its rows, until the second note has come into the first client's
+/// session, whose write of it the read meets. The read gives the first
+/// note alone, and the first client's next read gives both notes.
+#[test]
+fn a_read_that_the_second_note_meets() {
+    let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let object = Cloud::serve().await;
+        object.unlist_first_pull_of(SECOND);
+        let tasks = TaskTracker::new();
+        let first = client(first_root.path(), &object, FIRST, &tasks).await;
+        let second = client(second_root.path(), &object, SECOND, &tasks).await;
+        within(
+            STEP,
+            || !object.pulls_of(FIRST).is_empty() && !object.pulls_of(SECOND).is_empty(),
+            "a pull of each client",
+        )
+        .await;
+        first
+            .commit(vec![note("note-first", "Milk.").into()])
+            .await
+            .unwrap();
+        within(
+            STEP,
+            || object.log().len() == 1,
+            "the first note at the object",
+        )
+        .await;
+
+        let hold = Arc::new(Hold::default());
+        let session = first.store().expect("the store is open");
+        let holding = Holding(hold.clone());
+        let read = std::thread::spawn(move || {
+            tracing::subscriber::with_default(holding, || notes_of(&session))
+        });
+        within(
+            STEP,
+            || hold.held(),
+            "the first client's read held after its select",
+        )
+        .await;
+        second
+            .commit(vec![note("note-second", "Bread.").into()])
+            .await
+            .unwrap();
+        within(
+            BOUND,
+            || object.log().len() == 2 && cloud(&first).heads.copy == 2,
+            "both notes at the object, and the second in the first client's session",
+        )
+        .await;
+        hold.let_go();
+        let read: Vec<String> = read
+            .join()
+            .expect("the held read ends")
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(
+            read,
+            ["note-first"],
+            "the held read, selected before the second note"
+        );
+
+        let both = ["note-first".to_string(), "note-second".to_string()];
+        within(
+            STEP,
+            || ids(&first) == both,
+            "both notes on the first client",
+        )
+        .await;
+        first.shut().await.unwrap();
+        second.shut().await.unwrap();
+    });
 }
 
 #[test]
