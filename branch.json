@@ -1,0 +1,18 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+  "log": "sluice/log@1",
+  "base": "5542be5aa57d0eb0f19c2c598c82ceab30dd857c",
+  "verified": false,
+  "window": 4,
+  "next_place": 6,
+  "next_candidate": 6,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "5542be5aa57d0eb0f19c2c598c82ceab30dd857c",
+  "made_from": "main",
+  "kept": "2026-12-21T12:11:31Z"
+}

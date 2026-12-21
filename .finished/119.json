@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 119,
+  "branch": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+  "head": "e9dde1e3b398fdc9b64fe200eb0898a8d1dcb243",
+  "from": {
+    "agent": "change/weir-takes-the-published-set-production-speaks",
+    "worktree": "change/weir-takes-the-published-set-production-speaks",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-takes-the-published-set-production-speaks",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-20T08:20:34Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9a5f7015c186e4fc84f3eabf99d9384feba00ac6",
+    "on": "ebe2035751ebdc9de8822d6acf0026041dcc35bb",
+    "submissions": [
+      119
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c666cb513e6b7be581c6c8e033d8b8fc47de0e74",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 95000,
+  "span": "00-0535997d5b90eea8abb2370fa9992002-c5d436f0fe79c1a6-01"
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 124,
+  "branch": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+  "head": "454570be1d02ffa990ae4f0f563061713c8d11ba",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-20T14:01:20Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "conflict",
+  "conflict": {
+    "paths": [
+      "CLAUDE.md",
+      "rust-toolchain.toml"
+    ],
+    "with": []
+  },
+  "span": "00-ea4b501a172596a2ac6cf109cc002e4c-3aabbf45ce5bc4d6-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-20T14:02:01Z"
+  }
+}

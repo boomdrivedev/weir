@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 120,
+  "branch": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+  "head": "8b67aed5ff60e8e22e5ea2306be0d72d6b2df309",
+  "from": {
+    "agent": "change/a-host-takes-only-a-ledger-head-that-extends-its-last",
+    "worktree": "change/a-host-takes-only-a-ledger-head-that-extends-its-last",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--a-host-takes-only-a-ledger-head-that-extends-its-last",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-20T10:43:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ce266f9f241ed997c0067e86ebad7295e50c177a",
+    "on": "c666cb513e6b7be581c6c8e033d8b8fc47de0e74",
+    "submissions": [
+      120
+    ]
+  },
+  "result": "passed",
+  "landed_as": "21cab874953ecff82cb8f1458b348d47fd83b31f",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 846000,
+  "span": "00-4f8757e639dc6d798935f3b8b07d0b39-783df9caefee841a-01"
+}

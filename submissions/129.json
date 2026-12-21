@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 129,
+  "branch": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+  "head": "d9d6029e01f858e326396da167ea8517b31f0780",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-20T17:46:22Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 3,
+  "state": "conflict",
+  "conflict": {
+    "paths": [
+      "CLAUDE.md",
+      "crates/weir-resident/src/store.rs",
+      "crates/weir-resident/src/tests/caught_up.rs",
+      "rust-toolchain.toml"
+    ],
+    "with": []
+  },
+  "span": "00-2bf54a79515c953a84078201fcd48c33-81b3bd51ef4ecdd2-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-20T17:46:36Z"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 125,
+  "branch": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+  "head": "2885ef3ae076383a2084db026fcf6764bfa793a9",
+  "from": {
+    "agent": "change/weirs-ledger-reader-answers-keys-and-heads",
+    "worktree": "change/weirs-ledger-reader-answers-keys-and-heads",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-ledger-reader-answers-keys-and-heads",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-20T14:31:15Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "2717e1a68d4680020168549c5a9267fe9591da44",
+    "on": "1b80fd9fa5a2afbaad7dc728f27f460e87daa998",
+    "submissions": [
+      125
+    ]
+  },
+  "result": "passed",
+  "landed_as": "bbad7acba211c78a440210e9864639fd75de2eca",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 720000,
+  "span": "00-ab65c907049ea28246d9e5235ea25d55-adf46dc080d179f8-01"
+}
