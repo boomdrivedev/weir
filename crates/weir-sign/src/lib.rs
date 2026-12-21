@@ -34,6 +34,13 @@
 //!   signs, so a caller can tell the person that the key signs with no
 //!   touch, and a gate can refuse an act that no touch signed.
 //!
+//! - [`soft`], behind the feature `soft` alone, gives the software keys
+//!   that the crate's own tests sign with, so that another crate's tests
+//!   sign a person's act as a security key, a passkey or a plain key
+//!   does, with no key of a person's
+//!   (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace,
+//!   no-credential-in-the-repository).
+//!
 //! The crate reads no settings and no environment variable: its caller
 //! names the key, the key's passphrase program and the namespace. It keeps
 //! no state, and the program that it runs ends before the call returns
@@ -54,6 +61,9 @@ pub use keygen::SshKeygen;
 pub use passkey::{form, signed_data, Form, PASSKEY};
 /// A public key, as the check and the signer take it.
 pub use ssh_key::PublicKey;
+
+#[cfg(feature = "soft")]
+pub mod soft;
 
 #[cfg(test)]
 mod tests;

@@ -119,7 +119,7 @@ async fn an_ask_for_two_files() {
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
     assert_eq!(request.method, "POST");
-    assert_eq!(request.path, "/host/v3/file-uploads");
+    assert_eq!(request.path, "/host/v4/file-uploads");
     assert_eq!(request.header("authorization"), Some("Bearer bds1.abc"));
     assert_eq!(
         request.json(),

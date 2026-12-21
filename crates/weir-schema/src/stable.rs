@@ -1,10 +1,11 @@
 //! The stable check: each version of a store's schema that the stable
 //! release before carries, held to that release's folder, where it only
 //! grows: each file it held stays the same JSON value or grows by
-//! properties that no event requires and by shared definitions, and the
-//! version may gain an event's file. Each description, example and
-//! comment of a schema is taken out of both files before they are
-//! compared, so a change of a note alone passes
+//! properties that no object of it requires, at its root or in any object
+//! beneath it, and by shared definitions, and the version may gain an
+//! event's file. Each description, example and comment of a schema is
+//! taken out of both files before they are compared, so a change of a note
+//! alone passes
 //! (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 
@@ -37,8 +38,8 @@ pub struct Stable {
     pub changes: Vec<Change>,
     /// Each growth of a carried version, whether or not a change fails the
     /// check: in the order of their versions' numbers, then of their files
-    /// as the changes are ordered, then of the properties' or the
-    /// definitions' names.
+    /// as the changes are ordered, then of the definitions' names, then of
+    /// the properties' paths.
     pub grown: Vec<Growth>,
 }
 
@@ -90,15 +91,28 @@ pub enum Grew {
     /// An event's file that the stable release did not hold, by the event's
     /// name.
     Event(String),
-    /// A property of an event that the event does not require.
+    /// A property of an event that the object that holds it does not
+    /// require, at the event's root or in an object beneath it.
     Property {
         /// The event, by its name.
         event: String,
-        /// The property, by its name.
+        /// The property, by its path from the event's root: each property's
+        /// name, with `.` between an object and a property it holds and
+        /// `[]` after an array for its items, as `summary` at the root and
+        /// `installations[].applied_by.machine` beneath it.
         property: String,
     },
     /// A definition of the version's shared definitions.
     Definition(String),
+    /// A property of a shared definition that the object that holds it
+    /// does not require, in the definition or in an object beneath it.
+    DefinitionProperty {
+        /// The definition, by its name.
+        definition: String,
+        /// The property, by its path from the definition, written as an
+        /// event's property's path is.
+        property: String,
+    },
 }
 
 impl fmt::Display for Growth {
@@ -111,6 +125,13 @@ impl fmt::Display for Growth {
                 write!(f, "the property `{property}` of v{version}.{event}")
             }
             Grew::Definition(definition) => write!(f, "the shared definition `{definition}`"),
+            Grew::DefinitionProperty {
+                definition,
+                property,
+            } => write!(
+                f,
+                "the property `{property}` of the shared definition `{definition}`"
+            ),
         }
     }
 }
@@ -222,73 +243,152 @@ fn object(bytes: &[u8]) -> Option<Map<String, Value>> {
     }
 }
 
-/// The names that `later`'s member `key` adds to `earlier`'s, in name
-/// order, where both files hold JSON objects, each other member is the
-/// same value in both, and the member is an object in both that holds each
-/// entry of the earlier, the same; or none where the later changed other
-/// than by growth. A member that `absent_is_empty` reads as none where a
-/// file lacks it; otherwise a file that lacks it does not grow.
-fn grown_by(earlier: &[u8], later: &[u8], key: &str, absent_is_empty: bool) -> Option<Vec<String>> {
-    let (mut earlier, mut later) = (object(earlier)?, object(later)?);
-    let entries = |members: &mut Map<String, Value>| match members.remove(key) {
-        Some(Value::Object(entries)) => Some(entries),
-        None if absent_is_empty => Some(Map::new()),
-        _ => None,
-    };
-    let (was, is) = (entries(&mut earlier)?, entries(&mut later)?);
-    if earlier != later || was.iter().any(|(name, value)| is.get(name) != Some(value)) {
-        return None;
+/// The path of the property `name` of the object at `at`, a path as
+/// this writes it or empty at the root: each property's name, with `.`
+/// between an object and a property it holds, and `[]` after an array for
+/// its items.
+fn path(at: &str, name: &str) -> String {
+    if at.is_empty() {
+        name.to_string()
+    } else {
+        format!("{at}.{name}")
     }
-    let mut added: Vec<String> = is
-        .keys()
-        .filter(|name| !was.contains_key(*name))
-        .cloned()
-        .collect();
-    added.sort();
-    Some(added)
 }
 
-/// The properties an event's file grew by since `earlier`: each property it
-/// adds at its root that its `required`, an array or absent, does not name;
-/// none where it changed other than by growth
+/// Whether the schema `later` is `earlier` or grew from it, with the path
+/// of each property it grew by pushed onto `grew`, the schema at `at` as
+/// [`path`] writes it. A schema grows where both are JSON objects, each
+/// member but `properties` and `items` is the same in both, the later's
+/// `properties` holds each property of the earlier's, the same or grown,
+/// and others that its `required`, an array or absent, does not name, and
+/// its `items`, where both hold one, is the same or grown. `properties`
+/// absent is none. Any other value grows only by being the same, so a
+/// property removed or made required, a type changed and a bound tightened
+/// are changes (a-released-schema-version-only-grows).
+fn grown(earlier: Value, later: Value, at: &str, grew: &mut Vec<String>) -> bool {
+    if earlier == later {
+        return true;
+    }
+    let (Value::Object(mut earlier), Value::Object(mut later)) = (earlier, later) else {
+        return false;
+    };
+    let properties = |members: &mut Map<String, Value>| match members.remove("properties") {
+        Some(Value::Object(properties)) => Some(properties),
+        None => Some(Map::new()),
+        Some(_) => None,
+    };
+    let (Some(was), Some(mut is)) = (properties(&mut earlier), properties(&mut later)) else {
+        return false;
+    };
+    let items = (earlier.remove("items"), later.remove("items"));
+    if earlier != later {
+        return false;
+    }
+    for (name, was) in was {
+        let Some(is) = is.remove(&name) else {
+            return false;
+        };
+        if !grown(was, is, &path(at, &name), grew) {
+            return false;
+        }
+    }
+    if !is.is_empty() {
+        let required = match later.get("required") {
+            Some(Value::Array(names)) => names.as_slice(),
+            None => &[],
+            Some(_) => return false,
+        };
+        if is
+            .keys()
+            .any(|name| required.iter().any(|held| held.as_str() == Some(name)))
+        {
+            return false;
+        }
+        grew.extend(is.keys().map(|name| path(at, name)));
+    }
+    match items {
+        (Some(was), Some(is)) => grown(was, is, &format!("{at}[]"), grew),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+/// The properties an event's file grew by since `earlier`, by their paths
+/// in path order: each property it adds at its root or in an object
+/// beneath it, through `properties` and `items`, that the object that
+/// holds it does not require, as [`grown`] reads them; none where either
+/// file holds no JSON object, or where it changed other than by growth
 /// (a-released-schema-version-only-grows).
 fn event_grown(earlier: &[u8], later: &[u8]) -> Option<Vec<String>> {
-    let added = grown_by(earlier, later, "properties", true)?;
-    if added.is_empty() {
-        return Some(added);
-    }
-    let required = match object(later)?.remove("required") {
-        Some(Value::Array(names)) => names,
-        None => Vec::new(),
-        Some(_) => return None,
-    };
-    let named = |property: &String| required.iter().any(|name| name.as_str() == Some(property));
-    (!added.iter().any(named)).then_some(added)
+    let (earlier, later) = (object(earlier)?, object(later)?);
+    let mut grew = Vec::new();
+    grown(earlier.into(), later.into(), "", &mut grew).then(|| {
+        grew.sort();
+        grew
+    })
 }
 
-/// The definitions a version's shared definitions grew by since
-/// `earlier`, or, with none earlier, each definition of the `$defs` of
-/// `later`; none where they changed other than by growth, or where a file
-/// added holds no object `$defs`.
-fn shared_grown(earlier: Option<&[u8]>, later: &[u8]) -> Option<Vec<String>> {
-    match earlier {
-        Some(earlier) => grown_by(earlier, later, "$defs", false),
-        None => match object(later)?.remove("$defs") {
-            Some(Value::Object(definitions)) => {
-                let mut names: Vec<String> = definitions.keys().cloned().collect();
-                names.sort();
-                Some(names)
-            }
-            _ => None,
-        },
+/// What a version's shared definitions grew by since `earlier`: each
+/// definition added to its `$defs`, and each property added in a
+/// definition it held, as [`grown`] reads each definition, in the order of
+/// the definitions' names, then of the properties' paths. With none
+/// earlier, it is each definition of the `$defs` of `later`. It is none
+/// where either file holds no JSON object or no object `$defs`, where a
+/// member but `$defs` differs, or where a definition is removed or
+/// changed other than by growth (a-released-schema-version-only-grows).
+fn shared_grown(earlier: Option<&[u8]>, later: &[u8]) -> Option<Vec<Grew>> {
+    let definitions = |members: &mut Map<String, Value>| match members.remove("$defs") {
+        Some(Value::Object(definitions)) => Some(definitions),
+        _ => None,
+    };
+    let mut later = object(later)?;
+    let Some(earlier) = earlier else {
+        let mut names: Vec<String> = definitions(&mut later)?.keys().cloned().collect();
+        names.sort();
+        return Some(names.into_iter().map(Grew::Definition).collect());
+    };
+    let mut earlier = object(earlier)?;
+    if earlier == later {
+        return Some(Vec::new());
     }
+    let (was, mut is) = (definitions(&mut earlier)?, definitions(&mut later)?);
+    if earlier != later {
+        return None;
+    }
+    let mut grew: Vec<(String, Option<String>)> = Vec::new();
+    for (definition, was) in was {
+        let is = is.remove(&definition)?;
+        let mut properties = Vec::new();
+        if !grown(was, is, "", &mut properties) {
+            return None;
+        }
+        grew.extend(
+            properties
+                .into_iter()
+                .map(|property| (definition.clone(), Some(property))),
+        );
+    }
+    grew.extend(is.into_iter().map(|(definition, _)| (definition, None)));
+    grew.sort();
+    Some(
+        grew.into_iter()
+            .map(|(definition, property)| match property {
+                Some(property) => Grew::DefinitionProperty {
+                    definition,
+                    property,
+                },
+                None => Grew::Definition(definition),
+            })
+            .collect(),
+    )
 }
 
 /// How a file of a carried version is held, by its role: an event's file
 /// and the shared definitions are the same where they hold the same JSON
 /// value once their notes are taken out, and grow as [`event_grown`] and
-/// [`shared_grown`] give; an event's
-/// file added grows by the event; any other file is held byte for byte.
+/// [`shared_grown`] give, at their roots and in each object beneath them;
+/// an event's file added grows by the event; any other file is held byte
+/// for byte.
 /// The growths, or how it changed.
 fn held(file: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> Result<Vec<Grew>, Changed> {
     let (role, stem) = (role(file), event_stem(file).unwrap_or(file));
@@ -309,7 +409,7 @@ fn held(file: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> Result<Vec<G
                     .collect())
             }
             (Role::Shared, was) => match shared_grown(was, is) {
-                Some(added) => Ok(added.into_iter().map(Grew::Definition).collect()),
+                Some(grew) => Ok(grew),
                 None if was.is_none() => Err(Changed::Added),
                 None => Err(Changed::Differs),
             },

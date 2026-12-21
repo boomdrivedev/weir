@@ -65,6 +65,26 @@
 //! session whose tables the tool reads, hold the object's events up to
 //! that head, as LiveStore's own pull brings them
 //! (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+//!
+//! The watch holds the store's sync from the leader's boot: while the hold
+//! is not gone, each connection, pull, push and ping of the leader's waits,
+//! and the watch opens no socket, so no event enters the store from the
+//! object and none leaves; the store's shut ends each wait. The opening
+//! lets the hold go at once where its tool gives no ledger head, where the
+//! store's history holds the ledger's head, and where a copy holds none of
+//! its object's events. A copy behind the ledger's head proves its
+//! restored history first: its proof, on the store's tracker, takes the
+//! backend that the watch wraps through the watch's slot, so its calls
+//! carry the store's own sync token on the leader's own socket, pulls the
+//! object's events after the restored head past the hold, with no live
+//! pull, and passes none to the leader. Where the restored events, then
+//! the object's, give the ledger head's root at its size, the hold goes,
+//! and the leader pulls, rebases its waiting events and pushes them; where
+//! they do not, the hold stays while the store is open. A try of the proof
+//! that does not reach the object is the sync's last error, and the proof
+//! tries again on LiveStore's backoff
+//! (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+//! an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
 
 use std::fmt;
 use std::future::Future;
@@ -404,9 +424,10 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 }
 
 /// The leader's sync options for a store with the backend `backend`, with
-/// the memory of its sync's health where the backend is the cloud's
-/// object, or a refusal naming the cloud's origin when its address does
-/// not parse. `tokens` is the source of the store's sync tokens that its
+/// the memory of its sync's health and the store's own source of tokens,
+/// which each take of its ledger head asks too, where the backend is the
+/// cloud's object, or a refusal naming the cloud's origin when its address
+/// does not parse. `tokens` is the source of the store's sync tokens that its
 /// opening gives: `host.toml`'s, or the tool's own, which the sync asks
 /// through [`GivenTokens`], so only where the token it holds is due
 /// (a-sync-token-is-renewed-five-minutes-before-its-end). Both backends
@@ -448,7 +469,7 @@ pub(crate) fn leader_sync(
     tokens: Option<Arc<dyn Tokens>>,
     halt: &Halt,
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
-) -> Result<(SyncOptions, Option<Arc<Memory>>), OpenError> {
+) -> Result<(SyncOptions, Option<Synced>), OpenError> {
     let (origin, tokens) = match (backend, tokens) {
         (Backend::Cloud { origin, .. }, Some(tokens)) => (origin, tokens),
         (Backend::Given { origin, .. }, Some(tokens)) => (
@@ -464,14 +485,26 @@ pub(crate) fn leader_sync(
         }
     };
     let memory = Memory::new(halt);
+    let source = Arc::new(TokenSource::new(tokens));
+    let hold = SyncHold(Arc::new(watch::channel(Hold::Held).0));
+    let (filled, made) = watch::channel(None);
     let sync = SyncOptions {
         backend: Some(watched(
             memory.clone(),
             halt,
+            Holds {
+                hold: hold.0.subscribe(),
+                made: Arc::new(filled),
+            },
             tried_again(make(
                 url_of(origin)?.as_str(),
                 ClientOptions {
-                    upgrade_headers: Some(headers(store_id, tokens, halt, memory.clone())),
+                    upgrade_headers: Some(headers_from(
+                        store_id,
+                        source.clone(),
+                        halt,
+                        memory.clone(),
+                    )),
                     connect_timeout: Some(TRY_FOR),
                     ..ClientOptions::default()
                 },
@@ -483,7 +516,99 @@ pub(crate) fn leader_sync(
         on_backend_id_mismatch: OnBackendIdMismatch::Shutdown,
         ..SyncOptions::default()
     };
-    Ok((sync, Some(memory)))
+    Ok((
+        sync,
+        Some(Synced {
+            memory,
+            source,
+            holding: Holding { hold, made },
+        }),
+    ))
+}
+
+/// What a store with the cloud as its backend keeps of its sync from its
+/// opening: the memory of its health, its own source of sync tokens, and
+/// the hold on its sync with the backend that LiveStore made.
+pub(crate) struct Synced {
+    pub(crate) memory: Arc<Memory>,
+    pub(crate) source: Arc<TokenSource>,
+    pub(crate) holding: Holding,
+}
+
+/// The hold on a store's sync
+/// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it). While
+/// it is not gone, the watch's `connect`, `pull`, `push` and `ping` each
+/// wait, and [`kept_open`] opens no socket, so no connection of the
+/// leader's opens, no pull of the leader's takes an event and no push
+/// leaves. Each wait ends at the store's halt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hold {
+    /// The sync waits, from the leader's boot, until the opening or the
+    /// proof lets it go.
+    Held,
+    /// The sync goes on as any sync does.
+    Gone,
+    /// The proof refused the restore: the sync stays held while the store
+    /// is open.
+    Refused,
+}
+
+/// The hold on a store's sync, which the opening and the proof move, and
+/// the backend that LiveStore made, wrapped by the watch, which the watch
+/// gives here when it makes it, so that the proof calls it past the hold
+/// on the leader's own socket and token.
+pub(crate) struct Holding {
+    pub(crate) hold: SyncHold,
+    pub(crate) made: watch::Receiver<Option<Weak<dyn SyncBackend>>>,
+}
+
+/// The hold on a store's sync, as the opening and the proof move it.
+#[derive(Clone)]
+pub(crate) struct SyncHold(Arc<watch::Sender<Hold>>);
+
+impl SyncHold {
+    /// Ends the hold, so the sync goes on as any sync does, where the proof
+    /// has not refused the restore.
+    pub(crate) fn let_go(&self) {
+        self.0.send_if_modified(|hold| {
+            let held = *hold == Hold::Held;
+            if held {
+                *hold = Hold::Gone;
+            }
+            held
+        });
+    }
+
+    /// Keeps the sync held while the store is open, as its proof refused the
+    /// restore.
+    pub(crate) fn refuse(&self) {
+        self.0.send_replace(Hold::Refused);
+    }
+}
+
+/// What the watch reads of the hold: the hold, and where it gives the
+/// backend that it wraps.
+#[derive(Clone)]
+pub(crate) struct Holds {
+    hold: watch::Receiver<Hold>,
+    made: Arc<watch::Sender<Option<Weak<dyn SyncBackend>>>>,
+}
+
+/// Waits until `hold` is gone, and answers true, or until `halt` is set or
+/// the hold's sender is gone, and answers false.
+async fn gone(mut hold: watch::Receiver<Hold>, halt: &Halt) -> bool {
+    tokio::select! {
+        () = halt.wait() => false,
+        gone = hold.wait_for(|hold| *hold == Hold::Gone) => gone.is_ok(),
+    }
+}
+
+/// The failure of a call of the watch that the store's shut ended while
+/// its sync was held.
+fn shut_while_held() -> IsOfflineError {
+    IsOfflineError {
+        cause: "the store shut while its sync was held".to_string(),
+    }
 }
 
 /// The backend that `make` makes, changed so that the leader can stop with
@@ -563,9 +688,51 @@ fn held(held: &Mutex<Option<SyncToken>>) -> MutexGuard<'_, Option<SyncToken>> {
     held.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A store's own source of sync tokens and the token its sync holds, which
+/// each upgrade of its socket and each take of its ledger head ask alike,
+/// by one rule: the held token while it is for the store and not due, and
+/// otherwise the source's next
+/// (a-sync-token-is-renewed-five-minutes-before-its-end).
+pub(crate) struct TokenSource {
+    tokens: Arc<dyn Tokens>,
+    holding: Mutex<Option<SyncToken>>,
+}
+
+impl TokenSource {
+    /// The source `tokens`, holding no token yet.
+    pub(crate) fn new(tokens: Arc<dyn Tokens>) -> TokenSource {
+        TokenSource {
+            tokens,
+            holding: Mutex::new(None),
+        }
+    }
+
+    /// A sync token of the store `store_id`, given the token held, ended
+    /// at once by `halt`; the token given is held from then on.
+    pub(crate) async fn token(&self, store_id: &str, halt: &Halt) -> Result<SyncToken, CallError> {
+        let kept = held(&self.holding).clone();
+        let given = self.tokens.token(store_id, kept, halt).await?;
+        *held(&self.holding) = Some(given.clone());
+        Ok(given)
+    }
+}
+
+/// [`headers_from`] a source of `tokens` of its own, which holds no token
+/// yet, as a test of the provider makes one.
+#[cfg(test)]
+pub(crate) fn headers(
+    store_id: &str,
+    tokens: Arc<dyn Tokens>,
+    halt: &Halt,
+    memory: Arc<Memory>,
+) -> UpgradeHeaders {
+    headers_from(store_id, Arc::new(TokenSource::new(tokens)), halt, memory)
+}
+
 /// Supplies the upgrade headers for each connection of the store
 /// `store_id`. Before every connection, the first and each reconnection,
-/// it awaits its ask of `tokens` in the header provider's future, on the
+/// it awaits its ask of `source`, the store's own source of tokens, in the
+/// header provider's future, on the
 /// store's runtime and with no blocking task, passing the token it holds
 /// and the store's `halt`; it keeps the token it gets back, and returns the
 /// header `authorization: Bearer <token>`. The token exists only in this
@@ -586,19 +753,20 @@ fn held(held: &Mutex<Option<SyncToken>>) -> MutexGuard<'_, Option<SyncToken>> {
 /// connection
 /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff,
 /// a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
-pub(crate) fn headers(
+///
+/// Each take of the store's ledger head asks `source` too, so it shares
+/// the token held (a-sync-token-is-renewed-five-minutes-before-its-end).
+pub(crate) fn headers_from(
     store_id: &str,
-    tokens: Arc<dyn Tokens>,
+    source: Arc<TokenSource>,
     halt: &Halt,
     memory: Arc<Memory>,
 ) -> UpgradeHeaders {
-    let holding: Arc<Mutex<Option<SyncToken>>> = Arc::default();
     let store_id = store_id.to_string();
     let halt = halt.clone();
     upgrade_headers(move || {
-        let (tokens, holding, memory, store_id, halt) = (
-            tokens.clone(),
-            holding.clone(),
+        let (source, memory, store_id, halt) = (
+            source.clone(),
             memory.clone(),
             store_id.clone(),
             halt.clone(),
@@ -612,8 +780,7 @@ pub(crate) fn headers(
             if let Some(refusal) = memory.refusal() {
                 return Err(refusal.into());
             }
-            let kept = held(&holding).clone();
-            let answer = tokens.token(&store_id, kept, &halt).await;
+            let answer = source.token(&store_id, &halt).await;
             let given = match answer {
                 Ok(given) => given,
                 Err(error) => {
@@ -629,7 +796,6 @@ pub(crate) fn headers(
                 }
             };
             let authorization = format!("Bearer {}", given.token());
-            *held(&holding) = Some(given);
             Ok(vec![("authorization".to_string(), authorization)])
         }
     })
@@ -637,26 +803,36 @@ pub(crate) fn headers(
 
 /// The constructor of LiveStore's backend that `make` constructs, each
 /// backend it makes wrapped in the watch, which keeps its failures and the
-/// object's answers in `memory`, and keeps its socket open until `halt`
-/// is set ([`kept_open`]).
+/// object's answers in `memory`, holds each of its calls while `holds`
+/// holds the sync, gives the backend that it wraps to `holds`, and keeps
+/// its socket open until `halt` is set ([`kept_open`]).
 pub(crate) fn watched(
     memory: Arc<Memory>,
     halt: &Halt,
+    holds: Holds,
     make: SyncBackendConstructor,
 ) -> SyncBackendConstructor {
     let halt = halt.clone();
     Arc::new(move |args| {
-        let (made, memory, halt) = (make(args), memory.clone(), halt.clone());
+        let (made, memory, halt, holds) = (make(args), memory.clone(), halt.clone(), holds.clone());
         Box::pin(async move {
             let inner = made.await?;
+            holds.made.send_replace(Some(Arc::downgrade(&inner)));
             let connected = inner.is_connected();
             let watched = Arc::new(Watched {
                 inner,
                 memory,
                 again: Arc::new(watch::channel(0).0),
                 pulled: Arc::new(watch::channel(0).0),
+                hold: holds.hold.clone(),
+                halt: halt.clone(),
             });
-            tokio::spawn(kept_open(Arc::downgrade(&watched), connected, halt));
+            tokio::spawn(kept_open(
+                Arc::downgrade(&watched),
+                connected,
+                holds.hold,
+                halt,
+            ));
             Ok(watched as Arc<dyn SyncBackend>)
         })
     })
@@ -676,8 +852,18 @@ pub(crate) fn watched(
 /// watch. Each connection carries a fresh sync token, and each failed one
 /// is the last error, as for any other connection
 /// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head,
-/// an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
-async fn kept_open(backend: Weak<Watched>, mut connected: watch::Receiver<bool>, halt: Halt) {
+/// an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff). It
+/// opens no socket while `hold` holds the sync
+/// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+async fn kept_open(
+    backend: Weak<Watched>,
+    mut connected: watch::Receiver<bool>,
+    hold: watch::Receiver<Hold>,
+    halt: Halt,
+) {
+    if !gone(hold, &halt).await {
+        return;
+    }
     let backoff = Backoff::default();
     let mut attempt: u32 = 0;
     loop {
@@ -729,6 +915,10 @@ async fn kept_open(backend: Weak<Watched>, mut connected: watch::Receiver<bool>,
 /// before `again` moved ends at once, as one that did not reach the
 /// object, so the leader pulls again from its head after its backoff
 /// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
+///
+/// While `hold` holds the store's sync, each call waits before it passes
+/// on, and the store's `halt` ends the wait as a call that did not reach
+/// the object (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
 struct Watched {
     inner: Arc<dyn SyncBackend>,
     memory: Arc<Memory>,
@@ -737,6 +927,10 @@ struct Watched {
     again: Arc<watch::Sender<u64>>,
     /// The highest number of an event that a pull passed on.
     pulled: Arc<watch::Sender<i64>>,
+    /// The hold on the store's sync.
+    hold: watch::Receiver<Hold>,
+    /// The store's halt, which ends each wait on the hold.
+    halt: Halt,
 }
 
 /// A call of a backend, as LiveStore's trait of a backend gives it.
@@ -744,9 +938,15 @@ type Call<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
 
 impl SyncBackend for Watched {
     fn connect(&self) -> Call<(), ConnectError> {
-        let (call, memory) = (self.inner.connect(), self.memory.clone());
+        let (inner, memory) = (self.inner.clone(), self.memory.clone());
+        let (hold, halt) = (self.hold.clone(), self.halt.clone());
         Box::pin(async move {
-            call.await
+            if !gone(hold, &halt).await {
+                return Err(shut_while_held().into());
+            }
+            inner
+                .connect()
+                .await
                 .inspect_err(|error| memory.failed(error.to_string()))
         })
     }
@@ -763,8 +963,18 @@ impl SyncBackend for Watched {
         let from = cursor
             .as_ref()
             .map_or(0, |cursor| cursor.event_sequence_number);
+        let (inner, hold, halt) = (self.inner.clone(), self.hold.clone(), self.halt.clone());
+        let held = futures::stream::once(async move {
+            if gone(hold, &halt).await {
+                inner.pull(cursor, options)
+            } else {
+                futures::stream::iter([Err(PullError::IsOffline(shut_while_held()))]).boxed()
+            }
+        })
+        .flatten()
+        .boxed();
         Box::pin(Pulled {
-            inner: self.inner.pull(cursor, options),
+            inner: held,
             memory: self.memory.clone(),
             pulled: self.pulled.clone(),
             again: Some(Box::pin(again)),
@@ -775,14 +985,18 @@ impl SyncBackend for Watched {
     fn push(&self, batch: Vec<GlobalEvent>) -> Call<(), PushError> {
         let pushed: Vec<String> = batch.iter().map(|event| event.name.clone()).collect();
         let last = batch.iter().map(|event| event.seq_num).max();
-        let (call, memory, again, pulled) = (
-            self.inner.push(batch),
+        let (inner, memory, again, pulled) = (
+            self.inner.clone(),
             self.memory.clone(),
             self.again.clone(),
             self.pulled.clone(),
         );
+        let (hold, halt) = (self.hold.clone(), self.halt.clone());
         Box::pin(async move {
-            let answer = call.await;
+            if !gone(hold, &halt).await {
+                return Err(shut_while_held().into());
+            }
+            let answer = inner.push(batch).await;
             match &answer {
                 Ok(()) if !pushed.is_empty() => {
                     memory.pushed();
@@ -813,9 +1027,15 @@ impl SyncBackend for Watched {
     }
 
     fn ping(&self) -> Call<(), PingError> {
-        let (call, memory) = (self.inner.ping(), self.memory.clone());
+        let (inner, memory) = (self.inner.clone(), self.memory.clone());
+        let (hold, halt) = (self.hold.clone(), self.halt.clone());
         Box::pin(async move {
-            call.await
+            if !gone(hold, &halt).await {
+                return Err(shut_while_held().into());
+            }
+            inner
+                .ping()
+                .await
                 .inspect_err(|error| memory.failed(error.to_string()))
         })
     }

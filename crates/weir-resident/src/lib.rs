@@ -41,6 +41,38 @@
 //!   build's tables from the store's own log
 //!   (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
 //!   a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+//! - **The ledger's head** ([`ledger_head`]): an account's ledger copy
+//!   takes its ledger's signed head, which the snapshot ask cuts, only
+//!   where the head's signature checks under the cloud's key, its origin
+//!   and size are the copy's, and the copy's own synced events give it and
+//!   the last head it took, which it keeps in its folder through its shut
+//!   and a new opening; a head that the events do not give is refused and
+//!   named in the copy's health until a take takes a head. A tool reads
+//!   the last head that its copy took, and the copy's synced events under
+//!   it, held again to the head's root, so that each answer about the
+//!   ledger counts only the events that the head proves
+//!   (a-key-event-counts-only-with-its-domains-proof). The tree that
+//!   checks it is `weir_tree`'s
+//!   (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+//!   a-hosts-snapshot-ask-cuts-its-account-ledger,
+//!   weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//!   a-capability-is-built-once-in-the-context-responsible-for-it).
+//! - **The restored history** ([`restored`]): an open store gives its
+//!   head, the size and the root of the tree over its history, which its
+//!   tool writes into the ledger after each write; at each opening the
+//!   tool gives the newest head that the host's copy of the ledger holds
+//!   for the store, and the event of its store that records a loss; and
+//!   weir judges the store's history against that head before the store
+//!   syncs or takes a commit. A history whose events give another root at
+//!   the head's size is refused, and a store with no backend that is
+//!   behind the head records one entry, the tool's event with weir's
+//!   fields, that names its restored head and the ledger's, since only its
+//!   host held the events after it. The judge and the store's head are
+//!   built on `weir_tree`
+//!   (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+//!   each-store-writes-its-signed-head-into-the-ledger,
+//!   weir-alone-spells-a-restored-historys-loss-entry,
+//!   a-capability-is-built-once-in-the-context-responsible-for-it).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
@@ -61,7 +93,11 @@
 //!   (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
 //! - **The kit** (`kit`, the feature `kit`): what a unit test of a tool
 //!   takes from the skeleton, on a paused clock, ending all that the test
-//!   started (weir-residents-kit-makes-a-unit-test-the-easy-test).
+//!   started, and a fake cloud of a store on 127.0.0.1, which writes
+//!   events of its own, signs its heads with a test seed and gives the
+//!   attachment that syncs an opening with it
+//!   (weir-residents-kit-makes-a-unit-test-the-easy-test,
+//!   no-credential-in-the-repository).
 //! - **The version** ([`version`]): the comparison of a tool's versions,
 //!   which order by SemVer precedence, a prerelease below its release and
 //!   no version below every version; the record of the newest version
@@ -86,8 +122,9 @@
 //! The crate names no tool: the tool gives its store's name, its data
 //! folder and its state folder, its schema and the store as the cloud
 //! speaks it, its build, its queries, its commands, its limits, the path
-//! of `host.toml` or a sync of its own, and its resident's name, its
-//! version and its log.
+//! of `host.toml` or a sync of its own, the words of the cloud's heads, and
+//! its resident's name, its version and its log, and, at an opening, the
+//! ledger's head for the store and its event of a loss.
 #![deny(missing_docs)]
 
 pub mod check;
@@ -95,6 +132,8 @@ pub mod children;
 pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
+pub mod ledger_head;
+pub mod restored;
 pub mod run;
 pub mod store;
 pub mod sync;

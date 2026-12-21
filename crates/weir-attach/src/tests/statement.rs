@@ -1,5 +1,6 @@
-//! The statement that a host's key signs, and the call labels that the
-//! caller supplies.
+//! The statement that a host's key signs, the call labels that the
+//! caller supplies, and the check of a statement from its fields
+//! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -7,8 +8,8 @@ use ed25519_dalek::{Signature, VerifyingKey};
 
 use super::key::rfc_8032_key;
 use crate::error::{Call, CallError};
-use crate::statement::{context, header, statement, CONNECT};
-use crate::CallLabels;
+use crate::statement::{attach_signature, code_digest, context, header, statement, CONNECT};
+use crate::{check_statement, CallLabels, Statement, StatementRefused};
 
 /// The call labels the tests use, which name no tool.
 pub(crate) fn example() -> CallLabels {
@@ -292,5 +293,115 @@ fn the_reads_statement() {
             error.to_string().contains(&format!("the {what}")),
             "{error}"
         );
+    }
+}
+
+/// The attach code of the checks' attach, which is no real code.
+const CODE: &str = "2a9d4f6c-3e1b-4a7d-8c5e-9f0b1d2e3c4a";
+
+/// The parts of a header that weir formed: its time, its nonce and its
+/// signature.
+fn parts(header: &str) -> (String, String, String) {
+    let parts: Vec<&str> = header.split_once(' ').unwrap().1.split('.').collect();
+    (
+        parts[1].to_string(),
+        parts[2].to_string(),
+        parts[3].to_string(),
+    )
+}
+
+#[test]
+fn an_attachs_statement_checked() {
+    let origin = "https://cloud.example";
+    let signature = attach_signature(&example(), &rfc_8032_key(), origin, CODE);
+    let attach = Statement::Attach {
+        origin: origin.to_string(),
+        digest: code_digest(CODE),
+    };
+    assert_eq!(
+        check_statement(&example(), &rfc_8032_key().public(), &attach, &signature),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_statement_checked_under_another_word() {
+    let origin = "https://cloud.example";
+    let signature = attach_signature(&example(), &rfc_8032_key(), origin, CODE);
+    let attach = Statement::Attach {
+        origin: origin.to_string(),
+        digest: code_digest(CODE),
+    };
+    let other = CallLabels::new("other", "OtherHost").unwrap();
+    let refused =
+        check_statement(&other, &rfc_8032_key().public(), &attach, &signature).unwrap_err();
+    assert_eq!(refused, StatementRefused::DoesNotVerify);
+    assert!(refused.to_string().contains("does not verify"), "{refused}");
+}
+
+#[test]
+fn a_syncs_statement_of_another_store() {
+    let origin = "https://cloud.example";
+    let header = statement(
+        &example(),
+        &rfc_8032_key(),
+        origin,
+        1_796_000_000,
+        Call::SyncToken,
+        &[("store id", "test_atlas")],
+    )
+    .unwrap();
+    let (time, nonce, signature) = parts(&header);
+    let sync = |store: &str| Statement::Sync {
+        origin: origin.to_string(),
+        time: time.clone(),
+        nonce: nonce.clone(),
+        store: store.to_string(),
+    };
+    let key = rfc_8032_key().public();
+    assert_eq!(
+        check_statement(&example(), &key, &sync("test_atlas"), &signature),
+        Ok(())
+    );
+    let refused = check_statement(&example(), &key, &sync("test_other"), &signature).unwrap_err();
+    assert_eq!(refused, StatementRefused::DoesNotVerify);
+    assert!(refused.to_string().contains("does not verify"), "{refused}");
+}
+
+#[test]
+fn a_nonce_of_no_form() {
+    let origin = "https://cloud.example";
+    let header = header(
+        &example(),
+        &rfc_8032_key(),
+        origin,
+        1_796_000_000,
+        &[0; 16],
+        CONNECT,
+        &[],
+    );
+    let (time, nonce, signature) = parts(&header);
+    let connect = |nonce: &str| Statement::Connect {
+        origin: origin.to_string(),
+        time: time.clone(),
+        nonce: nonce.to_string(),
+    };
+    let key = rfc_8032_key().public();
+    assert_eq!(
+        check_statement(&example(), &key, &connect(&nonce), &signature),
+        Ok(())
+    );
+    for nonce in [
+        "AAAAAAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAAAAAA+A",
+        "",
+    ] {
+        let refused = check_statement(&example(), &key, &connect(nonce), &signature).unwrap_err();
+        assert!(
+            matches!(refused, StatementRefused::Field { field: "nonce", .. }),
+            "{nonce}: {refused:?}"
+        );
+        assert!(refused.to_string().contains("nonce"), "{refused}");
     }
 }

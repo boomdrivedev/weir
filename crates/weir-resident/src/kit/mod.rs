@@ -20,6 +20,13 @@
 //! of the process first: every stop command runs, then each kit's
 //! children are closed to new records and every group is killed, and a
 //! kit that starts once the list is closed waits for the process's end.
+//!
+//! [`Cloud`] is a fake cloud of one store for a test, served on 127.0.0.1:
+//! it speaks LiveStore's sync as the cloud's object does, writes events of
+//! its own that no client pushed, answers the head key's address and the
+//! snapshot ask with a head that a test seed signs over its log, and gives
+//! the attachment that syncs an opening with it. It reaches no other
+//! network (no-credential-in-the-repository).
 
 use std::future::Future;
 use std::io;
@@ -39,10 +46,12 @@ use crate::children::{Call, Child, Children, Watcher};
 use crate::store::{open, Build, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
+pub mod cloud;
 pub(crate) mod live;
 mod scripted;
 mod watch;
 
+pub use cloud::Cloud;
 pub use scripted::{Answer, Called, Scripted};
 
 use live::{Listed, Live};

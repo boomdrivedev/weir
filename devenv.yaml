@@ -12,5 +12,5 @@ inputs:
       nixpkgs:
         follows: nixpkgs
   schemas:
-    url: github:boomdrivedev/schemas/2b5a07ba57a084d33f51fb000525e4c15625ab04
+    url: github:boomdrivedev/schemas/ac3cdcf11df06eff7eb14e14e7c8a3bf4425d736
     flake: false

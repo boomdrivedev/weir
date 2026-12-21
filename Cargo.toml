@@ -67,6 +67,12 @@
 #                          the account with its members at a moment, read
 #                          from the copy's log for every tool that counts
 #                          approvals
+#   crates/weir-tree       the one tree of a store's log: each event's
+#                          leaf, the tree's root at each size, a store's
+#                          chain of events, each signed head read as a
+#                          checkpoint under a head key, and each
+#                          consistency and inclusion proof, with no file,
+#                          clock, network or random source
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -91,6 +97,7 @@ members = [
   "crates/weir-sign",
   "crates/weir-ledger",
   "crates/weir-drive-id",
+  "crates/weir-tree",
 ]
 
 [workspace.package]
@@ -276,6 +283,22 @@ uuid = { version = "1", features = ["v5"] }
 # (a-tool-reads-its-version-from-the-package-that-installed-it,
 # a-pattern-lives-in-code-that-agents-call).
 semver = "1"
+# RFC 8785's JSON, of which a store's tree leaf is the hash: the leaf's
+# six members and the hash of an event's arguments
+# (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments),
+# at timber's version, so the family holds one copy.
+serde_json_canonicalizer = "0.4"
+# Azul's C2SP signed note: weir-tree reads each signed head of a store as
+# a note under its store's origin, and verifies its Ed25519 signature by a
+# head key that its caller gives, calling no service
+# (each-stores-log-is-proved-by-a-hash-tree). Pinned exactly, as a young
+# crate, at timber's release, so the family holds one copy.
+signed_note = "=0.2.0"
+# The RFC 9162 tree of Certificate Transparency, its C2SP checkpoint and
+# each consistency and inclusion proof, which weir-tree holds a store's log
+# to (each-stores-log-is-proved-by-a-hash-tree). Pinned exactly, as a
+# young crate, at timber's release, so the family holds one copy.
+tlog_tiles = "=0.2.0"
 # A rule over every input as one property test, its inputs generated and
 # shrunk (a-rule-over-every-input-is-one-property-test,
 # a-pattern-lives-in-code-that-agents-call).

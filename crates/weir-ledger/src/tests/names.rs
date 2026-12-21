@@ -95,6 +95,14 @@ fn the_code_names_no_tool_of_the_family() {
         "src/lib.rs",
         "src/tests/mod.rs",
         "src/tests/events.rs",
+        "src/read.rs",
+        "src/keys.rs",
+        "src/heads.rs",
+        "src/tests/examples.rs",
+        "src/tests/heads.rs",
+        "src/tests/keys.rs",
+        "src/tests/log.rs",
+        "src/tests/stop.rs",
     ] {
         assert!(
             found.iter().any(|(path, _)| path.ends_with(read)),

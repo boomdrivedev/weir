@@ -1,0 +1,258 @@
+//! Each store's signed heads as the ledger holds them under the copy's
+//! head, the first head that holds an act, and whether an act's key counts
+//! for good (ledger-store-heads,
+//! an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
+//! The store of each act is `notes`, and no checkpoint is signed by any
+//! key, since the read verifies none.
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+use serde_json::{json, Value};
+
+use super::log::{host, person, Log};
+use super::{at, member, runtime, taken_over};
+use crate::{Act, Counted, Principal, StoreHead};
+
+/// The drive of the tests' store, D.
+const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+/// The store of the tests' acts.
+const STORE: &str = "notes";
+
+/// A root as a checkpoint writes it, the base64 of 32 bytes all `n`.
+fn root(n: u8) -> String {
+    STANDARD.encode([n; 32])
+}
+
+/// A checkpoint that no key signed, of `size`.
+fn checkpoint(size: u64) -> String {
+    format!(
+        "example.dev/Notes/{STORE}_{DRIVE}\n{size}\n{}\n\nno key signed it\n",
+        root(1)
+    )
+}
+
+/// A `v1.HeadWritten` of `notes` of the drive `drive` by `host` at `size`.
+fn written(drive: &str, host: &str, size: u64) -> Value {
+    json!({
+        "store": STORE,
+        "drive": drive,
+        "host": host,
+        "size": size,
+        "root": root(1),
+        "checkpoint": checkpoint(size),
+        "at": at("12:00"),
+    })
+}
+
+/// A `v1.HourlyHeadWritten` of `notes` of D at `size`.
+fn hourly(size: u64) -> Value {
+    json!({
+        "store": STORE,
+        "drive": DRIVE,
+        "size": size,
+        "root": root(2),
+        "checkpoint": checkpoint(size),
+        "at": at("13:00"),
+    })
+}
+
+/// The act numbered `number` of `notes` of D.
+fn act(number: u64) -> Act {
+    Act {
+        store: STORE.to_string(),
+        drive: DRIVE.to_string(),
+        host: host(1),
+        number,
+    }
+}
+
+/// The ledger of "A store's two heads": a `v1.HeadWritten` of `notes` of D
+/// at size 4 at entry 3 and a `v1.HourlyHeadWritten` of it at size 9 at
+/// entry 5, with events of no key and no head between them.
+fn two_heads() -> Log {
+    let mut log = Log::new();
+    log.nothing();
+    log.nothing();
+    assert_eq!(log.push("v1.HeadWritten", written(DRIVE, &host(1), 4)), 3);
+    log.nothing();
+    assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+    log
+}
+
+#[test]
+fn a_stores_two_heads() {
+    runtime().block_on(async {
+        let scene = two_heads().taken().await;
+        let ledger = scene.ledger();
+        assert_eq!(
+            ledger.heads(),
+            [
+                StoreHead {
+                    entry: 3,
+                    store: STORE.to_string(),
+                    drive: DRIVE.to_string(),
+                    host: Some(host(1)),
+                    size: 4,
+                    root: root(1),
+                    checkpoint: checkpoint(4),
+                },
+                StoreHead {
+                    entry: 5,
+                    store: STORE.to_string(),
+                    drive: DRIVE.to_string(),
+                    host: None,
+                    size: 9,
+                    root: root(2),
+                    checkpoint: checkpoint(9),
+                },
+            ]
+        );
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_head_that_holds_an_act() {
+    runtime().block_on(async {
+        let scene = two_heads().taken().await;
+        let ledger = scene.ledger();
+        let holding = ledger.holding(&act(7));
+        let head = holding.value.expect("a head holds the act");
+        assert_eq!((head.entry, head.size), (5, 9));
+        assert_eq!((head.root, head.checkpoint), (root(2), checkpoint(9)));
+        assert_eq!(holding.stale, None);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn an_act_that_no_head_holds_yet() {
+    runtime().block_on(async {
+        let scene = two_heads().taken().await;
+        let ledger = scene.ledger();
+        let holding = ledger.holding(&act(12));
+        assert_eq!(holding.value, None);
+        assert_eq!(holding.head, ledger.head());
+        assert_eq!(holding.head.size, 5);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_hosts_own_store() {
+    runtime().block_on(async {
+        let mut log = Log::new();
+        log.nothing();
+        log.push("v1.HeadWritten", written("local", &host(1), 4));
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let on_another_host = Act {
+            store: STORE.to_string(),
+            drive: "local".to_string(),
+            host: host(2),
+            number: 2,
+        };
+        assert_eq!(ledger.holding(&on_another_host).value, None);
+        let on_its_host = Act {
+            host: host(1),
+            ..on_another_host
+        };
+        assert_eq!(
+            ledger.holding(&on_its_host).value.map(|head| head.entry),
+            Some(2)
+        );
+        scene.end().await;
+    });
+}
+
+/// The member `m1` as a principal.
+fn m1() -> Principal {
+    Principal::Member(member(1))
+}
+
+/// The ledger of a member's first key K at entry 1 and a later key B at
+/// entry 2, with K revoked by B's signature at the entry `revoked`, and
+/// the `v1.HourlyHeadWritten` of `notes` of D at size 9 at entry 5, events
+/// of no key filling the other entries; and K.
+fn revoked_at(revoked: u64) -> (Log, weir_sign::soft::SoftKey) {
+    let (k, b) = (person(1), person(2));
+    let mut log = Log::new();
+    log.first_key(&member(1), &k);
+    log.member_key(&member(1), &b, &k);
+    for entry in 3..=revoked.max(5) {
+        if entry == revoked {
+            log.revoke_member_key(&member(1), &k, &b);
+        } else if entry == 5 {
+            log.push("v1.HourlyHeadWritten", hourly(9));
+        } else {
+            log.nothing();
+        }
+    }
+    (log, k)
+}
+
+#[test]
+fn a_key_revoked_before_the_head() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(4);
+        let scene = log.taken().await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(7));
+        assert_eq!(counted.value, Counted::Revoked { entry: 4 });
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_key_revoked_after_the_head() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(6);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        assert_eq!(ledger.head().size, 6);
+        let counted = ledger.counts(&k.public_key(), &m1(), &act(7));
+        assert_eq!(counted.value, Counted::ForGood { entry: 5 });
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_key_that_the_member_never_held() {
+    runtime().block_on(async {
+        let (a, k) = (person(1), person(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.first_key(&member(2), &k);
+        log.nothing();
+        log.nothing();
+        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+        let scene = log.taken().await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(7));
+        assert_eq!(counted.value, Counted::NeverHeld);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn no_head_yet_and_a_standing_key() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(7);
+        // The head taken is at size 6, before K's revocation at entry 7.
+        let scene = taken_over(log.from(1)[..6].to_vec()).await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(12));
+        assert_eq!(counted.value, Counted::HostOnly);
+        assert_eq!(counted.head.size, 6);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn no_head_yet_and_a_revoked_key() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(6);
+        let scene = log.taken().await;
+        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(12));
+        assert_eq!(counted.value, Counted::Revoked { entry: 6 });
+        scene.end().await;
+    });
+}

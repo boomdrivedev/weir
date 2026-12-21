@@ -1,13 +1,14 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, its tables named by its tool's build, the events of its log read by name in the log's order, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, a tool's versions compared by SemVer precedence, the newest that has run as the resident and a client's reach of it, the line of why a resident ends, and the test kit on a paused clock"
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, its tables named by its tool's build, the events of its log read by name in the log's order, an account's ledger copy's take of its ledger's signed head, checked under the cloud's key against the copy's own events and the last head taken, which its folder keeps, with a refused head named in its health, the read of the last head taken and of the copy's events under it, held again to its root, a store's head and its history judged at its opening against the ledger's head that its tool gives, a restored copy's sync held until its object's events prove it and the loss of a history kept on its host recorded once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, the tasks under one tracker and one stop, a tool's versions compared by SemVer precedence, the newest that has run as the resident and a client's reach of it, the line of why a resident ends, and the test kit on a paused clock, with a fake cloud of a store"
 edition.workspace = true
 license.workspace = true
 
 [features]
 # The test kit, which a tool takes in its dev-dependencies alone: a test's
-# runtime on tokio's paused clock.
-kit = ["tokio/test-util"]
+# runtime on tokio's paused clock, and the fake cloud of a store on
+# 127.0.0.1, its listener and its heads signed by a test seed.
+kit = ["tokio/test-util", "tokio/net", "dep:signed_note", "dep:ed25519-dalek"]
 
 [dependencies]
 livestore.workspace = true
@@ -26,6 +27,11 @@ weir-bounded = { path = "../weir-bounded" }
 # The one form of a drive's id, DriveId, whose check a store's opening
 # makes (a-rule-two-tools-apply-has-one-owner).
 weir-drive-id = { path = "../weir-drive-id" }
+# The one tree of a store's log: each event's leaf, the root at each size,
+# and each signed head read and checked under the cloud's head key, which
+# the take of a ledger copy's head holds the copy's events to
+# (a-capability-is-built-once-in-the-context-responsible-for-it).
+weir-tree = { path = "../weir-tree" }
 time.workspace = true
 getrandom.workspace = true
 url.workspace = true
@@ -41,9 +47,19 @@ weir-instance = { path = "../weir-instance" }
 # An event's arguments as the store's check takes them, and the one message
 # of the sync that would carry the event, whose size the check measures.
 serde_json.workspace = true
+# The arguments of a restored history's loss entry, read with no other
+# field, and each of its roots in base64 with its padding, as a checkpoint
+# writes a root (weir-alone-spells-a-restored-historys-loss-entry), and
+# the kit's fake cloud's line of its served key and each checkpoint's root.
+serde.workspace = true
+base64.workspace = true
 # A tool's version read and compared as SemVer, a prerelease below its
 # release (a-tool-reads-its-version-from-the-package-that-installed-it).
 semver.workspace = true
+# The kit's fake cloud's heads, each a C2SP signed note that a test seed
+# signs with Ed25519.
+signed_note = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The tests' runtime of several threads, the paused clock of the test of a
@@ -67,16 +83,18 @@ livestore-sync = { workspace = true, features = ["testing"] }
 # The test of a read of a client's notes that its pull's write meets holds
 # the read at LiveStore's span of its select, on the reading thread alone.
 tracing.workspace = true
-# The tests' events, and the stand-in member's routes of the cloud's stage.
-serde.workspace = true
+# The stand-in member's routes of the cloud's stage.
 reqwest.workspace = true
 # The random ids of the tests' messages and notes, UUIDs of version 4,
 # which the workspace's uuid leaves out.
 uuid = { workspace = true, features = ["v4"] }
 # The property tests of a resident's versions: their order, the record of
 # the newest never lowered, and an older client never ending a newer
-# resident (a-rule-over-every-input-is-one-property-test).
+# resident, and of the judge of a ledger head
+# (a-rule-over-every-input-is-one-property-test).
 proptest.workspace = true
+# The tests' own root of a tree, apart from the tree's crate.
+sha2.workspace = true
 
 [lib]
 doctest = false

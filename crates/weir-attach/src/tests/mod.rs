@@ -17,6 +17,7 @@ mod calls;
 mod downloads;
 mod drives;
 mod follows;
+mod head_key;
 mod id_key;
 #[cfg(unix)]
 mod joins;
@@ -33,6 +34,7 @@ mod resolve;
 mod retry;
 mod schema;
 mod secret;
+mod snapshot;
 mod socket;
 mod sources;
 mod statement;
