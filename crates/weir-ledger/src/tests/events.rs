@@ -45,6 +45,10 @@ fn the_team_events() {
     assert_eq!(
         third,
         vec![
+            "DriveAccessGranted",
+            "DriveAccessRemoved",
+            "HostKeyRegistered",
+            "LocalDomainJoined",
             "TeamMade",
             "TeamMemberAdded",
             "TeamMemberRemoved",

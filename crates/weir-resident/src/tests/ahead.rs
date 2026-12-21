@@ -22,9 +22,9 @@ use weir_bounded::Halt;
 
 use super::commit::notes_of;
 use super::health::cloud;
-use super::object::Object;
 use super::{build, folders, note, runtime, schema, spoken, Asked};
 use crate::health::CloudSync;
+use crate::kit::Cloud;
 use crate::store::{open, OpenStore, Opening};
 use crate::sync::{Given, Tokens};
 
@@ -60,7 +60,7 @@ impl Tokens for Named {
 /// object as the tool gives, with `token` at each ask.
 pub(crate) async fn client(
     root: &Path,
-    object: &Object,
+    object: &Cloud,
     token: &'static str,
     tasks: &TaskTracker,
 ) -> OpenStore {
@@ -100,10 +100,10 @@ pub(crate) fn ids(store: &OpenStore) -> Vec<String> {
 /// the second client's sync once both notes reached the object, the
 /// second's push having met the answer that the object is ahead. Both
 /// stores are shut at the end.
-fn forced(direct: impl FnOnce(&Object)) -> (Object, CloudSync) {
+fn forced(direct: impl FnOnce(&Cloud)) -> (Cloud, CloudSync) {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         object.unlist_first_pull_of(SECOND);
         direct(&object);
         let tasks = TaskTracker::new();
@@ -188,7 +188,7 @@ fn a_socket_that_drops_between_the_answer_and_the_retry() {
 fn a_socket_that_closes_as_a_page_comes() {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         object.close_after_page_to(SECOND);
         let tasks = TaskTracker::new();
         let first = client(first_root.path(), &object, FIRST, &tasks).await;
@@ -240,7 +240,7 @@ const JOB: &str = "token-job";
 fn a_publish_and_a_follow_back_to_back() {
     let root = tempfile::tempdir().unwrap();
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         let publish = client(root.path(), &object, JOB, &tasks).await;
         publish

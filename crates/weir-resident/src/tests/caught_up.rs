@@ -28,9 +28,9 @@ use weir_bounded::Halt;
 
 use super::ahead::{client, ids, within};
 use super::health::{cloud, once};
-use super::object::Object;
 use super::{build, folders, note, runtime, schema, spoken, Asked};
 use crate::health::{CaughtUp, CloudSync, Heads, NotCaughtUp, SyncFailure, SyncHealth};
+use crate::kit::Cloud;
 use crate::store::{open, Between, OpenStore, Opening};
 use crate::sync::{object_head, Given, Tokens};
 
@@ -67,7 +67,7 @@ impl Tokens for Named {
 /// leader's head.
 async fn forced(
     root: &Path,
-    object: &Object,
+    object: &Cloud,
     token: &'static str,
     between: Between,
     tasks: &TaskTracker,
@@ -104,7 +104,7 @@ fn leader_holds(leader: &Leader, head: i64) {
 
 /// Puts [`NOTES`] notes on `object` through a first client of the store
 /// with the folders of `root`, and shuts that client.
-async fn put_notes(object: &Object, root: &std::path::Path, tasks: &TaskTracker) {
+async fn put_notes(object: &Cloud, root: &std::path::Path, tasks: &TaskTracker) {
     let first = client(root, object, FIRST, tasks).await;
     let notes = (1..=NOTES)
         .map(|at| note(&format!("note-{at}"), "Milk.").into())
@@ -123,7 +123,7 @@ async fn put_notes(object: &Object, root: &std::path::Path, tasks: &TaskTracker)
 fn a_fresh_copy_of_a_store_whose_object_holds_events() {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         let tasks = TaskTracker::new();
         put_notes(&object, first_root.path(), &tasks).await;
         object.hold_pulls_of(SECOND);
@@ -167,7 +167,7 @@ fn a_fresh_copy_of_a_store_whose_object_holds_events() {
 fn a_wait_whose_pull_stalls() {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Arc::new(Object::serve().await);
+        let object = Arc::new(Cloud::serve().await);
         let tasks = TaskTracker::new();
         put_notes(&object, first_root.path(), &tasks).await;
         object.hold_pulls_of(SECOND);
@@ -252,6 +252,8 @@ fn the_words_of_a_copy_that_no_pull_has_reached() {
         token_refusal: None,
         push_refusal: None,
         last_answer: None,
+        head_refusal: None,
+        proof: None,
     };
     assert_eq!(
         sync.behind("notes_d1").as_deref(),

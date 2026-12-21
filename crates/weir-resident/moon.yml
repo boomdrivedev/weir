@@ -7,7 +7,7 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 # the test kit of its feature `kit`, which the lint, the typecheck and the
 # tests check with every feature on. One task per check
 # (one-task-per-check), each declaring everything it reads: weir-attach,
-# weir-bounded and weir-drive-id, which the crate takes, weir-sign, which
+# weir-bounded, weir-drive-id and weir-tree, which the crate takes, weir-sign, which
 # weir-drive-id builds with, weir-instance, which it checks
 # each event through and the test store's committed Rust is built with,
 # and weir-schema, which the test of that Rust reads, among them. moon
@@ -18,7 +18,7 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-resident --check'
-    inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:

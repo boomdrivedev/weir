@@ -18,9 +18,11 @@ use weir_instance::Refused;
 use crate::check::Spoken;
 use crate::store::{Build, Folders};
 
+#[cfg(feature = "kit")]
 mod ahead;
 mod backend;
 mod build;
+#[cfg(feature = "kit")]
 mod caught_up;
 #[cfg(feature = "kit")]
 mod check;
@@ -36,8 +38,11 @@ mod health;
 mod ids;
 #[cfg(feature = "kit")]
 mod kit;
+#[cfg(feature = "kit")]
+mod ledger_head;
 mod names;
-mod object;
+#[cfg(feature = "kit")]
+mod restored;
 mod run;
 mod sync;
 #[cfg(feature = "kit")]

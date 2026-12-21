@@ -15,11 +15,11 @@ The ledger's events SHALL be the Rust that weir's generator writes from `stores/
 
 #### Scenario: The team events
 - **WHEN** weir reads `stores/ledger` of the pinned copy
-- **THEN** it holds versions 1, 2 and 3, and version 3 holds the events `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`
+- **THEN** it holds versions 1, 2 and 3, and version 3 holds the team events `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`, and the events `DriveAccessGranted`, `DriveAccessRemoved`, `HostKeyRegistered` and `LocalDomainJoined`, and no other
 
 ### Requirement: weir gives the opening of an account's ledger copy
 
-weir SHALL give the opening of an account's ledger copy: the store `ledger` with the account's id in place of a drive's, the ledger's schema with each of its events and no table of its own, the ledger as the cloud speaks it, with each version that the pinned copy marks stable, the generated check, and no event that names its maker, and the build that the tool gives.
+weir SHALL give the opening of an account's ledger copy: the store `ledger` with the account's id in place of a drive's, the ledger's schema with each of its events and no table of its own, the ledger as the cloud speaks it, with each version that the pinned copy marks stable, the generated check, and each event's maker as the cloud's definition of the ledger names it, and the build that the tool gives.
 
 #### Scenario: The copy of an account
 - **WHEN** a tool opens weir's opening of the copy of `acct-1` in scratch folders, with no `host.toml`
@@ -27,11 +27,15 @@ weir SHALL give the opening of an account's ledger copy: the store `ledger` with
 
 #### Scenario: The versions the cloud speaks
 - **WHEN** the opening's versions are compared with the pinned copy's marks of `stores/ledger`
-- **THEN** they are each version that the marks call stable, and no other
+- **THEN** they are versions 1, 2 and 3, each version that the marks call stable, and no other
+
+#### Scenario: The makers the cloud names
+- **WHEN** the opening's makers are read
+- **THEN** they are `host` of `v1.HeadWritten`; `member` of `v1.DriveStarted`, `v1.FirstKeyRegistered`, `v1.FirstRoleRegistered`, `v1.MemberKeyRegistered` and `v3.LocalDomainJoined`; and `by` of `v1.MemberKeyRevoked`, `v1.RoleGranted`, `v1.RoleRemoved`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked`, `v3.DriveAccessGranted`, `v3.DriveAccessRemoved`, `v3.TeamMade`, `v3.TeamMemberAdded`, `v3.TeamMemberRemoved`, `v3.TeamRemoved` and `v3.TeamRenamed`; no other event; and each field is one that its event's schema in the pinned copy requires
 
 #### Scenario: A host writes no team event
-- **WHEN** a tool commits a `v3.TeamMade` to a copy opened through weir's opening, while the pinned copy marks version 3 beta
-- **THEN** the commit is refused as of a version that the cloud does not speak, and the copy's log holds no event
+- **WHEN** a tool commits a `v3.TeamMade` that a member signed to a copy opened through weir's opening with a `host.toml` that attaches the host to the account, so that the copy syncs as the host
+- **THEN** the commit is refused, naming the field `by`, which names the event's maker and does not name the host, and the copy's log holds no event
 
 #### Scenario: The copy names the tool's build
 - **WHEN** a tool opens weir's opening of the copy of `acct-1` with the revision `a1` built by `b1`
@@ -39,19 +43,23 @@ weir SHALL give the opening of an account's ledger copy: the store `ledger` with
 
 ### Requirement: weir reads the teams from the copy's log
 
-weir SHALL read the teams of an account's ledger from the team events of the copy's log, in the log's order, whatever schema the tool opened the copy with.
+weir SHALL read the teams of an account's ledger from the team events of the copy's log under the last head that the copy took, in the log's order, through the one read that gives the copy's keys and heads, whatever schema the tool opened the copy with.
 
 #### Scenario: A copy opened through weir's opening
-- **WHEN** the copy's log holds a `TeamMade` of the team `release` and a `TeamMemberAdded` of the member `m1` to it
+- **WHEN** the fake cloud writes a `TeamMade` of the team `release` and a `TeamMemberAdded` of the member `m1` to it, and the copy, opened through weir's opening, takes the head over both
 - **THEN** weir reads one team, `release`, whose members are `m1`
 
 #### Scenario: A copy opened with a schema of the tool's own
-- **WHEN** a tool opens the copy with a schema of its own that writes each event into a table of its own, and the copy's log holds the same two events
+- **WHEN** a tool opens the copy with a schema of its own that writes each event into a table of its own, and the copy takes the head over the same two events
 - **THEN** weir reads the same team with the same members
 
 #### Scenario: A copy with no team event
-- **WHEN** the copy's log holds a `v1.DriveStarted` and no team event
+- **WHEN** the copy's log under the head holds a `v1.DriveStarted` and no team event
 - **THEN** weir reads no team
+
+#### Scenario: A team event past the head
+- **WHEN** the copy took the head at size 1 over the make of `release`, and then pulls the addition of `m1` to it
+- **THEN** weir reads the team `release` with no member
 
 ### Requirement: The teams that stand at a moment
 
@@ -105,9 +113,9 @@ weir SHALL answer a team's members at a moment by the team's name: the member id
 - **WHEN** no team that stands at the moment is named `design`, and its members are asked by the name `design`
 - **THEN** the answer is that no team is named `design`
 
-### Requirement: A copy whose team events do not fold is refused whole
+### Requirement: A copy whose events do not fold is refused whole
 
-weir SHALL refuse the teams of a copy where a team event fails its version's check, or comes out of its team's order, and SHALL name the entry's number, its event and why. Out of order is: a make of a team id already made, an event of a team not made or removed, a name that another standing team holds, an addition of a member on the team, and a removal of one not on it.
+weir SHALL refuse the whole read of a copy, giving no team, no key and no head, where an event under the last head taken fails its version's check, fails a check of the keys or comes out of order. It SHALL name the entry's number, its event and why. A team event is out of order at a make of a team id already made, an event of a team not made or removed, a name that another standing team holds, an addition of a member on the team, and a removal of one not on it.
 
 #### Scenario: An event that fails its check
 - **WHEN** the copy's log holds a `v3.TeamMade` whose team is not of the form `team-<uuid>`
@@ -137,10 +145,17 @@ weir SHALL refuse the teams of a copy where a team event fails its version's che
 - **WHEN** the copy's log holds a `TeamMemberRemoved` of a member who is not on the team
 - **THEN** weir reads no team, and its refusal names the entry and the member
 
+#### Scenario: A key event that does not fold refuses the teams
+- **WHEN** the copy's log under the head holds the team `release` with `m1`, and a `v1.MemberKeyRevoked` whose signature fails
+- **THEN** weir reads no team, no key and no head, and its refusal names the key event's entry and `v1.MemberKeyRevoked`
+
 ### Requirement: weir names each ledger event by the generated definition
 
-weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event that it reads or as an event that carries nothing for the teams, and SHALL read the copy's log for the team events alone.
+weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event, a key event, a head event or an event that carries nothing for the teams, the keys or the heads, and SHALL read every event of the copy's log under the last head taken.
 
 #### Scenario: The reader's classes of events
 - **WHEN** weir's classes of the ledger's events are held to the generated list of the ledger's event names, and to the events of version 3 of the pinned copy's `stores/ledger`
-- **THEN** each name of the list is in exactly one class, no class holds a name that the list lacks, and the team events are the events of version 3
+- **THEN** each name of the list is in exactly one class, and no class holds a name that the list lacks
+- **AND** the team events are version 3's `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`
+- **AND** the key events are `v1.FirstKeyRegistered`, `v1.MemberKeyRegistered`, `v1.MemberKeyRevoked`, `v1.HostKeyRegistered`, `v1.HostKeyRevoked`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked` and `v3.HostKeyRegistered`
+- **AND** the head events are `v1.HeadWritten` and `v1.HourlyHeadWritten`, and every other event carries nothing
