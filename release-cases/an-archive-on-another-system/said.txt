@@ -1,0 +1,2 @@
+release: release-cases/an-archive-on-another-system/sluice.toml: [branches.main.systems_for] sends weir:dist-aarch64-linux to ["linux-x64"], where it sends it to linux-arm64 alone, the pool's runner of the archive's own system
+exit 1

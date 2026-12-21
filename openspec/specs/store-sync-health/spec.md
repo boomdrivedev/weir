@@ -182,8 +182,8 @@ A store with no backend is its own source, so its health SHALL say that its copy
 A store SHALL give its tool one wait for its copy to catch up, within a bound that the tool names. The wait SHALL answer caught up, with the object's head and the copy's, once the copy has caught up, and not yet, with the store's health at the end of the wait, both heads among it, where the bound passes first or the store shuts first. The words of not yet SHALL be the health's words of a copy that has not caught up, and the bound. Opening a store SHALL NOT wait for the copy.
 
 #### Scenario: A wait whose pull stalls
-- **WHEN** the store's object holds 3 notes of another client, a fresh copy of the store opens, the object answers the copy's pull with its first note and the count of 2 that remain, and sends nothing more, and the tool waits for the copy with a bound of 200 ms once the copy holds the first note
-- **THEN** the wait answers not yet, with the bound of 200 ms, the object's head 3 and the copy's head 1, in the words `the copy of the store notes_<drive> has not caught up with its object: the object's head was event 3 when the sync connected, and the copy holds its events up to event 1, after a wait of 200 ms`
+- **WHEN** the store's object holds 3 notes of another client, a fresh copy of the store opens, the object answers the copy's pull with its first note and the count of 2 that remain, and sends nothing more, the copy's leader takes the first note while LiveStore makes the copy's session, after it copies the leader's tables into the session and before it reads the leader's head, and the tool waits for the copy with a bound of 200 ms once the copy's head is 1
+- **THEN** the wait answers not yet, with the bound of 200 ms, the object's head 3 and the copy's head 1, in the words `the copy of the store notes_<drive> has not caught up with its object: the object's head was event 3 when the sync connected, and the copy holds its events up to event 1, after a wait of 200 ms`, and the copy holds the first note
 
 ### Requirement: A ledger copy's health names the head that its take refused
 
