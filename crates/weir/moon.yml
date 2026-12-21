@@ -39,6 +39,45 @@ tasks:
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
+  # dist.sh's answer over each case of dist-cases/, the two archives and
+  # each kind of refusal, compared byte for byte with the case's said.txt,
+  # so each kind of answer it gives is one case
+  # (check-dist-cases.sh;
+  # wrong-input-is-one-table-of-cases-for-each-input). Each case runs a
+  # copy of dist.sh in a scratch tree with stand-ins for the tools it
+  # calls, so it builds nothing and runs in a second, on any host. Its
+  # inputs are the script, its cases and the shell that gives taplo, jq
+  # and tar.
+  dist-cases:
+    command: 'sh crates/weir/check-dist-cases.sh'
+    inputs: ['dist.sh', 'check-dist-cases.sh', 'dist-cases/**/*', '/devenv.nix', '/devenv.lock']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The archive of weir for each Linux system, which crates/weir/dist.sh
+  # builds with zig and packs as the task's one output, the file timber's
+  # publish takes from the cache entry of the task's passing verdict
+  # (the-linux-archives-build-with-zig-from-the-trees-pins,
+  # a-publish-with-verdicts-asks-the-build-seam-for-nothing). Neither
+  # carries a layer: every branch's gate requires each by name and sends
+  # it to the pool on its own system, and dist.sh refuses any other host,
+  # so no layer may run it on deneb. Their inputs are the paths of weir's
+  # component in .config/timber.toml and nothing else, so a landing that
+  # changes a version builds the archives again, and one that changes none
+  # replays them
+  # (a-components-paths-hold-every-file-its-release-is-built-from). The
+  # shell's own files are not among them: the pool never reads them.
+  dist-x86_64-linux:
+    command: 'sh crates/weir/dist.sh x86_64-linux'
+    inputs: &dist ['/crates/**/*', '!/crates/weir/dist/**/*', '/pack/**/*', '/Cargo.toml', '/Cargo.lock', '/rust-toolchain.toml', '/.prototools', '@group(ignored)']
+    outputs: ['dist/weir-x86_64-linux.tar.gz']
+    env: {CARGO_TARGET_DIR: 'target/dist'}
+    options: {runFromWorkspaceRoot: true}
+  dist-aarch64-linux:
+    command: 'sh crates/weir/dist.sh aarch64-linux'
+    inputs: *dist
+    outputs: ['dist/weir-aarch64-linux.tar.gz']
+    env: {CARGO_TARGET_DIR: 'target/dist'}
+    options: {runFromWorkspaceRoot: true}
   # No layer, never cached and never run in CI: it runs the tests named
   # after `--`, as `moon run weir:test-files -- --test <target>`, for a
   # place at work. It is no check, so a run of some tests never stands for

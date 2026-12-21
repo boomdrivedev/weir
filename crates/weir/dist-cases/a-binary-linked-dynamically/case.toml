@@ -1,0 +1,10 @@
+# A built weir whose program headers ask for a program interpreter: it
+# packs nothing.
+system = "x86_64-linux"
+host = "Linux x86_64"
+zig_listed = "0.17.1"
+zig = "0.17.1"
+zigbuild_listed = "0.24.1"
+zigbuild = "0.24.1"
+version = "weir revision 4b825dc642cb6eb9a060e54bf8d69288fbee4904, built by dist-cases"
+interpreter = true

@@ -1,0 +1,5 @@
+dist: weir for x86_64-linux is linked dynamically, where a Linux archive's binary is static; it packed nothing
+cargo ran: cargo zigbuild --release --locked -p weir --target x86_64-unknown-linux-musl
+cargo was given CARGO_ZIGBUILD_ZIG_PATH=<tree>/bin/zig
+archive: dist.sh packed none
+exit 1

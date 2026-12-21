@@ -1,17 +1,19 @@
 #!/bin/sh
 # root:release-cases: check-release.sh's answer over each case of
-# release-cases/, one folder for each kind of answer it gives, the policy
-# that holds and each kind of break, compared byte for byte with the
+# release-cases/, one folder for each kind of answer it gives, the inputs
+# that hold and each kind of break, compared byte for byte with the
 # case's said.txt (`wrong-input-is-one-table-of-cases-for-each-input`).
-# A case's input is its timber.toml and its folder workflows, each whole:
-# the case no-policy leaves out the policy, and the cases of the folder
-# leave out or add a file. A case of the policy holds the tree's folder
-# .github/workflows by a link, and a case of timber.yml holds the tree's
-# sluice.yml and sluice-pr.yml by a link each, so its answer holds no
-# break of what it does not try. Its answer is what check-release.sh
-# prints over both from the workspace's root, standard output and
-# standard error as one stream, then a line exit <n>. So no expected
-# words stand in this code.
+# A case's input is its timber.toml, its sluice.toml, the gate's policy,
+# and its folder workflows, each whole: the case no-policy leaves out
+# timber's policy, the case no-gate-policy the gate's, and the cases of
+# the folder leave out or add a file. A case that does not try the gate's
+# policy holds the tree's .config/sluice.toml by a link, a case of a
+# policy holds the tree's folder .github/workflows by a link, and a case
+# of timber.yml or sluice.yml holds the tree's other two workflows by a
+# link each, so its answer holds no break of what it does not try. Its
+# answer is what check-release.sh prints over the three from the
+# workspace's root, standard output and standard error as one stream,
+# then a line exit <n>. So no expected words stand in this code.
 #
 #   sh check-release-cases.sh          compares each answer with said.txt
 #   sh check-release-cases.sh --write  writes each said.txt from the answer
@@ -49,7 +51,7 @@ for dir in release-cases/*/; do
   cases=$((cases + 1))
   answer=$scratch/$name
   code=0
-  sh check-release.sh "release-cases/$name/timber.toml" "release-cases/$name/workflows" >"$answer" 2>&1 || code=$?
+  sh check-release.sh "release-cases/$name/timber.toml" "release-cases/$name/workflows" "release-cases/$name/sluice.toml" >"$answer" 2>&1 || code=$?
   echo "exit $code" >>"$answer"
   said=release-cases/$name/said.txt
   if $write; then

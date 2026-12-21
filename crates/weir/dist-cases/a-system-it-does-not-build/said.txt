@@ -1,0 +1,3 @@
+usage: sh crates/weir/dist.sh x86_64-linux|aarch64-linux
+archive: dist.sh packed none
+exit 2

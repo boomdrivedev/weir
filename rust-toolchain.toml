@@ -1,16 +1,26 @@
-# The Rust that rustup runs anywhere in this tree: the version .prototools
-# pins, with the tools the gate runs, installed by the first rustup proxy
-# that runs here where the toolchain lacks them. Without it a tool the
-# pinned toolchain lacks is not installed, or is found further along PATH
-# in rustup's default toolchain, at whatever version that host has
-# (tools-at-their-pinned-versions). check-toolchain.sh holds the channel
-# to .prototools. The target wasm32-unknown-unknown builds weir-drive-id,
-# whose form of a drive's id Rollway's brief crate checks in the cloud
+# The Rust that rustup runs anywhere in this tree, on a host and on the
+# pool alike: the release .prototools pins, with the tools the gate runs,
+# installed by the shell's `rustup toolchain install`, or by the first
+# rustup proxy that runs here, where the toolchain lacks them. Without it
+# a tool the pinned toolchain lacks is not installed, or is found further
+# along PATH in rustup's default toolchain, at whatever version that host
+# has (tools-at-their-pinned-versions). check-toolchain.sh holds the
+# channel to .prototools, and the list to the musl targets. The target
+# wasm32-unknown-unknown builds weir-drive-id, whose form of a drive's id
+# Rollway's brief crate checks in the cloud
 # (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run),
 # and weir-tree, whose tree of a store's log timber's page and Boom's
 # judge run there (tree:build-wasm).
+# The two musl targets are the Linux archives', static, which every
+# branch's gate builds with zig on weir's pool (crates/weir/dist.sh;
+# the-linux-archives-build-with-zig-from-the-trees-pins). proto's Rust
+# plugin adds no target: rustup adds each one listed here.
 [toolchain]
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]
-targets = ["wasm32-unknown-unknown"]
+targets = [
+  "wasm32-unknown-unknown",
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-musl",
+]
 profile = "minimal"

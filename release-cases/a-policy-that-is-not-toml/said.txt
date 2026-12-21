@@ -1,2 +1,2 @@
-release: release-cases/a-policy-that-is-not-toml/timber.toml: it cannot be read as TOML: invalid TOML at 7:6, expected "="
+release: release-cases/a-policy-that-is-not-toml/timber.toml: it cannot be read as TOML: invalid TOML at 14:6, expected "="
 exit 1

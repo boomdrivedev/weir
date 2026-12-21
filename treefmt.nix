@@ -82,6 +82,11 @@
     # with what check-release.sh prints over each case, so no formatter may
     # rewrite them (`wrong-input-is-one-table-of-cases-for-each-input`).
     "release-cases/*/said.txt"
+    # The answers of weir:dist-cases, which it compares byte for byte with
+    # what crates/weir/dist.sh answers over each case, so no formatter may
+    # rewrite them (wrong-input-is-one-table-of-cases-for-each-input). A
+    # case's case.toml stays taplo's.
+    "crates/weir/dist-cases/*/said.txt"
     # The input of the case a-policy-that-is-not-toml, which is not TOML on
     # purpose, so taplo cannot format it. .taplo.toml leaves it out of
     # root:lint-toml for the same reason.

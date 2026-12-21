@@ -1,2 +1,2 @@
-release: release-cases/a-key-the-policy-does-not-give/timber.toml: it gives build, a key that the policy does not give: it declares an output, and weir packs none
+release: release-cases/a-key-the-policy-does-not-give/timber.toml: it gives installations, a key that the policy does not give
 exit 1

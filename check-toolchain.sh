@@ -1,12 +1,16 @@
 #!/bin/sh
-# Every Rust tool the gate runs is the build .prototools pins, which
-# rust-toolchain.toml names too, with its target wasm32-unknown-unknown,
-# node and pnpm the releases .prototools pins, and cargo-deny the release
-# devenv.nix pins, on every host (tools-at-their-pinned-versions): rustc,
-# cargo, clippy-driver and rustfmt on PATH must each be the Rust build, and
-# node, pnpm and cargo-deny on PATH each its release. A tool missing, or found in another toolchain, a runner's
-# rustup default or the host's own node say, fails here, named with what
-# was found, rather than holding the tree to another version's rules.
+# Every Rust tool the gate runs is the build .prototools pins, node and
+# pnpm the releases it pins, and cargo-deny the release devenv.nix pins, on
+# every host (tools-at-their-pinned-versions). Each pin is read from the
+# one file that names it: rustc, cargo, clippy-driver and rustfmt on PATH
+# must each be the Rust build, and node, pnpm and cargo-deny on PATH each
+# its release. rust-toolchain.toml names the same Rust, with its target
+# wasm32-unknown-unknown and the Linux archives' two musl targets, and zig
+# and cargo-zigbuild, which build those archives, are the releases
+# .prototools lists. A tool missing, or found in another toolchain, a
+# runner's rustup default or the host's own node say, fails here, named
+# with what was found, rather than holding the tree to another version's
+# rules.
 set -eu
 
 fail() {
@@ -16,8 +20,10 @@ fail() {
 
 pin=$(sed -n 's/^rust *= *"\(.*\)"$/\1/p' .prototools)
 [ -n "$pin" ] || fail ".prototools pins no rust"
+# rust-toolchain.toml, which rustup reads anywhere in the tree, names the
+# same release.
 channel=$(sed -n 's/^channel *= *"\(.*\)"$/\1/p' rust-toolchain.toml)
-[ "$channel" = "$pin" ] || fail "rust-toolchain.toml names ${channel:-no channel}, .prototools pins $pin"
+[ "$channel" = "$pin" ] || fail "rust-toolchain.toml names ${channel:-no channel}, where .prototools pins $pin"
 
 # A tool the pinned toolchain lacks, with the component that brings it.
 missing() {
@@ -66,6 +72,44 @@ echo "rustc, cargo, clippy-driver and rustfmt are $pin"
 rustup target list --installed | grep -qx wasm32-unknown-unknown ||
   fail "the pinned Rust $pin has no target wasm32-unknown-unknown: run rustup toolchain install"
 echo "rust $pin has the target wasm32-unknown-unknown"
+
+# The Linux archives are static, against musl (crates/weir/dist.sh):
+# rust-toolchain.toml lists both targets, so rustup installs them beside
+# the toolchain, on the pool's runner that builds an archive as on a host.
+# The list is read from its key to its closing bracket, on one line or on
+# the several taplo gives it.
+targets=$(sed -n '/^targets *=/,/\]/p' rust-toolchain.toml)
+for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
+  case $targets in
+  *"\"$target\""*) ;;
+  *) fail "rust-toolchain.toml lists no target $target, which a Linux archive is built for" ;;
+  esac
+done
+echo "rust-toolchain.toml lists the Linux archives' musl targets"
+
+# zig and cargo-zigbuild, which link the Linux archives on a host and on
+# the pool alike, are the releases .prototools lists
+# (the-linux-archives-build-with-zig-from-the-trees-pins). The
+# cargo-zigbuild asked is the one `cargo zigbuild` runs: cargo finds a
+# subcommand in its home's bin before PATH, so a host's own there would
+# stand in for the listed one.
+listed() {
+  sed -n "s/^$1 *= *\"\(.*\)\"\$/\1/p" .prototools
+}
+zig=$(listed zig)
+[ -n "$zig" ] || fail ".prototools lists no zig"
+found=$(command -v zig 2>/dev/null) || fail "zig is missing from PATH, not $zig"
+said=$(zig version 2>&1) || fail "zig at $found did not answer zig version: $said"
+[ "$said" = "$zig" ] || fail "zig at $found is $said, where .prototools lists $zig"
+zigbuild=$(listed '"cargo:cargo-zigbuild"')
+[ -n "$zigbuild" ] || fail ".prototools lists no cargo-zigbuild"
+found=${CARGO_HOME:-$HOME/.cargo}/bin/cargo-zigbuild
+[ -e "$found" ] || found=$(command -v cargo-zigbuild 2>/dev/null) ||
+  fail "cargo-zigbuild is missing from cargo's home and PATH, not $zigbuild"
+said=$("$found" --version 2>&1) || fail "cargo-zigbuild at $found did not answer --version: $said"
+[ "$said" = "cargo-zigbuild $zigbuild" ] ||
+  fail "cargo-zigbuild at $found is ${said#cargo-zigbuild }, where .prototools lists $zigbuild"
+echo "zig is $zig and cargo-zigbuild is $zigbuild"
 
 # node and pnpm, each the release .prototools pins: missing, or another
 # release, fails naming what PATH found.
