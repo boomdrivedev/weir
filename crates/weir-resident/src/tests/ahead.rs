@@ -291,7 +291,7 @@ impl Subscriber for Holding {
 fn a_read_that_the_second_note_meets() {
     let (first_root, second_root) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     runtime().block_on(async {
-        let object = Object::serve().await;
+        let object = Cloud::serve().await;
         object.unlist_first_pull_of(SECOND);
         let tasks = TaskTracker::new();
         let first = client(first_root.path(), &object, FIRST, &tasks).await;
