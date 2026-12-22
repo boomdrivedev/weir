@@ -1,6 +1,6 @@
 //! The pack's kinds cases, `pack/kinds/<case>/case.toml`, each of one form:
-//! a declaration and the kinds it reads into, each with its landing fix and
-//! its bound where it names them, and each stage with its end, its repeat,
+//! a declaration and the kinds it reads into, each with its landing fix,
+//! its bound and its change reader where it names them, and each stage with its end, its repeat,
 //! its hibernate and the kinds of claims it proposes, and the statechart
 //! kinds it reads into, each with its
 //! title, its regions and states and its states' parameters; a package held
@@ -133,6 +133,9 @@ struct ExpectKind {
     /// How many landing fixes it runs; left out where the kind names none
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     max_landing_fixes: Option<u64>,
+    /// Its change reader, the plugin's name; left out where the kind names
+    /// none (a-kind-names-its-change-reader-by-the-plugin-that-gives-it).
+    change_reader: Option<String>,
     /// The kind's sections the format does not name, returned unread.
     #[serde(default)]
     unread: Vec<String>,
@@ -172,6 +175,9 @@ struct ExpectStatechart {
     /// How many landing fixes it runs; left out where the kind names none
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     max_landing_fixes: Option<u64>,
+    /// Its change reader, the plugin's name; left out where the kind names
+    /// none (a-kind-names-its-change-reader-by-the-plugin-that-gives-it).
+    change_reader: Option<String>,
     /// The kind's sections the format does not name, returned unread.
     #[serde(default)]
     unread: Vec<String>,
@@ -737,6 +743,12 @@ fn kind_differences(name: &str, kind: &Kind, expected: &ExpectKind) -> Vec<Strin
             kind.max_landing_fixes, expected.max_landing_fixes
         ));
     }
+    if kind.change_reader != expected.change_reader {
+        said.push(format!(
+            "{name}: reads {kind_name} with change_reader {:?}, and the case expects change_reader {:?}",
+            kind.change_reader, expected.change_reader
+        ));
+    }
     let unread: Vec<&String> = kind.sections.keys().collect();
     if unread != expected.unread.iter().collect::<Vec<_>>() {
         said.push(format!(
@@ -787,6 +799,11 @@ fn statechart_differences(
         "max_landing_fixes",
         format!("{:?}", kind.max_landing_fixes),
         format!("{:?}", expected.max_landing_fixes),
+    );
+    differs(
+        "change_reader",
+        format!("{:?}", kind.change_reader),
+        format!("{:?}", expected.change_reader),
     );
     differs(
         "unread",
@@ -1400,6 +1417,64 @@ landing_fix = "acme/fix@1"
         [
             r#"wrong-fix: reads train with landing_fix Some("acme/other@1"), and the case expects landing_fix Some("acme/fix@1")"#,
             "wrong-fix: reads train with max_landing_fixes Some(2), and the case expects max_landing_fixes None",
+        ]
+    );
+}
+
+#[test]
+fn a_case_whose_kind_differs_in_its_change_reader_is_named() {
+    // A kind's change reader is held against the kind read, in both
+    // formats, a kind the case expects with none being one read with none.
+    let simple = r#"
+satisfies = [52]
+declaration = """
+[kinds.propose]
+change_reader = "openspec"
+
+[[kinds.propose.stages]]
+name = "propose"
+prompt = "prompts/propose.md"
+deliverables = ["change"]
+"""
+
+[expect.kinds.propose]
+version = 1
+stages = [{ name = "propose", end = "change" }]
+"#;
+    let case = read_case("unexpected-reader", simple).unwrap();
+    assert_eq!(
+        differences("unexpected-reader", &case),
+        [
+            r#"unexpected-reader: reads propose with change_reader Some("openspec"), and the case expects change_reader None"#
+        ]
+    );
+
+    let statechart = r#"
+satisfies = [94]
+declaration = """
+[kinds.persona]
+title = "Persona test"
+change_reader = "speckit"
+
+[kinds.persona.regions.stages]
+initial = "done"
+states.done = { final = true }
+"""
+
+[expect.statecharts.persona]
+version = 1
+title = "Persona test"
+change_reader = "openspec"
+
+[expect.statecharts.persona.regions.stages]
+initial = "done"
+states.done = { final = true }
+"#;
+    let case = read_case("wrong-reader", statechart).unwrap();
+    assert_eq!(
+        differences("wrong-reader", &case),
+        [
+            r#"wrong-reader: reads persona with change_reader Some("speckit"), and the case expects Some("openspec")"#
         ]
     );
 }
