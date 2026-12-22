@@ -90,6 +90,12 @@
     # purpose, so taplo cannot format it. .taplo.toml leaves it out of
     # root:lint-toml for the same reason.
     "release-cases/a-policy-that-is-not-toml/timber.toml"
+    # The pool's two workflows, kept as `sluice init actions` writes them:
+    # yamlfmt moves the two comments that open and close the room for the
+    # repository's own steps to another indentation, and sluice then reads
+    # the workflow as one it does not write. yamllint still reads them.
+    ".github/workflows/sluice.yml"
+    ".github/workflows/sluice-pr.yml"
     # Build outputs and caches.
     "target/**"
     ".devenv/**"
