@@ -12,6 +12,7 @@ use tokio_util::task::TaskTracker;
 use weir_attach::HeadWords;
 
 use crate::kit::cloud::{CLIENT, DOMAIN, SESSION};
+use crate::kit::watch::held_to;
 use crate::kit::{self, Cloud, Setup};
 use crate::ledger_head::HeadTake;
 use crate::store::{open, Opening};
@@ -173,6 +174,15 @@ mod scripted {
             assert_eq!(scripted.calls().len(), 1);
         });
     }
+}
+
+#[test]
+fn a_call_whose_limit_is_longer_than_the_kits() {
+    let days = Duration::from_secs(30 * 24 * 60 * 60);
+    assert_eq!(held_to(Some(days)), Duration::from_secs(10 * 60));
+    assert_eq!(held_to(Some(Duration::MAX)), kit::LIMIT);
+    let second = Duration::from_secs(1);
+    assert_eq!(held_to(Some(second)), second);
 }
 
 mod past_limit {
