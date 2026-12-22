@@ -1,0 +1,37 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 140,
+  "branch": "bolt/weirs-tree-holds-no-dead-tooling",
+  "head": "7e088c6e13a44cf054077659ffbc976820c7d4d0",
+  "from": {
+    "agent": "chore/weir-drops-commit-hooks-and-dead-tooling",
+    "worktree": "chore/weir-drops-commit-hooks-and-dead-tooling",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-drops-commit-hooks-and-dead-tooling",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T09:27:48Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "e19976d49ac86e5f8cb852b65265344a9a17c906",
+    "on": "ed597f2edcd9c3872ca13b4cfbe8d1d08c8f17a1",
+    "submissions": [
+      140
+    ]
+  },
+  "result": "failed",
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-22T09:42:01Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 483000,
+  "runs_with_no_outcome": 17,
+  "span": "00-546802c4ec58ac54530d4a7223e6546b-4431f66f701b2e1f-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-22T09:35:54Z"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-tree-holds-no-dead-tooling",
+  "log": "sluice/log@1",
+  "base": "25c9f87098f299ea9a5dd1b4341268dcddcf2aa9",
+  "verified": false,
+  "window": 3,
+  "next_place": 24,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "25c9f87098f299ea9a5dd1b4341268dcddcf2aa9",
+  "made_from": "main",
+  "kept": "2026-12-22T09:47:50Z"
+}
