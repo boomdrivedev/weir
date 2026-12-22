@@ -20,7 +20,7 @@
 
 ### Requirement: The records' reads agree with their definitions
 
-Each event that `weir-delivery` spells in JSON SHALL pass the definition of its format. A key, a reader or a way that `weir-delivery` refuses, a message or a time that it refuses, and a delivery for no reader SHALL fail the definition at the field's place, and each that it reads SHALL pass it. A reader named twice SHALL be refused by `weir-delivery` alone (`weir-delivery-alone-spells-a-deliverys-records`).
+Each event that `weir-delivery` spells in JSON SHALL pass the definition of its format. A key, a reader or a way that `weir-delivery` refuses, a message or a time that it refuses, and a delivery for no reader SHALL fail the definition at the field's place, and each that it reads SHALL pass it. A reader named twice, and a leap second on a day that ends no month, SHALL each be refused by `weir-delivery` alone (`weir-delivery-alone-spells-a-deliverys-records`).
 
 #### Scenario: Each record spelled passes its definition
 - **WHEN** a delivery for `planner` and `reviewer`, a handover, a confirmation and a known name are spelled in JSON
@@ -33,6 +33,14 @@ Each event that `weir-delivery` spells in JSON SHALL pass the definition of its 
 #### Scenario: A time with no offset in both
 - **WHEN** a confirmation's `at` is `2026-11-08T10:40:12`
 - **THEN** `weir-delivery` refuses it, and the definition of `weir-confirmation/3` refuses the confirmation at `/at`
+
+#### Scenario: A time with a space for its T in both
+- **WHEN** a confirmation's `at` is `2026-11-08 10:40:12Z`
+- **THEN** `weir-delivery` refuses it, and the definition of `weir-confirmation/3` refuses the confirmation at `/at`
+
+#### Scenario: A leap second on no month's last day
+- **WHEN** a confirmation's `at` is `2026-11-08T23:59:60Z`
+- **THEN** `weir-delivery` refuses it, and the definition of `weir-confirmation/3` passes the confirmation
 
 #### Scenario: An empty message in both
 - **WHEN** a delivery's `message` is empty

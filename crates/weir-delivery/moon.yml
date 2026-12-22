@@ -3,10 +3,12 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 language: 'rust'
 dependsOn: [capture]
 
+# weir-instance is an input because the tests check each record against its
+# definition through it.
 tasks:
   format:
     command: 'cargo fmt -p weir-delivery --check'
-    inputs: &inputs ['/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-instance/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:

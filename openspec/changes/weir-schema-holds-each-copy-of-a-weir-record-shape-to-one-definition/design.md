@@ -65,9 +65,9 @@ in each decision: `a-capability-is-built-once-in-the-context-responsible-for-it@
   `check_schema`, so a released copy that differs stays comparable and
   publishable.
 - A schema of calls. The invariant binds a store's schema.
-- A reader named twice in a definition. `uniqueItems` is no keyword
-  both sides write, so `weir-delivery` alone refuses it, as it does
-  today.
+- A reader named twice, or a leap second on a day that ends no month,
+  in a definition. No keyword both sides write gives either rule, so
+  `weir-delivery` alone refuses each, as it does today.
 - The TypeScript emitter. It writes only from a schema that
   `check_schema` accepted.
 
@@ -125,6 +125,14 @@ gives any text as a key, a reader and a way, and holds that the parse
 of `Key`, `Reader` and `Way` accepts it exactly where the definition's
 field accepts it. Another test holds each definition's `required` and
 property names to `fields_of` of its format.
+
+Property tests hold a time the same way. The `time` crate reads other
+characters than `T` between a date and a time, such as a space, and
+`date-time` refuses them, so an event spelled with such a time would fail
+its definition. `Time::parse` refuses them, as RFC 3339's grammar does.
+`date-time` passes a leap second at the end of any day in UTC, and
+`Time::parse` reads one only at the end of a month. No keyword both sides
+write gives that rule, so `weir-delivery` alone refuses it.
 
 The scenario "A store can hold each definition" is proved in
 `weir-schema`'s tests, since `weir-delivery` cannot build `weir-schema`
