@@ -30,7 +30,7 @@ use super::{build, folders, note, runtime, schema, spoken};
 use crate::kit::cloud::{head_note, signed, CLIENT, DOMAIN, OTHER_SEED, SEED, SESSION, TOKEN};
 use crate::kit::Cloud;
 use crate::ledger_head::{
-    judged, HeadAt, HeadError, HeadRefusal, HeadTake, Judged, UnderHead, LEDGER_HEAD,
+    judged, take_within, HeadAt, HeadError, HeadRefusal, HeadTake, Judged, UnderHead, LEDGER_HEAD,
 };
 use crate::store::{open, OpenStore, Opening};
 
@@ -513,6 +513,85 @@ fn a_copy_that_stays_behind() {
         }
         assert_eq!(scene.kept(), None);
         assert_eq!(cloud(&scene.copy).head_refusal, None);
+        scene.end().await;
+    });
+}
+
+/// How long a take's group has in a test of its limit.
+const GROUP: Duration = Duration::from_secs(1);
+
+#[test]
+fn a_snapshot_ask_that_is_never_answered() {
+    runtime().block_on(async {
+        let mut scene = Scene::holding(1).await;
+        let (_, _, first) = taken(scene.take().await);
+        scene.put(1).await;
+        scene.object.hold_snapshot_ask();
+        let error = take_within(&scene.copy, &words(), STEP, GROUP)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                HeadError::AtLimit { store, limit } if store == STORE && *limit == GROUP
+            ),
+            "{error:?}"
+        );
+        let words = error.to_string();
+        for part in [STORE, "after 1s", "took no head and refused none"] {
+            assert!(words.contains(part), "{words} names no {part}");
+        }
+        assert_eq!(scene.kept(), Some(first), "the last head did not stay");
+        assert_eq!(cloud(&scene.copy).head_refusal, None);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_store_shut_during_a_take() {
+    runtime().block_on(async {
+        let mut scene = Scene::holding(1).await;
+        let (_, _, first) = taken(scene.take().await);
+        scene.put(1).await;
+        scene.object.hold_snapshot_ask();
+        let asked = || {
+            let gets = scene.object.gets();
+            let asks = gets.iter().filter(|(path, _)| path.starts_with("/sync/"));
+            asks.count() == 2
+        };
+        let shuts = async {
+            within(STEP, asked, "the second snapshot ask").await;
+            scene.copy.shut().await.unwrap();
+        };
+        let (take, ()) = tokio::join!(scene.take(), shuts);
+        let error = take.unwrap_err();
+        assert!(
+            matches!(&error, HeadError::Shut { store } if store == STORE),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains("is shut"), "{error}");
+        assert_eq!(scene.kept(), Some(first), "the last head did not stay");
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_bound_longer_than_what_is_left_of_the_limit() {
+    runtime().block_on(async {
+        let scene = Scene::new(4, 2, |object| object.hold_past(COPY, 2)).await;
+        let limit = GROUP * 2;
+        let error = take_within(&scene.copy, &words(), STEP * 60, limit)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                HeadError::Behind { store, held: 2, needed: 4, within }
+                    if store == STORE && *within <= limit
+            ),
+            "{error:?}"
+        );
+        assert_eq!(scene.kept(), None);
         scene.end().await;
     });
 }

@@ -16,6 +16,7 @@ use nix::unistd::Pid;
 use process_wrap::tokio::ChildWrapper;
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::{oneshot, OwnedSemaphorePermit};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use weir_bounded::{span, Stopped, KILLED_FOR};
 
@@ -105,13 +106,16 @@ pub(super) struct Owned {
     pub pid: u32,
     /// How long the child has between `SIGTERM` and `SIGKILL`.
     pub grace: Duration,
-    /// The call's own limit, on tokio's clock.
-    pub limit: Option<Duration>,
+    /// When the call's limit passes, on tokio's clock; none for a child of
+    /// an earlier image, and for a limit past the clock's end.
+    pub until: Option<Instant>,
     /// Cancelled by a kit's watch at the child's limit on the system's
     /// clock.
     pub at_limit: CancellationToken,
     /// Cancelled where the child's owner ends it.
     pub end: CancellationToken,
+    /// Cancelled at the halt of the caller of a run to its end.
+    pub halted: CancellationToken,
     /// Cancelled where the child's owner drops it.
     pub dropped: CancellationToken,
     /// The child's place under the tool's limit, held until its group has
@@ -139,17 +143,17 @@ pub(super) fn signal_group(pid: u32, signal: Signal) {
     let _ = killpg(Pid::from_raw(pid as i32), signal);
 }
 
-/// Sleeps for `limit`, or for ever where there is none.
-async fn until(limit: Option<Duration>) {
-    match limit {
-        Some(limit) => tokio::time::sleep(limit).await,
+/// Sleeps until `at`, or for ever where there is none.
+pub(super) async fn until(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
         None => std::future::pending().await,
     }
 }
 
 /// The owner task of one child: waits on its leader until it ends, its
-/// owner ends or drops it, the resident stops, or its limit passes; ends
-/// the group as each asks; then kills what is left of the group at once,
+/// owner ends, halts or drops it, the resident stops, or its limit passes;
+/// ends the group as each asks; then kills what is left of the group at once,
 /// with no pass through the blocking pool, so that a core call that waits
 /// on the child's answer there never waits on the pool itself; removes the
 /// record, lets the child's permit go and gives the exit.
@@ -161,8 +165,9 @@ pub(super) async fn own(mut held: Held, owned: Owned, stop: CancellationToken) {
         () = owned.dropped.cancelled() => Why::Kill(None),
         () = owned.at_limit.cancelled() => Why::Kill(Some(Stopped::AtLimit)),
         () = owned.end.cancelled() => Why::End(None),
+        () = owned.halted.cancelled() => Why::End(Some(Stopped::Halted)),
         () = stop.cancelled() => Why::End(Some(Stopped::Halted)),
-        () = until(owned.limit) => Why::End(Some(Stopped::AtLimit)),
+        () = until(owned.until) => Why::End(Some(Stopped::AtLimit)),
     };
     let (status, stopped) = match why {
         Why::Itself(status) => (status, None),

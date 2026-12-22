@@ -2,6 +2,7 @@
 //! git and no network (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod count;
+mod grouped;
 mod reap;
 mod sources;
 mod words;

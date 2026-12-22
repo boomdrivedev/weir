@@ -1627,7 +1627,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 [[package]]
 name = "livestore"
 version = "0.0.0"
-source = "git+https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea48433714d97ba23bd27273d40aac11a2"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=8e86c50f94291a0bdddc81b25e3c1d4ddb45d274#8e86c50f94291a0bdddc81b25e3c1d4ddb45d274"
 dependencies = [
  "futures",
  "livestore-core",
@@ -1647,7 +1647,7 @@ dependencies = [
 [[package]]
 name = "livestore-core"
 version = "0.0.0"
-source = "git+https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea48433714d97ba23bd27273d40aac11a2"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=8e86c50f94291a0bdddc81b25e3c1d4ddb45d274#8e86c50f94291a0bdddc81b25e3c1d4ddb45d274"
 dependencies = [
  "serde",
  "serde_json",
@@ -1657,7 +1657,7 @@ dependencies = [
 [[package]]
 name = "livestore-macros"
 version = "0.0.0"
-source = "git+https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea48433714d97ba23bd27273d40aac11a2"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=8e86c50f94291a0bdddc81b25e3c1d4ddb45d274#8e86c50f94291a0bdddc81b25e3c1d4ddb45d274"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1667,7 +1667,7 @@ dependencies = [
 [[package]]
 name = "livestore-schema"
 version = "0.0.0"
-source = "git+https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea48433714d97ba23bd27273d40aac11a2"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=8e86c50f94291a0bdddc81b25e3c1d4ddb45d274#8e86c50f94291a0bdddc81b25e3c1d4ddb45d274"
 dependencies = [
  "base64 0.22.1",
  "indexmap",
@@ -1684,7 +1684,7 @@ dependencies = [
 [[package]]
 name = "livestore-sqlite"
 version = "0.0.0"
-source = "git+https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea48433714d97ba23bd27273d40aac11a2"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=8e86c50f94291a0bdddc81b25e3c1d4ddb45d274#8e86c50f94291a0bdddc81b25e3c1d4ddb45d274"
 dependencies = [
  "livestore-core",
  "livestore-schema",
@@ -1697,7 +1697,7 @@ dependencies = [
 [[package]]
 name = "livestore-sync"
 version = "0.0.0"
-source = "git+https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea48433714d97ba23bd27273d40aac11a2"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=8e86c50f94291a0bdddc81b25e3c1d4ddb45d274#8e86c50f94291a0bdddc81b25e3c1d4ddb45d274"
 dependencies = [
  "futures",
  "livestore-core",
@@ -1714,7 +1714,7 @@ dependencies = [
 [[package]]
 name = "livestore-sync-cf"
 version = "0.0.0"
-source = "git+https://github.com/afterthought/livestore-contrib?rev=fc59ceea48433714d97ba23bd27273d40aac11a2#fc59ceea48433714d97ba23bd27273d40aac11a2"
+source = "git+https://github.com/afterthought/livestore-contrib?rev=8e86c50f94291a0bdddc81b25e3c1d4ddb45d274#8e86c50f94291a0bdddc81b25e3c1d4ddb45d274"
 dependencies = [
  "futures",
  "futures-util",
@@ -3790,6 +3790,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "tokio-util",
+ "tracing",
  "url",
  "uuid",
  "weir-attach",
@@ -3798,6 +3799,7 @@ dependencies = [
  "weir-instance",
  "weir-schema",
  "weir-tree",
+ "zeroize",
 ]
 
 [[package]]

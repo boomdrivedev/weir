@@ -1,10 +1,12 @@
 //! The child call of a process with no runtime, such as a client, a run's
 //! supervisor or a hook: the same group, the same kill on drop and the same
 //! record, under the owner that the process names; a look at a child with
-//! no wait, and its end with the call's grace, as the edge ends a child;
-//! and a call run to its end through weir-bounded, with the call's own
-//! limit and grace
-//! (a-try-waits-a-bounded-time-for-its-group-after-the-kill).
+//! no wait, which holds the child to its call's limit, a wait to that
+//! limit or the caller's halt, and its end with the call's grace, as the
+//! edge ends a child; and a call run to its end through weir-bounded, with
+//! the call's own limit and grace
+//! (a-try-waits-a-bounded-time-for-its-group-after-the-kill,
+//! no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 
 use std::ffi::OsStr;
 use std::fmt;
@@ -14,16 +16,19 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nix::sys::signal::Signal;
 use process_wrap::std::{ChildWrapper, CommandWrap, KillOnDrop, ProcessGroup};
-use weir_bounded::{end_group, output_given, span, Count, Ended, Halt, KILLED_FOR};
+use weir_bounded::{end_group, output_given, span, Count, Ended, Halt, Stopped, KILLED_FOR};
 
 use super::owner::signal_group;
 use super::record::{self, Owner, Recorder};
 use super::sweep::{self, Running};
-use super::{given, open_folder, unstarted, Call, Run, OWNER};
+use super::{given, open_folder, unstarted, Call, Exit, Run, OWNER};
+
+/// How often a wait looks at its child, as weir-bounded looks at a command.
+const LOOK: Duration = Duration::from_millis(10);
 
 /// The child call of a process with no runtime: the folder of the
 /// records, open, and the owner that they name.
@@ -106,8 +111,10 @@ impl Direct {
 
     /// Starts `call` as the leader of a new process group, with its input
     /// where it has one, killed whole where the child drops, with its
-    /// record written before its exec. The child keeps the call's grace.
+    /// record written before its exec. The child keeps the call's limit,
+    /// counted from here, and its grace.
     pub fn start(&self, call: Call) -> io::Result<DirectChild> {
+        let until = Instant::now().checked_add(call.limit);
         let grace = call.grace();
         let Call {
             mut command,
@@ -133,16 +140,19 @@ impl Direct {
             pid,
             what,
             grace,
+            until,
+            asked: None,
+            killed: None,
             record: self.folder.join(pid.to_string()),
             exit: None,
         })
     }
 
     /// Runs `call` through weir-bounded, as [`super::Children::output`]
-    /// runs it: to its own limit where it has one, else to its end, with
-    /// its own grace, its input, the part of its output it keeps and its
+    /// runs it: to its end, its limit or its caller's `halt`, with its own
+    /// grace, its input, the part of its output it keeps and its
     /// record, and removes its record once its group has ended.
-    pub fn output(&self, mut call: Call) -> io::Result<Ended> {
+    pub fn output(&self, mut call: Call, halt: &Halt) -> io::Result<Ended> {
         if call.input.is_none() {
             call.command.stdin(Stdio::null());
         }
@@ -153,10 +163,10 @@ impl Direct {
         let ended = output_given(
             &mut call.command,
             call.input.as_deref(),
-            call.limit,
+            Some(call.limit),
             grace,
             kept,
-            &Halt::default(),
+            halt,
             &Count::default(),
             |pid| leader = Some(pid),
         );
@@ -171,21 +181,31 @@ impl Direct {
 }
 
 impl Run for Direct {
-    fn output(&self, call: Call) -> io::Result<Ended> {
-        Direct::output(self, call)
+    fn output(&self, call: Call, halt: &Halt) -> io::Result<Ended> {
+        Direct::output(self, call, halt)
     }
 }
 
 /// A child of a process with no runtime: its leader looked at with no
 /// wait, waited on, or ended with its grace; dropped, its whole group is
-/// killed, and its record goes.
+/// killed, and its record goes. The process has no task that ends the child
+/// at its call's limit, so each look, a wait's among them, does: past the
+/// limit it asks the group to end, and past the grace after that it kills
+/// it.
 pub struct DirectChild {
     child: Option<Box<dyn ChildWrapper>>,
     pid: u32,
     what: String,
     grace: Duration,
+    /// When the call's limit passes: none where it lies past the clock's
+    /// end, and so never comes.
+    until: Option<Instant>,
+    /// When a look asked the group to end at the limit.
+    asked: Option<Instant>,
+    /// When a look killed the group after its grace.
+    killed: Option<Instant>,
     record: PathBuf,
-    exit: Option<ExitStatus>,
+    exit: Option<Exit>,
 }
 
 impl fmt::Debug for DirectChild {
@@ -234,24 +254,53 @@ impl DirectChild {
     /// Looks, with no wait, whether the leader has ended. Once it has,
     /// kills what is left of its group at once and removes its record, as
     /// the edge's owner does, and gives its exit, as each later look,
-    /// wait or end gives it again.
-    pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+    /// wait or end gives it again. Where the leader runs past the call's
+    /// limit, the look sends `SIGTERM` to its group, and a look past the
+    /// grace after that sends `SIGKILL`: the exit then says that the child
+    /// was stopped at its limit.
+    pub fn try_wait(&mut self) -> io::Result<Option<Exit>> {
         if let Some(exit) = self.exit {
             return Ok(Some(exit));
         }
-        let looked = self.leader()?.try_wait()?;
-        Ok(looked.map(|status| self.ended(status)))
+        if let Some(status) = self.leader()?.try_wait()? {
+            return Ok(Some(self.ended(status, self.at_limit())));
+        }
+        let now = Instant::now();
+        match self.asked {
+            None if passed(self.until, now) => {
+                signal_group(self.pid, Signal::SIGTERM);
+                self.asked = Some(now);
+            }
+            Some(asked) if self.killed.is_none() && passed(asked.checked_add(self.grace), now) => {
+                signal_group(self.pid, Signal::SIGKILL);
+                self.killed = Some(now);
+            }
+            _ => {}
+        }
+        Ok(None)
     }
 
-    /// Waits for the leader's end, kills what is left of its group at
-    /// once, removes its record, and gives its exit, as each later look,
-    /// wait or end gives it again.
-    pub fn wait(&mut self) -> io::Result<ExitStatus> {
-        if let Some(exit) = self.exit {
-            return Ok(exit);
+    /// Waits for the leader's end, the call's limit or `halt`, whichever
+    /// comes first, kills what is left of its group at once, removes its
+    /// record, and gives its exit, as each later look, wait or end gives it
+    /// again. At the limit the child ends as [`DirectChild::try_wait`]
+    /// says, and at the halt as [`DirectChild::end`] ends it, and the exit
+    /// says which. Where the leader is still there [`KILLED_FOR`] after a
+    /// kill, the wait fails as the end does.
+    pub fn wait(&mut self, halt: &Halt) -> io::Result<Exit> {
+        loop {
+            if let Some(exit) = self.try_wait()? {
+                return Ok(exit);
+            }
+            let killed = self.killed.and_then(|at| at.checked_add(KILLED_FOR));
+            if passed(killed, Instant::now()) {
+                return Err(self.unreaped());
+            }
+            if self.asked.is_none() && halt.halted() {
+                return self.end_as(Some(Stopped::Halted));
+            }
+            std::thread::sleep(LOOK);
         }
-        let status = self.leader()?.wait()?;
-        Ok(self.ended(status))
     }
 
     /// Ends the child as the edge ends one, through weir-bounded's end of
@@ -262,7 +311,13 @@ impl DirectChild {
     /// or end gives it again. Where the leader is still there
     /// [`KILLED_FOR`] after the kill, it is left unreaped and the end
     /// fails, saying so.
-    pub fn end(&mut self) -> io::Result<ExitStatus> {
+    pub fn end(&mut self) -> io::Result<Exit> {
+        self.end_as(self.at_limit())
+    }
+
+    /// Ends the child as [`DirectChild::end`] says, `stopped` by what its
+    /// exit then names.
+    fn end_as(&mut self, stopped: Option<Stopped>) -> io::Result<Exit> {
         if let Some(exit) = self.exit {
             return Ok(exit);
         }
@@ -283,17 +338,26 @@ impl DirectChild {
             None => leader.try_wait()?,
         };
         match status {
-            Some(status) => Ok(self.ended(status)),
-            None => {
-                self.unheld();
-                let _ = std::fs::remove_file(&self.record);
-                Err(io::Error::other(format!(
-                    "the leader of the child `{}` was still there {} after it was killed, and is left unreaped",
-                    self.what,
-                    span(KILLED_FOR)
-                )))
-            }
+            Some(status) => Ok(self.ended(status, stopped)),
+            None => Err(self.unreaped()),
         }
+    }
+
+    /// The call's limit, where a look asked the group to end at it.
+    fn at_limit(&self) -> Option<Stopped> {
+        self.asked.map(|_| Stopped::AtLimit)
+    }
+
+    /// Leaves unreaped a leader that was still there [`KILLED_FOR`] after
+    /// its kill, removes its record, and gives the words that say so.
+    fn unreaped(&mut self) -> io::Error {
+        self.unheld();
+        let _ = std::fs::remove_file(&self.record);
+        io::Error::other(format!(
+            "the leader of the child `{}` was still there {} after it was killed, and is left unreaped",
+            self.what,
+            span(KILLED_FOR)
+        ))
     }
 
     /// The leader, while the child holds it.
@@ -312,16 +376,22 @@ impl DirectChild {
         }
     }
 
-    /// The leader ended with `status`: what is left of its group is killed
-    /// at once, with no wait, as the edge's owner kills it, its record
-    /// goes, and its exit is kept.
-    fn ended(&mut self, status: ExitStatus) -> ExitStatus {
+    /// The leader ended with `status`, where `stopped` ended it: what is
+    /// left of its group is killed at once, with no wait, as the edge's
+    /// owner kills it, its record goes, and its exit is kept.
+    fn ended(&mut self, status: ExitStatus, stopped: Option<Stopped>) -> Exit {
         self.unheld();
         signal_group(self.pid, Signal::SIGKILL);
         let _ = std::fs::remove_file(&self.record);
-        self.exit = Some(status);
-        status
+        let exit = Exit { status, stopped };
+        self.exit = Some(exit);
+        exit
     }
+}
+
+/// Whether `at` has come by `now`: a time past the clock's end never does.
+fn passed(at: Option<Instant>, now: Instant) -> bool {
+    at.is_some_and(|at| now >= at)
 }
 
 impl Drop for DirectChild {

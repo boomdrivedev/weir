@@ -36,8 +36,9 @@
 //! the tree's crate. The test can have it serve another seed's key, sign
 //! with another seed, sign under another store's origin, sign a head at an
 //! older size, answer a snapshot whose event is not its head's size, sign
-//! over its log with one event changed, keep no snapshot, or answer the
-//! key's address with a status and no body. It records each `GET`. Its
+//! over its log with one event changed, keep no snapshot, take the snapshot
+//! ask and never answer it, or answer the key's address with a status and
+//! no body. It records each `GET`. Its
 //! seeds sign no real head (no-credential-in-the-repository).
 //!
 //! It writes events of its own, which no client pushed, after its head,
@@ -208,6 +209,8 @@ struct Heads {
     changed: Option<i64>,
     /// Whether the object keeps no snapshot.
     none: bool,
+    /// Whether the object never answers a snapshot ask.
+    held: bool,
     /// The status with which the key's address answers, with no body,
     /// where it does not serve the key.
     key: Option<u16>,
@@ -223,6 +226,7 @@ impl Default for Heads {
             event: None,
             changed: None,
             none: false,
+            held: false,
             key: None,
         }
     }
@@ -480,6 +484,11 @@ impl Cloud {
         self.state().heads.none = true;
     }
 
+    /// Takes each snapshot ask, which it records, and never answers it.
+    pub fn hold_snapshot_ask(&self) {
+        self.state().heads.held = true;
+    }
+
     /// Answers the key's address with `status` and no body, or with the
     /// key where none.
     pub fn answer_key(&self, status: Option<u16>) {
@@ -622,7 +631,8 @@ async fn first_line(stream: &TcpStream) -> Option<String> {
 }
 
 /// Answers one plain `GET` on `stream`, at the key's address or the
-/// snapshot ask, and records it.
+/// snapshot ask, and records it. A snapshot ask that the test has the
+/// object hold waits here until its client leaves.
 async fn answer_get(state: &Mutex<State>, stream: TcpStream) {
     let (read, mut write) = stream.into_split();
     let mut lines = BufReader::new(read).lines();
@@ -645,10 +655,15 @@ async fn answer_get(state: &Mutex<State>, stream: TcpStream) {
             }
         }
     }
-    let (status, kind, body) = {
+    let answer = {
         let mut state = state.lock().unwrap();
         state.gets.push((path.clone(), authorization));
-        answered(&state, &path)
+        let held = state.heads.held && path.starts_with("/sync/snapshot");
+        (!held).then(|| answered(&state, &path))
+    };
+    let Some((status, kind, body)) = answer else {
+        while let Ok(Some(_)) = lines.next_line().await {}
+        return;
     };
     let head = format!(
         "HTTP/1.1 {status} Answer\r\ncontent-type: {kind}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",

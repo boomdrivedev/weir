@@ -52,11 +52,12 @@ struct State {
 
 impl Watch {
     /// Starts the watch of a test whose limit is `limit`: at the limit,
-    /// `past` is sent, which wakes the runtime.
+    /// `past` is sent, which wakes the runtime. A limit past the clock's
+    /// end never comes.
     pub(crate) fn start(limit: Duration, past: oneshot::Sender<()>) -> Watch {
         let watch = Watch(Arc::new(Shared {
             state: Mutex::new(State {
-                test: Some((Instant::now() + limit, past)),
+                test: Instant::now().checked_add(limit).map(|at| (at, past)),
                 ..State::default()
             }),
             moved: Condvar::new(),
@@ -198,10 +199,17 @@ impl Watch {
     }
 }
 
+/// How long the watch lets a real child run: the shorter of its call's
+/// limit and [`LIMIT`], so that a call with a far limit still ends with its
+/// test. A child of an earlier image, which has none, has [`LIMIT`].
+pub(crate) fn held_to(limit: Option<Duration>) -> Duration {
+    limit.map_or(LIMIT, |limit| limit.min(LIMIT))
+}
+
 impl Watcher for Watch {
     fn started(&self, pid: u32, what: &str, limit: Option<Duration>) -> CancellationToken {
         let token = CancellationToken::new();
-        let limit = limit.unwrap_or(LIMIT);
+        let limit = held_to(limit);
         let mut state = self.state();
         state.children.insert(
             pid,

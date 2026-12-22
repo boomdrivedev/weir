@@ -321,12 +321,16 @@ in
 
   # Claude Code's project files (weirs-devenv-declares-its-mcp-servers):
   # .mcp.json from the servers below and .claude/settings.json from the rest,
-  # each a link devenv makes into the store and git ignores. The repository's
-  # one server is devenv's hosted one, which searches packages and devenv's
-  # options and starts no process on the host; it is named here because a list
-  # of the repository's own replaces devenv's default. Every server named is
-  # approved by name in the settings, so a session in a trusted folder, a
-  # place among them, starts them and asks nothing.
+  # each a copy devenv writes afresh at every shell and readiness, and git
+  # ignores. Neither is a link into the store: Claude Code watches a project's
+  # settings by the file's real path, so a link had every session watching the
+  # store and reading all of it again whenever a build added or removed a
+  # path. Those reads froze deneb on 2026-11-11 and again on 2026-12-21. The
+  # repository's one server is devenv's hosted one, which searches packages
+  # and devenv's options and starts no process on the host; it is named here
+  # because a list of the repository's own replaces devenv's default. Every
+  # server named is approved by name in the settings, so a session in a
+  # trusted folder, a place among them, starts them and asks nothing.
   claude.code = {
     enable = true;
     mcpServers."mcp.devenv.sh" = {
@@ -340,8 +344,11 @@ in
     # on what lands.
     hooks.git-hooks-run.enable = false;
   };
-  files.${config.claude.code.settingsPath}.json.enabledMcpjsonServers =
-    lib.attrNames config.claude.code.mcpServers;
+  files.${config.claude.code.settingsPath} = {
+    json.enabledMcpjsonServers = lib.attrNames config.claude.code.mcpServers;
+    copyMode = "copy";
+  };
+  files.".mcp.json".copyMode = "copy";
 
   treefmt.enable = true;
   treefmt.config = {

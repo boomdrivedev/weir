@@ -54,13 +54,20 @@
 # `every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
 # timber.yml is the one job whose one step is timber's action
 # (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`):
-# its steps use boomdrivedev/timber-action@v1 and nothing else, no step
+# its steps use boomdrivedev/timber-action and nothing else, no step
 # runs a command, and it gives the four permissions and the three inputs
 # of the action. sluice.yml's run job is granted packages: write and runs
-# boomdrivedev/timber-action/push@v1 given the checkout that sluice's
+# boomdrivedev/timber-action/push given the checkout that sluice's
 # action names and the registry, so the cache entry of each archive that a
 # run built reaches timber's store
 # (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
+# Each of the two steps names its action by its major version, @v1, or,
+# while that version is stuck, by the full hash of its fix build's commit,
+# 40 hexadecimal digits, and by nothing else, no branch and no full version
+# (`a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build@d0b19605ecdb`).
+# That rule's owner is timber check, and this is a copy of it, which the
+# owner's refusal retires
+# (`each-family-rule-of-a-release-is-a-refusal-of-the-tool-that-owns-it@adeff1638602`).
 # `timber init actions` writes timber.yml, and sluice's own setup writes
 # the pool's two, so this check reads no more of them.
 # It reads each policy as JSON by taplo and holds the JSON by jq, the
@@ -356,7 +363,9 @@ done <"$scratch/files"
 
 # Each line of a workflow without its comment, its indent and the dash of
 # a list item, so `uses:` and `run:` are the keys of a step, and each
-# other line is matched whole.
+# other line is matched whole. used is the action that a `uses:` line
+# names, and named says whether it is the given action by @v1 or by a
+# commit's full hash.
 lines=$(
   cat <<'EOF'
 /^[[:space:]]*#/ { next }
@@ -368,6 +377,16 @@ lines=$(
   sub(/^-[[:space:]]+/, "", line)
   seen[line] = 1
 }
+line ~ /^uses:/ {
+  used = line
+  sub(/^uses:[[:space:]]*/, "", used)
+  gsub(/^["']|["']$/, "", used)
+}
+function named(used, action,   ref) {
+  if (index(used, action "@") != 1) return 0
+  ref = substr(used, length(action) + 2)
+  return ref == "v1" || (length(ref) == 40 && ref ~ /^[0-9a-f]+$/)
+}
 EOF
 )
 
@@ -376,7 +395,8 @@ steps=$lines$(
   cat <<'EOF'
 
 BEGIN {
-  action = "boomdrivedev/timber-action@v1"
+  action = "boomdrivedev/timber-action"
+  by = action ", by @v1 or by a commit's full hash"
   need[1] = "contents: write"
   why[1] = "which lets timber push the version's tag"
   need[2] = "deployments: write"
@@ -392,22 +412,17 @@ BEGIN {
   need[7] = "credentials: ${{ secrets.TIMBER_CREDENTIALS }}"
   why[7] = "the credentials of the dispatch's installation, the action's input"
 }
-line ~ /^uses:/ {
-  used = line
-  sub(/^uses:[[:space:]]*/, "", used)
-  gsub(/^["']|["']$/, "", used)
-  uses[++n] = used
-}
+line ~ /^uses:/ { uses[++n] = used }
 line ~ /^run:/ {
   print "line " NR " runs a command, " line ", where the action alone installs timber, writes its settings and runs its publish, its follow and its apply"
 }
 END {
   if (n == 0) {
-    print "no step uses an action, where its one step uses " action
-  } else if (n != 1 || uses[1] != action) {
+    print "no step uses an action, where its one step uses " by
+  } else if (n != 1 || !named(uses[1], action)) {
     list = uses[1]
     for (i = 2; i <= n; i++) list = list (i == n ? " and " : ", ") uses[i]
-    print "its steps use " list ", where its one step uses " action
+    print "its steps use " list ", where its one step uses " by
   }
   for (i = 1; i <= 7; i++) {
     if (!(need[i] in seen)) print "it holds no line " need[i] ", " why[i]
@@ -429,8 +444,7 @@ push=$lines$(
   cat <<'EOF'
 
 BEGIN {
-  need[1] = "uses: boomdrivedev/timber-action/push@v1"
-  why[1] = "the step that pushes each build's cache entry to timber's store"
+  action = "boomdrivedev/timber-action/push"
   need[2] = "checkout: ${{ steps.sluice.outputs.checkout }}"
   why[2] = "the checkout that the checks ran in, which the push reads its cache entries from"
   need[3] = "registry: ${{ vars.TIMBER_REGISTRY }}"
@@ -438,8 +452,13 @@ BEGIN {
   need[4] = "packages: write"
   why[4] = "which lets the run job's own token push to GitHub's registry"
 }
+line ~ /^uses:/ && index(used, action "@") == 1 {
+  pushes = 1
+  if (!named(used, action)) print "line " NR " uses " used ", where it names " action " by @v1 or by a commit's full hash"
+}
 END {
-  for (i = 1; i <= 4; i++) {
+  if (!pushes) print "no step uses " action ", by @v1 or by a commit's full hash, the step that pushes each build's cache entry to timber's store"
+  for (i = 2; i <= 4; i++) {
     if (!(need[i] in seen)) print "it holds no line " need[i] ", " why[i]
   }
 }
@@ -451,5 +470,5 @@ if [ -f "$pool" ]; then
   found "$pool" "$scratch/found"
 fi
 
-[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component of weir-x86_64-linux.tar.gz and weir-aarch64-linux.tar.gz, each packed as its own file, over Cargo.lock, Cargo.toml, crates/**, pack/**, rust-toolchain.toml and .prototools, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. weir:dist-x86_64-linux and weir:dist-aarch64-linux build the two archives. Its signer main is the workflow timber on main, of provenance and promotion, and its signer forge is the workflow sluice on main, of the verdicts of the two dist tasks; it requires main's provenance and each verdict. $gate has main and bolt/* each build both archives, each on its own system on the pool, which has a runner for linux-x64 and linux-arm64, and sessions claims macos-arm64 alone. $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone; the pool's run pushes each build's cache entry by boomdrivedev/timber-action/push@v1, and timber.yml runs boomdrivedev/timber-action@v1 as its one step, with the registry, the drive and the credentials as its inputs"
+[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component of weir-x86_64-linux.tar.gz and weir-aarch64-linux.tar.gz, each packed as its own file, over Cargo.lock, Cargo.toml, crates/**, pack/**, rust-toolchain.toml and .prototools, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. weir:dist-x86_64-linux and weir:dist-aarch64-linux build the two archives. Its signer main is the workflow timber on main, of provenance and promotion, and its signer forge is the workflow sluice on main, of the verdicts of the two dist tasks; it requires main's provenance and each verdict. $gate has main and bolt/* each build both archives, each on its own system on the pool, which has a runner for linux-x64 and linux-arm64, and sessions claims macos-arm64 alone. $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone; the pool's run pushes each build's cache entry by boomdrivedev/timber-action/push, and timber.yml runs boomdrivedev/timber-action as its one step, with the registry, the drive and the credentials as its inputs; each names its action by @v1 or by a commit's full hash"
 exit $status

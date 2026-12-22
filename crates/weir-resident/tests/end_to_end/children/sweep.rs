@@ -120,7 +120,7 @@ fn a_child_of_an_earlier_image_is_waited_on_again() {
         kit.children().await;
         assert!(file.exists(), "the record of a child that runs went");
         assert!(runs(leader), "the child of the earlier image was ended");
-        kit.tasks().stop().await;
+        kit.tasks().stop(kit::LIMIT).await.unwrap();
         assert!(!file.exists(), "the record is still there");
         ends(leader).await;
         ends(sleep).await;
@@ -136,7 +136,7 @@ fn a_child_of_an_earlier_image_counts() {
         recorded(kit.state(), leader, this());
         let count = kit.children().await.count();
         assert_eq!(*count.borrow(), 1);
-        kit.tasks().stop().await;
+        kit.tasks().stop(kit::LIMIT).await.unwrap();
         assert_eq!(*count.borrow(), 0);
         ends(leader).await;
         ends(sleep).await;

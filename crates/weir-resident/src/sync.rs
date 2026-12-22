@@ -196,7 +196,10 @@ pub trait Tokens: Send + Sync {
 /// Sync tokens for an attached host, from `weir-attach`'s sync token call,
 /// awaited on the store's runtime. It uses the system clock's time and the
 /// host attached by the `host.toml` at its path, and signs with the key
-/// that its key store keeps. The call tries again under weir's one policy
+/// that its key store keeps. A resident makes that store with its own
+/// [`Children`](crate::children::Children), so the key's read is a child of
+/// the resident and blocks no thread of its runtime
+/// (no-wait-on-another-tool-holds-a-resident-past-its-bounds). The call tries again under weir's one policy
 /// (weirs-retry-policy-is-the-familys-backon), and the store's shut ends
 /// it, in a try or in a wait.
 pub struct AttachedTokens {
@@ -233,7 +236,8 @@ impl fmt::Debug for AttachedTokens {
 impl Tokens for AttachedTokens {
     /// Returns `held` if it is for this store and not yet due for renewal.
     /// Otherwise asks the cloud under weir's policy, each try within the
-    /// remote-call limit, and `halt` ends the ask at once. A `Busy` failure
+    /// remote-call limit, and `halt` ends the ask at once, the read of the
+    /// host's key among it. A `Busy` failure
     /// is one weir tried again already, and LiveStore's backoff asks again
     /// at the next connection.
     fn token<'a>(

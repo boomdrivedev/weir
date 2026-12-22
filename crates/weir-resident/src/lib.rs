@@ -47,7 +47,10 @@
 //!   and size are the copy's, and the copy's own synced events give it and
 //!   the last head it took, which it keeps in its folder through its shut
 //!   and a new opening; a head that the events do not give is refused and
-//!   named in the copy's health until a take takes a head. A tool reads
+//!   named in the copy's health until a take takes a head. A take's calls
+//!   and its wait for the copy run as one group, to one limit and the
+//!   store's shut
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds). A tool reads
 //!   the last head that its copy took, and the copy's synced events under
 //!   it, held again to the head's root, so that each answer about the
 //!   ledger counts only the events that the head proves
@@ -87,10 +90,20 @@
 //!   ended with its owner, held to the tool's limit, and swept when a
 //!   resident starts
 //!   (each-process-a-tool-starts-goes-through-weir-residents-child-call).
+//!   Each call has a limit, which its wait for a place counts inside, and a
+//!   call run to its end takes its caller's halt
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds). The
+//!   children are also the child call through which `weir-attach` reads the
+//!   host's key, whose output comes through a pipe into memory that is wiped
+//!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 //! - **The tasks** ([`tasks`]): a resident's tasks on one tracker under one
 //!   tree of stop tokens, its core's calls on the bounded blocking pool,
 //!   the one runtime that its `main` builds, and its edge's clock
 //!   (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
+//!   A stop halts each core call, waits at most the bound that the tool
+//!   gives and says what still runs, and the runtime's drop waits for no
+//!   blocked call
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 //! - **The kit** (`kit`, the feature `kit`): what a unit test of a tool
 //!   takes from the skeleton, on a paused clock, ending all that the test
 //!   started, and a fake cloud of a store on 127.0.0.1, which writes
@@ -112,7 +125,8 @@
 //!   tool is older than the newest version that has run, its answer to a
 //!   client's ask to take over or to end, and its end with the one line of
 //!   why it ends in its log, which a run killed with no line has its next
-//!   start write (an-older-client-never-ends-a-newer-resident,
+//!   start write. A resident's stop writes that line before it stops any
+//!   task (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
 //!
