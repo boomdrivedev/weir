@@ -7,6 +7,7 @@ use std::fmt;
 use serde_json::Value;
 
 use crate::marks::{marks, Mark, MARKS};
+use crate::records;
 use crate::tree::{Entry, Tree};
 
 /// One way a schema breaks its form: the file, the JSON Pointer of the
@@ -125,7 +126,7 @@ impl Event {
 pub(crate) const SHARED: &str = "shared.schema.json";
 
 /// The ending of an event's or a body's file.
-const EVENT_FILE: &str = ".schema.json";
+pub(crate) const EVENT_FILE: &str = ".schema.json";
 
 /// The names the generated TypeScript takes for its imports, `Events` and
 /// `Schema`, which no event, body or definition takes.
@@ -177,6 +178,15 @@ const GREATEST_INTEGER: u64 = 9_007_199_254_740_991;
 /// Checks a schema's tree whole, as a schema of `form`: every file is read
 /// before it answers, and a schema that breaks its form gives every refusal
 /// at once, in the order of their files and their places.
+///
+/// It holds each event's newest copy of a weir record in a store's schema
+/// to weir's one definition of the record, by its shape
+/// (each-stores-copy-of-a-weir-record-shape-is-held-to-weirs-one-definition).
+/// It holds no older copy, which a released version keeps
+/// (a-released-schema-version-only-grows) once a later one replaces the
+/// event
+/// (each-schema-version-holds-only-what-it-adds-replaces-or-drops), and no
+/// body of a schema of calls.
 pub fn check_schema(tree: &Tree, form: Form) -> Result<Schema, Vec<Refusal>> {
     let mut refusals = Vec::new();
     let mut versions = Vec::new();
@@ -212,6 +222,7 @@ pub fn check_schema(tree: &Tree, form: Form) -> Result<Schema, Vec<Refusal>> {
     }
     if form == Form::Store {
         one_variant_each(&versions, &mut refusals);
+        records::hold(&versions, &mut refusals);
     }
     if refusals.is_empty() {
         Ok(Schema { form, versions })
@@ -933,7 +944,7 @@ fn article(noun: &str) -> String {
 }
 
 /// A name as one token of a JSON Pointer.
-fn escape(name: &str) -> String {
+pub(crate) fn escape(name: &str) -> String {
     name.replace('~', "~0").replace('/', "~1")
 }
 

@@ -14,6 +14,7 @@ mod limits;
 mod marks;
 mod notes;
 mod permission;
+mod records;
 mod references;
 mod rust;
 mod set_ask;

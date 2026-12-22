@@ -3666,6 +3666,7 @@ dependencies = [
  "serde_json",
  "time",
  "weir-capture",
+ "weir-instance",
 ]
 
 [[package]]
@@ -3820,6 +3821,7 @@ dependencies = [
  "time",
  "typify",
  "weir-branch",
+ "weir-delivery",
  "weir-instance",
 ]
 

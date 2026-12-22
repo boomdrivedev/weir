@@ -57,7 +57,7 @@ struct KnownLine {
 }
 
 /// The fields each format names in JSON, in their order, `format` first.
-fn fields_of(format: &str) -> Option<&'static [&'static str]> {
+pub(crate) fn fields_of(format: &str) -> Option<&'static [&'static str]> {
     match format {
         DELIVERY => Some(&[
             "format",
