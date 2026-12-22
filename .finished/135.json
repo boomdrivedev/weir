@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 135,
+  "branch": "bolt/each-residents-waits-keep-its-bounds",
+  "head": "8f9b6c3e31703172242b7a8db9979a947e35348d",
+  "from": {
+    "agent": "change/weir-resident-keeps-each-call-and-its-stop-within-their-bounds",
+    "worktree": "change/weir-resident-keeps-each-call-and-its-stop-within-their-bounds",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-resident-keeps-each-call-and-its-stop-within-their-bounds",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T03:49:59Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "89d80ddb327b73cc6b10fa1d640e659441116c5a",
+    "on": "026c594f832ed5af89ed894ea06718a38a751255",
+    "submissions": [
+      135
+    ]
+  },
+  "result": "passed",
+  "landed_as": "a8f6996cc89d48f52931a965c47b764f4f6d6b54",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 297000,
+  "span": "00-2971d6b6418746aa1d979f7b1a99565c-a5a89be9fcbeeab6-01"
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/each-residents-waits-keep-its-bounds",
+  "log": "sluice/log@1",
+  "base": "a8f6996cc89d48f52931a965c47b764f4f6d6b54",
+  "verified": true,
+  "covered_by": {
+    "at": "a8f6996cc89d48f52931a965c47b764f4f6d6b54",
+    "result": "passed",
+    "ran": 5,
+    "replayed": 100
+  },
+  "window": 4,
+  "next_place": 4,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "a8f6996cc89d48f52931a965c47b764f4f6d6b54",
+  "made_from": "main",
+  "kept": "2026-12-22T03:55:07Z"
+}
