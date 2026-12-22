@@ -407,10 +407,13 @@ fn the_tool_reads_a_callers_event() {
     });
 }
 
+/// What holds the leader's database, until it is taken out and dropped.
+pub(crate) type Held = Arc<Mutex<Option<mpsc::Sender<()>>>>;
+
 /// A call that holds the leader's database from the first time it runs, on
 /// a thread of its own, and where to let it go.
-fn the_database_is_held() -> (AfterTry, Arc<Mutex<Option<mpsc::Sender<()>>>>) {
-    let held: Arc<Mutex<Option<mpsc::Sender<()>>>> = Arc::default();
+pub(crate) fn the_database_is_held() -> (AfterTry, Held) {
+    let held = Held::default();
     let kept = held.clone();
     let call: AfterTry = Arc::new(move |leader| {
         let mut kept = kept.lock().unwrap();

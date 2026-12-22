@@ -14,8 +14,8 @@ use super::super::ahead::{client, within};
 use super::super::runtime;
 use super::{a_note, local, put, WRITTEN};
 use crate::kit::Cloud;
+use crate::serve::follow::{Follower, Look, Unfollowed};
 use crate::serve::wire::At;
-use crate::serve::{Follower, Look, Unfollowed};
 use crate::store::{OpenStore, PAGE};
 
 /// The token of the tests' client.

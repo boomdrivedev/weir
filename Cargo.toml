@@ -240,8 +240,9 @@ process-wrap = { version = "11", default-features = false, features = [
   "kill-on-drop",
 ] }
 # A child's record written between its fork and its exec, a group's
-# signal, and the wait on a child of an earlier image.
-nix = { version = "0.31", features = ["signal", "process", "fs"] }
+# signal, the wait on a child of an earlier image, and, by `user`, the
+# effective user of a resident's process, whose callers alone it answers.
+nix = { version = "0.31", features = ["signal", "process", "fs", "user"] }
 # A process's start time, read by the sweep of leftover groups.
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 # The spans that LiveStore's Rust client makes, at the version it takes,
@@ -250,8 +251,9 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 # keep of its rows in the session's cache.
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 # TaskTracker and CancellationToken, the resident's tasks and their stop,
-# and no actor crate.
-tokio-util = { version = "0.7", features = ["rt"] }
+# and no actor crate; and, by `codec`, the lines of a connection to a
+# resident, each read to a bound on its length.
+tokio-util = { version = "0.7", features = ["rt", "codec"] }
 # LiveStore's socket, at the version livestore-sync-cf takes, with its
 # default features as LiveStore takes it: Cargo builds one
 # tokio-tungstenite with the union of the features, so this one feature

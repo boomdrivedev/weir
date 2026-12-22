@@ -8,7 +8,7 @@ license.workspace = true
 # The test kit, which a tool takes in its dev-dependencies alone: a test's
 # runtime on tokio's paused clock, and the fake cloud of a store on
 # 127.0.0.1, its listener and its heads signed by a test seed.
-kit = ["tokio/test-util", "tokio/net", "dep:signed_note", "dep:ed25519-dalek"]
+kit = ["tokio/test-util", "dep:signed_note", "dep:ed25519-dalek"]
 
 [dependencies]
 livestore.workspace = true
@@ -18,7 +18,9 @@ livestore-sqlite.workspace = true
 livestore-sync.workspace = true
 livestore-sync-cf.workspace = true
 futures.workspace = true
-tokio.workspace = true
+# With `net`, the resident's own Unix socket, on which it serves its open
+# stores (residents-speak-json-lines-over-a-unix-socket).
+tokio = { workspace = true, features = ["net"] }
 tokio-util.workspace = true
 tokio-tungstenite.workspace = true
 rustls.workspace = true

@@ -1490,6 +1490,12 @@ impl OpenStore {
         self.led().map(|(_, leader)| leader.sync_state())
     }
 
+    /// Why the leader stopped, once it has, which holds no part of the
+    /// store open, or none once the store's shut has begun.
+    pub(crate) fn causes(&self) -> Option<watch::Receiver<Option<ShutdownCause>>> {
+        self.led().map(|(_, leader)| leader.shutdown_cause())
+    }
+
     /// Runs `read` on the leader's databases under their lock, told whether
     /// the store has a backend, or gives none once the store's shut has
     /// begun. The leader writes nothing meanwhile.

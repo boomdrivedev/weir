@@ -401,6 +401,20 @@ pub struct Refusal {
     pub last: Option<u64>,
 }
 
+impl Refusal {
+    /// A refusal with `code` for `why`, which names nothing more.
+    pub(crate) fn new(code: Code, why: String) -> Refusal {
+        Refusal {
+            code,
+            why,
+            store: None,
+            at: None,
+            event: None,
+            last: None,
+        }
+    }
+}
+
 /// The code of a refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
