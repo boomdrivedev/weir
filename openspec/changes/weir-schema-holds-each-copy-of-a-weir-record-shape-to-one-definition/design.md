@@ -9,8 +9,11 @@ weir's one generator reads it
 tree whole and gives every refusal at once. `generate` and `check`
 read every schema through it, and so do `weir schema gen`,
 `weir schema check` and each tool that calls `weir-schema` in-process
-from its gate. `compare_sets`, `stable`, `beta_check` and `publish`
-compare the bytes of files and run no `check_schema`.
+from its gate. `stable` and `compare_sets` hold each stable version to
+growth, over the parsed files with their notes taken out
+(`weir-checks-and-publishes-each-schema-set@e9b201b3e2d8`).
+`beta_check` compares the files' bytes, and `publish` runs
+`compare_sets` and `beta_check`. None of them runs `check_schema`.
 
 `weir-delivery` alone gives the fields of a delivery's four events
 (`weir-delivery-alone-spells-a-deliverys-records@714e5d3e55eb`,
@@ -58,8 +61,9 @@ in each decision: `a-capability-is-built-once-in-the-context-responsible-for-it@
   The check reads the newest version that holds a name, and takes no
   list of replaced events.
 - The set compare, the stable check, the beta check and the publish.
-  Each compares bytes, so a released copy that differs stays
-  comparable and publishable.
+  Each holds a version to an earlier state of itself and runs no
+  `check_schema`, so a released copy that differs stays comparable and
+  publishable.
 - A schema of calls. The invariant binds a store's schema.
 - A reader named twice in a definition. `uniqueItems` is no keyword
   both sides write, so `weir-delivery` alone refuses it, as it does
@@ -156,16 +160,17 @@ none. An event in a lower version of the same name is not held.
 The invariant's accepted version holds every copy, and two stores whose
 copies differ break it. This design departs from it for an older copy.
 A released version only grows
-(`a-released-schema-version-only-grows@7420e75352dd`), and flume's and
-sluice's `v4` are released, so every copy held would refuse both stores
-for good. A store fixes a copy by a new version that replaces the event
+(`a-released-schema-version-only-grows@7420e75352dd`), and flume's `v4`
+is released with copies that differ, so every copy held would refuse
+flume's store for good. A store fixes a copy by a new version that
+replaces the event
 (`each-schema-version-holds-only-what-it-adds-replaces-or-drops@e6fc32f2c279`),
 and the replaced copy stays for the events that the log holds. The
 invariant's proposed version, named at the head of the decisions, says
 so, and waits on the person.
 
 - Not taken: every copy. No store could fix a released copy, so the
-  check would refuse flume's and sluice's schemas whatever they do.
+  check would refuse flume's schema whatever its next version holds.
 - Not taken: only the versions that a stable set lacks, held at the set
   compare. flume's `v4.Delivery` is released, so its hosts write the
   copy that differs and the check never holds it.

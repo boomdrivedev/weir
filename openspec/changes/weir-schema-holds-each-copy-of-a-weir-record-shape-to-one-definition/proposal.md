@@ -60,6 +60,8 @@ None.
   weir's definitions, run by `check_schema`, with its unit tests; the
   crate's doc and its `Cargo.toml` description; `weir-delivery` among
   its dependencies, and its moon project's `dependsOn` and inputs.
+- `crates/weir-attach`, `crates/weir-ledger` and `crates/weir-resident`:
+  the inputs of each one's moon project, since each builds `weir-schema`.
 - No new crate of the registry, and no change to `deny.toml`.
 - boomdrive-cloud defines the stores' schemas. Its change that takes
   this weir adds a version of flume's store that replaces `Delivery`,
