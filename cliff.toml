@@ -1,11 +1,6 @@
-# git-cliff's template of weir's notes: timber's publish renders the notes
-# of each version of weir under it, from the conventional commits that
-# derive the version (a-versions-notes-are-rendered-by-the-version-rules-tool).
-# It names no output, so weir takes no release commit and keeps no
-# changelog file (a-release-commit-is-an-option-that-writes-only-git-cliffs-outputs).
-# It holds no bump settings and no tag pattern: timber's policy,
-# .config/timber.toml, gives the bump and the prefix of the tag, so this
-# file names neither.
+# git-cliff's template of weir's notes, which timber's publish renders and
+# `git cliff --unreleased` previews, and root:commits' rule for a commit's
+# message.
 
 [changelog]
 header = ""
@@ -29,6 +24,9 @@ trim = true
 
 [git]
 conventional_commits = true
+# With require_conventional, a commit that is not conventional and that no
+# parser below skips fails git-cliff.
+require_conventional = true
 filter_unconventional = true
 split_commits = false
 protect_breaking_commits = true
@@ -45,6 +43,9 @@ commit_parsers = [
   { message = "^perf", group = "<!-- 3 -->Performance" },
   { message = "^refactor", group = "<!-- 4 -->Refactors" },
   { message = "^docs", group = "<!-- 5 -->Documentation" },
-  { message = "^chore", skip = true },
-  { message = ".*", skip = true },
+  # The commit in which sluice joins a base and a submission for a merge test.
+  { message = "^sluice candidate$", skip = true },
+  { message = "^(Merge |Revert \")", skip = true },
+  # Not ".*", which would skip an unconventional commit before its check.
+  { message = "^[a-z]+(\\(.+\\))?: ", skip = true },
 ]

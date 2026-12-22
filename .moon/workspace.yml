@@ -1,32 +1,12 @@
-# moon runs weir's checks. A branch's policy requires checks by tag, and
-# every branch requires both (.config/sluice.toml):
-#   check-static  each project's format, lint and typecheck, which run no
-#                 test and build no binary
-#   check-fast    format, the lint of the shell, Nix, YAML, TOML and
-#                 JSON, the licence of each crate and of each package the
-#                 emitter bundles, with their cases, a new place's first
-#                 commit through the hooks, the toolchain's pins, the
-#                 specs read strictly, each open change as it would
-#                 archive, each crate's format, lint, typecheck and
-#                 tests, and the builds for wasm32-unknown-unknown of
-#                 weir-drive-id and of weir-tree, whose tree timber's
-#                 page and Boom's judge run there: seconds
-# Each crate is a project of its own, holding its own checks
-# (each-part-is-a-moon-project); the root holds what spans the tree. No
-# task reads a Markdown file of the tree's own but OpenSpec's validation
-# of the specs and of each open change as it would archive
-# (no-task-reads-markdown, open-changes-archive-cleanly). A task whose
-# inputs are identical to a run that passed on this host, in any
-# worktree, replays from .moon/cache/outputs (a link into the git common
-# dir, made by devenv.nix) instead of running again.
-# Each test task is a script, to which moon passes no argument after `--`
-# and whose key holds none, so it always runs its whole suite and its
-# replay stands for the whole suite. A run narrowed to some tests is its
-# project's test-files, never cached, whose state is its own. moon 2.6.1,
-# under the read-only cache each agent's login sets (MOON_CACHE=read),
-# still writes a run's logs into its task's state, .moon/cache/states/,
-# and leaves the task's last run as it was, and a later run whose key is
-# that last run's prints those logs as its own cached output.
+# The layers, one tag or two on each check:
+#   check-static  each project's format, lint and typecheck: runs no test and
+#                 builds no binary; carried beside check-fast
+#   check-fast    every check but the two Linux archives, which build on the pool
+# A task in no layer but test-files says why above it. A test task is a script, to which moon
+# passes no argument after `--`, so it always runs its whole suite. test-files
+# runs the tests named after `--`, and is a task of its own because moon 2.6.1
+# keeps a narrowed run's logs in its task's state, even under MOON_CACHE=read,
+# and prints them as the cached output of a later whole run.
 $schema: 'https://moonrepo.dev/schemas/workspace.json'
 
 projects:
@@ -53,7 +33,6 @@ projects:
   weir: 'crates/weir'
   root: '.'
 
-# --affected compares against the merge-base with main.
 vcs:
   client: 'git'
   defaultBranch: 'main'

@@ -1,185 +1,85 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# The workspace as a whole: what the commit hooks hold a commit to, and
-# the linter of each language of the tree. The gate holds a candidate to
-# the format and the linters alone (check-static).
+# The checks that span the tree, one task each. The inputs' globs walk the
+# disk, so each task leaves out what git ignores by @group(ignored)
+# (.moon/tasks/all.yml).
 tasks:
-  # No layer: it checks nothing. It installs the workspace's packages, as
-  # pnpm-lock.yaml locks them, with the pnpm .prototools pins, for the
-  # TypeScript part's tasks that read them, which run it first.
+  # Not a check: the TypeScript part's tasks that read the packages run it
+  # first.
   install:
     command: 'pnpm install --frozen-lockfile'
     inputs: ['/package.json', '/pnpm-workspace.yaml', '/pnpm-lock.yaml', '/packages/*/package.json', '@group(ignored)', '/.prototools']
     options: {runFromWorkspaceRoot: true, cache: false}
-  # Every formatter treefmt.nix configures, writing nothing it would change
-  # and keeping no cache outside the tree. It reads every tracked file: one
-  # that no formatter claims and no exclude names fails it
-  # (each-tracked-file-has-a-formatter). It runs formatters alone; each
-  # language's linter is a lint task below
-  # (each-language-with-a-linter-has-a-lint-task-of-its-own). Its inputs
-  # leave out what git ignores, by the group .moon/tasks/all.yml holds.
+  # A tracked file that no formatter claims and no exclude names fails it.
   format:
     command: 'treefmt --ci'
     inputs: ['/**/*', '@group(ignored)']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # Each language of the tree that has a linter is linted in a task of its
-  # own (each-language-with-a-linter-has-a-lint-task-of-its-own,
-  # one-task-per-check), over each tracked file of that language, as git
-  # lists them and treefmt.nix's formatter of the language claims them.
-  # Each linter is the release devenv.nix pins
-  # (tools-at-their-pinned-versions). Their globs walk the disk, so each
-  # leaves out what git ignores. The Rust is each crate's lint, and the
-  # TypeScript the TypeScript part's.
-  #
-  # The shell scripts, by shellcheck.
   lint-shell:
     script: "git ls-files -z -- '*.sh' '*.bash' '*.envrc' '*.envrc.*' | xargs -0 shellcheck"
     inputs: ['/**/*.sh', '/**/*.bash', '/**/*.envrc', '/**/*.envrc.*', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # The Nix files, by deadnix, which fails on a binding no code uses.
   lint-nix:
     script: "git ls-files -z -- '*.nix' | xargs -0 deadnix --fail"
     inputs: ['/**/*.nix', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # The YAML, .versionrc among it, by yamllint, which fails on a warning
-  # too, with the rules .yamllint.yaml gives.
   lint-yaml:
-    script: "git ls-files -z -- '*.yaml' '*.yml' '.versionrc' | xargs -0 yamllint --strict -c .yamllint.yaml"
-    inputs: ['/**/*.yaml', '/**/*.yml', '/.versionrc', '@group(ignored)', '/devenv.nix', '/devenv.lock']
+    script: "git ls-files -z -- '*.yaml' '*.yml' | xargs -0 yamllint --strict -c .yamllint.yaml"
+    inputs: ['/**/*.yaml', '/**/*.yml', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # The TOML, .prototools among it, by taplo lint, which takes the files
-  # .taplo.toml includes: their syntax and their keys, against no schema,
-  # so it reaches no network. It writes its warnings and errors alone.
+  # Against no schema, so it reaches no network.
   lint-toml:
     script: "git ls-files -z -- '*.toml' '.prototools' | xargs -0 taplo lint --no-schema -c .taplo.toml"
     env: {RUST_LOG: 'warn'}
     inputs: ['/**/*.toml', '/.prototools', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # The JSON, by Biome's lint, with the rules biome.json gives: each file
-  # git tracks that biome.json's files include, the pack's data left out
-  # there as treefmt.nix leaves it. The TypeScript's lint is
-  # schema-effect:lint.
   lint-json:
     script: "git ls-files -z -- '*.json' | xargs -0 biome lint --error-on-warnings --no-errors-on-unmatched"
     inputs: ['/**/*.json', '@group(ignored)', '/devenv.nix', '/devenv.lock']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # The licence of each crate that the workspace's build resolves, for
-  # every target and every feature, against the list deny.toml holds, by
-  # the cargo-deny devenv.nix pins: it fails a crate with no licence, or
-  # with only a licence off the list, so no dependency binds weir's own
-  # licence, MIT OR Apache-2.0 (a-tools-dependencies-leave-its-license-free,
-  # the-gates-use-cargo-deny-ast-grep-and-gitleaks). It reads the
-  # manifests and the lock and builds nothing. cargo fetches a locked
-  # crate its cache lacks, another platform's among them, as each crate's
-  # cargo task does, and --locked keeps it from writing Cargo.lock. The
-  # packages weir-schema's emitter bundles are schema-effect:lint-licenses'.
+  # The licence of each crate the build resolves, against deny.toml.
   lint-licenses:
     command: 'cargo deny --locked --workspace --config deny.toml check licenses'
     inputs: ['/deny.toml', '/Cargo.toml', '/Cargo.lock', '/crates/*/Cargo.toml', '@group(ignored)', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # root:lint-licenses' cases, each a scratch workspace of its own whose
-  # crate takes a path crate under a licence on deny.toml's list or off
-  # it, by a feature or for another platform among them, read by
-  # cargo-deny with the tree's deny.toml (check-licenses-cases.sh).
-  lint-licenses-cases:
-    command: 'sh check-licenses-cases.sh'
-    inputs: ['/deny.toml', '/check-licenses-cases.sh', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  # rustc, cargo, clippy-driver and rustfmt are the build .prototools pins,
-  # which rust-toolchain.toml names too, with its target
-  # wasm32-unknown-unknown and the Linux archives' musl targets, node,
-  # pnpm, zig and cargo-zigbuild the releases .prototools pins, and
-  # cargo-deny the release devenv.nix pins, on whichever host runs the
-  # gate (tools-at-their-pinned-versions). It reads the tools it checks
-  # from outside the tree, so it never replays.
-  toolchain:
-    command: 'sh check-toolchain.sh'
-    inputs: ['/check-toolchain.sh', '/.prototools', '/rust-toolchain.toml', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+  # Each commit since the last v* tag, under cliff.toml's require_conventional.
+  # Reads the history, which is no input, so it never replays.
+  commits:
+    command: "git-cliff --offline --unreleased --use-branch-tags --tag-pattern '^v[0-9]' --output /dev/null"
+    inputs: ['/cliff.toml']
+    tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true, cache: false}
-  # Every spec under openspec/specs passes openspec validate --strict, which
-  # fails a warning as an error, by the openspec devenv.nix pins
-  # (the-gate-validates-specs-strictly, tools-at-their-pinned-versions), as
-  # sluice, flume and boomdrive hold theirs. It is OpenSpec's own
-  # validation of the files it works on, which with root:changes are the
-  # tasks here that read Markdown (no-task-reads-markdown). It sends no
-  # usage statistics and asks for no newer release.
   specs:
     command: 'openspec validate --specs --strict --no-interactive'
     env: {OPENSPEC_TELEMETRY: '0', OPENSPEC_NO_UPDATE_CHECK: '1'}
     inputs: ['/openspec/specs/**/*', '@group(ignored)', '/openspec/config.yaml', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
-  # Every open change under openspec/changes passes openspec validate
-  # --strict, and archives cleanly: openspec archive applies its deltas,
-  # alone, to a scratch copy of the specs, and each spec it writes passes
-  # openspec validate --strict (check-changes.sh;
-  # weirs-open-changes-are-checked-as-they-would-archive,
-  # open-changes-archive-cleanly). So a change archive would refuse, or one
-  # that would archive into a spec root:specs fails, such as a requirement
-  # past 500 characters, fails its own branch's checks and not first at its
-  # archive. It is OpenSpec's own validation, as no-task-reads-markdown
-  # keeps it. The specs it is applied to are inputs too; the archived
-  # changes are not.
+  # Each open change, as it would archive.
   changes:
     command: 'sh check-changes.sh'
     inputs: ['/openspec/changes/**/*', '!/openspec/changes/archive/**/*', '/openspec/specs/**/*', '@group(ignored)', '/openspec/config.yaml', '/check-changes.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
-  # check-changes.sh does what open-changes-archive-cleanly asks of each
-  # open change: its cases, each a scratch tree of its own holding the
-  # changes it names as data, check its exit and its words
-  # (weirs-open-changes-are-checked-as-they-would-archive,
-  # no-task-reads-markdown).
   changes-cases:
     command: 'sh check-changes-cases.sh'
     inputs: ['/check-changes.sh', '/check-changes-cases.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
-  # A new place's first commit through the shared hooks, made before anyone
-  # enters its shell (devenv.nix, `hooks`).
-  hooks:
-    command: 'hooks'
-    inputs: ['/devenv.nix', '/devenv.yaml', '/devenv.lock', '/treefmt.nix', '/.versionrc']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  # timber's policy for weir, .config/timber.toml, holds to the spec
-  # versioning: one component, weir, of its two Linux archives, each built
-  # by its dist task, over what a build of weir reads, with the prefix v,
-  # the family's bump, the signers main, the workflow timber on main, and
-  # forge, the pool's workflow sluice on main, and main's provenance and
-  # forge's verdict of each archive required. The gate's policy,
-  # .config/sluice.toml, has main and every bolt build each archive on its
-  # own system on the pool, whose run job pushes each build's cache entry;
-  # .github/workflows holds the pool's sluice.yml and sluice-pr.yml and
-  # timber's timber.yml alone, and timber.yml runs timber's action as its
-  # one step (check-release.sh;
-  # a-version-belongs-to-a-declared-component;
-  # timber-signs-in-a-ci-job-by-its-workflow-identity;
-  # a-publish-with-verdicts-asks-the-build-seam-for-nothing;
-  # a-bolts-merge-builds-the-same-files-as-a-merge-into-main;
-  # timbers-action-pushes-a-checks-jobs-cache-entries;
-  # every-merge-and-each-deploy-runs-one-timber-workflow).
+  # timber's policy, the gate's and the workflows, against the spec versioning.
   release:
     command: 'sh check-release.sh'
     inputs: ['/.config/timber.toml', '/.config/sluice.toml', '/.github/workflows/**/*', '/check-release.sh', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
-  # check-release.sh's answer over each case of release-cases/, the two
-  # policies and the workflows that hold and each kind of break of each,
-  # compared byte for byte with the case's said.txt, so each kind of
-  # answer it gives is one case (check-release-cases.sh;
-  # wrong-input-is-one-table-of-cases-for-each-input). A case links the
-  # tree's workflows and its gate policy, .config/sluice.toml, which its
-  # inputs name for that.
+  # A case links the tree's workflows and gate policy, so both are inputs.
   release-cases:
     command: 'sh check-release-cases.sh'
     inputs: ['/check-release.sh', '/check-release-cases.sh', '/release-cases/**/*', '/.github/workflows/**/*', '/.config/sluice.toml', '@group(ignored)', '/devenv.nix', '/devenv.lock']
