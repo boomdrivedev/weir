@@ -36,7 +36,7 @@ the module that it changes up to what the code now does.
 ## 5. The take of a ledger's head
 
 - [x] 5.1 The kit's fake cloud has `hold_snapshot_ask`, which takes the snapshot ask, keeps it among `gets` and never answers it (design, decision 9). True when `devenv shell -- moon run resident:lint` passes.
-- [ ] 5.2 `ledger_head::take` runs as one group through `take_within`, with `HeadError::AtLimit`, and its wait for the copy is the shorter of the tool's bound and what is left (design, decision 9). `src/tests/ledger_head.rs` holds `a_snapshot_ask_that_is_never_answered`, `a_store_shut_during_a_take`, which shuts the store once `gets` holds the ask, and `a_bound_longer_than_what_is_left_of_the_limit`, and its earlier tests of a take still pass. True when `devenv shell -- moon run resident:test-files -- tests::ledger_head` passes.
+- [x] 5.2 `ledger_head::take` runs as one group through `take_within`, with `HeadError::AtLimit`, and its wait for the copy is the shorter of the tool's bound and what is left (design, decision 9). `src/tests/ledger_head.rs` holds `a_snapshot_ask_that_is_never_answered`, `a_store_shut_during_a_take`, which shuts the store once `gets` holds the ask, and `a_bound_longer_than_what_is_left_of_the_limit`, and its earlier tests of a take still pass. True when `devenv shell -- moon run resident:test-files -- tests::ledger_head` passes.
 
 ## 6. The key's read
 

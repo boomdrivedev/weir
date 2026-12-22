@@ -1534,11 +1534,12 @@ impl OpenStore {
     /// store's folder; reads the cloud's head key at the address that
     /// `words` gives and asks the ledger's snapshot, each at the store's
     /// cloud origin, on a sync token from the store's own source by the
-    /// rule of each upgrade, and each ended at the store's shut; and checks
+    /// rule of each upgrade; and checks
     /// the snapshot's head before the copy: its signed note under the key
     /// served and the origin `<domain>/Ledger/<store id>`, and its size
     /// against the snapshot's event. It then waits up to `within`, the
-    /// bound that the tool names, for the copy to hold the object's events
+    /// bound that the tool names, or what is left of the take's limit where
+    /// that is shorter, for the copy to hold the object's events
     /// up to the larger of the two heads' sizes, and judges the head
     /// against the copy's synced events
     /// (a-hosts-snapshot-ask-cuts-its-account-ledger,
@@ -1548,6 +1549,10 @@ impl OpenStore {
     /// kept in the store's health too, until a take takes a head
     /// (a-refused-push-waits-on-its-copy-and-is-shown). No call or setting
     /// takes a head unchecked.
+    ///
+    /// The calls and the wait run as one group, so a take waits at most
+    /// weir-bounded's `TRY_FOR` in all, and ends at the store's shut
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
     ///
     /// [`LEDGER_HEAD`]: crate::ledger_head::LEDGER_HEAD
     pub async fn take_ledger_head(
