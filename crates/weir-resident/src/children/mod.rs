@@ -11,6 +11,9 @@
 //! forms: [`Children`] on a resident's edge, [`Direct`] in a process with
 //! no runtime, and the kit's scripted fake. [`Children::count`] gives the
 //! count of a resident's live children, which its idle check reads.
+//!
+//! [`Children`] is also the child call through which `weir-attach` reads
+//! the host's key ([`weir_attach::Runs`]).
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
@@ -38,6 +41,7 @@ use weir_bounded::{end_group, span, taken, GRACE};
 use crate::tasks::Tasks;
 
 mod direct;
+mod key;
 mod owner;
 pub mod record;
 pub(crate) mod sweep;
@@ -281,6 +285,15 @@ impl Groups {
     }
 }
 
+/// Whether a child takes a place under the tool's limit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// It waits for a place and takes it, as each child of the tool does.
+    Counted,
+    /// It runs beside the limit, as the read of the host's key does.
+    Beside,
+}
+
 /// A resident's children: the folder of their records, its owner, the
 /// tool's limit on them, the tasks that own them, and the groups held now.
 #[derive(Clone)]
@@ -481,22 +494,29 @@ impl Children {
         let (what, limit) = (call.what.clone(), call.limit);
         // The halt is this start's own and never set, so only the limit
         // stops the wait: a caller ends the wait by dropping the start.
-        self.begin(call, &Halt::default()).await?.map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!(
+        self.begin(call, &Halt::default(), Place::Counted)
+            .await?
+            .map_err(|_| {
+                io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
                     "the child `{what}` did not start: it found no place within its limit of {}",
                     span(limit)
                 ),
-            )
-        })
+                )
+            })
     }
 
     /// Starts `call` as [`Children::start`] says, or gives what stopped its
     /// wait for a place, its limit or `halt`. The start holds the resident's tracker from before
     /// it reads the stop, so that a stop that finds no task waits for the
     /// child that starts meanwhile.
-    async fn begin(&self, call: Call, halt: &Halt) -> io::Result<Result<Child, Stopped>> {
+    async fn begin(
+        &self,
+        call: Call,
+        halt: &Halt,
+        place: Place,
+    ) -> io::Result<Result<Child, Stopped>> {
         let until = Instant::now().checked_add(call.limit);
         let inner = &self.0;
         let what = call.what.clone();
@@ -510,12 +530,15 @@ impl Children {
         if token.is_cancelled() {
             return Err(stops());
         }
-        let permit = tokio::select! {
-            biased;
-            () = token.cancelled() => return Err(stops()),
-            () = halt.wait() => return Ok(Err(Stopped::Halted)),
-            () = owner::until(until) => return Ok(Err(Stopped::AtLimit)),
-            permit = inner.permits.clone().acquire_owned() => permit.map_err(|_| stops())?,
+        let permit = match place {
+            Place::Beside => None,
+            Place::Counted => tokio::select! {
+                biased;
+                () = token.cancelled() => return Err(stops()),
+                () = halt.wait() => return Ok(Err(Stopped::Halted)),
+                () = owner::until(until) => return Ok(Err(Stopped::AtLimit)),
+                permit = inner.permits.clone().acquire_owned() => Some(permit.map_err(|_| stops())?),
+            },
         };
         let grace = call.grace();
         let Call {
@@ -559,7 +582,7 @@ impl Children {
                 end: end.clone(),
                 halted: halted.clone(),
                 dropped: dropped.clone(),
-                permit: Some(permit),
+                permit,
                 exit: Some(exit),
             },
         );
@@ -663,7 +686,7 @@ impl Children {
             .stdout(Stdio::from(out_given))
             .stderr(Stdio::from(err_given));
         let kept = call.kept();
-        let mut child = match self.begin(call, halt).await? {
+        let mut child = match self.begin(call, halt, Place::Counted).await? {
             Ok(child) => child,
             Err(stopped) => return Ok(unrun(stopped)),
         };

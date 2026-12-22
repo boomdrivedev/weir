@@ -38,6 +38,9 @@ url.workspace = true
 process-wrap.workspace = true
 nix.workspace = true
 sysinfo.workspace = true
+# The memory that takes the output of a run that reads the host's key,
+# wiped where it is dropped (no-record-of-weirs-holds-a-secret).
+zeroize.workspace = true
 # A child's input and its output in unnamed temporary files, as
 # weir-bounded keeps them, and the kit's scratch state folder.
 tempfile.workspace = true
