@@ -20,7 +20,7 @@ tests.
 ## 2. The package and the lock
 
 - [x] 2.1 `crates/weir-kinds/src/tests/package_dir.rs` holds both scenarios of kind-packages' "A package names its change reader by a plugin's name and no part of it", as `a_package_of_a_kind_that_names_its_change_reader` over a package of each format and `a_package_that_names_a_change_reader_by_a_path`. The doc of `crates/weir-kinds/src/package.rs` says that the name is no part of the package (design D5). True when `devenv shell -- moon run kinds:test-files -- change_reader_by_a_path` and `devenv shell -- moon run kinds:test-files -- a_package_of_a_kind_that_names_its_change_reader` pass.
-- [ ] 2.2 `crates/weir-kinds/src/tests/lock.rs` holds both scenarios of kind-locks' "A lock records nothing of a kind's change reader", as `a_locked_kind_that_names_its_change_reader` and `a_change_reader_changed_in_a_locked_package`. The doc of `crates/weir-kinds/src/lock.rs` says that a lock records nothing of the plugin (design D5). True when `devenv shell -- moon run kinds:test-files -- tests::lock` passes.
+- [x] 2.2 `crates/weir-kinds/src/tests/lock.rs` holds both scenarios of kind-locks' "A lock records nothing of a kind's change reader", as `a_locked_kind_that_names_its_change_reader` and `a_change_reader_changed_in_a_locked_package`. The doc of `crates/weir-kinds/src/lock.rs` says that a lock records nothing of the plugin (design D5). True when `devenv shell -- moon run kinds:test-files -- tests::lock` passes.
 
 ## 3. The pack's cases
 
