@@ -42,4 +42,4 @@ file for each file that a task names.
 
 ## 6. The words of the crate
 
-- [ ] 6.1 The crate doc of `crates/weir-resident/src/lib.rs` gains the part **The serving** with its claims, and says that a restart in place, the socket's folder and a client's start of a resident stay each tool's. The crate's `Cargo.toml` description and its line of `README.md` name the serving, and the line of `weir-capture` there names an adapter's news. True when `devenv shell -- moon run resident:lint` passes.
+- [x] 6.1 The crate doc of `crates/weir-resident/src/lib.rs` gains the part **The serving** with its claims, and says that a restart in place, the socket's folder and a client's start of a resident stay each tool's. The crate's `Cargo.toml` description and its line of `README.md` name the serving, and the line of `weir-capture` there names an adapter's news. True when `devenv shell -- moon run resident:lint` passes.
