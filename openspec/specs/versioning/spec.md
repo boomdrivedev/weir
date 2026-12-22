@@ -112,7 +112,7 @@ no other file (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`,
 
 `.github/workflows/timber.yml` SHALL be what `timber init actions`
 writes, with the one `registry` input that timber-action's current major
-requires: one job whose one step is `boomdrivedev/timber-action@v1`,
+requires: one job whose one step is `boomdrivedev/timber-action`,
 given the registry, the drive and the credentials, and granted
 `contents`, `deployments`, `id-token` and `packages` to write. No step
 SHALL run a command
@@ -121,7 +121,7 @@ SHALL run a command
 #### Scenario: The workflow as it lands
 
 - **WHEN** `root:release` reads the tree's `.github/workflows/timber.yml`
-- **THEN** it passes, and its line says that `timber.yml` runs `boomdrivedev/timber-action@v1` as its one step, with the registry, the drive and the credentials as its inputs
+- **THEN** it passes, and its line says that `timber.yml` runs `boomdrivedev/timber-action` as its one step, with the registry, the drive and the credentials as its inputs, named by `@v1` or by a commit's full hash
 
 #### Scenario: No workflow of timber's
 
@@ -131,7 +131,7 @@ SHALL run a command
 #### Scenario: A step of another action
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-step-of-another-action`, whose job uses `actions/checkout@v5` before the action
-- **THEN** its answer names the workflow and each action that its steps use, where its one step uses `boomdrivedev/timber-action@v1`, and exits 1
+- **THEN** its answer names the workflow and each action that its steps use, where its one step uses `boomdrivedev/timber-action`, by `@v1` or by a commit's full hash, and exits 1
 
 #### Scenario: A step that runs a command
 
@@ -147,6 +147,24 @@ SHALL run a command
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-job-of-hand-rolled-steps`, whose steps install timber, write its settings and run its publish and its follow, each by a command
 - **THEN** its answer names the workflow, each line that runs a command, that no step uses an action, and the lines of the action's three inputs that it does not hold, and exits 1
+
+### Requirement: Each step names timber's action by its major version or a fix build's commit
+
+The step of `timber.yml` and the push step of `sluice.yml` SHALL each
+name timber's action by its major version, `@v1`, or, in a workflow that
+a stuck version stops, by the full hash of its fix build's commit, and
+by nothing else
+(`a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build@d0b19605ecdb`).
+
+#### Scenario: A step at a full hash
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-step-at-a-full-hash`, whose `timber.yml` and `sluice.yml` each name timber's action by the full hash of a commit
+- **THEN** it passes
+
+#### Scenario: A step at a branch or a full version
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-step-at-a-branch`, whose `timber.yml` names timber's action by `@main` and whose `sluice.yml` names its push by `@v1.0.2`
+- **THEN** its answer names each workflow and the action as its step names it, where the step names it by `@v1` or by a commit's full hash, and exits 1
 
 ### Requirement: timber's policy names main's workflow as its signer
 
@@ -266,12 +284,12 @@ no key but `require`
 
 ### Requirement: The pool's run pushes each build's cache entry
 
-`.github/workflows/sluice.yml`'s run job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push@v1` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
+`.github/workflows/sluice.yml`'s run job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
 
 #### Scenario: The push as it lands
 
 - **WHEN** `root:release` reads the tree's `.github/workflows/sluice.yml`
-- **THEN** it passes, and its line says that the pool's run pushes each build's cache entry by `boomdrivedev/timber-action/push@v1`
+- **THEN** it passes, and its line says that the pool's run pushes each build's cache entry by `boomdrivedev/timber-action/push`, named by `@v1` or by a commit's full hash
 
 #### Scenario: A pool run that pushes nothing
 
