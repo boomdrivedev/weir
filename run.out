@@ -1,0 +1,844 @@
+ug_form ... ok
+       attach:test | test tests::secret::a_store_that_does_not_give_the_secret_back ... ok
+       attach:test | test tests::secret::an_empty_or_a_longer_secret ... ok
+       attach:test | test tests::secret::another_operating_system_keeps_no_secret ... ok
+       attach:test | test tests::secret::names_that_are_refused ... ok
+       attach:test | test tests::secret::the_stores_names_of_a_secret ... ok
+       attach:test | test tests::schema::the_schema_read ... ok
+       attach:test | test tests::snapshot::a_busy_cloud_asked_a_snapshot ... ok
+       attach:test | test tests::snapshot::a_refused_asks_words ... ok
+       attach:test | test tests::snapshot::a_snapshot_answered ... ok
+       attach:test | test tests::snapshot::a_snapshot_ask_refused ... ok
+       attach:test | test tests::snapshot::a_snapshot_not_of_its_schema ... ok
+       attach:test | test tests::snapshot::a_snapshot_of_another_store ... ok
+       attach:test | test tests::snapshot::an_ask_for_the_ledgers_snapshot ... ok
+       attach:test | test tests::snapshot::no_snapshot_answered ... ok
+       attach:test | test tests::socket::a_refused_upgrades_error ... ok
+       attach:test | test tests::socket::an_upgrade_given_sends_nothing ... ok
+       attach:test | test tests::socket::an_upgrade_of_a_host_not_attached ... ok
+       attach:test | test tests::socket::an_upgrades_debug_form ... ok
+       attach:test | test tests::socket::the_upgrade_of_a_cloud_on_this_machine ... ok
+       attach:test | test tests::socket::the_upgrade_of_an_attached_host ... ok
+       attach:test | test tests::socket::two_upgrades ... ok
+       attach:test | test tests::sources::the_crate_starts_no_runtime ... ok
+       attach:test | test tests::statement::a_connects_statement ... ok
+       attach:test | test tests::statement::a_forge_tokens_context ... ok
+       attach:test | test tests::statement::a_fresh_nonce_for_each_statement ... ok
+       attach:test | test tests::statement::a_nonce_of_no_form ... ok
+       attach:test | test tests::statement::a_statement_checked_under_another_word ... ok
+       attach:test | test tests::statement::a_store_id_with_a_nul_byte ... ok
+       attach:test | test tests::statement::a_sync_tokens_statement ... ok
+       attach:test | test tests::statement::a_syncs_statement_of_another_store ... ok
+       attach:test | test tests::statement::an_attachs_statement_checked ... ok
+       attach:test | test tests::statement::labels_of_the_wrong_form_are_refused ... ok
+       attach:test | test tests::statement::the_reads_statement ... ok
+       attach:test | test tests::snapshot::a_halted_ask ... ok
+       attach:test | test tests::systemd::a_credential_that_is_no_key ... ok
+       attach:test | test tests::retry::a_wait_the_cloud_names ... ok
+       attach:test | test tests::systemd::a_run_that_prints_more_than_a_key ... ok
+       attach:test | test tests::systemd::a_credential_that_is_no_secret ... ok
+       attach:test | test tests::systemd::a_key_kept_and_read_back ... ok
+       attach:test | test tests::systemd::a_secret_and_a_hosts_key_in_one_folder ... ok
+       attach:test | test tests::systemd::a_secrets_credential_and_its_place ... ok
+       attach:test | test tests::systemd::a_secret_kept_and_read_back ... ok
+       attach:test | test tests::systemd::an_old_systemd_keeps_no_secret ... ok
+       attach:test | test tests::systemd::another_tool_another_name_and_another_folder ... ok
+       attach:test | test tests::retry::two_tries_two_statements ... ok
+       attach:test | test tests::systemd::id_key_a_delete_of_no_key ... ok
+       attach:test | test tests::systemd::no_key_kept_under_a_name ... ok
+       attach:test | test tests::systemd::id_key_an_id_key_kept_read_back_and_deleted ... ok
+       attach:test | test tests::systemd::id_key_the_id_key_on_no_command_line_and_in_no_clear_file ... ok
+       attach:test | test tests::systemd::no_secret_kept_under_a_name ... ok
+       attach:test | test tests::systemd::the_credentials_name_and_place ... ok
+       attach:test | test tests::systemd::the_key_on_no_command_line_and_in_no_clear_file ... ok
+       attach:test | test tests::tokens::a_forge_token_asked_under_host_toml ... ok
+       attach:test | test tests::systemd::the_largest_secret ... ok
+       attach:test | test tests::tokens::a_held_token_due ... ok
+       attach:test | test tests::systemd::an_old_or_missing_systemd ... ok
+       attach:test | test tests::tokens::a_halted_key_read_sends_nothing ... ok
+       attach:test | test tests::tokens::a_held_token_of_another_store ... ok
+       attach:test | test tests::tokens::a_held_token_not_due ... ok
+       attach:test | test tests::systemd::the_secret_on_no_command_line_and_in_no_clear_file ... ok
+       attach:test | test tests::tokens::a_token_given ... ok
+       attach:test | test tests::tokens::five_minutes_left ... ok
+       attach:test | test tests::tokens::six_minutes_left ... ok
+       attach:test | test tests::tokens::a_host_that_is_not_attached ... ok
+       attach:test | test tests::tokens::a_key_read_past_its_limit_passes ... ok
+       attach:test | test tests::uploads::a_file_held ... ok
+       attach:test | test tests::uploads::a_refused_asks_error ... ok
+       attach:test | test tests::tokens::a_token_of_another_store ... ok
+       attach:test | test tests::uploads::a_file_not_held ... ok
+       attach:test | test tests::uploads::an_ask_for_two_files ... ok
+       attach:test | test tests::uploads::an_uploads_answer_of_another_form ... ok
+       attach:test | test tests::uploads::an_uploads_answers_debug_form ... ok
+       attach:test | test tests::uploads::the_body_of_an_ask_for_uploads ... ok
+       attach:test | test tests::uploads::uploads_asked_for_a_host_that_is_not_attached ... ok
+       attach:test | test tests::uploads::an_upload_given_and_not_made ... ok
+       attach:test | test tests::uploads::the_asks_for_uploads_refused ... ok
+       attach:test | test tests::uploads::the_uploads_answers_refused ... ok
+       attach:test | 
+       attach:test | test result: ok. 299 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.93s
+       attach:test | 
+       attach:test | 
+       attach:test | running 5 tests
+       attach:test | test a_forge_tokens_statement_taken ... ignored, needs the cloud in its local stage: cloud.sh runs it
+       attach:test | test a_socket_opened_on_the_upgrade ... ignored, needs the cloud in its local stage: cloud.sh runs it
+       attach:test | test a_store_of_no_drive_of_the_account ... ignored, needs the cloud in its local stage: cloud.sh runs it
+       attach:test | test an_attach_resent ... ignored, needs the cloud in its local stage: cloud.sh runs it
+       attach:test | test attached_given_and_renewed ... ignored, needs the cloud in its local stage: cloud.sh runs it
+       attach:test | 
+       attach:test | test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+       ledger:test | Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
+       ledger:test |      Running unittests src/lib.rs (target/debug/deps/weir_ledger-ea7995ceda2a15a4)
+       attach:test | Blocking waiting for file lock on build directory
+       attach:test |    Compiling unicode-ident v1.0.27
+       attach:test |    Compiling zeroize v1.9.2
+       attach:test |    Compiling subtle v2.6.1
+       attach:test |    Compiling once_cell v1.21.4
+       attach:test |    Compiling proc-macro2 v1.0.107
+       attach:test |    Compiling smallvec v1.16.4
+       attach:test |    Compiling generic-array v0.14.7
+       attach:test |    Compiling getrandom v0.2.17
+       attach:test |    Compiling const-oid v0.9.6
+       attach:test |    Compiling quote v1.0.47
+       attach:test |    Compiling errno v0.3.14
+       attach:test |    Compiling crypto-common v0.1.7
+       attach:test |    Compiling block-buffer v0.10.4
+       attach:test |    Compiling stable_deref_trait v1.2.1
+       attach:test |    Compiling syn v3.0.9
+       attach:test |    Compiling syn v2.0.119
+       attach:test |    Compiling digest v0.10.7
+       attach:test |    Compiling semver v1.0.28
+       attach:test |    Compiling heck v0.5.0
+       attach:test |    Compiling bytes v1.12.2
+       attach:test |    Compiling rand_core v0.6.4
+       attach:test |    Compiling pin-project-lite v0.2.18
+       attach:test |    Compiling serde_derive v1.0.229
+       attach:test |    Compiling synstructure v0.14.0
+       attach:test |    Compiling ref-cast-impl v1.0.27
+       attach:test |    Compiling zerovec-derive v0.11.7
+       attach:test |    Compiling zerofrom-derive v0.1.8
+       attach:test |    Compiling yoke-derive v0.8.4
+       attach:test |    Compiling zerofrom v0.1.8
+       attach:test |    Compiling ref-cast v1.0.27
+       attach:test |    Compiling displaydoc v0.2.7
+       attach:test |    Compiling yoke v0.8.4
+       attach:test |    Compiling fnv v1.0.7
+       attach:test |    Compiling tokio-macros v2.7.2
+       attach:test |    Compiling zerovec v0.11.9
+       attach:test |    Compiling signal-hook-registry v1.4.8
+       attach:test |    Compiling serde v1.0.229
+       attach:test |    Compiling parking_lot_core v0.9.12
+       attach:test |    Compiling socket2 v0.6.5
+       attach:test |    Compiling mio v1.2.5
+       attach:test |    Compiling parking_lot v0.12.5
+       attach:test |    Compiling tokio v1.54.1
+       attach:test |    Compiling cpufeatures v0.2.17
+       attach:test |    Compiling utf_types v1.0.0
+       attach:test |    Compiling tinystr v0.8.5
+       attach:test |    Compiling litemap v0.8.3
+       attach:test |    Compiling ahash v0.8.12
+       attach:test |    Compiling fluent-uri v0.4.1
+       attach:test |    Compiling rand_core v0.10.1
+       attach:test |    Compiling writeable v0.6.4
+       attach:test |    Compiling darling_core v0.20.11
+       attach:test |    Compiling icu_locale_core v2.4.0
+       attach:test |    Compiling utf8_iter v1.1.0
+       attach:test |    Compiling potential_utf v0.1.6
+       attach:test |    Compiling sha2 v0.10.9
+       attach:test |    Compiling zerotrie v0.2.5
+       attach:test |    Compiling strum_macros v0.28.0
+       attach:test |    Compiling futures-core v0.3.34
+       attach:test |    Compiling icu_collections v2.4.0
+       attach:test |    Compiling icu_provider v2.4.0
+       attach:test |    Compiling darling_macro v0.20.11
+       attach:test |    Compiling strum v0.28.0
+       attach:test |    Compiling email_address v0.2.9
+       attach:test |    Compiling aho-corasick v1.1.5
+       attach:test |    Compiling signature v2.2.0
+       attach:test |    Compiling rustc_version v0.4.1
+       attach:test |    Compiling regex-automata v0.4.18
+       attach:test |    Compiling curve25519-dalek v4.1.3
+       attach:test |    Compiling darling v0.20.11
+       attach:test |    Compiling icu_normalizer_data v2.4.0
+       attach:test |    Compiling icu_properties_data v2.4.0
+       attach:test |    Compiling getrandom v0.4.3
+       attach:test |    Compiling ff v0.13.1
+       attach:test |    Compiling http v1.5.0
+       attach:test |    Compiling der v0.7.10
+       attach:test |    Compiling indexmap v2.14.2
+       attach:test |    Compiling base16ct v0.2.0
+       attach:test |    Compiling toml_edit v0.25.18+spec-1.1.0
+       attach:test |    Compiling sec1 v0.7.3
+       attach:test |    Compiling group v0.13.0
+       attach:test |    Compiling icu_properties v2.4.0
+       attach:test |    Compiling derive_builder_core v0.20.2
+       attach:test |    Compiling icu_normalizer v2.4.0
+       attach:test |    Compiling serde_json v1.0.154
+       attach:test |    Compiling crypto-bigint v0.5.5
+       attach:test |    Compiling rustls-pki-types v1.16.0
+       attach:test |    Compiling untrusted v0.9.0
+       attach:test |    Compiling log v0.4.34
+       attach:test |    Compiling ring v0.17.14
+       attach:test |    Compiling elliptic-curve v0.13.8
+       attach:test |    Compiling idna_adapter v1.2.2
+       attach:test |    Compiling derive_builder_macro v0.20.2
+       attach:test |    Compiling rustix v1.1.5
+       attach:test |    Compiling proc-macro-crate v3.5.0
+       attach:test |    Compiling referencing v0.61.2
+       attach:test |    Compiling http-body v1.1.0
+       attach:test |    Compiling regex v1.13.1
+       attach:test |    Compiling fancy-regex v0.20.2
+       attach:test |    Compiling ed25519 v2.2.3
+       attach:test |    Compiling strum_macros v0.27.2
+       attach:test |    Compiling hmac v0.12.1
+       attach:test |    Compiling jsonschema-regex v0.61.2
+       attach:test |    Compiling base64ct v1.8.3
+       attach:test |    Compiling slab v0.4.12
+       attach:test |    Compiling futures-task v0.3.34
+       attach:test |    Compiling pem-rfc7468 v0.7.0
+       attach:test |    Compiling futures-util v0.3.34
+       attach:test |    Compiling rfc6979 v0.4.0
+       attach:test |    Compiling ed25519-dalek v2.2.0
+       attach:test |    Compiling jsonschema-macros-core v0.61.2
+       attach:test |    Compiling tempfile v3.27.0
+       attach:test |    Compiling derive_builder v0.20.2
+       attach:test |    Compiling idna v1.1.0
+       attach:test |    Compiling rustls-webpki v0.103.17
+       attach:test |    Compiling strum v0.27.2
+       attach:test |    Compiling jsonschema-value v0.60.1
+       attach:test |    Compiling httparse v1.10.1
+       attach:test |    Compiling referencing v0.60.1
+       attach:test |    Compiling thiserror-impl v2.0.21
+       attach:test |    Compiling serde_derive_internals v0.29.1
+       attach:test |    Compiling inout v0.1.4
+       attach:test |    Compiling form_urlencoded v1.2.3
+       attach:test |    Compiling core-foundation-sys v0.8.7
+       attach:test |    Compiling tower-service v0.3.3
+       attach:test |    Compiling try-lock v0.2.5
+       attach:test |    Compiling jsonschema v0.60.1
+       attach:test |    Compiling url v2.5.9
+       attach:test |    Compiling want v0.3.2
+       attach:test |    Compiling thiserror v2.0.21
+       attach:test |    Compiling cipher v0.4.4
+       attach:test |    Compiling schemars_derive v0.8.22
+       attach:test |    Compiling croner v4.0.2
+       attach:test |    Compiling rustls v0.23.46
+       attach:test |    Compiling ecdsa v0.16.9
+       attach:test |    Compiling ssh-encoding v0.2.0
+       attach:test |    Compiling jsonschema-value v0.61.2
+       attach:test |    Compiling primeorder v0.13.6
+       attach:test |    Compiling jsonschema-macros v0.61.2
+       attach:test |    Compiling thiserror-impl v1.0.69
+       attach:test |    Compiling version-ranges v0.1.3
+       attach:test |    Compiling tracing-core v0.1.36
+       attach:test |    Compiling atomic-waker v1.1.2
+       attach:test |    Compiling dyn-clone v1.0.20
+       attach:test |    Compiling schemars v0.8.22
+       attach:test |    Compiling hyper v1.13.0
+       attach:test |    Compiling thiserror v1.0.69
+       attach:test |    Compiling jsonschema v0.61.2
+       attach:test |    Compiling tracing v0.1.44
+       attach:test |    Compiling codespace v0.1.1
+       attach:test |    Compiling p256 v0.13.2
+       attach:test |    Compiling ssh-cipher v0.2.0
+       attach:test |    Compiling weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-cadence)
+       attach:test |    Compiling core-foundation v0.10.1
+       attach:test |    Compiling security-framework-sys v2.17.0
+       attach:test |    Compiling sync_wrapper v1.0.2
+       attach:test |    Compiling futures-channel v0.3.34
+       attach:test |    Compiling regress v0.12.0
+       attach:test |    Compiling base64 v0.23.1
+       attach:test |    Compiling base64 v0.22.1
+       attach:test |    Compiling ipnet v2.12.3
+       attach:test |    Compiling tower-layer v0.3.3
+       attach:test |    Compiling base64 v0.21.7
+       attach:test |    Compiling tower v0.5.3
+       attach:test |    Compiling hyper-util v0.1.21
+       attach:test |    Compiling security-framework v3.7.0
+       attach:test |    Compiling weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-policy)
+       attach:test |    Compiling ssh-key v0.6.7
+       attach:test |    Compiling tokio-rustls v0.26.6
+       attach:test |    Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-bounded)
+       attach:test |    Compiling chacha20 v0.10.2
+       attach:test |    Compiling ryu-js v1.0.4
+       attach:test |    Compiling sha1_smol v1.0.1
+       attach:test |    Compiling serde_json_canonicalizer v0.4.1
+       attach:test |    Compiling uuid v1.29.3
+       attach:test |    Compiling rand v0.10.4
+       attach:test |    Compiling hyper-rustls v0.27.10
+       attach:test |    Compiling weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-sign)
+       attach:test |    Compiling rustls-platform-verifier v0.7.1
+       attach:test |    Compiling tower-http v0.6.11
+       attach:test |    Compiling signed_note v0.2.0
+       attach:test |    Compiling tlog_tiles v0.2.0
+       attach:test |    Compiling http-body-util v0.1.5
+       attach:test |    Compiling wait-timeout v0.2.1
+       attach:test |    Compiling bit-vec v0.10.2
+       attach:test |    Compiling quick-error v1.2.3
+       attach:test |    Compiling weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-tree)
+       attach:test |    Compiling rusty-fork v0.3.1
+       attach:test |    Compiling bit-set v0.11.1
+       attach:test |    Compiling reqwest v0.13.5
+       attach:test |    Compiling weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-drive-id)
+       attach:test |    Compiling prettyplease v0.3.0
+       attach:test |    Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-branch)
+       attach:test |    Compiling backon v1.7.0
+       attach:test |    Compiling weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-capture)
+       attach:test |    Compiling weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-instance)
+       attach:test |    Compiling webpki-roots v1.0.12
+       attach:test |    Compiling sha1 v0.11.0
+       attach:test |    Compiling weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-delivery)
+       attach:test |    Compiling rand_xorshift v0.5.0
+       attach:test |    Compiling core_detect v1.0.0
+       attach:test |    Compiling unarray v0.1.4
+       attach:test |    Compiling tungstenite v0.30.0
+       attach:test |    Compiling proptest v1.12.0
+       attach:test |    Compiling weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-attach)
+       attach:test |    Compiling typespace v0.1.4
+       attach:test |    Compiling typify-impl v0.10.2
+       attach:test |    Compiling typify v0.10.2
+       attach:test |    Compiling weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-what-its-pinned-set-lacks+2F30/crates/weir-schema)
+       attach:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 43.84s
+       attach:test |      Running unittests src/lib.rs (target/debug/deps/weir_attach-de328a81be2035de)
+       attach:test |      Running tests/cloud.rs (target/debug/deps/cloud-4ccdc5702693b5a8)
+       ledger:lint | Blocking waiting for file lock on package cache
+       ledger:lint |     Blocking waiting for file lock on package cache
+       ledger:lint |     Blocking waiting for file lock on package cache
+       ledger:lint |     Blocking waiting for file lock on package cache
+       ledger:lint |     Blocking waiting for file lock on build directory
+       ledger:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.72s
+  ledger:typecheck | Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s
+root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore = 0.0.0'
+root:lint-licenses |  ├ livestore v0.0.0
+root:lint-licenses |    └── weir-resident v0.0.0
+root:lint-licenses |        └── weir-ledger v0.0.0
+root:lint-licenses | 
+root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-core = 0.0.0'
+root:lint-licenses |  ├ livestore-core v0.0.0
+root:lint-licenses |    ├── livestore v0.0.0
+root:lint-licenses |    │   └── weir-resident v0.0.0
+root:lint-licenses |    │       └── weir-ledger v0.0.0
+root:lint-licenses |    ├── livestore-schema v0.0.0
+root:lint-licenses |    │   ├── livestore v0.0.0 (*)
+root:lint-licenses |    │   ├── livestore-sqlite v0.0.0
+root:lint-licenses |    │   │   ├── livestore v0.0.0 (*)
+root:lint-licenses |    │   │   ├── livestore-sync v0.0.0
+root:lint-licenses |    │   │   │   ├── livestore v0.0.0 (*)
+root:lint-licenses |    │   │   │   ├── livestore-sync-cf v0.0.0
+root:lint-licenses |    │   │   │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    │   │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    │   ├── livestore-sync v0.0.0 (*)
+root:lint-licenses |    │   ├── weir-ledger v0.0.0 (*)
+root:lint-licenses |    │   ├── weir-resident v0.0.0 (*)
+root:lint-licenses |    │   └── (dev) weir-schema v0.0.0
+root:lint-licenses |    │       ├── weir v0.0.0
+root:lint-licenses |    │       ├── (dev) weir-attach v0.0.0
+root:lint-licenses |    │       │   ├── weir-ledger v0.0.0 (*)
+root:lint-licenses |    │       │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    │       ├── (dev) weir-ledger v0.0.0 (*)
+root:lint-licenses |    │       └── (dev) weir-resident v0.0.0 (*)
+root:lint-licenses |    ├── livestore-sqlite v0.0.0 (*)
+root:lint-licenses |    ├── livestore-sync v0.0.0 (*)
+root:lint-licenses |    ├── livestore-sync-cf v0.0.0 (*)
+root:lint-licenses |    └── weir-resident v0.0.0 (*)
+root:lint-licenses | 
+root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-macros = 0.0.0'
+root:lint-licenses |  ├ livestore-macros v0.0.0
+root:lint-licenses |    └── livestore-schema v0.0.0
+root:lint-licenses |        ├── livestore v0.0.0
+root:lint-licenses |        │   └── weir-resident v0.0.0
+root:lint-licenses |        │       └── weir-ledger v0.0.0
+root:lint-licenses |        ├── livestore-sqlite v0.0.0
+root:lint-licenses |        │   ├── livestore v0.0.0 (*)
+root:lint-licenses |        │   ├── livestore-sync v0.0.0
+root:lint-licenses |        │   │   ├── livestore v0.0.0 (*)
+root:lint-licenses |        │   │   ├── livestore-sync-cf v0.0.0
+root:lint-licenses |        │   │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |        │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |        │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |        ├── livestore-sync v0.0.0 (*)
+root:lint-licenses |        ├── weir-ledger v0.0.0 (*)
+root:lint-licenses |        ├── weir-resident v0.0.0 (*)
+root:lint-licenses |        └── (dev) weir-schema v0.0.0
+root:lint-licenses |            ├── weir v0.0.0
+root:lint-licenses |            ├── (dev) weir-attach v0.0.0
+root:lint-licenses |            │   ├── weir-ledger v0.0.0 (*)
+root:lint-licenses |            │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |            ├── (dev) weir-ledger v0.0.0 (*)
+root:lint-licenses |            └── (dev) weir-resident v0.0.0 (*)
+root:lint-licenses | 
+root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-schema = 0.0.0'
+root:lint-licenses |  ├ livestore-schema v0.0.0
+root:lint-licenses |    ├── livestore v0.0.0
+root:lint-licenses |    │   └── weir-resident v0.0.0
+root:lint-licenses |    │       └── weir-ledger v0.0.0
+root:lint-licenses |    ├── livestore-sqlite v0.0.0
+root:lint-licenses |    │   ├── livestore v0.0.0 (*)
+root:lint-licenses |    │   ├── livestore-sync v0.0.0
+root:lint-licenses |    │   │   ├── livestore v0.0.0 (*)
+root:lint-licenses |    │   │   ├── livestore-sync-cf v0.0.0
+root:lint-licenses |    │   │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    ├── livestore-sync v0.0.0 (*)
+root:lint-licenses |    ├── weir-ledger v0.0.0 (*)
+root:lint-licenses |    ├── weir-resident v0.0.0 (*)
+root:lint-licenses |    └── (dev) weir-schema v0.0.0
+root:lint-licenses |        ├── weir v0.0.0
+root:lint-licenses |        ├── (dev) weir-attach v0.0.0
+root:lint-licenses |        │   ├── weir-ledger v0.0.0 (*)
+root:lint-licenses |        │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |        ├── (dev) weir-ledger v0.0.0 (*)
+root:lint-licenses |        └── (dev) weir-resident v0.0.0 (*)
+root:lint-licenses | 
+root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-sqlite = 0.0.0'
+root:lint-licenses |  ├ livestore-sqlite v0.0.0
+root:lint-licenses |    ├── livestore v0.0.0
+root:lint-licenses |    │   └── weir-resident v0.0.0
+root:lint-licenses |    │       └── weir-ledger v0.0.0
+root:lint-licenses |    ├── livestore-sync v0.0.0
+root:lint-licenses |    │   ├── livestore v0.0.0 (*)
+root:lint-licenses |    │   ├── livestore-sync-cf v0.0.0
+root:lint-licenses |    │   │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    └── weir-resident v0.0.0 (*)
+root:lint-licenses | 
+root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-sync = 0.0.0'
+root:lint-licenses |  ├ livestore-sync v0.0.0
+root:lint-licenses |    ├── livestore v0.0.0
+root:lint-licenses |    │   └── weir-resident v0.0.0
+root:lint-licenses |    │       └── weir-ledger v0.0.0
+root:lint-licenses |    ├── livestore-sync-cf v0.0.0
+root:lint-licenses |    │   └── weir-resident v0.0.0 (*)
+root:lint-licenses |    └── weir-resident v0.0.0 (*)
+root:lint-licenses | 
+root:lint-licenses | warning[no-license-field]: license expression was not specified in manifest for crate 'livestore-sync-cf = 0.0.0'
+root:lint-licenses |  ├ livestore-sync-cf v0.0.0
+root:lint-licenses |    └── weir-resident v0.0.0
+root:lint-licenses |        └── weir-ledger v0.0.0
+▮▮▮▮ attach:test (cached, 10ms, ea5684f8)
+▮▮▮▮ ledger:format (cached, a0c3b398)
+      root:changes | changes: 1 open, each valid under openspec validate --strict and archiving to specs that are
+▮▮▮▮ root:changes (cached, 9ae3a987)
+▮▮▮▮ ledger:lint (cached, 990a9315)
+▮▮▮▮ ledger:typecheck (cached, e5aa01da)
+root:lint-licenses | licenses ok
+▮▮▮▮ root:lint-licenses (cached, 5e051b25)
+▮▮▮▮ resident:lint (cached, 08f1d1f4)
+     resident:lint | Blocking waiting for file lock on package cache
+     resident:lint |     Blocking waiting for file lock on package cache
+     resident:lint |     Blocking waiting for file lock on package cache
+     resident:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.71s
+[ WARN 2026-12-22 11:14:13.175] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-policy/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.176] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-gate-that-trusts-no-pool/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.176] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-verdict-signer/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.177] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-signer-of-another-workflow/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.178] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-key-left-out/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.179] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-policy-that-holds/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.182] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-path-left-out/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.185] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-key-the-policy-does-not-give/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.188] moon_task_hasher::task_hasher  Attempted to hash input release-cases/two-components/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.191] moon_task_hasher::task_hasher  Attempted to hash input release-cases/an-output-left-out/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.192] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-bolt-that-builds-no-archive/workflows but only files can be hashed, try using a glob instead 
+▮▮▮▮ root:lint-toml (cached, 792ea91d)
+▮▮▮▮ resident:typecheck (cached, 8a548a3b)
+     resident:test | running 292 tests
+     resident:test | test tests::ahead::a_socket_that_closes_as_a_page_comes ... ok
+     resident:test | test tests::ahead::a_read_that_the_second_note_meets ... ok
+     resident:test | test tests::backend::a_drive_given_a_sync ... ok
+     resident:test | test tests::backend::a_drive_that_does_not_hold_the_store ... ok
+     resident:test | test tests::backend::a_drive_that_holds_the_store ... ok
+     resident:test | test tests::backend::a_drive_that_host_toml_does_not_name ... ok
+     resident:test | test tests::backend::a_drive_that_host_toml_names ... ok
+     resident:test | test tests::backend::a_drive_that_lists_no_stores ... ok
+     resident:test | test tests::backend::a_drive_that_lists_the_ledger ... ok
+     resident:test | test tests::backend::a_host_that_is_not_attached ... ok
+     resident:test | test tests::backend::a_host_toml_of_a_later_format ... ok
+     resident:test | test tests::ahead::a_socket_that_drops_between_the_answer_and_the_retry ... ok
+     resident:test | test tests::backend::a_store_of_local_open_and_committed ... ok
+     resident:test | test tests::backend::a_store_with_no_backend_checks_no_maker ... ok
+     resident:test | test tests::backend::an_event_made_by_another_than_the_principal_given ... ok
+     resident:test | test tests::backend::an_event_made_by_another ... ok
+     resident:test | test tests::backend::an_event_made_by_its_host ... ok
+     resident:test | test tests::backend::an_event_made_by_the_principal_given ... ok
+     resident:test | test tests::backend::an_opening_that_gives_both ... ok
+     resident:test | test tests::backend::the_drive_local_beside_a_host_toml_that_does_not_read ... ok
+     resident:test | test tests::backend::the_drive_local_given_a_sync ... ok
+     resident:test | test tests::backend::the_drive_local_on_an_attached_host ... ok
+     resident:test | test tests::backend::the_ledgers_copy_of_another_account ... ok
+     resident:test | test tests::build::a_build_that_does_not_fit ... ok
+     resident:test | test tests::build::a_builds_name ... ok
+     resident:test | test tests::backend::the_ledgers_copy_of_the_files_account ... ok
+     resident:test | test tests::build::a_tools_schema_with_a_table_build ... ok
+     resident:test | test tests::build::a_new_build_of_a_store_with_no_backend ... ok
+     resident:test | test tests::build::builds_that_open_a_store_in_turn ... ok
+     resident:test | test tests::build::the_same_build_again ... ok
+     resident:test | test tests::build::the_table_of_a_store ... ok
+     resident:test | test tests::build::every_revision_and_every_built_by ... ok
+     resident:test | test tests::caught_up::a_first_answer_however_the_object_pages_it ... ok
+     resident:test | test tests::caught_up::a_store_of_the_drive_local_is_caught_up ... ok
+     resident:test | test tests::caught_up::a_fresh_copy_of_a_store_whose_object_holds_events ... ok
+     resident:test | test tests::caught_up::the_words_of_a_copy_that_no_pull_has_reached ... ok
+     resident:test | test tests::check::an_event_at_the_cap ... ok
+     resident:test | test tests::check::one_event_checked_twice ... ok
+     resident:test | test tests::check::the_events_refused ... ok
+     resident:test | test tests::check::the_value_kept_out ... ok
+     resident:test | test tests::children::count::a_count_that_moves_only_when_the_number_changes ... ok
+     resident:test | test tests::children::owner::a_child_inherits_no_owner ... ok
+     resident:test | test tests::children::owner::a_child_keeps_the_owner_that_its_command_sets ... ok
+     resident:test | test tests::children::owner::the_owner_variable_names_the_owner_and_its_folder ... ok
+     resident:test | test tests::children::record::a_record_of_another_format_does_not_read ... ok
+     resident:test | test tests::children::record::holds_its_owner_its_start_and_its_word ... ok
+     resident:test | test tests::children::record::reads_back_as_written ... ok
+     resident:test | test tests::children::running::a_pid_that_no_process_can_have_is_gone ... ok
+     resident:test | test tests::children::running::a_process_of_another_user_reads ... ok
+     resident:test | test tests::children::running::an_ended_process_is_gone_before_and_after_it_is_reaped ... ok
+     resident:test | test tests::children::running::this_process_reads_with_its_start_time ... ok
+     resident:test | test tests::children::sweep::a_record_written_now_is_taken_for_its_leader ... ok
+     resident:test | test tests::children::sweep::a_sweep_ends_nothing_and_keeps_the_record_where_the_owner_does_not_read ... ok
+     resident:test | test tests::children::sweep::kills_a_live_leftover_of_an_owner_that_ended ... ok
+     resident:test | test tests::children::sweep::leaves_a_record_whose_leader_does_not_read ... ok
+     resident:test | test tests::children::sweep::leaves_a_record_whose_owner_does_not_read ... ok
+     resident:test | test tests::children::sweep::leaves_a_running_child_that_another_process_started_for_this_owner ... ok
+     resident:test | test tests::children::sweep::leaves_the_record_of_an_owner_that_runs ... ok
+     resident:test | test tests::children::sweep::removes_a_child_that_another_process_started_for_this_owner_once_it_is_gone ... ok
+     resident:test | test tests::children::sweep::removes_without_a_signal_a_pid_given_to_another ... ok
+     resident:test | test tests::children::sweep::waits_again_on_a_child_of_this_owner ... ok
+     resident:test | test tests::commit::a_commit_to_a_stopped_leader ... ok
+     resident:test | test tests::commit::a_stop_token_cancelled ... ok
+     resident:test | test tests::commit::a_store_opened_again_after_its_end ... ok
+     resident:test | test tests::commit::a_store_shut_then_its_stop_token_cancelled ... ok
+     resident:test | test tests::commit::events_held_across_an_end ... ok
+     resident:test | test tests::commit::the_test_store::a_commit_refused_whole ... ok
+     resident:test | test tests::commit::the_test_store::a_commit_that_passes ... ok
+     resident:test | test tests::caught_up::a_wait_whose_pull_stalls ... ok
+     resident:test | test tests::commit::the_test_store::the_place_and_the_name_of_the_event ... ok
+     resident:test | test tests::commit::the_test_store::the_test_store_as_the_cloud_speaks_it ... ok
+     resident:test | test tests::end::a_store_opened_again_right_after_its_end ... ok
+     resident:test | test tests::end::a_forked_child_holds_the_stores_locks_across_its_end ... ok
+     resident:test | test tests::end::a_store_opened_while_a_child_holds_livestores_lock ... ok
+     resident:test | test tests::ahead::two_clients_of_one_store ... ok
+     resident:test | test tests::end::each_lock_is_free_once_the_child_holding_it_has_ended ... ok
+     resident:test | test tests::end::livestores_lock_still_held_at_the_bound ... ok
+     resident:test | test tests::events::a_long_log ... ok
+     resident:test | test tests::end::livestores_lock_still_held_at_the_opens_bound ... ok
+     resident:test | test tests::events::a_name_that_no_event_holds ... ok
+     resident:test | test tests::events::a_store_that_is_shut ... ok
+     resident:test | test tests::events::events_read_by_name ... ok
+     resident:test | test tests::folder::a_client_id_kept ... ok
+     resident:test | test tests::folder::a_client_id_made_at_the_first_opening ... ok
+     resident:test | test tests::fixtures::the_test_stores_committed_rust ... ok
+     resident:test | test tests::folder::a_data_folder_whose_stores_is_a_file ... ok
+     resident:test | test tests::folder::a_client_id_that_the_folder_holds_before_the_first_opening ... ok
+     resident:test | test tests::folder::a_drive_that_host_toml_does_not_name ... ok
+     resident:test | test tests::folder::a_drive_that_host_toml_names ... ok
+     resident:test | test tests::folder::a_host_that_is_not_attached ... ok
+     resident:test | test tests::folder::a_drive_given_a_sync ... ok
+     resident:test | test tests::folder::a_drive_that_joins_the_cloud ... ok
+     resident:test | test tests::folder::a_second_opening_of_a_store ... ok
+     resident:test | test tests::folder::an_open_store_is_send_and_sync ... ok
+     resident:test | test tests::folder::a_store_that_lies_in_the_state_folder ... ok
+     resident:test | test tests::folder::a_store_that_lies_in_both_folders ... ok
+     resident:test | test tests::folder::the_folder_of_a_store ... ok
+     resident:test | test tests::folder::the_ledgers_copy_of_the_account_that_host_toml_names ... ok
+     resident:test | test tests::health::a_backend_that_falls_and_comes_back ... ok
+     resident:test | test tests::health::a_pull_that_fails ... ok
+     resident:test | test tests::health::a_failure_after_a_refusal ... ok
+     resident:test | test tests::health::a_failure_that_the_sync_gets_past ... ok
+     resident:test | test tests::health::a_push_that_fails ... ok
+     resident:test | test tests::health::a_push_that_the_cloud_refuses ... ok
+     resident:test | test tests::health::a_push_that_the_cloud_refuses_for_a_permission ... ok
+     resident:test | test tests::health::a_push_refused_for_a_new_reason ... ok
+     resident:test | test tests::health::a_refused_note_with_a_text_of_its_own ... ok
+     resident:test | test tests::health::a_server_that_is_ahead ... ok
+     resident:test | test tests::health::a_push_refused_again_for_the_same_reason ... ok
+     resident:test | test tests::health::a_store_of_the_drive_local ... ok
+     resident:test | test tests::health::a_store_shut_while_its_push_is_refused ... ok
+     resident:test | test tests::health::a_store_shut_with_an_event_that_waits ... ok
+     resident:test | test tests::ahead::a_publish_and_a_follow_back_to_back ... ok
+     resident:test | test tests::health::an_object_that_cannot_check_the_push_now ... ok
+     resident:test | test tests::health::a_store_whose_backend_takes_each_event ... ok
+     resident:test | test tests::health::the_reading_of_a_pushs_failure ... ok
+     resident:test | test tests::health::the_words_of_a_store_that_is_not_connected ... ok
+     resident:test | test tests::health::the_words_of_what_waits ... ok
+     resident:test | test tests::health::the_answer_of_a_server_that_is_ahead ... ok
+     resident:test | test tests::health::a_socket_that_closes_with_nothing_to_open_it ... ok
+     resident:test | test tests::health::words_that_name_an_event_of_no_push ... ok
+     resident:test | test tests::ids::a_drive_that_is_not_an_id ... ok
+     resident:test | test tests::ids::a_name_the_cloud_does_not_take ... ok
+     resident:test | test tests::ids::a_store_of_a_drive_of_the_cloud ... ok
+     resident:test | test tests::ids::a_store_of_the_drive_local ... ok
+     resident:test | test tests::kit::a_call_whose_limit_is_longer_than_the_kits ... ok
+     resident:test | test tests::kit::a_copy_of_a_fake_clouds_own_events ... ok
+     resident:test | test tests::kit::base::an_hour_passes_at_once ... ok
+     resident:test | test tests::kit::base::the_data_folder_goes_with_the_kit ... ok
+     resident:test | test tests::kit::base::the_state_folder_goes_with_the_kit ... ok
+     resident:test | test tests::health::a_refusal_whose_cause_is_fixed ... ok
+     resident:test | test tests::health::two_notes_refused_until_the_cause_is_fixed ... ok
+     resident:test | test tests::kit::scripted::answers_a_scripted_call_and_keeps_it ... ok
+     resident:test | test tests::kit::scripted::fails_a_call_the_test_did_not_script ... ok
+     resident:test | test tests::health::two_notes_the_backend_does_not_take ... ok
+     resident:test | test tests::kit::store::opens_a_store_that_never_syncs ... ok
+     resident:test | test tests::kit::store::the_kits_store_lies_in_its_data_folder ... ok
+     resident:test | test tests::kit::store::the_kits_store_names_the_kits_build ... ok
+     resident:test | test tests::ledger_head::a_copy_that_catches_up ... ok
+     resident:test | test tests::ledger_head::a_copy_that_has_taken_no_head ... ok
+     resident:test | test tests::kit::past_limit::a_kits_end_that_waits_on_a_task_that_ignores_its_stop_fails_at_its_limit ... ok
+     resident:test | test tests::ledger_head::a_first_head_that_the_copy_does_not_produce ... ok
+     resident:test | test tests::ledger_head::a_head_kept_through_a_new_opening ... ok
+     resident:test | test tests::ledger_head::a_head_of_another_key ... ok
+     resident:test | test tests::kit::past_limit::a_test_that_awaits_what_nothing_sends_fails_at_its_limit ... ok
+     resident:test | test tests::ledger_head::a_head_of_another_store ... ok
+     resident:test | test tests::ledger_head::a_head_over_a_changed_ledger ... ok
+     resident:test | test tests::ledger_head::a_head_taken_after_a_refusal ... ok
+     resident:test | test tests::ledger_head::a_head_that_extends_the_last ... ok
+     resident:test | test tests::ledger_head::a_head_whose_size_is_not_its_snapshots_event ... ok
+     resident:test | test tests::ledger_head::a_kept_head_that_does_not_read ... ok
+     resident:test | test tests::ledger_head::a_kept_head_that_does_not_read_for_the_read ... ok
+     resident:test | test tests::ledger_head::a_kept_head_that_the_copys_events_do_not_give ... ok
+     resident:test | test tests::ledger_head::a_refused_head_in_the_health ... ok
+     resident:test | test tests::ledger_head::a_copy_that_stays_behind ... ok
+     resident:test | test tests::ledger_head::a_store_that_is_not_a_ledger_copy ... ok
+     resident:test | test tests::ledger_head::a_store_shut_during_a_take ... ok
+     resident:test | test tests::ledger_head::a_store_that_is_not_the_ledgers_copy ... ok
+     resident:test | test tests::ledger_head::an_event_of_the_hosts_own_that_waits ... ok
+     resident:test | test tests::ledger_head::a_take_that_fails_after_a_refusal ... ok
+     resident:test | test tests::ledger_head::an_event_of_the_hosts_own_under_no_head ... ok
+     resident:test | test tests::ledger_head::an_older_head ... ok
+     resident:test | test tests::ledger_head::no_key_at_the_address ... ok
+     resident:test | test tests::ledger_head::any_log_and_any_two_heads ... ok
+     resident:test | test tests::ledger_head::no_snapshot ... ok
+     resident:test | test tests::ledger_head::the_calls_of_a_take ... ok
+     resident:test | test tests::ledger_head::the_first_head ... ok
+     resident:test | test tests::ledger_head::the_events_under_the_head ... ok
+     resident:test | test tests::ledger_head::the_head_that_a_copy_took ... ok
+     resident:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+     resident:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+     resident:test | test tests::new_set::a_property_that_the_tools_schema_lacks ... ok
+     resident:test | test tests::ledger_head::the_same_head_again ... ok
+     resident:test | test tests::restored::head::the_head_of_a_store_that_is_shut ... ok
+     resident:test | test tests::restored::head::the_head_of_a_store_with_no_backend ... ok
+     resident:test | test tests::new_set::a_set_that_gains_a_property ... ok
+     resident:test | test tests::restored::head::the_head_of_a_synced_store ... ok
+     resident:test | test tests::restored::health::a_proof_that_holds_leaves_the_health ... ok
+     resident:test | test tests::restored::health::a_proof_that_waits_in_the_health ... ok
+     resident:test | test tests::restored::health::a_refused_restore_in_the_health ... ok
+     resident:test | test tests::restored::loss::a_loss_one_event_short ... ok
+     resident:test | test tests::restored::loss::a_loss_opened_again ... ok
+     resident:test | test tests::restored::judge::any_history_and_any_ledger_head ... ok
+     resident:test | test tests::restored::loss::a_loss_recorded ... ok
+     resident:test | test tests::restored::loss::a_loss_that_the_tool_cannot_record ... ok
+     resident:test | test tests::restored::loss::an_entry_that_the_stores_check_refuses ... ok
+     resident:test | test tests::restored::loss::an_event_that_lacks_a_field_of_the_entry ... ok
+     resident:test | test tests::restored::loss::the_entrys_arguments ... ok
+     resident:test | test tests::restored::opening::a_history_restored_at_its_ledger_head ... ok
+     resident:test | test tests::restored::opening::a_history_that_the_ledgers_head_does_not_cover ... ok
+     resident:test | test tests::restored::opening::a_copy_past_the_ledgers_head ... ok
+     resident:test | test tests::restored::opening::no_ledger_head ... ok
+     resident:test | test tests::restored::proof::a_proof_tried_again ... ok
+     resident:test | test tests::restored::proof::a_copy_that_holds_none_of_its_objects_events ... ok
+     resident:test | test tests::ledger_head::a_bound_longer_than_what_is_left_of_the_limit ... ok
+     resident:test | test tests::restored::proof::a_store_shut_while_its_proof_waits ... ok
+     resident:test | test tests::ledger_head::a_snapshot_ask_that_is_never_answered ... ok
+     resident:test | test tests::restored::proof::a_restored_copy_that_the_objects_events_do_not_extend ... ok
+     resident:test | test tests::run::answer_a_client_of_a_version_takes_over_from_a_resident_of_no_version ... ok
+     resident:test | test tests::restored::proof::a_restored_copy_that_waits_for_its_proof ... ok
+     resident:test | test tests::run::answer_a_client_of_no_version_asks_to_end ... ok
+     resident:test | test tests::run::answer_a_client_of_no_version_asks_to_take_over ... ok
+     resident:test | test tests::run::answer_a_newer_client_takes_over ... ok
+     resident:test | test tests::run::answer_an_older_client_asks_a_newer_resident_to_end ... ok
+     resident:test | test tests::run::answer_asks_to_take_over_that_are_refused ... ok
+     resident:test | test tests::run::answer_clients_whose_ask_to_end_passes ... ok
+     resident:test | test tests::run::end_a_lines_form ... ok
+     resident:test | test tests::run::end_one_line_for_each_run ... ok
+     resident:test | test tests::restored::proof::an_object_short_of_the_ledgers_head ... ok
+     resident:test | test tests::run::last_run_a_mark_that_does_not_read ... ok
+     resident:test | test tests::run::last_run_a_run_that_was_killed ... ok
+     resident:test | test tests::run::last_run_a_run_that_wrote_its_line ... ok
+     resident:test | test tests::run::end_each_reason_to_end ... ok
+     resident:test | test tests::run::last_run_marks_that_do_not_read ... ok
+     resident:test | test tests::run::start_a_newer_run_raises_the_record ... ok
+     resident:test | test tests::run::start_a_person_removes_the_record ... ok
+     resident:test | test tests::run::start_a_prerelease_after_its_release_is_refused ... ok
+     resident:test | test tests::run::start_a_prerelease_and_its_release ... ok
+     resident:test | test tests::run::start_a_run_of_no_version ... ok
+     resident:test | test tests::run::start_a_run_of_no_version_is_refused ... ok
+     resident:test | test tests::run::start_a_state_folder_that_is_gone ... ok
+     resident:test | test tests::run::start_an_older_run_is_refused ... ok
+     resident:test | test tests::restored::proof::a_synced_copy_restored ... ok
+     resident:test | test tests::run::start_each_record_that_does_not_read ... ok
+     resident:test | test tests::run::start_the_mark_of_a_run_that_runs ... ok
+     resident:test | test tests::run::stop_of_a_resident_killed_meanwhile ... ok
+     resident:test | test tests::run::stop_that_waits_on_a_task ... ok
+     resident:test | test tests::run::stop_with_a_log_that_does_not_take_the_line ... ok
+     resident:test | test tests::sync::a_cloud_served_on_this_machine ... ok
+     resident:test | test tests::sync::a_cloud_that_refuses_the_ask ... ok
+     resident:test | test tests::sync::a_cloud_that_refuses_the_hosts_key ... ok
+     resident:test | test tests::sync::a_commit_to_a_synced_store_whose_leader_stops ... ok
+     resident:test | test tests::sync::a_failure_that_is_not_the_clouds_refusal ... ok
+     resident:test | test tests::sync::a_given_token_due ... ok
+     resident:test | test tests::sync::a_given_token_not_due ... ok
+     resident:test | test tests::sync::a_given_token_of_another_store ... ok
+     resident:test | test tests::sync::a_pull_the_object_fails ... ok
+     resident:test | test tests::sync::a_reconnection_after_the_cloud_ends_the_socket ... ok
+     resident:test | test tests::sync::a_refusal_an_hour_old ... ok
+     resident:test | test tests::sync::a_server_that_never_answers_the_upgrade ... ok
+     resident:test | test tests::sync::a_store_shut_during_its_tokens_ask ... ok
+     resident:test | test tests::sync::a_sync_over_tls ... ok
+     resident:test | test tests::run::older_every_client_of_no_version ... ok
+     resident:test | test tests::sync::a_token_ask_that_reaches_no_cloud ... ok
+     resident:test | test tests::sync::a_tools_source_whose_ask_the_cloud_refuses ... ok
+     resident:test | test tests::sync::a_token_given_and_its_upgrade_refused ... ok
+     resident:test | test tests::sync::an_object_that_cannot_be_reached ... ok
+     resident:test | test tests::sync::the_address_of_a_stores_sync ... ok
+     resident:test | test tests::sync::the_first_connection ... ok
+     resident:test | test tests::sync::the_ledgers_copys_first_connection ... ok
+     resident:test | test tests::tasks::clock::moves_with_tokios_clock ... ok
+     resident:test | test tests::tasks::core::a_panic_reaches_the_caller ... ok
+     resident:test | test tests::tasks::core::holds_the_stop_until_it_answers ... ok
+     resident:test | test tests::tasks::core_caught::gives_a_panic_back_as_its_words_and_the_next_call_runs ... ok
+     resident:test | test tests::tasks::core_caught::holds_the_stop_until_it_answers ... ok
+     resident:test | test tests::tasks::core_caught::says_where_a_panic_had_no_words ... ok
+     resident:test | test tests::tasks::halted::a_core_call_that_waits_on_its_halt ... ok
+     resident:test | test tests::tasks::halted::a_core_call_whose_caller_has_dropped ... ok
+     resident:test | test tests::tasks::halted::a_stop_of_one_scope_halts_its_calls_alone ... ok
+     resident:test | test tests::run::older_every_older_client ... ok
+     resident:test | test tests::tasks::runtime::runs_at_most_its_bound_of_core_calls ... ok
+     resident:test | test tests::tasks::stop::a_core_call_that_ignores_its_halt ... ok
+     resident:test | test tests::tasks::stop::a_task_that_ignores_its_stop ... ok
+     resident:test | test tests::tasks::stop::ends_every_task_and_waits_for_each ... ok
+     resident:test | test tests::tasks::stop::of_one_scope_ends_its_tasks_alone ... ok
+     resident:test | test tests::tasks::stop::of_the_resident_ends_every_scope ... ok
+     resident:test | test tests::version::order_a_bolts_prerelease ... ok
+     resident:test | test tests::version::order_every_pair_of_versions ... ok
+     resident:test | test tests::version::order_no_version_against_every_version ... ok
+     resident:test | test tests::version::order_numbers_compared_in_order ... ok
+     resident:test | test tests::version::order_texts_that_are_no_version ... ok
+     resident:test | test tests::version::reach_a_newer_client ... ok
+     resident:test | test tests::version::reach_clients_that_use_the_resident_as_it_is ... ok
+     resident:test | test tests::version::reach_no_resident_answers_a_client_of_no_version ... ok
+     resident:test | test tests::version::reach_no_resident_answers_a_client_of_the_newest_version ... ok
+     resident:test | test tests::version::reach_no_resident_answers_an_older_client ... ok
+     resident:test | test tests::version::reach_other_clients_that_take_over ... ok
+     resident:test | test tests::version::record_a_record_written_and_read_again ... ok
+     resident:test | test tests::version::record_records_that_do_not_read ... ok
+     resident:test | test tests::wait::changed::sleeps_through_a_commit_about_another_thing ... ok
+     resident:test | test tests::tasks::runtime::a_runtime_dropped_while_a_core_call_is_blocked ... ok
+     resident:test | test tests::wait::changed::sleeps_through_another_waits_read ... ok
+     resident:test | test tests::wait::changed::sleeps_through_reads_with_no_commit ... ok
+     resident:test | test tests::wait::changed::wakes_at_once_for_a_commit_after_seen ... ok
+     resident:test | test tests::wait::changed::wakes_on_a_commit_about_its_thing ... ok
+     resident:test | test tests::wait::changed::wakes_sixty_times_in_an_idle_hour ... ok
+     resident:test | test tests::wait::until::ends_saying_shut_when_the_store_shuts ... ok
+     resident:test | test tests::wait::until::ends_saying_stopped_at_the_stop ... ok
+     resident:test | test tests::wait::until::returns_at_once_where_the_fact_holds ... ok
+     resident:test | test tests::wait::until::returns_once_a_commit_makes_the_fact_hold ... ok
+     resident:test | test tests::run::start_any_order_of_runs ... ok
+     resident:test | test tests::sync::a_worker_that_refuses_the_ask ... ok
+     resident:test | 
+     resident:test | test result: ok. 292 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.89s
+     resident:test | 
+     resident:test | 
+     resident:test | running 1 test
+     resident:test | test a_note_reaches_a_second_host ... ignored, needs the cloud in its local stage: cloud.sh runs it
+     resident:test | 
+     resident:test | test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     resident:test | 
+     resident:test | 
+     resident:test | running 55 tests
+     resident:test | test children::count::a_count_that_follows_the_children ... ok
+     resident:test | test children::direct::a_call_runs_with_its_input_through_weir_bounded ... ok
+     resident:test | test children::direct::a_dropped_child_ends_with_its_group ... ok
+     resident:test | test children::direct::a_look_before_and_after_the_leader_ends ... ok
+     resident:test | test children::direct::a_wait_that_is_halted ... ok
+     resident:test | test children::direct::a_child_of_a_process_with_no_runtime_that_ignores_sigterm ... ok
+     resident:test | test children::direct::a_wait_that_reaches_the_calls_limit ... ok
+     resident:test | test children::end::a_child_that_ends_on_sigterm_ends_in_its_grace ... ok
+     resident:test | test children::end::a_child_that_ignores_sigterm_is_killed_after_its_grace ... ok
+     resident:test | test children::direct::a_child_of_a_process_with_no_runtime_that_ends_on_sigterm ... ok
+     resident:test | test children::end::a_start_after_the_stop_is_refused ... ok
+     resident:test | test children::halt::a_call_begun_with_its_halt_set ... ok
+     resident:test | test children::halt::a_call_that_finds_no_place_within_its_limit ... ok
+     resident:test | test children::end::a_stop_ends_each_child_and_removes_each_record ... ok
+     resident:test | test children::halt::a_child_that_runs_past_its_limit ... ok
+     resident:test | test children::halt::a_halt_during_a_residents_call ... ok
+     resident:test | test children::halt::a_halt_during_the_wait_for_a_place ... ok
+     resident:test | test children::halt::a_halt_during_a_call_of_a_process_with_no_runtime ... ok
+     resident:test | test children::key::a_client_answered_while_the_keys_read_hangs ... ok
+     resident:test | test children::key::a_halt_during_a_read ... ok
+     resident:test | test children::direct::looks_past_the_calls_limit ... ok
+     resident:test | test children::key::a_key_read_through_a_residents_children ... ok
+     resident:test | test children::key::a_key_read_while_every_place_is_taken ... ok
+     resident:test | test children::key::a_read_begun_with_its_halt_set ... ok
+     resident:test | test children::key::a_keys_output_is_a_pipe ... ok
+     resident:test | test children::kit::a_forgotten_child_ends_with_the_kit ... ok
+     resident:test | test children::limit::a_start_that_finds_no_place_within_its_limit ... ok
+     resident:test | test children::kit::a_grace_passes_only_when_the_test_moves_the_clock ... ok
+     resident:test | test children::key::a_read_that_never_ends ... ok
+     resident:test | test children::limit::a_wait_for_a_place_counts_inside_the_limit ... ok
+     resident:test | test children::limit::a_third_child_waits_for_one_of_two_to_end ... ok
+     resident:test | test children::past_limit::a_child_that_never_ends_fails_its_test_at_its_limit ... ok
+     resident:test | test children::direct::a_call_is_given_its_own_grace ... ok
+     resident:test | test children::past_limit::a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process ... ok
+     resident:test | test children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_of_its_process ... ok
+     resident:test | test children::run::a_call_answers_though_a_process_that_left_its_group_keeps_its_output ... ok
+     resident:test | test children::run::a_core_call_runs_its_child_on_the_edge ... ok
+     resident:test | test children::run::a_core_call_that_holds_the_whole_blocking_pool_gets_its_answer ... ok
+     resident:test | test children::start::a_child_and_its_process_share_its_group ... ok
+     resident:test | test children::start::a_child_whose_owner_task_drops_ends_with_its_whole_group ... ok
+     resident:test | test children::start::a_dropped_child_ends_with_its_whole_group ... ok
+     resident:test | test children::start::a_folder_that_takes_no_record_refuses_the_start ... ok
+     resident:test | test children::start::a_running_child_holds_its_record ... ok
+     resident:test | test children::start::a_state_folder_that_is_gone_takes_no_children ... ok
+     resident:test | test children::start::what_is_left_of_a_group_ends_with_its_leader ... ok
+     resident:test | test children::sweep::a_child_of_an_earlier_image_counts ... ok
+     resident:test | test children::sweep::a_child_of_an_earlier_image_is_waited_on_again ... ok
+     resident:test | test children::sweep::a_leftover_group_of_an_ended_owner_is_killed ... ok
+     resident:test | test children::teardown::a_panic_ends_the_childs_group ... ok
+     resident:test | test children::teardown::a_server_is_stopped_with_its_own_command ... ok
+     resident:test | test helper::a_kits_test_that_blocks_its_thread ... ignored, a helper of the kit's limit's tests, run by those tests alone
+     resident:test | test helper::a_server_in_a_session_of_its_own ... ignored, a helper of the children's tests, run by those tests alone
+     resident:test | test children::past_limit::each_stop_command_left_runs_after_one_that_hangs_at_the_limit ... ok
+     resident:test | test children::past_limit::a_test_that_blocks_its_thread_fails_at_its_limit ... ok
+     resident:test | test children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_process_ends ... ok
+     resident:test | 
+     resident:test | test result: ok. 53 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 6.45s
+     resident:test | 
+     resident:test | 
+     resident:test | running 1 test
+     resident:test | test this_process_reads_while_the_list_of_processes_is_full ... ok
+     resident:test | 
+     resident:test | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[ WARN 11:14:13.194] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-signer-of-provenance-alone/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.194] moon_task_hasher::task_hasher  Attempted to hash input release-cases/an-output-of-another-task/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.194] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-policy-that-is-not-toml/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.195] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-host-that-claims-the-archives/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.196] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-acceptance/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.198] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-key-that-gives-another-value/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.199] moon_task_hasher::task_hasher  Attempted to hash input release-cases/an-archive-on-another-system/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.201] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-pool-with-no-runner-for-an-archive/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.202] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-path-added/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.203] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-signer/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.203] moon_task_hasher::task_hasher  Attempted to hash input release-cases/no-gate-policy/workflows but only files can be hashed, try using a glob instead 
+[ WARN 11:14:13.203] moon_task_hasher::task_hasher  Attempted to hash input release-cases/a-verdict-left-out/workflows but only files can be hashed, try using a glob instead 
+▮▮▮▮ resident:test (cached, 0e2eddd4)
+resident:typecheck | Blocking waiting for file lock on package cache
+resident:typecheck |     Blocking waiting for file lock on build directory
+resident:typecheck |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.40s
+     resident:test | Blocking waiting for file lock on package cache
+     resident:test |     Blocking waiting for file lock on build directory
+     resident:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s
+     resident:test |      Running unittests src/lib.rs (target/debug/deps/weir_resident-97907481846bf105)
+     resident:test |      Running tests/cloud.rs (target/debug/deps/cloud-8e129e66fc10114b)
+     resident:test |      Running tests/end_to_end/main.rs (target/debug/deps/end_to_end-2fa584ec237b1021)
+     resident:test |      Running tests/full_list.rs (target/debug/deps/full_list-6352580c56e3a86f)
+       root:format | traversed 1986 files
+       root:format | emitted 957 files for processing
+       root:format | formatted 957 files (0 changed) in 1.013s
+▮▮▮▮ root:format (cached, 39d03fa3)
+
+Tasks: 14 completed (14 cached)
+ Time: 376ms ❯❯❯❯ to the moon
+

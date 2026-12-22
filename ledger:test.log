@@ -1,0 +1,79 @@
+--- stdout ---
+
+running 70 tests
+test tests::events::the_team_events ... ok
+test tests::examples::the_schemas_examples ... ok
+test tests::heads::a_hosts_own_store ... ok
+test tests::heads::a_head_that_holds_an_act ... ok
+test tests::events::the_committed_rust ... ok
+test tests::heads::a_stores_two_heads ... ok
+test tests::heads::a_key_that_the_member_never_held ... ok
+test tests::heads::a_key_revoked_after_the_head ... ok
+test tests::heads::a_key_revoked_before_the_head ... ok
+test tests::heads::an_act_that_no_head_holds_yet ... ok
+test tests::keys::a_head_that_is_not_its_entrys_digest ... ok
+test tests::keys::a_host_removed_by_a_member_with_no_signature ... ok
+test tests::heads::no_head_yet_and_a_revoked_key ... ok
+test tests::heads::no_head_yet_and_a_standing_key ... ok
+test tests::keys::a_key_line_is_compared_by_its_key ... ok
+test tests::keys::a_hosts_signed_registration_of_its_key ... ok
+test tests::keys::a_possession_that_fails ... ok
+test tests::keys::a_machines_keys ... ok
+test tests::keys::a_revocation_of_a_key_never_held ... ok
+test tests::keys::a_key_registered_for_a_second_member ... ok
+test tests::keys::a_signature_by_another_members_key ... ok
+test tests::keys::a_size_that_does_not_come_before_its_event ... ok
+test tests::keys::a_second_first_key ... ok
+test tests::keys::a_signature_that_fails ... ok
+test tests::keys::a_statement_signed_by_another_key ... ok
+test tests::keys::a_wrong_previous ... ok
+test tests::keys::the_digests_of_a_copy ... ok
+test tests::names::a_tool_is_named_as_a_whole_word ... ok
+test tests::keys::keys_at_entries ... ok
+test tests::names::the_crates_files_read_for_tool_names ... ok
+test tests::names::the_code_names_no_tool_of_the_family ... ok
+test tests::keys::holders_of_the_keys_at_entries ... ok
+test tests::opening::the_copy_names_the_tools_build ... ok
+test tests::opening::the_copy_of_an_account ... ok
+test tests::opening::the_makers_the_cloud_names ... ok
+test tests::opening::the_versions_the_cloud_speaks ... ok
+test tests::opening::a_host_writes_no_team_event ... ok
+test tests::read::a_copy_opened_with_a_schema_of_the_tools_own ... ok
+test tests::read::a_copy_opened_through_weirs_opening ... ok
+test tests::read::a_copy_opened_with_no_host_toml ... ok
+test tests::read::a_copy_that_is_shut ... ok
+test tests::read::a_copy_with_no_team_event ... ok
+test tests::read::a_kept_head_that_the_copys_events_do_not_give ... ok
+test tests::read::a_key_event_of_the_hosts_own ... ok
+test tests::read::a_synced_copy_with_no_head ... ok
+test tests::read::a_key_event_that_does_not_fold_refuses_the_teams ... ok
+test tests::read::a_team_event_with_a_property_that_weirs_definition_lacks ... ok
+test tests::read::a_team_event_past_the_head ... ok
+test tests::read::keys_asked_past_the_head ... ok
+test tests::read::entries_pulled_past_the_head ... ok
+test tests::teams::a_member_added_after_the_moment ... ok
+test tests::teams::a_member_added_twice ... ok
+test tests::teams::a_member_removed_after_the_moment ... ok
+test tests::teams::a_member_removed_who_is_not_on_the_team ... ok
+test tests::teams::a_name_that_another_team_holds ... ok
+test tests::teams::a_name_that_no_team_holds ... ok
+test tests::teams::a_removed_team_and_a_new_team_of_its_name ... ok
+test tests::stop::an_event_that_weirs_definition_lacks ... ok
+test tests::teams::a_renamed_team ... ok
+test tests::stop::teams_past_the_stop ... ok
+test tests::teams::a_team_made_after_the_moment ... ok
+test tests::teams::a_team_that_holds_no_member ... ok
+test tests::teams::a_team_made_twice ... ok
+test tests::teams::a_team_with_members ... ok
+test tests::teams::an_event_of_a_team_never_made ... ok
+test tests::teams::an_event_of_a_removed_team ... ok
+test tests::teams::an_event_that_fails_its_check ... ok
+test tests::teams::the_readers_classes_of_events ... ok
+test tests::keys::any_sequence_of_key_events ... ok
+test tests::teams::any_sequence_of_team_events ... ok
+
+test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s
+
+--- stderr ---
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
+     Running unittests src/lib.rs (target/debug/deps/weir_ledger-ea7995ceda2a15a4)
