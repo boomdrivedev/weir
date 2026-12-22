@@ -9,7 +9,6 @@
     Debug
 )]
 #[event(name = "v2.NoteWritten")]
-#[serde(deny_unknown_fields)]
 pub struct NoteWritten {
     pub id: ::std::string::String,
     pub links: ::std::collections::BTreeMap<
@@ -26,7 +25,6 @@ pub struct NoteWritten {
 }
 ///`NoteWrittenLinksValue`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct NoteWrittenLinksValue {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub seen: ::std::option::Option<bool>,
