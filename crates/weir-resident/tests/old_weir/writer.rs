@@ -1,7 +1,6 @@
 //! A host's store as the weir of an earlier revision writes it. `cloud.sh`
 //! copies this file into the examples of `weir-resident` at the revision
-//! that Boomdrive v0.65.5 pins and builds it there, so it uses that
-//! revision's calls, and no build of this tree compiles it.
+//! that it names and builds it there, so it uses that revision's calls, and no build of this tree compiles it.
 //!
 //!   old-weir-writer <state folder> <host.toml> <drive> <id>=<text>...
 //!

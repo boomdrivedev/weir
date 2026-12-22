@@ -25,7 +25,7 @@
 //! (a-drive-joins-the-cloud-by-turning-on-its-sync). They read what the
 //! cloud holds through the copy of a fresh host, and a failure gives the
 //! host's events and the cloud's. Two of them have the store written and
-//! synced first by the weir that Boomdrive v0.65.5 pins, by the program
+//! synced first by an earlier weir, from before the lists, by the program
 //! that `cloud.sh` builds from `old_weir/writer.rs` and names in
 //! `WEIR_RESIDENT_OLD_WRITER`.
 
@@ -571,7 +571,7 @@ async fn a_store_that_comes_back_puts_its_events_after_another_hosts() {
     comes_back_whole(&host, &drive, &all, &tasks).await;
 }
 
-/// Runs the weir that Boomdrive v0.65.5 pins on `host`'s own state folder
+/// Runs the earlier weir on `host`'s own state folder
 /// and its `host.toml` with no list, with a sync token of the host's, and
 /// has it commit and sync each of `written`.
 async fn written_and_synced_by_the_old_weir(host: &Host, drive: &str, written: &[Note]) {
@@ -629,20 +629,28 @@ async fn a_store_of_the_old_weir_puts_its_events_after_another_hosts() {
     comes_back_whole(&host, &drive, &all, &tasks).await;
 }
 
-/// Another host's note takes the id of a note that the host wrote with no
-/// backend, so the host's note is wrong once it comes after the other's.
+/// The cloud refuses the archive of a note, whose permission no host holds,
+/// whatever other host wrote before it, so it stands for each event that
+/// the cloud refuses of those that a store took with no backend.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the cloud in its local stage: cloud.sh runs it"]
-async fn an_event_that_another_hosts_makes_wrong_is_refused_and_the_host_goes_on() {
+async fn an_event_that_the_cloud_refuses_is_named_and_the_host_goes_on() {
     let tasks = TaskTracker::new();
     let (drive, host) = a_drive_and_its_host().await;
     let other = attached_host(&code().await, "annex").await;
-    let first = note("One.");
-    let theirs = note("Their two.");
-    let wrong = (theirs.0.clone(), "The host's two.".to_string());
+    let [first, own, later, theirs, theirs_later] =
+        ["One.", "Two.", "Three.", "Theirs.", "Their later."].map(note);
     written_and_synced(&host, &drive, std::slice::from_ref(&first), &tasks).await;
     host.lists_the_store(false);
-    written_off_the_list(&host, &drive, std::slice::from_ref(&wrong), &tasks).await;
+    let store = opened(&host, &drive, &tasks).await.unwrap();
+    assert_eq!(store.backend(), &Backend::None);
+    let id = v1::NoteId(first.0.clone());
+    store
+        .commit(vec![v1::NoteArchived { id }.into()])
+        .await
+        .unwrap();
+    write(&store, std::slice::from_ref(&own)).await;
+    store.shut().await.unwrap();
     written_and_synced(&other, &drive, std::slice::from_ref(&theirs), &tasks).await;
 
     host.lists_the_store(true);
@@ -652,31 +660,36 @@ async fn an_event_that_another_hosts_makes_wrong_is_refused_and_the_host_goes_on
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     })
-    .await
-    .is_ok();
-    let later = note("Three.");
-    let goes_on = store
-        .commit(vec![v1::NoteWritten {
-            id: v1::NoteId(later.0.clone()),
-            text: later.1.clone(),
+    .await;
+    assert!(refused.is_ok(), "no refusal: {:#?}", store.health());
+    write(&store, std::slice::from_ref(&later)).await;
+    written_and_synced(&other, &drive, std::slice::from_ref(&theirs_later), &tasks).await;
+    let reached = tokio::time::timeout(WITHIN, async {
+        while !notes(&store).contains(&theirs_later) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        .into()])
-        .await;
+    })
+    .await;
+
     let cloud = in_the_cloud(&drive, &tasks).await;
+    let health = sync(&store);
     let told = format!(
-        "the host's events: {:#?}\nits table: {:#?}\nthe cloud's events: {cloud:#?}\n{:#?}\na later commit: {goes_on:?}",
-        log(&store),
-        notes(&store),
-        store.health()
+        "the host's events: {:#?}\nthe cloud's: {cloud:#?}\n{health:#?}",
+        log(&store)
     );
-    assert!(refused, "the cloud refused no event of the host's\n{told}");
-    assert!(goes_on.is_ok(), "the host does not go on\n{told}");
-    assert_eq!(
-        cloud,
-        log_of(&[first, theirs]),
-        "the cloud's events\n{told}"
+    assert!(
+        reached.is_ok(),
+        "the other host's note did not come\n{told}"
     );
-    let refusal = sync(&store).push_refusal.unwrap();
-    assert_eq!(refusal.event, "v1.NoteWritten", "{told}");
+    let refusal = health.push_refusal.as_ref().expect(&told);
+    assert_eq!(refusal.event, "v1.NoteArchived", "{told}");
+    assert!(refusal.reason.contains("does not hold"), "{told}");
+    // The refused event and the host's two behind it wait, and are kept.
+    assert_eq!(health.waiting, 3, "{told}");
+    let synced = [first, theirs.clone(), theirs_later.clone()];
+    assert_eq!(cloud, log_of(&synced), "the cloud's events\n{told}");
+    let mut rows = vec![own, later, theirs, theirs_later];
+    rows.sort();
+    assert_eq!(notes(&store), rows, "the host's table\n{told}");
     store.shut().await.unwrap();
 }
