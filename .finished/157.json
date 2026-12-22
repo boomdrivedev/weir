@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 157,
+  "branch": "bolt/weirs-agents-build-and-test-in-turn",
+  "head": "a1b041b65093ee4e38060b81480343e85f06bd9a",
+  "from": {
+    "agent": "chore/weirs-instructions-send-each-build-and-test-through-sluice",
+    "worktree": "chore/weirs-instructions-send-each-build-and-test-through-sluice",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weirs-instructions-send-each-build-and-test-through-sluice",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T23:50:49Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "a6b88389196ef27033bc3f186bdb751fbfa8e1a6",
+    "on": "4d320ef8a04c5b9f969ae81d539340168f149c63",
+    "submissions": [
+      157
+    ]
+  },
+  "result": "passed",
+  "landed_as": "48b50036a8beff0d1e1936639fbd720672823c78",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 279000,
+  "span": "00-b006dde0f7146491925eb055fe2ca5e2-f2257cf2ae1228fa-01"
+}
