@@ -1,25 +1,31 @@
 //! The loss entry of a store with no backend that is behind the ledger's
 //! head: one entry, after the restored events, that names the restored
 //! head and the ledger's head, recorded once, refused where the tool names
-//! no event for a loss or the store's check refuses the entry
+//! no event for a loss or the store's check refuses the entry as weir
+//! spells it
 //! (restored-histories, "A store with no backend that is behind the
 //! ledger's head records its loss", "A loss is recorded once", "A loss
 //! with no entry to record it is refused", "A loss entry holds weir's
-//! fields", weir-alone-spells-a-restored-historys-loss-entry).
+//! fields", "A loss entry is checked as weir spells it",
+//! weir-alone-spells-a-restored-historys-loss-entry).
 
 use std::path::{Path, PathBuf};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
-use serde_json::json;
+use livestore_schema::EventInput;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use tokio_util::task::TaskTracker;
+use weir_instance::{Failure, Refused};
 
 use super::{
-    counts, local, local_opening, loss_spoken, opened, refusing_check, write, Backup, LOST,
+    counts, local, local_opening, loss_check, loss_spoken, opened, refusing_check, write, Backup,
+    LOST,
 };
 use crate::ledger_head::HeadAt;
 use crate::restored::Entry;
-use crate::store::{OpenError, OpenStore};
+use crate::store::{Lost, OpenError, OpenStore};
 use crate::tests::runtime;
 
 /// A store `notes_local` in `root` that held `held` notes, restored from a
@@ -194,6 +200,76 @@ fn an_entry_that_the_stores_check_refuses() {
         }
         let store = local(root.path(), &tasks, None).await.unwrap();
         assert_eq!(counts(&store), (3, 0));
+        store.shut().await.unwrap();
+    });
+}
+
+/// The tests' event of a loss without the field `ledger`, as the Rust that
+/// a tool generates from a schema that lacks the field holds it.
+#[derive(livestore_schema::Event, Serialize, Deserialize, Clone, Debug)]
+#[event(name = "v2.HistoryRestored")]
+struct WithoutLedger {
+    restored: Value,
+}
+
+/// The check of a store whose event of a loss lacks the field `ledger`: it
+/// refuses the field, and takes the entry without it.
+fn check_without_ledger(name: &str, args: &Value) -> Result<(), Refused> {
+    if name == LOST && args.get("ledger").is_none() {
+        return Ok(());
+    }
+    if name == LOST {
+        return Err(Refused::Failed {
+            name: name.to_string(),
+            failures: vec![Failure {
+                at: String::new(),
+                keyword: "additionalProperties".to_string(),
+            }],
+        });
+    }
+    loss_check(name, args)
+}
+
+/// The maker of an event that lacks the field `ledger`, whose read leaves
+/// the field out.
+fn input_without_ledger(name: &str, args: Value) -> Result<EventInput, Refused> {
+    let event: WithoutLedger = serde_json::from_value(args).map_err(|_| Refused::Unread {
+        name: name.to_string(),
+    })?;
+    let input = EventInput::from(event);
+    check_without_ledger(name, input.args())?;
+    Ok(input)
+}
+
+#[test]
+fn an_event_that_lacks_a_field_of_the_entry() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let (_, restored, ledger) = restored_at(root.path(), &tasks, 5, 3).await;
+        let entry = Entry { restored, ledger };
+        assert!(
+            input_without_ledger(LOST, entry.args()).is_ok(),
+            "the maker refuses the entry by itself"
+        );
+        let mut opening = local_opening(root.path(), Some(ledger));
+        opening.spoken = loss_spoken(check_without_ledger);
+        opening.lost = Some(Lost {
+            name: LOST.to_string(),
+            input: input_without_ledger,
+        });
+        let error = opened(opening, &tasks).await.unwrap_err();
+        assert!(
+            matches!(&error, OpenError::Entry { store, event, .. } if store == "notes_local" && event == LOST),
+            "{error:?}"
+        );
+        let words = error.to_string();
+        for part in [LOST, "its root fails `additionalProperties`"] {
+            assert!(words.contains(part), "{words} names no {part}");
+        }
+        let store = local(root.path(), &tasks, None).await.unwrap();
+        assert_eq!(counts(&store), (3, 0));
+        assert_eq!(store.head().unwrap().size, 3);
         store.shut().await.unwrap();
     });
 }

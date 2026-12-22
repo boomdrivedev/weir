@@ -89,7 +89,6 @@ impl ::std::convert::From<::std::string::String> for Drive {
     Debug
 )]
 #[event(name = "v1.DriveStarted")]
-#[serde(deny_unknown_fields)]
 pub struct DriveStarted {
     ///When the start was written.
     pub at: ::std::string::String,
@@ -109,7 +108,6 @@ pub struct DriveStarted {
     Debug
 )]
 #[event(name = "v1.FirstKeyRegistered")]
-#[serde(deny_unknown_fields)]
 pub struct FirstKeyRegistered {
     ///When the first key was written.
     pub at: ::std::string::String,
@@ -132,7 +130,6 @@ pub struct FirstKeyRegistered {
     Debug
 )]
 #[event(name = "v1.FirstRoleRegistered")]
-#[serde(deny_unknown_fields)]
 pub struct FirstRoleRegistered {
     ///When the first role was written.
     pub at: ::std::string::String,
@@ -153,7 +150,6 @@ pub struct FirstRoleRegistered {
     Debug
 )]
 #[event(name = "v1.HeadWritten")]
-#[serde(deny_unknown_fields)]
 pub struct HeadWritten {
     ///When the head was written.
     pub at: ::std::string::String,
@@ -219,7 +215,6 @@ impl ::std::convert::From<::std::string::String> for HostKey {
     Debug
 )]
 #[event(name = "v1.HostKeyRegistered")]
-#[serde(deny_unknown_fields)]
 pub struct HostKeyRegistered {
     ///When the registration was written.
     pub at: ::std::string::String,
@@ -242,7 +237,6 @@ pub struct HostKeyRegistered {
     Debug
 )]
 #[event(name = "v1.HostKeyRevoked")]
-#[serde(deny_unknown_fields)]
 pub struct HostKeyRevoked {
     ///When the revocation was written.
     pub at: ::std::string::String,
@@ -269,7 +263,6 @@ pub struct HostKeyRevoked {
     Debug
 )]
 #[event(name = "v1.HourlyHeadWritten")]
-#[serde(deny_unknown_fields)]
 pub struct HourlyHeadWritten {
     ///When the head was written.
     pub at: ::std::string::String,
@@ -333,7 +326,6 @@ impl ::std::convert::From<::std::string::String> for Member {
     Debug
 )]
 #[event(name = "v1.MemberKeyRegistered")]
-#[serde(deny_unknown_fields)]
 pub struct MemberKeyRegistered {
     ///When the registration was written.
     pub at: ::std::string::String,
@@ -360,7 +352,6 @@ pub struct MemberKeyRegistered {
     Debug
 )]
 #[event(name = "v1.MemberKeyRevoked")]
-#[serde(deny_unknown_fields)]
 pub struct MemberKeyRevoked {
     ///When the revocation was written.
     pub at: ::std::string::String,
@@ -444,7 +435,6 @@ impl ::std::convert::From<::std::string::String> for Role {
     Debug
 )]
 #[event(name = "v1.RoleGranted")]
-#[serde(deny_unknown_fields)]
 pub struct RoleGranted {
     ///When the grant was written.
     pub at: ::std::string::String,
@@ -468,7 +458,6 @@ pub struct RoleGranted {
     Debug
 )]
 #[event(name = "v1.RoleRemoved")]
-#[serde(deny_unknown_fields)]
 pub struct RoleRemoved {
     ///When the removal was written.
     pub at: ::std::string::String,
