@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use weir_bounded::GRACE;
-use weir_resident::children::{record, Call, Direct, DirectChild, Stopped};
+use weir_resident::children::{record, Call, Direct, DirectChild, Halt, Stopped};
 use weir_resident::kit::{self, Setup};
 
 use crate::support::{ends, runs, this, LOOK};
@@ -68,7 +68,10 @@ fn a_call_runs_with_its_input_through_weir_bounded() {
                     &direct.folder().display().to_string(),
                 ]);
                 let ended = direct
-                    .output(Call::new("cat", cat, kit::LIMIT).with_input("milk"))
+                    .output(
+                        Call::new("cat", cat, kit::LIMIT).with_input("milk"),
+                        &Halt::default(),
+                    )
                     .unwrap();
                 let left: Vec<_> = std::fs::read_dir(direct.folder()).unwrap().collect();
                 assert!(left.is_empty(), "{left:?}");
@@ -97,7 +100,10 @@ fn a_call_is_given_its_own_grace() {
                     "trap 'sleep 2.5; echo graced; exit 0' TERM; sleep 600 & wait",
                 ]);
                 direct
-                    .output(Call::new("sh", sh, Duration::from_millis(300)).with_grace(GRACE * 5))
+                    .output(
+                        Call::new("sh", sh, Duration::from_millis(300)).with_grace(GRACE * 5),
+                        &Halt::default(),
+                    )
                     .unwrap()
             })
             .await;

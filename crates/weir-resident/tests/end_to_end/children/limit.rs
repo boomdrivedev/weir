@@ -9,10 +9,10 @@ use std::task::Poll;
 use std::time::Duration;
 
 use tokio::io::AsyncWriteExt;
-use weir_resident::children::{Call, Child, Children, Stopped};
+use weir_resident::children::{Call, Stopped};
 use weir_resident::kit::{self, Setup};
 
-use crate::support::{line, lines, sh};
+use crate::support::{holder, one_child, sh};
 
 #[test]
 fn a_third_child_waits_for_one_of_two_to_end() {
@@ -46,27 +46,9 @@ fn a_third_child_waits_for_one_of_two_to_end() {
     });
 }
 
-/// The setup of a tool with a limit of one child.
-fn one() -> Setup {
-    Setup {
-        children: 1,
-        ..Setup::default()
-    }
-}
-
-/// A child that takes the one place, begun, and runs until it is ended.
-async fn holder(children: &Children) -> Child {
-    let mut child = children
-        .start(sh("holder", "echo ready; exec sleep 600"))
-        .await
-        .unwrap();
-    assert_eq!(line(&mut lines(&mut child)).await, "ready");
-    child
-}
-
 #[test]
 fn a_start_that_finds_no_place_within_its_limit() {
-    kit::run(one(), |kit| async move {
+    kit::run(one_child(), |kit| async move {
         let children = kit.children().await;
         let mut first = holder(&children).await;
         let ran = kit.state().join("ran");
@@ -90,7 +72,7 @@ fn a_start_that_finds_no_place_within_its_limit() {
 
 #[test]
 fn a_wait_for_a_place_counts_inside_the_limit() {
-    kit::run(one(), |kit| async move {
+    kit::run(one_child(), |kit| async move {
         let children = kit.children().await;
         let mut first = holder(&children).await;
         let mut sleep = Command::new("sleep");

@@ -2,15 +2,15 @@
 //! whether a process still runs, the pause between two looks, and the
 //! wait for a process's end and for a file to come and to go.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
 use tokio::io::{AsyncBufReadExt, BufReader, Lines};
 use tokio::process::ChildStdout;
-use weir_resident::children::{Call, Child, Owner};
-use weir_resident::kit;
+use weir_resident::children::{Call, Child, Children, Owner};
+use weir_resident::kit::{self, Setup};
 
 /// The pause between two looks at what a test waits for.
 pub const LOOK: Duration = Duration::from_millis(10);
@@ -21,6 +21,33 @@ pub fn sh(what: &str, script: &str) -> Call {
     let mut command = Command::new("sh");
     command.args(["-c", script]).stdout(Stdio::piped());
     Call::new(what, command, kit::LIMIT)
+}
+
+/// The setup of a kit whose children run one at a time.
+pub fn one_child() -> Setup {
+    Setup {
+        children: 1,
+        ..Setup::default()
+    }
+}
+
+/// A child that takes a place of the tool's limit, begun, and runs until
+/// it is ended.
+pub async fn holder(children: &Children) -> Child {
+    let mut child = children
+        .start(sh("holder", "echo ready; exec sleep 600"))
+        .await
+        .unwrap();
+    assert_eq!(line(&mut lines(&mut child)).await, "ready");
+    child
+}
+
+/// The records that the folder `folder` of a tool's children holds.
+pub fn records(folder: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect()
 }
 
 /// The lines of the child's output.

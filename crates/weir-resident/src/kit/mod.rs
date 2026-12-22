@@ -42,7 +42,7 @@ use tokio::sync::{oneshot, OnceCell};
 use weir_bounded::span;
 
 use crate::check::Spoken;
-use crate::children::{Call, Child, Children, Watcher};
+use crate::children::{Call, Child, Children, Halt, Watcher};
 use crate::store::{open, Build, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
@@ -306,7 +306,7 @@ impl Kit {
         while let Some(stop) = self.0.live.next() {
             let children = self.children().await;
             let what = stop.what().to_string();
-            match children.output(stop).await {
+            match children.output(stop, &Halt::default()).await {
                 Ok(ended) if ended.status.is_some_and(|status| status.success()) => {}
                 Ok(ended) => self.0.watch.fail(format!(
                     "the stop command `{what}` ended with {:?}: {}",

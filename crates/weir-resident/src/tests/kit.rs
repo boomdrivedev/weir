@@ -121,7 +121,7 @@ mod scripted {
     use std::process::Command;
 
     use super::*;
-    use crate::children::{record, Call, Run};
+    use crate::children::{record, Call, Halt, Run};
     use crate::kit::{Answer, Called};
 
     /// The call of `program` with `arguments`.
@@ -141,7 +141,7 @@ mod scripted {
                 Answer::code(0).stdout("abc\n"),
             );
             let ended = scripted
-                .output(call("git", &["rev-parse", "HEAD"]))
+                .output(call("git", &["rev-parse", "HEAD"]), &Halt::default())
                 .unwrap();
             assert!(ended.status.is_some_and(|status| status.success()));
             assert_eq!(ended.stdout, b"abc\n");
@@ -167,7 +167,7 @@ mod scripted {
             let scripted = kit.scripted();
             scripted.script("git", &["rev-parse", "HEAD"], Answer::code(0));
             let refused = scripted
-                .output(call("git", &["fetch"]))
+                .output(call("git", &["fetch"]), &Halt::default())
                 .expect_err("an unscripted call fails");
             assert!(refused.to_string().contains("git fetch"), "{refused}");
             assert_eq!(scripted.calls().len(), 1);

@@ -114,6 +114,8 @@ pub(super) struct Owned {
     pub at_limit: CancellationToken,
     /// Cancelled where the child's owner ends it.
     pub end: CancellationToken,
+    /// Cancelled at the halt of the caller of a run to its end.
+    pub halted: CancellationToken,
     /// Cancelled where the child's owner drops it.
     pub dropped: CancellationToken,
     /// The child's place under the tool's limit, held until its group has
@@ -150,8 +152,8 @@ pub(super) async fn until(at: Option<Instant>) {
 }
 
 /// The owner task of one child: waits on its leader until it ends, its
-/// owner ends or drops it, the resident stops, or its limit passes; ends
-/// the group as each asks; then kills what is left of the group at once,
+/// owner ends, halts or drops it, the resident stops, or its limit passes;
+/// ends the group as each asks; then kills what is left of the group at once,
 /// with no pass through the blocking pool, so that a core call that waits
 /// on the child's answer there never waits on the pool itself; removes the
 /// record, lets the child's permit go and gives the exit.
@@ -163,6 +165,7 @@ pub(super) async fn own(mut held: Held, owned: Owned, stop: CancellationToken) {
         () = owned.dropped.cancelled() => Why::Kill(None),
         () = owned.at_limit.cancelled() => Why::Kill(Some(Stopped::AtLimit)),
         () = owned.end.cancelled() => Why::End(None),
+        () = owned.halted.cancelled() => Why::End(Some(Stopped::Halted)),
         () = stop.cancelled() => Why::End(Some(Stopped::Halted)),
         () = until(owned.until) => Why::End(Some(Stopped::AtLimit)),
     };

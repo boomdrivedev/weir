@@ -139,9 +139,10 @@ impl Direct {
     }
 
     /// Runs `call` through weir-bounded, as [`super::Children::output`]
-    /// runs it: to its end or its limit, with its own grace, its input, the part of its output it keeps and its
+    /// runs it: to its end, its limit or its caller's `halt`, with its own
+    /// grace, its input, the part of its output it keeps and its
     /// record, and removes its record once its group has ended.
-    pub fn output(&self, mut call: Call) -> io::Result<Ended> {
+    pub fn output(&self, mut call: Call, halt: &Halt) -> io::Result<Ended> {
         if call.input.is_none() {
             call.command.stdin(Stdio::null());
         }
@@ -155,7 +156,7 @@ impl Direct {
             Some(call.limit),
             grace,
             kept,
-            &Halt::default(),
+            halt,
             &Count::default(),
             |pid| leader = Some(pid),
         );
@@ -170,8 +171,8 @@ impl Direct {
 }
 
 impl Run for Direct {
-    fn output(&self, call: Call) -> io::Result<Ended> {
-        Direct::output(self, call)
+    fn output(&self, call: Call, halt: &Halt) -> io::Result<Ended> {
+        Direct::output(self, call, halt)
     }
 }
 

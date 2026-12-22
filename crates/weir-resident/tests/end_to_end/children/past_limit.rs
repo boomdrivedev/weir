@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::Pid;
-use weir_resident::children::{Call, Stopped};
+use weir_resident::children::{Call, Halt, Stopped};
 use weir_resident::kit::{self, Setup};
 
 use crate::helper::{BESIDE, BLOCKING, BLOCKS, CLOSING, ENDING};
@@ -90,7 +90,10 @@ fn a_test_that_blocks_its_thread_fails_at_its_limit() {
             .args(["--exact", BLOCKING, "--ignored", "--test-threads=1"])
             .env(BLOCKS, "1");
         let ended = children
-            .output(Call::new("a blocked test", blocked, kit::LIMIT))
+            .output(
+                Call::new("a blocked test", blocked, kit::LIMIT),
+                &Halt::default(),
+            )
             .await
             .unwrap();
         assert_eq!(ended.stopped, None);
@@ -114,11 +117,10 @@ fn a_test_that_blocks_its_thread_ends_each_kit_of_its_process() {
             .env(BLOCKS, "1")
             .env(BESIDE, &report);
         let ended = children
-            .output(Call::new(
-                "a blocked test beside another kit",
-                blocked,
-                kit::LIMIT,
-            ))
+            .output(
+                Call::new("a blocked test beside another kit", blocked, kit::LIMIT),
+                &Halt::default(),
+            )
             .await
             .unwrap();
         assert!(
@@ -158,11 +160,10 @@ fn a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_proces
             .env(BLOCKS, "1")
             .env(ENDING, &folder);
         let ended = children
-            .output(Call::new(
-                "a blocked test as kits start",
-                blocked,
-                kit::LIMIT,
-            ))
+            .output(
+                Call::new("a blocked test as kits start", blocked, kit::LIMIT),
+                &Halt::default(),
+            )
             .await
             .unwrap();
         assert!(
@@ -210,11 +211,14 @@ fn a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process() 
             .env(BLOCKS, "1")
             .env(CLOSING, &folder);
         let ended = children
-            .output(Call::new(
-                "a blocked test beside a kit whose children close",
-                blocked,
-                kit::LIMIT,
-            ))
+            .output(
+                Call::new(
+                    "a blocked test beside a kit whose children close",
+                    blocked,
+                    kit::LIMIT,
+                ),
+                &Halt::default(),
+            )
             .await
             .unwrap();
         assert!(

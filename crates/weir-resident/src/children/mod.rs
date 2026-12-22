@@ -46,7 +46,7 @@ pub(crate) mod sweep;
 pub(crate) use direct::inherits_no_owner;
 pub use direct::{Direct, DirectChild};
 pub use record::{Owner, Record};
-pub use weir_bounded::{Ended, Stopped};
+pub use weir_bounded::{Ended, Halt, Stopped};
 
 use owner::{Held, Leader, Owned};
 use record::Recorder;
@@ -191,16 +191,31 @@ pub struct Exit {
     /// The leader's exit.
     pub status: ExitStatus,
     /// What ended the child before it ended by itself: its limit, or its
-    /// resident's stop.
+    /// caller's halt or its resident's stop.
     pub stopped: Option<Stopped>,
+}
+
+/// The answer of a call that `stopped` came before its child started: no
+/// process ran, so it has no exit and no output.
+pub(crate) fn unrun(stopped: Stopped) -> Ended {
+    Ended {
+        status: None,
+        stopped: Some(stopped),
+        stdout: Vec::new(),
+        stderr: Vec::new(),
+        stdout_cut: false,
+        stderr_cut: false,
+    }
 }
 
 /// The seam through which a tool's code runs a program to its end:
 /// synchronous, so that a core call on the blocking pool can take it.
 pub trait Run: Send + Sync {
-    /// Runs `call` to its end, with its input, and gives its exit, its
-    /// output and its errors.
-    fn output(&self, call: Call) -> io::Result<Ended>;
+    /// Runs `call` to its end, its limit or its caller's `halt`, whichever
+    /// comes first, with its input, and gives its exit, its output, its
+    /// errors and what stopped it, where anything did. A call begun with
+    /// its halt set starts no process, and is said halted with no exit.
+    fn output(&self, call: Call, halt: &Halt) -> io::Result<Ended>;
 }
 
 /// What a kit is told of each real child that it holds: its start, with
@@ -464,7 +479,9 @@ impl Children {
     /// child did not start.
     pub async fn start(&self, call: Call) -> io::Result<Child> {
         let (what, limit) = (call.what.clone(), call.limit);
-        self.begin(call).await?.map_err(|_| {
+        // The halt is this start's own and never set, so only the limit
+        // stops the wait: a caller ends the wait by dropping the start.
+        self.begin(call, &Halt::default()).await?.map_err(|_| {
             io::Error::new(
                 io::ErrorKind::TimedOut,
                 format!(
@@ -476,10 +493,10 @@ impl Children {
     }
 
     /// Starts `call` as [`Children::start`] says, or gives what stopped its
-    /// wait for a place. The start holds the resident's tracker from before
+    /// wait for a place, its limit or `halt`. The start holds the resident's tracker from before
     /// it reads the stop, so that a stop that finds no task waits for the
     /// child that starts meanwhile.
-    async fn begin(&self, call: Call) -> io::Result<Result<Child, Stopped>> {
+    async fn begin(&self, call: Call, halt: &Halt) -> io::Result<Result<Child, Stopped>> {
         let until = Instant::now().checked_add(call.limit);
         let inner = &self.0;
         let what = call.what.clone();
@@ -496,6 +513,7 @@ impl Children {
         let permit = tokio::select! {
             biased;
             () = token.cancelled() => return Err(stops()),
+            () = halt.wait() => return Ok(Err(Stopped::Halted)),
             () = owner::until(until) => return Ok(Err(Stopped::AtLimit)),
             permit = inner.permits.clone().acquire_owned() => permit.map_err(|_| stops())?,
         };
@@ -527,6 +545,7 @@ impl Children {
             child.stderr().take(),
         );
         let end = CancellationToken::new();
+        let halted = CancellationToken::new();
         let dropped = CancellationToken::new();
         let (exit, exited) = oneshot::channel();
         self.own_leader(
@@ -538,6 +557,7 @@ impl Children {
                 until,
                 grace,
                 end: end.clone(),
+                halted: halted.clone(),
                 dropped: dropped.clone(),
                 permit: Some(permit),
                 exit: Some(exit),
@@ -551,6 +571,7 @@ impl Children {
             stdout,
             stderr,
             end,
+            halted,
             _dropped: dropped.drop_guard(),
             exit: exited,
             answer: None,
@@ -576,6 +597,7 @@ impl Children {
             until: given.until,
             at_limit,
             end: given.end,
+            halted: given.halted,
             dropped: given.dropped,
             permit: given.permit,
             exit: given.exit,
@@ -609,12 +631,21 @@ impl Children {
         }
     }
 
-    /// Runs `call` to its end or its limit: its input
-    /// from an unnamed temporary file, and its output and its errors
-    /// written to two more, as weir-bounded writes them, and read once its
-    /// group has ended. A process that left the group and keeps a copy of
-    /// either holds a file, never the call.
-    pub async fn output(&self, mut call: Call) -> io::Result<Ended> {
+    /// Runs `call` to its end, its limit or its caller's `halt`, whichever
+    /// comes first: its input from an unnamed temporary file, and its
+    /// output and its errors written to two more, as weir-bounded writes
+    /// them, and read once its group has ended. A process that left the
+    /// group and keeps a copy of either holds a file, never the call.
+    ///
+    /// The limit and the halt cover the wait for a place too. Where one of
+    /// them comes before the child has started, as where the halt was set
+    /// before the call, no process runs, and the answer has no exit. Once
+    /// the child runs, it is ended with its grace
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
+    pub async fn output(&self, mut call: Call, halt: &Halt) -> io::Result<Ended> {
+        if halt.halted() {
+            return Ok(unrun(Stopped::Halted));
+        }
         let what = call.what.clone();
         let unmade = |error| unstarted(&what, &self.0.folder, error);
         let (mut out, mut err) = (
@@ -632,8 +663,11 @@ impl Children {
             .stdout(Stdio::from(out_given))
             .stderr(Stdio::from(err_given));
         let kept = call.kept();
-        let mut child = self.start(call).await?;
-        let exit = child.wait().await?;
+        let mut child = match self.begin(call, halt).await? {
+            Ok(child) => child,
+            Err(stopped) => return Ok(unrun(stopped)),
+        };
+        let exit = child.wait_or_halt(halt).await?;
         let (stdout, stdout_cut) = taken(&mut out, kept)?;
         let (stderr, stderr_cut) = taken(&mut err, kept)?;
         Ok(Ended {
@@ -656,6 +690,7 @@ struct Given {
     until: Option<Instant>,
     grace: Duration,
     end: CancellationToken,
+    halted: CancellationToken,
     dropped: CancellationToken,
     permit: Option<OwnedSemaphorePermit>,
     exit: Option<oneshot::Sender<io::Result<Exit>>>,
@@ -668,6 +703,7 @@ impl Default for Given {
             until: None,
             grace: GRACE,
             end: CancellationToken::new(),
+            halted: CancellationToken::new(),
             dropped: CancellationToken::new(),
             permit: None,
             exit: None,
@@ -679,12 +715,12 @@ impl Run for Children {
     /// Gives `call` to an owner task on the resident's edge, and waits for
     /// its answer. Runs on the blocking pool, or on a thread with no
     /// runtime, never on the runtime's own threads.
-    fn output(&self, call: Call) -> io::Result<Ended> {
+    fn output(&self, call: Call, halt: &Halt) -> io::Result<Ended> {
         let (answer, answered) = oneshot::channel();
-        let children = self.clone();
+        let (children, halt) = (self.clone(), halt.clone());
         let _entered = self.0.handle.enter();
         self.0.tasks.spawn(move |_| async move {
-            let _ = answer.send(children.output(call).await);
+            let _ = answer.send(children.output(call, &halt).await);
         });
         answered.blocking_recv().unwrap_or_else(|_| {
             Err(io::Error::other(
@@ -705,6 +741,7 @@ pub struct Child {
     stdout: Option<ChildStdout>,
     stderr: Option<ChildStderr>,
     end: CancellationToken,
+    halted: CancellationToken,
     _dropped: DropGuard,
     exit: oneshot::Receiver<io::Result<Exit>>,
     answer: Option<Result<Exit, (io::ErrorKind, String)>>,
@@ -753,6 +790,18 @@ impl Child {
             Some(Err((kind, words))) => Err(io::Error::new(*kind, words.clone())),
             None => unreachable!("the answer is kept above"),
         }
+    }
+
+    /// Waits for the child's end as [`Child::wait`] does, or for `halt`,
+    /// at which the child is ended with its grace and said halted.
+    async fn wait_or_halt(&mut self, halt: &Halt) -> io::Result<Exit> {
+        tokio::select! {
+            biased;
+            exit = self.wait() => return exit,
+            () = halt.wait() => {}
+        }
+        self.halted.cancel();
+        self.wait().await
     }
 
     /// Ends the child: `SIGTERM` to its group, its grace on tokio's clock,
