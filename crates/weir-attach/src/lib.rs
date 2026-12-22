@@ -22,7 +22,12 @@
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
-//!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+//!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store). The key is
+//!   read through the child call that the caller gives, [`Runs`], such as a
+//!   resident's children: the read is awaited, so it blocks no thread of the
+//!   caller's runtime, and each run of it ends at [`KEY_READ_FOR`] or the
+//!   caller's halt
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 //! - Each drive that the host makes has an id key, an Ed25519 key made on
 //!   the host, whose public half gives the drive's id, as the crate
 //!   `weir_drive_id` derives it (a-drive-keeps-the-id-it-was-made-with-for-life).
@@ -96,8 +101,8 @@
 //!   (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller).
 //!   weir checks no head here: a caller checks each with the key read and
 //!   the tree's crate, `weir_tree`.
-//! - The crate builds the signed upgrade for the host's version 1 socket.
-//!   The caller opens the socket; weir sends nothing for it.
+//! - The crate builds the signed upgrade for the host's version 1 socket,
+//!   once the host's key is read. The caller opens the socket; weir sends nothing for it.
 //! - [`check_statement`] checks a host's signed statement of an attach, a
 //!   connect or a sync from its fields, with the first word that its
 //!   caller gives, as a ledger's entry carries it. Its context comes from

@@ -48,7 +48,7 @@ the module that it changes up to what the code now does.
 
 ## 7. The crates' own words
 
-- [ ] 7.1 The crate docs in `crates/weir-resident/src/lib.rs` and `crates/weir-attach/src/lib.rs`, and the `description` of each of the three crates' `Cargo.toml` where it no longer holds, say that a child call has a limit and takes a halt, that a stop has a bound and writes its line first, that a take runs as one group, and that the host's key is read through the caller's child call. True when `devenv shell -- moon run root:lint-toml` passes.
+- [x] 7.1 The crate docs in `crates/weir-resident/src/lib.rs` and `crates/weir-attach/src/lib.rs`, and the `description` of each of the three crates' `Cargo.toml` where it no longer holds, say that a child call has a limit and takes a halt, that a stop has a bound and writes its line first, that a take runs as one group, and that the host's key is read through the caller's child call. True when `devenv shell -- moon run root:lint-toml` passes.
 
 ## Workflow follow-up
 
