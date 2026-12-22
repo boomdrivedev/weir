@@ -1,5 +1,5 @@
 //! The check of an event against its store as the cloud speaks it, as
-//! units: its size, its version and its maker, in the object's order
+//! units: its size, its name and its maker, in the object's order
 //! (commit-checks).
 
 use serde_json::{json, Value};
@@ -51,7 +51,7 @@ fn the_events_refused() {
             None,
             "v2.NoteWritten",
             letters(5),
-            Unfit::Unspoken { version: Some(2) },
+            Unfit::Unspoken,
         ),
         (
             "A name of no version",
@@ -59,7 +59,18 @@ fn the_events_refused() {
             None,
             "NoteWritten",
             letters(5),
-            Unfit::Unspoken { version: None },
+            Unfit::Unspoken,
+        ),
+        (
+            "An event that a spoken version gained",
+            Spoken {
+                names: &["v1.NoteWritten"],
+                ..test_store_spoken()
+            },
+            None,
+            "v1.NoteArchived",
+            json!({"id": "note-0a1b2c3d"}),
+            Unfit::Unspoken,
         ),
         (
             "Arguments the version refuses",
@@ -76,14 +87,26 @@ fn the_events_refused() {
             }),
         ),
         (
+            "A property the version lacks",
+            test_store_spoken(),
+            None,
+            "v1.NoteWritten",
+            json!({"id": "note-0a1b2c3d", "text": "Milk.", "mood": "calm"}),
+            Unfit::Schema(Refused::Failed {
+                name: "v1.NoteWritten".to_string(),
+                failures: vec![Failure {
+                    at: String::new(),
+                    keyword: "additionalProperties".to_string(),
+                }],
+            }),
+        ),
+        (
             "An event the version does not hold",
             test_store_spoken(),
             None,
             "v1.NoteDeleted",
             json!({"id": "note-0a1b2c3d"}),
-            Unfit::Schema(Refused::Unknown {
-                name: "v1.NoteDeleted".to_string(),
-            }),
+            Unfit::Unspoken,
         ),
         (
             "An event made by another",
@@ -113,6 +136,10 @@ fn the_events_refused() {
             "{scenario}"
         );
     }
+    assert_eq!(
+        Unfit::Unspoken.to_string(),
+        "its name is none of the event names that the cloud speaks for the store"
+    );
 }
 
 #[test]

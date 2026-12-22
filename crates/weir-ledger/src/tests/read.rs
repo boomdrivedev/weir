@@ -30,11 +30,11 @@ use crate::events::{self, v1, v3, Event};
 use crate::{schema, spoken, At, Behind, Ledger, Principal, Teams, Unread};
 use weir_resident::kit::cloud::TOKEN;
 
-/// The ledger as a test commits to it: every version of the pinned copy,
+/// The ledger as a test commits to it: every event of the pinned copy,
 /// with the generated check and no maker.
 fn committing() -> Spoken {
     Spoken {
-        versions: events::VERSIONS,
+        names: events::NAMES,
         check: events::check,
         makers: &[],
     }
@@ -269,6 +269,30 @@ fn a_copy_opened_with_a_schema_of_the_tools_own() {
             ]
         );
         assert_release_with_m1(scene.ledger().teams());
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_team_event_with_a_property_that_weirs_definition_lacks() {
+    runtime().block_on(async {
+        let [(make, mut made), add] = <[_; 2]>::try_from(release_with_m1()).unwrap();
+        made["colour"] = json!("red");
+        assert!(
+            events::check(make, &made).is_err(),
+            "weir's definition holds `colour`"
+        );
+        let scene = taken_over(vec![(make, made.clone()), add]).await;
+        let logged = scene.copy.events(&[make]).unwrap();
+        assert_eq!(logged[0].args, made);
+        let ledger = scene.ledger();
+        assert_eq!(ledger.head().size, 2);
+        assert_eq!(ledger.stop(), None);
+        assert_release_with_m1(ledger.teams());
+        let keys = ledger
+            .keys(&Principal::Member(member(1)), At::Head)
+            .unwrap();
+        assert_eq!(keys.stale, None);
         scene.end().await;
     });
 }

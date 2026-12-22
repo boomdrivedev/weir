@@ -9,7 +9,6 @@
     Debug
 )]
 #[event(name = "v1.NoteArchived")]
-#[serde(deny_unknown_fields)]
 pub struct NoteArchived {
     pub id: NoteId,
 }
@@ -42,7 +41,6 @@ impl ::std::convert::From<::std::string::String> for NoteId {
     Debug
 )]
 #[event(name = "v1.NoteWritten")]
-#[serde(deny_unknown_fields)]
 pub struct NoteWritten {
     pub id: NoteId,
     pub text: ::std::string::String,

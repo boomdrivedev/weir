@@ -173,9 +173,13 @@ pub(crate) async fn judge(
     }
 }
 
-/// Commits `entry` to `store`, the event `lost` with weir's fields, through
-/// the store's own commit, so the store's check, its maker's rule and the
-/// commit's bound hold as for any commit.
+/// Commits `entry` to `store`, the event `lost` with weir's fields. It
+/// holds the arguments, as weir spells them, to the store's check before
+/// the tool's maker reads them, since the maker's read leaves out a field
+/// that the tool's event lacks
+/// (a-reader-ignores-properties-its-pinned-set-lacks). The store's own
+/// commit then holds the maker's input to its check, its maker's rule and
+/// its bound, as any commit.
 async fn recorded(store: &OpenStore, lost: Option<&Lost>, entry: Entry) -> Result<(), OpenError> {
     let id = || store.id().to_string();
     let Some(lost) = lost else {
@@ -190,7 +194,11 @@ async fn recorded(store: &OpenStore, lost: Option<&Lost>, entry: Entry) -> Resul
         event: lost.name.clone(),
         why,
     };
-    let input = (lost.input)(&lost.name, entry.args()).map_err(|why| refused(why.to_string()))?;
+    let args = entry.args();
+    store
+        .takes(&lost.name, &args)
+        .map_err(|why| refused(why.to_string()))?;
+    let input = (lost.input)(&lost.name, args).map_err(|why| refused(why.to_string()))?;
     store
         .commit(vec![input])
         .await

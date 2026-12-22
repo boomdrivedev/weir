@@ -13,6 +13,7 @@
 #[path = "fixtures/notes/rust/mod.rs"]
 mod notes;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use livestore_schema::Event;
@@ -78,11 +79,15 @@ fn written() -> Value {
 }
 
 #[test]
-fn an_unknown_field_is_refused() {
+fn an_unknown_field() {
     let mut json = written();
     json["colour"] = Value::from("red");
-    let read = serde_json::from_value::<notes::v1::NoteWritten>(json);
-    assert!(read.is_err(), "{read:?}");
+    json["author"]["nickname"] = Value::from("A");
+    json["body"]["language"] = Value::from("en");
+    let read = <notes::v1::NoteWritten as Event>::def()
+        .decode(&json)
+        .unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), written());
 }
 
 #[test]
@@ -109,6 +114,34 @@ fn a_text_past_its_pattern_reads_in_rust() {
 fn refused() -> serde_json::Map<String, Value> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/notes/refused.json");
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// The instances each event's check refuses for a property that the event's
+/// version lacks and for nothing else, by the event's name: each as given,
+/// and as read, without the property.
+fn ignored() -> BTreeMap<String, Vec<(Value, Value)>> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/notes/ignored.json");
+    let events: BTreeMap<String, Vec<BTreeMap<String, Value>>> =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    events
+        .into_iter()
+        .map(|(name, instances)| {
+            let pairs = instances
+                .into_iter()
+                .map(|instance| (instance["given"].clone(), instance["read"].clone()))
+                .collect();
+            (name, pairs)
+        })
+        .collect()
+}
+
+/// The instances the file of `name` refuses for more than a property that
+/// the event's version lacks.
+fn refused_past_a_property(name: &str) -> Vec<Value> {
+    let ignored = &ignored()[name];
+    let mut instances = refused()[name].as_array().unwrap().clone();
+    instances.retain(|instance| ignored.iter().all(|(given, _)| given != instance));
+    instances
 }
 
 #[test]
@@ -214,17 +247,39 @@ fn an_example_read() {
 }
 
 #[test]
+fn a_property_that_the_version_lacks() {
+    let ignored = ignored();
+    for name in notes::NAMES {
+        let instances = &ignored[*name];
+        assert!(!instances.is_empty(), "{name} has no ignored property");
+        for (given, rest) in instances {
+            let held = notes::check(name, given);
+            assert!(
+                matches!(held, Err(weir_instance::Refused::Failed { .. })),
+                "{name} does not refuse {given}: {held:?}"
+            );
+            let event = notes::Event::read(name, given.clone())
+                .unwrap_or_else(|error| panic!("{name} does not read {given}: {error}"));
+            assert_eq!(event.name(), *name);
+            assert_eq!(event.args(), *rest);
+        }
+    }
+}
+
+#[test]
 fn a_refused_instance_not_read() {
-    let instances = refused()["v1.NoteArchived"].as_array().unwrap().clone();
-    assert!(!instances.is_empty());
-    for instance in instances {
-        let checked = notes::check("v1.NoteArchived", &instance).unwrap_err();
-        assert!(
-            matches!(checked, weir_instance::Refused::Failed { .. }),
-            "{checked:?}"
-        );
-        let read = notes::Event::read("v1.NoteArchived", instance);
-        assert_eq!(read, Err(checked));
+    for name in notes::NAMES {
+        let instances = refused_past_a_property(name);
+        assert!(!instances.is_empty(), "{name} has no refused instance");
+        for instance in instances {
+            let checked = notes::check(name, &instance).unwrap_err();
+            assert!(
+                matches!(checked, weir_instance::Refused::Failed { .. }),
+                "{checked:?}"
+            );
+            let read = notes::Event::read(name, instance);
+            assert_eq!(read, Err(checked));
+        }
     }
 }
 
@@ -281,9 +336,18 @@ fn written_and_read_back() {
 
 #[test]
 fn a_written_form_of_refused_arguments() {
-    for instance in refused()["v1.NoteArchived"].as_array().unwrap() {
+    let instances = refused_past_a_property("v1.NoteArchived");
+    assert!(!instances.is_empty());
+    for instance in instances {
         let form = serde_json::json!({"name": "v1.NoteArchived", "args": instance});
         let read = serde_json::from_value::<notes::Event>(form);
         assert!(read.is_err(), "{read:?}");
     }
+}
+
+#[test]
+fn a_written_form_with_a_third_field() {
+    let form = serde_json::json!({"name": "v1.NoteArchived", "args": archived(), "by": "Ada"});
+    let read = serde_json::from_value::<notes::Event>(form);
+    assert!(read.is_err(), "{read:?}");
 }
