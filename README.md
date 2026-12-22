@@ -61,7 +61,7 @@ public, and none knows which tool or host uses it. None keeps state but
 | `.github/workflows/` | sluice's pool, `sluice.yml` and `sluice-pr.yml`, whose run pushes each build's cache entry to timber's store, and `timber.yml`, timber's one workflow, which publishes each landing of `main` by timber's action |
 
 ```sh
-sluice exec main   # the gate's checks, check-static and check-fast: format, the commit hooks, the specs, the open changes as they would archive and each crate's checks, through moon
+sluice exec main   # the gate's checks, check-static and check-fast: format, the commits' messages, the specs, the open changes as they would archive and each crate's checks, through moon
 ```
 
 ## Releases

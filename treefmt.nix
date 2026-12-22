@@ -6,14 +6,13 @@
 
   # What no formatter owns, each with its reason.
   settings.excludes = [
-    # Markdown: no formatter the gate runs reads it (no-task-reads-markdown).
-    # OpenSpec's Claude Code skills and commands under .claude are kept as
-    # the pinned openspec writes them (`write-openspec-claude.sh`;
-    # weirs-devenv-declares-its-mcp-servers).
+    # Markdown, which no formatter the gate runs reads.
     "*.md"
     # Written by cargo, devenv and pnpm in their own layouts.
     "*.lock"
     "pnpm-lock.yaml"
+    ".mcp.json"
+    ".claude/settings.json"
     # The two license texts, each kept as issued
     # (each-tool-is-licensed-mit-or-apache-2-0).
     "LICENSE-MIT"
@@ -102,34 +101,20 @@
   programs.rustfmt.enable = true;
   programs.rustfmt.edition = "2021";
 
-  # The shell scripts, laid out by shfmt, and the Nix files by nixfmt.
-  # Their linters, shellcheck and deadnix, are moon tasks of their own,
-  # root:lint-shell and root:lint-nix
-  # (each-language-with-a-linter-has-a-lint-task-of-its-own).
+  # Formatters alone: each language's linter is a moon task of its own.
   programs.shfmt.enable = true;
   programs.shfmt.indent_size = 2;
   programs.nixfmt.enable = true;
 
-  # The TOML, laid out by taplo, and the YAML by yamlfmt. Their linters,
-  # taplo lint and yamllint, are root:lint-toml and root:lint-yaml.
-  # .prototools is TOML and .versionrc convco's YAML, under names with no
-  # extension.
   programs.taplo.enable = true;
   settings.formatter.taplo.includes = [ ".prototools" ];
   programs.yamlfmt.enable = true;
-  settings.formatter.yamlfmt.includes = [ ".versionrc" ];
   programs.yamlfmt.settings.formatter = {
     type = "basic";
     retain_line_breaks_single = true;
   };
 
-  # The TypeScript and the JSON, laid out by Biome, devenv.nix's, with the
-  # root's biome.json, the cloud's formatter settings: the one
-  # configuration the TypeScript part's format and lint tasks read too, so
-  # the hook, root:format and each part hold a file to one Biome. It runs
-  # Biome's formatter alone; Biome's lint is root:lint-json for the JSON and
-  # schema-effect:lint for the TypeScript
-  # (each-language-with-a-linter-has-a-lint-task-of-its-own).
+  # By the root's biome.json, which schema-effect's format reads too.
   settings.formatter.biome = {
     command = lib.getExe pkgs.biome;
     options = [
