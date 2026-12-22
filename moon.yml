@@ -10,9 +10,23 @@ tasks:
     command: 'pnpm install --frozen-lockfile'
     inputs: ['/package.json', '/pnpm-workspace.yaml', '/pnpm-lock.yaml', '/packages/*/package.json', '@group(ignored)', '/.prototools']
     options: {runFromWorkspaceRoot: true, cache: false}
-  # A tracked file that no formatter claims and no exclude names fails it.
+  # treefmt --ci writes each file that it would format, so it runs in a copy of
+  # the tracked files, as they are on the disk, and the task writes no file of
+  # the checkout (a-check-leaves-each-tracked-file-as-it-found-it). The diff is
+  # against a second copy, so it holds no uncommitted change of the checkout.
+  # The copy is no git repository, so the task names proto's home for
+  # devenv.nix's rustfmt. A tracked file that no formatter claims and no exclude
+  # names fails it.
   format:
-    command: 'treefmt --ci'
+    script: |
+      PROTO_HOME="$(git rev-parse --path-format=absolute --git-common-dir)/proto" || exit 1
+      export PROTO_HOME
+      copy=$(mktemp -d) || exit 1
+      trap 'rm -rf "$copy"' EXIT
+      mkdir "$copy/a" "$copy/b" || exit 1
+      git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$copy/a" || exit 1
+      cp -RP "$copy/a/." "$copy/b" || exit 1
+      (cd "$copy/b" && treefmt --ci) || { cd "$copy" && git --no-pager diff --no-index --no-prefix a b; exit 1; }
     inputs: ['/**/*', '@group(ignored)']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
@@ -56,22 +70,12 @@ tasks:
     inputs: ['/cliff.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true, cache: false}
-  specs:
-    command: 'openspec validate --specs --strict --no-interactive'
-    env: {OPENSPEC_TELEMETRY: '0', OPENSPEC_NO_UPDATE_CHECK: '1'}
-    inputs: ['/openspec/specs/**/*', '@group(ignored)', '/openspec/config.yaml', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  # Each open change, as it would archive.
-  changes:
-    command: 'sh check-changes.sh'
-    inputs: ['/openspec/changes/**/*', '!/openspec/changes/archive/**/*', '/openspec/specs/**/*', '@group(ignored)', '/openspec/config.yaml', '/check-changes.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
-    options: {runFromWorkspaceRoot: true}
-  changes-cases:
-    command: 'sh check-changes-cases.sh'
-    inputs: ['/check-changes.sh', '/check-changes-cases.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+  # The specs and each open change, by the program that plugin-openspec gives.
+  # devenv's files pin it and openspec.
+  openspec:
+    command: 'check-openspec'
+    inputs: ['/openspec/**/*', '@group(ignored)', '/devenv.nix', '/devenv.yaml', '/devenv.lock']
+    tags: [check-openspec]
     options: {runFromWorkspaceRoot: true}
   # timber's policy, the gate's and the workflows, against the spec versioning.
   release:
