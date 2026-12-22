@@ -48,15 +48,16 @@ jobs:
     permissions:
       contents: read
     steps:
-      # sluice's action at its release v1.0.0, 1d8f0b5, by its full hash,
-      # since the action has no tag v1 yet: it installs sluice-a70d071,
-      # checked by its digest, and proto, since the pool names no setup
-      # (.config/sluice.toml says why), and runs the claimed run on the
-      # run's own machine
+      # sluice's action at its release v2.0.0, 75d2ebb, by its full hash,
+      # since the action has no tag v2 yet: it installs sluice-aa6d00d,
+      # checked by its digest, and the setup that the pool names, proto
+      # (.config/sluice.toml says why), at the release and the digest that
+      # sluice's own answer gives, and runs the claimed run on the run's
+      # own machine
       # (`a-pools-runner-holds-the-sandbox-as-the-runs-own-machine`). Its
       # post step releases the checkout and keeps the run's report as the
       # artifact sluice-run, which the sign job signs.
-      - uses: boomdrivedev/sluice-action@1d8f0b597d684172bf3a7cf15592889d1210b481
+      - uses: boomdrivedev/sluice-action@75d2ebbfb17e05ddce3367d74c13dc93c9114bbe
         id: sluice
         # sluice: your own steps, after the checks, in $SLUICE_CHECKOUT
         # sluice: end of your own steps
@@ -74,8 +75,8 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       # This step installs a build of a70d071, a commit of sluice that has
       # not landed, published as the prerelease sluice-a70d071 and given no
-      # version (`a-versions-tag-names-the-commit-that-main-landed`), the
-      # build sluice's action at 1d8f0b5 installs in the run job. sluice's
+      # version (`a-versions-tag-names-the-commit-that-main-landed`), while
+      # sluice's action installs sluice-aa6d00d in the run job. sluice's
       # release is stuck, and its fix lands only through sluice's own pool,
       # so this workflow runs the fix build, its SHA-256 checked before it
       # is extracted
@@ -155,8 +156,8 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       # This step installs a build of a70d071, a commit of sluice that has
       # not landed, published as the prerelease sluice-a70d071 and given no
-      # version (`a-versions-tag-names-the-commit-that-main-landed`), the
-      # build sluice's action at 1d8f0b5 installs in the run job. sluice's
+      # version (`a-versions-tag-names-the-commit-that-main-landed`), while
+      # sluice's action installs sluice-aa6d00d in the run job. sluice's
       # release is stuck, and its fix lands only through sluice's own pool,
       # so this workflow runs the fix build, its SHA-256 checked before it
       # is extracted
