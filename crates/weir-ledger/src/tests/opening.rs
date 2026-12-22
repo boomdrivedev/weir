@@ -4,6 +4,7 @@
 //! speaks it, and the tool's build (ledger-teams, "weir gives the opening
 //! of an account's ledger copy").
 
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -20,7 +21,7 @@ use weir_schema::Mark;
 
 use super::{at, build, folders, ledger_schema, made, runtime, team, ACCOUNT};
 use crate::events::{self, v3, Event};
-use crate::{opening, schema, spoken, SPOKEN};
+use crate::{opening, schema, spoken};
 
 /// The host that the tests' `host.toml` attaches to [`ACCOUNT`].
 const HOST: &str = "hst-21fe31dfa154a261626bf854046fd227";
@@ -77,15 +78,6 @@ async fn copy_of(root: &Path, tasks: &Tasks) -> OpenStore {
     .expect("the copy opens")
 }
 
-/// Each version of the ledger's schema in the pinned copy, with its mark.
-fn marks() -> Vec<(u32, Option<Mark>)> {
-    ledger_schema()
-        .versions
-        .iter()
-        .map(|version| (version.number, version.mark))
-        .collect()
-}
-
 #[test]
 fn the_copy_of_an_account() {
     let state = tempfile::tempdir().unwrap();
@@ -104,14 +96,22 @@ fn the_copy_of_an_account() {
 
 #[test]
 fn the_versions_the_cloud_speaks() {
-    let stable: Vec<u32> = marks()
-        .into_iter()
-        .filter(|(_, mark)| *mark == Some(Mark::Stable))
-        .map(|(number, _)| number)
+    let stable: BTreeSet<String> = ledger_schema()
+        .versions
+        .iter()
+        .filter(|version| version.mark == Some(Mark::Stable))
+        .flat_map(|version| {
+            version
+                .events
+                .iter()
+                .map(|event| format!("v{}.{}", version.number, event.name))
+        })
         .collect();
-    assert_eq!(SPOKEN, [1, 2, 3]);
-    assert_eq!(SPOKEN, stable.as_slice());
-    assert_eq!(spoken().versions, SPOKEN);
+    let names = spoken().names;
+    assert!(!names.is_empty());
+    assert_eq!(names.len(), stable.len(), "{names:?}");
+    let spoken: BTreeSet<String> = names.iter().map(ToString::to_string).collect();
+    assert_eq!(spoken, stable);
 }
 
 #[test]

@@ -42,6 +42,8 @@ mod kit;
 mod ledger_head;
 mod names;
 #[cfg(feature = "kit")]
+mod new_set;
+#[cfg(feature = "kit")]
 mod restored;
 mod run;
 mod sync;
@@ -122,11 +124,11 @@ fn notes_check(name: &str, _: &Value) -> Result<(), Refused> {
     }
 }
 
-/// The tests' store as the cloud speaks it: version 1, the tests' check,
-/// and no event that names its maker.
+/// The tests' store as the cloud speaks it: `v1.NoteWritten` alone, the
+/// tests' check, and no event that names its maker.
 pub(crate) fn spoken() -> Spoken {
     Spoken {
-        versions: &[1],
+        names: &["v1.NoteWritten"],
         check: notes_check,
         makers: &[],
     }
@@ -187,13 +189,13 @@ pub(crate) fn test_store() -> SchemaBuilder {
         })
 }
 
-/// The test store as the cloud speaks it: each version of its generated
+/// The test store as the cloud speaks it: each event name of its generated
 /// Rust, its generated check, and no event that names its maker, as the
 /// cloud's test store has none.
 #[cfg(feature = "kit")]
 pub(crate) fn test_store_spoken() -> Spoken {
     Spoken {
-        versions: test_store::VERSIONS,
+        names: test_store::NAMES,
         check: test_store::check,
         makers: &[],
     }

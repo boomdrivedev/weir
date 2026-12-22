@@ -709,9 +709,10 @@ pub struct Opening {
     /// [`BUILD_TABLE`] to it at the opening, and builds it
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub schema: SchemaBuilder,
-    /// The store as the cloud speaks it: the versions that the cloud
-    /// speaks, the store's check, and the field of each event that names
-    /// its maker.
+    /// The store as the cloud speaks it: the names of the events that the
+    /// cloud speaks, the store's check, and the field of each event that
+    /// names its maker
+    /// (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
     pub spoken: Spoken,
     /// The path of `host.toml` and where the store's sync tokens come
     /// from, or `None` for a tool that never syncs through `host.toml`.
@@ -767,8 +768,11 @@ pub struct Lost {
     /// arguments, as the store's generated Rust reads an event and gives
     /// its input: `Event::read(name, args)` and then its `input`. LiveStore
     /// builds an event's input only from a typed event, so weir takes the
-    /// tool's type of the entry to commit the arguments that it spells. The
-    /// maker's refusal refuses the entry, as the store's check does.
+    /// tool's type of the entry to commit the arguments that it spells.
+    /// weir has held the arguments, as it spells them, to the store's check
+    /// before it calls the maker, so a field that the tool's event lacks
+    /// refuses the entry, though the maker's read would leave it out. The
+    /// maker's refusal refuses the entry too.
     pub input: fn(&str, Value) -> Result<EventInput, Refused>,
 }
 
@@ -1373,6 +1377,12 @@ impl OpenStore {
         parts(&self.parts)
             .as_ref()
             .map(|(_, leader)| leader.clone())
+    }
+
+    /// Holds the arguments `args` of the event `name` to the store's check
+    /// alone, as its tool gives it.
+    pub(crate) fn takes(&self, name: &str, args: &Value) -> Result<(), Refused> {
+        (self.spoken.check)(name, args)
     }
 
     /// Commits `events` as one batch, all or none, and returns once the

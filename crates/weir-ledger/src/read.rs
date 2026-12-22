@@ -14,7 +14,8 @@
 //! 3. It walks the events in the log's order. An event whose name weir's
 //!    pinned definition lacks ends the walk just before it, as a [`Stop`]
 //!    (each-event-is-critical-unless-its-schema-marks-it-skippable). Any
-//!    other event is read through its version's check and classed: a team
+//!    other event is read without each property that its version lacks, the
+//!    rest held to the version's check, and classed: a team
 //!    event goes to the team fold, a key event to the key fold and a store's
 //!    head to the heads. The first fault of any kind refuses the whole read,
 //!    [`Unread::Entry`], so no team, no key and no head comes from a copy
@@ -421,7 +422,12 @@ impl Ledger {
     /// The one read of the ledger copy `copy`, from its first entry up to
     /// the last head that it took, with the tool's `words`, as the
     /// module's steps give it. It counts no entry past that head, whether
-    /// the object took the later entry or it waits on the host.
+    /// the object took the later entry or it waits on the host. It reads
+    /// each event without each property that weir's pinned definition
+    /// lacks, which neither refuses the copy nor marks an answer stale. The
+    /// head's root and each entry's digest are of the event as the log
+    /// holds it, with the property
+    /// (a-reader-ignores-properties-its-pinned-set-lacks).
     pub fn read(copy: &OpenStore, words: &Words) -> Result<Ledger, Unread> {
         let store = copy.id().to_string();
         if *copy.backend() == Backend::None {

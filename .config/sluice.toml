@@ -1,48 +1,18 @@
-# sluice gates every merge into a bolt and onto main: the checks moon
-# tags, in weir's devenv shell, and the two Linux archives of weir, each
-# built on the pool on its own system. main and the bolts live on GitHub:
-# every round fetches them from origin and forms on what it holds, and a
-# landing is a leased push as the host's [forge] app. crew makes each bolt
-# there with `sluice branch create`. root:release holds this file to the
-# spec versioning (check-release.sh).
 [tests]
 runner = "moon"
 toolchain = ["devenv", "print-dev-env"]
 
-# deneb, where the sessions run and submit, signing as sessions with its
-# own key, as sluice's own policy names it. Its runs are of macos-arm64
-# alone, so it never takes an archive's run, which only the pool's runner
-# of the archive's system can build. Naming a signer keeps every branch
-# with a remote on it, its state there beside the branch, so the host that
-# keeps main on origin takes main's pull requests in.
+# deneb signs its runs with its own key. It claims macos-arm64 alone, so it
+# never takes an archive's run, which only the pool can build.
 [signers.sessions]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 systems = ["macos-arm64"]
 
-# Every branch requires the tasks tagged check-static, each project's
-# format, lint and typecheck, and those tagged check-fast, the tree's fast
-# checks and each crate's tests, for the projects a candidate affects. The
-# fast layer is in the gate: the person, 2026-12-18: "Agents shouldn't be
-# running by hand. They need to be part of the merge sluice gate and then
-# they could run by hand using `sluice exec`". So an agent runs the gate's
-# layers before a submit with `sluice exec`. No slow tier is in any gate of
-# a boomdrive kit: the user, 2026-12-03: "we do not want the slow tests
-# running anywhere".
-#
-# Every branch requires the two dist tasks too, which build weir's Linux
-# archives: a bolt's merge builds the same files as a merge into main, so
-# every version, a bolt's or main's, carries its archives
-# (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
-# Each goes to the pool on its own system, by systems_for and [place], and
-# the gate trusts forge, the pool's signer, beside sessions, so it counts
-# the pool's verdicts of them, which timber's publish takes. #check-static
-# and #check-fast run on the hosts, deneb, macos-arm64, as [place] and the
-# branch's systems name them.
-# A pool run installs proto's pins, cargo-zigbuild built from crates.io
-# among them, and then builds weir with --release from a cold cache, so
-# each branch gives a run timber's time limit, 20m.
+# A bolt builds the archives too, so each of its versions carries the files a
+# version of main does. A pool run builds cargo-zigbuild and weir from a cold
+# cache, so each branch gives a run 20m.
 [branches."bolt/*"]
-required = [
+require = [
   "#check-static",
   "#check-fast",
   "weir:dist-x86_64-linux",
@@ -61,7 +31,7 @@ remote = "origin"
 "weir:dist-aarch64-linux" = ["linux-arm64"]
 
 [branches.main]
-required = [
+require = [
   "#check-static",
   "#check-fast",
   "weir:dist-x86_64-linux",
@@ -82,56 +52,23 @@ reviews = 0
 "weir:dist-x86_64-linux" = ["linux-x64"]
 "weir:dist-aarch64-linux" = ["linux-arm64"]
 
-# The systems a run says it ran on: deneb's, and the pool's two, each the
-# system of one Linux archive. No gate builds a macOS archive, which weir
-# does not publish: a publish takes each archive from the cache entry its
-# build pushed to timber's store, and no macOS build of timber that
-# timber-action takes can push one.
 [systems]
 macos-arm64 = { os = "macos", arch = "aarch64" }
 linux-x64 = { os = "linux", arch = "x86_64" }
 linux-arm64 = { os = "linux", arch = "aarch64" }
 
-# weir's Actions pool, on GitHub's runners: the workflow
-# .github/workflows/sluice.yml on main signs its runs by its own identity,
-# and each run of a pull request's head that .github/workflows/sluice-pr.yml
-# makes (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`).
-# timber's policy accepts a version on its verdicts of the archives
-# (.config/timber.toml).
 [signers.forge]
 github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 
-# The pool that builds the Linux archives, each on a runner of its system.
-# Its checks job pushes each build's cache entry to timber's store
-# (.github/workflows/sluice.yml). It names the setup of its machines from
-# sluice's list (`a-pool-names-the-setup-of-its-machines`): proto, which
-# sluice's action installs by its digest, and which installs .prototools'
-# pins, the Rust, the zig and the cargo-zigbuild that build the archives
-# (`the-linux-archives-build-with-zig-from-the-trees-pins@ec57965d6bd8`).
-# No check that the pool runs builds a Nix package, so its setup names
-# neither nix nor devenv
-# (`nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages@13f8d66e317d`).
-#
-# `action` is the commit that each step of sluice's action names, the run's
-# and the signature's, in both workflows, which `sluice init actions
-# --force` writes from it. sluice reads a workflow line by line against
-# what it writes, so the version stands here, beside the hash, and not at
-# each step.
+# `sluice init actions --force` writes `action`, a commit of sluice's action,
+# at each of its steps in both workflows. sluice reads them line by line, so
+# the version stands here and not at each step.
 [pools.forge]
 github = { workflow = ".github/workflows/sluice.yml", action = "75d2ebbfb17e05ddce3367d74c13dc93c9114bbe" } # v2.0.0
 signer = "forge"
 runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
 setup = "proto"
 
-# Where each check may run, by the name the gate requires it by
-# (`a-policy-lists-where-a-check-may-run@45e88444965b`). The person,
-# 2026-12-20: "Cheap on the host; Linux and heavy tests on GitHub's pool".
-# #check-static and #check-fast, the cheap layers, run on the hosts, deneb.
-# The two dist tasks run in the pool forge: they are the checks the gate
-# runs on a Linux system, and weir's one heavy tier, each building an
-# archive. weir has no Nix check and no other binary, archive or
-# end-to-end tier; root:lint-nix, deadnix's lint of the Nix files, is in
-# both cheap layers, on the hosts.
 [place]
 "#check-static" = ["hosts"]
 "#check-fast" = ["hosts"]

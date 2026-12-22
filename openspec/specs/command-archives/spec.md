@@ -96,9 +96,9 @@ The archive of the `weir` command line for each Linux system that the family's j
 
 ### Requirement: The toolchain pins the archives' tools
 
-`.prototools` SHALL list zig `0.17.1` and cargo-zigbuild `0.24.1`, the releases that sluice and timber list, and `rust-toolchain.toml` SHALL name the channel that `.prototools` pins for `rust` and list the targets `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`. `root:toolchain` SHALL fail, naming what it found, where either file differs or the zig or cargo-zigbuild on the host is another release (`tools-at-their-pinned-versions@274efe1244ff`).
+`.prototools` SHALL list zig `0.17.1` and cargo-zigbuild `0.24.1`, the releases that sluice and timber list, and `rust-toolchain.toml` SHALL name the channel that `.prototools` pins for `rust` and list the targets `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (`tools-at-their-pinned-versions@274efe1244ff`).
 
-#### Scenario: The pins as they land
+#### Scenario: A pool installs the pins
 
-- **WHEN** `root:toolchain` runs in weir's shell
-- **THEN** it passes, saying that `rust-toolchain.toml` lists the Linux archives' musl targets and that zig is `0.17.1` and cargo-zigbuild is `0.24.1`
+- **WHEN** a pool set up by proto alone installs what `.prototools` lists, and runs `weir:dist-x86_64-linux`
+- **THEN** `dist.sh` finds zig `0.17.1` and cargo-zigbuild `0.24.1`, and rustup the musl targets that `rust-toolchain.toml` lists

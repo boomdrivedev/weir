@@ -14,11 +14,23 @@
 //! value against its version through weir-instance
 //! (weir-instance-holds-the-one-check-of-a-value-against-its-version).
 //! A store's Rust holds `Event` too, one enum of each event of each
-//! version, which reads an event and gives its LiveStore input only once
-//! the event passes its check
-//! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
+//! version, which reads an event without each property that its version
+//! lacks, and gives its LiveStore input only once the event passes its
+//! check
+//! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant,
+//! a-reader-ignores-properties-its-pinned-set-lacks).
 //! Its check writes nothing, and fails where what a folder holds differs
 //! from what it would write.
+//!
+//! Its check holds each event's newest copy of a weir record in a store's
+//! schema to weir's one definition of the record, by its shape, and refuses
+//! a copy that differs or that names a weir format that weir does not
+//! define
+//! (each-stores-copy-of-a-weir-record-shape-is-held-to-weirs-one-definition).
+//! It holds no older copy, which a released version keeps
+//! (a-released-schema-version-only-grows) once a later one replaces the
+//! event (each-schema-version-holds-only-what-it-adds-replaces-or-drops),
+//! and no body of a schema of calls.
 //!
 //! It reads a published schema's folder as it stands: beside the version
 //! folders, the file `marks.json`, which marks each version beta or
@@ -65,6 +77,7 @@ mod compare;
 mod document;
 mod json;
 mod marks;
+mod records;
 mod release;
 mod rust;
 mod set;

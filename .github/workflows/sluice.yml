@@ -45,22 +45,9 @@ jobs:
       - uses: boomdrivedev/sluice-action@75d2ebbfb17e05ddce3367d74c13dc93c9114bbe
         id: sluice
       # sluice: your own steps, after the checks, in $SLUICE_CHECKOUT
-      # Each build that the checks ran left with a pass, an archive among
-      # them, pushed to timber's store from the checkout they ran in, so a
-      # publish after the landing takes its cache entry and builds nothing
-      # (`a-publish-with-verdicts-asks-the-build-seam-for-nothing`), by
-      # timber's own action, which installs the timber release its v1 names
-      # on each of the pool's runners
-      # (`timbers-action-pushes-a-checks-jobs-cache-entries`). Its bindings
-      # name the store, the registry the repository's variable
-      # TIMBER_REGISTRY names, which the job's own token, given packages:
-      # write, reaches through a Docker configuration of the step's own.
-      # v1 is stuck at timber-9b50b2c, whose release names no macOS archive,
-      # so the step names timber-action's v1.1.0 by its commit's full hash,
-      # whose release file names timber's fix build timber-e6edd1c, each
-      # archive checked by its SHA-256
-      # (`a-tools-workflows-run-its-release-or-a-stuck-releases-fix-build@d0b19605ecdb`).
-      # The line goes back to `@v1` once v1 moves.
+      # Pushes each archive to timber's store, where a publish takes it. v1.1.0,
+      # by its hash, while v1 is stuck at a timber with no macOS archive. The
+      # line goes back to `@v1` once v1 moves.
       - uses: boomdrivedev/timber-action/push@80a7b3ab2dbf9746b7fea6bd0ac36c1e24b8348b
         if: ${{ !cancelled() && steps.sluice.outputs.checkout != '' }}
         with:

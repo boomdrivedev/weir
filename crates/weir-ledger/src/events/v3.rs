@@ -69,7 +69,6 @@ impl ::std::convert::From<::std::string::String> for Drive {
     Debug
 )]
 #[event(name = "v3.DriveAccessGranted")]
-#[serde(deny_unknown_fields)]
 pub struct DriveAccessGranted {
     ///When the grant was written.
     pub at: ::std::string::String,
@@ -96,7 +95,6 @@ pub struct DriveAccessGranted {
     Debug
 )]
 #[event(name = "v3.DriveAccessRemoved")]
-#[serde(deny_unknown_fields)]
 pub struct DriveAccessRemoved {
     ///When the removal was written.
     pub at: ::std::string::String,
@@ -180,7 +178,6 @@ impl ::std::convert::From<::std::string::String> for HostKey {
     Debug
 )]
 #[event(name = "v3.HostKeyRegistered")]
-#[serde(deny_unknown_fields)]
 pub struct HostKeyRegistered {
     ///When the registration was written.
     pub at: ::std::string::String,
@@ -208,7 +205,6 @@ pub struct HostKeyRegistered {
     Debug
 )]
 #[event(name = "v3.LocalDomainJoined")]
-#[serde(deny_unknown_fields)]
 pub struct LocalDomainJoined {
     ///When the join was written.
     pub at: ::std::string::String,
@@ -327,7 +323,7 @@ impl ::std::convert::From<::std::string::String> for Signature {
 }
 ///A host's signature of one call by its key, and what that call's context binds beside the key, from which every copy rebuilds the bytes it signed: `boomdrive.v1` and the call's name, then each field after a NUL byte.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(tag = "call", deny_unknown_fields)]
+#[serde(tag = "call")]
 pub enum Signed {
     ///The host's attach: its context is `boomdrive.v1 attach`, the origin, the code's digest and the key's 32 bytes.
     #[serde(rename = "attach")]
@@ -459,7 +455,6 @@ impl ::std::convert::From<::std::string::String> for TeamDescription {
     Debug
 )]
 #[event(name = "v3.TeamMade")]
-#[serde(deny_unknown_fields)]
 pub struct TeamMade {
     ///When the make was written.
     pub at: ::std::string::String,
@@ -483,7 +478,6 @@ pub struct TeamMade {
     Debug
 )]
 #[event(name = "v3.TeamMemberAdded")]
-#[serde(deny_unknown_fields)]
 pub struct TeamMemberAdded {
     ///When the addition was written.
     pub at: ::std::string::String,
@@ -507,7 +501,6 @@ pub struct TeamMemberAdded {
     Debug
 )]
 #[event(name = "v3.TeamMemberRemoved")]
-#[serde(deny_unknown_fields)]
 pub struct TeamMemberRemoved {
     ///When the removal was written.
     pub at: ::std::string::String,
@@ -551,7 +544,6 @@ impl ::std::convert::From<::std::string::String> for TeamName {
     Debug
 )]
 #[event(name = "v3.TeamRemoved")]
-#[serde(deny_unknown_fields)]
 pub struct TeamRemoved {
     ///When the removal was written.
     pub at: ::std::string::String,
@@ -573,7 +565,6 @@ pub struct TeamRemoved {
     Debug
 )]
 #[event(name = "v3.TeamRenamed")]
-#[serde(deny_unknown_fields)]
 pub struct TeamRenamed {
     ///When the rename was written.
     pub at: ::std::string::String,

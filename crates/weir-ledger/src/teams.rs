@@ -252,15 +252,19 @@ impl TeamFold {
 
 impl Teams {
     /// The teams of the team events `entries`, each `(number, name, args)`
-    /// in the log's order: each read through its version's check, the
-    /// generated `Event::read`, and folded in order. An entry of an event
-    /// that is no team event is passed over. It refuses the whole copy
-    /// with [`Unread::Entry`] at the first entry that its check refuses or
+    /// in the log's order: each read through the generated `Event::read`,
+    /// without each property that its version lacks and with the rest held
+    /// to the version's check, and folded in order. An entry of an event
+    /// that is no team event is passed over. It computes no digest: the
+    /// digests of [`Ledger::read`](crate::Ledger::read) are of the event as
+    /// the log holds it. It refuses the whole copy with
+    /// [`Unread::Entry`] at the first entry whose rest its check refuses or
     /// that comes out of its team's order: a make of a team made already,
     /// an event of a team never made or removed, a name that another
     /// standing team holds, an addition of a member on the team, or a
     /// removal of one not on it
-    /// (weir-ledger-reads-each-teams-members-from-the-copys-log,
+    /// (a-reader-ignores-properties-its-pinned-set-lacks,
+    /// weir-ledger-reads-each-teams-members-from-the-copys-log,
     /// a-ledger-copy-whose-team-events-do-not-fold-answers-no-team).
     pub fn fold<I>(entries: I) -> Result<Teams, Unread>
     where

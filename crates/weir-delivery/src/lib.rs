@@ -10,7 +10,10 @@
 //! The crate holds the four events, `Delivery`, `Handover`, `Confirmation`
 //! and `Known`, of the formats `weir-delivery/3`, `weir-handover/1`,
 //! `weir-confirmation/3` and `weir-known/1`, none holding a number
-//! (a-deliverys-records-name-four-formats); their two spellings, JSON as
+//! (a-deliverys-records-name-four-formats); `DEFINITIONS`, the one
+//! definition of each as JSON Schema, which each store's copy is held to
+//! (each-stores-copy-of-a-weir-record-shape-is-held-to-weirs-one-definition);
+//! their two spellings, JSON as
 //! each event's arguments in its tool's store and recutils as the pack's
 //! cases hold them at rest; the calls `record`, `deliver`, `confirm` and
 //! `pending`; `read_after`, the read after a position of a reader with
@@ -32,6 +35,7 @@
 #![deny(missing_docs)]
 
 mod calls;
+mod definitions;
 mod event;
 pub mod json;
 mod log;
@@ -42,6 +46,7 @@ mod store;
 mod text;
 
 pub use calls::{confirm, deliver, record, Confirmed, Delivered, Recorded, Refusal};
+pub use definitions::DEFINITIONS;
 pub use event::{
     Confirmation, Delivery, Event, Handover, Known, Numbered, Position, CONFIRMATION, DELIVERY,
     HANDOVER, KNOWN,

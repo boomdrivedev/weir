@@ -3666,6 +3666,7 @@ dependencies = [
  "serde_json",
  "time",
  "weir-capture",
+ "weir-instance",
 ]
 
 [[package]]
@@ -3693,6 +3694,7 @@ name = "weir-instance"
 version = "0.0.0"
 dependencies = [
  "jsonschema 0.60.1",
+ "proptest",
  "serde_json",
 ]
 
@@ -3820,6 +3822,7 @@ dependencies = [
  "time",
  "typify",
  "weir-branch",
+ "weir-delivery",
  "weir-instance",
 ]
 
