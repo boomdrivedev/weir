@@ -3,15 +3,18 @@
 The work on `change/a-kind-names-its-change-reader-in-weirs-kind-format` at
 `c667962b`, against `bolt/weirs-kinds-name-their-change-reader` at
 `14a63bb7`, the change's own commits being those after `69cb5c1c`, `main`.
-The work holds against its specs. The checks failed on two tasks that this
-host cannot run, so the change is not archived.
+The work holds against its specs, and the change is fit to archive: every
+check that this host can run passed, and the two that it cannot, the dist
+checks, do not count here, by the ruling below.
 
 ## The checks
 
 `sluice exec bolt/weirs-kinds-name-their-change-reader`, run once in the
 place at `c667962b`, with no command after it: **failed**, exit 1, 104 tasks
-completed and 2 failed. `weir:dist-aarch64-linux` and
-`weir:dist-x86_64-linux` failed, each in its own words:
+completed and 2 failed. The two dist checks, `weir:dist-aarch64-linux` and
+`weir:dist-x86_64-linux`, did not run on this host: each was started,
+refused the host before it built anything, and so counts as failed in that
+run, in its own words:
 
 - `dist: the archive for aarch64-linux is built on aarch64-linux alone, and this host is aarch64-darwin; it packed nothing`
 - `dist: the archive for x86_64-linux is built on x86_64-linux alone, and this host is aarch64-darwin; it packed nothing`
@@ -26,12 +29,17 @@ both to the pool, `forge`, and a run held to such a policy leaves them out.
 The bolt is behind `main`. Nothing in this change's work touches the policy,
 `crates/weir/dist.sh` or the two tasks. Neither archive was built here.
 
+The ruling, boomdrive-planner's on boomdrive-ops' reading: "These two
+failures do not count here: a Linux archive is built on GitHub's machines
+alone, and both are built and checked there at the merge into the bolt."
+
 ## OpenSpec
 
 - `openspec instructions apply --change <this change> --json`: `all_done`,
   9 of 9 tasks.
 - `openspec validate <this change> --strict`: valid.
-- `openspec archive`: not run, since the checks failed.
+- `openspec archive <this change> --yes`: run after this report, on the
+  ruling above.
 
 ## Requirements and scenarios
 
