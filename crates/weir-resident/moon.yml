@@ -31,7 +31,8 @@ tasks:
     options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
   # No layer: it needs a checkout of the private cloud and serves a stage
   # (cloud.sh). It reads WEIR_RESIDENT_CLOUD_TREE, WEIR_RESIDENT_WORD,
-  # WEIR_RESIDENT_SCHEME, WEIR_RESIDENT_SERVE and WEIR_RESIDENT_STOP.
+  # WEIR_RESIDENT_SCHEME, WEIR_RESIDENT_SERVE, WEIR_RESIDENT_STOP and
+  # WEIR_RESIDENT_MAKE_DRIVES.
   cloud:
     command: 'sh crates/weir-resident/cloud.sh'
     options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
