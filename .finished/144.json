@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 144,
+  "branch": "bolt/weir-reads-what-its-pinned-set-lacks",
+  "head": "c0d18089f822987652bc9410e9d569abfe4fcb36",
+  "from": {
+    "agent": "boomdrive-ops",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T10:08:16Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "64b65280d36b7fa76101007a3fdbc524ef1be021",
+    "on": "467eb1db1df7e3858cc960ffeaa8238dad62d40f",
+    "submissions": [
+      144
+    ]
+  },
+  "result": "passed",
+  "landed_as": "cc71062d6a49f296e632964321b7ae6abb104de5",
+  "subject": "the bolt takes weir's main",
+  "trace": "00-406109b0eafd203b65228a11e1b1c60e-399fd134c74cd8ca-01",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 179000,
+  "span": "00-406109b0eafd203b65228a11e1b1c60e-b3d37f55422d1343-01"
+}

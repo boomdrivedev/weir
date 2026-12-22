@@ -1,0 +1,37 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 145,
+  "branch": "bolt/weir-reads-what-its-pinned-set-lacks",
+  "head": "76a7a01ec568e9ac8dc9ca4107b78de2910941c4",
+  "from": {
+    "agent": "change/weir-schema-holds-each-copy-of-a-weir-record-shape-to-one-definition",
+    "worktree": "change/weir-schema-holds-each-copy-of-a-weir-record-shape-to-one-definition",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-schema-holds-each-copy-of-a-weir-record-shape-to-one-definition",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T11:04:51Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "2879e7ee3629f53b642b4de33fcdb408c50aabfc",
+    "on": "cc71062d6a49f296e632964321b7ae6abb104de5",
+    "submissions": [
+      145
+    ]
+  },
+  "result": "failed",
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-22T11:15:14Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 455000,
+  "runs_with_no_outcome": 19,
+  "span": "00-5184b1cbb3717317910ab4271ccfe8f5-14c45575e83a368a-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-22T11:12:27Z"
+  }
+}

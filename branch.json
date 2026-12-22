@@ -1,0 +1,24 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-reads-what-its-pinned-set-lacks",
+  "log": "sluice/log@1",
+  "base": "15065e08bbf5ae50dffed5ccbf671abb1292525e",
+  "verified": true,
+  "covered_by": {
+    "at": "15065e08bbf5ae50dffed5ccbf671abb1292525e",
+    "result": "passed",
+    "ran": 89,
+    "replayed": 1
+  },
+  "window": 4,
+  "next_place": 31,
+  "next_candidate": 5,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "15065e08bbf5ae50dffed5ccbf671abb1292525e",
+  "made_from": "main",
+  "kept": "2026-12-22T11:28:31Z"
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 146,
+  "branch": "bolt/weir-reads-what-its-pinned-set-lacks",
+  "head": "76a7a01ec568e9ac8dc9ca4107b78de2910941c4",
+  "from": {
+    "agent": "change/weir-schema-holds-each-copy-of-a-weir-record-shape-to-one-definition",
+    "worktree": "change/weir-schema-holds-each-copy-of-a-weir-record-shape-to-one-definition",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-schema-holds-each-copy-of-a-weir-record-shape-to-one-definition",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T11:15:14Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "2879e7ee3629f53b642b4de33fcdb408c50aabfc",
+    "on": "cc71062d6a49f296e632964321b7ae6abb104de5",
+    "submissions": [
+      146
+    ]
+  },
+  "result": "passed",
+  "landed_as": "aeaeed124b78980f529f53d9e3f131c6ab65fcf1",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 297000,
+  "span": "00-00dc1e74f031a575ccce07d902d5fcdc-38fa8beec3b27d1f-01"
+}
