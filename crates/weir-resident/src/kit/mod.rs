@@ -324,7 +324,7 @@ impl Kit {
         if let Some(children) = self.0.children.get() {
             children.kill_all();
         }
-        self.0.tasks.stop().await;
+        self.0.tasks.ended().await;
     }
 }
 

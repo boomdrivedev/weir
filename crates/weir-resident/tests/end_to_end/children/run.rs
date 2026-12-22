@@ -20,7 +20,7 @@ fn a_core_call_runs_its_child_on_the_edge() {
         let folder = children.folder().to_path_buf();
         let (version, held) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let mut git = Command::new("git");
                 git.arg("--version");
                 let version = Run::output(
@@ -61,7 +61,7 @@ fn a_core_call_that_holds_the_whole_blocking_pool_gets_its_answer() {
         let children = kit.children().await;
         let ended = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "echo answered"]);
                 Run::output(&children, Call::new("sh", sh, kit::LIMIT), &Halt::default()).unwrap()

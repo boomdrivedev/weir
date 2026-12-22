@@ -96,7 +96,7 @@ fn a_halt_during_a_residents_call() {
         let call = {
             let (children, call, halt) = (children.clone(), begins(&begun), halt.clone());
             kit.tasks()
-                .core(move || Run::output(&children, call, &halt).unwrap())
+                .core(move |_| Run::output(&children, call, &halt).unwrap())
         };
         let halts = async {
             while !begun.exists() {
@@ -118,7 +118,7 @@ fn a_halt_during_a_call_of_a_process_with_no_runtime() {
         let state = kit.state().to_path_buf();
         let (ended, left) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let (begun, halt) = (state.join("begun"), Halt::default());
                 let ended = std::thread::scope(|threads| {
@@ -166,7 +166,7 @@ fn a_call_begun_with_its_halt_set() {
         let (state, touched, fake) = (kit.state().to_path_buf(), ran.clone(), scripted.clone());
         let each = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let halt = Halt::default();
                 halt.halt();
                 let direct = Direct::new(&state).unwrap();

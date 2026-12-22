@@ -31,7 +31,7 @@ fn a_dropped_child_ends_with_its_group() {
         let state = kit.state().to_path_buf();
         let (leader, sleep, held) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "sleep 600 & echo $!; wait"])
@@ -60,7 +60,7 @@ fn a_call_runs_with_its_input_through_weir_bounded() {
         let state = kit.state().to_path_buf();
         let ended = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut cat = Command::new("sh");
                 cat.args([
@@ -93,7 +93,7 @@ fn a_call_is_given_its_own_grace() {
         let state = kit.state().to_path_buf();
         let ended = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut sh = Command::new("sh");
                 sh.args([
@@ -120,7 +120,7 @@ fn a_look_before_and_after_the_leader_ends() {
         let state = kit.state().to_path_buf();
         let (sleep, first, held, looked, gone, waited) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "sleep 600 & echo $!; read line; exit 3"])
@@ -163,7 +163,7 @@ fn a_child_of_a_process_with_no_runtime_that_ends_on_sigterm() {
         let state = kit.state().to_path_buf();
         let (ended, gone) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut sh = Command::new("sh");
                 sh.args([
@@ -190,7 +190,7 @@ fn a_child_of_a_process_with_no_runtime_that_ignores_sigterm() {
         let state = kit.state().to_path_buf();
         let (sleep, ended, gone) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "trap '' TERM; sleep 600 & echo $!; wait"])
@@ -223,7 +223,7 @@ fn a_wait_that_reaches_the_calls_limit() {
         let state = kit.state().to_path_buf();
         let (exit, gone) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut child = direct.start(sleeper(Duration::from_millis(300))).unwrap();
                 let file = direct.folder().join(child.pid().to_string());
@@ -242,7 +242,7 @@ fn a_wait_that_is_halted() {
         let state = kit.state().to_path_buf();
         let (exit, again, gone) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut child = direct.start(sleeper(kit::LIMIT)).unwrap();
                 let file = direct.folder().join(child.pid().to_string());
@@ -269,7 +269,7 @@ fn looks_past_the_calls_limit() {
         let state = kit.state().to_path_buf();
         let (exit, gone) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let direct = Direct::new(&state).unwrap();
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "trap '' TERM; echo ready; while :; do sleep 1; done"])

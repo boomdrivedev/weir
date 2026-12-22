@@ -232,7 +232,7 @@ fn a_kit_that_starts_a_child_as_the_process_ends(folder: &Path, ready: &mpsc::Se
         publish(&folder.join("waiting"), &kit.state().display().to_string());
         ready.send(()).unwrap();
         let ending = folder.join("ending");
-        assert!(kit.tasks().core(move || appears(&ending)).await);
+        assert!(kit.tasks().core(move |_| appears(&ending)).await);
         let (_child, held) = start_a_child(&kit).await;
         publish(&folder.join("started"), &held);
         std::future::pending::<()>().await;
@@ -330,7 +330,7 @@ fn a_kit_that_starts_once_its_children_close(folder: &Path, ready: &mpsc::Sender
         publish(&folder.join("state"), &kit.state().display().to_string());
         ready.send(()).unwrap();
         let state = kit.state().to_path_buf();
-        assert!(kit.tasks().core(move || goes(&state)).await);
+        assert!(kit.tasks().core(move |_| goes(&state)).await);
         let mut touch = Command::new("touch");
         touch.arg(folder.join("ran"));
         let (closed, _child) = match children.start(Call::new("touch", touch, kit::LIMIT)).await {

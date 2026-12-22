@@ -63,7 +63,7 @@ fn a_stop_ends_each_child_and_removes_each_record() {
             .unwrap();
         assert_eq!(line(&mut lines(&mut first)).await, "ready");
         assert_eq!(line(&mut lines(&mut second)).await, "ready");
-        kit.tasks().stop().await;
+        kit.tasks().stop(kit::LIMIT).await.unwrap();
         let records: Vec<_> = std::fs::read_dir(children.folder()).unwrap().collect();
         assert!(records.is_empty(), "{records:?}");
         for child in [&mut first, &mut second] {
@@ -78,7 +78,7 @@ fn a_stop_ends_each_child_and_removes_each_record() {
 fn a_start_after_the_stop_is_refused() {
     kit::run(Setup::default(), |kit| async move {
         let children = kit.children().await;
-        kit.tasks().stop().await;
+        kit.tasks().stop(kit::LIMIT).await.unwrap();
         let ran = kit.state().join("ran");
         let mut touch = Command::new("touch");
         touch.arg(&ran);

@@ -62,7 +62,7 @@ fn a_child_whose_owner_task_drops_ends_with_its_whole_group() {
         std::fs::create_dir(&state).unwrap();
         let (leader, sleep) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let runtime = tokio::runtime::Builder::new_current_thread()
                     .enable_all()
                     .build()
@@ -147,7 +147,10 @@ fn a_state_folder_that_is_gone_takes_no_children() {
         let taken = Children::own(&gone, &Tasks::new(), 1).await;
         assert!(taken.is_err(), "children were taken in {}", gone.display());
         let direct = gone.clone();
-        let taken = kit.tasks().core(move || Direct::new(&direct).is_ok()).await;
+        let taken = kit
+            .tasks()
+            .core(move |_| Direct::new(&direct).is_ok())
+            .await;
         assert!(!taken, "a direct call was taken in {}", gone.display());
         assert!(!gone.exists(), "{} was made", gone.display());
     });
