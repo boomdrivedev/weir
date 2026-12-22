@@ -286,7 +286,7 @@ def branch($name):
   | if (.branches | type) != "object" or (.branches | has($name) | not) then
       "it gives no \($what), so no merge into \($name) builds an archive, where it requires \(archives | map(.task) | listed)"
     else .branches[$name] as $b
-      | (archives[] | select(.task as $t | any(($b.required // [])[]; . == $t) | not)
+      | (archives[] | select(.task as $t | any(($b.require // [])[]; . == $t) | not)
           | "\($what) does not require \(.task), so a merge into \($name) builds no \(.output)"),
         (archives[] as $a
           | ($b.systems_for // {})[$a.task] as $on

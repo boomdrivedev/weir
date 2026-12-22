@@ -57,7 +57,7 @@ Every tool runs through the shell, one command at a time:
 | tag | what | how long |
 |---|---|---|
 | `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with their cases, a new place's first commit through the hooks, the toolchain's pins, timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`), each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`), each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
 
 Every branch's gate requires `check-static` and `check-fast`, over the
 projects a candidate affects (`.config/sluice.toml`; the person,
@@ -68,7 +68,7 @@ gate's layers before a submit with `sluice exec <base>`, and one check
 with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
 `root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
-`lint-licenses-cases`, `hooks`, `toolchain`, `specs`, `changes`,
+`commits`, `specs`, `changes`,
 `changes-cases`, `release` and `release-cases` run one each. Each crate
 brings its cargo tests and lint as a moon project of its own, and
 `weir:dist-cases` holds `crates/weir/dist.sh` to its cases in
@@ -154,8 +154,8 @@ paths adds the path to the policy, to the spec `versioning` and to
 (`claude.code.mcpServers`), devenv's hosted `mcp.devenv.sh` among them,
 each approved by name, so a session in a trusted folder starts them
 unasked. devenv writes `.mcp.json` and `.claude/settings.json` on
-entering the shell, and as a place's readiness sources it, and git
-ignores both (`weirs-devenv-declares-its-mcp-servers`): a Claude
+entering the shell, and as a place's readiness sources it, and the tree
+tracks both (`weirs-devenv-declares-its-mcp-servers`): a Claude
 Code setting of the repository's goes into devenv's options, never into
 those files. OpenSpec's skills and commands under `.claude/` are tracked
 as the OpenSpec `devenv.nix` pins writes them; when the pin moves,
@@ -165,5 +165,5 @@ as the OpenSpec `devenv.nix` pins writes them; when the pin moves,
 
 Stage by pathspec and commit the paths you wrote: `git add <paths>`, then
 `git commit -m "<subject>" -- <paths>`. Never `-a`, never `add .`.
-Conventional Commits subjects, scope the part of the tree touched; the
-commit-msg hook refuses any other.
+Conventional Commits subjects, scope the part of the tree touched;
+`root:commits` refuses any other, in the gate.
