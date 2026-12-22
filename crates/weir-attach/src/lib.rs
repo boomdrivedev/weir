@@ -126,6 +126,7 @@ mod make;
 mod origin;
 mod policy;
 mod resolve;
+mod runs;
 mod secret;
 mod snapshot;
 mod socket;
@@ -153,10 +154,11 @@ pub use id_key::{
 };
 pub use joins::{forget_joined_id_keys, join_proofs, CannotJoin, DriveJoin};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
-pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
+pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys};
 pub use make::make_drive;
 pub use origin::{Origin, OriginError};
 pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
+pub use runs::{Runs, StoreEnd, StoreRun, KEY_READ_FOR};
 pub use secret::{
     keep_secret_and_read_back, secret_store, secret_store_for, NamePart, Secret, SecretName,
     SecretStore, MOST_SECRET_BYTES,
@@ -164,7 +166,7 @@ pub use secret::{
 pub use snapshot::{snapshot, Snapshot, StoreSnapshot};
 pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::{check_statement, CallLabels, Statement, StatementRefused};
-pub use systemd::SystemdCreds;
+pub use systemd::{SystemdCreds, SystemdKeys};
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 pub use uploads::{file_uploads, FileUpload, FileUploads, Upload};
 
