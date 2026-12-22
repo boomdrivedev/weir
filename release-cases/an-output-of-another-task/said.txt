@@ -1,0 +1,2 @@
+release: release-cases/an-output-of-another-task/timber.toml: [build.outputs."weir-x86_64-linux.tar.gz"] gives task = "weir:build", where it must give task = "weir:dist-x86_64-linux"
+exit 1

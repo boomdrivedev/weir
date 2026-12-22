@@ -2,14 +2,21 @@
 //! ended, asked first and then killed
 //! (no-crate-keeps-state-or-outlives-its-call,
 //! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Each command
-//! is `sh`, `sleep` or `cat`, and reaches no network.
+//! is `sh`, `sleep` or `cat`, and reaches no network. A limit of 300 ms
+//! counts once the command has written a file to say it has begun, never
+//! from a fixed time (a-test-halts-a-call-only-once-the-call-has-begun).
 
 use std::io::{Seek as _, SeekFrom, Write as _};
 use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use weir_bounded::{end_group, output, output_given, output_kept, Halt, Stopped, GRACE};
+use weir_bounded::{
+    end_group, output, output_given, output_kept, Count, Ended, Halt, Stopped, GRACE,
+};
+
+use crate::begun::{counted_once, written};
 
 #[test]
 fn a_group_already_gone_is_left_alone() {
@@ -53,20 +60,44 @@ fn sh(script: &str) -> Command {
     command
 }
 
+/// `script` run by `sh` to a limit of 300 ms with `grace`, given a file of
+/// the test's as `$0`, its limit counted from when the script has written
+/// that file; gives how it ended, how long it took, and the file.
+fn limited_once_written(
+    script: &str,
+    grace: Duration,
+) -> (Ended, Duration, tempfile::TempDir, PathBuf) {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let file = folder.path().join("begun");
+    let mut command = sh(script);
+    command.arg(&file);
+    let started = Instant::now();
+    let ended = counted_once(
+        || written(&file),
+        |count: &Count| {
+            output_given(
+                &mut command,
+                None,
+                Some(Duration::from_millis(300)),
+                grace,
+                u64::MAX,
+                &Halt::default(),
+                count,
+                |_| {},
+            )
+            .expect("sh runs")
+        },
+    );
+    (ended, started.elapsed(), folder, file)
+}
+
 #[test]
 fn a_process_that_never_ends_is_ended_with_its_group() {
-    let folder = tempfile::tempdir().expect("a temporary folder");
-    let pid_file = folder.path().join("pid");
-    let mut command = sh("echo begun; echo said >&2; sleep 60 & echo $! > \"$0\"; sleep 60");
-    command.arg(&pid_file);
-    let started = Instant::now();
-    let ended =
-        output(&mut command, Duration::from_millis(300), &Halt::default()).expect("sh runs");
-    assert!(
-        started.elapsed() < Duration::from_secs(5),
-        "took {:?}",
-        started.elapsed()
+    let (ended, took, _folder, pid_file) = limited_once_written(
+        "echo begun; echo said >&2; sleep 60 & echo $! > \"$0\"; sleep 60",
+        GRACE,
     );
+    assert!(took < Duration::from_secs(5), "took {took:?}");
     assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
     assert_eq!(ended.stdout, b"begun\n");
     assert_eq!(ended.stderr, b"said\n");
@@ -83,26 +114,20 @@ fn a_process_that_never_ends_is_ended_with_its_group() {
 
 #[test]
 fn a_process_asked_to_end_says_so_in_its_grace() {
-    let ended = output(
-        &mut sh("trap 'echo asked; exit 0' TERM; sleep 60 & wait"),
-        Duration::from_millis(300),
-        &Halt::default(),
-    )
-    .expect("sh runs");
+    let (ended, _took, _folder, _file) = limited_once_written(
+        "trap 'echo asked; exit 0' TERM; echo trapped > \"$0\"; sleep 60 & wait",
+        GRACE,
+    );
     assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
     assert_eq!(ended.stdout, b"asked\n");
 }
 
 #[test]
 fn a_process_that_will_not_end_is_killed() {
-    let started = Instant::now();
-    let ended = output(
-        &mut sh("trap '' TERM; while :; do :; done"),
-        Duration::from_millis(300),
-        &Halt::default(),
-    )
-    .expect("sh runs");
-    let took = started.elapsed();
+    let (ended, took, _folder, _file) = limited_once_written(
+        "trap '' TERM; echo trapped > \"$0\"; while :; do :; done",
+        GRACE,
+    );
     assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
     assert!(took >= GRACE, "took {took:?}, less than the grace");
     assert!(took < Duration::from_secs(5), "took {took:?}");
@@ -110,12 +135,10 @@ fn a_process_that_will_not_end_is_killed() {
 
 #[test]
 fn a_child_that_outlives_its_leader_is_ended_at_the_limit() {
-    let ended = output(
-        &mut sh("sleep 60 >/dev/null 2>&1 & echo $!; exit 0"),
-        Duration::from_millis(300),
-        &Halt::default(),
-    )
-    .expect("sh runs");
+    let (ended, _took, _folder, _file) = limited_once_written(
+        "sleep 60 >/dev/null 2>&1 & echo $!; echo $! > \"$0\"; exit 0",
+        GRACE,
+    );
     assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
     assert_eq!(ended.status.and_then(|status| status.code()), Some(0));
     let pid: libc::pid_t = String::from_utf8_lossy(&ended.stdout)
@@ -184,6 +207,7 @@ fn a_given_input_is_read_and_the_leader_is_named() {
         GRACE,
         u64::MAX,
         &Halt::default(),
+        &Count::default(),
         |pid| leader = Some(pid),
     )
     .expect("cat runs");
@@ -196,17 +220,25 @@ fn a_given_input_is_read_and_the_leader_is_named() {
 #[test]
 fn a_group_is_given_the_grace_its_caller_gives() {
     let grace = GRACE * 5;
-    let ended = output_given(
-        &mut sh("trap 'sleep 2.5; echo graced; exit 0' TERM; sleep 60 & wait"),
-        None,
-        Some(Duration::from_millis(300)),
+    let (ended, _took, _folder, _file) = limited_once_written(
+        "trap 'sleep 2.5; echo graced; exit 0' TERM; echo trapped > \"$0\"; sleep 60 & wait",
         grace,
-        u64::MAX,
-        &Halt::default(),
-        |_| {},
-    )
-    .expect("sh runs");
+    );
     assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
     assert_eq!(ended.stdout, b"graced\n");
     assert_eq!(ended.status.and_then(|status| status.code()), Some(0));
+}
+
+#[test]
+fn a_limit_counted_once_the_call_has_begun() {
+    // The command begins after more than its limit: the limit counts from
+    // then, not from the try's start.
+    let (ended, took, _folder, file) =
+        limited_once_written("sleep 1; echo begun > \"$0\"; sleep 60", GRACE);
+    assert_eq!(ended.stopped, Some(Stopped::AtLimit), "{ended:?}");
+    assert!(written(&file), "the command never began");
+    assert!(
+        took >= Duration::from_millis(1300),
+        "stopped {took:?} after the try's start, before its limit from the call's beginning"
+    );
 }

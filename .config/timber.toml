@@ -1,0 +1,51 @@
+# No macOS archive: a publish takes each archive from the cache entry that its
+# build pushed, and no macOS build of timber that timber-action takes can push
+# one. The paths are what a build of weir reads of the tree; weir-pack's build
+# script reads pack/.
+[[component]]
+name = "weir"
+outputs = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz"]
+paths = [
+  "Cargo.lock",
+  "Cargo.toml",
+  "crates/**",
+  "pack/**",
+  "rust-toolchain.toml",
+  ".prototools",
+]
+prefix = "v"
+projections = { "weir-x86_64-linux.tar.gz" = "file", "weir-aarch64-linux.tar.gz" = "file" }
+
+# While the major version is 0, a breaking change bumps the minor version.
+[version]
+features_always_bump_minor = true
+breaking_always_bump_major = false
+
+[build.outputs."weir-x86_64-linux.tar.gz"]
+task = "weir:dist-x86_64-linux"
+
+[build.outputs."weir-aarch64-linux.tar.gz"]
+task = "weir:dist-aarch64-linux"
+
+[signers.forge]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main"
+kinds = ["verdict"]
+checks = ["weir:dist-x86_64-linux", "weir:dist-aarch64-linux"]
+
+# It claims a promotion too, or the follow's move would be refused.
+[signers.main]
+workflow = "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main"
+kinds = ["provenance", "promotion"]
+
+[acceptance]
+require = [
+  { kind = "provenance", signers = [
+    "main",
+  ] },
+  { kind = "verdict", check = "weir:dist-x86_64-linux", signers = [
+    "forge",
+  ] },
+  { kind = "verdict", check = "weir:dist-aarch64-linux", signers = [
+    "forge",
+  ] },
+]

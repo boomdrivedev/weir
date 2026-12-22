@@ -69,8 +69,13 @@ fn written(lines: &[String], how: &Take) -> Vec<Taken> {
 
 /// A release's offer with an own excerpt, stating `level`.
 fn release(key: &str, level: &str) -> String {
+    release_stating(key, &format!(r#"{{"level": "{level}"}}"#))
+}
+
+/// A release's offer with an own excerpt, stating `facts`.
+fn release_stating(key: &str, facts: &str) -> String {
     format!(
-        r#"{{"capture": {{"key": "{key}", "source": "release", "event_at": "2026-11-12T09:58:00Z", "title": "{key}", "facts": {{"level": "{level}"}}, "excerpt": {{"text": "{key} is out.", "kind": "ask", "asserted_by": "acme/web-app", "assertion": "{key} is released", "subjects": [], "argues_with": [], "position": "release notes"}}}}}}"#
+        r#"{{"capture": {{"key": "{key}", "source": "release", "event_at": "2026-11-12T09:58:00Z", "title": "{key}", "facts": {facts}, "excerpt": {{"text": "{key} is out.", "kind": "ask", "asserted_by": "acme/web-app", "assertion": "{key} is released", "subjects": [], "argues_with": [], "position": "release notes"}}}}}}"#
     )
 }
 
@@ -348,18 +353,14 @@ fn answers_a_wait(key: &str, rule: &str, soaks: &str) -> String {
 /// What a take at 09:05 on 2026-12-17, given the policy that drops the
 /// rest before it launches after production, hands the inbox for `line`.
 fn the_one_write_at_the_wait(line: String) -> Taken {
-    let written = written(
-        &[line],
+    the_one_write(
+        line,
         &take_at(
             "2026-12-17T09:05:00Z",
             THE_REST_THEN_AFTER_PRODUCTION,
             CameIn::Run("releases".into()),
         ),
-    );
-    let [taken] = written.as_slice() else {
-        panic!("one write: {written:?}");
-    };
-    taken.clone()
+    )
 }
 
 #[test]
@@ -441,6 +442,148 @@ fn a_wait_on_a_rule_the_policy_no_longer_holds() {
         "gone",
         r#"{"production": "2026-12-15T09:00:00Z"}"#,
     ));
+    assert!(!taken.capture.unread);
+    assert_eq!(taken.own_signal, None);
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(taken.rule_wait, None);
+}
+
+/// A policy whose one rule launches `update` for each patch and minor, in
+/// each repository the release is offered to
+/// (a-releases-work-runs-in-each-repository-that-takes-it).
+const UPDATES: &str = r#"
+[[rules]]
+name = "updates"
+when = { fact = "level", in = ["patch", "minor"] }
+kind = "update"
+priority = "low"
+"#;
+
+/// A policy whose one rule launches `update` once production has run a
+/// release for two days, in each repository the release is offered to.
+const AFTER_PRODUCTION_WHERE_OFFERED: &str = r#"
+[[rules]]
+name = "after-production"
+when = { installation = "production", soak_time = "2d" }
+kind = "update"
+priority = "low"
+"#;
+
+/// The one write a take of `line` hands the inbox, given `how`.
+fn the_one_write(line: String, how: &Take) -> Taken {
+    let written = written(&[line], how);
+    let [taken] = written.as_slice() else {
+        panic!("one write: {written:?}");
+    };
+    taken.clone()
+}
+
+#[test]
+fn a_release_offered_to_no_repository_as_it_lands() {
+    let taken = the_one_write(
+        release("release/web-app/1.2.1", "patch"),
+        &take_with(UPDATES, CameIn::Run("releases".into())),
+    );
+    assert!(!taken.capture.unread);
+    let own = taken.own_signal.as_ref().expect("its own signal");
+    assert_eq!(own.signal, "release/web-app/1.2.1#1");
+    assert_eq!(own.kind, Some(Nature::Ask));
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(taken.rule_wait, None);
+}
+
+#[test]
+fn a_capture_with_no_excerpt_offered_to_no_repository() {
+    let line = r#"{"capture": {"key": "release/x/1.4.1", "source": "release", "event_at": "2026-11-12T09:58:00Z", "title": "x 1.4.1", "facts": {"level": "patch"}}}"#;
+    let taken = the_one_write(
+        line.to_string(),
+        &take_with(UPDATES, CameIn::Run("releases".into())),
+    );
+    assert!(!taken.capture.unread);
+    assert_eq!(
+        taken.own_signal,
+        Some(OwnSignal {
+            signal: "release/x/1.4.1#1".into(),
+            kind: None,
+            asserted_by: "release".into(),
+            assertion: "x 1.4.1".into(),
+            subjects: vec![],
+            argues_with: vec![],
+            position: "title".into(),
+            excerpt: "x 1.4.1".into(),
+            cut: None,
+        })
+    );
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(taken.rule_wait, None);
+}
+
+#[test]
+fn a_release_offered_to_repositories_joins_its_rules_item() {
+    let taken = the_one_write(
+        release_stating(
+            "release/web-app/1.2.1",
+            r#"{"level": "patch", "offered_to": ["acme/web-app", "acme/infra"]}"#,
+        ),
+        &take_with(UPDATES, CameIn::Run("releases".into())),
+    );
+    assert!(!taken.capture.unread);
+    let own = taken.own_signal.as_ref().expect("its own signal");
+    assert_eq!(own.signal, "release/web-app/1.2.1#1");
+    assert_eq!(
+        taken.rule_move,
+        Some(RuleMove {
+            rule: "updates".into(),
+            signal: signal("release/web-app/1.2.1#1"),
+            outcome: RuleOutcome::Join {
+                priority: Priority::Low,
+                item: "updates-20261112T100500Z".into(),
+            },
+        })
+    );
+    assert_eq!(taken.rule_wait, None);
+}
+
+#[test]
+fn a_rule_that_names_no_repository_waits() {
+    let line = r#"{"capture": {"key": "release/x/1.4.1", "source": "release", "event_at": "2026-12-14T09:00:00Z", "title": "x 1.4.1", "soaks": {"production": "2026-12-15T09:00:00Z"}, "excerpt": {"text": "x 1.4.1 is out.", "kind": "ask", "asserted_by": "acme/x", "assertion": "x 1.4.1 is released", "subjects": [], "argues_with": [], "position": "release notes"}}}"#;
+    let taken = the_one_write(
+        line.to_string(),
+        &take_at(
+            "2026-12-16T09:00:00Z",
+            AFTER_PRODUCTION_WHERE_OFFERED,
+            CameIn::Run("releases".into()),
+        ),
+    );
+    assert!(!taken.capture.unread);
+    let own = taken.own_signal.as_ref().expect("its own signal");
+    assert_eq!(own.signal, "release/x/1.4.1#1");
+    assert_eq!(own.kind, Some(Nature::Ask));
+    assert_eq!(taken.rule_move, None);
+    assert_eq!(
+        taken.rule_wait,
+        Some(RuleWait {
+            rule: "after-production".into(),
+            signal: signal("release/x/1.4.1#1"),
+            until: "2026-12-17T09:00:00Z".into(),
+        })
+    );
+}
+
+#[test]
+fn a_wait_answered_for_a_release_offered_to_no_repository() {
+    let taken = the_one_write(
+        answers_a_wait(
+            "release/x/1.4.1/again",
+            "after-production",
+            r#"{"production": "2026-12-15T09:00:00Z"}"#,
+        ),
+        &take_at(
+            "2026-12-17T09:05:00Z",
+            AFTER_PRODUCTION_WHERE_OFFERED,
+            CameIn::Run("releases".into()),
+        ),
+    );
     assert!(!taken.capture.unread);
     assert_eq!(taken.own_signal, None);
     assert_eq!(taken.rule_move, None);

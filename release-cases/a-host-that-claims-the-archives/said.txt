@@ -1,0 +1,2 @@
+release: release-cases/a-host-that-claims-the-archives/sluice.toml: [signers.sessions] names no systems, so it would claim the archives' runs, where it claims macos-arm64 alone
+exit 1

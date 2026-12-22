@@ -24,11 +24,58 @@
 //!   a-drive-joins-the-cloud-by-turning-on-its-sync). No secret lies in a
 //!   file, a line or a log. An open store answers its sync's
 //!   health when its tool asks: whether it is connected, how many of its
-//!   events wait to go, its sync's last error, its token refusal, and the
-//!   cloud's refusal of its push, which names the refused event and the
-//!   cloud's reason while the events wait
+//!   events wait to go, whether its copy has caught up with its object,
+//!   with the object's head and the copy's, its sync's last error, its
+//!   token refusal, and the cloud's refusal of its push, which names the
+//!   refused event and the cloud's reason while the events wait
 //!   (a-stores-sync-health-is-read-from-livestore-and-a-watch-on-its-backend,
-//!   a-refused-push-waits-on-its-copy-and-is-shown).
+//!   a-refused-push-waits-on-its-copy-and-is-shown). A tool whose read
+//!   needs the store's source waits for its copy to catch up, within the
+//!   bound that it names, and the opening waits for no pull
+//!   (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+//!   A tool reads the
+//!   events of its store's log by name, in the log's order, whatever
+//!   tables its schema keeps. Each store holds the table `build`, with no
+//!   row and the name of its tool's build as its one column's default, so
+//!   LiveStore keeps one tables file for each build, and builds a new
+//!   build's tables from the store's own log
+//!   (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
+//!   a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+//! - **The ledger's head** ([`ledger_head`]): an account's ledger copy
+//!   takes its ledger's signed head, which the snapshot ask cuts, only
+//!   where the head's signature checks under the cloud's key, its origin
+//!   and size are the copy's, and the copy's own synced events give it and
+//!   the last head it took, which it keeps in its folder through its shut
+//!   and a new opening; a head that the events do not give is refused and
+//!   named in the copy's health until a take takes a head. A take's calls
+//!   and its wait for the copy run as one group, to one limit and the
+//!   store's shut
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds). A tool reads
+//!   the last head that its copy took, and the copy's synced events under
+//!   it, held again to the head's root, so that each answer about the
+//!   ledger counts only the events that the head proves
+//!   (a-key-event-counts-only-with-its-domains-proof). The tree that
+//!   checks it is `weir_tree`'s
+//!   (a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+//!   a-hosts-snapshot-ask-cuts-its-account-ledger,
+//!   weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//!   a-capability-is-built-once-in-the-context-responsible-for-it).
+//! - **The restored history** ([`restored`]): an open store gives its
+//!   head, the size and the root of the tree over its history, which its
+//!   tool writes into the ledger after each write; at each opening the
+//!   tool gives the newest head that the host's copy of the ledger holds
+//!   for the store, and the event of its store that records a loss; and
+//!   weir judges the store's history against that head before the store
+//!   syncs or takes a commit. A history whose events give another root at
+//!   the head's size is refused, and a store with no backend that is
+//!   behind the head records one entry, the tool's event with weir's
+//!   fields, that names its restored head and the ledger's, since only its
+//!   host held the events after it. The judge and the store's head are
+//!   built on `weir_tree`
+//!   (a-restored-history-syncs-only-once-the-ledgers-head-extends-it,
+//!   each-store-writes-its-signed-head-into-the-ledger,
+//!   weir-alone-spells-a-restored-historys-loss-entry,
+//!   a-capability-is-built-once-in-the-context-responsible-for-it).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
 //!   size, its version and its maker, so that a fault is refused on the
@@ -43,25 +90,43 @@
 //!   ended with its owner, held to the tool's limit, and swept when a
 //!   resident starts
 //!   (each-process-a-tool-starts-goes-through-weir-residents-child-call).
+//!   Each call has a limit, which its wait for a place counts inside, and a
+//!   call run to its end takes its caller's halt
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds). The
+//!   children are also the child call through which `weir-attach` reads the
+//!   host's key, whose output comes through a pipe into memory that is wiped
+//!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 //! - **The tasks** ([`tasks`]): a resident's tasks on one tracker under one
 //!   tree of stop tokens, its core's calls on the bounded blocking pool,
 //!   the one runtime that its `main` builds, and its edge's clock
 //!   (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).
+//!   A stop halts each core call, waits at most the bound that the tool
+//!   gives and says what still runs, and the runtime's drop waits for no
+//!   blocked call
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 //! - **The kit** (`kit`, the feature `kit`): what a unit test of a tool
 //!   takes from the skeleton, on a paused clock, ending all that the test
-//!   started (weir-residents-kit-makes-a-unit-test-the-easy-test).
+//!   started, and a fake cloud of a store on 127.0.0.1, which writes
+//!   events of its own, signs its heads with a test seed and gives the
+//!   attachment that syncs an opening with it
+//!   (weir-residents-kit-makes-a-unit-test-the-easy-test,
+//!   no-credential-in-the-repository).
 //! - **The version** ([`version`]): the comparison of a tool's versions,
-//!   the record of the newest version that has run as its resident, never
-//!   lowered, and what a client does with the resident that answers it:
-//!   take over, use it as it is, start one or start none
-//!   (an-older-client-never-ends-a-newer-resident,
+//!   which order by SemVer precedence, a prerelease below its release and
+//!   no version below every version; the record of the newest version
+//!   that has run as its resident, never lowered; and what a client does
+//!   with the resident that answers it: take over, use it as it is, start
+//!   one or start none
+//!   (a-tool-reads-its-version-from-the-package-that-installed-it,
+//!   an-older-client-never-ends-a-newer-resident,
 //!   a-build-names-its-revision-and-takes-nothing-from-outside-its-tree,
 //!   every-record-names-its-format-and-major).
 //! - **The run** ([`run`]): a resident's run, its start refused where the
 //!   tool is older than the newest version that has run, its answer to a
 //!   client's ask to take over or to end, and its end with the one line of
 //!   why it ends in its log, which a run killed with no line has its next
-//!   start write (an-older-client-never-ends-a-newer-resident,
+//!   start write. A resident's stop writes that line before it stops any
+//!   task (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
 //!
@@ -69,9 +134,11 @@
 //! socket code calls the version and the run.
 //!
 //! The crate names no tool: the tool gives its store's name, its data
-//! folder and its state folder, its schema and the store as the cloud speaks it, its queries,
-//! its commands, its limits, the path of `host.toml` or a sync of its own,
-//! and its resident's name, its version and its log.
+//! folder and its state folder, its schema and the store as the cloud
+//! speaks it, its build, its queries, its commands, its limits, the path
+//! of `host.toml` or a sync of its own, the words of the cloud's heads, and
+//! its resident's name, its version and its log, and, at an opening, the
+//! ledger's head for the store and its event of a loss.
 #![deny(missing_docs)]
 
 pub mod check;
@@ -79,6 +146,8 @@ pub mod children;
 pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
+pub mod ledger_head;
+pub mod restored;
 pub mod run;
 pub mod store;
 pub mod sync;

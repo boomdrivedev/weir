@@ -3,11 +3,12 @@
 //! (weirs-code-names-no-tool-of-the-family-and-no-source,
 //! weirs-test-code-names-no-tool-either).
 //!
-//! The test reads every file of the crate but those under `src/bodies`.
-//! weir's generator writes that folder from the pinned copy of the
-//! published schemas, and `the_committed_rust` holds it to the generator's
-//! output byte for byte, so its words, the schema's examples among them,
-//! are the cloud's and not weir's own
+//! The test reads every file of the crate but those under `src/bodies` and
+//! `src/sync_bodies`. weir's generator writes those folders from the
+//! pinned copy of the published schemas, and `the_committed_rust` and
+//! `the_committed_sync_rust` hold them to the generator's output byte for
+//! byte, so their words, the schema's examples among them, are the cloud's
+//! and not weir's own
 //! (weirs-code-names-no-tool-of-the-family-and-no-source@3e9d1926a474).
 
 use std::fs;
@@ -41,9 +42,12 @@ fn crate_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The folder that weir's generator writes from the pinned copy.
-fn generated() -> PathBuf {
-    crate_dir().join("src/bodies")
+/// The folders that weir's generator writes from the pinned copy.
+fn generated() -> [PathBuf; 2] {
+    [
+        crate_dir().join("src/bodies"),
+        crate_dir().join("src/sync_bodies"),
+    ]
 }
 
 /// This test's own file, which names the tools in order to forbid them.
@@ -74,7 +78,7 @@ fn read_for_names() -> Vec<(PathBuf, String)> {
     let mut paths = Vec::new();
     walk(
         crate_dir(),
-        &|path: &Path| path == generated || path == this_file,
+        &|path: &Path| generated.iter().any(|folder| path == folder) || path == this_file,
         &mut paths,
     );
     paths
@@ -91,12 +95,19 @@ fn the_code_names_no_tool_of_the_family() {
     let found = read_for_names();
     for read in [
         "src/lib.rs",
+        "src/sync_bodies.rs",
         "src/socket.rs",
         "src/drives.rs",
         "src/resolve.rs",
+        "src/id_key.rs",
+        "src/make.rs",
+        "src/joins.rs",
         "src/tests/socket.rs",
         "src/tests/drives.rs",
         "src/tests/resolve.rs",
+        "src/tests/id_key.rs",
+        "src/tests/make.rs",
+        "src/tests/joins.rs",
         "tests/cloud.rs",
     ] {
         assert!(
@@ -122,18 +133,22 @@ fn the_crates_files_read_for_tool_names() {
     let (generated, this_file) = (generated(), this_file());
     let mut every = Vec::new();
     walk(crate_dir(), &|_: &Path| false, &mut every);
-    assert!(
-        every.iter().any(|path| path.starts_with(&generated)),
-        "the crate holds no file under src/bodies"
-    );
+    for folder in &generated {
+        assert!(
+            every.iter().any(|path| path.starts_with(folder)),
+            "the crate holds no file under {}",
+            folder.display()
+        );
+    }
+    let under = |path: &PathBuf| generated.iter().any(|folder| path.starts_with(folder));
     let mut outside: Vec<PathBuf> = every
         .into_iter()
-        .filter(|path| !path.starts_with(&generated) && *path != this_file)
+        .filter(|path| !under(path) && *path != this_file)
         .collect();
     let mut read: Vec<PathBuf> = read_for_names().into_iter().map(|(path, _)| path).collect();
     assert!(
-        !read.iter().any(|path| path.starts_with(&generated)),
-        "a file under src/bodies was read"
+        !read.iter().any(under),
+        "a file under a generated folder was read"
     );
     outside.sort();
     read.sort();

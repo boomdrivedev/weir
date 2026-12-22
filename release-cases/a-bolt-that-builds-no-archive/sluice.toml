@@ -1,0 +1,57 @@
+# The gate's policy of the spec versioning, its bolt/* requiring #check-static and #check-fast alone.
+[tests]
+runner = "moon"
+toolchain = ["devenv", "print-dev-env"]
+
+[signers.sessions]
+ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
+systems = ["macos-arm64"]
+
+[branches."bolt/*"]
+require = ["#check-static", "#check-fast"]
+systems = ["macos-arm64"]
+trust = ["sessions", "forge"]
+parallel = 4
+batch = false
+flaky = "fail"
+timeout = "20m"
+remote = "origin"
+
+[branches."bolt/*".systems_for]
+"weir:dist-x86_64-linux" = ["linux-x64"]
+"weir:dist-aarch64-linux" = ["linux-arm64"]
+
+[branches.main]
+require = [
+  "#check-static",
+  "#check-fast",
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+]
+systems = ["macos-arm64"]
+trust = ["sessions", "forge"]
+parallel = 2
+batch = false
+flaky = "fail"
+timeout = "20m"
+remote = "origin"
+
+[branches.main.pull_requests]
+reviews = 0
+
+[branches.main.systems_for]
+"weir:dist-x86_64-linux" = ["linux-x64"]
+"weir:dist-aarch64-linux" = ["linux-arm64"]
+
+[systems]
+macos-arm64 = { os = "macos", arch = "aarch64" }
+linux-x64 = { os = "linux", arch = "x86_64" }
+linux-arm64 = { os = "linux", arch = "aarch64" }
+
+[signers.forge]
+github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
+
+[pools.forge]
+github = { workflow = ".github/workflows/sluice.yml" }
+signer = "forge"
+runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }

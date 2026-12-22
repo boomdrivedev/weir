@@ -1,0 +1,35 @@
+# timber's workflow of the spec versioning, its job installing timber,
+# writing its settings and running its publish and its follow by commands
+# of its own.
+name: timber
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      drive: {required: true}
+      component: {}
+      environment: {}
+      channel: {}
+      after: {}
+      machine: {}
+permissions: {}
+jobs:
+  timber:
+    runs-on: ${{ inputs.machine || 'ubuntu-latest' }}
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    concurrency:
+      group: timber-${{ inputs.environment || inputs.after || (github.event_name == 'delete' && format('refs/heads/{0}', github.event.ref)) || github.ref }}-${{ inputs.channel }}-${{ inputs.component }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      deployments: write
+      id-token: write
+      packages: write
+    steps:
+      - run: curl -fsSL "https://github.com/boomdrivedev/timber/releases/download/v0.18.0/timber-x86_64-linux.tar.gz" | tar -xz
+      - run: printf '[store]\nregistry = "%s"\n' "$TIMBER_REGISTRY" >timber.toml
+      - run: ./timber publish "$GITHUB_SHA" --drive "$TIMBER_DRIVE" --json
+      - run: ./timber follow --component weir "$VERSION" --drive "$TIMBER_DRIVE"

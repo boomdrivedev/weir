@@ -1,6 +1,7 @@
 //! A resident's run, as units in a scratch state folder with no process
 //! started: its start against the record of the newest version, its mark,
-//! its answer to a client's ask, and its end with its one line. A test
+//! its answer to a client's ask, its end with its one line, and its stop,
+//! which writes that line before it stops the resident's tasks. A test
 //! that reads a line's time runs the run's clock on a paused
 //! current-thread runtime, and each test's log is a shared buffer
 //! (resident-versions, resident-ends,
@@ -19,9 +20,12 @@ use proptest::prelude::*;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::run::{Ask, Run, StartError, Why};
-use crate::tasks::Clock;
+use crate::kit::{self, Setup};
+use crate::run::{Ask, EndError, Refused, Run, StartError, Why};
+use crate::tasks::{Clock, Tasks};
 use crate::version::{reach, Newest, Reach, Version};
+
+use super::version::versions;
 
 /// The time at which most tests' runs start.
 const FIVE: &str = "2026-12-12T05:00:00Z";
@@ -159,12 +163,38 @@ fn start_a_newer_run_raises_the_record() {
 }
 
 #[test]
+fn start_a_prerelease_and_its_release() {
+    let state = state();
+    let log = Log::default();
+    let clock = Clock::system();
+    start(state.path(), "0.30.2", clock, &log)
+        .unwrap()
+        .end(idle())
+        .unwrap();
+    let bolt = start(state.path(), "0.31.0-bolt.reads-its-store.2", clock, &log).unwrap();
+    assert_eq!(
+        recorded(state.path()),
+        Some(v("0.31.0-bolt.reads-its-store.2")),
+        "after the bolt's run starts"
+    );
+    bolt.end(idle()).unwrap();
+    start(state.path(), "0.31.0", clock, &log).unwrap();
+    assert_eq!(
+        recorded(state.path()),
+        Some(v("0.31.0")),
+        "after the release's run starts"
+    );
+}
+
+#[test]
 fn start_a_run_of_no_version() {
     let state = state();
-    let file = newest(state.path(), "0.40.0");
-    let before = std::fs::read_to_string(&file).unwrap();
     start(state.path(), "dev", Clock::system(), &Log::default()).unwrap();
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    assert_eq!(Newest::read(state.path()), Ok(None));
+    assert!(
+        !Newest::file(state.path()).exists(),
+        "a run of no version wrote a record"
+    );
 }
 
 #[test]
@@ -191,6 +221,57 @@ fn start_an_older_run_is_refused() {
         );
         assert_eq!(files(state.path()), before, "a file of the state changed");
     });
+}
+
+#[test]
+fn start_a_run_of_no_version_is_refused() {
+    at(FIVE, |clock| {
+        let state = state();
+        let log = Log::default();
+        let file = newest(state.path(), "0.39.0");
+        let before = files(state.path());
+        let refused = start(state.path(), "dev", clock, &log).unwrap_err();
+        let words = format!(
+            "this tool gives no version, so it is older than 0.39.0, which has \
+             run as this resident (/opt/tool/0.39.0/bin/tool): run 0.39.0 or \
+             newer, or remove {} to run it on purpose",
+            file.display()
+        );
+        assert!(matches!(refused, StartError::Refused(_)), "{refused:?}");
+        assert_eq!(refused.to_string(), format!("starts no resident: {words}"));
+        assert_eq!(
+            log.lines(),
+            [format!(
+                "2026-12-12T05:00:00Z {NAME}: starts no resident: {words}"
+            )]
+        );
+        assert_eq!(files(state.path()), before, "a file of the state changed");
+        assert_eq!(recorded(state.path()), Some(v("0.39.0")));
+    });
+}
+
+#[test]
+fn start_a_prerelease_after_its_release_is_refused() {
+    let state = state();
+    let file = newest(state.path(), "0.31.0");
+    let refused = start(
+        state.path(),
+        "0.31.0-bolt.reads-its-store.2",
+        Clock::system(),
+        &Log::default(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "starts no resident: 0.31.0-bolt.reads-its-store.2 is older than \
+             0.31.0, which has run as this resident (/opt/tool/0.31.0/bin/tool): \
+             run 0.31.0 or newer, or remove {} to run \
+             0.31.0-bolt.reads-its-store.2 on purpose",
+            file.display()
+        )
+    );
+    assert_eq!(recorded(state.path()), Some(v("0.31.0")));
 }
 
 #[test]
@@ -272,22 +353,25 @@ fn start_a_state_folder_that_is_gone() {
 proptest! {
     #[test]
     fn start_any_order_of_runs(
-        runs in prop::collection::vec(prop::option::of((0..3u64, 0..3u64, 0..3u64)), 1..10),
+        runs in prop::collection::vec(prop::option::of(versions()), 1..10),
     ) {
         let state = state();
         let log = Log::default();
         let mut newest: Option<Version> = None;
-        for run in runs {
-            let text = run.map_or("dev".to_string(), |(a, b, c)| Version::new(a, b, c).to_string());
-            let own = Version::parse(&text);
+        for own in runs {
+            let text = own.as_ref().map_or("dev".to_string(), Version::to_string);
             let started = start(state.path(), &text, Clock::system(), &log);
-            let older = matches!((own, newest), (Some(own), Some(newest)) if own < newest);
-            prop_assert_eq!(started.is_err(), older, "the start of {}", text);
+            let refused = match (&own, &newest) {
+                (Some(own), Some(newest)) => own < newest,
+                (None, Some(_)) => true,
+                (_, None) => false,
+            };
+            prop_assert_eq!(started.is_err(), refused, "the start of {}", text);
             if let Ok(run) = started {
                 run.end(idle()).unwrap();
             }
             newest = newest.max(own);
-            prop_assert_eq!(recorded(state.path()), newest, "after the run of {}", text);
+            prop_assert_eq!(recorded(state.path()), newest.clone(), "after the run of {}", text);
         }
     }
 }
@@ -298,18 +382,15 @@ fn end_each_reason_to_end() {
         (idle(), "ends: idle for 600s"),
         (Why::TakeOver(v("0.40.0")), "ends: 0.40.0 takes over"),
         (
-            Why::Asked {
-                version: Some(v("0.39.0")),
-                pid: 4242,
-            },
-            "ends: asked to end by 0.39.0, pid 4242",
+            Why::TakeOver(v("0.31.0-bolt.reads-its-store.2")),
+            "ends: 0.31.0-bolt.reads-its-store.2 takes over",
         ),
         (
             Why::Asked {
-                version: None,
+                version: v("0.39.0"),
                 pid: 4242,
             },
-            "ends: asked to end by a client of no version, pid 4242",
+            "ends: asked to end by 0.39.0, pid 4242",
         ),
         (
             Why::Signal(nix::sys::signal::Signal::SIGTERM as i32),
@@ -354,6 +435,110 @@ fn end_a_lines_form() {
             log.text(),
             "2026-12-12T05:53:31Z tool host: ends: error: the store's folder is gone\n"
         );
+    });
+}
+
+/// The bound of each stop, on the test's clock.
+const WITHIN: Duration = Duration::from_secs(15);
+
+/// `SIGTERM`, as a run's end names it.
+fn sigterm() -> Why {
+    Why::Signal(nix::libc::SIGTERM)
+}
+
+/// A task of `tasks` that waits, once its stop token is cancelled, for the
+/// word that the sender given back sends, and gives what `log` held as the
+/// token was cancelled.
+fn waits_for_a_word(
+    tasks: &Tasks,
+    log: &Log,
+) -> (
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<String>,
+) {
+    let (word, comes) = tokio::sync::oneshot::channel();
+    let log = log.clone();
+    let task = tasks.spawn(|stop| async move {
+        stop.cancelled().await;
+        let held = log.text();
+        let _ = comes.await;
+        held
+    });
+    (word, task)
+}
+
+/// Stops `run` on `SIGTERM` in a task of its own, once that stop waits.
+async fn stopping(run: Run, tasks: &Tasks) -> tokio::task::JoinHandle<crate::run::Stop> {
+    let tasks = tasks.clone();
+    let stopping = tokio::spawn(async move { run.stop(sigterm(), &tasks, WITHIN).await });
+    for _ in 0..16 {
+        tokio::task::yield_now().await;
+    }
+    assert!(!stopping.is_finished(), "the stop did not wait");
+    stopping
+}
+
+#[test]
+fn stop_that_waits_on_a_task() {
+    kit::run(Setup::default(), |kit| async move {
+        let (log, tasks) = (Log::default(), Tasks::new());
+        let run = start(kit.state(), "0.39.0", kit.clock(), &log).unwrap();
+        let (word, task) = waits_for_a_word(&tasks, &log);
+        let stopping = stopping(run, &tasks).await;
+        assert_eq!(log.last_words(), "ends: signal SIGTERM");
+        assert!(!files(kit.state()).contains_key("run"), "the mark is there");
+        word.send(()).expect("the task waits");
+        let stop = stopping.await.unwrap();
+        assert!(stop.line.is_ok(), "{stop:?}");
+        assert_eq!(stop.tasks, Ok(()));
+        let held = task.await.unwrap();
+        assert!(
+            held.ends_with("ends: signal SIGTERM\n"),
+            "the task was stopped before the line: {held:?}"
+        );
+    });
+}
+
+#[test]
+fn stop_of_a_resident_killed_meanwhile() {
+    kit::run(Setup::default(), |kit| async move {
+        let (log, tasks) = (Log::default(), Tasks::new());
+        let run = start(kit.state(), "0.39.0", kit.clock(), &log).unwrap();
+        let (_word, _task) = waits_for_a_word(&tasks, &log);
+        let stopping = stopping(run, &tasks).await;
+        // Killed: nothing of the run goes on.
+        stopping.abort();
+        assert!(stopping.await.unwrap_err().is_cancelled());
+        let next = start(kit.state(), "0.39.0", kit.clock(), &log).unwrap();
+        assert_eq!(log.lines().len(), 1, "{:?}", log.lines());
+        assert_eq!(log.last_words(), "ends: signal SIGTERM");
+        next.end(idle()).unwrap();
+    });
+}
+
+/// A log that takes no write.
+struct Full;
+
+impl Write for Full {
+    fn write(&mut self, _bytes: &[u8]) -> io::Result<usize> {
+        Err(io::Error::from(io::ErrorKind::StorageFull))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn stop_with_a_log_that_does_not_take_the_line() {
+    kit::run(Setup::default(), |kit| async move {
+        let tasks = Tasks::new();
+        let run = Run::start(kit.state(), NAME, "0.39.0", kit.clock(), Box::new(Full)).unwrap();
+        let task = tasks.spawn(|stop| async move { stop.cancelled().await });
+        let stop = run.stop(sigterm(), &tasks, WITHIN).await;
+        assert!(matches!(stop.line, Err(EndError::Log(_))), "{stop:?}");
+        assert_eq!(stop.tasks, Ok(()));
+        assert!(task.is_finished(), "the task runs on");
     });
 }
 
@@ -455,15 +640,56 @@ fn run_of_0_39(state: &Path) -> Run {
     start(state, "0.39.0", Clock::system(), &Log::default()).unwrap()
 }
 
+/// A run of no version, which starts where no record is there and writes
+/// none.
+fn run_of_no_version(state: &Path) -> Run {
+    start(state, "dev", Clock::system(), &Log::default()).unwrap()
+}
+
+/// The answer of `run` to `ask`, as text: the refusal's words, or what
+/// passes.
+fn answered(run: &Run, ask: &Ask) -> String {
+    match run.answer(ask) {
+        Ok(why) => format!("passes as {why:?}"),
+        Err(refused) => refused.to_string(),
+    }
+}
+
+/// The ask to take over of a client of `version`.
+fn take_over(version: &str) -> Ask {
+    Ask::TakeOver {
+        version: version.to_string(),
+    }
+}
+
+/// The ask to end of a client of `version`, of the process id `4242`.
+fn end(version: &str) -> Ask {
+    Ask::End {
+        version: version.to_string(),
+        pid: 4242,
+    }
+}
+
 #[test]
 fn answer_a_newer_client_takes_over() {
     let state = state();
     let run = run_of_0_39(state.path());
     assert_eq!(recorded(state.path()), Some(v("0.39.0")));
-    let ask = Ask::TakeOver {
-        version: "0.40.0".to_string(),
-    };
-    assert_eq!(run.answer(&ask), Ok(Why::TakeOver(v("0.40.0"))));
+    assert_eq!(
+        run.answer(&take_over("0.40.0")),
+        Ok(Why::TakeOver(v("0.40.0")))
+    );
+}
+
+#[test]
+fn answer_a_client_of_a_version_takes_over_from_a_resident_of_no_version() {
+    let state = state();
+    let run = run_of_no_version(state.path());
+    assert_eq!(recorded(state.path()), None);
+    assert_eq!(
+        run.answer(&take_over("0.40.0")),
+        Ok(Why::TakeOver(v("0.40.0")))
+    );
 }
 
 #[test]
@@ -479,39 +705,48 @@ fn answer_asks_to_take_over_that_are_refused() {
             "0.39.0",
             "a take-over by 0.39.0 is refused: it is not newer than 0.39.0",
         ),
-        (
-            "dev",
-            "a take-over by a client of no version is refused: it is not newer than 0.39.0",
-        ),
     ];
     for (client, words) in cases {
-        let ask = Ask::TakeOver {
-            version: client.to_string(),
-        };
-        let answer = match run.answer(&ask) {
-            Ok(why) => format!("passes as {why:?}"),
-            Err(refused) => refused.to_string(),
-        };
-        assert_eq!(answer, words, "the client {client}");
+        assert_eq!(
+            answered(&run, &take_over(client)),
+            words,
+            "the client {client}"
+        );
     }
+}
+
+#[test]
+fn answer_a_client_of_no_version_asks_to_take_over() {
+    let words = "a take-over by a client of no version is refused: \
+                 a client that gives no version takes over from no resident";
+    let versioned = state();
+    let run = run_of_0_39(versioned.path());
+    assert_eq!(answered(&run, &take_over("dev")), words, "of 0.39.0");
+    let bare = state();
+    let run = run_of_no_version(bare.path());
+    assert_eq!(answered(&run, &take_over("dev")), words, "of no version");
 }
 
 #[test]
 fn answer_an_older_client_asks_a_newer_resident_to_end() {
     let state = state();
     let run = run_of_0_39(state.path());
-    let ask = Ask::End {
-        version: "0.37.0".to_string(),
-        pid: 4242,
-    };
-    let answer = match run.answer(&ask) {
-        Ok(why) => format!("passes as {why:?}"),
-        Err(refused) => refused.to_string(),
-    };
     assert_eq!(
-        answer,
+        answered(&run, &end("0.37.0")),
         "an end asked by 0.37.0, pid 4242, is refused: it is older than 0.39.0"
     );
+}
+
+#[test]
+fn answer_a_client_of_no_version_asks_to_end() {
+    let words = "an end asked by a client of no version, pid 4242, is refused: \
+                 a client that gives no version ends no resident";
+    let versioned = state();
+    let run = run_of_0_39(versioned.path());
+    assert_eq!(answered(&run, &end("dev")), words, "of 0.39.0");
+    let bare = state();
+    let run = run_of_no_version(bare.path());
+    assert_eq!(answered(&run, &end("dev")), words, "of no version");
 }
 
 #[test]
@@ -519,52 +754,90 @@ fn answer_clients_whose_ask_to_end_passes() {
     let state = state();
     let run = run_of_0_39(state.path());
     assert_eq!(recorded(state.path()), Some(v("0.39.0")));
-    for client in ["0.39.0", "0.40.0", "dev"] {
-        let ask = Ask::End {
-            version: client.to_string(),
-            pid: 4242,
-        };
+    for client in ["0.39.0", "0.40.0"] {
         assert_eq!(
-            run.answer(&ask),
+            run.answer(&end(client)),
             Ok(Why::Asked {
-                version: Version::parse(client),
+                version: v(client),
                 pid: 4242,
             }),
-            "the client {client}"
+            "the client {client} of 0.39.0"
         );
     }
+    let bare = self::state();
+    let run = run_of_no_version(bare.path());
+    assert_eq!(
+        run.answer(&end("0.40.0")),
+        Ok(Why::Asked {
+            version: v("0.40.0"),
+            pid: 4242,
+        }),
+        "the client 0.40.0 of no version"
+    );
 }
 
-/// A version of three small numbers, so that draws often meet.
-fn small() -> impl Strategy<Value = Version> {
-    (0..4u64, 0..4u64, 0..4u64).prop_map(|(a, b, c)| Version::new(a, b, c))
+/// Writes the record of `record` in `state` after a run's start, or
+/// removes the record where `record` is none.
+fn rerecord(state: &Path, record: Option<&Version>) {
+    match record {
+        Some(record) => {
+            newest(state, &record.to_string());
+        }
+        None => match std::fs::remove_file(Newest::file(state)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => panic!("the record was not removed: {error}"),
+        },
+    }
 }
 
 proptest! {
     #[test]
     fn older_every_older_client(
-        client in small(),
-        resident in small(),
-        record in prop::option::of(small()),
+        client in versions(),
+        resident in versions(),
+        record in prop::option::of(versions()),
     ) {
         prop_assume!(client < resident);
         let state = state();
-        if let Some(record) = record.filter(|record| *record <= resident) {
+        if let Some(record) = record.as_ref().filter(|record| **record <= resident) {
             newest(state.path(), &record.to_string());
         }
         let run = start(state.path(), &resident.to_string(), Clock::system(), &Log::default())
             .expect("a run of the newest version");
-        match record {
-            Some(record) => {
-                newest(state.path(), &record.to_string());
-            }
-            None => std::fs::remove_file(Newest::file(state.path())).unwrap(),
-        }
+        rerecord(state.path(), record.as_ref());
         let (client, resident) = (client.to_string(), resident.to_string());
         prop_assert_eq!(reach(state.path(), &client, Some(&resident)), Reach::Use);
-        let take_over = Ask::TakeOver { version: client.clone() };
-        prop_assert!(run.answer(&take_over).is_err(), "{} took over from {}", client, resident);
-        let end = Ask::End { version: client.clone(), pid: 4242 };
-        prop_assert!(run.answer(&end).is_err(), "{} ended {}", client, resident);
+        prop_assert!(
+            matches!(run.answer(&take_over(&client)), Err(Refused::TakeOver { .. })),
+            "{} took over from {}", client, resident
+        );
+        prop_assert!(
+            matches!(run.answer(&end(&client)), Err(Refused::End { .. })),
+            "{} ended {}", client, resident
+        );
+    }
+
+    #[test]
+    fn older_every_client_of_no_version(
+        resident in prop::option::of(versions()),
+        record in prop::option::of(versions()),
+    ) {
+        let state = state();
+        let resident = resident.as_ref().map_or("dev".to_string(), Version::to_string);
+        let run = start(state.path(), &resident, Clock::system(), &Log::default())
+            .expect("a run where no record is there");
+        rerecord(state.path(), record.as_ref());
+        prop_assert_eq!(reach(state.path(), "dev", Some(&resident)), Reach::Use);
+        prop_assert_eq!(
+            run.answer(&take_over("dev")),
+            Err(Refused::TakeOverByNoVersion),
+            "no version took over from {}", resident
+        );
+        prop_assert_eq!(
+            run.answer(&end("dev")),
+            Err(Refused::EndByNoVersion { pid: 4242 }),
+            "no version ended {}", resident
+        );
     }
 }

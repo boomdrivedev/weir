@@ -1,7 +1,7 @@
 # store-sync-health Specification
 
 ## Purpose
-What an open store of a tool answers of its sync with the cloud when its tool asks: whether it is connected, how many of its events wait to go, its sync's last error and when it happened, and the refusal that stopped its token asks.
+What an open store of a tool answers of its sync with the cloud when its tool asks: whether it is connected, how many of its events wait to go, whether its copy has caught up with its object, with the object's head and the copy's, its sync's last error and when it happened, and the refusal that stopped its token asks; and the wait of a tool whose read needs the store's source, for its copy to catch up within the bound that the tool names.
 
 ## Requirements
 
@@ -144,3 +144,79 @@ A store's push refusal SHALL hold the refused event's name and the cloud's words
 #### Scenario: A refused note with a text of its own
 - **WHEN** a store's tool commits a note whose text is `private-text-1`, and the backend refuses each push as the cloud's object does, with words that name the event and the reason
 - **THEN** neither the push refusal's parts nor the health's debug form hold `private-text-1`
+
+### Requirement: A store's health says whether its copy has caught up
+
+A store's health SHALL give the object's head, as the object answered the sync's last pull when it began, and the copy's head: the number of the last of the object's events that LiveStore's own pull brought into the tables that the tool reads. It SHALL say that the copy has caught up once a pull has had the object's answer and the copy's head is at the object's head or past it, and not caught up at all other times, so a fresh copy that holds nothing yet is not caught up.
+
+#### Scenario: A fresh copy of a store whose object holds events
+- **WHEN** the store's object holds 3 notes of another client, and a fresh copy of the store opens while the object holds the copy's pull with no answer, and the object then answers it
+- **THEN** while the pull waits, the health says not caught up, with no object's head and the copy's head 0, and the copy holds no note; once the copy's pull has taken the 3 notes, the health says caught up, with both heads 3, and the copy holds the 3 notes
+
+### Requirement: The object's head is read from a pull's first answer
+
+The object's head SHALL be the number of the last event of the sync's pull's first answer that says how many events remain after it, or the pull's cursor where that answer holds none, and that count. An answer that does not say how many remain SHALL give no head.
+
+#### Scenario: A first answer however the object pages it
+- **WHEN** a pull's cursor is at any event, the object holds any count of events after it, and its first answer to the pull holds any number of them and says how many remain, or does not say
+- **THEN** the object's head that the answer gives is the cursor's number and that count, and an answer that does not say how many remain gives none
+
+### Requirement: A store's health gives the words of a copy that is behind
+
+Where a store's copy has not caught up, its health SHALL give words that name the store, the object's head or that no pull has had the object's answer, the copy's head or that it holds none of the object's events, that the store is not connected where it is not, and the sync's last error with its time where there is one. Where the copy has caught up, it SHALL give no words.
+
+#### Scenario: The words of a copy that no pull has reached
+- **WHEN** the health of `notes_d1` is not connected, says not caught up, has no object's head and the copy's head 0, and holds the last error `IsOfflineError: socket closed` at `2026-12-18T03:35:20Z`
+- **THEN** its words are `the copy of the store notes_d1 has not caught up with its object: no pull of the sync has had the object's answer, and the copy holds none of its events; the store is not connected to its object; the sync's last error, at 2026-12-18T03:35:20Z: IsOfflineError: socket closed`
+
+### Requirement: A store with no backend is caught up
+
+A store with no backend is its own source, so its health SHALL say that its copy has caught up, and a wait for its copy SHALL answer at once that the store has no backend.
+
+#### Scenario: A store of the drive local is caught up
+- **WHEN** a tool opens `notes_local` and waits for its copy with a bound of zero
+- **THEN** the store's health says that it has no backend and that its copy has caught up, and the wait answers at once that the store has no backend
+
+### Requirement: A tool waits for its store's copy within its bound
+
+A store SHALL give its tool one wait for its copy to catch up, within a bound that the tool names. The wait SHALL answer caught up, with the object's head and the copy's, once the copy has caught up, and not yet, with the store's health at the end of the wait, both heads among it, where the bound passes first or the store shuts first. The words of not yet SHALL be the health's words of a copy that has not caught up, and the bound. Opening a store SHALL NOT wait for the copy.
+
+#### Scenario: A wait whose pull stalls
+- **WHEN** the store's object holds 3 notes of another client, a fresh copy of the store opens, the object answers the copy's pull with its first note and the count of 2 that remain, and sends nothing more, the copy's leader takes the first note while LiveStore makes the copy's session, after it copies the leader's tables into the session and before it reads the leader's head, and the tool waits for the copy with a bound of 200 ms once the copy's head is 1
+- **THEN** the wait answers not yet, with the bound of 200 ms, the object's head 3 and the copy's head 1, in the words `the copy of the store notes_<drive> has not caught up with its object: the object's head was event 3 when the sync connected, and the copy holds its events up to event 1, after a wait of 200 ms`, and the copy holds the first note
+
+### Requirement: A ledger copy's health names the head that its take refused
+
+Where a take of a ledger copy's head refuses the new head, the copy's health SHALL name the refusal: the new head's size and root, the last head's where the host took one, which root the copy's events do not produce, and the time on the store's clock of the refusal. A later take that refuses SHALL replace it, and the first take that takes a head SHALL drop it. No other take, failure or sync SHALL drop it while the store is open.
+
+#### Scenario: A refused head in the health
+- **WHEN** a ledger copy took the head at size 2, and its take refuses a head at size 4 over a ledger whose event 2 the fake cloud changed
+- **THEN** the copy's health names the head refused at size 4 with its root, the head at size 2 with its root, and the root at size 4 that the copy's events do not produce, at a time no earlier than the copy's opening
+
+#### Scenario: A head taken after a refusal
+- **WHEN** a ledger copy's take refuses a head, and its next take takes a head that extends the last
+- **THEN** the copy's health names no refused head
+
+#### Scenario: A take that fails after a refusal
+- **WHEN** a ledger copy's take refuses a head, and its next take fails, the fake cloud answering the key's address 404
+- **THEN** the copy's health still names the refused head
+
+### Requirement: A store's health names the proof that its restored history waits on
+
+While a synced store's proof waits, its health SHALL name the proof, with the restored head and the ledger's head, and the store SHALL not be caught up. Its words of a copy that is behind SHALL say that the copy waits for the proof that the ledger's head extends its head, naming both heads. Once the proof holds, the health SHALL name no proof.
+
+#### Scenario: A proof that waits in the health
+- **WHEN** a copy of `notes_<drive>` restored at size 3 is opened with the object's head at size 5 as the ledger's head, and the fake cloud holds its answer to the proof's pull
+- **THEN** the store's health names the proof that waits, with the restored head at size 3 and the ledger's head at size 5; it is not caught up, and its words of a copy that is behind name both heads
+
+#### Scenario: A proof that holds leaves the health
+- **WHEN** that proof then holds, and the copy takes the object's five events
+- **THEN** the store's health names no proof, and the store is caught up
+
+### Requirement: A store's health names the restore that its proof refused
+
+Where a synced store's proof fails, its health SHALL keep the refusal for as long as the store is open: the restored head, the ledger's head, the root that the events give or the object's head, and the time on the store's clock of the refusal. The store SHALL not be caught up, and its words of a copy that is behind SHALL name the refusal. The heads are public, so the refusal SHALL hold no secret.
+
+#### Scenario: A refused restore in the health
+- **WHEN** the restore of a copy of `notes_<drive>` is refused as in "A restored copy that the object's events do not extend"
+- **THEN** the store's health names the refusal, with the restored head at size 3, the ledger's head at size 5, the root that the events give at size 5, and a time no earlier than the store's opening; it is not caught up, and its words of a copy that is behind name the refusal

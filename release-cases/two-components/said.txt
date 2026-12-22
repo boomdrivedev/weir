@@ -1,0 +1,2 @@
+release: release-cases/two-components/timber.toml: it declares 2 components, "weir" and "site", where it declares one, "weir"
+exit 1

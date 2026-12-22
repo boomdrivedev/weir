@@ -1,0 +1,2 @@
+release: release-cases/a-fourth-workflow/workflows/release.yml: it is no workflow of the pool's or timber's, where the folder holds sluice.yml, sluice-pr.yml and timber.yml alone
+exit 1

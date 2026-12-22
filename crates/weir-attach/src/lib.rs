@@ -22,7 +22,27 @@
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
-//!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+//!   (the-hosts-key-is-kept-only-in-the-hosts-credential-store). The key is
+//!   read through the child call that the caller gives, [`Runs`], such as a
+//!   resident's children: the read is awaited, so it blocks no thread of the
+//!   caller's runtime, and each run of it ends at [`KEY_READ_FOR`] or the
+//!   caller's halt
+//!   (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
+//! - Each drive that the host makes has an id key, an Ed25519 key made on
+//!   the host, whose public half gives the drive's id, as the crate
+//!   `weir_drive_id` derives it (a-drive-keeps-the-id-it-was-made-with-for-life).
+//!   The key is kept in the host's credential store beside the host's key,
+//!   under the path of the host's own `host.toml` and the drive's id, and
+//!   read back before the drive is made
+//!   (a-hosts-key-is-kept-under-the-path-of-its-host-toml,
+//!   weir-attach-reads-back-each-secret-it-keeps). [`make_drive`] makes a
+//!   host's drive with its key and adds its table to the host's own
+//!   `host.toml`, keeping the file's text
+//!   (host-toml-lists-every-drive-the-host-keeps). [`join_proofs`] signs
+//!   each drive's join to an Account at the attach with its key
+//!   (the-first-run-offers-to-join-each-drive-the-machine-keeps), and
+//!   [`forget_joined_id_keys`] deletes the key of each drive that an
+//!   account's `host.toml` lists, since the Account holds the drive.
 //! - A tool's named secret, such as a person's sign-in to a service that
 //!   the tool reads, of 1 to 2048 bytes, is kept in the same credential
 //!   store beside the host's key, under three parts its caller gives: the
@@ -31,8 +51,8 @@
 //!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
 //!   No file in the clear, error or debug form holds a byte of one
 //!   (no-record-of-weirs-holds-a-secret).
-//! - The crate makes six version 3 calls to the cloud's Worker, each
-//!   posted to `/host/v3/<call>`, the newest version of the calls and the
+//! - The crate makes six version 4 calls to the cloud's Worker, each
+//!   posted to `/host/v4/<call>`, the newest version of the calls and the
 //!   one whose bodies alone it sends and reads
 //!   (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
 //!   attach, sync token, forge token, file uploads, file downloads and the
@@ -70,8 +90,25 @@
 //!   weir gives each move whole and checks none: the caller checks each
 //!   signed move before it reports a version. weir keeps nothing of the
 //!   answer past the call (no-crate-keeps-state-or-outlives-its-call).
-//! - The crate builds the signed upgrade for the host's version 1 socket.
-//!   The caller opens the socket; weir sends nothing for it.
+//! - The crate makes two calls at the cloud's other doors, each a `GET` at
+//!   the cloud's origin that the host syncs with, under the sync token
+//!   call's policy: [`tree_head_key`], the read of the cloud's tree-head
+//!   key at `/.well-known/<word>/tree-head-key`, with no credential, and
+//!   [`snapshot`], a store's snapshot ask at `/sync/snapshot`, on the
+//!   store's sync token, its answer read as `calls/sync`'s
+//!   `SnapshotAnswer`. The domain of each signed head's origin and the
+//!   word of the key's address are the caller's, as [`HeadWords`]
+//!   (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller).
+//!   weir checks no head here: a caller checks each with the key read and
+//!   the tree's crate, `weir_tree`.
+//! - The crate builds the signed upgrade for the host's version 1 socket,
+//!   once the host's key is read. The caller opens the socket; weir sends nothing for it.
+//! - [`check_statement`] checks a host's signed statement of an attach, a
+//!   connect or a sync from its fields, with the first word that its
+//!   caller gives, as a ledger's entry carries it. Its context comes from
+//!   the same form that the crate signs with, so the forming and the
+//!   checking have one owner
+//!   (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 //!
 //! Here a host is a machine attached to the cloud. The crate keeps no
 //! state between calls, reads no environment variable, setting, clock or
@@ -85,12 +122,18 @@ mod drives;
 mod error;
 mod files;
 mod follows;
+mod head_key;
+mod id_key;
+mod joins;
 mod key;
 mod keychain;
+mod make;
 mod origin;
 mod policy;
 mod resolve;
+mod runs;
 mod secret;
+mod snapshot;
 mod socket;
 mod statement;
 mod systemd;
@@ -110,17 +153,25 @@ pub use drives::{
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
 pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
+pub use head_key::{tree_head_key, HeadWords};
+pub use id_key::{
+    id_key_store, id_key_store_for, IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE,
+};
+pub use joins::{forget_joined_id_keys, join_proofs, CannotJoin, DriveJoin};
 pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
-pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain};
+pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys};
+pub use make::make_drive;
 pub use origin::{Origin, OriginError};
 pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
+pub use runs::{Runs, StoreEnd, StoreRun, KEY_READ_FOR};
 pub use secret::{
     keep_secret_and_read_back, secret_store, secret_store_for, NamePart, Secret, SecretName,
     SecretStore, MOST_SECRET_BYTES,
 };
+pub use snapshot::{snapshot, Snapshot, StoreSnapshot};
 pub use socket::{socket_upgrade, SocketUpgrade};
-pub use statement::CallLabels;
-pub use systemd::SystemdCreds;
+pub use statement::{check_statement, CallLabels, Statement, StatementRefused};
+pub use systemd::{SystemdCreds, SystemdKeys};
 pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
 pub use uploads::{file_uploads, FileUpload, FileUploads, Upload};
 
@@ -129,6 +180,12 @@ pub use uploads::{file_uploads, FileUpload, FileUploads, Upload};
 // with `#[path]`.
 #[path = "bodies.rs"]
 mod bodies;
+
+// The sync calls' answer body. weir's generator writes the folder
+// `sync_bodies`, including its `mod.rs`, so this module's own file is
+// named with `#[path]`.
+#[path = "sync_bodies.rs"]
+mod sync_bodies;
 
 #[cfg(test)]
 mod tests;

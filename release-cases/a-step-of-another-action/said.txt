@@ -1,0 +1,2 @@
+release: release-cases/a-step-of-another-action/workflows/timber.yml: its steps use actions/checkout@v5 and boomdrivedev/timber-action@v1, where its one step uses boomdrivedev/timber-action, by @v1 or by a commit's full hash
+exit 1

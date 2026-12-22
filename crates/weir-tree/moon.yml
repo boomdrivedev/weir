@@ -1,0 +1,35 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: 'rust'
+
+tasks:
+  format:
+    command: 'cargo fmt -p weir-tree --check'
+    inputs: &inputs ['/crates/weir-tree/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  lint:
+    command: 'cargo clippy -p weir-tree --all-targets -- -D warnings'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  typecheck:
+    command: 'cargo check -p weir-tree --all-targets'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # A dependency that reads the operating system's random source, or any other
+  # runtime, fails it.
+  build-wasm:
+    command: 'cargo build -p weir-tree --target wasm32-unknown-unknown'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  test:
+    script: 'cargo test -p weir-tree'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  test-files:
+    command: 'cargo test -p weir-tree'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

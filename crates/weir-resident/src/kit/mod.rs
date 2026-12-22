@@ -20,6 +20,13 @@
 //! of the process first: every stop command runs, then each kit's
 //! children are closed to new records and every group is killed, and a
 //! kit that starts once the list is closed waits for the process's end.
+//!
+//! [`Cloud`] is a fake cloud of one store for a test, served on 127.0.0.1:
+//! it speaks LiveStore's sync as the cloud's object does, writes events of
+//! its own that no client pushed, answers the head key's address and the
+//! snapshot ask with a head that a test seed signs over its log, and gives
+//! the attachment that syncs an opening with it. It reaches no other
+//! network (no-credential-in-the-repository).
 
 use std::future::Future;
 use std::io;
@@ -28,28 +35,31 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use livestore_schema::Schema;
+use livestore_schema::SchemaBuilder;
 use time::OffsetDateTime;
 use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, OnceCell};
 use weir_bounded::span;
 
 use crate::check::Spoken;
-use crate::children::{Call, Child, Children, Watcher};
-use crate::store::{open, Folders, OpenStore, Opening};
+use crate::children::{Call, Child, Children, Halt, Watcher};
+use crate::store::{open, Build, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
+pub mod cloud;
 pub(crate) mod live;
 mod scripted;
-mod watch;
+pub(crate) mod watch;
 
+pub use cloud::Cloud;
 pub use scripted::{Answer, Called, Scripted};
 
 use live::{Listed, Live};
 use watch::Watch;
 
-/// The limit of a test, and of each real child of a test, where its setup
-/// or its call gives none: 10 minutes on the system's clock.
+/// The limit of a test whose setup gives none, and the most that a real
+/// child of a test runs, however long its call's own limit: 10 minutes on
+/// the system's clock.
 pub const LIMIT: Duration = Duration::from_secs(10 * 60);
 
 /// The kit's limit on its children at one time, where its setup gives
@@ -222,13 +232,27 @@ impl Kit {
     /// so has (a-drive-is-the-same-with-or-without-the-cloud), lies in
     /// `stores/kit_local/` of the kit's data folder, and each commit to it
     /// is checked against `spoken`. It shuts at the kit's end.
-    pub async fn store(&self, schema: Arc<Schema>, spoken: Spoken) -> OpenStore {
+    ///
+    /// The kit gives its own build, the revision `kit` built by `the kit`,
+    /// so the store's tables hold the table `build` with that name
+    /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table). No
+    /// two builds open it, as it lies in the test's own scratch folder; a
+    /// test that opens a store with two builds opens it through
+    /// [`open`](crate::store::open).
+    pub async fn store(&self, schema: SchemaBuilder, spoken: Spoken) -> OpenStore {
         let folders = Folders {
             data: self.data().to_path_buf(),
             state: self.state().to_path_buf(),
         };
         open(
-            Opening::new(&folders, STORE, DRIVE, schema, spoken),
+            Opening::new(
+                &folders,
+                STORE,
+                DRIVE,
+                schema,
+                spoken,
+                Build::new("kit", "the kit"),
+            ),
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )
@@ -283,7 +307,7 @@ impl Kit {
         while let Some(stop) = self.0.live.next() {
             let children = self.children().await;
             let what = stop.what().to_string();
-            match children.output(stop).await {
+            match children.output(stop, &Halt::default()).await {
                 Ok(ended) if ended.status.is_some_and(|status| status.success()) => {}
                 Ok(ended) => self.0.watch.fail(format!(
                     "the stop command `{what}` ended with {:?}: {}",
@@ -300,7 +324,7 @@ impl Kit {
         if let Some(children) = self.0.children.get() {
             children.kill_all();
         }
-        self.0.tasks.stop().await;
+        self.0.tasks.ended().await;
     }
 }
 

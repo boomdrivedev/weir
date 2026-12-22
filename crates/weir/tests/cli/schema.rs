@@ -402,7 +402,7 @@ fn a_publish_leaves_its_temporary_folder_as_it_found_it() {
                 "--branch",
                 branch,
             ])
-            .args(["--version", version, "--digest", "sha256:ab12"])
+            .args(["--version", version, "--index", "sha256:ab12"])
             .args(["--asked-by", "a test"])
             .arg(scratch.path().join("set"))
             .env("TMPDIR", &temporary)

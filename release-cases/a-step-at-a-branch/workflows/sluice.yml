@@ -1,0 +1,19 @@
+# The run job of sluice's workflow, as the spec versioning reads it, its
+# push naming timber's action by a full version.
+name: sluice
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: boomdrivedev/sluice-action@v1
+        id: sluice
+      - uses: boomdrivedev/timber-action/push@v1.0.2
+        with:
+          checkout: ${{ steps.sluice.outputs.checkout }}
+          registry: ${{ vars.TIMBER_REGISTRY }}

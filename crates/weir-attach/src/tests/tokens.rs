@@ -6,16 +6,19 @@ use std::path::PathBuf;
 use serde_json::json;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_bounded::Halt;
+use weir_bounded::{Halt, Stopped};
 
 use super::attachment::attached;
 use super::calls::LIMIT;
 use super::key::{rfc_8032_key, MemoryStore};
+use super::runs::TestRuns;
 use super::statement::example;
 use super::worker::{Answer, Worker};
 use crate::policy::Policy;
 use crate::tokens::sync_token_within;
-use crate::{write_attachment, CallError, Failure, KeyName, KeyStore, Origin, SyncToken};
+use crate::{
+    write_attachment, CallError, Failure, KeyError, KeyName, KeyStore, Keychain, Origin, SyncToken,
+};
 
 /// The time `clock`, written `hh:mm:ss`, on 2026-12-01 in UTC.
 fn at(clock: &str) -> OffsetDateTime {
@@ -243,5 +246,59 @@ async fn a_forge_token_asked_under_host_toml() {
     .await
     .unwrap();
     assert_eq!(token.token(), "forge-token-of-the-test");
-    assert_eq!(worker.requests()[0].path, "/host/v3/forge-token");
+    assert_eq!(worker.requests()[0].path, "/host/v4/forge-token");
+}
+
+/// Asks for a sync token as `host`, its key in a store that reads through
+/// `runs`, which runs nothing.
+async fn ask_through(host: &Host, runs: &std::sync::Arc<TestRuns>) -> CallError {
+    let store = Keychain::default_keychain().keys(runs.clone());
+    sync_token_within(
+        &example(),
+        &host.path,
+        &store,
+        "test_atlas",
+        None,
+        at("10:00:00"),
+        &Halt::default(),
+        LIMIT,
+        &Policy::default(),
+    )
+    .await
+    .unwrap_err()
+}
+
+#[tokio::test]
+async fn a_halted_key_read_sends_nothing() {
+    let worker = Worker::start(vec![given("bds1.abc", "test_atlas", "10:15:00")]);
+    let host = host(&worker);
+    let runs = TestRuns::stopped([Stopped::Halted]);
+    let error = ask_through(&host, &runs).await;
+    assert_eq!(error.failure(), Some(&Failure::Halted), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        weir_bounded::halted("the sync token call", &worker.origin)
+    );
+    assert_eq!(runs.asked().len(), 1, "the key was not read once");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+#[tokio::test]
+async fn a_key_read_past_its_limit_passes() {
+    let worker = Worker::start(vec![given("bds1.abc", "test_atlas", "10:15:00")]);
+    let host = host(&worker);
+    let runs = TestRuns::stopped([Stopped::AtLimit]);
+    let error = ask_through(&host, &runs).await;
+    assert!(
+        matches!(error, CallError::Key(KeyError::Stopped { .. })),
+        "{error:?}"
+    );
+    assert!(error.is_tried_again(), "the failure does not pass");
+    let words = error.to_string();
+    for part in ["security find-generic-password", "10s"] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
 }

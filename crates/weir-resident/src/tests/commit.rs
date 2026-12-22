@@ -6,23 +6,25 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use livestore::Store;
-use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue, Table};
+use livestore_schema::{
+    Column, MaterializeError, Schema, SchemaBuilder, SqlStatement, SqlValue, Table,
+};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{folders, note, runtime, schema, spoken, NoteWritten};
+use super::{build, folders, note, runtime, schema, spoken, NoteWritten};
 use crate::store::{open, CommitError, OpenStore, Opening};
 
 /// Opens `notes_local` with the folders of `root` and `schema`, stopped
 /// by `stop`.
 async fn notes_with(
     root: &Path,
-    schema: Arc<Schema>,
+    schema: SchemaBuilder,
     tasks: &TaskTracker,
     stop: CancellationToken,
 ) -> OpenStore {
     open(
-        Opening::new(&folders(root), "notes", "local", schema, spoken()),
+        Opening::new(&folders(root), "notes", "local", schema, spoken(), build()),
         tasks,
         stop,
     )
@@ -72,10 +74,10 @@ fn events_held_across_an_end() {
     });
 }
 
-/// The tests' schema, with a materializer that fails from its second
-/// call on: the session's materializes a commit first, and then the
-/// leader's fails, which stops the leader with its cause.
-pub(crate) fn failing_on_the_leader() -> Arc<Schema> {
+/// The tests' schema, not yet built, with a materializer that fails from
+/// its second call on: the session's materializes a commit first, and then
+/// the leader's fails, which stops the leader with its cause.
+pub(crate) fn failing_on_the_leader() -> SchemaBuilder {
     let calls = Arc::new(AtomicUsize::new(0));
     Schema::builder()
         .table(
@@ -94,7 +96,6 @@ pub(crate) fn failing_on_the_leader() -> Arc<Schema> {
                 vec![SqlValue::Text(note.id), SqlValue::Text(note.text)],
             ))
         })
-        .build()
 }
 
 #[test]
@@ -179,7 +180,14 @@ fn a_store_shut_then_its_stop_token_cancelled() {
             .await
             .unwrap();
         let held = open(
-            Opening::new(&folders(state.path()), "notes", "local", schema(), spoken()),
+            Opening::new(
+                &folders(state.path()),
+                "notes",
+                "local",
+                schema(),
+                spoken(),
+                build(),
+            ),
             &tasks,
             CancellationToken::new(),
         )
@@ -225,7 +233,7 @@ mod the_test_store {
     use super::{notes_of, pair};
     use crate::check::Unfit;
     use crate::store::{open, CommitError, OpenStore, Opening};
-    use crate::tests::{folders, runtime, test_store, test_store_spoken, written};
+    use crate::tests::{build, folders, runtime, test_store, test_store_spoken, written};
 
     /// Opens the test store as `notes_local` with the folders of `root`,
     /// with the test store as the cloud speaks it.
@@ -237,6 +245,7 @@ mod the_test_store {
                 "local",
                 test_store(),
                 test_store_spoken(),
+                build(),
             ),
             tasks,
             CancellationToken::new(),

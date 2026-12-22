@@ -471,6 +471,39 @@ pub fn all_commits(git_dir: &Path) -> Vec<String> {
     listed.lines().map(str::to_string).collect()
 }
 
+/// The name a placed lock's record takes in the lock's folder.
+const PLACED: &str = "record.placed";
+
+/// The text of the record the lock in `git_dir` holds, read where it
+/// stands: the one file in the lock's folder.
+pub fn lock_record(git_dir: &Path) -> String {
+    let records: Vec<PathBuf> = std::fs::read_dir(git_dir.join(weir_branch::LOCK))
+        .expect("a lock stands")
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    match records.as_slice() {
+        [record] => std::fs::read_to_string(record).expect("the lock's record"),
+        _ => panic!("not one record in the lock: {records:?}"),
+    }
+}
+
+/// Places a lock holding `text` in `git_dir`, as a writer would have: its
+/// record in the lock's folder.
+pub fn place_lock_text(git_dir: &Path, text: &str) {
+    let lock = git_dir.join(weir_branch::LOCK);
+    std::fs::create_dir_all(&lock).unwrap();
+    std::fs::write(lock.join(PLACED), text).unwrap();
+}
+
+/// Frees the lock [`place_lock_text`] placed, as its holder would: its
+/// record removed by its name, then the lock's folder while it is empty.
+/// A writer that took the lock meanwhile keeps it.
+pub fn free_placed(git_dir: &Path) {
+    let lock = git_dir.join(weir_branch::LOCK);
+    std::fs::remove_file(lock.join(PLACED)).unwrap();
+    let _ = std::fs::remove_dir(lock);
+}
+
 /// Every entry of `folder` whose name begins with `prefix`.
 pub fn left_in(folder: &Path, prefix: &str) -> Vec<String> {
     std::fs::read_dir(folder)

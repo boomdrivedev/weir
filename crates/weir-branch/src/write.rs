@@ -468,7 +468,9 @@ mod tests {
     #[test]
     fn a_write_whose_remote_never_answers() {
         let silent = Silent::new();
-        let refused = a_write(&silent.branch()).unwrap_err();
+        let refused = silent
+            .limited(|remote| a_write(&remote.branch("inbox")))
+            .unwrap_err();
         let words = weir_bounded::stopped("git push", silent::URL, Duration::from_millis(300));
         failed_at(&refused, Step::Move, &words);
         assert!(
@@ -483,8 +485,9 @@ mod tests {
         let silent = Silent::new();
         let halt = weir_bounded::Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
-        // Stopped as its caller asked, which its words say: the halt ended it.
-        let written = silent::halted_after(&halt, Duration::from_millis(300), || a_write(&branch));
+        // Stopped as its caller asked, which its words say: the halt ended it,
+        // once the remote held the call.
+        let written = silent.halted_once_called(&halt, || a_write(&branch));
         let refused = written.unwrap_err();
         failed_at(
             &refused,
@@ -503,7 +506,9 @@ mod tests {
         let silent = Silent::taking_pushes();
         // The push is refused, the remote's `inbox` having moved; the fetch
         // after it is ended at the remote's own limit, which its words name.
-        let refused = a_write(&silent.branch()).unwrap_err();
+        let refused = silent
+            .limited(|remote| a_write(&remote.branch("inbox")))
+            .unwrap_err();
         let words = weir_bounded::stopped("git fetch", silent::URL, Duration::from_millis(300));
         failed_at(&refused, Step::Fetch, &words);
         assert!(
@@ -519,8 +524,9 @@ mod tests {
         let halt = weir_bounded::Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
         let began = Instant::now();
-        // Stopped as its caller asked, which its words say: the halt ended it.
-        let written = silent::halted_after(&halt, Duration::from_millis(300), || a_write(&branch));
+        // Stopped as its caller asked, which its words say: the halt ended it,
+        // once the remote held the call.
+        let written = silent.halted_once_called(&halt, || a_write(&branch));
         assert!(
             began.elapsed() < Duration::from_secs(5),
             "{:?}",

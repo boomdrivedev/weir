@@ -1,10 +1,11 @@
-// Written by `weir schema gen` from versions 1, 2 and 3 of the schema of calls. Do not edit it by hand.
+// Written by `weir schema gen` from versions 1, 2, 3 and 4 of the schema of calls. Do not edit it by hand.
 #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
 pub mod v1;
 pub mod v2;
 pub mod v3;
+pub mod v4;
 /// The number of each version of the schema, in order.
-pub const VERSIONS: &[u32] = &[1, 2, 3];
+pub const VERSIONS: &[u32] = &[1, 2, 3, 4];
 /// The name `v<N>.<Name>` of each event or body, by version and
 /// then by name.
 pub const NAMES: &[&str] = &[
@@ -45,12 +46,34 @@ pub const NAMES: &[&str] = &[
     "v3.Refusal",
     "v3.SyncTokenAnswer",
     "v3.SyncTokenRequest",
+    "v4.AgentIdentityAnswer",
+    "v4.AgentIdentityRequest",
+    "v4.AttachAnswer",
+    "v4.AttachRequest",
+    "v4.FileDownloadsAnswer",
+    "v4.FileDownloadsRequest",
+    "v4.FileUploadsAnswer",
+    "v4.FileUploadsRequest",
+    "v4.FollowReleasesAnswer",
+    "v4.FollowReleasesRequest",
+    "v4.ForgeTokenAnswer",
+    "v4.ForgeTokenRequest",
+    "v4.JoinAnswer",
+    "v4.JoinRequest",
+    "v4.LocalLedgerAnswer",
+    "v4.LocalLedgerRequest",
+    "v4.MachineKeyAnswer",
+    "v4.MachineKeyRequest",
+    "v4.Refusal",
+    "v4.SyncTokenAnswer",
+    "v4.SyncTokenRequest",
 ];
 /// The text of each version's files.
 const SCHEMA: &[::weir_instance::Version<'static>] = &[
     v1::SCHEMA,
     v2::SCHEMA,
     v3::SCHEMA,
+    v4::SCHEMA,
 ];
 /// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one
 /// check does: every limit and format of the file, with the

@@ -90,6 +90,31 @@ async fn a_removed_hosts_ask() {
 }
 
 #[tokio::test]
+async fn a_drive_refused() {
+    let words = "the host's account holds no drive by this id; ask for an identity of a drive of the host's account";
+    let worker = Worker::start(vec![Answer::Json(
+        404,
+        json!({"refused": "drive", "words": words}),
+    )]);
+    let error = ask(&worker).await;
+    assert_eq!(
+        error.failure(),
+        Some(&Failure::Refused {
+            status: 404,
+            refused: "drive".into(),
+            words: words.into(),
+        })
+    );
+    let said = error.to_string();
+    for part in ["the sync token call", "404", "`drive`", words] {
+        assert!(said.contains(part), "{said} names no {part}");
+    }
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!(worker.requests().len(), 1, "the call was tried again");
+    assert!(!error.is_tried_again(), "{error:?}");
+}
+
+#[tokio::test]
 async fn an_answer_of_another_form() {
     let worker = Worker::start(vec![Answer::Json(
         200,

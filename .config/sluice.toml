@@ -1,42 +1,73 @@
-# sluice gates every merge into a bolt and onto main: the checks moon
-# tags, in weir's devenv shell. main and the bolts live on GitHub: every
-# round fetches them from origin and forms on what it holds, and a landing
-# is a leased push as the host's [forge] app. crew makes each bolt there
-# with `sluice branch create`.
 [tests]
 runner = "moon"
 toolchain = ["devenv", "print-dev-env"]
 
-# The one signer whose runs the gates count: deneb, where the sessions run
-# and submit, signing as sessions with its own key, as sluice's own policy
-# names it. Naming a signer keeps every branch with a remote on it, its
-# state there beside the branch, so the host that keeps main on origin takes
-# main's pull requests in.
+# deneb signs its runs with its own key. It claims macos-arm64 alone, so it
+# never takes an archive's run, which only the pool can build.
 [signers.sessions]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
+systems = ["macos-arm64"]
 
-# Every branch requires the tasks tagged check-static alone, each
-# project's format, lint and typecheck, for the projects a candidate
-# affects: no test, and no cargo, nix or site build, runs in any gate of a
-# boomdrive kit, as the user ruled on 2026-12-03. check-fast stays on its
-# tasks for agents and people to run by hand.
+# A bolt builds the archives too, so each of its versions carries the files a
+# version of main does. A pool run builds cargo-zigbuild and weir from a cold
+# cache, so each branch gives a run 20m.
 [branches."bolt/*"]
-required = ["#check-static"]
-trust = ["sessions"]
+require = [
+  "#check-static",
+  "#check-fast",
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+]
+systems = ["macos-arm64"]
+trust = ["sessions", "forge"]
 parallel = 4
 batch = false
 flaky = "fail"
-timeout = "10m"
+timeout = "20m"
 remote = "origin"
 
+[branches."bolt/*".systems_for]
+"weir:dist-x86_64-linux" = ["linux-x64"]
+"weir:dist-aarch64-linux" = ["linux-arm64"]
+
 [branches.main]
-required = ["#check-static"]
-trust = ["sessions"]
+require = [
+  "#check-static",
+  "#check-fast",
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+]
+systems = ["macos-arm64"]
+trust = ["sessions", "forge"]
 parallel = 2
 batch = false
 flaky = "fail"
-timeout = "10m"
+timeout = "20m"
 remote = "origin"
 
 [branches.main.pull_requests]
 reviews = 0
+
+[branches.main.systems_for]
+"weir:dist-x86_64-linux" = ["linux-x64"]
+"weir:dist-aarch64-linux" = ["linux-arm64"]
+
+[systems]
+macos-arm64 = { os = "macos", arch = "aarch64" }
+linux-x64 = { os = "linux", arch = "x86_64" }
+linux-arm64 = { os = "linux", arch = "aarch64" }
+
+[signers.forge]
+github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
+
+[pools.forge]
+github = { workflow = ".github/workflows/sluice.yml" }
+signer = "forge"
+runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
+setup = "proto"
+
+[place]
+"#check-static" = ["hosts"]
+"#check-fast" = ["hosts"]
+"weir:dist-x86_64-linux" = ["forge"]
+"weir:dist-aarch64-linux" = ["forge"]

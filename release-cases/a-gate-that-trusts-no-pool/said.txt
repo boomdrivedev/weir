@@ -1,0 +1,2 @@
+release: release-cases/a-gate-that-trusts-no-pool/sluice.toml: [branches.main] trusts ["sessions"], where it trusts forge too, so it would not count forge's verdicts of the archives
+exit 1
