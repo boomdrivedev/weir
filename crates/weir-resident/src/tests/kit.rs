@@ -128,7 +128,7 @@ mod scripted {
     fn call(program: &str, arguments: &[&str]) -> Call {
         let mut command = Command::new(program);
         command.args(arguments);
-        Call::new(program, command)
+        Call::new(program, command, kit::LIMIT)
     }
 
     #[test]

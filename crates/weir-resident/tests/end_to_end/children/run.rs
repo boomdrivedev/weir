@@ -23,10 +23,10 @@ fn a_core_call_runs_its_child_on_the_edge() {
             .core(move || {
                 let mut git = Command::new("git");
                 git.arg("--version");
-                let version = Run::output(&children, Call::new("git", git)).unwrap();
+                let version = Run::output(&children, Call::new("git", git, kit::LIMIT)).unwrap();
                 let mut own = Command::new("sh");
                 own.args(["-c", "cat \"$0/$$\"", &folder.display().to_string()]);
-                let held = Run::output(&children, Call::new("git", own)).unwrap();
+                let held = Run::output(&children, Call::new("git", own, kit::LIMIT)).unwrap();
                 (version, held)
             })
             .await;
@@ -54,7 +54,7 @@ fn a_core_call_that_holds_the_whole_blocking_pool_gets_its_answer() {
             .core(move || {
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "echo answered"]);
-                Run::output(&children, Call::new("sh", sh)).unwrap()
+                Run::output(&children, Call::new("sh", sh, kit::LIMIT)).unwrap()
             })
             .await;
         assert!(
@@ -74,7 +74,10 @@ fn a_call_answers_though_a_process_that_left_its_group_keeps_its_output() {
         serve
             .args(["--exact", SERVE, "--ignored", "--test-threads=1", "-q"])
             .env(SERVER, &pid_file);
-        let ended = children.output(Call::new("server", serve)).await.unwrap();
+        let ended = children
+            .output(Call::new("server", serve, kit::LIMIT))
+            .await
+            .unwrap();
         let server: i32 = std::fs::read_to_string(&pid_file).unwrap().parse().unwrap();
         let _ = kill(Pid::from_raw(server), Signal::SIGKILL);
         assert!(

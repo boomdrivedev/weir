@@ -63,7 +63,7 @@ pub struct Call {
     command: Command,
     what: String,
     input: Option<Vec<u8>>,
-    limit: Option<Duration>,
+    limit: Duration,
     grace: Option<Duration>,
     kept: Option<u64>,
 }
@@ -81,13 +81,16 @@ impl fmt::Debug for Call {
 }
 
 impl Call {
-    /// The call of `command`, a child that the tool calls `what`.
-    pub fn new(what: &str, command: Command) -> Call {
+    /// The call of `command`, a child that the tool calls `what`, which
+    /// runs at most `limit`, counted from when the call is made: past it,
+    /// the child is ended. A long worker names a long limit
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
+    pub fn new(what: &str, command: Command, limit: Duration) -> Call {
         Call {
             command,
             what: what.to_string(),
             input: None,
-            limit: None,
+            limit,
             grace: None,
             kept: None,
         }
@@ -97,12 +100,6 @@ impl Call {
     /// unnamed temporary file, so that no task writes it.
     pub fn with_input(mut self, input: impl Into<Vec<u8>>) -> Call {
         self.input = Some(input.into());
-        self
-    }
-
-    /// The call with its own limit: past it, the child is ended.
-    pub fn with_limit(mut self, limit: Duration) -> Call {
-        self.limit = Some(limit);
         self
     }
 
@@ -139,9 +136,17 @@ impl Call {
         self.input.as_deref()
     }
 
-    /// The call's own limit, where it has one.
-    pub fn limit(&self) -> Option<Duration> {
+    /// The call's limit.
+    pub fn limit(&self) -> Duration {
         self.limit
+    }
+
+    /// The call with the shorter of its limit and `most`. The kit alone
+    /// calls it.
+    #[cfg(feature = "kit")]
+    pub(crate) fn within(mut self, most: Duration) -> Call {
+        self.limit = self.limit.min(most);
+        self
     }
 
     /// The call's grace: its own, else weir-bounded's [`GRACE`].
@@ -201,7 +206,8 @@ pub trait Run: Send + Sync {
 /// its word and its call's limit, and its end.
 pub(crate) trait Watcher: Send + Sync {
     /// A child started: gives the token that the kit cancels at the
-    /// child's limit on the system's clock.
+    /// child's limit on the system's clock. A child of an earlier image
+    /// has no limit, since its record holds none.
     fn started(&self, pid: u32, what: &str, limit: Option<Duration>) -> CancellationToken;
     /// The child's leader ended.
     fn ended(&self, pid: u32);
@@ -507,7 +513,7 @@ impl Children {
             pid,
             &what,
             Given {
-                limit,
+                limit: Some(limit),
                 grace,
                 end: end.clone(),
                 dropped: dropped.clone(),
@@ -581,7 +587,7 @@ impl Children {
         }
     }
 
-    /// Runs `call` to its end, to its limit where it has one: its input
+    /// Runs `call` to its end or its limit: its input
     /// from an unnamed temporary file, and its output and its errors
     /// written to two more, as weir-bounded writes them, and read once its
     /// group has ended. A process that left the group and keeps a copy of
@@ -621,8 +627,8 @@ impl Children {
 
 /// What an owner task is given beside its leader: the call's limit and
 /// grace, the handles of its [`Child`], its permit, and where its exit
-/// goes. A child of an earlier image has none of the handles and no
-/// permit.
+/// goes. A child of an earlier image has none of the handles, no permit
+/// and no limit, since its record holds none: the stop ends it.
 struct Given {
     limit: Option<Duration>,
     grace: Duration,

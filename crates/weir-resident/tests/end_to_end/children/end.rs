@@ -83,7 +83,7 @@ fn a_start_after_the_stop_is_refused() {
         let mut touch = Command::new("touch");
         touch.arg(&ran);
         let refused = children
-            .start(Call::new("touch", touch))
+            .start(Call::new("touch", touch, kit::LIMIT))
             .await
             .expect_err("the start is refused");
         assert!(refused.to_string().contains("stops"), "{refused}");

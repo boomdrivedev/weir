@@ -139,8 +139,7 @@ impl Direct {
     }
 
     /// Runs `call` through weir-bounded, as [`super::Children::output`]
-    /// runs it: to its own limit where it has one, else to its end, with
-    /// its own grace, its input, the part of its output it keeps and its
+    /// runs it: to its end or its limit, with its own grace, its input, the part of its output it keeps and its
     /// record, and removes its record once its group has ended.
     pub fn output(&self, mut call: Call) -> io::Result<Ended> {
         if call.input.is_none() {
@@ -153,7 +152,7 @@ impl Direct {
         let ended = output_given(
             &mut call.command,
             call.input.as_deref(),
-            call.limit,
+            Some(call.limit),
             grace,
             kept,
             &Halt::default(),

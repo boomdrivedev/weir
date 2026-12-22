@@ -28,7 +28,7 @@ fn a_child_that_never_ends_fails_its_test_at_its_limit() {
             let mut sleep = Command::new("sleep");
             sleep.arg("600");
             let mut child = children
-                .start(Call::new("sleeper", sleep).with_limit(Duration::from_secs(1)))
+                .start(Call::new("sleeper", sleep, Duration::from_secs(1)))
                 .await
                 .unwrap();
             let exit = child.wait().await.unwrap();
@@ -62,8 +62,8 @@ fn each_stop_command_left_runs_after_one_that_hangs_at_the_limit() {
             for (what, stop) in [("first", hangs), ("second", touch)] {
                 let mut started = kit
                     .serve(
-                        Call::new(what, Command::new("true")),
-                        Call::new(&format!("{what} stop"), stop),
+                        Call::new(what, Command::new("true"), kit::LIMIT),
+                        Call::new(&format!("{what} stop"), stop, kit::LIMIT),
                     )
                     .await
                     .unwrap();
@@ -90,7 +90,7 @@ fn a_test_that_blocks_its_thread_fails_at_its_limit() {
             .args(["--exact", BLOCKING, "--ignored", "--test-threads=1"])
             .env(BLOCKS, "1");
         let ended = children
-            .output(Call::new("a blocked test", blocked))
+            .output(Call::new("a blocked test", blocked, kit::LIMIT))
             .await
             .unwrap();
         assert_eq!(ended.stopped, None);
@@ -114,7 +114,11 @@ fn a_test_that_blocks_its_thread_ends_each_kit_of_its_process() {
             .env(BLOCKS, "1")
             .env(BESIDE, &report);
         let ended = children
-            .output(Call::new("a blocked test beside another kit", blocked))
+            .output(Call::new(
+                "a blocked test beside another kit",
+                blocked,
+                kit::LIMIT,
+            ))
             .await
             .unwrap();
         assert!(
@@ -154,7 +158,11 @@ fn a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_proces
             .env(BLOCKS, "1")
             .env(ENDING, &folder);
         let ended = children
-            .output(Call::new("a blocked test as kits start", blocked))
+            .output(Call::new(
+                "a blocked test as kits start",
+                blocked,
+                kit::LIMIT,
+            ))
             .await
             .unwrap();
         assert!(
@@ -205,6 +213,7 @@ fn a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process() 
             .output(Call::new(
                 "a blocked test beside a kit whose children close",
                 blocked,
+                kit::LIMIT,
             ))
             .await
             .unwrap();

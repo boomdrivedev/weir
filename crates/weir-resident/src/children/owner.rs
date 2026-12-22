@@ -105,7 +105,8 @@ pub(super) struct Owned {
     pub pid: u32,
     /// How long the child has between `SIGTERM` and `SIGKILL`.
     pub grace: Duration,
-    /// The call's own limit, on tokio's clock.
+    /// The call's own limit, on tokio's clock; none for a child of an
+    /// earlier image.
     pub limit: Option<Duration>,
     /// Cancelled by a kit's watch at the child's limit on the system's
     /// clock.
@@ -139,7 +140,8 @@ pub(super) fn signal_group(pid: u32, signal: Signal) {
     let _ = killpg(Pid::from_raw(pid as i32), signal);
 }
 
-/// Sleeps for `limit`, or for ever where there is none.
+/// Sleeps for `limit`, or for ever where there is none. A limit past the
+/// clock's end is no panic: tokio's sleep then lasts decades.
 async fn until(limit: Option<Duration>) {
     match limit {
         Some(limit) => tokio::time::sleep(limit).await,

@@ -16,11 +16,11 @@ use weir_resident::kit;
 pub const LOOK: Duration = Duration::from_millis(10);
 
 /// The call of `sh -c script`, a child that the tool calls `what`, its
-/// output piped.
+/// output piped, with the limit [`kit::LIMIT`].
 pub fn sh(what: &str, script: &str) -> Call {
     let mut command = Command::new("sh");
     command.args(["-c", script]).stdout(Stdio::piped());
-    Call::new(what, command)
+    Call::new(what, command, kit::LIMIT)
 }
 
 /// The lines of the child's output.

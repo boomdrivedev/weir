@@ -70,14 +70,13 @@ impl Live {
     }
 
     /// Runs each stop command that has not run through [`Direct`], each to
-    /// its limit, else [`LIMIT`].
+    /// the shorter of its limit and [`LIMIT`].
     pub(crate) fn stop_each(&self) {
         let Ok(direct) = Direct::new(&self.folder) else {
             return;
         };
         while let Some(stop) = self.next() {
-            let limit = stop.limit().unwrap_or(LIMIT);
-            let _ = direct.output(stop.with_limit(limit));
+            let _ = direct.output(stop.within(LIMIT));
         }
     }
 

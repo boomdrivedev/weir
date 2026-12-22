@@ -35,7 +35,7 @@ fn a_dropped_child_ends_with_its_group() {
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "sleep 600 & echo $!; wait"])
                     .stdout(Stdio::piped());
-                let mut child = direct.start(Call::new("sh", sh)).unwrap();
+                let mut child = direct.start(Call::new("sh", sh, kit::LIMIT)).unwrap();
                 let mut said = String::new();
                 BufReader::new(child.stdout().unwrap())
                     .read_line(&mut said)
@@ -68,7 +68,7 @@ fn a_call_runs_with_its_input_through_weir_bounded() {
                     &direct.folder().display().to_string(),
                 ]);
                 let ended = direct
-                    .output(Call::new("cat", cat).with_input("milk"))
+                    .output(Call::new("cat", cat, kit::LIMIT).with_input("milk"))
                     .unwrap();
                 let left: Vec<_> = std::fs::read_dir(direct.folder()).unwrap().collect();
                 assert!(left.is_empty(), "{left:?}");
@@ -97,11 +97,7 @@ fn a_call_is_given_its_own_grace() {
                     "trap 'sleep 2.5; echo graced; exit 0' TERM; sleep 600 & wait",
                 ]);
                 direct
-                    .output(
-                        Call::new("sh", sh)
-                            .with_limit(Duration::from_millis(300))
-                            .with_grace(GRACE * 5),
-                    )
+                    .output(Call::new("sh", sh, Duration::from_millis(300)).with_grace(GRACE * 5))
                     .unwrap()
             })
             .await;
@@ -123,7 +119,7 @@ fn a_look_before_and_after_the_leader_ends() {
                 sh.args(["-c", "sleep 600 & echo $!; read line; exit 3"])
                     .stdin(Stdio::piped())
                     .stdout(Stdio::piped());
-                let mut child = direct.start(Call::new("sh", sh)).unwrap();
+                let mut child = direct.start(Call::new("sh", sh, kit::LIMIT)).unwrap();
                 let sleep: u32 = first_line(&mut child).parse().unwrap();
                 let file = direct.folder().join(child.pid().to_string());
                 let first = child.try_wait().unwrap();
@@ -169,7 +165,7 @@ fn a_child_of_a_process_with_no_runtime_that_ends_on_sigterm() {
                 ])
                 .stdout(Stdio::piped());
                 let mut child = direct
-                    .start(Call::new("sh", sh).with_grace(GRACE * 5))
+                    .start(Call::new("sh", sh, kit::LIMIT).with_grace(GRACE * 5))
                     .unwrap();
                 assert_eq!(first_line(&mut child), "ready");
                 let file = direct.folder().join(child.pid().to_string());
@@ -193,7 +189,7 @@ fn a_child_of_a_process_with_no_runtime_that_ignores_sigterm() {
                 sh.args(["-c", "trap '' TERM; sleep 600 & echo $!; wait"])
                     .stdout(Stdio::piped());
                 let mut child = direct
-                    .start(Call::new("sh", sh).with_grace(Duration::from_millis(200)))
+                    .start(Call::new("sh", sh, kit::LIMIT).with_grace(Duration::from_millis(200)))
                     .unwrap();
                 let sleep: u32 = first_line(&mut child).parse().unwrap();
                 let file = direct.folder().join(child.pid().to_string());

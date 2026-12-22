@@ -132,7 +132,7 @@ fn a_folder_that_takes_no_record_refuses_the_start() {
         std::fs::set_permissions(&folder, Permissions::from_mode(0o500)).unwrap();
         let mut touch = Command::new("touch");
         touch.arg(&ran);
-        let refused = children.start(Call::new("touch", touch)).await;
+        let refused = children.start(Call::new("touch", touch, kit::LIMIT)).await;
         std::fs::set_permissions(&folder, Permissions::from_mode(0o700)).unwrap();
         let words = refused.expect_err("the start is refused").to_string();
         assert!(words.contains(&folder.display().to_string()), "{words}");
