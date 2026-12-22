@@ -5,5 +5,6 @@
 //! Every other test of the crate is a unit in `src/tests`,
 //! starting no process (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+mod begun;
 mod halt;
 mod output;

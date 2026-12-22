@@ -884,11 +884,22 @@ fn closed(
     }
 }
 
+/// The keywords whose value names a schema for each of its members: the
+/// properties and the definitions.
+pub(crate) const NAMED_SCHEMAS: [&str; 2] = ["properties", "$defs"];
+
+/// The keywords whose value is one schema: of an object's values, and of
+/// an array's items.
+pub(crate) const ONE_SCHEMA: [&str; 2] = ["additionalProperties", "items"];
+
+/// The keyword whose value is a list of schemas: a union's variants.
+pub(crate) const VARIANTS: &str = "oneOf";
+
 /// Each schema directly beneath a schema, by the JSON Pointer from it: its
 /// properties', its values' and items', its union's and its definitions'.
 fn subschemas(object: &serde_json::Map<String, Value>) -> Vec<(String, &Value)> {
     let mut found = Vec::new();
-    for keyword in ["properties", "$defs"] {
+    for keyword in NAMED_SCHEMAS {
         if let Some(Value::Object(members)) = object.get(keyword) {
             let mut names: Vec<&String> = members.keys().collect();
             names.sort();
@@ -900,14 +911,14 @@ fn subschemas(object: &serde_json::Map<String, Value>) -> Vec<(String, &Value)> 
             }
         }
     }
-    for keyword in ["additionalProperties", "items"] {
+    for keyword in ONE_SCHEMA {
         if let Some(subschema @ Value::Object(_)) = object.get(keyword) {
             found.push((format!("/{keyword}"), subschema));
         }
     }
-    if let Some(Value::Array(variants)) = object.get("oneOf") {
+    if let Some(Value::Array(variants)) = object.get(VARIANTS) {
         for (index, variant) in variants.iter().enumerate() {
-            found.push((format!("/oneOf/{index}"), variant));
+            found.push((format!("/{VARIANTS}/{index}"), variant));
         }
     }
     found

@@ -18,8 +18,11 @@ context: |
   Rules: weir's rules and decisions are claims in Boom, and this
   repository keeps none of its own. The claims that bind a file are
   `boom query --path weir:<file>`. An artifact that rests on a claim
-  names it and never restates it. A new rule or decision is proposed to
-  Boom as a claim, or as a new version of the claim that covers it.
+  names it and never restates it. A new rule or decision that guides
+  other work in its scope (the whole system, a context or this
+  repository) is proposed to Boom as a claim, or as a new version of the
+  claim that covers it; what one change builds stays in its OpenSpec
+  change (boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work).
 
   Stack: Rust in a cargo workspace; devenv for the shell, moon (through
   proto) for the checks and treefmt for formatting. Every tool runs
@@ -40,11 +43,11 @@ context: |
   Commits: stage by pathspec and commit the paths you wrote, git add
   <paths>, then git commit -m "<subject>" -- <paths>; never -a, never
   add . Conventional Commits subjects, scoped to the part of the tree
-  touched; the commit-msg hook refuses any other.
+  touched; root:commits refuses any other.
 
 rules:
   specs:
-    - "A spec changes only through a delta in the change that builds it, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
+    - "A change alters a spec only through its own delta, and each scenario is one a moon task proves. A scenario no existing check proves is a check this change adds, in its tasks; never a step done by hand."
     - "Before you commit a change's specs, run the repository's check of each open change as it would archive (`moon run root:changes` in the shell) and fix each requirement it refuses. A requirement, as the archive writes it, holds 500 characters or less."
   design:
     - "Name each claim in Boom that this design relies on, as `boom query --path weir:<file>` gives the claims of each file the change touches. Where the design departs from a claim, name the claim and say why."

@@ -7,7 +7,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use crate::children::{Call, Ended, Run};
+use crate::children::{unrun, Call, Ended, Halt, Run, Stopped};
 
 /// The answer that the test scripts for a call: its exit code, its output
 /// and its errors.
@@ -90,8 +90,13 @@ impl Scripted {
 
 impl Run for Scripted {
     /// The answer scripted for the call's program and arguments, with no
-    /// process started; else a failure that names them.
-    fn output(&self, call: Call) -> io::Result<Ended> {
+    /// process started; else a failure that names them. A call whose halt
+    /// is set is said halted with no exit, and is not kept, as no process
+    /// would run for it.
+    fn output(&self, call: Call, halt: &Halt) -> io::Result<Ended> {
+        if halt.halted() {
+            return Ok(unrun(Stopped::Halted));
+        }
         let command = call.command();
         let program = command.get_program().to_string_lossy().into_owned();
         let arguments: Vec<String> = command

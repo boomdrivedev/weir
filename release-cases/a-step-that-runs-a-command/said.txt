@@ -1,0 +1,2 @@
+release: release-cases/a-step-that-runs-a-command/workflows/timber.yml: line 36 runs a command, run: timber follow --component weir "$VERSION", where the action alone installs timber, writes its settings and runs its publish, its follow and its apply
+exit 1

@@ -5,7 +5,7 @@
 //! calls to the remote are counted
 //! (weir-checks-and-publishes-each-schema-set,
 //! weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push,
-//! a-released-schema-version-never-changes,
+//! a-released-schema-version-only-grows,
 //! a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta,
 //! a-write-lands-only-on-the-tip-it-was-checked-on). Every other test of
 //! the crate's sets is a unit in `src`, starting no process
@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_branch::{write_whole, Ask, Branch, Remote, Written};
 use weir_schema::{
@@ -393,23 +394,23 @@ fn first_line(git_dir: &Path, commit: &str) -> String {
 }
 
 /// A publish's first line, as a set landed by another machine names it.
-fn published_as(version: &str, digest: &str) -> String {
-    format!("publish the schema set of {version} from the archive {digest}")
+fn published_as(version: &str, index: &str) -> String {
+    format!("publish the schema set of {version} from the index {index}")
 }
 
-/// Publishes `set` onto `branch` as `version` from `digest` through the
-/// stage's copy `copy`.
+/// Publishes `set` onto `branch` as `version` from the index `index`
+/// through the stage's copy `copy`.
 fn publish_through(
     stage: &Stage,
     copy: &str,
     branch: SetBranch,
     set: &Set,
     version: &str,
-    digest: &str,
+    index: &str,
 ) -> Result<Published, PublishError> {
     let ask = PublishAsk {
         version,
-        digest,
+        index,
         who: "a test",
         stale_after: Duration::from_secs(60),
         clock: &now,
@@ -465,7 +466,7 @@ fn publish_a_set_replaces_the_set_before() {
     assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
     assert_eq!(
         first_line(&stage.remote, &commit),
-        "publish the schema set of v1.9.0 from the archive sha256:ab12"
+        "publish the schema set of v1.9.0 from the index sha256:ab12"
     );
 }
 
@@ -567,7 +568,7 @@ fn publish_the_same_files_as_another_version() {
     );
     assert_eq!(
         first_line(&stage.remote, &commit),
-        "publish the schema set of v1.9.0 from the archive sha256:ab12"
+        "publish the schema set of v1.9.0 from the index sha256:ab12"
     );
 }
 
@@ -608,6 +609,33 @@ fn stable_a_stable_version_changed() {
         )]
     );
     assert_eq!(tip(&stage.remote, "stable"), Some(a));
+}
+
+#[test]
+fn stable_a_stable_version_grown() {
+    let stage = Stage::new();
+    stage.land(
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+        ("stores/notes/v1/NoteArchived.schema.json", NOTE),
+    ];
+    stage.land("beta", &files, &published_as("v1.9.0", "sha256:ab12"));
+
+    let commit = landed(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Stable,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(tip(&stage.remote, "stable"), Some(commit.clone()));
+    assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
 }
 
 #[test]
@@ -693,7 +721,7 @@ fn stable_a_stable_branch_that_moved() {
     };
     let ask = PublishAsk {
         version: "v1.9.0",
-        digest: "sha256:ab12",
+        index: "sha256:ab12",
         who: "a test",
         stale_after: Duration::from_secs(60),
         clock: &clock,
@@ -729,7 +757,7 @@ fn stable_a_publish_onto_stable_through_a_new_copy() {
     assert!(!copy.cache().join("HEAD").exists(), "a fetch made the copy");
     let ask = PublishAsk {
         version: "v1.9.0",
-        digest: "sha256:ab12",
+        index: "sha256:ab12",
         who: "a test",
         stale_after: Duration::from_secs(60),
         clock: &now,
@@ -759,13 +787,20 @@ fn head_names(stage: &Stage, branch: &str) -> Result<Option<Publication>, Branch
 fn published_after_a_publish() {
     let stage = Stage::new();
     let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
-    let commit = landed(publish_through(
-        &stage,
-        "one",
+    let made = OffsetDateTime::parse("2026-12-15T10:00:00Z", &Rfc3339).unwrap();
+    let clock = || made;
+    let ask = PublishAsk {
+        version: "v1.9.0",
+        index: "sha256:ab12",
+        who: "a test",
+        stale_after: Duration::from_secs(60),
+        clock: &clock,
+    };
+    let commit = landed(publish(
+        &stage.counted("one"),
         SetBranch::Beta,
         &set(&files),
-        "v1.9.0",
-        "sha256:ab12",
+        &ask,
     ));
 
     assert_eq!(
@@ -773,7 +808,8 @@ fn published_after_a_publish() {
         Ok(Some(Publication {
             commit,
             version: "v1.9.0".to_string(),
-            digest: "sha256:ab12".to_string(),
+            index: "sha256:ab12".to_string(),
+            at: made,
         }))
     );
 }
@@ -802,4 +838,25 @@ fn published_a_commit_that_no_publish_made() {
             "the commit {commit} is no publish of a schema set: its message begins `add the license`"
         )
     );
+}
+
+#[test]
+fn published_a_commit_that_names_an_archive() {
+    let stage = Stage::new();
+    let commit = stage.land(
+        "beta",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        "publish the schema set of v1.9.0 from the archive sha256:ab12",
+    );
+
+    let failed = head_names(&stage, "beta").unwrap_err();
+
+    assert_eq!(
+        failed,
+        BranchError::NotPublished {
+            commit: commit.clone(),
+            line: "publish the schema set of v1.9.0 from the archive sha256:ab12".to_string(),
+        }
+    );
+    assert!(failed.to_string().contains(&commit), "{failed}");
 }

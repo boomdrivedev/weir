@@ -11,6 +11,7 @@ use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
+use crate::count::Count;
 use crate::group::{end_group, is_there, KILLED_FOR};
 use crate::halt::Halt;
 use crate::{span, GRACE};
@@ -72,16 +73,27 @@ pub fn output_kept(
     kept: u64,
     halt: &Halt,
 ) -> io::Result<Ended> {
-    output_given(command, None, Some(limit), GRACE, kept, halt, |_| {})
+    output_given(
+        command,
+        None,
+        Some(limit),
+        GRACE,
+        kept,
+        halt,
+        &Count::default(),
+        |_| {},
+    )
 }
 
 /// `command` run as [`output_kept`] runs it, with what its caller gives:
 /// `input`, where given, on its standard input from an unnamed temporary
 /// file, so that no thread writes it; its `limit`, where it has one, else
-/// none but `halt`; and its own `grace` between the ask and the kill. Its
+/// none but `halt`, counted as `count` says, from the try's start unless a
+/// test holds it; and its own `grace` between the ask and the kill. Its
 /// leader's pid is given to `started` once it has started, so that its
 /// caller can name the process it started. Where `input` is none, its
 /// standard input is the caller's to set.
+#[allow(clippy::too_many_arguments)]
 pub fn output_given(
     command: &mut Command,
     input: Option<&[u8]>,
@@ -89,6 +101,7 @@ pub fn output_given(
     grace: Duration,
     kept: u64,
     halt: &Halt,
+    count: &Count,
     started: impl FnOnce(u32),
 ) -> io::Result<Ended> {
     if halt.halted() {
@@ -116,7 +129,7 @@ pub fn output_given(
         .spawn()?;
     started(child.id());
     let group = child.id() as libc::pid_t;
-    let (status, stopped) = wait(&mut child, group, limit, grace, halt)?;
+    let (status, stopped) = wait(&mut child, group, limit, grace, halt, count)?;
     let (stdout, stdout_cut) = taken(&mut out, kept)?;
     let (stderr, stderr_cut) = taken(&mut err, kept)?;
     Ok(Ended {
@@ -130,8 +143,9 @@ pub fn output_given(
 }
 
 /// Waits for `child`, the leader of `group`, until it is reaped and its
-/// group is gone, or to `limit`, where there is one, or `halt`, whichever
-/// comes first, when the group is ended with `grace`. Gives the leader's exit and what stopped the command,
+/// group is gone, or to `limit`, where there is one, counted as `count`
+/// says, or `halt`, whichever comes first, when the group is ended with
+/// `grace`. Gives the leader's exit and what stopped the command,
 /// if anything did. The wait is the caller's thread
 /// (no-crate-keeps-state-or-outlives-its-call). No wait of
 /// it runs with no limit: once the group is killed, the leader is waited
@@ -142,8 +156,17 @@ fn wait(
     limit: Option<Duration>,
     grace: Duration,
     halt: &Halt,
+    count: &Count,
 ) -> io::Result<(ExitStatus, Option<Stopped>)> {
-    let until = limit.and_then(|limit| Instant::now().checked_add(limit));
+    let start = Instant::now();
+    let at_limit = |now: Instant| {
+        limit.is_some_and(|limit| {
+            count
+                .from(start, now)
+                .and_then(|from| from.checked_add(limit))
+                .is_some_and(|until| now >= until)
+        })
+    };
     let mut status = None;
     let stopped = loop {
         if status.is_none() {
@@ -160,7 +183,7 @@ fn wait(
                 return Ok((status, None));
             }
         }
-        if until.is_some_and(|until| Instant::now() >= until) {
+        if at_limit(Instant::now()) {
             break Stopped::AtLimit;
         }
         if halt.halted() {

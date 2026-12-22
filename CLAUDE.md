@@ -23,12 +23,15 @@ one thing, reconcile them into one design with one owner the others call
 or cite, and say so in the design. Never fix one tool alone when the
 cause is that the tools differ.
 
-**Specs.** `openspec/specs/` changes only through an OpenSpec change: a
-proposal, a delta spec, and tasks, validated with `openspec validate
---strict` and archived with `openspec archive`, so the spec reconciles.
-This holds for a fix or a chore too. Where the work changes a
-requirement, it carries that change in the same branch. Never edit a
-spec file directly.
+**Specs.** A change, new behaviour designed as one, alters
+`openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
+and tasks, validated with `openspec validate --strict` and archived
+with `openspec archive`, so the spec reconciles. A fix or a chore that
+changes what a spec states edits that spec's text in the same commit as
+the fix. It writes no OpenSpec change: no proposal, no design, no tasks
+and no archive (the person, 2026-12-18: "It just seems ridiculous to
+write an OpenSpec change for what amounts to one tiny config version
+fix").
 
 ## Rules
 
@@ -37,8 +40,12 @@ repository keeps none of its own. Before you change a file, read the
 claims that bind it: `boom query --path weir:<file>`, or
 `boom search <words>`. A design or a commit that relies on a claim
 names it. One that departs from a claim names it and says why. A new
-rule or decision is proposed to Boom as a claim, with `boom propose`,
-naming its provenance. A change to one is a new version of the claim
+rule or decision that guides other work in its scope (the whole
+system, a context or this repository) is proposed to Boom as a claim,
+with `boom propose`, naming its provenance; what one change builds
+stays in its OpenSpec change
+(`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+A change to one is a new version of the claim
 that covers it. The claim stays proposed until the person accepts it in
 Boom. Where Boom and the narrative docs disagree, Boom wins.
 
@@ -49,19 +56,24 @@ Every tool runs through the shell, one command at a time:
 
 | tag | what | how long |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary, and it is the one tag every branch requires (`.config/sluice.toml`) | seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with their cases, a new place's first commit through the hooks, the toolchain's pins, the specs, through `openspec validate --strict`, and each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`) | seconds |
+| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`), each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
 
-The gate runs `check-static` alone, over the projects a candidate
-affects (the user, 2026-12-03); `check-fast`, the tests among it, is for
-agents and people to run by hand. `devenv shell -- moon run :#check-static`
-runs the gate's checks; `devenv shell -- check-fast` runs the layer
-(`moon run :#check-fast`);
-`devenv shell -- moon run root:format`, `lint-shell`, `lint-nix`,
+Every branch's gate requires `check-static` and `check-fast`, over the
+projects a candidate affects (`.config/sluice.toml`; the person,
+2026-12-18: "Agents shouldn't be running by hand. They need to be part
+of the merge sluice gate and then they could run by hand using `sluice
+exec`"). No slow tier is in any gate (the user, 2026-12-03). Run the
+gate's layers before a submit with `sluice exec <base>`, and one check
+with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
+`root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
-`lint-licenses-cases`, `hooks`, `toolchain`, `specs`, `changes` and
-`changes-cases` run one each. Each crate brings its cargo
-tests and lint as a moon project of its own. No task reads a Markdown
+`commits`, `specs`, `changes`,
+`changes-cases`, `release` and `release-cases` run one each. Each crate
+brings its cargo tests and lint as a moon project of its own, and
+`weir:dist-cases` holds `crates/weir/dist.sh` to its cases in
+`crates/weir/dist-cases/`. No task
+reads a Markdown
 file of the tree's own but OpenSpec's validation of the specs and of
 each open change as it would archive (`no-task-reads-markdown`).
 
@@ -79,14 +91,71 @@ that the emitter's bundle holds
 license is off the list fails the gate until the change that takes it
 in adds the license, or the crate by name, with its reason, or drops it.
 
+## Releases
+
+**Releases.** `.config/timber.toml` declares what timber releases of
+weir: one component, `weir`, of the two Linux archives of the `weir`
+command line, `weir-x86_64-linux.tar.gz` and `weir-aarch64-linux.tar.gz`,
+each built by its dist task, `weir:dist-x86_64-linux` or
+`weir:dist-aarch64-linux`, which runs `crates/weir/dist.sh` with the zig
+and the cargo-zigbuild that `.prototools` lists
+(`the-linux-archives-build-with-zig-from-the-trees-pins@ec57965d6bd8`),
+over `Cargo.lock`, `Cargo.toml`, `crates/**`, `pack/**`,
+`rust-toolchain.toml` and `.prototools`, what a build of weir reads of
+the tree, with the prefix `v` and the family's bump. A publish takes each
+archive from the cache entry of its task's passing verdict, which the
+pool's workflow, the signer `forge`, signs
+(`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
+weir publishes no macOS archive until timber publishes a macOS build that
+timber-action takes. timber's one workflow, `.github/workflows/timber.yml`,
+publishes each landing of `main` and follows it by one job's one step,
+`boomdrivedev/timber-action@v1`, to the drive that the organization's
+variable `TIMBER_DRIVE` names
+(`every-merge-and-each-deploy-runs-one-timber-workflow@9bd399a55c1e`).
+`timber init actions` writes it from the policy, and
+`timber init actions --force` writes it again; its `registry` line is
+the one written by hand, since timber-action's current major requires
+it. timber signs as `main`, which the policy lists as that workflow on
+`main`, of provenance and promotion, and a version counts only on
+`main`'s provenance and `forge`'s verdict of each archive
+(`timber-signs-in-a-ci-job-by-its-workflow-identity@35cbbb36cbfa`).
+
+## The workflows
+
+`.github/workflows/` holds three files: sluice's pool, `sluice.yml` and
+`sluice-pr.yml`, and timber's one workflow, `timber.yml`
+(`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`). Each job
+runs a family tool only as one step of its own action
+(`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`),
+but the sign jobs of `sluice.yml`, which install sluice's fix build
+`sluice-a70d071`, checked by its SHA-256, to keep their record step (the
+person, 2026-12-17: "the sign job keeps today's record step"). Every
+branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
+claims `macos-arm64` alone, runs `#check-static` and `#check-fast`. Every
+branch's gate, main's and each bolt's, requires the two dist tasks too,
+sends each by its `systems_for` to the pool on its own system,
+`linux-x64` or `linux-arm64`, and trusts the pool's signer `forge` beside
+`sessions`, as sluice's and boom's do
+(`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`):
+the pool builds the archives, and its run job pushes each build's cache
+entry to timber's store by `boomdrivedev/timber-action/push@v1`. The pool
+names no setup: sluice's action installs proto for a pool that names
+none, and deneb's sluice, 0.133.0, refuses the key. `root:release` holds
+the two policies and the workflows to the spec `versioning`, and fails
+on any other file in the folder, and
+`root:release-cases` holds the check to its cases in `release-cases/`.
+A change that makes a build of weir read a file outside the component's
+paths adds the path to the policy, to the spec `versioning` and to
+`check-release.sh` in the same change.
+
 ## Claude Code
 
 **Claude Code.** The MCP servers are `devenv.nix`'s
 (`claude.code.mcpServers`), devenv's hosted `mcp.devenv.sh` among them,
 each approved by name, so a session in a trusted folder starts them
 unasked. devenv writes `.mcp.json` and `.claude/settings.json` on
-entering the shell, and as a place's readiness sources it, and git
-ignores both (`weirs-devenv-declares-its-mcp-servers`): a Claude
+entering the shell, and as a place's readiness sources it, and the tree
+tracks both (`weirs-devenv-declares-its-mcp-servers`): a Claude
 Code setting of the repository's goes into devenv's options, never into
 those files. OpenSpec's skills and commands under `.claude/` are tracked
 as the OpenSpec `devenv.nix` pins writes them; when the pin moves,
@@ -96,5 +165,5 @@ as the OpenSpec `devenv.nix` pins writes them; when the pin moves,
 
 Stage by pathspec and commit the paths you wrote: `git add <paths>`, then
 `git commit -m "<subject>" -- <paths>`. Never `-a`, never `add .`.
-Conventional Commits subjects, scope the part of the tree touched; the
-commit-msg hook refuses any other.
+Conventional Commits subjects, scope the part of the tree touched;
+`root:commits` refuses any other, in the gate.

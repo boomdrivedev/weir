@@ -1,0 +1,2 @@
+release: release-cases/a-path-added/timber.toml: the component's paths add "packages/**", which no build of weir reads
+exit 1

@@ -18,7 +18,8 @@ pub(crate) const MARKS: &str = "marks.json";
 pub enum Mark {
     /// `beta`: a version that may still change.
     Beta,
-    /// `stable`: a version that never changes again.
+    /// `stable`: a version that only grows from then on
+    /// (a-released-schema-version-only-grows).
     Stable,
 }
 

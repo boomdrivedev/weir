@@ -1,8 +1,14 @@
 [package]
 name = "weir-sign"
-description = "A person's act signed at the machine with their security key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key's signature or a passkey's in OpenSSH's webauthn form, by a key of a security key's type, SHA-512, the key it is held to, the signature over the act and the person present"
+description = "A person's act signed at the machine with their security key or a plain ssh-ed25519 key, through ssh-keygen with the passphrase program its caller names, and the check of that signature in the namespace its caller gives: a security key's signature, a passkey's in OpenSSH's webauthn form or a plain key's, by a key of one of the three types, SHA-512, the key it is held to, the signature over the act and, for a security key's or a passkey's, the person present; it answers whether a touch signed the act"
 edition.workspace = true
 license.workspace = true
+
+[features]
+# The software keys of the crate's own tests, `soft`, which another crate's
+# tests take in their dev-dependencies alone, so that a test signs as a
+# security key, a passkey or a plain key does with no key of a person's.
+soft = ["dep:ed25519-dalek"]
 
 [dependencies]
 ssh-key.workspace = true
@@ -15,13 +21,13 @@ sha2.workspace = true
 # Reads an armored passkey's signature, and writes the base64url challenge
 # that its client data names.
 base64.workspace = true
+# The software keys of the feature `soft`, made from seeds, sign as an
+# authenticator does: an sk-ssh-ed25519 key and a plain key through
+# ed25519-dalek, an sk-ecdsa-sha2-nistp256 key and a passkey through p256,
+# each over SHA-256 hashes.
+ed25519-dalek = { workspace = true, optional = true }
 
 [dev-dependencies]
-# The tests' keys, made in software from seeds, sign as an authenticator
-# does: an sk-ssh-ed25519 key through ed25519-dalek, an
-# sk-ecdsa-sha2-nistp256 key and a passkey through p256, each over SHA-256
-# hashes.
-ed25519-dalek.workspace = true
 # The check over every act and namespace as one property test
 # (a-rule-over-every-input-is-one-property-test).
 proptest.workspace = true

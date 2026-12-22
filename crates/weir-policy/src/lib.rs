@@ -10,8 +10,12 @@
 //! a capture's soaks, in flight as JSON and at rest as `soak` fields
 //! (a-soak-names-an-installation-and-a-duration-in-timber-and-weir); a
 //! policy, read and checked whole
-//! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome); a
-//! rule's match over facts, a capture's age and its soaks, which answers
+//! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome);
+//! where a rule's launch runs for a capture's stated facts, in the
+//! repository the rule names or, for a release, in each repository the
+//! release is offered to
+//! (a-releases-work-runs-in-each-repository-that-takes-it); a rule's
+//! match over facts, a capture's age and its soaks, which answers
 //! when it holds; the policy read for a signal and for a capture as it
 //! lands, as a rule that moves or waits, and for a capture that answers a
 //! wait, by its waiting rule alone

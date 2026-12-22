@@ -5,7 +5,12 @@
 //! `simple`, so git runs it once, with no probe. A form of it takes a push
 //! instead, so that a write's push is refused at once and its fetch is never
 //! answered. A halt set mid-call is set from a thread the test makes, never
-//! the crate (no-crate-keeps-state-or-outlives-its-call).
+//! the crate (no-crate-keeps-state-or-outlives-its-call), once the silent
+//! remote has written its process id: never at a fixed time, which a slow
+//! host can reach before git calls the remote. A try's limit of 300 ms
+//! counts from the same moment, so a test reaches the remote at that limit
+//! only through [`Silent::limited`]
+//! (a-test-halts-a-call-only-once-the-call-has-begun).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -16,6 +21,7 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 use weir_bounded::Halt;
 
+use crate::begun::{counted_once, halted_once, written};
 use crate::git::{Git, REDIRECTS};
 use crate::keeper::{Branch, Remote};
 
@@ -89,23 +95,27 @@ impl Silent {
         Silent { folder, cache }
     }
 
-    /// The silent remote, through the cache, its try's limit 300 ms.
-    pub(crate) fn remote(&self) -> Remote {
-        let mut remote = Remote::new(&self.cache, URL);
-        remote.limit = Duration::from_millis(300);
-        remote
+    /// `call` made on the silent remote, through the cache, its try's limit
+    /// 300 ms, counted from when the silent remote has written its process
+    /// id: the call has reached it, and is held there. A try that never
+    /// reaches it, such as a push the remote takes, runs to its end.
+    pub(crate) fn limited<T>(&self, call: impl FnOnce(&Remote) -> T) -> T {
+        let pid = self.pid();
+        counted_once(
+            || written(&pid),
+            |count| {
+                let mut remote = Remote::new(&self.cache, URL);
+                remote.limit = Duration::from_millis(300);
+                remote.count = count.clone();
+                call(&remote)
+            },
+        )
     }
 
     /// The silent remote, through the cache, at the family's limit, given
     /// `halt`.
     pub(crate) fn remote_halted_by(&self, halt: Halt) -> Remote {
         Remote::new(&self.cache, URL).with_halt(halt)
-    }
-
-    /// The branch `inbox` on the silent remote, through the cache, its
-    /// try's limit 300 ms.
-    pub(crate) fn branch(&self) -> Branch {
-        self.remote().branch("inbox")
     }
 
     /// The branch `inbox` on the silent remote, through the cache, at the
@@ -117,7 +127,20 @@ impl Silent {
     /// Whether the silent remote was called: its script wrote its process
     /// id.
     pub(crate) fn was_called(&self) -> bool {
-        self.folder.path().join("pid").exists()
+        self.pid().exists()
+    }
+
+    /// `call` made while a thread of the test's sets `halt` once the silent
+    /// remote has written its process id: the call has reached it, and is
+    /// held there.
+    pub(crate) fn halted_once_called<T>(&self, halt: &Halt, call: impl FnOnce() -> T) -> T {
+        let pid = self.pid();
+        halted_once(halt, || written(&pid), call)
+    }
+
+    /// The file the silent remote's script writes its process id to.
+    fn pid(&self) -> PathBuf {
+        self.folder.path().join("pid")
     }
 
     /// The cache's git directory.
@@ -128,8 +151,7 @@ impl Silent {
     /// Whether the process the call started, which wrote its id, is gone
     /// within a second, as `kill -0` says.
     pub(crate) fn called_is_gone(&self) -> bool {
-        let pid = fs::read_to_string(self.folder.path().join("pid"))
-            .expect("the silent remote was called");
+        let pid = fs::read_to_string(self.pid()).expect("the silent remote was called");
         let pid = pid.trim();
         let until = Instant::now() + Duration::from_secs(1);
         loop {
@@ -150,17 +172,4 @@ impl Silent {
             std::thread::sleep(Duration::from_millis(20));
         }
     }
-}
-
-/// `call` made while a thread of the test's sets `halt` `after` the call
-/// begins.
-pub(crate) fn halted_after<T>(halt: &Halt, after: Duration, call: impl FnOnce() -> T) -> T {
-    std::thread::scope(|scope| {
-        let setter = halt.clone();
-        scope.spawn(move || {
-            std::thread::sleep(after);
-            setter.halt();
-        });
-        call()
-    })
 }

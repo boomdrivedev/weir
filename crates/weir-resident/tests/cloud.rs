@@ -33,7 +33,9 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use livestore_schema::{Column, MaterializeError, Schema, SqlStatement, SqlValue, Table};
+use livestore_schema::{
+    Column, MaterializeError, Schema, SchemaBuilder, SqlStatement, SqlValue, Table,
+};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -44,7 +46,7 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 use weir_resident::check::Spoken;
-use weir_resident::store::{open, Folders, OpenStore, Opening};
+use weir_resident::store::{open, Build, Folders, OpenStore, Opening};
 use weir_resident::sync::{Attached, AttachedTokens, Backend, Tokens};
 
 use test_store::v1;
@@ -66,8 +68,13 @@ impl KeyStore for MemoryStore {
         Ok(())
     }
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(self.0.lock().unwrap().get(name.account()).cloned())
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        _: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        let kept = self.0.lock().unwrap().get(name.account()).cloned();
+        Box::pin(std::future::ready(Ok(kept)))
     }
 }
 
@@ -165,7 +172,9 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     let scratch = tempfile::tempdir().unwrap();
     let host_toml = scratch.path().join("host.toml");
     let keys = Arc::new(MemoryStore::default());
-    let key = key_for_attach(&host_toml, keys.as_ref(), false).unwrap();
+    let key = key_for_attach(&host_toml, keys.as_ref(), false, &Halt::default())
+        .await
+        .unwrap();
     let mut attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default())
         .await
         .unwrap();
@@ -186,9 +195,10 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     }
 }
 
-/// The test store's schema as the host keeps it: version 1's events, and
-/// the table `notes`, a row for each note written and not archived.
-fn schema() -> Arc<Schema> {
+/// The test store's schema as the host keeps it, not yet built: version
+/// 1's events, and the table `notes`, a row for each note written and not
+/// archived.
+fn schema() -> SchemaBuilder {
     Schema::builder()
         .table(
             Table::new("notes")
@@ -207,7 +217,6 @@ fn schema() -> Arc<Schema> {
                 vec![SqlValue::Text(note.id.0)],
             ))
         })
-        .build()
 }
 
 /// The test store as the cloud speaks it: each version of its generated
@@ -219,13 +228,20 @@ const SPOKEN: Spoken = Spoken {
 };
 
 /// Opens `test_<drive>` for `host`, with its own data folder and state
-/// folder.
+/// folder, and the build the revision `a1` built by `b1`.
 async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore {
     let folders = Folders {
         data: host.folders.path().join("data"),
         state: host.folders.path().join("state"),
     };
-    let mut opening = Opening::new(&folders, TEST, drive, schema(), SPOKEN);
+    let mut opening = Opening::new(
+        &folders,
+        TEST,
+        drive,
+        schema(),
+        SPOKEN,
+        Build::new("a1", "b1"),
+    );
     opening.attached = Some(Attached {
         host_toml: host.host_toml.clone(),
         tokens: host.tokens.clone(),

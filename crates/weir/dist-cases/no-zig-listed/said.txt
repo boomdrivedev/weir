@@ -1,0 +1,3 @@
+dist: .prototools lists no zig; it packed nothing
+archive: dist.sh packed none
+exit 1

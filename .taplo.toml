@@ -2,3 +2,7 @@
 # files it takes are the TOML, .prototools among it, under a name with no
 # extension.
 include = ["**/*.toml", ".prototools"]
+# The input of root:release-cases' case a-policy-that-is-not-toml, which
+# is not TOML on purpose, so neither taplo's lint nor its format may read
+# it. treefmt.nix's excludes name it for the same reason.
+exclude = ["release-cases/a-policy-that-is-not-toml/timber.toml"]

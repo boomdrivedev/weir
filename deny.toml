@@ -38,7 +38,7 @@ confidence-threshold = 0.93
 # cover, so it leaves weir free to be MIT OR Apache-2.0. Allowed by name,
 # as sluice allows it for uluru and headwater for this crate, so a second
 # crate under MPL-2.0 fails the lint until a change names it
-# (weirs-license-check-allows-mpl-2-0-only-for-a-crate-it-names).
+# (a-license-check-passes-a-license-off-its-list-only-for-a-dependency-it-names@71353cc748f5).
 [[licenses.exceptions]]
 crate = "version-ranges"
 allow = ["MPL-2.0"]

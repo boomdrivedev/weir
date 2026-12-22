@@ -8,7 +8,10 @@ use std::sync::Barrier;
 use std::thread;
 use std::time::Duration;
 
-use super::common::{ask, at, commits_since, fetch, left_in, now, parents, seed, write_of, Stage};
+use super::common::{
+    ask, at, commits_since, fetch, free_placed, left_in, lock_record, now, parents,
+    place_lock_text, seed, write_of, Stage,
+};
 use time::format_description::well_known::Rfc3339;
 use weir_branch::{write, Branch, Broken, Landed, WriteError, Written, LOCK};
 
@@ -57,8 +60,7 @@ fn two_writers_on_one_machine() {
                             &stage.branch("cache"),
                             &ask("add a file", who, &now),
                             |_| {
-                                let lock =
-                                    fs::read_to_string(stage.cache("cache").join(LOCK)).unwrap();
+                                let lock = lock_record(&stage.cache("cache"));
                                 assert!(lock.starts_with(&format!("holder: {who}\n")), "{lock}");
                                 thread::sleep(Duration::from_millis(150));
                                 Ok(write_of(&[(&path, "x\n")]))
@@ -221,7 +223,7 @@ fn reading_a_held_lock() {
         &ask("take release/acme/v1", "operator@deneb", &clock),
         |_| {
             assert_eq!(
-                fs::read_to_string(cache.join(LOCK)).unwrap(),
+                lock_record(&cache),
                 "holder: operator@deneb\ntaken_at: 2026-10-17T06:30:05+02:00\n"
             );
             Ok(write_of(&[("inbox/a", "a\n")]))
@@ -239,7 +241,7 @@ fn place_lock(git_dir: &Path, holder: &str, age: Duration) -> String {
     fs::create_dir_all(git_dir).unwrap();
     let taken_at = (now() - age).format(&Rfc3339).unwrap();
     let text = format!("holder: {holder}\ntaken_at: {taken_at}\n");
-    fs::write(git_dir.join(LOCK), &text).unwrap();
+    place_lock_text(git_dir, &text);
     text
 }
 
@@ -248,12 +250,11 @@ fn a_lock_let_go_while_a_writer_waits() {
     let stage = Stage::new();
     let cache = stage.cache("cache");
     place_lock(&cache, "curation@two", Duration::ZERO);
-    let lock = cache.join(LOCK);
     let written = thread::scope(|scope| {
-        let held = lock.clone();
+        let held = cache.clone();
         scope.spawn(move || {
             thread::sleep(Duration::from_millis(200));
-            fs::remove_file(held).unwrap();
+            free_placed(&held);
         });
         // The writer forms its write once it holds the lock: the other
         // writer's lock is gone by then, whenever it was let go.
@@ -261,7 +262,7 @@ fn a_lock_let_go_while_a_writer_waits() {
             &stage.branch("cache"),
             &ask("add a", "operator@one", &now),
             |_| {
-                let holds = fs::read_to_string(&lock).expect("the writer's own lock");
+                let holds = lock_record(&cache);
                 assert!(
                     !holds.contains("curation@two"),
                     "the writer did not wait: {holds}"
@@ -400,29 +401,46 @@ fn another_machine_writes_while_the_lock_is_held() {
 
 #[test]
 fn a_lock_that_cannot_be_read() {
-    let stage = Stage::new();
-    let cache = stage.cache("cache");
-    fs::create_dir_all(&cache).unwrap();
-    fs::write(cache.join(LOCK), "this is no lock\n").unwrap();
-    let refused = write(
-        &stage.branch("cache"),
-        &ask("x", "operator@one", &now),
-        |_| panic!("a write was formed"),
-    )
-    .unwrap_err();
-    match &refused {
-        WriteError::Failed { step, said, broke } => {
-            assert_eq!(*step, weir_branch::Step::Lock);
-            assert!(
-                said.contains(&cache.join(LOCK).display().to_string()),
-                "{said}"
-            );
-            assert_eq!(*broke, None);
+    // A record that is no lock's, and a file where the lock's folder
+    // stands: each is the operator's to break, and is left as it is.
+    let unread: [(&str, fn(&Path) -> String); 2] = [
+        ("a record", |cache| {
+            place_lock_text(cache, "this is no lock\n");
+            lock_record(cache)
+        }),
+        ("a file", |cache| {
+            fs::write(cache.join(LOCK), "this is no lock\n").unwrap();
+            fs::read_to_string(cache.join(LOCK)).unwrap()
+        }),
+    ];
+    for (form, placed) in unread {
+        let stage = Stage::new();
+        let cache = stage.cache("cache");
+        fs::create_dir_all(&cache).unwrap();
+        let text = placed(&cache);
+        let refused = write(
+            &stage.branch("cache"),
+            &ask("x", "operator@one", &now),
+            |_| panic!("a write was formed"),
+        )
+        .unwrap_err();
+        match &refused {
+            WriteError::Failed { step, said, broke } => {
+                assert_eq!(*step, weir_branch::Step::Lock, "{form}");
+                assert!(
+                    said.contains(&cache.join(LOCK).display().to_string()),
+                    "{form}: {said}"
+                );
+                assert!(said.contains("the operator breaks it"), "{form}: {said}");
+                assert_eq!(*broke, None, "{form}");
+            }
+            other => panic!("{form}: not failed: {other:?}"),
         }
-        other => panic!("not failed: {other:?}"),
+        let left = if cache.join(LOCK).is_dir() {
+            lock_record(&cache)
+        } else {
+            fs::read_to_string(cache.join(LOCK)).unwrap()
+        };
+        assert_eq!(left, text, "{form}");
     }
-    assert_eq!(
-        fs::read_to_string(cache.join(LOCK)).unwrap(),
-        "this is no lock\n"
-    );
 }

@@ -1,9 +1,7 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# weir-sign: a person's act signed at the machine with their security key,
-# and the check of that signature, in the namespace its caller gives
-# (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace). One
-# task per check (one-task-per-check), each declaring everything it reads.
+# The lint, the typecheck and the tests check with every feature on, the
+# software keys' `soft` among them.
 language: 'rust'
 
 tasks:
@@ -13,29 +11,21 @@ tasks:
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
-    command: 'cargo clippy -p weir-sign --all-targets -- -D warnings'
+    command: 'cargo clippy -p weir-sign --all-targets --all-features -- -D warnings'
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
-    command: 'cargo check -p weir-sign --all-targets'
+    command: 'cargo check -p weir-sign --all-targets --all-features'
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  # The tests sign with keys made in software and stand in for ssh-keygen
-  # with a script of their own in a scratch folder. They run no real
-  # ssh-keygen, touch no real key and reach no network. It is a script, so
-  # it takes no argument after `--`, always runs the whole suite, and a
-  # replay of it stands for the whole suite (see .moon/workspace.yml).
+  # A script stands in for ssh-keygen, and the keys are made in software.
   test:
-    script: 'cargo test -p weir-sign'
+    script: 'cargo test -p weir-sign --all-features'
     inputs: *inputs
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
-  # No layer, never cached and never run in CI: it runs the tests named
-  # after `--`, as `moon run sign:test-files -- tests::check::`, for a
-  # place at work. It is no check, so a run of some tests never stands for
-  # the suite.
   test-files:
-    command: 'cargo test -p weir-sign'
+    command: 'cargo test -p weir-sign --all-features'
     options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

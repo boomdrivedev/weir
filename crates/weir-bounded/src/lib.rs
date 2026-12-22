@@ -8,21 +8,31 @@
 //! first of them its group is asked to end, given [`GRACE`], then killed,
 //! so nothing it started outlives the call, and the call is said stopped
 //! by that one: at its limit, or halted. A try begun with its halt set
-//! runs no process. What it prints is written to unnamed temporary files
-//! and read once it has ended: the crate starts no thread, and holds no
-//! halt in a static (no-crate-keeps-state-or-outlives-its-call). The
-//! limit, the halt, the group's ending and a stopped call's words are
-//! written here alone, and every call weir makes to a remote takes them.
+//! runs no process. A try's limit counts from its start; a test may hold
+//! its [`Count`] until its call has begun
+//! (a-test-halts-a-call-only-once-the-call-has-begun). What it prints is
+//! written to unnamed temporary files and read once it has ended.
+//!
+//! A group of calls that a caller makes in its own process ends the same
+//! way: [`grouped`] runs it to one limit, whose timer its caller gives, or
+//! to its caller's halt, and drops it at the first of them.
+//!
+//! The crate starts no thread and no timer, and holds no halt in a static
+//! (no-crate-keeps-state-or-outlives-its-call). The limit, the halt, the
+//! group's ending and a stopped call's words are written here alone, and
+//! every call weir makes to a remote takes them.
 
 #![deny(missing_docs)]
 
 use std::time::Duration;
 
+mod count;
 mod group;
 mod halt;
 mod run;
 
-pub use group::{end_group, KILLED_FOR};
+pub use count::Count;
+pub use group::{end_group, grouped, KILLED_FOR};
 pub use halt::Halt;
 pub use run::{output, output_given, output_kept, taken, Ended, Stopped};
 

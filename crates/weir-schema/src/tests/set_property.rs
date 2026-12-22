@@ -1,17 +1,22 @@
 //! The set compare over every pair of sets, one property test
-//! (a-rule-over-every-input-is-one-property-test): it gives no difference
-//! exactly where each version of each schema of the stable set is, in the
-//! candidate, file for file and byte for byte as the stable set held it
-//! (a-released-schema-version-never-changes).
+//! (a-rule-over-every-input-is-one-property-test): over a stable set and a
+//! candidate whose schemas' folders are generated from models of their
+//! events, shared definitions and other files, each schema noted or not,
+//! and edits that change a note among others, it gives no difference
+//! exactly where the oracle over the models says each version of each
+//! schema of the stable set only grew, and gives exactly the oracle's
+//! growths, each with its schema, in order
+//! (a-released-schema-version-only-grows).
 
 use std::collections::BTreeMap;
 
 use proptest::prelude::*;
 
-use crate::{compare_sets, Set, Tree};
+use super::grown::{self, carried, folder, grown, raw, write, Folder};
+use crate::{compare_sets, Set, SetGrowth, Tree};
 
-/// The schemas a generated set may hold, by their paths: one of them in a
-/// folder of another that is none of its versions.
+/// The schemas a generated set may hold, by their paths, in path order:
+/// one of them in a folder of another that is none of its versions.
 const SCHEMAS: [&str; 4] = [
     "calls/host",
     "stores/notes",
@@ -19,140 +24,107 @@ const SCHEMAS: [&str; 4] = [
     "stores/tasks",
 ];
 
-/// The folders a generated schema may hold, and the number of each that is
-/// a version: `v01` and `examples` are none.
-const FOLDERS: [(&str, Option<u32>); 5] = [
-    ("v1", Some(1)),
-    ("v2", Some(2)),
-    ("v10", Some(10)),
-    ("v01", None),
-    ("examples", None),
-];
-
-/// The files a generated schema's folders may hold, by their paths in the
-/// folder.
-const FILES: [&str; 3] = [
-    "NoteWritten.schema.json",
-    "shared.schema.json",
-    "more/NoteWritten.schema.json",
-];
-
-/// A set as generated: each file's bytes by its path in the set.
-type Files = BTreeMap<String, Vec<u8>>;
-
-/// A few bytes from a small set, so that two files often hold the same.
-fn bytes() -> impl Strategy<Value = Vec<u8>> {
-    prop::collection::vec(0..3u8, 0..3)
+/// A set as generated: each schema's folder, by the schema's index in
+/// [`SCHEMAS`], and the bytes of the set's `LICENSE`, where it holds one.
+#[derive(Clone, Debug, Default)]
+struct Model {
+    schemas: BTreeMap<usize, Folder>,
+    license: Option<Vec<u8>>,
 }
 
-/// A path of a set: a file of a schema's folder, a schema's `marks.json`,
-/// or the set's `LICENSE`.
-fn path() -> impl Strategy<Value = String> {
-    prop_oneof![
-        4 => (0..SCHEMAS.len(), 0..FOLDERS.len(), 0..FILES.len()).prop_map(
-            |(schema, folder, file)| {
-                format!("{}/{}/{}", SCHEMAS[schema], FOLDERS[folder].0, FILES[file])
-            }
-        ),
-        1 => (0..SCHEMAS.len()).prop_map(|schema| format!("{}/marks.json", SCHEMAS[schema])),
-        1 => Just("LICENSE".to_string()),
-    ]
-}
-
-fn set() -> impl Strategy<Value = Files> {
-    prop::collection::btree_map(path(), bytes(), 0..10)
+fn set() -> impl Strategy<Value = Model> {
+    (
+        prop::collection::btree_map(0..SCHEMAS.len(), folder(), 0..4),
+        prop::option::of(raw()),
+    )
+        .prop_map(|(schemas, license)| Model { schemas, license })
 }
 
 /// One edit of a set.
 #[derive(Clone, Debug)]
 enum Edit {
-    /// A file written, added or changed.
-    Write(String, Vec<u8>),
-    /// A file removed, where the set holds it.
-    Remove(String),
-    /// A folder of a schema removed whole.
-    RemoveFolder(usize, usize),
+    /// An edit of a schema's folder, an empty one where the set holds none.
+    Schema(usize, grown::Edit),
+    /// A schema added whole, in place of any there.
+    AddSchema(usize, Folder),
     /// A schema removed whole, with each schema in it.
     RemoveSchema(usize),
+    /// The set's `LICENSE` written.
+    License(Vec<u8>),
 }
 
 fn edit() -> impl Strategy<Value = Edit> {
     prop_oneof![
-        (path(), bytes()).prop_map(|(path, bytes)| Edit::Write(path, bytes)),
-        path().prop_map(Edit::Remove),
-        (0..SCHEMAS.len(), 0..FOLDERS.len())
-            .prop_map(|(schema, folder)| Edit::RemoveFolder(schema, folder)),
-        (0..SCHEMAS.len()).prop_map(Edit::RemoveSchema),
+        6 => (0..SCHEMAS.len(), grown::edit()).prop_map(|(schema, edit)| Edit::Schema(schema, edit)),
+        1 => (0..SCHEMAS.len(), folder()).prop_map(|(schema, folder)| Edit::AddSchema(schema, folder)),
+        1 => (0..SCHEMAS.len()).prop_map(Edit::RemoveSchema),
+        1 => raw().prop_map(Edit::License),
     ]
 }
 
 /// The stable set and the candidate: one generated on its own, or the
 /// stable set with a few edits, none among them.
-fn sets() -> impl Strategy<Value = (Files, Files)> {
+fn sets() -> impl Strategy<Value = (Model, Model)> {
     prop_oneof![
-        (set(), set()),
-        (set(), prop::collection::vec(edit(), 0..3)).prop_map(|(stable, edits)| {
+        1 => (set(), set()),
+        4 => (set(), prop::collection::vec(edit(), 0..4)).prop_map(|(stable, edits)| {
             let mut candidate = stable.clone();
             for edit in edits {
-                let prefix = match edit {
-                    Edit::Write(path, bytes) => {
-                        candidate.insert(path, bytes);
-                        continue;
+                match edit {
+                    Edit::Schema(schema, edit) => {
+                        edit.apply(candidate.schemas.entry(schema).or_default());
                     }
-                    Edit::Remove(path) => {
-                        candidate.remove(&path);
-                        continue;
+                    Edit::AddSchema(schema, folder) => {
+                        candidate.schemas.insert(schema, folder);
                     }
-                    Edit::RemoveFolder(schema, folder) => {
-                        format!("{}/{}/", SCHEMAS[schema], FOLDERS[folder].0)
+                    Edit::RemoveSchema(schema) => {
+                        let inside = format!("{}/", SCHEMAS[schema]);
+                        candidate.schemas.retain(|held, _| {
+                            *held != schema && !SCHEMAS[*held].starts_with(&inside)
+                        });
                     }
-                    Edit::RemoveSchema(schema) => format!("{}/", SCHEMAS[schema]),
-                };
-                candidate.retain(|path, _| !path.starts_with(&prefix));
+                    Edit::License(bytes) => candidate.license = Some(bytes),
+                }
             }
             (stable, candidate)
         }),
     ]
 }
 
-fn tree(files: &Files) -> Tree {
-    files.iter().fold(Tree::new(), |tree, (path, bytes)| {
-        tree.file(path, bytes.clone())
+fn tree(model: &Model) -> Tree {
+    let tree = model.license.iter().fold(Tree::new(), |tree, license| {
+        tree.file("LICENSE", license.clone())
+    });
+    model.schemas.iter().fold(tree, |tree, (schema, folder)| {
+        write(tree, &format!("{}/", SCHEMAS[*schema]), folder)
     })
-}
-
-/// The files of `files` under the folder `folder`.
-fn under<'a>(files: &'a Files, folder: &str) -> Vec<(&'a String, &'a Vec<u8>)> {
-    let prefix = format!("{folder}/");
-    files
-        .iter()
-        .filter(|(path, _)| path.starts_with(&prefix))
-        .collect()
 }
 
 proptest! {
     #[test]
     fn any_two_sets((stable, candidate) in sets()) {
-        let mut held: Vec<(String, u32)> = Vec::new();
-        for schema in SCHEMAS {
-            for (folder, number) in FOLDERS {
-                let Some(number) = number else { continue };
-                if !under(&stable, &format!("{schema}/{folder}")).is_empty() {
-                    held.push((schema.to_string(), number));
-                }
-            }
+        let none = Folder::new();
+        let mut held = Vec::new();
+        let mut only_grew = true;
+        let mut growths = Vec::new();
+        for (index, schema) in SCHEMAS.iter().enumerate() {
+            let release = stable.schemas.get(&index).unwrap_or(&none);
+            let now = candidate.schemas.get(&index).unwrap_or(&none);
+            let (only, grew) = grown(release, now);
+            only_grew &= only;
+            growths.extend(grew.into_iter().map(|growth| SetGrowth {
+                schema: schema.to_string(),
+                growth,
+            }));
+            held.extend(carried(release).into_iter().map(|number| (schema.to_string(), number)));
         }
-        held.sort();
-        let kept = held.iter().all(|(schema, number)| {
-            let folder = format!("{schema}/v{number}");
-            under(&stable, &folder) == under(&candidate, &folder)
-        });
         let compared = compare_sets(
             &Set::new(tree(&stable)),
             "the stable one",
             &Set::new(tree(&candidate)),
         );
-        prop_assert_eq!(compared.changes.is_empty(), kept, "{:#?}", compared.changes);
+        prop_assert_eq!(compared.changes.is_empty(), only_grew, "{:#?}", compared.changes);
+        prop_assert_eq!(compared.grown, growths);
         prop_assert_eq!(compared.versions, held);
     }
 }

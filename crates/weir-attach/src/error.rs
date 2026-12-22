@@ -11,9 +11,11 @@ use crate::attachment::AttachmentError;
 use crate::key::KeyError;
 use crate::policy::LONGEST_WAIT;
 
-/// A version 3 call to the cloud's Worker, posted to `/host/v3/<call>`:
-/// the crate makes the calls of the newest version alone
-/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+/// A call to the cloud: a version 4 call to its Worker, posted to
+/// `/host/v4/<call>`, of the newest version alone
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format),
+/// or a `GET` at one of the cloud's other doors: the read of its tree-head
+/// key and a store's snapshot ask.
 /// Its statement keeps the form `<word>.v1 <name>` at every version of the
 /// calls, and the socket's upgrade keeps `/host/v1/connect`. Each call but
 /// the two file calls carries a statement that the host's key signs, which
@@ -22,22 +24,28 @@ use crate::policy::LONGEST_WAIT;
 /// (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
-    /// `POST /host/v3/attach`.
+    /// `POST /host/v4/attach`.
     Attach,
-    /// `POST /host/v3/sync-token`.
+    /// `POST /host/v4/sync-token`.
     SyncToken,
-    /// `POST /host/v3/forge-token`.
+    /// `POST /host/v4/forge-token`.
     ForgeToken,
-    /// `POST /host/v3/file-uploads`, made on a store's sync token with no
+    /// `POST /host/v4/file-uploads`, made on a store's sync token with no
     /// statement.
     FileUploads,
-    /// `POST /host/v3/file-downloads`, made on a store's sync token with no
+    /// `POST /host/v4/file-downloads`, made on a store's sync token with no
     /// statement.
     FileDownloads,
-    /// `POST /host/v3/follow-releases`, a host's read of one follow's
+    /// `POST /host/v4/follow-releases`, a host's read of one follow's
     /// releases, under a statement over the following drive, the follow and
     /// the repository.
     FollowReleases,
+    /// `GET /.well-known/<word>/tree-head-key`, the read of the cloud's
+    /// tree-head key, with no credential.
+    TreeHeadKey,
+    /// `GET /sync/snapshot?storeId=<id>`, a store's snapshot ask, made on
+    /// the store's sync token with no statement.
+    Snapshot,
 }
 
 impl Call {
@@ -50,18 +58,22 @@ impl Call {
             Call::FileUploads => "the file uploads call",
             Call::FileDownloads => "the file downloads call",
             Call::FollowReleases => "the follow releases call",
+            Call::TreeHeadKey => "the read of the tree-head key",
+            Call::Snapshot => "the snapshot ask",
         }
     }
 
-    /// The call's path under `<origin>/host/v3/`.
-    pub(crate) fn path(self) -> &'static str {
+    /// The call's path under `<origin>/host/v4/`, or none for the two
+    /// calls at the cloud's other doors, which each form their own.
+    pub(crate) fn path(self) -> Option<&'static str> {
         match self {
-            Call::Attach => "attach",
-            Call::SyncToken => "sync-token",
-            Call::ForgeToken => "forge-token",
-            Call::FileUploads => "file-uploads",
-            Call::FileDownloads => "file-downloads",
-            Call::FollowReleases => "follow-releases",
+            Call::Attach => Some("attach"),
+            Call::SyncToken => Some("sync-token"),
+            Call::ForgeToken => Some("forge-token"),
+            Call::FileUploads => Some("file-uploads"),
+            Call::FileDownloads => Some("file-downloads"),
+            Call::FollowReleases => Some("follow-releases"),
+            Call::TreeHeadKey | Call::Snapshot => None,
         }
     }
 
@@ -75,7 +87,7 @@ impl Call {
             Call::SyncToken => Some("sync"),
             Call::ForgeToken => Some("forge token"),
             Call::FollowReleases => Some("follow releases"),
-            Call::FileUploads | Call::FileDownloads => None,
+            Call::FileUploads | Call::FileDownloads | Call::TreeHeadKey | Call::Snapshot => None,
         }
     }
 }
@@ -144,7 +156,8 @@ pub enum CallError {
         origin: String,
         /// How its last try failed.
         failure: Failure,
-        /// How many tries the call sent, each under its policy.
+        /// How many tries the call sent, each under its policy: none where
+        /// its caller's halt ended the read of the host's key before them.
         tries: usize,
     },
 }
@@ -161,22 +174,26 @@ impl CallError {
     /// Whether the call failed in a way that passes, so a later call may
     /// succeed: only when the call was attempted and failed as `Halted`,
     /// `Stopped`, `Unreached` or `Busy`
-    /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+    /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff),
+    /// or when the read of the host's key was stopped at its limit or by
+    /// its caller's halt.
     /// weir has tried the call again under its policy already
     /// (weirs-retry-policy-is-the-familys-backon), so a tool calls again on
     /// its own schedule, never at once. A refusal from the Worker, a host
     /// that is not attached, an unreadable `host.toml` or key, and an
     /// unreadable answer are not tried again within the call.
     pub fn is_tried_again(&self) -> bool {
-        matches!(
-            self.failure(),
-            Some(
+        match self {
+            CallError::Key(error) => error.passes(),
+            CallError::Failed { failure, .. } => matches!(
+                failure,
                 Failure::Halted
                     | Failure::Stopped { .. }
                     | Failure::Unreached(_)
                     | Failure::Busy { .. }
-            )
-        )
+            ),
+            _ => false,
+        }
     }
 
     /// The failure of a call of one try.

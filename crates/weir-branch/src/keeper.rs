@@ -16,7 +16,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use weir_bounded::Halt;
+use time::{OffsetDateTime, UtcOffset};
+use weir_bounded::{Count, Halt};
 
 use crate::git::Git;
 
@@ -39,15 +40,18 @@ pub enum Place {
 /// caller sets, and its caller's halt, at which each try ends when it
 /// comes before the limit
 /// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
-/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Two branches
-/// are equal when their names, places and limits are and their halts share
-/// one flag.
+/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Its limit
+/// counts from each try's start, unless a test holds the count until its
+/// call has begun (a-test-halts-a-call-only-once-the-call-has-begun). Two
+/// branches are equal when their names, places, limits and counts are and
+/// their halts share one flag.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Branch {
     name: String,
     place: Place,
     pub(crate) limit: Duration,
     pub(crate) halt: Halt,
+    pub(crate) count: Count,
 }
 
 impl Branch {
@@ -71,6 +75,7 @@ impl Branch {
             },
             limit: weir_bounded::TRY_FOR,
             halt: Halt::default(),
+            count: Count::default(),
         }
     }
 
@@ -131,15 +136,18 @@ impl Branch {
 /// call that reaches the remote ends at `weir-bounded`'s limit, which no
 /// caller sets, or at its caller's halt, whichever comes first
 /// (weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote,
-/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Two
-/// remotes are equal when their copies, addresses and limits are and their
-/// halts share one flag.
+/// no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit). Its limit
+/// counts from each try's start, unless a test holds the count until its
+/// call has begun (a-test-halts-a-call-only-once-the-call-has-begun). Two
+/// remotes are equal when their copies, addresses, limits and counts are
+/// and their halts share one flag.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Remote {
     cache: PathBuf,
     url: String,
     pub(crate) limit: Duration,
     pub(crate) halt: Halt,
+    pub(crate) count: Count,
 }
 
 impl Remote {
@@ -151,6 +159,7 @@ impl Remote {
             url: url.into(),
             limit: weir_bounded::TRY_FOR,
             halt: Halt::default(),
+            count: Count::default(),
         }
     }
 
@@ -175,6 +184,7 @@ impl Remote {
             },
             limit: self.limit,
             halt: self.halt.clone(),
+            count: self.count.clone(),
         }
     }
 
@@ -275,7 +285,13 @@ pub(crate) fn fetch(remote: &Remote, names: &[&str], prefixes: &[&str]) -> Resul
             .map(|covered| format!("+refs/heads/{covered}*:refs/weir/{covered}*")),
     );
     let fetched = Git::new(&remote.cache)
-        .reach(&args, &remote.url, remote.limit, &remote.halt)
+        .reach(
+            &args,
+            &remote.url,
+            remote.limit,
+            &remote.halt,
+            &remote.count,
+        )
         .map_err(refused)?;
     if fetched.ok() {
         Ok(())
@@ -295,6 +311,7 @@ pub(crate) fn fetch_branch(branch: &Branch) -> Result<(), Failure> {
                 url: url.clone(),
                 limit: branch.limit,
                 halt: branch.halt.clone(),
+                count: branch.count.clone(),
             };
             fetch(&remote, &[&branch.name], &[])
         }
@@ -490,17 +507,48 @@ impl Tip {
                 format!("the message of {} could not be read: {said}", self.commit),
             )
         };
-        let ran = Git::new(&self.git_dir)
-            .run(&["cat-file", "commit", &self.commit], None)
-            .map_err(failed)?;
-        if !ran.ok() {
-            return Err(failed(ran.said()));
-        }
-        let text = String::from_utf8(ran.out).map_err(|_| failed("it is not UTF-8".to_string()))?;
+        let text = self.commit_text().map_err(failed)?;
         match text.split_once("\n\n") {
             Some((_, message)) => Ok(message.to_string()),
             None => Ok(String::new()),
         }
+    }
+
+    /// The time of the commit this tip stands at: its committer's date as
+    /// git holds it, to the second and at its offset, read from the copy or
+    /// the repository with no call to the remote
+    /// (weir-branch-reads-its-copy-and-a-write-fetches-only-after-a-refused-push).
+    /// A commit whose `committer` header is missing or does not parse fails
+    /// at [`Step::Read`], naming the commit.
+    pub fn time(&self) -> Result<OffsetDateTime, Failure> {
+        let failed = |said: String| {
+            Failure::new(
+                Step::Read,
+                format!("the time of {} could not be read: {said}", self.commit),
+            )
+        };
+        let text = self.commit_text().map_err(failed)?;
+        let headers = text
+            .split_once("\n\n")
+            .map_or(text.as_str(), |(head, _)| head);
+        let committer = headers
+            .lines()
+            .find_map(|line| line.strip_prefix("committer "))
+            .ok_or_else(|| failed("it has no committer".to_string()))?;
+        committer_date(committer).ok_or_else(|| {
+            failed(format!(
+                "its committer `{committer}` holds no date git writes"
+            ))
+        })
+    }
+
+    /// The commit this tip stands at, headers and message, as UTF-8 text.
+    fn commit_text(&self) -> Result<String, String> {
+        let ran = Git::new(&self.git_dir).run(&["cat-file", "commit", &self.commit], None)?;
+        if !ran.ok() {
+            return Err(ran.said());
+        }
+        String::from_utf8(ran.out).map_err(|_| "it is not UTF-8".to_string())
     }
 
     /// The text of the file at `path` at this tip, or none when it holds
@@ -617,6 +665,33 @@ impl Tip {
         }
         Ok(texts)
     }
+}
+
+/// The date of a `committer` header's value, `<name> <<email>> <seconds>
+/// <offset>`: the seconds since the epoch and the offset, `+hhmm` or
+/// `-hhmm`, after the last `>`, as a time at that offset.
+fn committer_date(committer: &str) -> Option<OffsetDateTime> {
+    let (_, date) = committer.rsplit_once('>')?;
+    let mut fields = date.split_whitespace();
+    let (seconds, offset) = (fields.next()?, fields.next()?);
+    if fields.next().is_some() {
+        return None;
+    }
+    let seconds: i64 = seconds.parse().ok()?;
+    let (sign, digits) = match offset.split_at_checked(1)? {
+        ("+", digits) => (1, digits),
+        ("-", digits) => (-1, digits),
+        _ => return None,
+    };
+    if digits.len() != 4 || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let hours: i8 = digits[..2].parse().ok()?;
+    let minutes: i8 = digits[2..].parse().ok()?;
+    let offset = UtcOffset::from_hms(sign * hours, sign * minutes, 0).ok()?;
+    OffsetDateTime::from_unix_timestamp(seconds)
+        .ok()?
+        .checked_to_offset(offset)
 }
 
 /// Reads `branch`: the commit it stands at, or none when it does not exist.
@@ -757,6 +832,7 @@ pub(crate) fn move_to(
                     url,
                     branch.limit,
                     &branch.halt,
+                    &branch.count,
                 )
                 .map_err(failed)?;
             if !pushed.ok() {
@@ -826,7 +902,9 @@ mod tests {
         let silent = Silent::new();
         // Ended at the remote's own limit, which its words name, and not
         // by the remote: the limit ended it.
-        let failure = silent.remote().fetch(&["inbox"], &[]).unwrap_err();
+        let failure = silent
+            .limited(|remote| remote.fetch(&["inbox"], &[]))
+            .unwrap_err();
         assert_eq!(failure.step, Step::Fetch, "{failure}");
         for named in ["git fetch", silent::URL, "300ms"] {
             assert!(failure.said.contains(named), "{named} unnamed: {failure}");
@@ -853,7 +931,10 @@ mod tests {
         Git::new(silent.cache())
             .text(&["update-ref", "refs/weir/inbox", &commit], None)
             .expect("the copy holds the branch");
-        let tip = read(&silent.branch()).unwrap().expect("a tip");
+        let tip = silent
+            .limited(|remote| read(&remote.branch("inbox")))
+            .unwrap()
+            .expect("a tip");
         assert_eq!(tip.commit(), commit);
         assert!(!silent.was_called(), "the silent remote was called");
     }
@@ -862,7 +943,9 @@ mod tests {
     fn a_remote_that_never_answers_a_push() {
         let silent = Silent::new();
         let commit = an_empty_commit(&silent);
-        let failure = match move_to(&silent.branch(), None, &commit, "a write") {
+        let moved =
+            silent.limited(|remote| move_to(&remote.branch("inbox"), None, &commit, "a write"));
+        let failure = match moved {
             Err(failure) => failure,
             Ok(Moved::Moved) => panic!("the branch moved on a silent remote"),
             Ok(Moved::Refused(said)) => panic!("a stopped push taken as a refusal: {said}"),
@@ -879,10 +962,9 @@ mod tests {
         let silent = Silent::new();
         let halt = Halt::default();
         let remote = silent.remote_halted_by(halt.clone());
-        // Stopped as its caller asked, and not at its limit: the halt ended it.
-        let fetched = silent::halted_after(&halt, Duration::from_millis(300), || {
-            remote.fetch(&["inbox"], &[])
-        });
+        // Stopped as its caller asked, and not at its limit: the halt ended it,
+        // once the remote held the call.
+        let fetched = silent.halted_once_called(&halt, || remote.fetch(&["inbox"], &[]));
         let failure = fetched.unwrap_err();
         assert_eq!(failure.step, Step::Fetch, "{failure}");
         for named in ["git fetch", silent::URL, "was stopped as its caller asked"] {
@@ -919,10 +1001,9 @@ mod tests {
         let commit = an_empty_commit(&silent);
         let halt = Halt::default();
         let branch = silent.branch_halted_by(halt.clone());
-        // Stopped as its caller asked, and not at its limit: the halt ended it.
-        let moved = silent::halted_after(&halt, Duration::from_millis(300), || {
-            move_to(&branch, None, &commit, "a write")
-        });
+        // Stopped as its caller asked, and not at its limit: the halt ended it,
+        // once the remote held the call.
+        let moved = silent.halted_once_called(&halt, || move_to(&branch, None, &commit, "a write"));
         let failure = match moved {
             Err(failure) => failure,
             Ok(Moved::Moved) => panic!("the branch moved on a silent remote"),

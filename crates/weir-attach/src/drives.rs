@@ -33,16 +33,10 @@ pub const ACCOUNTS: &str = "accounts";
 /// (every-record-names-its-format-and-major).
 pub const OWN_FORMAT: &str = "weir-host-drives/1";
 
-/// Whether `text` is a drive's id: not empty, and each character an ASCII
-/// letter, a digit, `-` or `_`. That is the set of characters LiveStore
-/// allows in a store's id, so the host's files and a store's opening take
-/// one form of id.
-pub fn is_drive_id(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-}
+// The one form of a drive's id, which weir-drive-id owns, so the host's
+// files and a store's opening take one form of id
+// (a-rule-two-tools-apply-has-one-owner).
+pub use weir_drive_id::is_drive_id;
 
 /// The host's own `host.toml`: the default drive, and each drive that no
 /// account holds (host-toml-lists-every-drive-the-host-keeps).
@@ -94,7 +88,7 @@ pub fn read_own_drives(path: &Path) -> Result<Option<OwnDrives>, AttachmentError
 
 /// Parses `text` as the host's own `host.toml`, or gives every problem
 /// with it.
-fn parse_own(text: &str) -> Result<OwnDrives, Vec<Refusal>> {
+pub(crate) fn parse_own(text: &str) -> Result<OwnDrives, Vec<Refusal>> {
     let mut table: toml::Table = match toml::from_str(text) {
         Ok(table) => table,
         Err(error) => {

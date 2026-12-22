@@ -29,26 +29,33 @@
 //! (weir-schema-reads-a-published-schemas-marks-and-writes-nothing-from-them).
 //!
 //! Its stable check, which a promotion to stable runs, holds each version
-//! that the stable release before carries to that release's folder, file
-//! for file and byte for byte, and names each difference
-//! (a-released-schema-version-never-changes). The caller names the stable
-//! release before as a revision of the git repository that holds the
-//! schema's folder, and the check reads that release's folder through git;
-//! it reads no tag, channel or network, and writes nothing
+//! that the stable release before carries to that release's folder, where
+//! it only grows: by an event's file, by a property that no event
+//! requires, or by a shared definition. A change of a schema's
+//! description, example or comment alone is no difference. It names each
+//! other difference, and gives each growth
+//! (a-released-schema-version-only-grows). The
+//! caller names the stable release before as a revision of the git
+//! repository that holds the schema's folder, and the check reads that
+//! release's folder through git; it reads no tag, channel or network, and
+//! writes nothing
 //! (weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 //!
 //! It reads a schema set, the schemas of one version of their publisher:
 //! each folder of the set that holds version folders `v<N>` is a schema,
 //! read from a folder or from the tip of a branch in a remote's copy
 //! (weir-checks-and-publishes-each-schema-set). Its set compare holds each
-//! version of each schema of a stable set to a candidate set, as the
-//! stable check holds one schema's, and names each change
-//! (a-released-schema-version-never-changes). Its beta check holds each
+//! version of each schema of a stable set to a candidate set, where it
+//! only grows, as the stable check holds one schema's, names each other
+//! change and gives each growth (a-released-schema-version-only-grows,
+//! weir-checks-and-publishes-each-schema-set). Its beta check holds each
 //! version of a candidate stable set to the history of the `beta` branch,
 //! some set of which held it with the same files
 //! (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
 //! A publish commits a set onto the `beta` or the `stable` branch as one
-//! whole write of the shared-branch protocol, and onto `stable` runs the
+//! whole write of the shared-branch protocol, its commit naming the version
+//! and the digest of the version's index
+//! (weir-checks-and-publishes-each-schema-set), and onto `stable` runs the
 //! set compare and the beta check on the tip it lands on
 //! (a-write-lands-only-on-the-tip-it-was-checked-on).
 #![deny(missing_docs)]
@@ -76,8 +83,9 @@ pub use rust::rust;
 pub use set::{
     beta_check, compare_sets, publish, published, read_set, set_at, BranchError, Head, NotHeld,
     Publication, PublishAsk, PublishError, Published, Set, SetBranch, SetChange, SetCompare,
+    SetGrowth,
 };
-pub use stable::{stable, Change, Changed, Stable};
+pub use stable::{stable, Change, Changed, Grew, Growth, Stable};
 pub use typescript::typescript;
 
 /// The files the generator writes into one folder: each file's contents by

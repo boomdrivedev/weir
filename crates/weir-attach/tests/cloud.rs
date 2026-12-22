@@ -12,9 +12,11 @@
 //! its own, as a tool does.
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::io;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -44,8 +46,17 @@ impl KeyStore for MemoryStore {
         Ok(())
     }
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(self.0.lock().unwrap().get(name.account()).cloned())
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        _: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        Box::pin(std::future::ready(Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .get(name.account())
+            .cloned())))
     }
 }
 
@@ -135,7 +146,9 @@ async fn attached_host() -> Host {
     let scratch = tempfile::tempdir().unwrap();
     let path = scratch.path().join("host.toml");
     let store = MemoryStore::default();
-    let key = key_for_attach(&path, &store, false).unwrap();
+    let key = key_for_attach(&path, &store, false, &Halt::default())
+        .await
+        .unwrap();
     let attachment = attach(
         &labels(),
         &origin(),
@@ -233,7 +246,9 @@ async fn a_socket_opened_on_the_upgrade() {
         &host.path,
         &host.store,
         OffsetDateTime::now_utc(),
+        &Halt::default(),
     )
+    .await
     .unwrap();
     assert_eq!(
         upgrade.address(),

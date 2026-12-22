@@ -44,19 +44,100 @@ pub struct Rule {
 /// A rule's outcome, one of three, each text never empty.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// A kind to launch, named as a launch names it, with the repository it
-    /// launches in.
+    /// A kind to launch, named as a launch names it, in the repository its
+    /// rule names, or, for a release, in each repository the release is
+    /// offered to (a-releases-work-runs-in-each-repository-that-takes-it).
+    ///
+    /// `repository` names the repository where a rule's kind launches. A
+    /// rule with `kind` and no `repository` launches, for a release, in each
+    /// repository that the release is offered to.
+    ///
+    /// | key | value | default |
+    /// |---|---|---|
+    /// | `repository` | the repository the kind launches in, as a launch names it | none: for a release, the kind launches in each repository the release is offered to |
+    ///
+    /// - A release's capture states `offered_to`: each repository of the
+    ///   drive whose own settings take the release and that uses an older
+    ///   version of it. A rule with no `repository` launches its kind in
+    ///   each of them, once each, in the order the capture states them.
+    /// - A rule with a `repository` launches there alone, whatever the
+    ///   capture states.
+    /// - A capture that states no `offered_to`, such as a release that no
+    ///   repository takes, or a capture that is no release, is matched as
+    ///   usual, and the rule makes no move of it: it stands in the Inbox
+    ///   with no move. A rule that waits for a soak still waits; when it
+    ///   holds, it reads `offered_to` again.
+    /// - A rule names no person. The teams that read of the drive's work
+    ///   are named by the drive's reports. A rule holds no `to` and no
+    ///   `repositories`, and a policy that holds one is refused, naming it.
+    ///
+    /// Example: a release with an advisory updates each repository that
+    /// takes it at once, and patches and minors gather each Monday morning.
+    ///
+    /// ```toml
+    /// [[rules]]
+    /// name     = "security-updates"
+    /// when     = { fact = "advisories", exists = true }
+    /// kind     = "update"
+    /// priority = "high"
+    ///
+    /// [[rules]]
+    /// name     = "routine-updates"
+    /// when     = { fact = "level", in = ["patch", "minor"] }
+    /// kind     = "update"
+    /// priority = "low"
+    /// window   = "0 9 * * 1"
+    /// ```
     Launch {
         /// The kind.
         kind: String,
-        /// The repository.
-        repository: String,
+        /// The repository the kind launches in, or none for a rule that
+        /// launches, for a release, in each repository the release is
+        /// offered to.
+        repository: Option<String>,
     },
     /// A person's turn, and what it waits on them for.
     Person(String),
     /// A drop, with its reason.
     Drop(String),
 }
+
+impl Outcome {
+    /// The repositories where the outcome runs for a capture's stated
+    /// facts (a-releases-work-runs-in-each-repository-that-takes-it): a
+    /// launch whose rule names a repository runs there alone, whatever the
+    /// facts state; one whose rule names none runs in each text of the
+    /// stated fact `offered_to` that is not empty, once each, in the order
+    /// stated, a value that is no text naming none; a person's turn and a
+    /// drop run in none. The take and each host that sends a rule's item
+    /// read a launch's repositories here, so no host reads `offered_to`
+    /// itself (weir-policy-alone-reads-the-facts-the-people-list-and-the-policy).
+    pub fn repositories(&self, stated: &Facts) -> Vec<String> {
+        match self {
+            Outcome::Launch {
+                repository: Some(repository),
+                ..
+            } => vec![repository.clone()],
+            Outcome::Launch {
+                repository: None, ..
+            } => {
+                let mut repositories: Vec<String> = Vec::new();
+                for value in stated.get(OFFERED_TO).unwrap_or_default() {
+                    if let Value::Text(repository) = value {
+                        if !repository.is_empty() && !repositories.contains(repository) {
+                            repositories.push(repository.clone());
+                        }
+                    }
+                }
+                repositories
+            }
+            Outcome::Person(_) | Outcome::Drop(_) => Vec::new(),
+        }
+    }
+}
+
+/// The stated fact that names each repository a release is offered to.
+const OFFERED_TO: &str = "offered_to";
 
 /// A rule's priority, one of the five levels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -501,8 +582,9 @@ fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
     })
 }
 
-/// Exactly one of `kind`, with `repository`, `person` and `drop`, the
-/// second of several refused.
+/// Exactly one of `kind`, with a `repository` or none, `person` and
+/// `drop`, the second of several refused; an empty `repository`, and one
+/// beside `person` or `drop`, refused.
 fn read_outcome(table: &Table, at: &str) -> Result<Outcome, SettingsError> {
     let mut given = Vec::new();
     for name in ["kind", "person", "drop"] {
@@ -525,15 +607,13 @@ fn read_outcome(table: &Table, at: &str) -> Result<Outcome, SettingsError> {
         ));
     }
     match (name, repository) {
-        ("kind", Some(repository)) if !repository.is_empty() => Ok(Outcome::Launch {
+        ("kind", Some(repository)) if repository.is_empty() => {
+            Err(SettingsError::new(path(at, "repository"), "is empty"))
+        }
+        ("kind", repository) => Ok(Outcome::Launch {
             kind: value,
             repository,
         }),
-        ("kind", Some(_)) => Err(SettingsError::new(path(at, "repository"), "is empty")),
-        ("kind", None) => Err(SettingsError::new(
-            path(at, "repository"),
-            "is missing: a launch names the repository it launches in (122)",
-        )),
         (_, Some(_)) => Err(SettingsError::new(
             path(at, "repository"),
             "goes with `kind` alone (122)",
