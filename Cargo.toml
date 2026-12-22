@@ -191,27 +191,30 @@ url = "2"
 # Wipes the text of a host's key read from the credential store.
 zeroize = "1"
 # LiveStore's Rust client and its sync backend, livestore-sync-cf, from
-# the person's fork until upstream merges its four fixes: each upgrade's
+# the person's fork until upstream merges its five fixes: each upgrade's
 # headers (the branch `sync-cf-connection-headers`), a sync URL that keeps
 # its path (the branch `sync-cf-url-keeps-its-path`), a limit on a
 # socket's open, `ClientOptions::connect_timeout` (the branch
-# `sync-cf-connect-timeout`), and a query cache that keeps no rows a write
+# `sync-cf-connect-timeout`), a query cache that keeps no rows a write
 # made stale while their select ran (the branch
-# `rust-query-cache-keeps-no-stale-rows`), which the branch
-# `sync-cf-headers-and-url-path` merges. No crate of it is on crates.io. Cargo takes another URL or revision as another crate, so
+# `rust-query-cache-keeps-no-stale-rows`), and a session that ends when its
+# leader has stopped (the branch
+# `rust-session-ends-when-its-leader-stopped`), which the branch
+# `sync-cf-headers-and-url-path` merges. No crate of it is on crates.io.
+# Cargo takes another URL or revision as another crate, so
 # every crate of weir, and every tool that takes weir-resident, takes
 # this one revision, and a build holds one copy of each crate.
 # livestore-core names the event that a sync backend pushes, which the
 # watch on a store's backend passes on.
-livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
-livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
-livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
+livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "edeedc8a6522c08229500c429f71e0ccf4d11b4f" }
+livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "edeedc8a6522c08229500c429f71e0ccf4d11b4f" }
+livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "edeedc8a6522c08229500c429f71e0ccf4d11b4f" }
 # livestore-sqlite names the query of a store's event log, through which
 # weir-resident reads the events of a store's log by name, in the log's
 # order, whatever tables the tool's schema keeps.
-livestore-sqlite = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
-livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
-livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
+livestore-sqlite = { git = "https://github.com/afterthought/livestore-contrib", rev = "edeedc8a6522c08229500c429f71e0ccf4d11b4f" }
+livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "edeedc8a6522c08229500c429f71e0ccf4d11b4f" }
+livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "edeedc8a6522c08229500c429f71e0ccf4d11b4f" }
 # The streams and futures of LiveStore's sync backend, at the version
 # LiveStore takes, so a build holds one copy: weir-resident wraps the
 # backend's pull and push so that LiveStore tries a failed one again, and
