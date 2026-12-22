@@ -11,22 +11,20 @@
 #     WEIR_RESIDENT_WORD=<statement-prefix> \
 #     WEIR_RESIDENT_SCHEME=<auth-scheme> \
 #     WEIR_RESIDENT_SERVE=<command> WEIR_RESIDENT_STOP=<command> \
-#     WEIR_RESIDENT_MAKE_DRIVES=<command> \
 #     sh crates/weir-resident/cloud.sh
 #
 # Each command runs in the checkout, with WEIR_RESIDENT_PORT, a port free
 # on this machine that the stage serves on, and WEIR_RESIDENT_SCRATCH, a
 # folder the command may write in. The serve command returns once the
-# stage answers. A member signs each drive's make with a passkey, which the
-# cloud's own code does, so the command to make drives makes
-# WEIR_RESIDENT_DRIVE_COUNT drives of the member's first account on the
-# stage and prints their ids alone, one on each line. It runs once, after
-# the stage answers, and each test takes one drive. The checkout's tools and the call labels (the statement
+# stage answers, and the stage it serves keeps nothing of an earlier run.
+# packages/make-drives then makes a drive for each test on it, by the
+# checkout's own signer. The checkout's tools and the call labels (the statement
 # prefix and the auth scheme) come from the environment, so the script
 # names neither. The task `resident:cloud` runs this script.
 #
-# Two tests have a store written by the weir that Boomdrive v0.65.5 pins. The
-# script takes that revision's tree from this repository's history, builds
+# Two tests have a store written by an earlier weir, from before host.toml
+# listed a drive's stores. The script takes that revision's tree from this
+# repository's history, builds
 # tests/old_weir/writer.rs there as an example of its weir-resident, in
 # target/old-weir, and names the program in WEIR_RESIDENT_OLD_WRITER.
 set -eu
@@ -41,9 +39,8 @@ missing=
 [ -n "${WEIR_RESIDENT_SCHEME:-}" ] || missing="$missing WEIR_RESIDENT_SCHEME"
 [ -n "${WEIR_RESIDENT_SERVE:-}" ] || missing="$missing WEIR_RESIDENT_SERVE"
 [ -n "${WEIR_RESIDENT_STOP:-}" ] || missing="$missing WEIR_RESIDENT_STOP"
-[ -n "${WEIR_RESIDENT_MAKE_DRIVES:-}" ] || missing="$missing WEIR_RESIDENT_MAKE_DRIVES"
 if [ -n "$missing" ]; then
-  say "${missing# } not set: the script takes a checkout of the cloud, the calls' word and scheme, and the commands that serve and stop the cloud's local stage and make drives on it"
+  say "${missing# } not set: the script takes a checkout of the cloud, the calls' word and scheme, and the commands that serve and stop the cloud's local stage"
   exit 2
 fi
 tree=$(cd "$WEIR_RESIDENT_CLOUD_TREE" && pwd -P)
@@ -83,7 +80,7 @@ stop() {
 trap stop EXIT
 trap 'exit 130' INT TERM
 
-# The revision of weir in Boomdrive v0.65.5's Cargo.lock.
+# The last revision of weir that hosts ran before the lists.
 old=e11092127c0bb0e299916b708240f92cf3fd63b6
 say "building the writer of weir at $old"
 mkdir "$scratch/old-weir"
@@ -106,9 +103,8 @@ say "serving the cloud of $tree at http://localhost:$port"
 in_tree "$WEIR_RESIDENT_SERVE"
 
 # One drive for each ignored test.
-WEIR_RESIDENT_DRIVE_COUNT=$(grep -c '^#\[ignore' "$root/crates/weir-resident/tests/cloud.rs")
-export WEIR_RESIDENT_DRIVE_COUNT
-WEIR_RESIDENT_DRIVES=$(in_tree "$WEIR_RESIDENT_MAKE_DRIVES")
+count=$(grep -c '^#\[ignore' "$root/crates/weir-resident/tests/cloud.rs")
+WEIR_RESIDENT_DRIVES=$(node "$root/packages/make-drives/src/main.ts" "$tree" "http://localhost:$port" "$count")
 export WEIR_RESIDENT_DRIVES
 
 cd "$root"
