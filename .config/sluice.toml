@@ -102,7 +102,7 @@ linux-arm64 = { os = "linux", arch = "aarch64" }
 github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 
 # The pool that builds the Linux archives, each on a runner of its system.
-# Its run job pushes each build's cache entry to timber's store
+# Its checks job pushes each build's cache entry to timber's store
 # (.github/workflows/sluice.yml). It names the setup of its machines from
 # sluice's list (`a-pool-names-the-setup-of-its-machines`): proto, which
 # sluice's action installs by its digest, and which installs .prototools'
@@ -111,8 +111,14 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 # No check that the pool runs builds a Nix package, so its setup names
 # neither nix nor devenv
 # (`nix-is-installed-on-a-github-hosted-runner-only-to-build-nix-packages@13f8d66e317d`).
+#
+# `action` is the commit that each step of sluice's action names, the run's
+# and the signature's, in both workflows, which `sluice init actions
+# --force` writes from it. sluice reads a workflow line by line against
+# what it writes, so the version stands here, beside the hash, and not at
+# each step.
 [pools.forge]
-github = { workflow = ".github/workflows/sluice.yml" }
+github = { workflow = ".github/workflows/sluice.yml", action = "75d2ebbfb17e05ddce3367d74c13dc93c9114bbe" } # v2.0.0
 signer = "forge"
 runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
 setup = "proto"

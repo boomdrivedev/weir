@@ -284,7 +284,7 @@ no key but `require`
 
 ### Requirement: The pool's run pushes each build's cache entry
 
-`.github/workflows/sluice.yml`'s run job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
+`.github/workflows/sluice.yml`'s checks job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
 
 #### Scenario: The push as it lands
 

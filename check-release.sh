@@ -56,7 +56,7 @@
 # (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`):
 # its steps use boomdrivedev/timber-action and nothing else, no step
 # runs a command, and it gives the four permissions and the three inputs
-# of the action. sluice.yml's run job is granted packages: write and runs
+# of the action. sluice.yml's checks job is granted packages: write and runs
 # boomdrivedev/timber-action/push given the checkout that sluice's
 # action names and the registry, so the cache entry of each archive that a
 # run built reaches timber's store
@@ -438,7 +438,7 @@ else
 fi
 found "$workflow" "$scratch/found"
 
-# sluice.yml's breaks, one a line: the run job's push of each build's
+# sluice.yml's breaks, one a line: the checks job's push of each build's
 # cache entry. Where it is not there, the folder's break names it.
 push=$lines$(
   cat <<'EOF'
@@ -450,7 +450,7 @@ BEGIN {
   need[3] = "registry: ${{ vars.TIMBER_REGISTRY }}"
   why[3] = "the registry of timber's store, which the push writes to"
   need[4] = "packages: write"
-  why[4] = "which lets the run job's own token push to GitHub's registry"
+  why[4] = "which lets the checks job's own token push to GitHub's registry"
 }
 line ~ /^uses:/ && index(used, action "@") == 1 {
   pushes = 1

@@ -158,7 +158,7 @@ tasks:
   # forge, the pool's workflow sluice on main, and main's provenance and
   # forge's verdict of each archive required. The gate's policy,
   # .config/sluice.toml, has main and every bolt build each archive on its
-  # own system on the pool, whose run job pushes each build's cache entry;
+  # own system on the pool, whose checks job pushes each build's cache entry;
   # .github/workflows holds the pool's sluice.yml and sluice-pr.yml and
   # timber's timber.yml alone, and timber.yml runs timber's action as its
   # one step (check-release.sh;
