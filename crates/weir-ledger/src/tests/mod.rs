@@ -16,6 +16,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tempfile::TempDir;
 use weir_attach::{CallLabels, HeadWords};
+use weir_resident::health::SyncHealth;
 use weir_resident::kit::cloud::DOMAIN;
 use weir_resident::kit::Cloud;
 use weir_resident::ledger_head::{HeadError, HeadTake};
@@ -120,6 +121,26 @@ impl Scene {
         })
         .await
         .unwrap_or_else(|_| panic!("the copy did not hold {count} events within {STEP:?}"));
+    }
+
+    /// Returns once the tables that a tool reads of the copy hold `count` of
+    /// the fake cloud's events. LiveStore's session writes those tables
+    /// after its leader holds the events, and a take of a head waits for
+    /// the leader alone.
+    pub(crate) async fn tables_hold(&self, count: i64) {
+        let copy = || match self.copy.health() {
+            SyncHealth::Cloud(sync) => sync.heads.copy,
+            SyncHealth::NoBackend => panic!("the copy has no backend"),
+        };
+        tokio::time::timeout(STEP, async {
+            while copy() < count {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| {
+            panic!("the copy's tables did not hold {count} events within {STEP:?}")
+        });
     }
 
     /// The read of the copy.

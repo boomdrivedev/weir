@@ -251,6 +251,7 @@ fn a_copy_opened_with_a_schema_of_the_tools_own() {
         .await;
         scene.write(release_with_m1());
         assert_eq!(scene.take().await, 2);
+        scene.tables_hold(2).await;
         let rows = scene
             .copy
             .store()
