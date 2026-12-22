@@ -4,9 +4,10 @@
 //!
 //! Each call is async, on its caller's tokio runtime
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
-//! `host.toml` and the host's key are read once, before the first try, on
-//! that runtime: one small file, and on macOS one run of
-//! `/usr/bin/security`. Each try runs to the family's limit and to its
+//! `host.toml` and the host's key are read once, before the first try. The
+//! key's read is awaited, so it blocks no thread of that runtime, and ends
+//! at its own limit or its caller's halt; a halted one sends no try
+//! (no-wait-on-another-tool-holds-a-resident-past-its-bounds). Each try runs to the family's limit and to its
 //! caller's halt
 //! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
 //! an-in-process-call-to-a-remote-reads-its-halt-before-its-try).
@@ -46,8 +47,8 @@ use weir_bounded::{Halt, TRY_FOR};
 use crate::attachment::{read_attachment, Attachment};
 use crate::bodies::v4;
 use crate::calls::{ask_forge_token, ask_sync_token, ForgeToken};
-use crate::error::CallError;
-use crate::key::key_of;
+use crate::error::{Call, CallError, Failure};
+use crate::key::{key_of, HostKey, KeyError};
 use crate::keychain::KeyStore;
 use crate::policy::Policy;
 use crate::statement::CallLabels;
@@ -181,7 +182,7 @@ pub(crate) async fn sync_token_within(
     if let Some(held) = held.filter(|held| held.store == store_id && !held.due(now)) {
         return Ok(held);
     }
-    let key = key_of(path, &attachment, store)?;
+    let key = key_for_call(Call::SyncToken, path, &attachment, store, halt).await?;
     let origin = &attachment.cloud_origin;
     ask_sync_token(
         labels,
@@ -235,7 +236,7 @@ pub(crate) async fn forge_token_within(
     policy: &Policy,
 ) -> Result<ForgeToken, CallError> {
     let attachment = attached(path)?;
-    let key = key_of(path, &attachment, store)?;
+    let key = key_for_call(Call::ForgeToken, path, &attachment, store, halt).await?;
     let origin = &attachment.cloud_origin;
     ask_forge_token(
         labels,
@@ -248,6 +249,27 @@ pub(crate) async fn forge_token_within(
         policy,
     )
     .await
+}
+
+/// The key that signs `call`, made under `attachment`, the `host.toml` at
+/// `path`. A read that the caller's `halt` ended fails the call as halted,
+/// with no try sent.
+pub(crate) async fn key_for_call(
+    call: Call,
+    path: &Path,
+    attachment: &Attachment,
+    store: &dyn KeyStore,
+    halt: &Halt,
+) -> Result<HostKey, CallError> {
+    key_of(path, attachment, store, halt)
+        .await
+        .map_err(|error| match error {
+            KeyError::Halted { .. } => {
+                let origin = attachment.cloud_origin.as_str();
+                CallError::failed(call, origin, Failure::Halted).after(0)
+            }
+            error => CallError::Key(error),
+        })
 }
 
 /// The attachment in the `host.toml` at `path`, or

@@ -79,7 +79,10 @@ pub fn server(state: &Path) -> (Call, Call) {
         .stderr(Stdio::null());
     let mut stop = Command::new("sh");
     stop.args(["-c", STOP, &pid_file.display().to_string()]);
-    (Call::new("server", serve), Call::new("server stop", stop))
+    (
+        Call::new("server", serve, kit::LIMIT),
+        Call::new("server stop", stop, kit::LIMIT),
+    )
 }
 
 /// The pid of the server of [`server`] in the kit whose state folder is
@@ -229,7 +232,7 @@ fn a_kit_that_starts_a_child_as_the_process_ends(folder: &Path, ready: &mpsc::Se
         publish(&folder.join("waiting"), &kit.state().display().to_string());
         ready.send(()).unwrap();
         let ending = folder.join("ending");
-        assert!(kit.tasks().core(move || appears(&ending)).await);
+        assert!(kit.tasks().core(move |_| appears(&ending)).await);
         let (_child, held) = start_a_child(&kit).await;
         publish(&folder.join("started"), &held);
         std::future::pending::<()>().await;
@@ -258,7 +261,7 @@ fn a_kit_whose_server_stops_as_the_process_ends(folder: &Path, ready: &mpsc::Sen
             &folder.join("late").display().to_string(),
         ]);
         let mut started = kit
-            .serve(serve, Call::new("server stop", stop))
+            .serve(serve, Call::new("server stop", stop, kit::LIMIT))
             .await
             .unwrap();
         assert_eq!(started.wait().await.unwrap().status.code(), Some(0));
@@ -327,10 +330,10 @@ fn a_kit_that_starts_once_its_children_close(folder: &Path, ready: &mpsc::Sender
         publish(&folder.join("state"), &kit.state().display().to_string());
         ready.send(()).unwrap();
         let state = kit.state().to_path_buf();
-        assert!(kit.tasks().core(move || goes(&state)).await);
+        assert!(kit.tasks().core(move |_| goes(&state)).await);
         let mut touch = Command::new("touch");
         touch.arg(folder.join("ran"));
-        let (closed, _child) = match children.start(Call::new("touch", touch)).await {
+        let (closed, _child) = match children.start(Call::new("touch", touch, kit::LIMIT)).await {
             Ok(child) => (format!("taken\n{}", child.pid()), Some(child)),
             Err(error) => (format!("refused\n{error}"), None),
         };
