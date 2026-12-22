@@ -6,14 +6,14 @@ use toml::{Table, Value};
 use crate::deliverable::{Deliverable, End};
 use crate::fields::{boolean, field, flag, key, names, unnamed};
 use crate::identity::Identity;
-use crate::name::not_a_kinds_name;
+use crate::name::{fault, not_a_kinds_name, NAME};
 use crate::quiet;
 use crate::refusal::{not_toml, Problems, Refusal};
 use crate::repeat::Repeat;
 use crate::statechart::{read_statechart_kind, StatechartKind, STAGES_AND_REGIONS};
 
 /// The fields of a kind the format names; every other key is a section.
-const KIND_FIELDS: [&str; 8] = [
+const KIND_FIELDS: [&str; 9] = [
     "version",
     "branch",
     "starts_unready",
@@ -22,15 +22,17 @@ const KIND_FIELDS: [&str; 8] = [
     "stages",
     "landing_fix",
     "max_landing_fixes",
+    "change_reader",
 ];
 
 /// The fields of a kind's table that declare a kind: a table holding
 /// `agents` and none of these gives settings and declares no kind
 /// (a-kinds-agents-tables-are-returned-as-written). An elaboration kind's
-/// section is the format's own, and a landing fix and its bound are fields
-/// the format names on a kind
-/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
-const DECLARING_FIELDS: [&str; 8] = [
+/// section is the format's own, and a landing fix, its bound and a change
+/// reader are fields the format names on a kind
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats,
+/// a-kind-names-its-change-reader-by-the-plugin-that-gives-it).
+const DECLARING_FIELDS: [&str; 9] = [
     "version",
     "branch",
     "starts_unready",
@@ -38,6 +40,7 @@ const DECLARING_FIELDS: [&str; 8] = [
     "stages",
     "landing_fix",
     "max_landing_fixes",
+    "change_reader",
     "elaboration",
 ];
 
@@ -126,6 +129,15 @@ pub struct Kind {
     /// Only a kind that lands with no stages names it, and it reads with or
     /// without `landing_fix`.
     pub max_landing_fixes: Option<u64>,
+    /// Its change reader, named by the plugin that gives it, a name as
+    /// [`check_name`](crate::check_name) checks one, returned as written;
+    /// `None` when left out, since the format gives no default and a kind
+    /// that names none reads no change
+    /// (a-kind-names-its-change-reader-by-the-plugin-that-gives-it). Any
+    /// kind may name it, whatever its stages and whether or not it lands.
+    /// Finding the plugin is the reader's
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
+    pub change_reader: Option<String>,
     /// Every key of the kind the format does not name, unread and as
     /// written, an elaboration kind's `elaboration` section among them
     /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
@@ -262,6 +274,15 @@ pub struct KindSettings {
 /// the stages' own problems; where the kind's `stages` is refused, neither
 /// is judged against them
 /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+///
+/// Any kind may name its change reader, `change_reader`, by the plugin that
+/// gives it: a string of one or more ASCII letters, digits, `_` and `-`,
+/// returned as written, and none returned as none, a kind that reads no
+/// change. Any other value is refused naming the field, after the kind's
+/// other fields. Which plugin the name resolves to, and whether a host
+/// holds one, are the reader's
+/// (a-kind-names-its-change-reader-by-the-plugin-that-gives-it,
+/// weir-resolves-no-kind-name-and-checks-no-agent-setting).
 ///
 /// A table holding `regions` is a statechart kind, returned in the
 /// declaration's `statecharts`: its statechart read into the engine's
@@ -414,6 +435,7 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
         at,
         problems,
     );
+    let change_reader = read_change_reader(kind, at, problems);
     Kind {
         name: name.to_owned(),
         version,
@@ -424,6 +446,7 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
         stages,
         landing_fix,
         max_landing_fixes,
+        change_reader,
         sections: unnamed(kind, &KIND_FIELDS),
     }
 }
@@ -527,6 +550,32 @@ pub(crate) fn read_max_landing_fixes(
             None
         }
     }
+}
+
+/// A kind's `change_reader`, the plugin that gives its change reader, by
+/// the plugin's name: one or more ASCII letters, digits, `_` and `-`, as a
+/// source's name is, returned as written; `None` when left out, and the
+/// kind then reads no change
+/// (a-kind-names-its-change-reader-by-the-plugin-that-gives-it). A string
+/// that is no such name, a path or a name with a version among them, and a
+/// value that is not a string are refused naming the field with why
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+/// Finding the plugin, and whether a host holds one, are the reader's
+/// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
+pub(crate) fn read_change_reader(
+    kind: &Table,
+    at: &str,
+    problems: &mut Problems,
+) -> Option<String> {
+    let reason = match kind.get("change_reader")? {
+        Value::String(plugin) => match fault(plugin) {
+            None => return Some(plugin.clone()),
+            Some(fault) => format!("{fault}, and a plugin's name is {NAME}"),
+        },
+        _ => "must be a plugin's name written as a string, such as \"openspec\"".to_owned(),
+    };
+    problems.refuse(&field(at, "change_reader"), reason);
+    None
 }
 
 /// A kind's stages, in the order written: one or more, or none declared as
