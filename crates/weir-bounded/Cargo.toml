@@ -14,9 +14,10 @@ tempfile.workspace = true
 # builds none of tokio's runtime (no-crate-keeps-state-or-outlives-its-call).
 tokio = { version = "1", default-features = false, features = ["sync"] }
 
-# The runtime of one thread a test of the halt's wait awaits it on.
+# The runtime of one thread a test of the halt's wait awaits it on, and the
+# paused clock of the tests of a group of calls.
 [dev-dependencies]
-tokio.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lib]
 doctest = false

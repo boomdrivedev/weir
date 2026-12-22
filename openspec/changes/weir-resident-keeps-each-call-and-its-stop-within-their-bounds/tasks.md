@@ -13,7 +13,7 @@ the module that it changes up to what the code now does.
 
 ## 1. A group of calls in weir-bounded
 
-- [ ] 1.1 `crates/weir-bounded/src/group.rs` holds `grouped`, exported by `lib.rs`, as design decision 1 gives it, with tokio's features unchanged for the crate and `test-util` added to its dev-dependency alone. `src/tests/grouped.rs` holds the scenarios of `remote-limit`, on a paused clock: `three_calls_that_together_pass_the_limit`, `a_group_that_ends_within_its_limit`, `a_halt_during_a_group` and `a_group_begun_with_its_halt_set`. True when `devenv shell -- moon run bounded:test-files -- grouped` passes.
+- [x] 1.1 `crates/weir-bounded/src/group.rs` holds `grouped`, exported by `lib.rs`, as design decision 1 gives it, with tokio's features unchanged for the crate and `test-util` added to its dev-dependency alone. `src/tests/grouped.rs` holds the scenarios of `remote-limit`, on a paused clock: `three_calls_that_together_pass_the_limit`, `a_group_that_ends_within_its_limit`, `a_halt_during_a_group` and `a_group_begun_with_its_halt_set`. True when `devenv shell -- moon run bounded:test-files -- grouped` passes.
 
 ## 2. A child call's limit and halt
 
