@@ -25,7 +25,8 @@ cause is that the tools differ.
 
 **Specs.** A change, new behaviour designed as one, alters
 `openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
-and tasks, validated with `openspec validate --strict` and archived
+and tasks, validated with
+`sluice exec <base> -- openspec validate --strict` and archived
 with `openspec archive`, so the spec reconciles. A fix or a chore that
 changes what a spec states edits that spec's text in the same commit as
 the fix. It writes no OpenSpec change: no proposal, no design, no tasks
@@ -52,7 +53,18 @@ Boom. Where Boom and the narrative docs disagree, Boom wins.
 ## Checks
 
 Every tool runs through the shell, one command at a time:
-`devenv shell -- <command>`. moon runs the checks, tagged by layer:
+`devenv shell -- <command>`, and a build, check or test as
+`devenv shell -- sluice exec <base> -- <command>`.
+
+Every build, check or test you run, a quick, narrow one such as
+`cargo check` or one crate's `cargo test` among them, runs as
+`sluice exec <base> -- <command>`, so sluice counts it in the host's one
+count of cores and memory, and it waits there for room
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). When
+`sluice exec` misbehaves, find the cause and fix it or report it; don't
+route around it.
+
+moon runs the checks, tagged by layer:
 
 | tag | what | how long |
 |---|---|---|
