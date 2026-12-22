@@ -3,7 +3,10 @@
 //! where it is no plugin's name
 //! (a-kind-names-its-change-reader-by-the-plugin-that-gives-it).
 
-use crate::{read_kinds, Declaration, Problem};
+use proptest::prelude::*;
+
+use crate::toml::Value;
+use crate::{check_name, read_kinds, Declaration, Problem};
 
 const A_PLUGINS_NAME_IS: &str = "a plugin's name is one or more ASCII letters, digits, `_` and `-`";
 
@@ -28,17 +31,51 @@ fn fields(problems: &[Problem]) -> Vec<&str> {
     problems.iter().map(|p| p.field.as_str()).collect()
 }
 
+/// A declaration of the kind `name` with `fields` and one stage.
+fn with_a_stage(name: &str, fields: &str) -> String {
+    format!(
+        "[kinds.{name}]\n{fields}\n\n[[kinds.{name}.stages]]\nname = \"draft\"\n\
+         prompt = \"prompts/draft.md\"\ndeliverables = [\"change\"]\n\n"
+    )
+}
+
+/// A declaration of the statechart kind `name` with `fields`, its one
+/// region starting in `initial` and holding the state `done`.
+fn with_a_region(name: &str, fields: &str, initial: &str) -> String {
+    format!(
+        "[kinds.{name}]\ntitle = \"Persona test\"\n{fields}\n\n\
+         [kinds.{name}.regions.stages]\ninitial = \"{initial}\"\n\
+         states.done = {{ final = true }}\n\n"
+    )
+}
+
+proptest! {
+    // Any text is read or refused by the one rule of a name, in both
+    // formats (a-rule-over-every-input-is-one-property-test).
+    #[test]
+    fn any_text_is_read_or_refused_by_the_one_rule_of_a_name(
+        text in prop_oneof!["(?s).{0,12}", "[A-Za-z0-9_-]{1,12}"],
+    ) {
+        let field = format!("change_reader = {}", Value::String(text.clone()));
+        let simple = read_kinds(&with_a_stage("k", &field))
+            .map(|declaration| declaration.kinds["k"].change_reader.clone());
+        let statechart = read_kinds(&with_a_region("k", &field, "done"))
+            .map(|declaration| declaration.statecharts["k"].change_reader.clone());
+        for read in [simple, statechart] {
+            match (check_name(&text), read) {
+                (Ok(()), read) => prop_assert_eq!(read, Ok(Some(text.clone()))),
+                (Err(_), Ok(read)) => prop_assert!(false, "{:?} read as {:?}", text, read),
+                (Err(_), Err(refusal)) => {
+                    prop_assert_eq!(fields(&refusal.problems), ["kinds.k.change_reader"]);
+                }
+            }
+        }
+    }
+}
+
 mod simple {
     use super::*;
     use crate::Kind;
-
-    /// A declaration of the kind `name` with `fields` and one stage.
-    fn with_a_stage(name: &str, fields: &str) -> String {
-        format!(
-            "[kinds.{name}]\n{fields}\n\n[[kinds.{name}.stages]]\nname = \"draft\"\n\
-             prompt = \"prompts/draft.md\"\ndeliverables = [\"change\"]\n\n"
-        )
-    }
 
     /// The one kind `name` of the declaration `text`.
     fn kind(text: &str, name: &str) -> Kind {
@@ -170,16 +207,6 @@ mod simple {
 
 mod statechart {
     use super::*;
-
-    /// A declaration of the statechart kind `name` with `fields`, its one
-    /// region starting in `initial` and holding the state `done`.
-    fn with_a_region(name: &str, fields: &str, initial: &str) -> String {
-        format!(
-            "[kinds.{name}]\ntitle = \"Persona test\"\n{fields}\n\n\
-             [kinds.{name}.regions.stages]\ninitial = \"{initial}\"\n\
-             states.done = {{ final = true }}\n\n"
-        )
-    }
 
     // A statechart kind names its change reader by a plugin's name.
 
