@@ -1,0 +1,2 @@
+release: release-cases/a-signer-of-provenance-alone/timber.toml: [signers.main] gives kinds = ["provenance"], where it must give kinds = ["provenance", "promotion"]
+exit 1

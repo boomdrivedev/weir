@@ -14,7 +14,7 @@ use weir_attach::Origin;
 
 use super::backend::{given, host_toml, Refusing};
 use super::commit::notes_of;
-use super::{folders, note, runtime, schema, spoken, HOST};
+use super::{build, folders, note, runtime, schema, spoken, HOST};
 use crate::store::{open, Folders, OpenError, OpenStore, Opening, CLIENT_ID, LEADER_LOCK, STORES};
 use crate::sync::{Attached, Backend};
 
@@ -37,7 +37,7 @@ async fn notes(root: &Path, tasks: &TaskTracker) -> Result<OpenStore, OpenError>
 /// Opens `notes_local` with `folders`.
 async fn notes_in(folders: &Folders, tasks: &TaskTracker) -> Result<OpenStore, OpenError> {
     open(
-        Opening::new(folders, "notes", "local", schema(), spoken()),
+        Opening::new(folders, "notes", "local", schema(), spoken(), build()),
         tasks,
         CancellationToken::new(),
     )
@@ -75,7 +75,7 @@ fn attached(path: &Path) -> Attached {
 /// The folder of `notes_<DRIVE>`, opened with the folders of `root` and as
 /// `with` sets its opening, once the store has shut.
 fn made(root: &Path, with: impl FnOnce(&mut Opening)) -> PathBuf {
-    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken(), build());
     with(&mut opening);
     made_by(opening)
 }
@@ -96,7 +96,7 @@ fn made_by(opening: Opening) -> PathBuf {
 /// Opens `notes_<DRIVE>` with the folders of `root` and the `host.toml`
 /// at `path`.
 async fn drive_notes(root: &Path, path: &Path, tasks: &TaskTracker) -> OpenStore {
-    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken(), build());
     opening.attached = Some(attached(path));
     open(opening, tasks, CancellationToken::new())
         .await
@@ -268,7 +268,7 @@ fn the_ledgers_copy_of_the_account_that_host_toml_names() {
     let scratch = tempfile::tempdir().unwrap();
     let path = host_toml(scratch.path(), &[]);
     let folders = folders(root.path());
-    let mut opening = Opening::ledger(&folders, "acct-1", schema(), spoken());
+    let mut opening = Opening::ledger(&folders, "acct-1", schema(), spoken(), build());
     opening.attached = Some(attached(&path));
     let folder = made_by(opening);
     assert_eq!(folder, folders.state.join(STORES).join("ledger_acct-1"));
@@ -408,7 +408,7 @@ fn a_data_folder_whose_stores_is_a_file() {
     std::fs::create_dir_all(&folders.data).unwrap();
     std::fs::write(folders.data.join(STORES), "not a folder").unwrap();
     let refusal = runtime().block_on(async {
-        let mut opening = Opening::new(&folders, "notes", DRIVE, schema(), spoken());
+        let mut opening = Opening::new(&folders, "notes", DRIVE, schema(), spoken(), build());
         opening.attached = Some(attached(&path));
         open(opening, &TaskTracker::new(), CancellationToken::new())
             .await

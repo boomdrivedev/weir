@@ -33,8 +33,8 @@ use weir_attach::write_attachment;
 
 use super::backend::{attachment, Refusing};
 use super::commit::notes_of;
-use super::{folders, note, runtime, schema, spoken};
-use crate::health::{CloudSync, SyncHealth};
+use super::{build, folders, note, runtime, schema, spoken};
+use crate::health::{CloudSync, Heads, PushAnswer, SyncFailure, SyncHealth};
 use crate::store::{open, open_with, OpenStore, Opening};
 use crate::sync::{refusal_of, Attached, Refused};
 
@@ -121,7 +121,7 @@ async fn synced(
 ) -> OpenStore {
     let host_toml = scratch.join("host.toml");
     write_attachment(&host_toml, &attachment("https://cloud.example", &[DRIVE])).unwrap();
-    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken(), build());
     opening.attached = Some(Attached {
         host_toml,
         tokens: Arc::new(Refusing::default()),
@@ -179,7 +179,14 @@ fn a_store_of_the_drive_local() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = TaskTracker::new();
-        let opening = Opening::new(&folders(state.path()), "notes", "local", schema(), spoken());
+        let opening = Opening::new(
+            &folders(state.path()),
+            "notes",
+            "local",
+            schema(),
+            spoken(),
+            build(),
+        );
         let store = open(opening, &tasks, CancellationToken::new())
             .await
             .expect("the store opens");
@@ -198,23 +205,41 @@ fn a_store_whose_backend_takes_each_event() {
     runtime().block_on(async {
         let tasks = TaskTracker::new();
         let backend = mock();
+        let opened = OffsetDateTime::now_utc();
         let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
         store
             .commit(vec![note("note-1", "Milk.").into()])
             .await
             .unwrap();
         holding(&backend, 1).await;
-        let sync = once(&store, "no event waiting", |sync| sync.waiting == 0).await;
+        let sync = once(
+            &store,
+            "no event waiting, and the note on the copy",
+            |sync| sync.waiting == 0 && sync.heads.copy == 1,
+        )
+        .await;
+        let answer = sync.last_answer.clone().expect("the object's answer");
+        assert_eq!(answer.words, "the object took the push of 1 event");
+        assert!(answer.at >= opened, "{answer:?}");
         assert_eq!(
             sync,
             CloudSync {
                 connected: true,
                 waiting: 0,
+                caught_up: true,
+                heads: Heads {
+                    object: Some(0),
+                    copy: 1,
+                },
                 last_error: None,
                 token_refusal: None,
                 push_refusal: None,
+                last_answer: Some(answer),
+                head_refusal: None,
+                proof: None,
             }
         );
+        assert_eq!(sync.waits(store.id()), None);
         store.shut().await.unwrap();
     });
 }
@@ -238,6 +263,100 @@ fn a_backend_that_falls_and_comes_back() {
         once(&store, "the connection again", |sync| sync.connected).await;
         store.shut().await.unwrap();
     });
+}
+
+#[test]
+fn a_socket_that_closes_with_nothing_to_open_it() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        once(&store, "the connection", |sync| sync.connected).await;
+        // LiveStore's mock pulls and pushes while it is down, so neither
+        // opens it again: only the watch does.
+        backend.disconnect();
+        once(&store, "the fall", |sync| !sync.connected).await;
+        let fell = tokio::time::Instant::now();
+        once(&store, "the connection again", |sync| sync.connected).await;
+        let again = fell.elapsed();
+        assert!(
+            again >= Duration::from_millis(700) && again <= Duration::from_secs(2),
+            "the watch opened the socket again after {again:?}, not on its backoff"
+        );
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn the_words_of_what_waits() {
+    let at = OffsetDateTime::from_unix_timestamp(1_797_564_920).unwrap();
+    let ahead = CloudSync {
+        connected: true,
+        waiting: 1,
+        caught_up: true,
+        heads: Heads {
+            object: Some(4),
+            copy: 4,
+        },
+        last_error: None,
+        token_refusal: None,
+        push_refusal: None,
+        last_answer: Some(PushAnswer {
+            words: "the object is ahead of the push (ServerAheadError: minimum expected 2, provided 1), \
+                    so the sync pulls again from the store's head"
+                .to_string(),
+            at,
+        }),
+        head_refusal: None,
+        proof: None,
+    };
+    assert_eq!(
+        ahead.waits("notes_d1").as_deref(),
+        Some(
+            "the store notes_d1 holds 1 event that its object has not taken; \
+             the object's last answer to a push of the store, at 2026-12-18T03:35:20Z: \
+             the object is ahead of the push (ServerAheadError: minimum expected 2, provided 1), \
+             so the sync pulls again from the store's head"
+        )
+    );
+    let taken = CloudSync {
+        waiting: 0,
+        ..ahead
+    };
+    assert_eq!(taken.waits("notes_d1"), None);
+}
+
+#[test]
+fn the_words_of_a_store_that_is_not_connected() {
+    let at = OffsetDateTime::from_unix_timestamp(1_797_564_920).unwrap();
+    let fallen = CloudSync {
+        connected: false,
+        waiting: 2,
+        caught_up: true,
+        heads: Heads {
+            object: Some(4),
+            copy: 4,
+        },
+        last_error: Some(SyncFailure {
+            words: "IsOfflineError: socket closed".to_string(),
+            at,
+        }),
+        token_refusal: None,
+        push_refusal: None,
+        last_answer: None,
+        head_refusal: None,
+        proof: None,
+    };
+    assert_eq!(
+        fallen.waits("notes_d1").as_deref(),
+        Some(
+            "the store notes_d1 holds 2 events that its object has not taken; \
+             no push of the store has had an answer from the object; \
+             the store is not connected to its object; \
+             the sync's last error, at 2026-12-18T03:35:20Z: IsOfflineError: socket closed"
+        )
+    );
 }
 
 #[test]
@@ -413,6 +532,66 @@ fn a_push_that_the_cloud_refuses_for_a_permission() {
         );
         let failure = sync.last_error.expect("the push's failure");
         assert_eq!(failure.words, answered(NEEDS_WRITE).to_string());
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn the_answer_of_a_server_that_is_ahead() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        let ahead: PushFailure = Arc::new(|_: &[_]| {
+            ServerAheadError {
+                minimum_expected_num: 2,
+                provided_num: 1,
+            }
+            .into()
+        });
+        backend.fail_next_pushes(1, Some(ahead));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let sync = once(&store, "the object's answer", |sync| {
+            sync.last_answer.is_some()
+        })
+        .await;
+        assert_eq!(
+            sync.last_answer.map(|answer| answer.words).as_deref(),
+            Some(
+                "the object is ahead of the push (ServerAheadError: minimum expected 2, provided 1), \
+                 so the sync pulls again from the store's head"
+            )
+        );
+        assert_eq!(sync.waiting, 1, "the note no longer waits");
+        assert_eq!(sync.last_error, None);
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn a_push_that_the_cloud_refuses() {
+    let (state, scratch) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let backend = mock();
+        backend.fail_next_pushes(usize::MAX, Some(answers(NEEDS_WRITE)));
+        let store = synced(state.path(), scratch.path(), &backend, &tasks).await;
+        store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .unwrap();
+        let sync = once(&store, "the object's answer", |sync| {
+            sync.last_answer.is_some()
+        })
+        .await;
+        assert_eq!(
+            sync.last_answer.map(|answer| answer.words),
+            Some(format!("the object refused the push: {NEEDS_WRITE}"))
+        );
         store.shut().await.unwrap();
     });
 }
@@ -650,6 +829,16 @@ fn a_store_shut_while_its_push_is_refused() {
         assert_eq!(refusal.event, "v1.NoteWritten", "{refusal:?}");
         assert_eq!(refusal.reason, NEEDS_WRITE, "{refusal:?}");
         assert_eq!(Some(refusal), open.push_refusal);
+        let answer = shut.last_answer.expect("the object's answer");
+        assert_eq!(
+            answer.words,
+            format!("the object refused the push: {NEEDS_WRITE}")
+        );
+        assert!(
+            open.last_answer
+                .is_some_and(|before| before.at <= answer.at),
+            "{answer:?}"
+        );
     });
 }
 

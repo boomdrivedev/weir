@@ -1,13 +1,22 @@
 //! A kit runs its test on a paused clock, with a scratch data folder and
 //! state folder that go with it, a store that never syncs and lies in the
 //! data folder, the scripted child call, and a limit on the system's clock
-//! (resident-test-kit).
+//! (resident-test-kit), and a fake cloud that a ledger copy syncs with.
 
 use std::time::Duration;
 
+use serde_json::json;
 use time::OffsetDateTime;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
+use weir_attach::HeadWords;
 
-use crate::kit::{self, Setup};
+use crate::kit::cloud::{CLIENT, DOMAIN, SESSION};
+use crate::kit::watch::held_to;
+use crate::kit::{self, Cloud, Setup};
+use crate::ledger_head::HeadTake;
+use crate::store::{open, Opening};
+use crate::tests::{build, folders, runtime, schema, spoken};
 
 mod base {
     use super::*;
@@ -89,20 +98,38 @@ mod store {
             assert!(!elsewhere.exists(), "{} is there", elsewhere.display());
         });
     }
+
+    #[test]
+    fn the_kits_store_names_the_kits_build() {
+        kit::run(Setup::default(), |kit| async move {
+            let store = kit.store(test_store(), test_store_spoken()).await;
+            let live = store.store().unwrap();
+            let rows = live.query_raw(r#"select * from "build""#, &[]).unwrap();
+            assert!(rows.is_empty(), "{rows:?}");
+            let columns = live
+                .query_raw(
+                    "select dflt_value from pragma_table_info('build') where name = 'name'",
+                    &[],
+                )
+                .unwrap();
+            assert_eq!(columns.len(), 1, "{columns:?}");
+            assert_eq!(columns[0]["dflt_value"], "'revision kit, built by the kit'");
+        });
+    }
 }
 
 mod scripted {
     use std::process::Command;
 
     use super::*;
-    use crate::children::{record, Call, Run};
+    use crate::children::{record, Call, Halt, Run};
     use crate::kit::{Answer, Called};
 
     /// The call of `program` with `arguments`.
     fn call(program: &str, arguments: &[&str]) -> Call {
         let mut command = Command::new(program);
         command.args(arguments);
-        Call::new(program, command)
+        Call::new(program, command, kit::LIMIT)
     }
 
     #[test]
@@ -115,7 +142,7 @@ mod scripted {
                 Answer::code(0).stdout("abc\n"),
             );
             let ended = scripted
-                .output(call("git", &["rev-parse", "HEAD"]))
+                .output(call("git", &["rev-parse", "HEAD"]), &Halt::default())
                 .unwrap();
             assert!(ended.status.is_some_and(|status| status.success()));
             assert_eq!(ended.stdout, b"abc\n");
@@ -141,12 +168,21 @@ mod scripted {
             let scripted = kit.scripted();
             scripted.script("git", &["rev-parse", "HEAD"], Answer::code(0));
             let refused = scripted
-                .output(call("git", &["fetch"]))
+                .output(call("git", &["fetch"]), &Halt::default())
                 .expect_err("an unscripted call fails");
             assert!(refused.to_string().contains("git fetch"), "{refused}");
             assert_eq!(scripted.calls().len(), 1);
         });
     }
+}
+
+#[test]
+fn a_call_whose_limit_is_longer_than_the_kits() {
+    let days = Duration::from_secs(30 * 24 * 60 * 60);
+    assert_eq!(held_to(Some(days)), Duration::from_secs(10 * 60));
+    assert_eq!(held_to(Some(Duration::MAX)), kit::LIMIT);
+    let second = Duration::from_secs(1);
+    assert_eq!(held_to(Some(second)), second);
 }
 
 mod past_limit {
@@ -204,4 +240,48 @@ mod past_limit {
         let folder = folder.lock().unwrap().take().unwrap();
         assert!(!folder.exists(), "{} is still there", folder.display());
     }
+}
+
+/// How long the test waits for the copy to hold the fake cloud's
+/// events, and the bound of the take.
+const STEP: Duration = Duration::from_secs(10);
+
+#[test]
+fn a_copy_of_a_fake_clouds_own_events() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let cloud = Cloud::serve().await;
+        for at in 1..=2 {
+            cloud.write(
+                "v1.NoteWritten",
+                json!({"id": format!("note-{at}"), "text": "Milk."}),
+            );
+        }
+        let tasks = TaskTracker::new();
+        let mut opening =
+            Opening::ledger(&folders(root.path()), "acct-1", schema(), spoken(), build());
+        opening.attached = Some(cloud.attached(root.path(), "acct-1"));
+        let copy = open(opening, &tasks, CancellationToken::new())
+            .await
+            .expect("the copy opens");
+        let words = HeadWords::new(DOMAIN, "example").unwrap();
+        let take = copy.take_ledger_head(&words, STEP).await;
+        assert!(
+            matches!(&take, Ok(HeadTake::Taken { head, before: None }) if head.size() == 2),
+            "{take:?}"
+        );
+        let events = copy.synced_events(2).unwrap();
+        assert_eq!(events.len(), 2);
+        for (at, event) in events.iter().enumerate() {
+            assert_eq!(event.number, at as u64 + 1);
+            assert_eq!(event.parent, at as u64);
+            assert_eq!(event.name, "v1.NoteWritten");
+            assert_eq!(event.args["id"], format!("note-{}", at + 1));
+            assert_eq!(
+                (event.client.as_str(), event.session.as_str()),
+                (CLIENT, SESSION)
+            );
+        }
+        copy.shut().await.unwrap();
+    });
 }

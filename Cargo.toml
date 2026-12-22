@@ -39,17 +39,40 @@
 #                          the JSON Schema of its version, which the
 #                          generated Rust calls
 #   crates/weir-sign       a person's act signed at the machine with their
-#                          security key through ssh-keygen, and the check
-#                          of that signature, in the namespace its caller
-#                          gives
+#                          security key or a plain ssh-ed25519 key through
+#                          ssh-keygen, and the check of that signature, a
+#                          security key's, a passkey's or a plain key's,
+#                          in the namespace its caller gives, the person
+#                          present required of the first two, which
+#                          answers whether a touch signed the act
+#   crates/weir-drive-id   a drive's id key, the drive's id derived from
+#                          it, the act and the proof of a drive's join to
+#                          an Account, and the one check of that proof,
+#                          with no file, clock or random source
 #   crates/weir-attach     a host's attachment to the cloud: host.toml,
-#                          the host's key in its credential store, and
-#                          the calls to the cloud's Worker the key signs
+#                          the host's key in its credential store, each
+#                          drive's id key beside it, which makes a host's
+#                          drive, signs its join at the attach and is
+#                          deleted once an account's host.toml lists the
+#                          drive, and the calls to the cloud's Worker the
+#                          key signs
 #   crates/weir-resident   the resident's skeleton, the one crate that
 #                          keeps state: a tool's store for a drive in its
 #                          own folder, led by one process, and its sync
 #                          with the store's object while host.toml names
 #                          its drive
+#   crates/weir-ledger     the reader of the host's copy of an account's
+#                          ledger: the ledger's events from the published
+#                          schema, the copy's opening, and each team of
+#                          the account with its members at a moment, read
+#                          from the copy's log for every tool that counts
+#                          approvals
+#   crates/weir-tree       the one tree of a store's log: each event's
+#                          leaf, the tree's root at each size, a store's
+#                          chain of events, each signed head read as a
+#                          checkpoint under a head key, and each
+#                          consistency and inclusion proof, with no file,
+#                          clock, network or random source
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -72,6 +95,9 @@ members = [
   "crates/weir-attach",
   "crates/weir-resident",
   "crates/weir-sign",
+  "crates/weir-ledger",
+  "crates/weir-drive-id",
+  "crates/weir-tree",
 ]
 
 [workspace.package]
@@ -117,8 +143,16 @@ ed25519-dalek = "2"
 # sk-ssh-ed25519 through the dalek project's Ed25519, and
 # sk-ecdsa-sha2-nistp256 through RustCrypto's P-256. It does not read a
 # passkey's signature, which weir-sign reads in its own code and verifies
-# with p256.
-ssh-key = { version = "0.6.7", features = ["ed25519", "p256"] }
+# with p256. Without its default std, whose rand_core reads the operating
+# system's random source, so weir-sign and weir-drive-id build for
+# wasm32-unknown-unknown, where Rollway's brief crate runs in the cloud
+# (rollway-composes-each-planning-brief-in-one-crate-that-the-host-and-the-cloud-run).
+ssh-key = { version = "0.6.7", default-features = false, features = [
+  "alloc",
+  "ecdsa",
+  "ed25519",
+  "p256",
+] }
 # The curve of an sk-ecdsa-sha2-nistp256 key: weir-sign verifies a
 # passkey's signature with it, and its tests sign with it as an
 # authenticator does. The release that ssh-key's p256 feature takes, so a
@@ -157,21 +191,27 @@ url = "2"
 # Wipes the text of a host's key read from the credential store.
 zeroize = "1"
 # LiveStore's Rust client and its sync backend, livestore-sync-cf, from
-# the person's fork until upstream merges its three fixes: each upgrade's
+# the person's fork until upstream merges its four fixes: each upgrade's
 # headers (the branch `sync-cf-connection-headers`), a sync URL that keeps
-# its path (the branch `sync-cf-url-keeps-its-path`), and a limit on a
+# its path (the branch `sync-cf-url-keeps-its-path`), a limit on a
 # socket's open, `ClientOptions::connect_timeout` (the branch
-# `sync-cf-connect-timeout`), which the branch
+# `sync-cf-connect-timeout`), and a query cache that keeps no rows a write
+# made stale while their select ran (the branch
+# `rust-query-cache-keeps-no-stale-rows`), which the branch
 # `sync-cf-headers-and-url-path` merges. No crate of it is on crates.io. Cargo takes another URL or revision as another crate, so
 # every crate of weir, and every tool that takes weir-resident, takes
 # this one revision, and a build holds one copy of each crate.
 # livestore-core names the event that a sync backend pushes, which the
 # watch on a store's backend passes on.
-livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
-livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
-livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
-livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
-livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "fc59ceea48433714d97ba23bd27273d40aac11a2" }
+livestore = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
+livestore-core = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
+livestore-schema = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
+# livestore-sqlite names the query of a store's event log, through which
+# weir-resident reads the events of a store's log by name, in the log's
+# order, whatever tables the tool's schema keeps.
+livestore-sqlite = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
+livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
+livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "8e86c50f94291a0bdddc81b25e3c1d4ddb45d274" }
 # The streams and futures of LiveStore's sync backend, at the version
 # LiveStore takes, so a build holds one copy: weir-resident wraps the
 # backend's pull and push so that LiveStore tries a failed one again, and
@@ -204,6 +244,11 @@ process-wrap = { version = "11", default-features = false, features = [
 nix = { version = "0.31", features = ["signal", "process", "fs"] }
 # A process's start time, read by the sweep of leftover groups.
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+# The spans that LiveStore's Rust client makes, at the version it takes,
+# so a build holds one copy: a test of weir-resident holds a read of a
+# session's tables at the span of its select, between the select and the
+# keep of its rows in the session's cache.
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 # TaskTracker and CancellationToken, the resident's tasks and their stop,
 # and no actor crate.
 tokio-util = { version = "0.7", features = ["rt"] }
@@ -228,8 +273,34 @@ rustls = { version = "0.23", default-features = false, features = [
   "ring",
   "std",
 ] }
-# A random UUID of version 4, for the ids of a test's messages and notes.
-uuid = { version = "1", features = ["v4"] }
+# The UUID of version 5, which gives a host's drive's id from its id key's
+# public key (a-drive-keeps-the-id-it-was-made-with-for-life). No random
+# UUID, whose random source keeps weir-drive-id from building for
+# wasm32-unknown-unknown: weir-resident's tests, which take one for the
+# ids of their messages and notes, add the feature v4 themselves.
+uuid = { version = "1", features = ["v5"] }
+# SemVer's grammar and precedence, which weir-resident's versions take
+# whole: a tool's version read as SemVer and two versions compared by
+# precedence, a prerelease below its release
+# (a-tool-reads-its-version-from-the-package-that-installed-it,
+# a-pattern-lives-in-code-that-agents-call).
+semver = "1"
+# RFC 8785's JSON, of which a store's tree leaf is the hash: the leaf's
+# six members and the hash of an event's arguments
+# (a-stores-tree-leaf-is-the-hash-of-its-events-number-parent-name-writer-and-arguments),
+# at timber's version, so the family holds one copy.
+serde_json_canonicalizer = "0.4"
+# Azul's C2SP signed note: weir-tree reads each signed head of a store as
+# a note under its store's origin, and verifies its Ed25519 signature by a
+# head key that its caller gives, calling no service
+# (each-stores-log-is-proved-by-a-hash-tree). Pinned exactly, as a young
+# crate, at timber's release, so the family holds one copy.
+signed_note = "=0.2.0"
+# The RFC 9162 tree of Certificate Transparency, its C2SP checkpoint and
+# each consistency and inclusion proof, which weir-tree holds a store's log
+# to (each-stores-log-is-proved-by-a-hash-tree). Pinned exactly, as a
+# young crate, at timber's release, so the family holds one copy.
+tlog_tiles = "=0.2.0"
 # A rule over every input as one property test, its inputs generated and
 # shrunk (a-rule-over-every-input-is-one-property-test,
 # a-pattern-lives-in-code-that-agents-call).

@@ -1,0 +1,611 @@
+//! The one read of an account's ledger copy, bounded by the last head that
+//! the copy took (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
+//! a-key-event-counts-only-with-its-domains-proof).
+//!
+//! [`Ledger::read`] takes these steps, each answer of a later step resting
+//! on the earlier:
+//!
+//! 1. A copy with no backend answers that it has none, [`Unread::NoBackend`].
+//! 2. It reads the copy's events under its last head taken through
+//!    weir-resident, which holds them to the head's root again: a copy that
+//!    has taken no head answers behind, [`Unread::NoHead`], and
+//!    weir-resident's refusal is [`Unread::Head`].
+//! 3. It walks the events in the log's order. An event whose name weir's
+//!    pinned definition lacks ends the walk just before it, as a [`Stop`]
+//!    (each-event-is-critical-unless-its-schema-marks-it-skippable). Any
+//!    other event is read through its version's check and classed: a team
+//!    event goes to the team fold, a key event to the key fold and a store's
+//!    head to the heads. The first fault of any kind refuses the whole read,
+//!    [`Unread::Entry`], so no team, no key and no head comes from a copy
+//!    whose events do not fold
+//!    (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
+//! 4. It answers from the folds. Each answer about keys or heads names the
+//!    head, as an [`Answer`]; a question asked at an entry past it answers
+//!    [`Behind`], and one that needs an entry at or past a stop is marked
+//!    stale (a-gate-check-fails-what-it-cannot-read).
+//!
+//! The read keeps nothing after its call, and opens or writes nothing
+//! (no-crate-keeps-state-or-outlives-its-call).
+
+use std::fmt;
+
+use ssh_key::PublicKey;
+use weir_attach::{CallLabels, HeadWords};
+use weir_instance::Refused;
+use weir_resident::ledger_head::HeadError;
+use weir_resident::store::OpenStore;
+use weir_resident::sync::Backend;
+use weir_tree::leaf;
+
+/// A head's size and root, as weir-resident gives them.
+pub use weir_resident::ledger_head::HeadAt;
+
+use crate::events::Event;
+use crate::heads::{Act, Counted, StoreHead};
+use crate::keys::{Entry, Held, KeyFold, Part, Principal, StandingKey};
+use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
+
+/// The two words that the read takes from its tool, and weir names neither
+/// of (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller):
+/// the words of the cloud's heads, which give the kept head's origin, and
+/// the calls' first word, which a host's statement begins with.
+#[derive(Debug, Clone)]
+pub struct Words {
+    head: HeadWords,
+    calls: CallLabels,
+}
+
+impl Words {
+    /// The words of the cloud's heads `head` and the call labels `calls`.
+    pub fn new(head: HeadWords, calls: CallLabels) -> Words {
+        Words { head, calls }
+    }
+
+    /// The words of the cloud's heads.
+    pub fn head(&self) -> &HeadWords {
+        &self.head
+    }
+
+    /// The call labels, whose first word begins a host's statement.
+    pub fn calls(&self) -> &CallLabels {
+        &self.calls
+    }
+}
+
+/// Where the read stopped: the first entry under the head whose event
+/// weir's pinned definition lacks. Every fold holds the entries before it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stop {
+    /// The entry's number.
+    pub number: u64,
+    /// The entry's event, as the log names it.
+    pub event: String,
+}
+
+impl fmt::Display for Stop {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the read stopped before entry {}, `{}`, which weir's definition lacks",
+            self.number, self.event
+        )
+    }
+}
+
+/// The entry at which a question is asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum At {
+    /// The entry `e`, from 1 to the head's size: the answer is of the
+    /// entries before it.
+    Entry(u64),
+    /// The head: the answer is of every entry that the read counts.
+    Head,
+}
+
+/// An answer of the read, which names the head that it was read up to, and
+/// the stop where the answer needs an entry at or past it
+/// (a-gate-check-fails-what-it-cannot-read).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer<T> {
+    /// The answer, of the entries that it is asked of, and before the stop
+    /// where there is one.
+    pub value: T,
+    /// The head that the read counted up to.
+    pub head: HeadAt,
+    /// The stop, where the answer needs an entry at or past it, so that it
+    /// is given as of the entry before the stop.
+    pub stale: Option<Stop>,
+}
+
+/// A question asked at an entry past the head that the read counted up
+/// to: it names the entry asked and the head, and gives nothing
+/// (a-gate-check-fails-what-it-cannot-read).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Behind {
+    /// The entry asked.
+    pub asked: u64,
+    /// The head that the read counted up to.
+    pub head: HeadAt,
+}
+
+impl fmt::Display for Behind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "entry {} is past the head that the read counted up to, at size {} with the root {}",
+            self.asked, self.head.size, self.head.root
+        )
+    }
+}
+
+impl std::error::Error for Behind {}
+
+/// Why a copy was not read: no team, no key and no head comes from it
+/// (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
+#[derive(Debug)]
+pub enum Unread {
+    /// The copy has no backend, so it has taken no head and syncs no event
+    /// that a head proves.
+    NoBackend {
+        /// The copy's store id.
+        store: String,
+    },
+    /// The copy is behind: it has taken no head, so no entry of it is
+    /// proved, however many events it holds.
+    NoHead {
+        /// The copy's store id.
+        store: String,
+    },
+    /// weir-resident did not give the copy's events under its last head:
+    /// its events do not give the head, its kept head does not read, or the
+    /// copy is shut.
+    Head(HeadError),
+    /// The entry's event fails its version's check, fails a check of the
+    /// keys, or comes out of order.
+    Entry {
+        /// The entry's number in the copy's log.
+        number: i64,
+        /// The entry's event, `v<N>.<Name>`.
+        event: String,
+        /// Why it does not fold.
+        why: Fault,
+    },
+}
+
+impl PartialEq for Unread {
+    /// Two refusals are equal where each part is. weir-resident's refusal
+    /// holds a call's error, which has no equality of its own, so two of
+    /// them are compared by their every field, as their debug forms write
+    /// them.
+    fn eq(&self, other: &Unread) -> bool {
+        match (self, other) {
+            (Unread::NoBackend { store: a }, Unread::NoBackend { store: b })
+            | (Unread::NoHead { store: a }, Unread::NoHead { store: b }) => a == b,
+            (Unread::Head(a), Unread::Head(b)) => format!("{a:?}") == format!("{b:?}"),
+            (
+                Unread::Entry {
+                    number: a,
+                    event: e,
+                    why: w,
+                },
+                Unread::Entry {
+                    number: b,
+                    event: f,
+                    why: v,
+                },
+            ) => a == b && e == f && w == v,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Unread {}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unread::NoBackend { store } => write!(
+                f,
+                "the ledger's copy `{store}` has no backend, so it has taken no head, and it answers no team, no key and no head"
+            ),
+            Unread::NoHead { store } => write!(
+                f,
+                "the ledger's copy `{store}` is behind: it has taken no head, so it answers no team, no key and no head"
+            ),
+            Unread::Head(error) => write!(
+                f,
+                "the ledger's copy answers no team, no key and no head: {error}"
+            ),
+            Unread::Entry { number, event, why } => write!(
+                f,
+                "the ledger's copy answers no team, no key and no head, as its entry `{number}`, `{event}`, does not fold: {why}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Unread {}
+
+/// Why an event does not fold. Its text names ids, keys, digests, names
+/// and times, and never a signature.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Fault {
+    /// Its version's check refuses it, as the check refuses it.
+    Refused(Refused),
+    /// Its time passed its check and is still no RFC 3339 time.
+    Time {
+        /// The time, as the event holds it.
+        at: String,
+    },
+    /// A make of a team that was made already.
+    MadeAlready {
+        /// The team.
+        team: String,
+    },
+    /// An event of a team that no make made.
+    NeverMade {
+        /// The team.
+        team: String,
+    },
+    /// An event of a team that was removed.
+    Removed {
+        /// The team.
+        team: String,
+    },
+    /// A make or a rename to a name that another standing team holds.
+    NameHeld {
+        /// The name.
+        name: String,
+        /// The standing team that holds it.
+        holder: String,
+    },
+    /// An addition of a member who is on the team.
+    OnTeam {
+        /// The member.
+        member: String,
+    },
+    /// A removal of a member who is not on the team.
+    NotOnTeam {
+        /// The member.
+        member: String,
+    },
+    /// A key event that does not follow its principal's chain: a first
+    /// event of a principal that has key events, or one that names a
+    /// previous digest other than its principal's last
+    /// (each-principals-key-events-form-their-own-chain).
+    Chain {
+        /// Whose chain it is.
+        principal: Principal,
+        /// The previous digest that the event names, or none.
+        named: Option<String>,
+        /// The digest of the principal's last key event, or none where it
+        /// has none.
+        last: Option<String>,
+    },
+    /// A registration of a key that the ledger has held for a principal,
+    /// standing or revoked
+    /// (a-key-the-ledger-has-held-is-never-registered-in-it-again).
+    HeldAlready {
+        /// The key, as OpenSSH writes it, with no comment.
+        key: String,
+        /// The principal it was registered for.
+        holder: Principal,
+    },
+    /// A revocation of a key that does not stand for its principal before
+    /// the revocation's entry.
+    NotHeld {
+        /// The key, as OpenSSH writes it, with no comment.
+        key: String,
+        /// The principal it names.
+        principal: Principal,
+    },
+    /// A machine event whose `size` does not come before its own entry, or
+    /// whose `head` is not the digest of the entry `size`.
+    MachineHead {
+        /// The size it names.
+        size: i64,
+        /// The head it names.
+        head: String,
+    },
+    /// A `timber-key` signature that fails, or that no key that stands for
+    /// its signer before the entry made.
+    Signature {
+        /// Which of the event's signatures.
+        part: Part,
+        /// Its signer, as the event names them.
+        signer: String,
+        /// Why it fails.
+        why: String,
+    },
+    /// A host's removal by a member that carries no signature.
+    Unsigned {
+        /// The member who removed it.
+        by: String,
+    },
+    /// A host's signed registration whose statement fails its check.
+    Statement {
+        /// Why it fails.
+        why: String,
+    },
+    /// A key whose OpenSSH line does not read.
+    KeyLine {
+        /// The line, as the event holds it.
+        line: String,
+        /// Why it does not read.
+        why: String,
+    },
+}
+
+impl fmt::Display for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Fault::Refused(refused) => write!(f, "its check refuses it: {refused}"),
+            Fault::Time { at } => write!(f, "its time `{at}` is no RFC 3339 time"),
+            Fault::MadeAlready { team } => write!(f, "its team `{team}` was made already"),
+            Fault::NeverMade { team } => write!(f, "its team `{team}` was never made"),
+            Fault::Removed { team } => write!(f, "its team `{team}` was removed"),
+            Fault::NameHeld { name, holder } => write!(
+                f,
+                "its name `{name}` is the name of another team that stands, `{holder}`"
+            ),
+            Fault::OnTeam { member } => {
+                write!(f, "its member `{member}` is on the team already")
+            }
+            Fault::NotOnTeam { member } => write!(f, "its member `{member}` is not on the team"),
+            Fault::Chain {
+                principal,
+                named,
+                last,
+            } => match (named, last) {
+                (None, Some(last)) => write!(
+                    f,
+                    "{principal} has key events already, the last `{last}`, and it names no previous"
+                ),
+                (Some(named), None) => write!(
+                    f,
+                    "{principal} has no key event, and it names the previous `{named}`"
+                ),
+                (Some(named), Some(last)) => write!(
+                    f,
+                    "it names the previous `{named}`, and the last key event of {principal} is `{last}`"
+                ),
+                (None, None) => write!(f, "it names no previous of {principal}"),
+            },
+            Fault::HeldAlready { key, holder } => {
+                write!(f, "its key `{key}` is held already, by {holder}")
+            }
+            Fault::NotHeld { key, principal } => {
+                write!(f, "its key `{key}` does not stand for {principal}")
+            }
+            Fault::MachineHead { size, head } => write!(
+                f,
+                "its size {size} and its head `{head}` name no entry before it whose digest is that head"
+            ),
+            Fault::Signature { part, signer, why } => {
+                write!(f, "its {part} by `{signer}` fails: {why}")
+            }
+            Fault::Unsigned { by } => {
+                write!(f, "its removal by the member `{by}` is unsigned")
+            }
+            Fault::Statement { why } => write!(f, "its statement fails: {why}"),
+            Fault::KeyLine { line, why } => write!(f, "its key `{line}` does not read: {why}"),
+        }
+    }
+}
+
+/// What the read of a copy gives: the head it read up to, the stop where
+/// there is one, the domain's digest, and the teams of the team events that
+/// it counts. It is a value: it keeps nothing of the copy, and the copy
+/// may move on after it (no-crate-keeps-state-or-outlives-its-call).
+#[derive(Debug, Clone)]
+pub struct Ledger {
+    head: HeadAt,
+    stop: Option<Stop>,
+    domain: Option<String>,
+    teams: Teams,
+    keys: KeyFold,
+    heads: Vec<StoreHead>,
+}
+
+/// `sha256:` and the lowercase hex of `event`'s leaf in the ledger's tree,
+/// through the tree's crate: the event's digest, which every copy computes
+/// alike (a-capability-is-built-once-in-the-context-responsible-for-it).
+pub(crate) fn digest_of(event: &weir_tree::Event) -> String {
+    let hex: String = leaf(event).0.iter().map(|b| format!("{b:02x}")).collect();
+    format!("sha256:{hex}")
+}
+
+impl Ledger {
+    /// The one read of the ledger copy `copy`, from its first entry up to
+    /// the last head that it took, with the tool's `words`, as the
+    /// module's steps give it. It counts no entry past that head, whether
+    /// the object took the later entry or it waits on the host.
+    pub fn read(copy: &OpenStore, words: &Words) -> Result<Ledger, Unread> {
+        let store = copy.id().to_string();
+        if *copy.backend() == Backend::None {
+            return Err(Unread::NoBackend { store });
+        }
+        let under = match copy.under_ledger_head(words.head()) {
+            Ok(Some(under)) => under,
+            Ok(None) => return Err(Unread::NoHead { store }),
+            Err(error) => return Err(Unread::Head(error)),
+        };
+        let head = under.head.at();
+        let domain = under.events.first().map(digest_of);
+        let mut teams = TeamFold::default();
+        let mut keys = KeyFold::default();
+        let mut heads = Vec::new();
+        let mut digests: Vec<String> = Vec::with_capacity(under.events.len());
+        let mut stop = None;
+        for event in under.events {
+            if class_of(&event.name).is_none() {
+                stop = Some(Stop {
+                    number: event.number,
+                    event: event.name,
+                });
+                break;
+            }
+            let number = i64::try_from(event.number).unwrap_or(i64::MAX);
+            let unread = |why: Fault| Unread::Entry {
+                number,
+                event: event.name.clone(),
+                why,
+            };
+            let digest = digest_of(&event);
+            let read = Event::read(&event.name, event.args.clone())
+                .map_err(|refused| unread(Fault::Refused(refused)))?;
+            match change_of(read) {
+                Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
+                Classed::Key(key) => {
+                    let entry = Entry {
+                        number: event.number,
+                        digest: &digest,
+                        before: &digests,
+                        domain: domain.as_deref().unwrap_or_default(),
+                        calls: words.calls(),
+                    };
+                    keys.event(&entry, key).map_err(unread)?;
+                }
+                Classed::Head(written) => heads.push(StoreHead::of(event.number, written)),
+                Classed::Nothing => {}
+            }
+            digests.push(digest);
+        }
+        Ok(Ledger {
+            head,
+            stop,
+            domain,
+            teams: teams.teams(),
+            keys,
+            heads,
+        })
+    }
+
+    /// The head that the read counted up to: its size and its root.
+    pub fn head(&self) -> HeadAt {
+        self.head
+    }
+
+    /// Where the read stopped, before an event that weir's definition
+    /// lacks, or none where it read every entry under the head.
+    pub fn stop(&self) -> Option<&Stop> {
+        self.stop.as_ref()
+    }
+
+    /// The domain's digest, the digest of the copy's first entry, or none
+    /// where the head holds no entry.
+    pub fn domain(&self) -> Option<&str> {
+        self.domain.as_deref()
+    }
+
+    /// The teams of the team events that the read counted: those under the
+    /// head, and before the stop where there is one
+    /// (weir-ledger-reads-each-teams-members-from-the-copys-log).
+    pub fn teams(&self) -> &Teams {
+        &self.teams
+    }
+
+    /// The entry before which an answer at `at` is folded, and the stop
+    /// that it carries as stale: the entries before `e` at `At::Entry(e)`,
+    /// stale where `e` is past the stop, and every entry at the head,
+    /// stale where the read stopped. An entry past the head is behind.
+    fn before(&self, at: At) -> Result<(u64, Option<Stop>), Behind> {
+        match at {
+            At::Entry(asked) if asked > self.head.size => Err(Behind {
+                asked,
+                head: self.head,
+            }),
+            At::Entry(asked) => Ok((asked, self.stop.clone().filter(|stop| asked > stop.number))),
+            At::Head => Ok((self.head.size.saturating_add(1), self.stop.clone())),
+        }
+    }
+
+    /// `value`, answered as of the head, with the stop `stale`.
+    fn answer<T>(&self, value: T, stale: Option<Stop>) -> Answer<T> {
+        Answer {
+            value,
+            head: self.head,
+            stale,
+        }
+    }
+
+    /// The id of `principal`: the digest of its first key event that the
+    /// read counted, or none where it has none.
+    pub fn id(&self, principal: &Principal) -> Option<String> {
+        self.keys.id(principal)
+    }
+
+    /// The keys that stand for `principal` at `at`: each registered for it
+    /// before the entry and not revoked before it, with its registration's
+    /// entry and a passkey's credential, in the order of their
+    /// registrations, or behind where `at` is past the head.
+    pub fn keys(&self, principal: &Principal, at: At) -> Result<Answer<Vec<StandingKey>>, Behind> {
+        let (before, stale) = self.before(at)?;
+        Ok(self.answer(self.keys.keys().standing(principal, before), stale))
+    }
+
+    /// Each store's head that the read counted, in the ledger's order, as
+    /// the ledger holds it (each-store-writes-its-signed-head-into-the-ledger).
+    pub fn heads(&self) -> &[StoreHead] {
+        &self.heads
+    }
+
+    /// The first head that the read counted that holds `act`: of its store
+    /// and its drive, and of its host for the drive `local`, with a size of
+    /// at least its number, or none. A head found is exact, since no later
+    /// entry comes before it; none found is stale where the read stopped.
+    pub fn holding(&self, act: &Act) -> Answer<Option<StoreHead>> {
+        let held = self.heads.iter().find(|head| head.holds(act)).cloned();
+        let stale = if held.is_some() {
+            None
+        } else {
+            self.stop.clone()
+        };
+        self.answer(held, stale)
+    }
+
+    /// Whether `key` stood for `principal` for `act`
+    /// (an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
+    /// With E the entry of the first head that holds the act, it is for
+    /// good at E where the key was registered for the principal before E
+    /// and no revocation of it comes before E, revoked where one does, and
+    /// never held where no registration of it for the principal comes
+    /// before E: a registration after E never counts the act, since its
+    /// head entered the ledger before the key. With no head that holds the
+    /// act, it is on the host only where the key stands for the principal
+    /// at the head, revoked where its revocation comes under the head, and
+    /// never held otherwise, and never for good.
+    pub fn counts(&self, key: &PublicKey, principal: &Principal, act: &Act) -> Answer<Counted> {
+        let keys = self.keys.keys();
+        let data = key.key_data();
+        let holding = self.holding(act);
+        let (before, stale) = match &holding.value {
+            Some(head) => (head.entry, holding.stale),
+            None => (self.head.size.saturating_add(1), self.stop.clone()),
+        };
+        let registered = keys
+            .registered_for(data, principal)
+            .filter(|registered| *registered < before);
+        let counted = match (registered, keys.revoked_before(data, principal, before)) {
+            (None, _) => Counted::NeverHeld,
+            (Some(_), Some(revoked)) => Counted::Revoked { entry: revoked },
+            (Some(_), None) => match holding.value {
+                Some(head) => Counted::ForGood { entry: head.entry },
+                None => Counted::HostOnly,
+            },
+        };
+        self.answer(counted, stale)
+    }
+
+    /// The holder of `key` at `at`: the one principal that the ledger
+    /// registered it for before the entry, with its registration's entry
+    /// and its revocation's where one comes before the entry, found by the
+    /// key asked and never by a key that a signature carries, or none, or
+    /// behind where `at` is past the head.
+    pub fn holder(&self, key: &PublicKey, at: At) -> Result<Answer<Option<Held>>, Behind> {
+        let (before, stale) = self.before(at)?;
+        Ok(self.answer(self.keys.keys().holder(key.key_data(), before), stale))
+    }
+}

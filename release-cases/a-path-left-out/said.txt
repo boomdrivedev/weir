@@ -1,0 +1,2 @@
+release: release-cases/a-path-left-out/timber.toml: the component's paths leave out "pack/**", the conformance pack, which weir-pack's build script builds into the crate
+exit 1

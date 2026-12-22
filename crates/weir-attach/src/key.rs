@@ -7,9 +7,11 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use ed25519_dalek::{Signer, SigningKey};
 use sha2::{Digest, Sha256};
+use weir_bounded::{span, Halt};
 use zeroize::Zeroizing;
 
 use crate::attachment::Attachment;
@@ -172,17 +174,23 @@ pub(crate) fn path_bytes(path: &Path) -> Vec<u8> {
 /// message tells it to. A new key is read back from the store and refused if the
 /// store returns a different key or none, so a broken store is found
 /// before the attach uses up its code
-/// (an-enrollment-checks-the-host-before-it-sends-the-token).
-pub fn key_for_attach(path: &Path, store: &dyn KeyStore, new: bool) -> Result<HostKey, KeyError> {
+/// (an-enrollment-checks-the-host-before-it-sends-the-token). Each read
+/// ends at `halt`, as [`KeyStore::read`] says.
+pub async fn key_for_attach(
+    path: &Path,
+    store: &dyn KeyStore,
+    new: bool,
+    halt: &Halt,
+) -> Result<HostKey, KeyError> {
     let name = KeyName::of(path)?;
     if !new {
-        if let Some(kept) = store.read(&name)? {
+        if let Some(kept) = store.read(&name, halt).await? {
             return Ok(kept);
         }
     }
     let key = HostKey::make()?;
     store.keep(&name, &key)?;
-    match store.read(&name)? {
+    match store.read(&name, halt).await? {
         Some(read) if read == key => Ok(key),
         _ => Err(KeyError::NotGivenBack(path.to_path_buf())),
     }
@@ -190,14 +198,16 @@ pub fn key_for_attach(path: &Path, store: &dyn KeyStore, new: bool) -> Result<Ho
 
 /// The key for a call made under the attachment in the `host.toml` at
 /// `path`: the key the store keeps for the path. It is refused when no key
-/// is kept, or when the key's id is not the attachment's `host_id`.
-pub fn key_of(
+/// is kept, or when the key's id is not the attachment's `host_id`. The
+/// read ends at `halt`, as [`KeyStore::read`] says.
+pub async fn key_of(
     path: &Path,
     attachment: &Attachment,
     store: &dyn KeyStore,
+    halt: &Halt,
 ) -> Result<HostKey, KeyError> {
     let name = KeyName::of(path)?;
-    match store.read(&name)? {
+    match store.read(&name, halt).await? {
         None => Err(KeyError::NoneKept(path.to_path_buf())),
         Some(key) if key.id() == attachment.host_id => Ok(key),
         Some(key) => Err(KeyError::AnotherHost {
@@ -291,6 +301,28 @@ pub enum KeyError {
         /// Why it failed: its exit status, or what stopped it from running.
         why: String,
     },
+    /// A run for a read of the host's key was still going at its limit, and
+    /// was ended. The failure passes, so a later read may succeed.
+    Stopped {
+        /// The run, such as `systemd-creds decrypt`.
+        run: String,
+        /// The limit it ran to, [`crate::KEY_READ_FOR`].
+        limit: Duration,
+    },
+    /// A run for a read of the host's key was ended by its caller's halt,
+    /// or was not begun, as the halt was set before it.
+    Halted {
+        /// The run, such as `systemd-creds decrypt`.
+        run: String,
+    },
+}
+
+impl KeyError {
+    /// Whether the failure passes, so that a later read may succeed: a read
+    /// stopped at its limit or by its caller's halt.
+    pub(crate) fn passes(&self) -> bool {
+        matches!(self, KeyError::Stopped { .. } | KeyError::Halted { .. })
+    }
 }
 
 impl fmt::Display for KeyError {
@@ -327,6 +359,12 @@ impl fmt::Display for KeyError {
                 path.display()
             ),
             KeyError::Store { run, why } => write!(f, "{run} {why}"),
+            KeyError::Stopped { run, limit } => write!(
+                f,
+                "{run} was still going after {}, the most a read of the host's key may take, and was stopped",
+                span(*limit)
+            ),
+            KeyError::Halted { run } => write!(f, "{run} was stopped as its caller asked"),
             KeyError::NotGivenBack(path) => write!(
                 f,
                 "the credential store kept the key of {} and did not give the same key back, so no attach is sent",

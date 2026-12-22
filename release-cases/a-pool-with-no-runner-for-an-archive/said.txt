@@ -1,0 +1,2 @@
+release: release-cases/a-pool-with-no-runner-for-an-archive/sluice.toml: [pools.forge] gives no runner for linux-arm64, which weir:dist-aarch64-linux runs on, where it gives linux-arm64 = "ubuntu-24.04-arm"
+exit 1

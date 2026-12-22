@@ -37,8 +37,9 @@ conformance pack do that for the family's captures.
 | `weir-schema` | A store's schema, closed JSON Schema in one folder for each version, read and checked whole, and the one generator that writes from it the Rust event types of LiveStore's Rust client, with each version's files, the lists of versions and of events or bodies and the check of a value against its version through `weir-instance`, and for a store `Event`, which reads an event and gives its LiveStore input only once it passes its check, and the TypeScript events in Effect Schema with their permissions, with the check of what is committed. |
 | `weir-instance` | The one check of a value against its version: an event against the JSON Schema of its version in a store's schema, or a body against its schema of calls, with every limit and format of the file, fetching nothing, and a refusal that names each place and keyword and none of the value's text. |
 | `weir-attach` | A host's attachment to the cloud: `host.toml` read and written at its caller's path, the host's key kept in its credential store, and the attach, sync token and forge token calls to the cloud's Worker that the key signs. |
-| `weir-sign` | A person's act signed at the machine with their security key through `ssh-keygen`, and the check of that signature: the caller's namespace, SHA-512, the key, the signature and the person present. |
-| `weir-resident` | The resident's skeleton: a tool's store for a drive, in its own folder of the tool's state, led by one process, committed to and shut once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, and synced with the store's object in the cloud while `host.toml` names its drive. |
+| `weir-sign` | A person's act signed at the machine with their security key or a plain `ssh-ed25519` key through `ssh-keygen`, and the check of a security key's, a passkey's or a plain key's signature: the caller's namespace, SHA-512, the key, the signature and, for a security key's or a passkey's, the person present. It answers whether a touch signed the act. |
+| `weir-resident` | The resident's skeleton: a tool's store for a drive, in its own folder of the tool's state, its tables named by its tool's build, led by one process, committed to and shut once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, and synced with the store's object in the cloud while `host.toml` names its drive. |
+| `weir-ledger` | The reader of the host's copy of an account's ledger, for every tool that counts approvals: the ledger's events as weir's generator writes them from the published schema, the copy's opening, and each team of the account with its members at a moment, read from the copy's log whatever schema the tool opened it with. |
 | the conformance pack | Contract lines in, the records a host must write out. |
 
 Each record format is named `weir-<record>/<major>`. Every crate is
@@ -54,10 +55,29 @@ public, and none knows which tool or host uses it. None keeps state but
 | `LICENSE-MIT`, `LICENSE-APACHE` | weir's two licenses |
 | `deny.toml` | the licenses that leave weir free, which the gate holds each crate and each package the emitter bundles to |
 | `CONTRIBUTING.md` | how a contribution comes in: its license and its sign-off |
+| `.config/timber.toml` | timber's policy for weir: the one component it releases, its two Linux archives and the task that builds each, the paths that version it, the prefix of its tags, its bump, its signers and the claims a version counts on |
+| `.config/sluice.toml` | the gate of `main` and of each bolt: the checks it requires, and each Linux archive built on the pool on its own system |
+| `crates/weir/dist.sh` | the build of the `weir` command line's archive for one Linux system, with the zig and the cargo-zigbuild `.prototools` lists |
+| `.github/workflows/` | sluice's pool, `sluice.yml` and `sluice-pr.yml`, whose run pushes each build's cache entry to timber's store, and `timber.yml`, timber's one workflow, which publishes each landing of `main` by timber's action |
 
 ```sh
-devenv shell -- check-fast   # format, the commit hooks, the specs, the open changes as they would archive and each crate's checks, through moon
+sluice exec main   # the gate's checks, check-static and check-fast: format, the commits' messages, the specs, the open changes as they would archive and each crate's checks, through moon
 ```
+
+## Releases
+
+A landing on `main` that changes `Cargo.toml`, `Cargo.lock`, `crates/`,
+`pack/`, `rust-toolchain.toml` or `.prototools` is a version of weir,
+`v<x.y.z>`, which timber's publish names and tags on the landed commit.
+`.config/timber.toml` declares it, and no file of the tree names a
+version. Each version carries `weir-x86_64-linux.tar.gz` and
+`weir-aarch64-linux.tar.gz`, the `weir` command line that the family's
+jobs install on Linux, which every branch's gate builds and tests on the
+pool, each on its own system; a publish takes each from the pool's build
+and builds nothing. The workflow `timber` publishes each landing of
+`main` by the one step of timber's action, `boomdrivedev/timber-action`.
+Each tool takes weir's crates at a revision; weir's first version is
+`v0.1.0`.
 
 ## License
 

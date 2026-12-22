@@ -1,0 +1,2 @@
+release: release-cases/no-gate-policy/sluice.toml: there is none, so no gate builds an archive, where main and bolt/* each build both on the pool
+exit 1

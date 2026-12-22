@@ -1,6 +1,6 @@
 //! The calls' bodies, defined by the published schema of calls
 //! `calls/host` at the commit weir pins, whose folder weir's shell names in
-//! `WEIR_PUBLISHED_SCHEMAS`: each body of version 3, the version whose
+//! `WEIR_PUBLISHED_SCHEMAS`: each body of version 4, the version whose
 //! bodies the crate sends and reads, is closed to unknown fields and
 //! carries the limits that the Worker checks
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
@@ -21,17 +21,23 @@ const PUBLISHED: &str = "WEIR_PUBLISHED_SCHEMAS";
 /// The folder of the calls' schema, `calls/host` of the published schemas
 /// that `published` names, or why there is none, naming the variable.
 fn calls_in(published: Option<OsString>) -> Result<PathBuf, String> {
+    set_in(published, "calls/host")
+}
+
+/// The folder `set` of the published schemas that `published` names, or
+/// why there is none, naming the variable.
+fn set_in(published: Option<OsString>, set: &str) -> Result<PathBuf, String> {
     const SETS: &str =
         "weir's shell sets it to the folder of the published schemas at the commit weir pins";
     let Some(published) = published.filter(|published| !published.is_empty()) else {
         return Err(format!("{PUBLISHED} is not set: {SETS}"));
     };
-    let folder = PathBuf::from(&published).join("calls/host");
+    let folder = PathBuf::from(&published).join(set);
     if folder.is_dir() {
         Ok(folder)
     } else {
         Err(format!(
-            "{PUBLISHED} names {}, which holds no calls/host: {SETS}",
+            "{PUBLISHED} names {}, which holds no {set}: {SETS}",
             PathBuf::from(published).display()
         ))
     }
@@ -40,6 +46,12 @@ fn calls_in(published: Option<OsString>) -> Result<PathBuf, String> {
 /// The folder of the calls' schema in the pinned published copy.
 pub(crate) fn folder() -> PathBuf {
     calls_in(std::env::var_os(PUBLISHED)).unwrap_or_else(|why| panic!("{why}"))
+}
+
+/// The folder of the sync calls' schema, `calls/sync`, in the pinned
+/// published copy.
+pub(crate) fn sync_folder() -> PathBuf {
+    set_in(std::env::var_os(PUBLISHED), "calls/sync").unwrap_or_else(|why| panic!("{why}"))
 }
 
 /// The crate's call schemas, read and checked by weir's generator.
@@ -87,12 +99,14 @@ fn the_schema_read() {
     let schema = schema();
     assert_eq!(schema.form, Form::Calls);
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
-    assert_eq!(numbers, [1, 2, 3]);
-    let version = &schema.versions[2];
+    assert_eq!(numbers, [1, 2, 3, 4]);
+    let version = &schema.versions[3];
     let bodies: Vec<&str> = version.events.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(
         bodies,
         [
+            "AgentIdentityAnswer",
+            "AgentIdentityRequest",
             "AttachAnswer",
             "AttachRequest",
             "FileDownloadsAnswer",
@@ -103,6 +117,10 @@ fn the_schema_read() {
             "FollowReleasesRequest",
             "ForgeTokenAnswer",
             "ForgeTokenRequest",
+            "JoinAnswer",
+            "JoinRequest",
+            "LocalLedgerAnswer",
+            "LocalLedgerRequest",
             "MachineKeyAnswer",
             "MachineKeyRequest",
             "Refusal",
@@ -123,9 +141,13 @@ fn the_schema_read() {
             "expires_at",
             "fingerprint",
             "follow",
+            "ledger_size",
+            "local_entry",
+            "member",
             "repository",
             "revision",
             "size",
+            "sshsig",
             "store"
         ]
     );
@@ -413,6 +435,14 @@ fn the_refusals_of_a_follows_read() {
     }
 }
 
+#[test]
+fn the_refusals_of_a_drive_and_of_an_issuer() {
+    for refused in ["drive", "issuer"] {
+        let refusal = json!({"refused": refused, "words": "Refused."});
+        assert!(takes("Refusal", &refusal), "{refused}");
+    }
+}
+
 /// The published schema's first example of `body` at the version that the
 /// crate writes, its repository `example/app`.
 fn published(body: &str) -> Value {
@@ -496,6 +526,51 @@ fn the_committed_rust() {
     );
 }
 
+/// The Rust of the sync calls' bodies, `src/sync_bodies`, is what weir's
+/// generator writes from `calls/sync` of the pinned copy, byte for byte
+/// (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
+#[test]
+fn the_committed_sync_rust() {
+    let rust = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/sync_bodies");
+    let outputs = weir_schema::Outputs {
+        form: Form::Calls,
+        rust: Some(&rust),
+        typescript: None,
+    };
+    let differences = weir_schema::check(&sync_folder(), &outputs).unwrap();
+    let named: Vec<String> = differences.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        named,
+        Vec::<String>::new(),
+        "`weir schema gen \"$WEIR_PUBLISHED_SCHEMAS/calls/sync\" --calls --rust crates/weir-attach/src/sync_bodies` writes it again"
+    );
+}
+
+/// The version of the sync calls that the crate reads is one that the
+/// pinned copy marks stable, and no version of the copy is newer
+/// (each-tool-offers-only-schema-versions-the-cloud-speaks).
+#[test]
+fn the_sync_version_is_stable() {
+    let tree = read_schema(&sync_folder()).unwrap();
+    let schema = match check_schema(&tree, Form::Calls) {
+        Ok(schema) => schema,
+        Err(refusals) => panic!("the schema of sync calls is refused: {refusals:#?}"),
+    };
+    let marks: Vec<(u32, Option<Mark>)> = schema
+        .versions
+        .iter()
+        .map(|version| (version.number, version.mark))
+        .collect();
+    assert_eq!(crate::sync_bodies::VERSION, 1);
+    assert_eq!(marks, [(1, Some(Mark::Stable))]);
+    let bodies: Vec<&str> = schema.versions[0]
+        .events
+        .iter()
+        .map(|body| body.name.as_str())
+        .collect();
+    assert_eq!(bodies, ["LedgerSnapshot", "SnapshotAnswer"]);
+}
+
 #[test]
 fn the_published_folder_where_the_variable_names_none() {
     let unset = calls_in(None).unwrap_err();
@@ -521,10 +596,20 @@ fn the_version_written_is_stable() {
         .iter()
         .map(|version| (version.number, version.mark))
         .collect();
-    assert_eq!(VERSION, 3);
+    assert_eq!(VERSION, 4);
     assert!(
         marks.contains(&(VERSION, Some(Mark::Stable))),
         "the pinned copy does not mark version {VERSION} stable: {marks:?}"
+    );
+    let newer: Vec<u32> = marks
+        .iter()
+        .map(|(number, _)| *number)
+        .filter(|number| *number > VERSION)
+        .collect();
+    assert_eq!(
+        newer,
+        Vec::<u32>::new(),
+        "the pinned copy holds a version newer than {VERSION}"
     );
 }
 

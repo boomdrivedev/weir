@@ -11,27 +11,44 @@
 //! ([`Tasks::core_caught`]). The second lets a resident that serves
 //! clients fail only the request that panicked and keep serving
 //! (a-core-call-can-answer-its-panic-as-words).
+//!
+//! A stop is bounded at each step, so that no wait on another tool or a
+//! remote holds it (no-wait-on-another-tool-holds-a-resident-past-its-bounds):
+//! each core call is given a [`Halt`] that the stop sets, for the call to
+//! hand to its waits; [`Tasks::stop`] waits no longer than the bound that
+//! the tool gives, and says what still runs; and the runtime's drop waits
+//! at most [`DROPS_WITHIN`] for a call that is still blocked.
 
 use std::any::Any;
 use std::fmt;
 use std::future::Future;
 use std::io;
+use std::ops::Deref;
 use std::time::Duration;
 
 use time::OffsetDateTime;
 use tokio::runtime::Runtime;
+use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::task_tracker::TaskTrackerToken;
 use tokio_util::task::TaskTracker;
+use weir_bounded::{span, Halt};
+
+/// The most that the drop of a [`ResidentRuntime`] waits for the runtime's
+/// threads: time for each to drop its task, and so for a child's guard to
+/// kill its group (workers-end-with-their-owner).
+pub const DROPS_WITHIN: Duration = Duration::from_secs(1);
 
 /// A resident's tasks, or one scope of them. It holds the resident's
 /// single tracker, which tracks every task; the scope's own tracker, which
-/// tracks only the scope's tasks; and the scope's stop token, a child of
-/// its parent scope's token.
+/// tracks only the scope's tasks; the scope's stop token, a child of its
+/// parent scope's token; and the count of the tasks that set the core
+/// calls' halts, which the resident's tracker tracks too.
 #[derive(Clone, Debug)]
 pub struct Tasks {
     resident: TaskTracker,
     scopes: Vec<TaskTracker>,
+    halts: TaskTracker,
     token: CancellationToken,
 }
 
@@ -47,6 +64,7 @@ impl Tasks {
         Tasks {
             resident: TaskTracker::new(),
             scopes: Vec::new(),
+            halts: TaskTracker::new(),
             token: CancellationToken::new(),
         }
     }
@@ -61,6 +79,7 @@ impl Tasks {
         Tasks {
             resident: self.resident.clone(),
             scopes,
+            halts: self.halts.clone(),
             token: self.token.child_token(),
         }
     }
@@ -98,10 +117,15 @@ impl Tasks {
     /// Runs `call`, a synchronous call into the core, on the runtime's
     /// blocking pool as a task of the resident's tracker, and returns its
     /// result. If the call panics, the caller panics with the call's own
-    /// payload. A stop waits for the call to return.
+    /// payload.
+    ///
+    /// The call is given a halt for its waits on another tool or a remote.
+    /// A stop of these tasks, or of a scope above them, sets it, also where
+    /// the caller has dropped, and then waits for the call to return,
+    /// within the stop's bound.
     pub async fn core<T, F>(&self, call: F) -> T
     where
-        F: FnOnce() -> T + Send + 'static,
+        F: FnOnce(&Halt) -> T + Send + 'static,
         T: Send + 'static,
     {
         match self.blocking(call).await {
@@ -115,27 +139,30 @@ impl Tasks {
     /// call ends only that call: the caller gets [`Panicked`], which holds
     /// the panic's message, and carries on. A resident that serves clients
     /// can then refuse that one request and keep serving
-    /// (a-core-call-can-answer-its-panic-as-words). A stop waits for the
-    /// call to return.
+    /// (a-core-call-can-answer-its-panic-as-words). The call is given the
+    /// same halt, and a stop waits for it in the same way.
     pub async fn core_caught<T, F>(&self, call: F) -> Result<T, Panicked>
     where
-        F: FnOnce() -> T + Send + 'static,
+        F: FnOnce(&Halt) -> T + Send + 'static,
         T: Send + 'static,
     {
         self.blocking(call).await.map_err(Panicked::of)
     }
 
     /// Runs `call` on the blocking pool as a task of the resident's
-    /// tracker, tracked by every scope until it ends. Returns its result,
-    /// or the payload of its panic.
+    /// tracker, tracked by every scope until it ends, with a halt that
+    /// follows the stop token. Returns its result, or the payload of its
+    /// panic.
     async fn blocking<T, F>(&self, call: F) -> Result<T, Box<dyn Any + Send>>
     where
-        F: FnOnce() -> T + Send + 'static,
+        F: FnOnce(&Halt) -> T + Send + 'static,
         T: Send + 'static,
     {
         let held = self.held();
+        let (halt, running) = self.halt();
         let answered = self.resident.spawn_blocking(move || {
-            let answer = call();
+            let answer = call(&halt);
+            drop(running);
             drop(held);
             answer
         });
@@ -146,13 +173,63 @@ impl Tasks {
         }
     }
 
-    /// Stops these tasks: cancels their stop token, and returns once every
-    /// task of this scope and of every scope under it has ended.
-    pub async fn stop(&self) {
+    /// A halt for one core call, and what the call holds while it runs. A
+    /// task of its own on the resident's tracker sets the halt once the
+    /// stop token of these tasks is cancelled, or ends with the call. The
+    /// future that awaits the call does not set it, so the halt is set
+    /// though that future has dropped.
+    fn halt(&self) -> (Halt, oneshot::Sender<()>) {
+        let halt = Halt::default();
+        let (running, ended) = oneshot::channel::<()>();
+        let (set, stop, counted) = (halt.clone(), self.token.clone(), self.halts.token());
+        self.resident.spawn(async move {
+            tokio::select! {
+                () = stop.cancelled() => set.halt(),
+                _ = ended => {}
+            }
+            drop(counted);
+        });
+        (halt, running)
+    }
+
+    /// Stops these tasks: cancels their stop token, which sets the halt of
+    /// each of their core calls, and returns once every task of this scope
+    /// and of every scope under it has ended, or once `within` has passed,
+    /// on tokio's clock, with how many still run.
+    ///
+    /// weir gives no bound of its own: the tool knows how long its service
+    /// manager and a client at a hand-over wait, and leaves room in that
+    /// for the runtime's drop ([`DROPS_WITHIN`]). A child whose grace is
+    /// longer than the bound is killed as the runtime drops its owner task.
+    pub async fn stop(&self, within: Duration) -> Result<(), StillRunning> {
+        if tokio::time::timeout(within, self.ended()).await.is_ok() {
+            return Ok(());
+        }
+        match self.running() {
+            0 => Ok(()),
+            count => Err(StillRunning { count, within }),
+        }
+    }
+
+    /// Cancels the stop token of these tasks, and returns once every one of
+    /// them has ended, with no bound: the kit's end, which the test's limit
+    /// bounds on the system's clock, waits so, since a bound on the test's
+    /// paused clock would pass at once.
+    pub(crate) async fn ended(&self) {
         self.token.cancel();
         let own = self.scopes.last().unwrap_or(&self.resident);
         own.close();
         own.wait().await;
+    }
+
+    /// How many tasks and core calls of this scope and of every scope under
+    /// it run now. The tasks that set the halts, which end at the stop
+    /// token, are on the resident's tracker alone and are left out.
+    fn running(&self) -> usize {
+        match self.scopes.last() {
+            Some(own) => own.len(),
+            None => self.resident.len().saturating_sub(self.halts.len()),
+        }
     }
 
     /// A token from each scope's own tracker, so that each scope's wait
@@ -209,14 +286,64 @@ impl fmt::Display for Panicked {
 
 impl std::error::Error for Panicked {}
 
+/// What a stop left running at its bound: how many tasks and core calls,
+/// and the bound that passed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StillRunning {
+    /// How many tasks and core calls still run.
+    pub count: usize,
+    /// The stop's bound.
+    pub within: Duration,
+}
+
+impl fmt::Display for StillRunning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let runs = if self.count == 1 { "runs" } else { "run" };
+        write!(
+            f,
+            "{} of the resident's tasks and core calls still {runs} {} after the stop",
+            self.count,
+            span(self.within)
+        )
+    }
+}
+
+impl std::error::Error for StillRunning {}
+
 /// A resident's single runtime, built in its `main`: multi-threaded, with
 /// every driver enabled and at most `blocking` threads in the blocking
 /// pool.
-pub fn runtime(blocking: usize) -> io::Result<Runtime> {
+pub fn runtime(blocking: usize) -> io::Result<ResidentRuntime> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .max_blocking_threads(blocking)
         .build()
+        .map(|runtime| ResidentRuntime(Some(runtime)))
+}
+
+/// A resident's runtime, which is tokio's [`Runtime`] but for its drop:
+/// tokio's own waits for ever for a blocked core call, and this one drops
+/// each task that is left and waits at most [`DROPS_WITHIN`] for the
+/// runtime's threads, so that `main` returns though a call is blocked.
+#[derive(Debug)]
+pub struct ResidentRuntime(Option<Runtime>);
+
+impl Deref for ResidentRuntime {
+    type Target = Runtime;
+
+    fn deref(&self) -> &Runtime {
+        self.0
+            .as_ref()
+            .expect("the runtime is there until its drop")
+    }
+}
+
+impl Drop for ResidentRuntime {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_timeout(DROPS_WITHIN);
+        }
+    }
 }
 
 /// The wall-clock time that the async edge passes to the core: a start

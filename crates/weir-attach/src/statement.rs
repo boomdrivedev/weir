@@ -9,9 +9,19 @@
 //! (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller).
 //! The caller also supplies the time, in whole Unix seconds; the crate never
 //! reads a clock.
+//!
+//! [`check_statement`] checks a host's signed statement of an attach, a
+//! connect or a sync from its fields, as a ledger's entry carries it. It
+//! rebuilds the context through the same [`context`] that the signing
+//! calls use, so one owner holds the statement's form
+//! (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach,
+//! a-rule-two-tools-apply-has-one-owner).
+
+use std::fmt;
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
+use ed25519_dalek::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};
 
 use crate::error::{Call, CallError};
@@ -220,4 +230,188 @@ pub(crate) fn attach_signature(
         &[origin.as_bytes(), digest.as_bytes(), &public],
     );
     URL_SAFE_NO_PAD.encode(key.sign(&context))
+}
+
+/// A host's signed statement of one call, by the fields that its context
+/// binds beside the key, each as the statement's header or the attach's
+/// body carried it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Statement {
+    /// The host's attach: the origin and the attach code's digest,
+    /// `sha256:` and the lowercase hex of the code's SHA-256.
+    Attach {
+        /// The cloud's origin that the statement binds.
+        origin: String,
+        /// The attach code's digest.
+        digest: String,
+    },
+    /// The host's socket upgrade: the origin, the time's digits and the
+    /// nonce in base64url with no padding.
+    Connect {
+        /// The cloud's origin that the statement binds.
+        origin: String,
+        /// The statement's time, in seconds since the epoch, as digits.
+        time: String,
+        /// The statement's 16-byte nonce, in base64url with no padding.
+        nonce: String,
+    },
+    /// The host's sync token call: the connect's fields, then the store.
+    Sync {
+        /// The cloud's origin that the statement binds.
+        origin: String,
+        /// The statement's time, in seconds since the epoch, as digits.
+        time: String,
+        /// The statement's 16-byte nonce, in base64url with no padding.
+        nonce: String,
+        /// The store that the sync opens, by its id.
+        store: String,
+    },
+}
+
+/// Why a host's statement was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StatementRefused {
+    /// A field of the statement is of no form: empty, holding a NUL byte,
+    /// a time that is not digits, or a nonce or a signature that is not
+    /// its bytes in base64url with no padding.
+    Field {
+        /// The field, by what it is.
+        field: &'static str,
+        /// Why it is of no form.
+        why: String,
+    },
+    /// The key's 32 bytes are no Ed25519 key.
+    Key,
+    /// The signature does not verify, strictly, under the key over the
+    /// statement's context.
+    DoesNotVerify,
+}
+
+impl fmt::Display for StatementRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StatementRefused::Field { field, why } => {
+                write!(f, "the statement's {field} is of no form: {why}")
+            }
+            StatementRefused::Key => write!(f, "the statement's key is no Ed25519 key"),
+            StatementRefused::DoesNotVerify => write!(
+                f,
+                "the statement's signature does not verify under the host's key"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for StatementRefused {}
+
+/// Refuses a text field that is empty or holds a NUL byte, so that no
+/// field ends a context early.
+fn text_field(what: &'static str, value: &str) -> Result<(), StatementRefused> {
+    if value.is_empty() {
+        return Err(StatementRefused::Field {
+            field: what,
+            why: "it is empty".to_string(),
+        });
+    }
+    if value.contains('\0') {
+        return Err(StatementRefused::Field {
+            field: what,
+            why: "it holds a NUL byte".to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Refuses a time that is not one to twelve digits, as a header carries
+/// it.
+fn time_field(time: &str) -> Result<(), StatementRefused> {
+    if time.is_empty() || time.len() > 12 || !time.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(StatementRefused::Field {
+            field: "time",
+            why: format!("`{}` is not 1 to 12 digits", time.escape_debug()),
+        });
+    }
+    Ok(())
+}
+
+/// The `N` bytes that `value` gives in base64url with no padding, or the
+/// field refused by what it is.
+fn bytes_field<const N: usize>(
+    what: &'static str,
+    value: &str,
+) -> Result<[u8; N], StatementRefused> {
+    URL_SAFE_NO_PAD
+        .decode(value)
+        .ok()
+        .and_then(|bytes| <[u8; N]>::try_from(bytes).ok())
+        .ok_or_else(|| StatementRefused::Field {
+            field: what,
+            why: format!("it is not {N} bytes in base64url with no padding"),
+        })
+}
+
+/// Checks a host's `statement`, signed by the Ed25519 key of the 32 bytes
+/// `key` with `signature`, its 64 bytes in base64url with no padding. It
+/// rebuilds the call's context with `labels`' first word, as weir forms
+/// each statement: the attach's origin, digest and key; the connect's
+/// origin, key, time and nonce; and the sync's, with its store after them.
+/// It verifies the signature over that context with Ed25519's strict
+/// verify. A field of no form is refused first, named by what it is.
+pub fn check_statement(
+    labels: &CallLabels,
+    key: &[u8; 32],
+    statement: &Statement,
+    signature: &str,
+) -> Result<(), StatementRefused> {
+    let bytes = match statement {
+        Statement::Attach { origin, digest } => {
+            text_field("origin", origin)?;
+            text_field("digest", digest)?;
+            context(
+                labels,
+                Call::Attach.context_name().unwrap_or("attach"),
+                &[origin.as_bytes(), digest.as_bytes(), key],
+            )
+        }
+        Statement::Connect {
+            origin,
+            time,
+            nonce,
+        } => {
+            text_field("origin", origin)?;
+            time_field(time)?;
+            let nonce = bytes_field::<16>("nonce", nonce)?;
+            context(
+                labels,
+                CONNECT,
+                &[origin.as_bytes(), key, time.as_bytes(), &nonce],
+            )
+        }
+        Statement::Sync {
+            origin,
+            time,
+            nonce,
+            store,
+        } => {
+            text_field("origin", origin)?;
+            time_field(time)?;
+            let nonce = bytes_field::<16>("nonce", nonce)?;
+            text_field("store", store)?;
+            context(
+                labels,
+                Call::SyncToken.context_name().unwrap_or("sync"),
+                &[
+                    origin.as_bytes(),
+                    key,
+                    time.as_bytes(),
+                    &nonce,
+                    store.as_bytes(),
+                ],
+            )
+        }
+    };
+    let signature = bytes_field::<64>("signature", signature)?;
+    let key = VerifyingKey::from_bytes(key).map_err(|_| StatementRefused::Key)?;
+    key.verify_strict(&bytes, &Signature::from_bytes(&signature))
+        .map_err(|_| StatementRefused::DoesNotVerify)
 }

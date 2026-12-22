@@ -20,7 +20,9 @@ use weir_attach::{
 };
 use weir_bounded::Halt;
 
-use super::{folders, note, runtime, schema, spoken, spoken_with_maker, Asked, ANOTHER, HOST};
+use super::{
+    build, folders, note, runtime, schema, spoken, spoken_with_maker, Asked, ANOTHER, HOST,
+};
 use crate::check::Unfit;
 use crate::store::{open, CommitError, OpenError, OpenStore, Opening, LEDGER};
 use crate::sync::{Attached, Backend, Given, Tokens};
@@ -99,7 +101,7 @@ async fn notes_of(
     tokens: Arc<Refusing>,
     tasks: &TaskTracker,
 ) -> Result<OpenStore, OpenError> {
-    let mut opening = Opening::new(&folders(root), "notes", drive, schema(), spoken());
+    let mut opening = Opening::new(&folders(root), "notes", drive, schema(), spoken(), build());
     opening.attached = Some(Attached {
         host_toml: path.to_path_buf(),
         tokens,
@@ -112,7 +114,7 @@ async fn notes_of(
 /// the asks of its tokens.
 fn backend(drive: &str, write: impl FnOnce(&Path) -> PathBuf) -> (Backend, usize) {
     backend_of_opening(
-        |root| Opening::new(&folders(root), "notes", drive, schema(), spoken()),
+        |root| Opening::new(&folders(root), "notes", drive, schema(), spoken(), build()),
         write,
     )
 }
@@ -123,7 +125,7 @@ fn backend(drive: &str, write: impl FnOnce(&Path) -> PathBuf) -> (Backend, usize
 /// tokens.
 fn ledger_backend(scope: &str, write: impl FnOnce(&Path) -> PathBuf) -> (Backend, usize) {
     backend_of_opening(
-        |root| Opening::ledger(&folders(root), scope, schema(), spoken()),
+        |root| Opening::ledger(&folders(root), scope, schema(), spoken(), build()),
         write,
     )
 }
@@ -286,7 +288,7 @@ async fn given_notes(
     tokens: Arc<Refusing>,
     tasks: &TaskTracker,
 ) -> Result<OpenStore, OpenError> {
-    let mut opening = Opening::new(&folders(root), "notes", drive, schema(), spoken);
+    let mut opening = Opening::new(&folders(root), "notes", drive, schema(), spoken, build());
     opening.given = Some(given(tokens));
     open(opening, tasks, CancellationToken::new()).await
 }
@@ -336,7 +338,14 @@ fn an_opening_that_gives_both() {
     let path = host_toml(scratch.path(), &[NAMED]);
     let (attached, given_tokens) = (Arc::new(Refusing::default()), Arc::new(Refusing::default()));
     let refusal = runtime().block_on(async {
-        let mut opening = Opening::new(&folders(state.path()), "notes", NAMED, schema(), spoken());
+        let mut opening = Opening::new(
+            &folders(state.path()),
+            "notes",
+            NAMED,
+            schema(),
+            spoken(),
+            build(),
+        );
         opening.attached = Some(Attached {
             host_toml: path.clone(),
             tokens: attached.clone(),
@@ -479,6 +488,7 @@ fn committed(drive: &str, maker: &str) -> Result<(), CommitError> {
             drive,
             schema(),
             spoken_with_maker(),
+            build(),
         );
         opening.attached = Some(Attached {
             host_toml: path,

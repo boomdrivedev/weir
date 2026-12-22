@@ -1,0 +1,31 @@
+[package]
+name = "weir-drive-id"
+description = "The one form of a drive's id, letters, digits, '-' and '_' and not empty, with its refusal, a drive's id key, an Ed25519 key given as an ssh-ed25519 line, the drive's id derived from its public key as a lower-case UUID of version 5, the act of a drive's join to an Account and its proof, the id key's armored SSH signature over the act in the namespace weir-drive-join, and the one check of that proof, which takes it only from the key that gives the drive's id; it reads no file, clock, program, network or random source, so it builds for wasm32-unknown-unknown"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The id key's line, and its signature of a join in PROTOCOL.sshsig, made
+# in the process with no program and no file.
+ssh-key.workspace = true
+# The UUID of version 5 that gives a drive's id from its id key.
+uuid.workspace = true
+# Wipes the id key's private half where it is written as hex for the
+# credential store.
+zeroize.workspace = true
+# The check of a plain ssh-ed25519 key's SSH signature, which the check of
+# a join calls whole.
+weir-sign = { path = "../weir-sign" }
+
+[dev-dependencies]
+# Every id, every signed join and its check as property tests over random
+# seeds and Account ids (a-rule-over-every-input-is-one-property-test).
+proptest.workspace = true
+# The base64 forms of a key's private half that no debug form holds.
+base64.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

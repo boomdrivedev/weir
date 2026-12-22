@@ -5,11 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use proptest::prelude::*;
-
 use crate::{
-    is_drive_id, read_host_drives, read_own_drives, AttachmentError, DriveAccount, HostDrives,
-    KeptDrive, OwnDrive, OwnDrives, Refusal, Repository,
+    read_host_drives, read_own_drives, AttachmentError, DriveAccount, HostDrives, KeptDrive,
+    OwnDrive, OwnDrives, Refusal, Repository,
 };
 
 /// Writes `text` to `name` under `folder`, making its folders, and gives
@@ -47,24 +45,6 @@ fn own_refused(text: &str) -> Vec<String> {
                 .collect()
         }
         other => panic!("not refused: {other:?}"),
-    }
-}
-
-proptest! {
-    #![proptest_config(ProptestConfig::with_cases(1024))]
-
-    /// A drive's id is not empty, and each of its characters is an ASCII
-    /// letter, a digit, `-` or `_`
-    /// (a-rule-over-every-input-is-one-property-test).
-    #[test]
-    fn drive_ids_are_letters_digits_dashes_and_underscores(
-        text in prop_oneof![any::<String>(), "[A-Za-z0-9_-]{0,12}", "[A-Za-z0-9_ ./é-]{0,12}"]
-    ) {
-        let expected = !text.is_empty()
-            && text
-                .chars()
-                .all(|c| matches!(c, 'a'..='z' | 'A'..='Z' | '0'..='9' | '-' | '_'));
-        prop_assert_eq!(is_drive_id(&text), expected, "{:?}", text);
     }
 }
 

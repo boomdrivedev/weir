@@ -1,0 +1,2 @@
+release: release-cases/a-job-without-packages-write/workflows/timber.yml: it holds no line packages: write, which lets the job's own token push to GitHub's registry
+exit 1

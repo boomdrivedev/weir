@@ -1,6 +1,6 @@
 //! The stable check compares only the versions that the stable release
 //! before carries, and gives each of them
-//! (a-released-schema-version-never-changes,
+//! (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 
 use super::{event, event_with};

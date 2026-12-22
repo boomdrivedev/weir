@@ -27,7 +27,7 @@ A kit SHALL give its test a data folder and a state folder of its own, each made
 
 ### Requirement: A kit opens a store for its test
 
-A kit SHALL open a store of the schema that the test gives, with the store as the cloud speaks it that the test gives beside it, with the kit's data folder and state folder, for the drive `local`, through the same opening that a tool takes, so that the store lies in the kit's data folder. The store SHALL never sync, and SHALL shut at the kit's end.
+A kit SHALL open a store of the schema that the test gives, with the store as the cloud speaks it that the test gives beside it, and the kit's own build, the revision `kit` built by `the kit`, with the kit's data folder and state folder, for the drive `local`, through the same opening that a tool takes, so that the store lies in the kit's data folder. The store SHALL never sync, and SHALL shut at the kit's end.
 
 #### Scenario: A test store and a wait on it
 - **WHEN** a kit's test opens a store, waits until the note `n1` is written, and commits the event that writes it
@@ -36,6 +36,10 @@ A kit SHALL open a store of the schema that the test gives, with the store as th
 #### Scenario: The kit's store lies in its data folder
 - **WHEN** a kit's test opens a store
 - **THEN** the store's folder is `stores/kit_local/` of the kit's data folder, and the kit's state folder holds no `stores/kit_local/`
+
+#### Scenario: The kit's store names the kit's build
+- **WHEN** a kit's test opens a store
+- **THEN** the store's tables hold `build` with no row, whose column `name` has the default `revision kit, built by the kit`
 
 ### Requirement: A kit fakes the child call with a script
 
@@ -83,11 +87,15 @@ While a kit's real child runs, the kit's clock SHALL move only when the test mov
 
 ### Requirement: No real child of a test runs past its limit
 
-Each real child that a kit starts SHALL carry a limit: its call's own, else the kit's limit of 10 minutes. The kit SHALL measure the limit on the system's clock, not on the test's paused clock. At the limit, the kit SHALL kill the child's group, the call SHALL answer that the child was stopped at its limit, and the test SHALL fail, naming the child's word and its limit. No test SHALL assert a speed from the limit.
+Each real child that a kit starts SHALL carry the shorter of its call's limit and the kit's limit of 10 minutes. The kit SHALL measure it on the system's clock, not on the test's paused clock. At that limit, the kit SHALL kill the child's group, the call SHALL answer that the child was stopped at its limit, and the test SHALL fail, naming the child's word and the limit. No test SHALL assert a speed from the limit.
 
 #### Scenario: A real child that never ends
 - **WHEN** a kit's test starts a real child `sleep 600` with a limit of 1 second, and awaits its end
 - **THEN** the child's group ends at the limit, the await returns, and the test fails, naming the child's word and its limit
+
+#### Scenario: A call whose limit is longer than the kit's
+- **WHEN** the kit is told of a child whose call's limit is 30 days, and of one whose limit is 1 second
+- **THEN** it holds the first to 10 minutes and the second to 1 second
 
 ### Requirement: No test runs past its limit
 
@@ -124,3 +132,11 @@ Where weir ends the kits of a test's process whose test blocks its thread, weir 
 #### Scenario: A start once a kit's children close
 - **WHEN** weir closes a listed kit's children to new records as it ends the kits of a blocked test's process, and the kit's test then starts a child `touch`
 - **THEN** the start fails at its record, `touch` does not run, and once weir has killed the kit's groups, the kit's state folder is gone
+
+### Requirement: A kit serves a fake cloud of a store
+
+The kit SHALL serve a fake cloud for a test on 127.0.0.1. It speaks LiveStore's sync as the cloud's object does, writes events of its own that no client pushed, and answers the head key's address and the snapshot ask with a head that a test seed signs over its log under the domain `example.dev`. It SHALL give the attachment that syncs an opening with it, and reach no other network.
+
+#### Scenario: A copy of a fake cloud's own events
+- **WHEN** a test's fake cloud writes two events of its own, and a ledger copy that the kit attaches to it takes its head
+- **THEN** the copy's log holds the two events, each with the fake cloud's client and session, and the copy takes the head at size 2

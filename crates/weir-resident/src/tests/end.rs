@@ -25,7 +25,7 @@ use crate::store::{
     open, EndError, Folders, OpenError, OpenStore, Opening, EVENT_LOG_LOCK, LEADER_LOCK,
     RELEASED_WITHIN,
 };
-use crate::tests::{test_store, test_store_spoken, written};
+use crate::tests::{build, test_store, test_store_spoken, written};
 
 /// The note that each test commits before the store's end.
 const NOTE: &str = "note-00000001";
@@ -251,6 +251,7 @@ async fn opened(kit: Kit) -> Result<OpenStore, OpenError> {
             kit::DRIVE,
             test_store(),
             test_store_spoken(),
+            build(),
         ),
         kit.tasks().tracker(),
         kit.tasks().token().child_token(),

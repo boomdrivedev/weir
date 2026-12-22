@@ -1,0 +1,96 @@
+//! The reader of the host's copy of an account's ledger: the one reader
+//! through which every tool that counts approvals reads the account's
+//! teams and their members, each principal's keys and each store's heads,
+//! so that no tool parses the ledger's form
+//! (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool). It reads a
+//! copy that `weir-resident` opened, and keeps nothing
+//! (the-residents-skeleton-is-the-one-weir-crate-that-keeps-state,
+//! no-crate-keeps-state-or-outlives-its-call).
+//!
+//! The ledger's events are Rust that weir's generator writes from
+//! `stores/ledger` of the published schemas at the commit weir pins, whose
+//! folder weir's shell names in `WEIR_PUBLISHED_SCHEMAS`, every version
+//! that it holds
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published,
+//! weir-pins-the-published-schemas-as-an-input-of-its-shell,
+//! each-stores-events-have-one-schema-and-one-generator).
+//! `weir schema gen "$WEIR_PUBLISHED_SCHEMAS/stores/ledger" --rust
+//! crates/weir-ledger/src/events`, run in weir's shell, writes the folder
+//! `events` again, and a test holds it to the generator's output byte for
+//! byte, so the crate's format task leaves the files as prettyplease laid
+//! them out. An event is read only once it passes its version's check
+//! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
+//!
+//! A tool opens an account's copy through [`opening`]: the store `ledger`
+//! with the account's id in place of a drive's, the copy's schema of each
+//! event and no table of the ledger's, and the ledger as the cloud speaks
+//! it, each version that the pinned copy marks stable
+//! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
+//! each-tool-offers-only-schema-versions-the-cloud-speaks). The tool gives
+//! its build, and `weir-resident` adds the table `build` with the build's
+//! name
+//! (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+//!
+//! [`Ledger::read`] is the one read of a copy. It reads the copy's events
+//! from its first entry up to the last head that the copy took, which
+//! `weir-resident` holds to the head's root again, so it counts only the
+//! entries that the head proves, and each answer names that head
+//! (a-key-event-counts-only-with-its-domains-proof,
+//! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took). A
+//! copy with no backend answers that it has none, and one that has taken
+//! no head answers behind. The read stops just before an event that weir's
+//! pinned definition lacks, and marks each answer that needs that entry or
+//! a later one stale, naming it
+//! (each-event-is-critical-unless-its-schema-marks-it-skippable). A
+//! question asked at an entry past the head answers [`Behind`]
+//! (a-gate-check-fails-what-it-cannot-read). One event that fails its
+//! version's check, a check of the keys or its order refuses the whole
+//! read: no team, no key and no head
+//! (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold). It
+//! names each event by the generated definition and classes each event of
+//! it as a team event, a key event, a store's head or one that carries
+//! nothing, so that a renamed or a new event of the ledger fails its build
+//! or its tests
+//! (a-reader-names-each-event-by-its-stores-generated-definition).
+//!
+//! From the read:
+//!
+//! - [`Teams`] gives the teams that stand at a moment, each with its
+//!   members by their member ids, found by the name that a file writes
+//!   after `@`
+//!   (weir-ledger-reads-each-teams-members-from-the-copys-log,
+//!   a-gate-counts-an-approval-only-from-its-teams).
+//! - The keys: the domain's digest, each [`Principal`]'s id, the keys that
+//!   stand for a principal at an entry and a key's holder. Each key event
+//!   is checked again as every copy checks it: its principal's chain, no
+//!   key registered twice, a revocation of a key that stands, a machine
+//!   event's head, each `timber-key` signature under a key that stands for
+//!   its signer, through `weir-sign`, and a host's signed registration,
+//!   through `weir-attach`'s check of a host's statement
+//!   (each-principals-key-events-form-their-own-chain,
+//!   a-key-the-ledger-has-held-is-never-registered-in-it-again,
+//!   who-signed-is-read-from-the-key).
+//! - The store heads: each [`StoreHead`] as the ledger holds it, the first
+//!   one that holds an [`Act`], and whether an act's key counts for good,
+//!   [`Counted`]
+//!   (each-store-writes-its-signed-head-into-the-ledger,
+//!   an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
+#![deny(missing_docs)]
+
+#[rustfmt::skip]
+#[path = "events/mod.rs"]
+mod events;
+mod heads;
+mod keys;
+mod opening;
+mod read;
+mod teams;
+
+pub use heads::{Act, Counted, StoreHead};
+pub use keys::{Held, Part, Principal, StandingKey};
+pub use opening::{opening, schema, spoken, SPOKEN};
+pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, Unread, Words};
+pub use teams::{Members, Standing, Team, Teams};
+
+#[cfg(test)]
+mod tests;

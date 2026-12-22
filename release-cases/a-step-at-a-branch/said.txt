@@ -1,0 +1,3 @@
+release: release-cases/a-step-at-a-branch/workflows/timber.yml: its steps use boomdrivedev/timber-action@main, where its one step uses boomdrivedev/timber-action, by @v1 or by a commit's full hash
+release: release-cases/a-step-at-a-branch/workflows/sluice.yml: line 16 uses boomdrivedev/timber-action/push@v1.0.2, where it names boomdrivedev/timber-action/push by @v1 or by a commit's full hash
+exit 1

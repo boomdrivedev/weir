@@ -1,0 +1,32 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: 'rust'
+
+tasks:
+  format:
+    command: 'cargo fmt -p weir-ledger --check'
+    inputs: &inputs ['/crates/weir-ledger/**/*', '/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-instance/**/*', '/crates/weir-schema/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  lint:
+    command: 'cargo clippy -p weir-ledger --all-targets -- -D warnings'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  typecheck:
+    command: 'cargo check -p weir-ledger --all-targets'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The tests sync the copy with the kit's fake cloud on 127.0.0.1.
+  # The ledger's schema is read from the store path that WEIR_PUBLISHED_SCHEMAS
+  # names, outside the workspace, so the variable is the input that stands for
+  # its files.
+  test:
+    script: 'cargo test -p weir-ledger'
+    inputs: ['/crates/weir-ledger/**/*', '/crates/weir-resident/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-instance/**/*', '/crates/weir-schema/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '$WEIR_PUBLISHED_SCHEMAS']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  test-files:
+    command: 'cargo test -p weir-ledger'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

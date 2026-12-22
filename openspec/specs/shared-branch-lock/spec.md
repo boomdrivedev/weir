@@ -29,7 +29,7 @@ The lock SHALL name who holds it, the writer's account of who asked, and when it
 
 ### Requirement: A writer waits for a held lock and breaks a stale one
 
-A writer that finds the lock held SHALL wait until it is let go, or until it is older than the age the writer's caller sets, and then break it once, however many writers find it stale, and take it; the write's report SHALL name a lock it broke, with its holder and time (49; C.3).
+A writer that finds the lock held SHALL wait until it is freed, or until it is older than the age the writer's caller sets, and then break it once, however many writers find it stale, and take it; the write's report SHALL name a lock it broke, with its holder and time (49; C.3).
 
 #### Scenario: A lock let go while a writer waits
 - **WHEN** a writer finds the lock held, taken a moment ago with the stale age a minute, and its holder lets it go a fifth of a second later
@@ -38,6 +38,22 @@ A writer that finds the lock held SHALL wait until it is let go, or until it is 
 #### Scenario: A stale lock
 - **WHEN** a writer finds a lock taken two minutes ago with the stale age a minute
 - **THEN** the writer breaks it, takes it, lands its write, and its report names the holder and time of the lock it broke
+
+#### Scenario: A stale lock found by many
+- **WHEN** three writers sharing one cache each ask for a write at the same moment, and find a lock taken two minutes ago with the stale age a minute
+- **THEN** one of them alone reports the lock broken, every write lands, and no lock is left
+
+### Requirement: No writer takes away a lock another holds
+
+While a writer holds the lock, the lock SHALL stand in the git directory, and a writer that reads it SHALL read it where it stands and move nothing. Breaking a stale lock, and freeing a lock held, SHALL each be one step that one writer alone makes, and only while the lock is still the one judged stale or held, so that no writer takes away a lock another writer took since (49; C.3).
+
+#### Scenario: A late breaker
+- **WHEN** a writer judges a lock stale, another writer breaks that lock and takes the lock, and the first writer then breaks the lock it judged while a third writer tries to take the lock
+- **THEN** the first writer breaks nothing, the third does not take the lock, and the lock the second writer took stands
+
+#### Scenario: A holder whose lock was broken frees it
+- **WHEN** a writer holds the lock past the stale age, another writer breaks it and takes the lock, and the first writer then frees its lock while a third writer tries to take the lock
+- **THEN** the third writer does not take the lock, and the lock the second writer took stands
 
 ### Requirement: The lock never stands in for the check at the tip
 

@@ -62,7 +62,7 @@ fn a_child_whose_owner_task_drops_ends_with_its_whole_group() {
         std::fs::create_dir(&state).unwrap();
         let (leader, sleep) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let runtime = tokio::runtime::Builder::new_current_thread()
                     .enable_all()
                     .build()
@@ -132,7 +132,7 @@ fn a_folder_that_takes_no_record_refuses_the_start() {
         std::fs::set_permissions(&folder, Permissions::from_mode(0o500)).unwrap();
         let mut touch = Command::new("touch");
         touch.arg(&ran);
-        let refused = children.start(Call::new("touch", touch)).await;
+        let refused = children.start(Call::new("touch", touch, kit::LIMIT)).await;
         std::fs::set_permissions(&folder, Permissions::from_mode(0o700)).unwrap();
         let words = refused.expect_err("the start is refused").to_string();
         assert!(words.contains(&folder.display().to_string()), "{words}");
@@ -147,7 +147,10 @@ fn a_state_folder_that_is_gone_takes_no_children() {
         let taken = Children::own(&gone, &Tasks::new(), 1).await;
         assert!(taken.is_err(), "children were taken in {}", gone.display());
         let direct = gone.clone();
-        let taken = kit.tasks().core(move || Direct::new(&direct).is_ok()).await;
+        let taken = kit
+            .tasks()
+            .core(move |_| Direct::new(&direct).is_ok())
+            .await;
         assert!(!taken, "a direct call was taken in {}", gone.display());
         assert!(!gone.exists(), "{} was made", gone.display());
     });

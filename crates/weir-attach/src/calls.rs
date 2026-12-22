@@ -1,4 +1,4 @@
-//! The six version 3 calls to the cloud's Worker: attach, sync token,
+//! The six version 4 calls to the cloud's Worker: attach, sync token,
 //! forge token, file uploads, file downloads and the follow's read of
 //! releases. Each is an async call on its caller's tokio runtime, of one
 //! thread or of several. The crate starts no runtime and no thread, and
@@ -7,7 +7,7 @@
 //! no-crate-keeps-state-or-outlives-its-call).
 //!
 //! Each call posts a JSON body to `<origin>/host/v<N>/<call>`, `<N>` the
-//! version of the calls that `bodies::VERSION` gives, 3, the newest, whose
+//! version of the calls that `bodies::VERSION` gives, 4, the newest, whose
 //! bodies alone the crate sends and reads
 //! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
 //! The statement keeps its form, `<word>.v1 <name>`, at every version of
@@ -71,7 +71,7 @@
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //! cloud's).
 //!
-//! Each request body is checked against its version 3 schema before it is
+//! Each request body is checked against its version 4 schema before it is
 //! sent, and each answer before it is read
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published). No error
 //! contains a code, a statement, a signature, a token, a header, an
@@ -79,6 +79,7 @@
 //! (no-record-of-weirs-holds-a-secret).
 
 use std::fmt;
+use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -95,7 +96,7 @@ use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{Attachment, Drive};
-use crate::bodies::{check, v3, Body, VERSION};
+use crate::bodies::{check, v4, Body, VERSION};
 use crate::downloads::FileDownloads;
 use crate::error::{Call, CallError, Failure};
 use crate::files::StoreFile;
@@ -148,7 +149,7 @@ pub(crate) async fn attach_within(
     let origin =
         Origin::of_address(address).map_err(|error| CallError::Given(error.to_string()))?;
     sendable_code(code)?;
-    let request = v3::AttachRequest {
+    let request = v4::AttachRequest {
         key: URL_SAFE_NO_PAD.encode(key.public()),
         machine: machine.to_string(),
         signature: attach_signature(labels, key, origin.as_str(), code),
@@ -163,7 +164,7 @@ pub(crate) async fn attach_within(
             limit,
         )?,
         |_| Ok(authorization.clone()),
-        |answer: v3::AttachAnswer| {
+        |answer: v4::AttachAnswer| {
             if answer.host == id {
                 Ok(answer)
             } else {
@@ -204,6 +205,8 @@ pub(crate) struct Ask<'a> {
     client: reqwest::Client,
     call: Call,
     origin: &'a Origin,
+    url: String,
+    answer: Body,
     body: Vec<u8>,
     limit: Duration,
 }
@@ -266,18 +269,42 @@ pub(crate) async fn asked<A: DeserializeOwned, R>(
     halt: &Halt,
     policy: Option<&Policy>,
 ) -> Result<R, CallError> {
+    let (asking, authorization, read) = (&ask, &authorization, &read);
+    let once = move |run| async move {
+        let header = sendable(asking.call, &authorization(run).map_err(Missed::Given)?)
+            .map_err(Missed::Given)?;
+        asking.try_once(&header, read).await
+    };
+    tried(ask.call, ask.origin, once, halt, policy).await
+}
+
+/// Tries `call` to `origin` by `once`, given the whole seconds the call has
+/// run, measured on tokio's clock. Each try reads `halt` first, and a
+/// halted call sends nothing more. With no policy the call makes one try;
+/// under `policy` it tries again as the policy's backoff draws, each wait
+/// the larger of the draw and the answer's `Retry-After`. The whole call
+/// runs against `halt`'s wait, and its error names the tries it sent.
+async fn tried<R, Once, Tried>(
+    call: Call,
+    origin: &Origin,
+    once: Once,
+    halt: &Halt,
+    policy: Option<&Policy>,
+) -> Result<R, CallError>
+where
+    Once: Fn(i64) -> Tried + Sync,
+    Tried: Future<Output = Result<R, Missed>>,
+{
     let began = tokio::time::Instant::now();
     let sent = AtomicUsize::new(0);
-    let (ask, sent, authorization, read) = (&ask, &sent, &authorization, &read);
+    let (sent, once) = (&sent, &once);
     let tried = move || async move {
         if halt.halted() {
             return Err(Missed::from(Failure::Halted));
         }
         let run = i64::try_from(began.elapsed().as_secs()).unwrap_or(i64::MAX);
-        let header = sendable(ask.call, &authorization(run).map_err(Missed::Given)?)
-            .map_err(Missed::Given)?;
         sent.fetch_add(1, Ordering::SeqCst);
-        ask.try_once(&header, read).await
+        once(run).await
     };
     let ended = match policy {
         None => {
@@ -304,19 +331,23 @@ pub(crate) async fn asked<A: DeserializeOwned, R>(
     };
     ended.map_err(|missed| match missed {
         Missed::Given(error) => error,
-        Missed::Failed { failure, .. } => ask.failed(failure).after(sent.load(Ordering::SeqCst)),
+        Missed::Failed { failure, .. } => {
+            CallError::failed(call, origin.as_str(), failure).after(sent.load(Ordering::SeqCst))
+        }
     })
 }
 
-/// The body of `call`'s answer.
-fn answer_of(call: Call) -> Body {
+/// The body of the answer to `call`, a call posted to `/host/v4/`, or none
+/// for the two calls at the cloud's other doors, which read no host body.
+fn answer_of(call: Call) -> Option<Body> {
     match call {
-        Call::Attach => Body::AttachAnswer,
-        Call::SyncToken => Body::SyncTokenAnswer,
-        Call::ForgeToken => Body::ForgeTokenAnswer,
-        Call::FileUploads => Body::FileUploadsAnswer,
-        Call::FileDownloads => Body::FileDownloadsAnswer,
-        Call::FollowReleases => Body::FollowReleasesAnswer,
+        Call::Attach => Some(Body::AttachAnswer),
+        Call::SyncToken => Some(Body::SyncTokenAnswer),
+        Call::ForgeToken => Some(Body::ForgeTokenAnswer),
+        Call::FileUploads => Some(Body::FileUploadsAnswer),
+        Call::FileDownloads => Some(Body::FileDownloadsAnswer),
+        Call::FollowReleases => Some(Body::FollowReleasesAnswer),
+        Call::TreeHeadKey | Call::Snapshot => None,
     }
 }
 
@@ -356,11 +387,25 @@ fn client() -> Result<reqwest::Client, Failure> {
 }
 
 /// What a try was answered: the status, the wait its `Retry-After` names,
-/// and at most 64 KiB of the body, which is not read for a busy status.
-struct Answered {
+/// its type, and at most 64 KiB of the body, which is not read for a busy
+/// status.
+pub(crate) struct Answered {
     status: u16,
     retry_after: Option<Duration>,
+    content_type: Option<String>,
     bytes: Vec<u8>,
+}
+
+impl Answered {
+    /// The answer's `Content-Type`, where it has one.
+    pub(crate) fn content_type(&self) -> Option<&str> {
+        self.content_type.as_deref()
+    }
+
+    /// The answer's body, at most 64 KiB.
+    pub(crate) fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 impl<'a> Ask<'a> {
@@ -386,20 +431,24 @@ impl<'a> Ask<'a> {
             ))
         })?;
         let body = serde_json::to_vec(&request).map_err(unwritten)?;
+        let (Some(path), Some(answer)) = (call.path(), answer_of(call)) else {
+            return Err(CallError::Given(format!(
+                "{} is no call of /host/v{VERSION}/",
+                call.words()
+            )));
+        };
+        let url = format!("{}/host/v{VERSION}/{path}", origin.as_str());
         let client =
             client().map_err(|failure| CallError::failed(call, origin.as_str(), failure))?;
         Ok(Ask {
             client,
             call,
             origin,
+            url,
+            answer,
             body,
             limit,
         })
-    }
-
-    /// The call's failure `failure`, on its one try.
-    fn failed(&self, failure: Failure) -> CallError {
-        CallError::failed(self.call, self.origin.as_str(), failure)
     }
 
     /// Sends one try with `authorization`, and reads its answer, checked
@@ -410,63 +459,166 @@ impl<'a> Ask<'a> {
         read: &impl Fn(A) -> Result<R, String>,
     ) -> Result<R, Missed> {
         let answered = self.send(authorization).await?;
-        let answer =
-            read_answer(&answered, answer_of(self.call)).map_err(|failure| Missed::Failed {
-                failure,
-                retry_after: answered.retry_after,
-            })?;
+        let answer = read_answer(&answered, self.answer).map_err(|failure| Missed::Failed {
+            failure,
+            retry_after: answered.retry_after,
+        })?;
         read(answer).map_err(|why| Missed::from(Failure::Unreadable(why)))
     }
 
     /// Sends the request, its timeout `limit`, and reads the answer chunk
     /// by chunk, failing past 64 KiB.
     async fn send(&self, authorization: &HeaderValue) -> Result<Answered, Failure> {
-        let url = format!(
-            "{}/host/v{VERSION}/{}",
-            self.origin.as_str(),
-            self.call.path()
-        );
-        let failure = |error: reqwest::Error| failure_of(&error, self.limit);
-        let mut response = self
+        let response = self
             .client
-            .post(url)
+            .post(&self.url)
             .header(AUTHORIZATION, authorization.clone())
             .header(CONTENT_TYPE, "application/json")
             .timeout(self.limit)
             .body(self.body.clone())
             .send()
             .await
-            .map_err(failure)?;
-        let status = response.status().as_u16();
-        let retry_after = retry_after(
-            response
-                .headers()
-                .get(RETRY_AFTER)
-                .and_then(|value| value.to_str().ok()),
-        );
-        let mut bytes = Vec::new();
-        if BUSY.contains(&status) {
-            return Ok(Answered {
-                status,
-                retry_after,
-                bytes,
-            });
-        }
-        while let Some(chunk) = response.chunk().await.map_err(failure)? {
-            if bytes.len() + chunk.len() > ANSWER_LIMIT {
-                return Err(Failure::Unreadable(format!(
-                    "its answer is longer than {} KiB",
-                    ANSWER_LIMIT / 1024
-                )));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok(Answered {
-            status,
-            retry_after,
-            bytes,
+            .map_err(|error| failure_of(&error, self.limit))?;
+        answered(response, self.limit).await
+    }
+}
+
+/// One `GET` of the cloud, at a door other than `/host/v4/`, ready for its
+/// tries: its URL, the credential each try sends, if any, and the one
+/// client that sends each try.
+pub(crate) struct Fetch<'a> {
+    client: reqwest::Client,
+    call: Call,
+    origin: &'a Origin,
+    url: String,
+    authorization: Option<HeaderValue>,
+    limit: Duration,
+}
+
+impl<'a> Fetch<'a> {
+    /// `call`, a `GET` of `path`, the path and query after `origin`, each
+    /// try sending `authorization` as its `Authorization`, or none, and
+    /// timed out at `limit`.
+    pub(crate) fn new(
+        call: Call,
+        origin: &'a Origin,
+        path: &str,
+        authorization: Option<&str>,
+        limit: Duration,
+    ) -> Result<Fetch<'a>, CallError> {
+        let authorization = authorization
+            .map(|authorization| sendable(call, authorization))
+            .transpose()?;
+        let client =
+            client().map_err(|failure| CallError::failed(call, origin.as_str(), failure))?;
+        Ok(Fetch {
+            client,
+            call,
+            origin,
+            url: format!("{}{path}", origin.as_str()),
+            authorization,
+            limit,
         })
     }
+
+    /// Sends one try, its timeout `limit`, and reads the answer chunk by
+    /// chunk, failing past 64 KiB.
+    async fn send(&self) -> Result<Answered, Failure> {
+        let mut request = self.client.get(&self.url).timeout(self.limit);
+        if let Some(authorization) = &self.authorization {
+            request = request.header(AUTHORIZATION, authorization.clone());
+        }
+        let response = request
+            .send()
+            .await
+            .map_err(|error| failure_of(&error, self.limit))?;
+        answered(response, self.limit).await
+    }
+}
+
+/// Fetches `fetch` under `policy`, and reads each try's answer with `read`,
+/// whose failure ends the call or, where it is busy or reached no cloud,
+/// tries it again. The whole call runs against `halt`'s wait.
+pub(crate) async fn fetched<R>(
+    fetch: Fetch<'_>,
+    read: impl Fn(&Answered) -> Result<R, Failure> + Sync,
+    halt: &Halt,
+    policy: &Policy,
+) -> Result<R, CallError> {
+    let (fetching, read) = (&fetch, &read);
+    let once = move |_| async move {
+        let answered = fetching.send().await?;
+        read(&answered).map_err(|failure| Missed::Failed {
+            failure,
+            retry_after: answered.retry_after,
+        })
+    };
+    tried(fetch.call, fetch.origin, once, halt, Some(policy)).await
+}
+
+/// What `response` answered: its status, the wait its `Retry-After` names,
+/// its type, and its body read chunk by chunk to 64 KiB, which is not read
+/// for a busy status.
+async fn answered(mut response: reqwest::Response, limit: Duration) -> Result<Answered, Failure> {
+    let failure = |error: reqwest::Error| failure_of(&error, limit);
+    let status = response.status().as_u16();
+    let header = |name| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value: &HeaderValue| value.to_str().ok())
+            .map(str::to_string)
+    };
+    let retry_after = retry_after(header(RETRY_AFTER).as_deref());
+    let content_type = header(CONTENT_TYPE);
+    let mut bytes = Vec::new();
+    if BUSY.contains(&status) {
+        return Ok(Answered {
+            status,
+            retry_after,
+            content_type,
+            bytes,
+        });
+    }
+    while let Some(chunk) = response.chunk().await.map_err(failure)? {
+        if bytes.len() + chunk.len() > ANSWER_LIMIT {
+            return Err(Failure::Unreadable(format!(
+                "its answer is longer than {} KiB",
+                ANSWER_LIMIT / 1024
+            )));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(Answered {
+        status,
+        retry_after,
+        content_type,
+        bytes,
+    })
+}
+
+/// The status of an answer to a `GET` at a door other than `/host/v4/`,
+/// whose body is never a refusal: a busy status fails `Busy`, naming the
+/// wait the cloud asked for where it is past the policy's bound, and any
+/// other but 200 fails naming it, as weir reads a status whose body is no
+/// refusal.
+pub(crate) fn fetched_status(answered: &Answered) -> Result<(), Failure> {
+    let status = answered.status;
+    if BUSY.contains(&status) {
+        return Err(Failure::Busy {
+            status,
+            wait: answered.retry_after.filter(|wait| *wait > LONGEST_WAIT),
+        });
+    }
+    if status != 200 {
+        return Err(no_refusal(status));
+    }
+    Ok(())
+}
+
+/// The failure of an answer of `status` whose body is no refusal.
+fn no_refusal(status: u16) -> Failure {
+    Failure::Unreadable(format!("it answered {status} with no refusal"))
 }
 
 /// A `reqwest` error as a [`Failure`], in words of weir's own that hold
@@ -525,14 +677,14 @@ fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result
     if status != 200 {
         let refusal = value
             .filter(|value| check(Body::Refusal, value).is_ok())
-            .and_then(|value| serde_json::from_value::<v3::Refusal>(value).ok());
+            .and_then(|value| serde_json::from_value::<v4::Refusal>(value).ok());
         return Err(match refusal {
             Some(refusal) => Failure::Refused {
                 status,
                 refused: refused_name(&refusal.refused),
                 words: refusal.words,
             },
-            None => Failure::Unreadable(format!("it answered {status} with no refusal")),
+            None => no_refusal(status),
         });
     }
     let value = value.ok_or_else(|| Failure::Unreadable("its 200 answer is not JSON".into()))?;
@@ -546,7 +698,7 @@ fn read_answer<A: DeserializeOwned>(answered: &Answered, answer: Body) -> Result
 }
 
 /// The name of the check that refused the call, as the Worker spells it.
-fn refused_name(refused: &v3::RefusalRefused) -> String {
+fn refused_name(refused: &v4::RefusalRefused) -> String {
     serde_json::to_value(refused)
         .ok()
         .and_then(|value| value.as_str().map(str::to_string))
@@ -568,7 +720,7 @@ pub(crate) async fn ask_sync_token(
     policy: &Policy,
 ) -> Result<SyncToken, CallError> {
     let call = Call::SyncToken;
-    let request = v3::SyncTokenRequest {
+    let request = v4::SyncTokenRequest {
         store: store_id.to_string(),
     };
     asked(
@@ -583,7 +735,7 @@ pub(crate) async fn ask_sync_token(
                 &[("store id", store_id)],
             )
         },
-        |answer: v3::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
+        |answer: v4::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
         halt,
         Some(policy),
     )
@@ -641,7 +793,7 @@ pub(crate) async fn ask_forge_token(
     policy: &Policy,
 ) -> Result<ForgeToken, CallError> {
     let call = Call::ForgeToken;
-    let request = v3::ForgeTokenRequest {
+    let request = v4::ForgeTokenRequest {
         repository: repository.to_string().into(),
     };
     asked(
@@ -656,7 +808,7 @@ pub(crate) async fn ask_forge_token(
                 &[("repository", repository)],
             )
         },
-        |answer: v3::ForgeTokenAnswer| forge_token_of(answer, repository),
+        |answer: v4::ForgeTokenAnswer| forge_token_of(answer, repository),
         halt,
         Some(policy),
     )
@@ -665,7 +817,7 @@ pub(crate) async fn ask_forge_token(
 
 /// The token in the Worker's answer to an ask for `repository`. Refused if
 /// the answer names another repository or its expiry does not parse.
-fn forge_token_of(answer: v3::ForgeTokenAnswer, repository: &str) -> Result<ForgeToken, String> {
+fn forge_token_of(answer: v4::ForgeTokenAnswer, repository: &str) -> Result<ForgeToken, String> {
     if !answer.repository.eq_ignore_ascii_case(repository) {
         return Err(format!(
             "it names the repository {}, and the ask was for {repository}",
@@ -704,7 +856,7 @@ pub(crate) async fn ask_file_uploads(
     asked(
         Ask::new(call, origin, (Body::FileUploadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
-        |answer: v3::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
+        |answer: v4::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
     )
@@ -730,7 +882,7 @@ pub(crate) async fn ask_file_downloads(
     asked(
         Ask::new(call, origin, (Body::FileDownloadsRequest, &request), limit)?,
         |_| Ok(authorization.clone()),
-        |answer: v3::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
+        |answer: v4::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
     )
@@ -756,7 +908,7 @@ pub(crate) async fn ask_follow_releases(
     policy: &Policy,
 ) -> Result<FollowReleases, CallError> {
     let call = Call::FollowReleases;
-    let request = v3::FollowReleasesRequest {
+    let request = v4::FollowReleasesRequest {
         drive: drive.to_string().into(),
         follow: follow.to_string().into(),
         repository: repository.to_string().into(),
@@ -777,7 +929,7 @@ pub(crate) async fn ask_follow_releases(
                 ],
             )
         },
-        |answer: v3::FollowReleasesAnswer| FollowReleases::of_answer(answer, repository),
+        |answer: v4::FollowReleasesAnswer| FollowReleases::of_answer(answer, repository),
         halt,
         Some(policy),
     )

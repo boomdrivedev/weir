@@ -5,11 +5,12 @@
 //! a-rule-over-every-input-is-one-property-test,
 //! wrong-input-is-one-table-of-cases-for-each-input).
 
+use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use crate::version::{reach, Newest, Reach, Version};
+use crate::version::{newer, older, reach, Newest, Reach, Version};
 
 /// The version that `text` writes, which a test knows is one.
 fn v(text: &str) -> Version {
@@ -40,6 +41,98 @@ fn newest(state: &Path, version: &str) -> PathBuf {
     )
 }
 
+/// One identifier of a drawn prerelease: a small number or a word of a
+/// small alphabet.
+#[derive(Clone, Debug)]
+pub(super) enum Identifier {
+    /// A number, written in decimal.
+    Number(u64),
+    /// A word of letters.
+    Word(String),
+}
+
+/// A drawn version: three release numbers and a prerelease of zero to
+/// three identifiers, none where it is a release.
+#[derive(Clone, Debug)]
+pub(super) struct Drawn {
+    numbers: [u64; 3],
+    prerelease: Vec<Identifier>,
+}
+
+impl Drawn {
+    /// The version's text, as SemVer writes it.
+    fn text(&self) -> String {
+        let [major, minor, patch] = self.numbers;
+        let mut text = format!("{major}.{minor}.{patch}");
+        for (at, identifier) in self.prerelease.iter().enumerate() {
+            text.push(if at == 0 { '-' } else { '.' });
+            match identifier {
+                Identifier::Number(number) => text.push_str(&number.to_string()),
+                Identifier::Word(word) => text.push_str(word),
+            }
+        }
+        text
+    }
+
+    /// The version that the text reads as.
+    pub(super) fn version(&self) -> Version {
+        v(&self.text())
+    }
+
+    /// SemVer's precedence of this version and `other`, as SemVer 2.0.0
+    /// gives it: the release numbers in order; then a release above each
+    /// of its prereleases; then each pair of identifiers in order, a
+    /// number below a word, numbers by value and words byte by byte; then
+    /// the shorter list of identifiers first.
+    fn precedence(&self, other: &Drawn) -> Ordering {
+        let by_identifier = |this: &Identifier, that: &Identifier| match (this, that) {
+            (Identifier::Number(this), Identifier::Number(that)) => this.cmp(that),
+            (Identifier::Number(_), Identifier::Word(_)) => Ordering::Less,
+            (Identifier::Word(_), Identifier::Number(_)) => Ordering::Greater,
+            (Identifier::Word(this), Identifier::Word(that)) => {
+                this.as_bytes().cmp(that.as_bytes())
+            }
+        };
+        self.numbers.cmp(&other.numbers).then_with(|| {
+            match (self.prerelease.is_empty(), other.prerelease.is_empty()) {
+                (true, true) => Ordering::Equal,
+                (true, false) => Ordering::Greater,
+                (false, true) => Ordering::Less,
+                (false, false) => self
+                    .prerelease
+                    .iter()
+                    .zip(&other.prerelease)
+                    .map(|(this, that)| by_identifier(this, that))
+                    .find(|order| order.is_ne())
+                    .unwrap_or_else(|| self.prerelease.len().cmp(&other.prerelease.len())),
+            }
+        })
+    }
+}
+
+/// The one strategy of the property tests' versions: three small numbers
+/// and a prerelease of zero to three identifiers, each a small number or
+/// a word of a small alphabet, so that draws often meet.
+pub(super) fn drawn() -> impl Strategy<Value = Drawn> {
+    let identifier = prop_oneof![
+        (0..3u64).prop_map(Identifier::Number),
+        "[ab]{1,2}".prop_map(Identifier::Word),
+    ];
+    (
+        (0..3u64, 0..3u64, 0..3u64),
+        prop::collection::vec(identifier, 0..=3),
+    )
+        .prop_map(|((major, minor, patch), prerelease)| Drawn {
+            numbers: [major, minor, patch],
+            prerelease,
+        })
+}
+
+/// The versions of [`drawn`].
+pub(super) fn versions() -> impl Strategy<Value = Version> {
+    drawn().prop_map(|drawn| drawn.version())
+}
+
 #[test]
 fn order_numbers_compared_in_order() {
     assert!(v("0.9.0") < v("0.10.0"));
@@ -48,37 +141,70 @@ fn order_numbers_compared_in_order() {
     assert_eq!(v("0.39.0"), v("0.39.0"));
 }
 
+#[test]
+fn order_a_bolts_prerelease() {
+    let bolt = v("0.31.0-bolt.reads-its-store.2");
+    assert!(bolt > v("0.30.2"), "newer than main's last release");
+    assert!(
+        bolt > v("0.31.0-bolt.reads-its-store.1"),
+        "newer than the bolt's last count"
+    );
+    assert!(bolt < v("0.31.0"), "older than the coming release");
+    assert_eq!(bolt.to_string(), "0.31.0-bolt.reads-its-store.2");
+}
+
 proptest! {
     #[test]
-    fn order_every_pair_of_versions(
-        a in any::<[u64; 3]>(),
-        b in any::<[u64; 3]>(),
-    ) {
-        let (first, second) = (Version::new(a[0], a[1], a[2]), Version::new(b[0], b[1], b[2]));
-        prop_assert_eq!(first.cmp(&second), a.cmp(&b));
-        prop_assert_eq!(Version::parse(&first.to_string()), Some(first));
-        prop_assert_eq!(first.to_string(), format!("{}.{}.{}", a[0], a[1], a[2]));
+    fn order_every_pair_of_versions(first in drawn(), second in drawn()) {
+        prop_assert_eq!(
+            first.version().cmp(&second.version()),
+            first.precedence(&second),
+            "{} against {}", first.text(), second.text()
+        );
+        prop_assert_eq!(first.version().to_string(), first.text());
+        prop_assert_eq!(Version::parse(&first.text()), Some(first.version()));
+    }
+
+    #[test]
+    fn order_no_version_against_every_version(version in versions()) {
+        prop_assert!(older(None, Some(&version)), "no version is older than {}", version);
+        prop_assert!(!newer(None, Some(&version)), "no version is newer than {}", version);
+        prop_assert!(newer(Some(&version), None), "{} is newer than no version", version);
+        prop_assert!(!older(Some(&version), None), "{} is older than no version", version);
+        prop_assert!(!older(None, None), "no version is older than no version");
+        prop_assert!(!newer(None, None), "no version is newer than no version");
     }
 }
 
 #[test]
 fn order_texts_that_are_no_version() {
-    let against = Some(v("0.52.0"));
+    let against = v("0.52.0");
     let answer = |text: &str| {
         let version = Version::parse(text);
-        let read = version.map_or("no version".to_string(), |version| version.to_string());
-        let older = crate::version::older(version, against);
-        let newer = crate::version::newer(version, against);
+        let read = version
+            .as_ref()
+            .map_or("no version".to_string(), Version::to_string);
+        let older = older(version.as_ref(), Some(&against));
+        let newer = newer(version.as_ref(), Some(&against));
         format!("{read}, older {older}, newer {newer}")
     };
     let cases = [
-        ("dev", "no version, older false, newer false"),
-        ("", "no version, older false, newer false"),
-        ("0.52", "no version, older false, newer false"),
-        ("0.52.0.1", "no version, older false, newer false"),
-        ("0..52", "no version, older false, newer false"),
-        ("+0.52.0", "no version, older false, newer false"),
-        ("0.52.0-rc.1", "no version, older false, newer false"),
+        ("dev", "no version, older true, newer false"),
+        ("", "no version, older true, newer false"),
+        ("0.52", "no version, older true, newer false"),
+        ("0.52.0.1", "no version, older true, newer false"),
+        ("0..52", "no version, older true, newer false"),
+        ("+0.52.0", "no version, older true, newer false"),
+        ("v0.52.0", "no version, older true, newer false"),
+        ("00.52.0", "no version, older true, newer false"),
+        ("0.52.0-", "no version, older true, newer false"),
+        ("0.52.0-01", "no version, older true, newer false"),
+        ("0.52.0+build.1", "no version, older true, newer false"),
+        (
+            "18446744073709551616.0.0",
+            "no version, older true, newer false",
+        ),
+        ("0.52.0-rc.1", "0.52.0-rc.1, older true, newer false"),
         ("0.51.9", "0.51.9, older true, newer false"),
         ("0.53.0", "0.53.0, older false, newer true"),
     ];
@@ -171,22 +297,51 @@ fn reach_a_newer_client() {
     );
 }
 
+/// What a client of `client` does where a resident of `resident`
+/// answers it, the record naming `recorded` or not there.
+fn reached(client: &str, resident: &str, recorded: Option<&str>) -> Reach {
+    let state = state();
+    if let Some(recorded) = recorded {
+        newest(state.path(), recorded);
+    }
+    reach(state.path(), client, Some(resident))
+}
+
+#[test]
+fn reach_other_clients_that_take_over() {
+    let cases = [
+        ("0.31.0-bolt.reads-its-store.2", "0.30.2", Some("0.30.2")),
+        (
+            "0.31.0",
+            "0.31.0-bolt.reads-its-store.2",
+            Some("0.31.0-bolt.reads-its-store.2"),
+        ),
+        ("0.40.0", "dev", None),
+    ];
+    for (client, resident, recorded) in cases {
+        assert_eq!(
+            reached(client, resident, recorded),
+            Reach::TakeOver,
+            "{client} meets {resident}, the record naming {recorded:?}"
+        );
+    }
+}
+
 #[test]
 fn reach_clients_that_use_the_resident_as_it_is() {
     let cases = [
-        ("0.37.0", "0.39.0", "0.39.0"),
-        ("0.39.0", "0.39.0", "0.39.0"),
-        ("dev", "0.39.0", "0.39.0"),
-        ("0.40.0", "dev", "0.39.0"),
-        ("0.39.0", "0.38.0", "0.40.0"),
+        ("0.37.0", "0.39.0", Some("0.39.0")),
+        ("0.39.0", "0.39.0", Some("0.39.0")),
+        ("dev", "0.39.0", Some("0.39.0")),
+        ("dev", "dev", None),
+        ("0.31.0-bolt.reads-its-store.2", "0.31.0", Some("0.31.0")),
+        ("0.39.0", "0.38.0", Some("0.40.0")),
     ];
     for (client, resident, recorded) in cases {
-        let state = state();
-        newest(state.path(), recorded);
         assert_eq!(
-            reach(state.path(), client, Some(resident)),
+            reached(client, resident, recorded),
             Reach::Use,
-            "{client} meets {resident}, the record naming {recorded}"
+            "{client} meets {resident}, the record naming {recorded:?}"
         );
     }
 }
@@ -218,6 +373,27 @@ fn reach_no_resident_answers_an_older_client() {
             "0.37.0 is older than 0.39.0, which has run as this resident \
              (/opt/tool/0.39.0/bin/tool): run 0.39.0 or newer, or remove {} \
              to run 0.37.0 on purpose",
+            file.display()
+        )
+    );
+}
+
+#[test]
+fn reach_no_resident_answers_a_client_of_no_version() {
+    let bare = state();
+    assert_eq!(reach(bare.path(), "dev", None), Reach::Start, "no record");
+    let state = state();
+    let file = newest(state.path(), "0.39.0");
+    let answer = match reach(state.path(), "dev", None) {
+        Reach::StartNone(refused) => refused.to_string(),
+        other => format!("{other:?}"),
+    };
+    assert_eq!(
+        answer,
+        format!(
+            "this tool gives no version, so it is older than 0.39.0, which has \
+             run as this resident (/opt/tool/0.39.0/bin/tool): run 0.39.0 or \
+             newer, or remove {} to run it on purpose",
             file.display()
         )
     );

@@ -28,14 +28,13 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
-use crate::bodies::v3;
+use crate::bodies::v4;
 use crate::calls::ask_follow_releases;
-use crate::error::CallError;
-use crate::key::key_of;
+use crate::error::{Call, CallError};
 use crate::keychain::KeyStore;
 use crate::policy::Policy;
 use crate::statement::CallLabels;
-use crate::tokens::attached;
+use crate::tokens::{attached, key_for_call};
 
 /// A followed repository's releases on the follow's channel, as the cloud
 /// answered the read. It holds no credential.
@@ -265,7 +264,7 @@ pub(crate) async fn follow_releases_within(
     policy: &Policy,
 ) -> Result<FollowReleases, CallError> {
     let attachment = attached(path)?;
-    let key = key_of(path, &attachment, store)?;
+    let key = key_for_call(Call::FollowReleases, path, &attachment, store, halt).await?;
     ask_follow_releases(
         labels,
         &attachment.cloud_origin,
@@ -286,7 +285,7 @@ impl FollowReleases {
     /// Refused where the answer names another repository, in any case, or
     /// where a version's publish time does not read as RFC 3339.
     pub(crate) fn of_answer(
-        answer: v3::FollowReleasesAnswer,
+        answer: v4::FollowReleasesAnswer,
         repository: &str,
     ) -> Result<FollowReleases, String> {
         if !answer.repository.eq_ignore_ascii_case(repository) {
@@ -310,7 +309,7 @@ impl FollowReleases {
 
 /// One component of the answer, in weir's own types.
 fn component_of(
-    component: v3::FollowReleasesAnswerComponentsItem,
+    component: v4::FollowReleasesAnswerComponentsItem,
 ) -> Result<ComponentReleases, String> {
     let releases = component
         .versions
@@ -341,7 +340,7 @@ fn component_of(
 /// RFC 3339.
 fn release_of(
     component: &str,
-    version: v3::FollowReleasesAnswerComponentsItemVersionsItem,
+    version: v4::FollowReleasesAnswerComponentsItemVersionsItem,
 ) -> Result<Release, String> {
     let published_at = OffsetDateTime::parse(&version.published_at, &Rfc3339).map_err(|_| {
         format!(

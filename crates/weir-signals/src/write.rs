@@ -244,7 +244,10 @@ impl InboxAt {
     /// nothing is written for either
     /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir). A
     /// rule's move here moves its capture's own signal, `<key>#1`, alone,
-    /// and a move of any other is refused naming `signal`.
+    /// and a move of any other is refused naming `signal`. A rule's own
+    /// signal, of no nature, is taken with its rule's move or with none, as
+    /// a rule whose launch runs in no repository leaves it unmoved
+    /// (a-releases-work-runs-in-each-repository-that-takes-it).
     pub fn take(&self, taken: &Taken) -> Result<Write, Refused> {
         let capture = &taken.capture;
         let key = &capture.key;
@@ -305,25 +308,13 @@ impl InboxAt {
                 .into());
             }
         }
-        match (&taken.own_signal, &taken.rule_move) {
-            (None, Some(_)) => {
-                return Err(NotTaken::field(
-                    key,
-                    "signal",
-                    "is missing, and a rule's move moves its capture's own signal (128)",
-                )
-                .into())
-            }
-            (Some(own), None) if own.kind.is_none() => {
-                return Err(NotTaken::field(
-                    key,
-                    "signal",
-                    "has no nature and comes with no rule's move: only a rule's own signal has \
-                     none (127)",
-                )
-                .into())
-            }
-            _ => {}
+        if taken.own_signal.is_none() && taken.rule_move.is_some() {
+            return Err(NotTaken::field(
+                key,
+                "signal",
+                "is missing, and a rule's move moves its capture's own signal (128)",
+            )
+            .into());
         }
         let mut write = Write::new();
         write.put(Place::Capture(key.clone()).path(), capture.to_rec());

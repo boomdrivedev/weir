@@ -446,6 +446,14 @@ pub fn write_attachment(path: &Path, attachment: &Attachment) -> Result<(), Atta
         refusals,
     })?;
     can_write_attachment(path)?;
+    write_whole(path, &text)
+}
+
+/// Writes `text` to `path` at once: to a temporary file in the same
+/// folder, which is synced and then renamed onto the path. A reader sees
+/// either the old file or the new one, and no temporary file is left
+/// behind. The file holds no secret, so it gets the user's default mode.
+pub(crate) fn write_whole(path: &Path, text: &str) -> Result<(), AttachmentError> {
     let failed = |error: io::Error| AttachmentError::Io {
         path: path.to_path_buf(),
         error,
