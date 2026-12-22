@@ -2,7 +2,10 @@
 //! at the identity it is held at, from its files given as paths and bytes
 //! or from a folder, and hashed the same on every machine
 //! (a-package-declares-one-kind-and-holds-no-symbolic-link,
-//! a-packages-content-hash-is-one-function).
+//! a-packages-content-hash-is-one-function). The plugin its kind names as
+//! its change reader is no part of the package: the read looks for none,
+//! and the hash holds the name as bytes of `kind.toml` alone
+//! (a-package-holds-one-kind-whole-and-refers-to-nothing-outside-itself).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
