@@ -19,15 +19,15 @@ The ledger's events SHALL be the Rust that weir's generator writes from `stores/
 
 ### Requirement: weir gives the opening of an account's ledger copy
 
-weir SHALL give the opening of an account's ledger copy: the store `ledger` with the account's id in place of a drive's, the ledger's schema with each of its events and no table of its own, the ledger as the cloud speaks it, with each version that the pinned copy marks stable, the generated check, and each event's maker as the cloud's definition of the ledger names it, and the build that the tool gives.
+weir SHALL give the opening of an account's ledger copy: the store `ledger` with the account's id in place of a drive's, the ledger's schema with each of its events and no table of its own, the ledger as the cloud speaks it, with the name of each event of the pinned copy, the generated check, and each event's maker as the cloud's definition of the ledger names it, and the build that the tool gives.
 
 #### Scenario: The copy of an account
 - **WHEN** a tool opens weir's opening of the copy of `acct-1` in scratch folders, with no `host.toml`
 - **THEN** the store's id is `ledger_acct-1`, and it has no backend
 
 #### Scenario: The versions the cloud speaks
-- **WHEN** the opening's versions are compared with the pinned copy's marks of `stores/ledger`
-- **THEN** they are versions 1, 2 and 3, each version that the marks call stable, and no other
+- **WHEN** the opening's spoken event names are compared with the pinned copy's `stores/ledger` and its marks
+- **THEN** they are the names of each event of each version that the marks call stable, and no other
 
 #### Scenario: The makers the cloud names
 - **WHEN** the opening's makers are read
@@ -159,3 +159,11 @@ weir SHALL take the name of each ledger event that it reads from the Rust that w
 - **AND** the team events are version 3's `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`
 - **AND** the key events are `v1.FirstKeyRegistered`, `v1.MemberKeyRegistered`, `v1.MemberKeyRevoked`, `v1.HostKeyRegistered`, `v1.HostKeyRevoked`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked` and `v3.HostKeyRegistered`
 - **AND** the head events are `v1.HeadWritten` and `v1.HourlyHeadWritten`, and every other event carries nothing
+
+### Requirement: weir reads a ledger event past a property its definition lacks
+
+Where an event under the last head that the copy took holds a property that weir's pinned definition lacks, weir SHALL hold the copy's events to the head with the property in place, and SHALL read the event without it. The read SHALL not refuse the copy, stop or mark an answer stale for the property.
+
+#### Scenario: A team event with a property that weir's definition lacks
+- **WHEN** the fake cloud writes a `v3.TeamMade` of the team `release` with a property `colour` that weir's definition lacks and a `v3.TeamMemberAdded` of `m1` to it, and the copy takes the head over both
+- **THEN** weir reads one team, `release`, whose members are `m1`, and the read is not stale

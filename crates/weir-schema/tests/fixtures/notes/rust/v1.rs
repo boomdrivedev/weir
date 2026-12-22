@@ -2,7 +2,7 @@
 #![allow(clippy::all, clippy::pedantic, clippy::nursery, missing_docs)]
 ///A note's body: plain text, or a link.
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(tag = "kind", deny_unknown_fields)]
+#[serde(tag = "kind")]
 pub enum Body {
     #[serde(rename = "plain")]
     Plain { text: ::std::string::String },
@@ -22,7 +22,6 @@ pub enum Body {
     Debug
 )]
 #[event(name = "v1.NoteArchived")]
-#[serde(deny_unknown_fields)]
 pub struct NoteArchived {
     ///The note archived.
     pub id: NoteId,
@@ -69,7 +68,6 @@ impl ::std::convert::From<::std::string::String> for NoteId {
     Debug
 )]
 #[event(name = "v1.NoteWritten")]
-#[serde(deny_unknown_fields)]
 pub struct NoteWritten {
     pub author: NoteWrittenAuthor,
     pub body: Body,
@@ -90,7 +88,6 @@ pub struct NoteWritten {
 }
 ///`NoteWrittenAuthor`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
 pub struct NoteWrittenAuthor {
     #[serde(skip_serializing_if = "::std::option::Option::is_none")]
     pub email: ::std::option::Option<::std::string::String>,

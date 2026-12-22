@@ -130,11 +130,12 @@ fn refusing_check(name: &str, args: &Value) -> Result<(), Refused> {
     loss_check(name, args)
 }
 
-/// The tests' store with no backend as the cloud speaks it: versions 1 and
-/// 2, the check `check`, and no event that names its maker.
+/// The tests' store with no backend as the cloud speaks it: the test
+/// store's two events and [`LOST`], the check `check`, and no event that
+/// names its maker.
 fn loss_spoken(check: fn(&str, &Value) -> Result<(), Refused>) -> Spoken {
     Spoken {
-        versions: &[1, 2],
+        names: &["v1.NoteArchived", "v1.NoteWritten", LOST],
         check,
         makers: &[],
     }

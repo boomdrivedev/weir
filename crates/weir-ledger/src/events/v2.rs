@@ -49,7 +49,6 @@ impl ::std::convert::From<::std::string::String> for KmsKey {
     Debug
 )]
 #[event(name = "v2.LocalDomainMade")]
-#[serde(deny_unknown_fields)]
 pub struct LocalDomainMade {
     ///When the first entry was written.
     pub at: ::std::string::String,
@@ -67,7 +66,6 @@ pub struct LocalDomainMade {
     Debug
 )]
 #[event(name = "v2.LocalOwnerKeyRegistered")]
-#[serde(deny_unknown_fields)]
 pub struct LocalOwnerKeyRegistered {
     ///When the registration was written.
     pub at: ::std::string::String,
@@ -93,7 +91,6 @@ pub struct LocalOwnerKeyRegistered {
     Debug
 )]
 #[event(name = "v2.LocalOwnerKeyRevoked")]
-#[serde(deny_unknown_fields)]
 pub struct LocalOwnerKeyRevoked {
     ///When the revocation was written.
     pub at: ::std::string::String,
@@ -157,7 +154,6 @@ impl ::std::convert::From<::std::string::String> for MachineKey {
     Debug
 )]
 #[event(name = "v2.MachineKeyRegistered")]
-#[serde(deny_unknown_fields)]
 pub struct MachineKeyRegistered {
     ///When the registration was written.
     pub at: ::std::string::String,
@@ -189,7 +185,6 @@ pub struct MachineKeyRegistered {
     Debug
 )]
 #[event(name = "v2.MachineKeyRevoked")]
-#[serde(deny_unknown_fields)]
 pub struct MachineKeyRevoked {
     ///When the revocation was written.
     pub at: ::std::string::String,

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A name a reader has confirmed under, and when it first did.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "reader", "known_at"],
+  "properties": {
+    "format": {
+      "description": "The record's format and major.",
+      "type": "string",
+      "const": "weir-known/1"
+    },
+    "reader": {
+      "description": "The name. One line, never empty, with no space or tab at either end.",
+      "type": "string",
+      "pattern": "^[^ \\t\\r\\n]([^\\r\\n]*[^ \\t\\r\\n])?$"
+    },
+    "known_at": {
+      "description": "When a reader first confirmed under the name, by RFC 3339 with its offset.",
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

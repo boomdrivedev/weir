@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use serde_json::Value;
+use syn::punctuated::Punctuated;
 use typify::typespace::build::{EnumTagType, StructPropertySerde, Type, VariantDetails};
 use typify::typespace::settings::{ContainerType, Settings};
 use typify::typespace::TypespaceTrait;
@@ -113,10 +114,11 @@ fn lists(schema: &Schema) -> TokenStream {
 }
 
 /// A store's `Event`: one variant for each event of each version, named as
-/// `variants` names it, which reads an event and gives its LiveStore input
-/// only once the event passes its check, and writes itself as its name and
-/// its arguments
+/// `variants` names it, which reads an event without each property that its
+/// version lacks, gives its LiveStore input only once the event passes its
+/// check, and writes itself as its name and its arguments
 /// (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant,
+/// a-reader-ignores-properties-its-pinned-set-lacks,
 /// a-refused-push-waits-on-its-copy-and-is-shown).
 fn event(schema: &Schema) -> TokenStream {
     let found = variants(&schema.versions);
@@ -187,14 +189,18 @@ fn event(schema: &Schema) -> TokenStream {
             pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
                 self::check(self.name(), &self.args())
             }
-            /// Reads the event of `name` from its arguments, only once they
-            /// pass its check: a name of no event is refused, and so are
-            /// arguments the check refuses, as it refuses them.
+            /// Reads the event of `name`, which a store gave, from its
+            /// arguments: leaves out each property that the event's version
+            /// lacks, at any depth, and holds the rest to the version. A
+            /// name of no event is refused, and so are arguments whose rest
+            /// the check refuses, as it refuses it. A writer holds its JSON
+            /// to `check` first, which refuses a property that this read
+            /// would leave out.
             pub fn read(
                 name: &str,
                 args: ::serde_json::Value,
             ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
-                self::check(name, &args)?;
+                let args = ::weir_instance::read(SCHEMA, name, args)?;
                 let unread = || ::weir_instance::Refused::Unread {
                     name: name.to_string(),
                 };
@@ -342,6 +348,9 @@ fn module(form: Form, version: &Version) -> Result<String, GenerateError> {
     })
     .map_err(|error| GenerateError(format!("v{}: {error}", version.number)))?;
     derive_first(&mut file);
+    if form == Form::Store {
+        open_types(&mut file)?;
+    }
     Ok(format!(
         "{}{}",
         comment(form, &versions_words(&[version.number])),
@@ -419,6 +428,39 @@ fn derive_first(file: &mut syn::File) {
             item.attrs.splice(at..at, events);
         }
     }
+}
+
+/// Takes `deny_unknown_fields` out of the `serde` attribute of each struct
+/// and each enum, and the attribute whole where nothing else is in it. So
+/// LiveStore reads a pulled event into its type past a property that the
+/// type lacks (a-reader-ignores-properties-its-pinned-set-lacks).
+fn open_types(file: &mut syn::File) -> Result<(), GenerateError> {
+    for item in &mut file.items {
+        let attrs = match item {
+            syn::Item::Struct(item) => &mut item.attrs,
+            syn::Item::Enum(item) => &mut item.attrs,
+            _ => continue,
+        };
+        let mut kept = Vec::new();
+        for attr in attrs.drain(..) {
+            if !attr.path().is_ident("serde") {
+                kept.push(attr);
+                continue;
+            }
+            let all = attr
+                .parse_args_with(Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated)
+                .map_err(|error| GenerateError(error.to_string()))?;
+            let rest: Vec<&syn::Meta> = all
+                .iter()
+                .filter(|meta| !meta.path().is_ident("deny_unknown_fields"))
+                .collect();
+            if !rest.is_empty() {
+                kept.push(syn::parse_quote!(#[serde(#(#rest),*)]));
+            }
+        }
+        *attrs = kept;
+    }
+    Ok(())
 }
 
 /// `impl ::livestore_schema::SchemaType` for each type typify writes but

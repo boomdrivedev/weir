@@ -78,9 +78,10 @@
 //!   a-capability-is-built-once-in-the-context-responsible-for-it).
 //! - **The check** ([`check`]): each event of a commit checked against
 //!   the store as the cloud speaks it before LiveStore takes it, for its
-//!   size, its version and its maker, so that a fault is refused on the
-//!   host and never waits on the copy as a refused push
-//!   (a-refused-push-waits-on-its-copy-and-is-shown).
+//!   size, its name, its arguments and its maker, so that a fault is
+//!   refused on the host and never waits on the copy as a refused push
+//!   (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,
+//!   a-refused-push-waits-on-its-copy-and-is-shown).
 //! - **The wait** ([`wait`]): a wait on a fact about one thing in the
 //!   store, woken by a commit that changes the thing's rows and once a
 //!   minute, never by a read

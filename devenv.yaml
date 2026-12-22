@@ -6,11 +6,7 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
-  git-hooks:
-    url: github:cachix/git-hooks.nix
-    inputs:
-      nixpkgs:
-        follows: nixpkgs
+  # The published schemas, at the commit that production speaks.
   schemas:
     url: github:boomdrivedev/schemas/ac3cdcf11df06eff7eb14e14e7c8a3bf4425d736
     flake: false

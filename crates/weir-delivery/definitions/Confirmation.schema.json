@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A reader's confirmation of the last delivery it took, by the delivery's key. The reader's position moves to that delivery's number.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "key", "reader", "at"],
+  "properties": {
+    "format": {
+      "description": "The record's format and major.",
+      "type": "string",
+      "const": "weir-confirmation/3"
+    },
+    "key": {
+      "description": "The key of the delivery confirmed. One line, never empty, with no space or tab at either end.",
+      "type": "string",
+      "pattern": "^[^ \\t\\r\\n]([^\\r\\n]*[^ \\t\\r\\n])?$"
+    },
+    "reader": {
+      "description": "The reader that confirmed it. One line, never empty, with no space or tab at either end.",
+      "type": "string",
+      "pattern": "^[^ \\t\\r\\n]([^\\r\\n]*[^ \\t\\r\\n])?$"
+    },
+    "at": {
+      "description": "When the reader confirmed it, by RFC 3339 with its offset.",
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

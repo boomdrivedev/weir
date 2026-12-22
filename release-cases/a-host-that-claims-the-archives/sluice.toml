@@ -7,7 +7,7 @@ toolchain = ["devenv", "print-dev-env"]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 
 [branches."bolt/*"]
-required = [
+require = [
   "#check-static",
   "#check-fast",
   "weir:dist-x86_64-linux",
@@ -26,7 +26,7 @@ remote = "origin"
 "weir:dist-aarch64-linux" = ["linux-arm64"]
 
 [branches.main]
-required = [
+require = [
   "#check-static",
   "#check-fast",
   "weir:dist-x86_64-linux",

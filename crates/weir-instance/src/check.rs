@@ -107,6 +107,42 @@ impl std::error::Error for Refused {}
 /// shared definitions. It fetches nothing, builds its validator at each
 /// call and keeps nothing.
 pub fn check(versions: &[Version<'_>], name: &str, value: &Value) -> Result<(), Refused> {
+    build(versions, name)?.hold(name, value)
+}
+
+/// The file of one name, built: its schema, its version's shared
+/// definitions where it has them, and the validator of the two.
+pub(crate) struct Built {
+    pub(crate) schema: Value,
+    pub(crate) shared: Option<Value>,
+    validator: jsonschema::Validator,
+}
+
+impl Built {
+    /// Holds `value` to the file, which `name` names in a refusal.
+    pub(crate) fn hold(&self, name: &str, value: &Value) -> Result<(), Refused> {
+        let mut failures: Vec<Failure> = self
+            .validator
+            .iter_errors(value)
+            .map(|error| Failure {
+                at: error.instance_path().as_str().to_string(),
+                keyword: error.kind().keyword().to_string(),
+            })
+            .collect();
+        if failures.is_empty() {
+            return Ok(());
+        }
+        failures.sort();
+        failures.dedup();
+        Err(Refused::Failed {
+            name: name.to_string(),
+            failures,
+        })
+    }
+}
+
+/// Finds the file that `name` names among `versions` and builds it.
+pub(crate) fn build(versions: &[Version<'_>], name: &str) -> Result<Built, Refused> {
     let unknown = || Refused::Unknown {
         name: name.to_string(),
     };
@@ -127,14 +163,17 @@ pub fn check(versions: &[Version<'_>], name: &str, value: &Value) -> Result<(), 
     };
     let schema: Value =
         serde_json::from_str(text).map_err(|error| unbuilt(format!("its file: {error}")))?;
+    let shared: Option<Value> = version
+        .shared
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|error| unbuilt(format!("shared.schema.json: {error}")))?;
     let mut registry = jsonschema::Registry::new();
-    if let Some(shared) = version.shared {
-        let shared: Value = serde_json::from_str(shared)
-            .map_err(|error| unbuilt(format!("shared.schema.json: {error}")))?;
+    if let Some(shared) = &shared {
         registry = registry
             .add(
                 format!("json-schema:///v{number}/shared.schema.json"),
-                shared,
+                shared.clone(),
             )
             .map_err(|error| unbuilt(format!("shared.schema.json: {error}")))?;
     }
@@ -148,21 +187,10 @@ pub fn check(versions: &[Version<'_>], name: &str, value: &Value) -> Result<(), 
         .with_base_uri(format!("json-schema:///v{number}/{event}.schema.json"))
         .build(&schema)
         .map_err(|error| unbuilt(error.to_string()))?;
-    let mut failures: Vec<Failure> = validator
-        .iter_errors(value)
-        .map(|error| Failure {
-            at: error.instance_path().as_str().to_string(),
-            keyword: error.kind().keyword().to_string(),
-        })
-        .collect();
-    if failures.is_empty() {
-        return Ok(());
-    }
-    failures.sort();
-    failures.dedup();
-    Err(Refused::Failed {
-        name: name.to_string(),
-        failures,
+    Ok(Built {
+        schema,
+        shared,
+        validator,
     })
 }
 
