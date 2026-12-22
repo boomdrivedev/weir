@@ -5,6 +5,13 @@
 //! (an-older-client-never-ends-a-newer-resident,
 //! a-resident-writes-why-it-ends).
 //!
+//! A tool stops its resident through [`Run::stop`], which writes the line
+//! before it stops any task, so that a run killed while its stop waits has
+//! said why it ended, and then stops the tasks within the tool's bound
+//! (no-wait-on-another-tool-holds-a-resident-past-its-bounds). A restart in
+//! place, which keeps its children and stops no task, goes through
+//! [`Run::end`].
+//!
 //! A run is marked in `resident/run` while it runs. A run that ends with
 //! no line, as one that the service manager kills does, leaves its mark,
 //! and the next start writes that the last run ended with no line
@@ -22,7 +29,7 @@ use std::time::Duration;
 use nix::sys::signal::Signal;
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::tasks::Clock;
+use crate::tasks::{Clock, StillRunning, Tasks};
 use crate::version::{self, one_line, write_whole, Newest, Unraised, Version};
 
 /// The file in [`version::FOLDER`] that marks the run while it runs.
@@ -137,7 +144,7 @@ impl Run {
     }
 
     /// The answer to a client's ask: the [`Why`] that the tool passes to
-    /// [`Run::end`], or why the ask is refused, against the newer of the
+    /// [`Run::stop`], or to [`Run::end`] for a restart in place, or why the ask is refused, against the newer of the
     /// run's version and the record that its start read, in the order
     /// where no version is older than every version
     /// (an-older-client-never-ends-a-newer-resident,
@@ -180,11 +187,27 @@ impl Run {
         }
     }
 
+    /// Stops the resident: ends the run as [`Run::end`] does, with its line
+    /// of why, before it cancels or waits for any of `tasks`, the resident's
+    /// own; then stops them within `within`, as [`Tasks::stop`] does, also
+    /// where the log did not take the line. Gives how both went.
+    ///
+    /// The line comes first, so a run that the service manager kills while
+    /// its stop waits leaves its line and no mark, and the next start says
+    /// nothing of it (a-resident-writes-why-it-ends).
+    pub async fn stop(self, why: Why, tasks: &Tasks, within: Duration) -> Stop {
+        Stop {
+            line: self.end(why),
+            tasks: tasks.stop(within).await,
+        }
+    }
+
     /// Ends the run: writes the one line of why it ends to the log, then
     /// removes the run's mark (a-resident-writes-why-it-ends). Where the
     /// log does not take the line, the mark stays, so the next start says
     /// that this run ended with no line. A restart in place ends its run
-    /// with [`Why::TakeOver`] before its exec.
+    /// so, with [`Why::TakeOver`], before its exec, since it stops no task;
+    /// a resident's stop goes through [`Run::stop`].
     pub fn end(mut self, why: Why) -> Result<(), EndError> {
         write_line(
             &mut self.log,
@@ -200,6 +223,17 @@ impl Run {
             Err(error) => Err(EndError::Io { path: mark, error }),
         }
     }
+}
+
+/// How a resident's stop went: how the line of why it ends went to the log,
+/// and what still runs at the stop's bound.
+#[derive(Debug)]
+#[must_use = "a stop says whether its line was written and what still runs"]
+pub struct Stop {
+    /// How the run's end went: its line and its mark.
+    pub line: Result<(), EndError>,
+    /// How the stop of the resident's tasks went.
+    pub tasks: Result<(), StillRunning>,
 }
 
 /// Why a run's start failed.

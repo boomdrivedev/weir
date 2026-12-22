@@ -1,6 +1,6 @@
 [package]
 name = "weir-bounded"
-description = "A call to a remote run to the family's limit for a try, in a process group of its own ended at that limit with everything it started, and a stopped call's words"
+description = "A call to a remote run to the family's limit for a try, in a process group of its own ended at that limit with everything it started, a group of calls in the caller's process run to one limit or the caller's halt, and a stopped call's words"
 edition.workspace = true
 license.workspace = true
 
@@ -14,9 +14,10 @@ tempfile.workspace = true
 # builds none of tokio's runtime (no-crate-keeps-state-or-outlives-its-call).
 tokio = { version = "1", default-features = false, features = ["sync"] }
 
-# The runtime of one thread a test of the halt's wait awaits it on.
+# The runtime of one thread a test of the halt's wait awaits it on, and the
+# paused clock of the tests of a group of calls.
 [dev-dependencies]
-tokio.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lib]
 doctest = false

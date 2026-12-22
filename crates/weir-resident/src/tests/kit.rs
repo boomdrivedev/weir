@@ -12,6 +12,7 @@ use tokio_util::task::TaskTracker;
 use weir_attach::HeadWords;
 
 use crate::kit::cloud::{CLIENT, DOMAIN, SESSION};
+use crate::kit::watch::held_to;
 use crate::kit::{self, Cloud, Setup};
 use crate::ledger_head::HeadTake;
 use crate::store::{open, Opening};
@@ -121,14 +122,14 @@ mod scripted {
     use std::process::Command;
 
     use super::*;
-    use crate::children::{record, Call, Run};
+    use crate::children::{record, Call, Halt, Run};
     use crate::kit::{Answer, Called};
 
     /// The call of `program` with `arguments`.
     fn call(program: &str, arguments: &[&str]) -> Call {
         let mut command = Command::new(program);
         command.args(arguments);
-        Call::new(program, command)
+        Call::new(program, command, kit::LIMIT)
     }
 
     #[test]
@@ -141,7 +142,7 @@ mod scripted {
                 Answer::code(0).stdout("abc\n"),
             );
             let ended = scripted
-                .output(call("git", &["rev-parse", "HEAD"]))
+                .output(call("git", &["rev-parse", "HEAD"]), &Halt::default())
                 .unwrap();
             assert!(ended.status.is_some_and(|status| status.success()));
             assert_eq!(ended.stdout, b"abc\n");
@@ -167,12 +168,21 @@ mod scripted {
             let scripted = kit.scripted();
             scripted.script("git", &["rev-parse", "HEAD"], Answer::code(0));
             let refused = scripted
-                .output(call("git", &["fetch"]))
+                .output(call("git", &["fetch"]), &Halt::default())
                 .expect_err("an unscripted call fails");
             assert!(refused.to_string().contains("git fetch"), "{refused}");
             assert_eq!(scripted.calls().len(), 1);
         });
     }
+}
+
+#[test]
+fn a_call_whose_limit_is_longer_than_the_kits() {
+    let days = Duration::from_secs(30 * 24 * 60 * 60);
+    assert_eq!(held_to(Some(days)), Duration::from_secs(10 * 60));
+    assert_eq!(held_to(Some(Duration::MAX)), kit::LIMIT);
+    let second = Duration::from_secs(1);
+    assert_eq!(held_to(Some(second)), second);
 }
 
 mod past_limit {

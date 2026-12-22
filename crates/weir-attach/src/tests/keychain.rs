@@ -8,8 +8,13 @@
 
 use std::path::{Path, PathBuf};
 
+use weir_bounded::Halt;
+
 use super::id_key::{random_id_key, rfc_8032_id_key, FIRST_ID, OWN_HOST_TOML};
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
+#[cfg(target_os = "macos")]
+use super::runs::read;
+use super::runs::{awaited, TestRuns};
 use super::secret::{encodings, largest, sign_in, FOLDER, NO_CREDENTIAL};
 use crate::{credential_store_for, IdKeyName, KeyError, KeyName, Keychain, Secret, SecretName};
 
@@ -199,7 +204,9 @@ fn the_longest_line() {
 #[test]
 fn another_operating_system() {
     let scratch = tempfile::tempdir().unwrap();
-    let Err(error) = credential_store_for("freebsd") else {
+    let (runs, halt) = (TestRuns::real(), Halt::default());
+    let opened = awaited(credential_store_for("freebsd", runs.clone(), &halt));
+    let Err(error) = opened else {
         panic!("a store on freebsd");
     };
     assert_eq!(error, KeyError::NoStore("freebsd".into()));
@@ -207,6 +214,7 @@ fn another_operating_system() {
         error.to_string(),
         "freebsd has no credential store that weir keeps a host's key or a tool's secret in: weir keeps them in the macOS keychain, or on Linux as credentials that systemd-creds encrypts"
     );
+    assert_eq!(runs.asked(), Vec::new(), "a program was run");
     assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0);
 }
 
@@ -284,24 +292,23 @@ impl Drop for TestKeychain {
 fn a_key_kept_and_read_back() {
     use crate::{HostKey, KeyStore};
     let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
+    let store = Keychain::at(&keychain.path).keys(TestRuns::real());
     let name = KeyName::of(Path::new("/Users/example/.config/attach/host.toml")).unwrap();
     let key = HostKey::make().unwrap();
     store.keep(&name, &key).unwrap();
-    assert_eq!(store.read(&name).unwrap(), Some(key));
+    assert_eq!(read(&store, &name).unwrap(), Some(key));
     let another = HostKey::make().unwrap();
     store.keep(&name, &another).unwrap();
-    assert_eq!(store.read(&name).unwrap(), Some(another));
+    assert_eq!(read(&store, &name).unwrap(), Some(another));
 }
 
 #[cfg(target_os = "macos")]
 #[test]
 fn no_key_kept_under_a_name() {
-    use crate::KeyStore;
     let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
+    let store = Keychain::at(&keychain.path).keys(TestRuns::real());
     let name = KeyName::of(Path::new("/Users/example/elsewhere/host.toml")).unwrap();
-    assert_eq!(store.read(&name).unwrap(), None);
+    assert_eq!(read(&store, &name).unwrap(), None);
 }
 
 #[cfg(target_os = "macos")]
@@ -372,14 +379,15 @@ fn a_secret_and_a_hosts_key_in_one_folder() {
     use crate::{HostKey, KeyStore, SecretStore};
     let keychain = TestKeychain::make();
     let store = Keychain::at(&keychain.path);
+    let keys = store.keys(TestRuns::real());
     let key_name = KeyName::of(&Path::new(FOLDER).join("host.toml")).unwrap();
     let key = HostKey::make().unwrap();
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
-    store.keep(&key_name, &key).unwrap();
+    keys.keep(&key_name, &key).unwrap();
     store
         .keep_secret(&sign_in(Path::new(FOLDER)), &secret)
         .unwrap();
-    assert_eq!(store.read(&key_name).unwrap(), Some(key));
+    assert_eq!(read(&keys, &key_name).unwrap(), Some(key));
     assert_eq!(
         store.read_secret(&sign_in(Path::new(FOLDER))).unwrap(),
         Some(secret)

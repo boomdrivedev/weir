@@ -6,10 +6,12 @@ use std::path::PathBuf;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use time::OffsetDateTime;
+use weir_bounded::Halt;
 
 use super::attachment::{host_toml, ATTACHED};
 use super::calls::TIME;
 use super::key::{rfc_8032_key, MemoryStore};
+use super::runs::awaited;
 use super::statement::{example, verifies};
 use super::worker::Worker;
 use crate::{socket_upgrade, CallError, HostKey, KeyName, KeyStore, SocketUpgrade};
@@ -41,12 +43,13 @@ fn host(origin: &str) -> Host {
 
 /// The upgrade for `host` at the tests' fixed time.
 fn upgrade(host: &Host) -> Result<SocketUpgrade, CallError> {
-    socket_upgrade(
+    awaited(socket_upgrade(
         &example(),
         &host.path,
         &host.store,
         OffsetDateTime::from_unix_timestamp(TIME).unwrap(),
-    )
+        &Halt::default(),
+    ))
 }
 
 /// The four dot-separated parts of a header's statement, after the auth
@@ -120,12 +123,13 @@ fn an_upgrade_given_sends_nothing() {
 fn an_upgrade_of_a_host_not_attached() {
     let scratch = tempfile::tempdir().unwrap();
     let path = scratch.path().join("host.toml");
-    let error = socket_upgrade(
+    let error = awaited(socket_upgrade(
         &example(),
         &path,
         &MemoryStore::default(),
         OffsetDateTime::from_unix_timestamp(TIME).unwrap(),
-    )
+        &Halt::default(),
+    ))
     .unwrap_err();
     assert!(matches!(error, CallError::NotAttached(_)), "{error:?}");
     assert!(

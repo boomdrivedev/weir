@@ -14,6 +14,7 @@ use std::fmt;
 use std::path::Path;
 
 use time::OffsetDateTime;
+use weir_bounded::Halt;
 
 use crate::error::CallError;
 use crate::key::key_of;
@@ -63,15 +64,17 @@ impl fmt::Debug for SocketUpgrade {
 /// whose statement is made at `now` under a fresh nonce and signed by the
 /// key that `store` keeps for the file. If no `host.toml` is at the path,
 /// the host is not attached. weir opens no socket and sends nothing, and
-/// the header works for one upgrade.
-pub fn socket_upgrade(
+/// the header works for one upgrade. The key's read is awaited, and ends at
+/// its own limit or `halt`.
+pub async fn socket_upgrade(
     labels: &CallLabels,
     path: &Path,
     store: &dyn KeyStore,
     now: OffsetDateTime,
+    halt: &Halt,
 ) -> Result<SocketUpgrade, CallError> {
     let attachment = attached(path)?;
-    let key = key_of(path, &attachment, store)?;
+    let key = key_of(path, &attachment, store, halt).await?;
     let origin = &attachment.cloud_origin;
     let authorization = connect(labels, &key, origin.as_str(), now.unix_timestamp())?;
     Ok(SocketUpgrade {

@@ -68,8 +68,13 @@ impl KeyStore for MemoryStore {
         Ok(())
     }
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        Ok(self.0.lock().unwrap().get(name.account()).cloned())
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        _: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        let kept = self.0.lock().unwrap().get(name.account()).cloned();
+        Box::pin(std::future::ready(Ok(kept)))
     }
 }
 
@@ -167,7 +172,9 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     let scratch = tempfile::tempdir().unwrap();
     let host_toml = scratch.path().join("host.toml");
     let keys = Arc::new(MemoryStore::default());
-    let key = key_for_attach(&host_toml, keys.as_ref(), false).unwrap();
+    let key = key_for_attach(&host_toml, keys.as_ref(), false, &Halt::default())
+        .await
+        .unwrap();
     let mut attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default())
         .await
         .unwrap();

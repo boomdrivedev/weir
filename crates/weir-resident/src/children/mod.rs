@@ -11,6 +11,9 @@
 //! forms: [`Children`] on a resident's edge, [`Direct`] in a process with
 //! no runtime, and the kit's scripted fake. [`Children::count`] gives the
 //! count of a resident's live children, which its idle check reads.
+//!
+//! [`Children`] is also the child call through which `weir-attach` reads
+//! the host's key ([`weir_attach::Runs`]).
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
@@ -31,12 +34,14 @@ use process_wrap::tokio::{CommandWrap, KillOnDrop, ProcessGroup};
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
 use tokio::runtime::Handle;
 use tokio::sync::{oneshot, watch, OwnedSemaphorePermit, Semaphore};
+use tokio::time::Instant;
 use tokio_util::sync::{CancellationToken, DropGuard};
-use weir_bounded::{end_group, taken, GRACE};
+use weir_bounded::{end_group, span, taken, GRACE};
 
 use crate::tasks::Tasks;
 
 mod direct;
+mod key;
 mod owner;
 pub mod record;
 pub(crate) mod sweep;
@@ -45,7 +50,7 @@ pub(crate) mod sweep;
 pub(crate) use direct::inherits_no_owner;
 pub use direct::{Direct, DirectChild};
 pub use record::{Owner, Record};
-pub use weir_bounded::{Ended, Stopped};
+pub use weir_bounded::{Ended, Halt, Stopped};
 
 use owner::{Held, Leader, Owned};
 use record::Recorder;
@@ -63,7 +68,7 @@ pub struct Call {
     command: Command,
     what: String,
     input: Option<Vec<u8>>,
-    limit: Option<Duration>,
+    limit: Duration,
     grace: Option<Duration>,
     kept: Option<u64>,
 }
@@ -81,13 +86,16 @@ impl fmt::Debug for Call {
 }
 
 impl Call {
-    /// The call of `command`, a child that the tool calls `what`.
-    pub fn new(what: &str, command: Command) -> Call {
+    /// The call of `command`, a child that the tool calls `what`, which
+    /// runs at most `limit`, counted from when the call is made: past it,
+    /// the child is ended. A long worker names a long limit
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
+    pub fn new(what: &str, command: Command, limit: Duration) -> Call {
         Call {
             command,
             what: what.to_string(),
             input: None,
-            limit: None,
+            limit,
             grace: None,
             kept: None,
         }
@@ -97,12 +105,6 @@ impl Call {
     /// unnamed temporary file, so that no task writes it.
     pub fn with_input(mut self, input: impl Into<Vec<u8>>) -> Call {
         self.input = Some(input.into());
-        self
-    }
-
-    /// The call with its own limit: past it, the child is ended.
-    pub fn with_limit(mut self, limit: Duration) -> Call {
-        self.limit = Some(limit);
         self
     }
 
@@ -139,9 +141,17 @@ impl Call {
         self.input.as_deref()
     }
 
-    /// The call's own limit, where it has one.
-    pub fn limit(&self) -> Option<Duration> {
+    /// The call's limit.
+    pub fn limit(&self) -> Duration {
         self.limit
+    }
+
+    /// The call with the shorter of its limit and `most`. The kit alone
+    /// calls it.
+    #[cfg(feature = "kit")]
+    pub(crate) fn within(mut self, most: Duration) -> Call {
+        self.limit = self.limit.min(most);
+        self
     }
 
     /// The call's grace: its own, else weir-bounded's [`GRACE`].
@@ -185,23 +195,39 @@ pub struct Exit {
     /// The leader's exit.
     pub status: ExitStatus,
     /// What ended the child before it ended by itself: its limit, or its
-    /// resident's stop.
+    /// caller's halt or its resident's stop.
     pub stopped: Option<Stopped>,
+}
+
+/// The answer of a call that `stopped` came before its child started: no
+/// process ran, so it has no exit and no output.
+pub(crate) fn unrun(stopped: Stopped) -> Ended {
+    Ended {
+        status: None,
+        stopped: Some(stopped),
+        stdout: Vec::new(),
+        stderr: Vec::new(),
+        stdout_cut: false,
+        stderr_cut: false,
+    }
 }
 
 /// The seam through which a tool's code runs a program to its end:
 /// synchronous, so that a core call on the blocking pool can take it.
 pub trait Run: Send + Sync {
-    /// Runs `call` to its end, with its input, and gives its exit, its
-    /// output and its errors.
-    fn output(&self, call: Call) -> io::Result<Ended>;
+    /// Runs `call` to its end, its limit or its caller's `halt`, whichever
+    /// comes first, with its input, and gives its exit, its output, its
+    /// errors and what stopped it, where anything did. A call begun with
+    /// its halt set starts no process, and is said halted with no exit.
+    fn output(&self, call: Call, halt: &Halt) -> io::Result<Ended>;
 }
 
 /// What a kit is told of each real child that it holds: its start, with
 /// its word and its call's limit, and its end.
 pub(crate) trait Watcher: Send + Sync {
     /// A child started: gives the token that the kit cancels at the
-    /// child's limit on the system's clock.
+    /// child's limit on the system's clock. A child of an earlier image
+    /// has no limit, since its record holds none.
     fn started(&self, pid: u32, what: &str, limit: Option<Duration>) -> CancellationToken;
     /// The child's leader ended.
     fn ended(&self, pid: u32);
@@ -257,6 +283,15 @@ impl Groups {
     pub(crate) fn count(&self) -> watch::Receiver<usize> {
         self.count.subscribe()
     }
+}
+
+/// Whether a child takes a place under the tool's limit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// It waits for a place and takes it, as each child of the tool does.
+    Counted,
+    /// It runs beside the limit, as the read of the host's key does.
+    Beside,
 }
 
 /// A resident's children: the folder of their records, its owner, the
@@ -449,12 +484,40 @@ impl Children {
     /// Starts `call` as the leader of a new process group, with its input
     /// where it has one, killed whole where the child drops, with its
     /// record written before its exec, and held by an owner task on the
-    /// resident's tracker. Waits for a place under the tool's limit. Fails,
-    /// saying the resident stops, after the stop, and naming the folder
-    /// where the child did not start. The start holds the resident's
-    /// tracker from before it reads the stop, so that a stop that finds no
-    /// task waits for the child that starts meanwhile.
+    /// resident's tracker. Waits for a place under the tool's limit, and
+    /// that wait counts inside the call's own limit: where the limit passes
+    /// first, the start fails with [`io::ErrorKind::TimedOut`], naming the
+    /// child's word and the limit, and starts no process. Fails, saying the
+    /// resident stops, after the stop, and naming the folder where the
+    /// child did not start.
     pub async fn start(&self, call: Call) -> io::Result<Child> {
+        let (what, limit) = (call.what.clone(), call.limit);
+        // The halt is this start's own and never set, so only the limit
+        // stops the wait: a caller ends the wait by dropping the start.
+        self.begin(call, &Halt::default(), Place::Counted)
+            .await?
+            .map_err(|_| {
+                io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                    "the child `{what}` did not start: it found no place within its limit of {}",
+                    span(limit)
+                ),
+                )
+            })
+    }
+
+    /// Starts `call` as [`Children::start`] says, or gives what stopped its
+    /// wait for a place, its limit or `halt`. The start holds the resident's tracker from before
+    /// it reads the stop, so that a stop that finds no task waits for the
+    /// child that starts meanwhile.
+    async fn begin(
+        &self,
+        call: Call,
+        halt: &Halt,
+        place: Place,
+    ) -> io::Result<Result<Child, Stopped>> {
+        let until = Instant::now().checked_add(call.limit);
         let inner = &self.0;
         let what = call.what.clone();
         let stops = || {
@@ -467,10 +530,15 @@ impl Children {
         if token.is_cancelled() {
             return Err(stops());
         }
-        let permit = tokio::select! {
-            biased;
-            () = token.cancelled() => return Err(stops()),
-            permit = inner.permits.clone().acquire_owned() => permit.map_err(|_| stops())?,
+        let permit = match place {
+            Place::Beside => None,
+            Place::Counted => tokio::select! {
+                biased;
+                () = token.cancelled() => return Err(stops()),
+                () = halt.wait() => return Ok(Err(Stopped::Halted)),
+                () = owner::until(until) => return Ok(Err(Stopped::AtLimit)),
+                permit = inner.permits.clone().acquire_owned() => Some(permit.map_err(|_| stops())?),
+            },
         };
         let grace = call.grace();
         let Call {
@@ -500,6 +568,7 @@ impl Children {
             child.stderr().take(),
         );
         let end = CancellationToken::new();
+        let halted = CancellationToken::new();
         let dropped = CancellationToken::new();
         let (exit, exited) = oneshot::channel();
         self.own_leader(
@@ -507,26 +576,29 @@ impl Children {
             pid,
             &what,
             Given {
-                limit,
+                limit: Some(limit),
+                until,
                 grace,
                 end: end.clone(),
+                halted: halted.clone(),
                 dropped: dropped.clone(),
-                permit: Some(permit),
+                permit,
                 exit: Some(exit),
             },
         );
         drop(holding);
-        Ok(Child {
+        Ok(Ok(Child {
             pid,
             what,
             stdin,
             stdout,
             stderr,
             end,
+            halted,
             _dropped: dropped.drop_guard(),
             exit: exited,
             answer: None,
-        })
+        }))
     }
 
     /// Holds `leader`, the leader of the group `pid`, with an owner task on
@@ -545,9 +617,10 @@ impl Children {
             children: self.clone(),
             pid,
             grace: given.grace,
-            limit: given.limit,
+            until: given.until,
             at_limit,
             end: given.end,
+            halted: given.halted,
             dropped: given.dropped,
             permit: given.permit,
             exit: given.exit,
@@ -581,12 +654,21 @@ impl Children {
         }
     }
 
-    /// Runs `call` to its end, to its limit where it has one: its input
-    /// from an unnamed temporary file, and its output and its errors
-    /// written to two more, as weir-bounded writes them, and read once its
-    /// group has ended. A process that left the group and keeps a copy of
-    /// either holds a file, never the call.
-    pub async fn output(&self, mut call: Call) -> io::Result<Ended> {
+    /// Runs `call` to its end, its limit or its caller's `halt`, whichever
+    /// comes first: its input from an unnamed temporary file, and its
+    /// output and its errors written to two more, as weir-bounded writes
+    /// them, and read once its group has ended. A process that left the
+    /// group and keeps a copy of either holds a file, never the call.
+    ///
+    /// The limit and the halt cover the wait for a place too. Where one of
+    /// them comes before the child has started, as where the halt was set
+    /// before the call, no process runs, and the answer has no exit. Once
+    /// the child runs, it is ended with its grace
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
+    pub async fn output(&self, mut call: Call, halt: &Halt) -> io::Result<Ended> {
+        if halt.halted() {
+            return Ok(unrun(Stopped::Halted));
+        }
         let what = call.what.clone();
         let unmade = |error| unstarted(&what, &self.0.folder, error);
         let (mut out, mut err) = (
@@ -604,8 +686,11 @@ impl Children {
             .stdout(Stdio::from(out_given))
             .stderr(Stdio::from(err_given));
         let kept = call.kept();
-        let mut child = self.start(call).await?;
-        let exit = child.wait().await?;
+        let mut child = match self.begin(call, halt, Place::Counted).await? {
+            Ok(child) => child,
+            Err(stopped) => return Ok(unrun(stopped)),
+        };
+        let exit = child.wait_or_halt(halt).await?;
         let (stdout, stdout_cut) = taken(&mut out, kept)?;
         let (stderr, stderr_cut) = taken(&mut err, kept)?;
         Ok(Ended {
@@ -619,14 +704,16 @@ impl Children {
     }
 }
 
-/// What an owner task is given beside its leader: the call's limit and
-/// grace, the handles of its [`Child`], its permit, and where its exit
-/// goes. A child of an earlier image has none of the handles and no
-/// permit.
+/// What an owner task is given beside its leader: the call's limit, when
+/// that limit passes, and its grace, the handles of its [`Child`], its permit, and where its exit
+/// goes. A child of an earlier image has none of the handles, no permit
+/// and no limit, since its record holds none: the stop ends it.
 struct Given {
     limit: Option<Duration>,
+    until: Option<Instant>,
     grace: Duration,
     end: CancellationToken,
+    halted: CancellationToken,
     dropped: CancellationToken,
     permit: Option<OwnedSemaphorePermit>,
     exit: Option<oneshot::Sender<io::Result<Exit>>>,
@@ -636,8 +723,10 @@ impl Default for Given {
     fn default() -> Given {
         Given {
             limit: None,
+            until: None,
             grace: GRACE,
             end: CancellationToken::new(),
+            halted: CancellationToken::new(),
             dropped: CancellationToken::new(),
             permit: None,
             exit: None,
@@ -649,12 +738,12 @@ impl Run for Children {
     /// Gives `call` to an owner task on the resident's edge, and waits for
     /// its answer. Runs on the blocking pool, or on a thread with no
     /// runtime, never on the runtime's own threads.
-    fn output(&self, call: Call) -> io::Result<Ended> {
+    fn output(&self, call: Call, halt: &Halt) -> io::Result<Ended> {
         let (answer, answered) = oneshot::channel();
-        let children = self.clone();
+        let (children, halt) = (self.clone(), halt.clone());
         let _entered = self.0.handle.enter();
         self.0.tasks.spawn(move |_| async move {
-            let _ = answer.send(children.output(call).await);
+            let _ = answer.send(children.output(call, &halt).await);
         });
         answered.blocking_recv().unwrap_or_else(|_| {
             Err(io::Error::other(
@@ -675,6 +764,7 @@ pub struct Child {
     stdout: Option<ChildStdout>,
     stderr: Option<ChildStderr>,
     end: CancellationToken,
+    halted: CancellationToken,
     _dropped: DropGuard,
     exit: oneshot::Receiver<io::Result<Exit>>,
     answer: Option<Result<Exit, (io::ErrorKind, String)>>,
@@ -723,6 +813,18 @@ impl Child {
             Some(Err((kind, words))) => Err(io::Error::new(*kind, words.clone())),
             None => unreachable!("the answer is kept above"),
         }
+    }
+
+    /// Waits for the child's end as [`Child::wait`] does, or for `halt`,
+    /// at which the child is ended with its grace and said halted.
+    async fn wait_or_halt(&mut self, halt: &Halt) -> io::Result<Exit> {
+        tokio::select! {
+            biased;
+            exit = self.wait() => return exit,
+            () = halt.wait() => {}
+        }
+        self.halted.cancel();
+        self.wait().await
     }
 
     /// Ends the child: `SIGTERM` to its group, its grace on tokio's clock,

@@ -22,11 +22,13 @@ use base64::Engine;
 
 use super::id_key::{random_id_key, rfc_8032_id_key};
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
+use super::runs::{awaited, read, TestRuns};
 use super::secret::{encodings, largest, random, sign_in, NO_CREDENTIAL};
 use crate::{
     keep_secret_and_read_back, HostKey, IdKeyName, IdKeyStore, KeyError, KeyName, KeyStore, Secret,
-    SecretName, SecretStore, SystemdCreds,
+    SecretName, SecretStore, SystemdCreds, SystemdKeys,
 };
+use weir_bounded::Halt;
 use weir_drive_id::DriveIdKey;
 
 /// A folder of the test's own: the script that stands in for
@@ -71,6 +73,19 @@ impl Host {
     /// The store, opened on the script.
     fn store(&self) -> SystemdCreds {
         SystemdCreds::open(self.program()).unwrap()
+    }
+
+    /// The store of host keys, opened on the script and read through a child
+    /// call that runs it.
+    fn keys(&self) -> SystemdKeys {
+        let runs = TestRuns::real();
+        awaited(SystemdCreds::open_through(
+            self.program(),
+            runs.as_ref(),
+            &Halt::default(),
+        ))
+        .unwrap()
+        .keys(runs)
     }
 
     /// The folder of the `host.toml`, which no test makes.
@@ -136,15 +151,15 @@ fn files_under(folder: &Path) -> Vec<PathBuf> {
 #[test]
 fn a_key_kept_and_read_back() {
     let host = Host::new();
-    let (one, two) = (host.store(), host.store());
+    let (one, two) = (host.keys(), host.keys());
     let key = HostKey::make().unwrap();
     one.keep(&host.name(), &key).unwrap();
-    assert_eq!(one.read(&host.name()).unwrap(), Some(key.clone()));
-    assert_eq!(two.read(&host.name()).unwrap(), Some(key));
+    assert_eq!(read(&one, &host.name()).unwrap(), Some(key.clone()));
+    assert_eq!(read(&two, &host.name()).unwrap(), Some(key));
     let another = HostKey::make().unwrap();
     two.keep(&host.name(), &another).unwrap();
-    assert_eq!(one.read(&host.name()).unwrap(), Some(another.clone()));
-    assert_eq!(two.read(&host.name()).unwrap(), Some(another));
+    assert_eq!(read(&one, &host.name()).unwrap(), Some(another.clone()));
+    assert_eq!(read(&two, &host.name()).unwrap(), Some(another));
 }
 
 #[test]
@@ -156,10 +171,10 @@ fn the_credentials_name_and_place() {
     );
     let host = Host::new();
     let name = host.name();
-    let store = host.store();
+    let store = host.keys();
     let key = rfc_8032_key();
     store.keep(&name, &key).unwrap();
-    assert_eq!(store.read(&name).unwrap(), Some(key));
+    assert_eq!(read(&store, &name).unwrap(), Some(key));
     let credential = format!("weir-attach.{}", name.account());
     let folder = host.folder().join("credstore.encrypted");
     let file = folder.join(&credential);
@@ -181,9 +196,9 @@ fn the_credentials_name_and_place() {
 fn the_key_on_no_command_line_and_in_no_clear_file() {
     let host = Host::new();
     let key = rfc_8032_key();
-    let store = host.store();
+    let store = host.keys();
     store.keep(&host.name(), &key).unwrap();
-    assert_eq!(store.read(&host.name()).unwrap(), Some(key.clone()));
+    assert_eq!(read(&store, &host.name()).unwrap(), Some(key.clone()));
     let hex = hex_of(&key);
     assert_eq!(
         host.stdin(),
@@ -219,7 +234,7 @@ fn the_key_on_no_command_line_and_in_no_clear_file() {
 #[test]
 fn no_key_kept_under_a_name() {
     let host = Host::new();
-    assert_eq!(host.store().read(&host.name()).unwrap(), None);
+    assert_eq!(read(&host.keys(), &host.name()).unwrap(), None);
     assert_eq!(host.calls(), "--version\n");
     assert!(!host.folder().exists(), "a read made a folder");
 }
@@ -231,7 +246,7 @@ fn a_credential_that_is_no_key() {
     let folder = host.folder().join("credstore.encrypted");
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join(name.credential()), "wxyz").unwrap();
-    let error = host.store().read(&name).unwrap_err();
+    let error = read(&host.keys(), &name).unwrap_err();
     assert_eq!(
         error,
         KeyError::Store {
@@ -273,19 +288,48 @@ fn an_old_or_missing_systemd() {
             format!("systemd-creds could not be run (entity not found): {needs}"),
         ),
     ];
-    for (case, version, refusal, words) in cases {
-        let host = Host::saying(version.unwrap_or(""));
-        let program = match version {
-            Some(_) => host.program(),
-            None => host.scratch.path().join("nowhere").join("systemd-creds"),
-        };
-        let error = SystemdCreds::open(program).unwrap_err();
-        assert_eq!((case, &error), (case, &refusal));
-        assert_eq!((case, error.to_string()), (case, words));
-        let calls = if version.is_some() { "--version\n" } else { "" };
-        assert_eq!((case, host.calls()), (case, calls.to_string()));
-        assert!(!host.folder().exists(), "{case}: a folder was made");
+    for (case, version, refusal, words) in &cases {
+        // A tool's secret opens the program itself, and a host's key through
+        // its caller's child call: both judge the version alike.
+        for through in [false, true] {
+            let host = Host::saying(version.unwrap_or(""));
+            let program = match version {
+                Some(_) => host.program(),
+                None => host.scratch.path().join("nowhere").join("systemd-creds"),
+            };
+            let opened = if through {
+                let (runs, halt) = (TestRuns::real(), Halt::default());
+                awaited(SystemdCreds::open_through(program, runs.as_ref(), &halt))
+            } else {
+                SystemdCreds::open(program)
+            };
+            let error = opened.unwrap_err();
+            assert_eq!((case, &error), (case, refusal));
+            assert_eq!((case, &error.to_string()), (case, words));
+            let calls = if version.is_some() { "--version\n" } else { "" };
+            assert_eq!((case, host.calls()), (case, calls.to_string()));
+            assert!(!host.folder().exists(), "{case}: a folder was made");
+        }
     }
+}
+
+#[test]
+fn a_run_that_prints_more_than_a_key() {
+    let host = Host::new();
+    let name = host.name();
+    let folder = host.folder().join("credstore.encrypted");
+    std::fs::create_dir_all(&folder).unwrap();
+    let printed = sealed("wxyz".repeat(100).as_bytes());
+    std::fs::write(folder.join(name.credential()), printed).unwrap();
+    let error = read(&host.keys(), &name).unwrap_err();
+    assert_eq!(
+        error,
+        KeyError::Store {
+            run: "systemd-creds decrypt".into(),
+            why: "printed more than 128 bytes, so it gave no host's key".into(),
+        }
+    );
+    assert!(!error.to_string().contains("wxyz"), "{error}");
 }
 
 #[test]
@@ -444,12 +488,12 @@ fn another_tool_another_name_and_another_folder() {
 #[test]
 fn a_secret_and_a_hosts_key_in_one_folder() {
     let host = Host::new();
-    let store = host.store();
+    let (store, keys) = (host.store(), host.keys());
     let key = HostKey::make().unwrap();
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
-    store.keep(&host.name(), &key).unwrap();
+    keys.keep(&host.name(), &key).unwrap();
     store.keep_secret(&host.secret_name(), &secret).unwrap();
-    assert_eq!(store.read(&host.name()).unwrap(), Some(key));
+    assert_eq!(read(&keys, &host.name()).unwrap(), Some(key));
     assert_eq!(
         store.read_secret(&host.secret_name()).unwrap(),
         Some(secret)

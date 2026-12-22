@@ -8,16 +8,21 @@
 //! object, through [`OpenStore::take_ledger_head`]. The take reads the last
 //! head it took, kept in the copy's folder; reads the cloud's head key and
 //! asks the ledger's snapshot at the copy's cloud origin, on a sync token
-//! from the copy's own source by the rule of each upgrade, its calls ended
-//! at the store's shut; and checks the snapshot's checkpoint before the
+//! from the copy's own source by the rule of each upgrade; and checks the snapshot's checkpoint before the
 //! copy: its signed note verifies under the verifier that weir makes from
 //! the head's origin and the key served, its origin is the copy's,
 //! `<domain>/Ledger/<store id>`, and its size is the snapshot's event
 //! (each-stores-log-is-proved-by-a-hash-tree). No call or setting takes a
-//! head unchecked. It then waits, within the tool's bound, for the copy's
-//! leader to hold the object's events up to the larger of the two heads'
-//! sizes, reads the copy's synced events in the log's order, with no event
+//! head unchecked. It then waits, for the shorter of the tool's bound and
+//! what is left of the take's limit, for the copy's leader to hold the
+//! object's events up to the larger of the two heads' sizes, reads the copy's synced events in the log's order, with no event
 //! of the host's own that waits to go, and judges the head.
+//!
+//! The take's three calls and its wait for the copy are one wait to its
+//! client, so they run as one group, to one limit, weir-bounded's
+//! [`TRY_FOR`], and to the store's shut, however long each call's own limit
+//! is (no-wait-on-another-tool-holds-a-resident-past-its-bounds,
+//! weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote).
 //!
 //! The judge of a head is one pure function over the copy's synced events,
 //! the last head's size and root, or none, and the new head's: it takes the
@@ -56,7 +61,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use time::OffsetDateTime;
+use tokio::time::{sleep, Instant};
 use weir_attach::{snapshot, tree_head_key, CallError, HeadWords};
+use weir_bounded::{grouped, Stopped, TRY_FOR};
 use weir_tree::{read_head, Event, TreeHash};
 
 use crate::restored::roots_of;
@@ -191,8 +198,8 @@ pub enum HeadError {
     /// in the store's health; the last head stays. Boxed, so that a take's
     /// answer stays small.
     Refused(Box<HeadRefusal>),
-    /// The copy did not hold the heads' events within the tool's bound, so
-    /// no head was taken and none refused; the last head stays.
+    /// The copy did not hold the heads' events within the wait, so no head
+    /// was taken and none refused; the last head stays.
     Behind {
         /// The store's id.
         store: String,
@@ -200,8 +207,18 @@ pub enum HeadError {
         held: u64,
         /// The number of the object's events that the heads need.
         needed: u64,
-        /// The bound of the wait.
+        /// How long the take waited: the shorter of the tool's bound and
+        /// what was left of the take's limit.
         within: Duration,
+    },
+    /// The take's calls were still going at the take's limit, so no head
+    /// was taken and none refused; the last head stays. A later take may
+    /// pass.
+    AtLimit {
+        /// The store's id.
+        store: String,
+        /// The limit of the take, its calls and its wait together.
+        limit: Duration,
     },
     /// The head that the cloud answered is not checked: its signed note
     /// does not verify under the key served, its origin is not the
@@ -269,6 +286,11 @@ impl fmt::Display for HeadError {
                 f,
                 "the ledger copy {store} held {held} of the object's events, and the heads need {needed}, after a wait of {}; it took no head and refused none",
                 weir_bounded::span(*within)
+            ),
+            HeadError::AtLimit { store, limit } => write!(
+                f,
+                "the take of a head of the ledger copy {store} was still going after {}, the most a take may wait, and was stopped; it took no head and refused none",
+                weir_bounded::span(*limit)
             ),
             HeadError::NotChecked { store, why } => write!(
                 f,
@@ -381,6 +403,19 @@ pub(crate) async fn take(
     words: &HeadWords,
     within: Duration,
 ) -> Result<HeadTake, HeadError> {
+    take_within(store, words, within, TRY_FOR).await
+}
+
+/// The take of `store`'s ledger head whose calls and wait for the copy run
+/// as one group to `limit`, which a test alone gives shorter than
+/// [`TRY_FOR`].
+pub(crate) async fn take_within(
+    store: &OpenStore,
+    words: &HeadWords,
+    within: Duration,
+    limit: Duration,
+) -> Result<HeadTake, HeadError> {
+    let begun = Instant::now();
     let id = store.id().to_string();
     let Some(side) = store.ledger_side() else {
         return Err(HeadError::NotALedgerCopy { store: id });
@@ -394,17 +429,17 @@ pub(crate) async fn take(
     let last = kept_head(store.folder(), &origin)?;
 
     // The key and the snapshot, at the copy's cloud origin.
-    let key = tree_head_key(side.origin, words, side.halt)
-        .await
-        .map_err(|error| HeadError::Call(Box::new(error)))?;
-    let token = side
-        .source
-        .token(&id, side.halt)
-        .await
-        .map_err(|error| HeadError::Call(Box::new(error)))?;
-    let answered = snapshot(side.origin, &token, side.halt)
-        .await
-        .map_err(|error| HeadError::Call(Box::new(error)))?;
+    let calls = async {
+        let key = tree_head_key(side.origin, words, side.halt).await?;
+        let token = side.source.token(&id, side.halt).await?;
+        let answered = snapshot(side.origin, &token, side.halt).await?;
+        Ok::<_, CallError>((key, answered))
+    };
+    let (key, answered) = match grouped(calls, sleep(limit), side.halt).await {
+        Ok(answered) => answered.map_err(|error| HeadError::Call(Box::new(error)))?,
+        Err(Stopped::AtLimit) => return Err(HeadError::AtLimit { store: id, limit }),
+        Err(Stopped::Halted) => return Err(HeadError::Shut { store: id }),
+    };
     let Some(answered) = answered.snapshot() else {
         return Ok(HeadTake::NoSnapshot);
     };
@@ -443,7 +478,8 @@ pub(crate) async fn take(
         note: note.to_string(),
     };
 
-    // The copy's events up to both heads.
+    // The copy's events up to both heads, in what is left of the limit.
+    let within = within.min(limit.saturating_sub(begun.elapsed()));
     let needed = size.max(last.as_ref().map_or(0, LedgerHead::size));
     let held = holding(&side, needed, within).await;
     if side.shut.is_cancelled() {
