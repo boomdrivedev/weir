@@ -150,6 +150,7 @@ pub mod kit;
 pub mod ledger_head;
 pub mod restored;
 pub mod run;
+pub mod serve;
 pub mod store;
 pub mod sync;
 pub mod tasks;

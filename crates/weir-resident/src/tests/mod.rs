@@ -48,6 +48,8 @@ mod new_set;
 #[cfg(feature = "kit")]
 mod restored;
 mod run;
+#[cfg(feature = "kit")]
+mod serve;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;

@@ -38,7 +38,7 @@
 //! (a-refused-push-waits-on-its-copy-and-is-shown).
 //!
 //! The tool's commits and those of its callers, which the resident serves
-//! (`serve`), take turns, each until the leader holds its
+//! ([`serve`](crate::serve)), take turns, each until the leader holds its
 //! events on disk and the session, whose tables the tool reads, has
 //! followed. The store's shut takes the turn too, so a commit that is being
 //! written ends first. A caller's commit is numbered for the leader's head
@@ -123,7 +123,7 @@ use livestore_core::{Event, Payload, SeqNum, SyncState};
 use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
 use livestore_sqlite::db::same_position;
 use livestore_sqlite::helper::with_savepoint;
-use livestore_sqlite::{materialize_event, state, EventQuery};
+use livestore_sqlite::{materialize_event, state, EventQuery, LeaderDb};
 use livestore_sync::{
     Leader, LeaderPushError, Params, RejectedPushError, ShutdownCause, Storage,
     SyncBackendConstructor,
@@ -736,7 +736,7 @@ impl std::error::Error for ReadError {}
 
 /// How many events of a store's log one read of a page asks for: the size
 /// of LiveStore's own pages of its log.
-const PAGE: usize = 100;
+pub(crate) const PAGE: usize = 100;
 
 /// The two folders of a tool, of which a store lies in one
 /// (a-history-that-only-its-host-holds-lives-in-the-data-folder). Named
@@ -1484,6 +1484,21 @@ impl OpenStore {
             .map(|(_, leader)| leader.clone())
     }
 
+    /// The leader's sync state as it changes, which holds no part of the
+    /// store open, or none once the store's shut has begun.
+    pub(crate) fn states(&self) -> Option<watch::Receiver<SyncState>> {
+        self.led().map(|(_, leader)| leader.sync_state())
+    }
+
+    /// Runs `read` on the leader's databases under their lock, told whether
+    /// the store has a backend, or gives none once the store's shut has
+    /// begun. The leader writes nothing meanwhile.
+    pub(crate) fn reads_log<T>(&self, read: impl FnOnce(&LeaderDb, bool) -> T) -> Option<T> {
+        let (_, leader) = self.led()?;
+        let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
+        Some(read(&db, self.health.is_some()))
+    }
+
     /// Holds the arguments `args` of the event `name` to the store's check
     /// alone, as its tool gives it.
     pub(crate) fn takes(&self, name: &str, args: &Value) -> Result<(), Refused> {
@@ -1652,8 +1667,6 @@ impl OpenStore {
     /// counted. Until the push the time that runs out is
     /// [`CommitAtError::Busy`], and none of the events is ever written,
     /// since a try that ends late pushes nothing.
-    // The resident's serving of its stores calls it, in `serve`.
-    #[allow(dead_code)]
     pub(crate) async fn commit_at(
         &self,
         events: Vec<(String, Value)>,
