@@ -37,6 +37,16 @@
 //! refused on the host and never waits on the copy as a refused push
 //! (a-refused-push-waits-on-its-copy-and-is-shown).
 //!
+//! The tool's commits and those of its callers, which the resident serves
+//! (`serve`), take turns, each until the leader holds its
+//! events on disk and the session, whose tables the tool reads, has
+//! followed. The store's shut takes the turn too, so a commit that is being
+//! written ends first. A caller's commit is numbered for the leader's head
+//! and pushed to the leader itself, which takes it only at that head, so a
+//! commit that names the last event its caller read writes nothing where
+//! another event came in between
+//! (each-resident-serves-its-stores-to-a-caller-on-the-host).
+//!
 //! A tool reads the events of its store's log by name, in the log's order,
 //! with each one's number, name and arguments
 //! ([`OpenStore::events`]). The log is the same whatever tables the
@@ -96,22 +106,33 @@
 
 use std::fmt;
 use std::fs::{File, OpenOptions, TryLockError};
+#[cfg(test)]
+use std::future::Future;
 use std::io;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures::StreamExt;
 use livestore::adapter::InMemoryAdapter;
 use livestore::{create_store, ClientSession, PullItem, Store, StoreOptions};
-use livestore_core::{Payload, SeqNum, SyncState};
+use livestore_core::{Event, Payload, SeqNum, SyncState};
 use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
-use livestore_sqlite::{state, EventQuery};
-use livestore_sync::{Leader, Storage, SyncBackendConstructor};
+use livestore_sqlite::db::same_position;
+use livestore_sqlite::helper::with_savepoint;
+use livestore_sqlite::{materialize_event, state, EventQuery};
+use livestore_sync::{
+    Leader, LeaderPushError, Params, RejectedPushError, ShutdownCause, Storage,
+    SyncBackendConstructor,
+};
 use livestore_sync_cf::make_ws_sync;
 use livestore_sync_cf::transport::ClientOptions;
 use serde_json::Value;
 use tokio::sync::watch;
+use tokio::time::{timeout, timeout_at, Instant};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::Origin;
@@ -163,9 +184,17 @@ pub const BUILD_TABLE: &str = "build";
 /// the store's single client, and each opening starts a new session.
 pub const SESSION: &str = "resident";
 
-/// How long a commit waits for the store's leader to write its events to
-/// disk.
+/// How long a commit waits for its turn, and then for the store's leader
+/// to write its events to disk. A caller's commit takes both within it.
 pub const HELD_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long shutdown waits for a commit that is being written to end.
+pub const COMMIT_ENDS_WITHIN: Duration = Duration::from_secs(5);
+
+/// How often a commit looks again at the store's session while the leader
+/// holds its events and the session, which follows the leader in the
+/// process with no event of its own, does not yet.
+const FOLLOWS_EVERY: Duration = Duration::from_millis(1);
 
 /// How long shutdown waits for LiveStore to release the store's databases
 /// and its lock on the event log, and how long an opening waits for that
@@ -514,6 +543,14 @@ pub enum CommitError {
         /// Why the leader stopped.
         cause: String,
     },
+    /// The commit's turn did not come in time: another commit to the store
+    /// was still being written. LiveStore took none of its events.
+    Busy {
+        /// The store's id.
+        store: String,
+        /// The time it was given.
+        within: Duration,
+    },
     /// The leader did not write the commit's events to disk in time.
     Unheld {
         /// The store's id.
@@ -553,6 +590,11 @@ impl fmt::Display for CommitError {
                 f,
                 "the leader of the store {store} stopped, so it holds no commit: {cause}"
             ),
+            CommitError::Busy { store, within } => write!(
+                f,
+                "the store {store} was still writing another commit after {} seconds, so LiveStore took none of this commit's events",
+                within.as_secs()
+            ),
             CommitError::Unheld { store, within } => write!(
                 f,
                 "the leader of the store {store} did not hold the commit within {} seconds",
@@ -567,6 +609,51 @@ impl fmt::Display for CommitError {
 }
 
 impl std::error::Error for CommitError {}
+
+/// The first event of a commit that does not fit the store as the cloud
+/// speaks it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Misfit {
+    /// The event's place in the commit, counted from 1.
+    pub(crate) at: usize,
+    /// The event's name.
+    pub(crate) event: String,
+    /// Why the event does not fit.
+    pub(crate) why: Unfit,
+}
+
+/// Why [`OpenStore::commit_at`] wrote none of a commit's events, but for
+/// [`CommitAtError::Unheld`], whose events may still be written. It holds
+/// no argument's value and no words of LiveStore's or of a materializer's,
+/// which can hold one (no-record-of-weirs-holds-a-secret).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum CommitAtError {
+    /// The store is shut, or its shut has begun.
+    Shut,
+    /// The store's restored history was refused.
+    Restore,
+    /// An event does not fit the store as the cloud speaks it.
+    Unfit(Misfit),
+    /// The store's tables cannot take an event.
+    Untaken {
+        /// The event's place in the commit, counted from 1.
+        at: usize,
+        /// The event's name.
+        event: String,
+    },
+    /// The store's last event is not the one that the commit names.
+    Moved {
+        /// The number of the store's last event.
+        last: i64,
+    },
+    /// The time ran out before the leader was given an event.
+    Busy,
+    /// The leader has the events and did not say in time that it holds
+    /// them.
+    Unheld,
+    /// The store's leader has stopped.
+    Stopped,
+}
 
 /// Why a store's shutdown returned while a lock in its folder was still
 /// held. The error names the folder.
@@ -842,7 +929,29 @@ pub struct OpenStore {
     halt: Halt,
     /// The loss that the store's opening recorded, or none.
     loss: Option<Loss>,
+    /// The turn of the commits to the store and of its shut.
+    pub(crate) turn: Turn,
+    /// The tool's tracker, which tracks each try of a caller's commit.
+    tasks: TaskTracker,
+    /// A call that a test runs in a caller's commit after the try of its
+    /// events and before their push to the leader.
+    #[cfg(test)]
+    pub(crate) after_try: Option<AfterTry>,
+    /// The time in which a test has a caller's commit answered.
+    #[cfg(test)]
+    pub(crate) answered_within: Duration,
 }
+
+/// The one turn of a store: a commit holds it until the leader holds its
+/// events and the session has followed, so that no commit is numbered on a
+/// head that another is about to move.
+pub(crate) type Turn = Arc<tokio::sync::Mutex<()>>;
+
+/// A call that a test runs with the store's leader, as
+/// [`OpenStore::after_try`] runs it.
+#[cfg(test)]
+pub(crate) type AfterTry =
+    Arc<dyn Fn(Leader) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
 
 /// What a store with the cloud as its backend reads its sync's health
 /// from, each kept from its opening, so that each outlasts the leader:
@@ -1052,6 +1161,12 @@ pub(crate) async fn open_with(
             builder
                 .storage(Storage::Folder(leader_folder.clone()))
                 .sync(sync.clone())
+                // One push is one transaction, however many events it
+                // holds, so a caller's events are written together.
+                .params(Params {
+                    local_push_batch_size: usize::MAX,
+                    ..Params::default()
+                })
         })),
         on_leader: Some(Arc::new(move |leader| {
             *keep.lock().expect("the leader's slot") = Some(leader.clone());
@@ -1094,9 +1209,11 @@ pub(crate) async fn open_with(
     });
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
+    let turn = Turn::default();
     let (ended_tx, ended) = watch::channel(None);
     tasks.spawn(end(
         parts.clone(),
+        turn.clone(),
         tasks.clone(),
         folder.clone(),
         lock,
@@ -1118,6 +1235,12 @@ pub(crate) async fn open_with(
         ended,
         halt,
         loss: None,
+        turn,
+        tasks: tasks.clone(),
+        #[cfg(test)]
+        after_try: None,
+        #[cfg(test)]
+        answered_within: HELD_WITHIN,
     };
     match opening.ledger_head {
         None => {
@@ -1367,6 +1490,43 @@ impl OpenStore {
         (self.spoken.check)(name, args)
     }
 
+    /// The store and its leader, or none once the store's shut has begun.
+    fn led(&self) -> Option<(Store, Leader)> {
+        if self.shut.is_cancelled() {
+            return None;
+        }
+        parts(&self.parts).clone()
+    }
+
+    /// The refusal of the store's restored history, where its proof refused
+    /// it.
+    fn restore_refusal(&self) -> Option<RestoreRefusal> {
+        self.health
+            .as_ref()
+            .and_then(|sources| sources.memory.restore_refusal())
+    }
+
+    /// Checks each of `events`, its name and its arguments, in order
+    /// against the store as the cloud speaks it, and gives the first that
+    /// fails.
+    fn fits<'a>(&self, events: impl Iterator<Item = (&'a str, &'a Value)>) -> Result<(), Misfit> {
+        for (at, (name, args)) in events.enumerate() {
+            check(
+                &self.spoken,
+                &self.client_id,
+                self.principal.as_deref(),
+                name,
+                args,
+            )
+            .map_err(|why| Misfit {
+                at: at + 1,
+                event: name.to_string(),
+                why,
+            })?;
+        }
+        Ok(())
+    }
+
     /// Commits `events` as one batch, all or none, and returns once the
     /// store's leader has written them to the event log in the store's
     /// folder. It waits only on the leader, never on the network. It fails,
@@ -1385,40 +1545,43 @@ impl OpenStore {
     /// shut store's refusal, with [`CommitError::Restore`], naming the
     /// refusal, and LiveStore takes none of its events
     /// (a-restored-history-syncs-only-once-the-ledgers-head-extends-it).
+    ///
+    /// The commits to a store take turns with one another and with those of
+    /// the tool's callers. A commit whose turn does not come within
+    /// [`HELD_WITHIN`] fails with [`CommitError::Busy`], and LiveStore takes
+    /// none of its events. One whose turn comes once the store's shut has
+    /// begun is refused as on a shut store.
     pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
         let store_id = || self.id.clone();
-        let taken = parts(&self.parts).clone();
-        let Some((store, leader)) = taken else {
-            return Err(CommitError::Refused {
-                store: store_id(),
-                why: "the store is shut".to_string(),
-            });
+        let shut = || CommitError::Refused {
+            store: store_id(),
+            why: "the store is shut".to_string(),
         };
-        if let Some(refusal) = self
-            .health
-            .as_ref()
-            .and_then(|sources| sources.memory.restore_refusal())
-        {
+        if self.led().is_none() {
+            return Err(shut());
+        }
+        if let Some(refusal) = self.restore_refusal() {
             return Err(CommitError::Restore {
                 store: store_id(),
                 refusal: Box::new(refusal),
             });
         }
-        for (at, event) in events.iter().enumerate() {
-            check(
-                &self.spoken,
-                &self.client_id,
-                self.principal.as_deref(),
-                event.name(),
-                event.args(),
-            )
-            .map_err(|why| CommitError::Unfit {
+        self.fits(events.iter().map(|event| (event.name(), event.args())))
+            .map_err(|Misfit { at, event, why }| CommitError::Unfit {
                 store: store_id(),
-                at: at + 1,
-                event: event.name().to_string(),
+                at,
+                event,
                 why,
             })?;
-        }
+        let Ok(_turn) = timeout(HELD_WITHIN, self.turn.lock()).await else {
+            return Err(CommitError::Busy {
+                store: store_id(),
+                within: HELD_WITHIN,
+            });
+        };
+        let Some((store, leader)) = self.led() else {
+            return Err(shut());
+        };
         let stopped = |cause: String| CommitError::Stopped {
             store: store_id(),
             cause,
@@ -1432,18 +1595,25 @@ impl OpenStore {
             store: store_id(),
             why: error.to_string(),
         })?;
-        let head = store.sync_processor().sync_state().local_head;
-        let held = tokio::time::timeout(HELD_WITHIN, async {
+        // The session keeps an event as waiting until the leader gives it
+        // back, at the number that the leader wrote it at, so a session with
+        // none waiting has followed a leader that holds them all, though
+        // the cloud's events came in between and moved their numbers.
+        let held = timeout(HELD_WITHIN, async {
             loop {
-                if states.borrow_and_update().local_head.compare(&head).is_ge() {
+                let leads = states.borrow_and_update().local_head;
+                let session = store.sync_processor().sync_state();
+                if session.pending.is_empty() {
                     return Ok(());
                 }
                 if let Some(cause) = causes.borrow_and_update().as_ref() {
                     return Err(cause.to_string());
                 }
+                let follows = leads.is_greater_than_or_equal(&session.local_head);
                 let gone = tokio::select! {
                     changed = states.changed() => changed.is_err(),
                     changed = causes.changed() => changed.is_err(),
+                    () = tokio::time::sleep(FOLLOWS_EVERY), if follows => false,
                 };
                 if gone {
                     return Err("its leader is gone".to_string());
@@ -1459,6 +1629,155 @@ impl OpenStore {
                 within: HELD_WITHIN,
             }),
         }
+    }
+
+    /// Commits a caller's `events`, each its name and its arguments, as
+    /// one, and gives their numbers in their order once the leader holds
+    /// them on disk and the session, whose tables the tool reads, has
+    /// followed. Where `last` is given, it writes them only where that is
+    /// the number of the store's last event as they are written, and
+    /// otherwise after whatever came
+    /// (each-resident-serves-its-stores-to-a-caller-on-the-host).
+    ///
+    /// It checks each event as [`OpenStore::commit`] does and tries them on
+    /// the leader's tables, since a materializer that fails in the leader
+    /// stops it for every caller. It then numbers them for the leader's
+    /// head and pushes them to the leader, which takes them only at that
+    /// head, in one transaction. So the leader itself holds the commit to
+    /// `last`, against the cloud's events too. A commit on the session, as
+    /// the tool's own, proves nothing about the head at which the leader
+    /// writes it, since LiveStore numbers the session's events again.
+    ///
+    /// It is answered within [`HELD_WITHIN`], its wait for its turn
+    /// counted. Until the push the time that runs out is
+    /// [`CommitAtError::Busy`], and none of the events is ever written,
+    /// since a try that ends late pushes nothing.
+    // The resident's serving of its stores calls it, in `serve`.
+    #[allow(dead_code)]
+    pub(crate) async fn commit_at(
+        &self,
+        events: Vec<(String, Value)>,
+        last: Option<i64>,
+    ) -> Result<Vec<i64>, CommitAtError> {
+        let deadline = Instant::now() + self.answered_within();
+        if self.led().is_none() {
+            return Err(CommitAtError::Shut);
+        }
+        if self.restore_refusal().is_some() {
+            return Err(CommitAtError::Restore);
+        }
+        self.fits(events.iter().map(|(name, args)| (name.as_str(), args)))
+            .map_err(CommitAtError::Unfit)?;
+        let _turn = timeout_at(deadline, self.turn.lock())
+            .await
+            .map_err(|_| CommitAtError::Busy)?;
+        let (store, leader) = self.led().ok_or(CommitAtError::Shut)?;
+        let mut states = leader.sync_state();
+        let mut causes = leader.shutdown_cause();
+        let pushed = loop {
+            if causes.borrow().is_some() {
+                return Err(CommitAtError::Stopped);
+            }
+            let head = states.borrow().local_head;
+            if last.is_some_and(|last| last != head.global) {
+                return Err(CommitAtError::Moved { last: head.global });
+            }
+            let batch = self.numbered(&events, head);
+            let untaken = |at: usize| CommitAtError::Untaken {
+                at,
+                event: events[at - 1].0.clone(),
+            };
+            let tried = {
+                let (leader, batch) = (leader.clone(), batch.clone());
+                self.tasks
+                    .spawn_blocking(move || tried(&leader, head, &batch))
+            };
+            match timeout_at(deadline, tried).await {
+                Ok(Ok(Tried::Taken)) => {}
+                Ok(Ok(Tried::Untaken(at))) => return Err(untaken(at)),
+                Ok(Ok(Tried::Moved)) => {
+                    moves_from(head, &mut states, &mut causes, deadline).await?;
+                    continue;
+                }
+                Ok(Err(_)) | Err(_) => return Err(CommitAtError::Busy),
+            }
+            #[cfg(test)]
+            if let Some(call) = &self.after_try {
+                call(leader.clone()).await;
+            }
+            if Instant::now() >= deadline {
+                return Err(CommitAtError::Busy);
+            }
+            let numbers: Vec<SeqNum> = batch.iter().map(|event| event.seq_num).collect();
+            match timeout_at(deadline, leader.push(batch)).await {
+                Ok(Ok(())) => break numbers,
+                Err(_) => return Err(CommitAtError::Unheld),
+                Ok(Err(LeaderPushError::Interrupted)) => {
+                    return Err(if self.shut.is_cancelled() {
+                        CommitAtError::Shut
+                    } else {
+                        CommitAtError::Stopped
+                    });
+                }
+                Ok(Err(LeaderPushError::Rejected(
+                    RejectedPushError::NonContiguousBatch {
+                        violation_index, ..
+                    }
+                    | RejectedPushError::NonMonotonicBatch {
+                        violation_index, ..
+                    },
+                ))) => return Err(untaken(violation_index + 1)),
+                // The leader took another event since its head was read, or
+                // has one waiting that it was given before.
+                Ok(Err(LeaderPushError::Rejected(
+                    RejectedPushError::LeaderAhead { .. }
+                    | RejectedPushError::StaleRebaseGeneration { .. },
+                ))) => moves_from(head, &mut states, &mut causes, deadline).await?,
+            }
+        };
+        // The events are written, so their numbers are the answer though
+        // the session does not follow in time.
+        if let Some(end) = pushed.last() {
+            let _ = timeout_at(deadline, async {
+                while !self.shut.is_cancelled()
+                    && !store.is_shutdown()
+                    && end.is_greater_than(&store.sync_processor().sync_state().local_head)
+                {
+                    tokio::time::sleep(FOLLOWS_EVERY).await;
+                }
+            })
+            .await;
+        }
+        Ok(pushed.into_iter().map(|number| number.global).collect())
+    }
+
+    /// The time in which a caller's commit is answered: [`HELD_WITHIN`].
+    fn answered_within(&self) -> Duration {
+        #[cfg(test)]
+        return self.answered_within;
+        #[cfg(not(test))]
+        HELD_WITHIN
+    }
+
+    /// `events` as this store's client writes them, numbered one after
+    /// another after `head`, in its generation.
+    fn numbered(&self, events: &[(String, Value)], head: SeqNum) -> Vec<Event> {
+        let mut before = head;
+        events
+            .iter()
+            .map(|(name, args)| {
+                let (seq_num, parent_seq_num) = before.next_pair(false, None);
+                before = seq_num;
+                Event {
+                    name: name.clone(),
+                    args: args.clone(),
+                    seq_num,
+                    parent_seq_num,
+                    client_id: self.client_id.clone(),
+                    session_id: SESSION.to_string(),
+                }
+            })
+            .collect()
     }
 
     /// Each event of the store's log whose name is one of `names`, in the
@@ -1733,9 +2052,85 @@ impl Drop for OpenStore {
     }
 }
 
+/// What a try of a commit's events on the leader's tables found.
+enum Tried {
+    /// The tables take each event.
+    Taken,
+    /// The tables cannot take the event at this place, counted from 1.
+    Untaken(usize),
+    /// The tables' head is not the one that the events are numbered after.
+    Moved,
+}
+
+/// The end of a try's savepoint, which rolls it back.
+enum TryEnds {
+    /// Each event was applied.
+    Applied,
+    /// An event was not.
+    Failed,
+}
+
+impl From<livestore_sqlite::Error> for TryEnds {
+    fn from(_: livestore_sqlite::Error) -> TryEnds {
+        TryEnds::Failed
+    }
+}
+
+/// Applies `events`, numbered after `head`, to the leader's tables in a
+/// savepoint and rolls it back, with no write to the log, under the
+/// leader's database lock. A push that the leader then takes starts from
+/// the same head, so from the same tables, and applies as it did here.
+///
+/// LiveStore gives a pending event that the cloud confirmed another
+/// generation in the leader's state than in its tables, so the two heads
+/// are compared by their place alone. A materializer that panics is caught
+/// here, since a panic under the lock would stop the leader.
+fn tried(leader: &Leader, head: SeqNum, events: &[Event]) -> Tried {
+    let db = leader.db().lock().unwrap_or_else(PoisonError::into_inner);
+    let tables = db.state_conn();
+    if !state::head(tables).is_ok_and(|at| same_position(at, head)) {
+        return Tried::Moved;
+    }
+    let mut at = 1;
+    let ends = catch_unwind(AssertUnwindSafe(|| {
+        with_savepoint(tables, || {
+            for (place, event) in events.iter().enumerate() {
+                at = place + 1;
+                materialize_event(tables, db.eventlog_conn(), db.schema(), event, true, None)?;
+            }
+            Err::<(), TryEnds>(TryEnds::Applied)
+        })
+    }));
+    match ends {
+        Ok(Err(TryEnds::Applied)) => Tried::Taken,
+        _ => Tried::Untaken(at),
+    }
+}
+
+/// Waits until the leader's head is no longer at the place of `head`, or
+/// until the leader stops, and refuses at `deadline` with
+/// [`CommitAtError::Busy`].
+async fn moves_from(
+    head: SeqNum,
+    states: &mut watch::Receiver<SyncState>,
+    causes: &mut watch::Receiver<Option<ShutdownCause>>,
+    deadline: Instant,
+) -> Result<(), CommitAtError> {
+    timeout_at(deadline, async {
+        tokio::select! {
+            _ = states.wait_for(|state| !same_position(state.local_head, head)) => {}
+            _ = causes.wait_for(Option::is_some) => {}
+        }
+    })
+    .await
+    .map_err(|_| CommitAtError::Busy)
+}
+
 /// The task that owns the shutdown of the store led in `folder`. It waits
 /// for `stop` or the tool's shut, whichever comes first, and marks
-/// shutdown as begun. Then it halts the store's calls, takes the store and
+/// shutdown as begun. Then it halts the store's calls, takes the store's
+/// turn, so that a commit that is being written ends and is answered, for
+/// at most [`COMMIT_ENDS_WITHIN`], takes the store and
 /// its leader out of the [`OpenStore`], drains the session, stops the
 /// leader, and waits for LiveStore to release the databases and its lock
 /// on the event log. Only then does it release `lock`.
@@ -1750,6 +2145,7 @@ impl Drop for OpenStore {
 /// `tasks`. The wait gives up after [`RELEASED_WITHIN`] on tokio's clock.
 async fn end(
     held: Parts,
+    turn: Turn,
     tasks: TaskTracker,
     folder: PathBuf,
     lock: File,
@@ -1764,7 +2160,9 @@ async fn end(
     }
     shut.cancel();
     halt.halt();
+    let ending = timeout(COMMIT_ENDS_WITHIN, turn.lock()).await;
     let taken = parts(&held).take();
+    drop(ending);
     let mut done = Ok(());
     if let Some((store, leader)) = taken {
         store.shutdown(None).await;

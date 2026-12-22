@@ -29,6 +29,8 @@ mod check;
 mod children;
 mod commit;
 #[cfg(feature = "kit")]
+mod commit_at;
+#[cfg(feature = "kit")]
 mod end;
 #[cfg(feature = "kit")]
 mod events;
