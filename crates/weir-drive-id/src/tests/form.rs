@@ -1,12 +1,14 @@
 //! The one form of a drive's id, which the host's `host.toml` files and a
 //! store's opening take, and its refusal in weir's words
 //! (a-rule-two-tools-apply-has-one-owner,
-//! a-store-of-a-drive-is-named-by-its-store-and-its-drive).
+//! a-store-of-a-drive-is-named-by-its-store-and-its-drive); and the one
+//! form of a store's name, which a store's opening and an adapter's
+//! declaration take.
 
 use proptest::prelude::*;
 
 use super::first_key;
-use crate::{is_drive_id, DriveId, NotADriveId};
+use crate::{is_drive_id, DriveId, NotADriveId, NotAStoreName, StoreName};
 
 /// The words in which weir refuses `drive` as a drive's id.
 fn words(drive: &str) -> String {
@@ -70,4 +72,40 @@ fn form_texts_that_are_no_drives_id() {
         DriveId::new("a/b").unwrap_err().to_string(),
         "the drive `a/b` is not a drive's id: letters, digits, `-` and `_`, and not empty"
     );
+}
+
+#[test]
+fn form_the_names_of_a_store() {
+    let longest = "n".repeat(32);
+    for name in ["n", "notes", "n0t3s", "ledger", longest.as_str()] {
+        assert_eq!(StoreName::new(name).unwrap().as_str(), name);
+    }
+}
+
+#[test]
+fn form_texts_that_are_no_stores_name() {
+    let long = "n".repeat(33);
+    for name in [
+        "",
+        "Notes",
+        "nOtes",
+        "notes_local",
+        "no-tes",
+        "7notes",
+        "notes ",
+        "né",
+        long.as_str(),
+    ] {
+        let refusal = StoreName::new(name).expect_err(name);
+        assert_eq!(
+            refusal,
+            NotAStoreName {
+                name: name.to_string()
+            }
+        );
+        assert_eq!(
+            refusal.to_string(),
+            format!("the store's name `{name}` is not one the cloud takes: 1 to 32 lowercase letters and digits, starting with a letter")
+        );
+    }
 }

@@ -182,30 +182,13 @@ pub const RELEASED_WITHIN: Duration = Duration::from_secs(5);
 /// LiveStore's lock, which another process can hold.
 const LOOKS_EVERY: Duration = Duration::from_millis(10);
 
-/// The longest store name the cloud accepts.
-const NAME_MOST: usize = 32;
+/// A store's name, in the one form that weir-drive-id owns and an adapter's
+/// declaration of its news takes too (a-rule-two-tools-apply-has-one-owner).
+pub use weir_drive_id::StoreName;
 
-/// A store's name in the form the cloud accepts: 1 to 32 lowercase letters
-/// and digits, starting with a letter.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoreName(String);
-
-impl StoreName {
-    /// Checks `name`, or refuses it by name.
-    pub fn new(name: &str) -> Result<StoreName, OpenError> {
-        let mut letters = name.chars();
-        let starts = letters.next().is_some_and(|c| c.is_ascii_lowercase());
-        let rest = letters.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
-        if starts && rest && name.len() <= NAME_MOST {
-            Ok(StoreName(name.to_string()))
-        } else {
-            Err(OpenError::Name(name.to_string()))
-        }
-    }
-
-    /// The name.
-    pub fn as_str(&self) -> &str {
-        &self.0
+impl From<weir_drive_id::NotAStoreName> for OpenError {
+    fn from(refusal: weir_drive_id::NotAStoreName) -> OpenError {
+        OpenError::Name(refusal.name)
     }
 }
 
@@ -222,7 +205,7 @@ impl From<weir_drive_id::NotADriveId> for OpenError {
 /// The id of the store `name` for the drive `drive`: `<name>_<drive>`
 /// (a-store-of-a-drive-is-named-by-its-store-and-its-drive).
 pub fn store_id(name: &StoreName, drive: &DriveId) -> String {
-    format!("{}_{}", name.0, drive.as_str())
+    format!("{}_{}", name.as_str(), drive.as_str())
 }
 
 /// A tool's build: its revision and what built it, the two parts of the
@@ -408,10 +391,9 @@ pub enum OpenError {
 impl fmt::Display for OpenError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            OpenError::Name(name) => write!(
-                f,
-                "the store's name `{name}` is not one the cloud takes: 1 to {NAME_MOST} lowercase letters and digits, starting with a letter"
-            ),
+            OpenError::Name(name) => {
+                weir_drive_id::NotAStoreName { name: name.clone() }.fmt(f)
+            }
             OpenError::Drive(drive) => weir_drive_id::NotADriveId {
                 drive: drive.clone(),
             }

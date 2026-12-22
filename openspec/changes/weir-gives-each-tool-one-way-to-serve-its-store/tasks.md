@@ -12,8 +12,8 @@ file for each file that a task names.
 
 ## 1. The name of a store, and an adapter's news
 
-- [ ] 1.1 `StoreName`, its form and its refusal move from `crates/weir-resident/src/store.rs` to `crates/weir-drive-id/src/form.rs` (design D12), with a test there of each name that the form takes and refuses. `weir-resident` re-exports `StoreName` at `store::StoreName` and gives the same `OpenError::Name`. The crate doc and the `Cargo.toml` description of `weir-drive-id` name the store's name. True when `devenv shell -- moon run drive-id:test-files -- tests::form` passes.
-- [ ] 1.2 `weir-resident` opens stores by the moved type. True when `devenv shell -- moon run resident:test-files -- tests::names` passes.
+- [x] 1.1 `StoreName`, its form and its refusal move from `crates/weir-resident/src/store.rs` to `crates/weir-drive-id/src/form.rs` (design D12), with a test there of each name that the form takes and refuses. `weir-resident` re-exports `StoreName` at `store::StoreName` and gives the same `OpenError::Name`. The crate doc and the `Cargo.toml` description of `weir-drive-id` name the store's name. True when `devenv shell -- moon run drive-id:test-files -- tests::form` passes.
+- [x] 1.2 `weir-resident` opens stores by the moved type. True when `devenv shell -- moon run resident:test-files -- tests::names` passes.
 - [ ] 1.3 `crates/weir-capture/src/declaration.rs` reads `news` as design D12 says, with the scenarios of adapter-contract's "A declaration can name the store whose news runs its adapter" as tests beside the file's others, the refusals as one table. `weir-capture` takes `weir-drive-id`, and each `moon.yml` that lists `/crates/weir-capture/**/*` among its inputs lists `/crates/weir-drive-id/**/*` and `/crates/weir-sign/**/*` too. The crate's docs of a declaration name the field and `a-channels-move-runs-each-source-that-reads-it-within-a-minute`. True when `devenv shell -- moon run capture:test-files -- declaration` passes.
 
 ## 2. The commit at the leader
