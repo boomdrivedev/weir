@@ -167,3 +167,67 @@ mod simple {
         );
     }
 }
+
+mod statechart {
+    use super::*;
+
+    /// A declaration of the statechart kind `name` with `fields`, its one
+    /// region starting in `initial` and holding the state `done`.
+    fn with_a_region(name: &str, fields: &str, initial: &str) -> String {
+        format!(
+            "[kinds.{name}]\ntitle = \"Persona test\"\n{fields}\n\n\
+             [kinds.{name}.regions.stages]\ninitial = \"{initial}\"\n\
+             states.done = {{ final = true }}\n\n"
+        )
+    }
+
+    // A statechart kind names its change reader by a plugin's name.
+
+    #[test]
+    fn a_statechart_kind_that_does_not_land_names_its_change_reader() {
+        let declaration = reads(&with_a_region(
+            "persona",
+            "change_reader = \"openspec\"",
+            "done",
+        ));
+        let persona = &declaration.statecharts["persona"];
+        assert!(!persona.lands);
+        assert_eq!(persona.change_reader.as_deref(), Some("openspec"));
+        assert!(persona.sections.is_empty());
+    }
+
+    #[test]
+    fn a_statechart_kinds_change_reader_that_is_no_plugins_name() {
+        let problems = refused(&format!(
+            "{}{}",
+            with_a_region("a", "change_reader = \"../change-reader.toml\"", "done"),
+            with_a_region("b", "change_reader = 3", "done"),
+        ));
+        assert_eq!(
+            fields(&problems),
+            ["kinds.a.change_reader", "kinds.b.change_reader"]
+        );
+        assert_eq!(
+            problems[0].reason,
+            format!("holds '.', and {A_PLUGINS_NAME_IS}")
+        );
+        assert!(problems[1].reason.starts_with(A_STRING), "{problems:?}");
+    }
+
+    #[test]
+    fn a_statechart_kinds_change_reader_is_refused_last() {
+        let problems = refused(&with_a_region(
+            "persona",
+            "change_reader = \"a b\"\nmax_landing_fixes = -1\nlands = true",
+            "nowhere",
+        ));
+        assert_eq!(
+            fields(&problems),
+            [
+                "kinds.persona.regions.stages.initial",
+                "kinds.persona.max_landing_fixes",
+                "kinds.persona.change_reader",
+            ]
+        );
+    }
+}
