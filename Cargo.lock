@@ -3693,6 +3693,7 @@ name = "weir-instance"
 version = "0.0.0"
 dependencies = [
  "jsonschema 0.60.1",
+ "proptest",
  "serde_json",
 ]
 
