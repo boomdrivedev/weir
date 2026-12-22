@@ -16,6 +16,7 @@ use nix::unistd::Pid;
 use process_wrap::tokio::ChildWrapper;
 use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::{oneshot, OwnedSemaphorePermit};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use weir_bounded::{span, Stopped, KILLED_FOR};
 
@@ -105,9 +106,9 @@ pub(super) struct Owned {
     pub pid: u32,
     /// How long the child has between `SIGTERM` and `SIGKILL`.
     pub grace: Duration,
-    /// The call's own limit, on tokio's clock; none for a child of an
-    /// earlier image.
-    pub limit: Option<Duration>,
+    /// When the call's limit passes, on tokio's clock; none for a child of
+    /// an earlier image, and for a limit past the clock's end.
+    pub until: Option<Instant>,
     /// Cancelled by a kit's watch at the child's limit on the system's
     /// clock.
     pub at_limit: CancellationToken,
@@ -140,11 +141,10 @@ pub(super) fn signal_group(pid: u32, signal: Signal) {
     let _ = killpg(Pid::from_raw(pid as i32), signal);
 }
 
-/// Sleeps for `limit`, or for ever where there is none. A limit past the
-/// clock's end is no panic: tokio's sleep then lasts decades.
-async fn until(limit: Option<Duration>) {
-    match limit {
-        Some(limit) => tokio::time::sleep(limit).await,
+/// Sleeps until `at`, or for ever where there is none.
+pub(super) async fn until(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
         None => std::future::pending().await,
     }
 }
@@ -164,7 +164,7 @@ pub(super) async fn own(mut held: Held, owned: Owned, stop: CancellationToken) {
         () = owned.at_limit.cancelled() => Why::Kill(Some(Stopped::AtLimit)),
         () = owned.end.cancelled() => Why::End(None),
         () = stop.cancelled() => Why::End(Some(Stopped::Halted)),
-        () = until(owned.limit) => Why::End(Some(Stopped::AtLimit)),
+        () = until(owned.until) => Why::End(Some(Stopped::AtLimit)),
     };
     let (status, stopped) = match why {
         Why::Itself(status) => (status, None),

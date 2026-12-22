@@ -31,8 +31,9 @@ use process_wrap::tokio::{CommandWrap, KillOnDrop, ProcessGroup};
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout};
 use tokio::runtime::Handle;
 use tokio::sync::{oneshot, watch, OwnedSemaphorePermit, Semaphore};
+use tokio::time::Instant;
 use tokio_util::sync::{CancellationToken, DropGuard};
-use weir_bounded::{end_group, taken, GRACE};
+use weir_bounded::{end_group, span, taken, GRACE};
 
 use crate::tasks::Tasks;
 
@@ -455,12 +456,31 @@ impl Children {
     /// Starts `call` as the leader of a new process group, with its input
     /// where it has one, killed whole where the child drops, with its
     /// record written before its exec, and held by an owner task on the
-    /// resident's tracker. Waits for a place under the tool's limit. Fails,
-    /// saying the resident stops, after the stop, and naming the folder
-    /// where the child did not start. The start holds the resident's
-    /// tracker from before it reads the stop, so that a stop that finds no
-    /// task waits for the child that starts meanwhile.
+    /// resident's tracker. Waits for a place under the tool's limit, and
+    /// that wait counts inside the call's own limit: where the limit passes
+    /// first, the start fails with [`io::ErrorKind::TimedOut`], naming the
+    /// child's word and the limit, and starts no process. Fails, saying the
+    /// resident stops, after the stop, and naming the folder where the
+    /// child did not start.
     pub async fn start(&self, call: Call) -> io::Result<Child> {
+        let (what, limit) = (call.what.clone(), call.limit);
+        self.begin(call).await?.map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!(
+                    "the child `{what}` did not start: it found no place within its limit of {}",
+                    span(limit)
+                ),
+            )
+        })
+    }
+
+    /// Starts `call` as [`Children::start`] says, or gives what stopped its
+    /// wait for a place. The start holds the resident's tracker from before
+    /// it reads the stop, so that a stop that finds no task waits for the
+    /// child that starts meanwhile.
+    async fn begin(&self, call: Call) -> io::Result<Result<Child, Stopped>> {
+        let until = Instant::now().checked_add(call.limit);
         let inner = &self.0;
         let what = call.what.clone();
         let stops = || {
@@ -476,6 +496,7 @@ impl Children {
         let permit = tokio::select! {
             biased;
             () = token.cancelled() => return Err(stops()),
+            () = owner::until(until) => return Ok(Err(Stopped::AtLimit)),
             permit = inner.permits.clone().acquire_owned() => permit.map_err(|_| stops())?,
         };
         let grace = call.grace();
@@ -514,6 +535,7 @@ impl Children {
             &what,
             Given {
                 limit: Some(limit),
+                until,
                 grace,
                 end: end.clone(),
                 dropped: dropped.clone(),
@@ -522,7 +544,7 @@ impl Children {
             },
         );
         drop(holding);
-        Ok(Child {
+        Ok(Ok(Child {
             pid,
             what,
             stdin,
@@ -532,7 +554,7 @@ impl Children {
             _dropped: dropped.drop_guard(),
             exit: exited,
             answer: None,
-        })
+        }))
     }
 
     /// Holds `leader`, the leader of the group `pid`, with an owner task on
@@ -551,7 +573,7 @@ impl Children {
             children: self.clone(),
             pid,
             grace: given.grace,
-            limit: given.limit,
+            until: given.until,
             at_limit,
             end: given.end,
             dropped: given.dropped,
@@ -625,12 +647,13 @@ impl Children {
     }
 }
 
-/// What an owner task is given beside its leader: the call's limit and
-/// grace, the handles of its [`Child`], its permit, and where its exit
+/// What an owner task is given beside its leader: the call's limit, when
+/// that limit passes, and its grace, the handles of its [`Child`], its permit, and where its exit
 /// goes. A child of an earlier image has none of the handles, no permit
 /// and no limit, since its record holds none: the stop ends it.
 struct Given {
     limit: Option<Duration>,
+    until: Option<Instant>,
     grace: Duration,
     end: CancellationToken,
     dropped: CancellationToken,
@@ -642,6 +665,7 @@ impl Default for Given {
     fn default() -> Given {
         Given {
             limit: None,
+            until: None,
             grace: GRACE,
             end: CancellationToken::new(),
             dropped: CancellationToken::new(),
