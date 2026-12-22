@@ -1,6 +1,7 @@
 //! A resident's run, as units in a scratch state folder with no process
 //! started: its start against the record of the newest version, its mark,
-//! its answer to a client's ask, and its end with its one line. A test
+//! its answer to a client's ask, its end with its one line, and its stop,
+//! which writes that line before it stops the resident's tasks. A test
 //! that reads a line's time runs the run's clock on a paused
 //! current-thread runtime, and each test's log is a shared buffer
 //! (resident-versions, resident-ends,
@@ -19,8 +20,9 @@ use proptest::prelude::*;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
-use crate::run::{Ask, Refused, Run, StartError, Why};
-use crate::tasks::Clock;
+use crate::kit::{self, Setup};
+use crate::run::{Ask, EndError, Refused, Run, StartError, Why};
+use crate::tasks::{Clock, Tasks};
 use crate::version::{reach, Newest, Reach, Version};
 
 use super::version::versions;
@@ -433,6 +435,110 @@ fn end_a_lines_form() {
             log.text(),
             "2026-12-12T05:53:31Z tool host: ends: error: the store's folder is gone\n"
         );
+    });
+}
+
+/// The bound of each stop, on the test's clock.
+const WITHIN: Duration = Duration::from_secs(15);
+
+/// `SIGTERM`, as a run's end names it.
+fn sigterm() -> Why {
+    Why::Signal(nix::libc::SIGTERM)
+}
+
+/// A task of `tasks` that waits, once its stop token is cancelled, for the
+/// word that the sender given back sends, and gives what `log` held as the
+/// token was cancelled.
+fn waits_for_a_word(
+    tasks: &Tasks,
+    log: &Log,
+) -> (
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<String>,
+) {
+    let (word, comes) = tokio::sync::oneshot::channel();
+    let log = log.clone();
+    let task = tasks.spawn(|stop| async move {
+        stop.cancelled().await;
+        let held = log.text();
+        let _ = comes.await;
+        held
+    });
+    (word, task)
+}
+
+/// Stops `run` on `SIGTERM` in a task of its own, once that stop waits.
+async fn stopping(run: Run, tasks: &Tasks) -> tokio::task::JoinHandle<crate::run::Stop> {
+    let tasks = tasks.clone();
+    let stopping = tokio::spawn(async move { run.stop(sigterm(), &tasks, WITHIN).await });
+    for _ in 0..16 {
+        tokio::task::yield_now().await;
+    }
+    assert!(!stopping.is_finished(), "the stop did not wait");
+    stopping
+}
+
+#[test]
+fn stop_that_waits_on_a_task() {
+    kit::run(Setup::default(), |kit| async move {
+        let (log, tasks) = (Log::default(), Tasks::new());
+        let run = start(kit.state(), "0.39.0", kit.clock(), &log).unwrap();
+        let (word, task) = waits_for_a_word(&tasks, &log);
+        let stopping = stopping(run, &tasks).await;
+        assert_eq!(log.last_words(), "ends: signal SIGTERM");
+        assert!(!files(kit.state()).contains_key("run"), "the mark is there");
+        word.send(()).expect("the task waits");
+        let stop = stopping.await.unwrap();
+        assert!(stop.line.is_ok(), "{stop:?}");
+        assert_eq!(stop.tasks, Ok(()));
+        let held = task.await.unwrap();
+        assert!(
+            held.ends_with("ends: signal SIGTERM\n"),
+            "the task was stopped before the line: {held:?}"
+        );
+    });
+}
+
+#[test]
+fn stop_of_a_resident_killed_meanwhile() {
+    kit::run(Setup::default(), |kit| async move {
+        let (log, tasks) = (Log::default(), Tasks::new());
+        let run = start(kit.state(), "0.39.0", kit.clock(), &log).unwrap();
+        let (_word, _task) = waits_for_a_word(&tasks, &log);
+        let stopping = stopping(run, &tasks).await;
+        // Killed: nothing of the run goes on.
+        stopping.abort();
+        assert!(stopping.await.unwrap_err().is_cancelled());
+        let next = start(kit.state(), "0.39.0", kit.clock(), &log).unwrap();
+        assert_eq!(log.lines().len(), 1, "{:?}", log.lines());
+        assert_eq!(log.last_words(), "ends: signal SIGTERM");
+        next.end(idle()).unwrap();
+    });
+}
+
+/// A log that takes no write.
+struct Full;
+
+impl Write for Full {
+    fn write(&mut self, _bytes: &[u8]) -> io::Result<usize> {
+        Err(io::Error::from(io::ErrorKind::StorageFull))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn stop_with_a_log_that_does_not_take_the_line() {
+    kit::run(Setup::default(), |kit| async move {
+        let tasks = Tasks::new();
+        let run = Run::start(kit.state(), NAME, "0.39.0", kit.clock(), Box::new(Full)).unwrap();
+        let task = tasks.spawn(|stop| async move { stop.cancelled().await });
+        let stop = run.stop(sigterm(), &tasks, WITHIN).await;
+        assert!(matches!(stop.line, Err(EndError::Log(_))), "{stop:?}");
+        assert_eq!(stop.tasks, Ok(()));
+        assert!(task.is_finished(), "the task runs on");
     });
 }
 

@@ -31,7 +31,7 @@ the module that it changes up to what the code now does.
 
 ## 4. The line as the stop begins
 
-- [ ] 4.1 `Run::stop` writes the line and removes the mark, then stops the tasks within the bound, and answers both as `Stop` (design, decision 8). The docs of `run.rs` say that a stop goes through it and a restart in place through `Run::end`. `src/tests/run.rs` holds `stop_that_waits_on_a_task`, `stop_of_a_resident_killed_meanwhile` and `stop_with_a_log_that_does_not_take_the_line`. True when `devenv shell -- moon run resident:test-files -- tests::run::stop` passes.
+- [x] 4.1 `Run::stop` writes the line and removes the mark, then stops the tasks within the bound, and answers both as `Stop` (design, decision 8). The docs of `run.rs` say that a stop goes through it and a restart in place through `Run::end`. `src/tests/run.rs` holds `stop_that_waits_on_a_task`, `stop_of_a_resident_killed_meanwhile` and `stop_with_a_log_that_does_not_take_the_line`. True when `devenv shell -- moon run resident:test-files -- tests::run::stop` passes.
 
 ## 5. The take of a ledger's head
 
