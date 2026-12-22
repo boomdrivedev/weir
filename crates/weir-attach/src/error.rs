@@ -156,7 +156,8 @@ pub enum CallError {
         origin: String,
         /// How its last try failed.
         failure: Failure,
-        /// How many tries the call sent, each under its policy.
+        /// How many tries the call sent, each under its policy: none where
+        /// its caller's halt ended the read of the host's key before them.
         tries: usize,
     },
 }
@@ -173,22 +174,26 @@ impl CallError {
     /// Whether the call failed in a way that passes, so a later call may
     /// succeed: only when the call was attempted and failed as `Halted`,
     /// `Stopped`, `Unreached` or `Busy`
-    /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff).
+    /// (an-unreachable-control-plane-is-tried-again-on-a-bounded-backoff),
+    /// or when the read of the host's key was stopped at its limit or by
+    /// its caller's halt.
     /// weir has tried the call again under its policy already
     /// (weirs-retry-policy-is-the-familys-backon), so a tool calls again on
     /// its own schedule, never at once. A refusal from the Worker, a host
     /// that is not attached, an unreadable `host.toml` or key, and an
     /// unreadable answer are not tried again within the call.
     pub fn is_tried_again(&self) -> bool {
-        matches!(
-            self.failure(),
-            Some(
+        match self {
+            CallError::Key(error) => error.passes(),
+            CallError::Failed { failure, .. } => matches!(
+                failure,
                 Failure::Halted
                     | Failure::Stopped { .. }
                     | Failure::Unreached(_)
                     | Failure::Busy { .. }
-            )
-        )
+            ),
+            _ => false,
+        }
     }
 
     /// The failure of a call of one try.

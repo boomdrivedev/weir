@@ -42,14 +42,14 @@ use tokio::sync::{oneshot, OnceCell};
 use weir_bounded::span;
 
 use crate::check::Spoken;
-use crate::children::{Call, Child, Children, Watcher};
+use crate::children::{Call, Child, Children, Halt, Watcher};
 use crate::store::{open, Build, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
 pub mod cloud;
 pub(crate) mod live;
 mod scripted;
-mod watch;
+pub(crate) mod watch;
 
 pub use cloud::Cloud;
 pub use scripted::{Answer, Called, Scripted};
@@ -57,8 +57,9 @@ pub use scripted::{Answer, Called, Scripted};
 use live::{Listed, Live};
 use watch::Watch;
 
-/// The limit of a test, and of each real child of a test, where its setup
-/// or its call gives none: 10 minutes on the system's clock.
+/// The limit of a test whose setup gives none, and the most that a real
+/// child of a test runs, however long its call's own limit: 10 minutes on
+/// the system's clock.
 pub const LIMIT: Duration = Duration::from_secs(10 * 60);
 
 /// The kit's limit on its children at one time, where its setup gives
@@ -306,7 +307,7 @@ impl Kit {
         while let Some(stop) = self.0.live.next() {
             let children = self.children().await;
             let what = stop.what().to_string();
-            match children.output(stop).await {
+            match children.output(stop, &Halt::default()).await {
                 Ok(ended) if ended.status.is_some_and(|status| status.success()) => {}
                 Ok(ended) => self.0.watch.fail(format!(
                     "the stop command `{what}` ended with {:?}: {}",
@@ -323,7 +324,7 @@ impl Kit {
         if let Some(children) = self.0.children.get() {
             children.kill_all();
         }
-        self.0.tasks.stop().await;
+        self.0.tasks.ended().await;
     }
 }
 

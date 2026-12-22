@@ -1,8 +1,17 @@
-//! A process group's ending: asked, given its grace, then killed
-//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+//! How a group ends: a process group is asked, given its grace, then
+//! killed, and a group of calls in its caller's process is dropped at its
+//! limit or its caller's halt
+//! (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
+//! weir-bounded-holds-the-familys-limit-for-a-call-to-a-remote).
 
+use std::future::{poll_fn, Future};
 use std::io;
+use std::pin::pin;
+use std::task::Poll;
 use std::time::{Duration, Instant};
+
+use crate::halt::Halt;
+use crate::run::Stopped;
 
 /// How often a group asked to end is looked at within its grace.
 const ASKED_LOOK: Duration = Duration::from_millis(50);
@@ -59,4 +68,33 @@ fn signal(group: i32, signal: libc::c_int) {
     unsafe {
         libc::killpg(group, signal);
     }
+}
+
+/// Runs `calls`, a group of calls that its caller makes in its own process,
+/// to one limit and one halt, whatever number of calls it holds. `at_limit`
+/// returns at the limit: the caller gives the timer, since the crate starts
+/// none (a-halt-can-be-awaited-on-tokios-notify). Gives the calls' answer,
+/// or what came first and ended them. The halt is read first, then the
+/// calls, then the limit, so a group begun with its halt set makes no call
+/// (an-in-process-call-to-a-remote-reads-its-halt-before-its-try). Where
+/// the halt or the limit ends the group, `calls` is dropped before this
+/// returns: the call in flight ends, and no later one begins.
+pub async fn grouped<T>(
+    calls: impl Future<Output = T>,
+    at_limit: impl Future<Output = ()>,
+    halt: &Halt,
+) -> Result<T, Stopped> {
+    let mut halted = pin!(halt.wait());
+    let mut calls = pin!(calls);
+    let mut at_limit = pin!(at_limit);
+    poll_fn(|cx| {
+        if halted.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Err(Stopped::Halted));
+        }
+        if let Poll::Ready(answer) = calls.as_mut().poll(cx) {
+            return Poll::Ready(Ok(answer));
+        }
+        at_limit.as_mut().poll(cx).map(|()| Err(Stopped::AtLimit))
+    })
+    .await
 }

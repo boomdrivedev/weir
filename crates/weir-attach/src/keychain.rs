@@ -24,23 +24,33 @@
 //! on a command line (no-record-of-weirs-holds-a-secret), and is read from
 //! its standard output into memory that is wiped. `security -i` reads 4096
 //! bytes of a line whole, and the bounds of a secret's names and length
-//! keep each line within it for a keychain at any path that macOS opens. Each run is waited on until
-//! it ends, without a thread (no-crate-keeps-state-or-outlives-its-call).
+//! keep each line within it for a keychain at any path that macOS opens.
 //! An error names the run and its exit status, never any of its input or
-//! output. A call to the cloud runs the read on its caller's runtime, once
-//! before its first try: tens of milliseconds, with no blocking task of the
-//! crate's own.
+//! output.
+//!
+//! The host's key is read through the child call that its caller gives
+//! ([`Runs`]), awaited, to its limit or its caller's halt, so the read
+//! blocks no thread of a resident's runtime
+//! (no-wait-on-another-tool-holds-a-resident-past-its-bounds): a store of
+//! host keys is made with that child call, by [`Keychain::keys`]. Every
+//! other run, the key's keep among them, is waited on until it ends,
+//! without a thread (no-crate-keeps-state-or-outlives-its-call).
 
 use std::ffi::OsString;
+use std::future::Future;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
+use weir_bounded::Halt;
 use weir_drive_id::DriveIdKey;
 use zeroize::Zeroizing;
 
 use crate::id_key::{IdKeyName, IdKeyStore};
 use crate::key::{HostKey, KeyError, KeyName};
+use crate::runs::{Runs, StoreRun, KEY_KEPT, KEY_READ_FOR};
 use crate::secret::{Secret, SecretName, SecretStore, MOST_SECRET_BYTES};
 use crate::systemd::SystemdCreds;
 
@@ -77,8 +87,14 @@ pub trait KeyStore: Send + Sync {
     fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError>;
 
     /// The key stored under `name`. `Ok(None)` when there is none, which
-    /// is not an error.
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError>;
+    /// is not an error. A store that runs a program for the read ends it at
+    /// `halt`, and fails with [`KeyError::Halted`]. The read is a boxed
+    /// future, so a store stays a trait object.
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>>;
 }
 
 /// The credential store for the operating system `os`, spelled as
@@ -86,18 +102,31 @@ pub trait KeyStore: Send + Sync {
 /// user's `systemd-creds` for `linux`, refused where it is older than
 /// systemd 256 or cannot be run. Any other operating system is refused by
 /// name, so no key is ever stored anywhere else
-/// (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
-pub fn credential_store_for(os: &str) -> Result<Box<dyn KeyStore>, KeyError> {
+/// (the-hosts-key-is-kept-only-in-the-hosts-credential-store). The store
+/// reads its key through `runs`, its caller's child call, and on Linux the
+/// ask of the version runs through it too, to its limit or `halt`.
+pub async fn credential_store_for(
+    os: &str,
+    runs: Arc<dyn Runs>,
+    halt: &Halt,
+) -> Result<Box<dyn KeyStore>, KeyError> {
     match os {
-        "macos" => Ok(Box::new(Keychain::default_keychain())),
-        "linux" => Ok(Box::new(SystemdCreds::for_user()?)),
+        "macos" => Ok(Box::new(Keychain::default_keychain().keys(runs))),
+        "linux" => {
+            let creds = SystemdCreds::for_user_through(runs.as_ref(), halt).await?;
+            Ok(Box::new(creds.keys(runs)))
+        }
         other => Err(KeyError::NoStore(other.to_string())),
     }
 }
 
-/// The credential store for the operating system this runs on.
-pub fn credential_store() -> Result<Box<dyn KeyStore>, KeyError> {
-    credential_store_for(std::env::consts::OS)
+/// The credential store for the operating system this runs on, as
+/// [`credential_store_for`] gives it.
+pub async fn credential_store(
+    runs: Arc<dyn Runs>,
+    halt: &Halt,
+) -> Result<Box<dyn KeyStore>, KeyError> {
+    credential_store_for(std::env::consts::OS, runs, halt).await
 }
 
 /// The macOS keychain: the user's default keychain, or one at a path.
@@ -118,6 +147,15 @@ impl Keychain {
     pub fn at(path: &Path) -> Keychain {
         Keychain {
             path: Some(path.to_path_buf()),
+        }
+    }
+
+    /// The store of host keys in this keychain, which reads each key
+    /// through `runs`, its caller's child call.
+    pub fn keys(&self, runs: Arc<dyn Runs>) -> KeychainKeys {
+        KeychainKeys {
+            keychain: self.clone(),
+            runs,
         }
     }
 
@@ -355,24 +393,63 @@ impl Keychain {
     }
 }
 
-impl KeyStore for Keychain {
-    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
-        let (args, input) = self.keep_run(name, key)?;
-        self.add(&args, &input)
-    }
+/// The store of host keys in a macOS keychain, made by [`Keychain::keys`].
+#[derive(Clone)]
+pub struct KeychainKeys {
+    keychain: Keychain,
+    runs: Arc<dyn Runs>,
+}
 
-    fn read(&self, name: &KeyName) -> Result<Option<HostKey>, KeyError> {
-        let Some(output) = self.find(&self.read_run(name)?)? else {
-            return Ok(None);
+impl KeychainKeys {
+    /// The key kept under `name`, read by one run through the store's child
+    /// call.
+    async fn read_key(&self, name: &KeyName, halt: &Halt) -> Result<Option<HostKey>, KeyError> {
+        let run = StoreRun {
+            what: FIND,
+            program: PathBuf::from(SECURITY),
+            args: self.keychain.read_run(name)?,
+            limit: KEY_READ_FOR,
+            kept: KEY_KEPT,
         };
+        let failed = |why: String| KeyError::Store {
+            run: FIND.to_string(),
+            why,
+        };
+        let end = self
+            .runs
+            .run(run, halt)
+            .await
+            .map_err(|error| failed(format!("could not be run: {}", error.kind())))?;
+        let status = end.exit(FIND, KEY_READ_FOR)?;
+        if status.code() == Some(NOT_FOUND) {
+            return Ok(None);
+        }
+        if !status.success() {
+            return Err(failed(format!("ended with {status}")));
+        }
+        let output = end.whole(FIND, KEY_KEPT)?;
         let text = std::str::from_utf8(&output).ok();
         match text.and_then(HostKey::from_hex) {
             Some(key) => Ok(Some(key)),
-            None => Err(KeyError::Store {
-                run: FIND.to_string(),
-                why: "gave an item that is not a host's key of 64 hex digits".to_string(),
-            }),
+            None => Err(failed(
+                "gave an item that is not a host's key of 64 hex digits".to_string(),
+            )),
         }
+    }
+}
+
+impl KeyStore for KeychainKeys {
+    fn keep(&self, name: &KeyName, key: &HostKey) -> Result<(), KeyError> {
+        let (args, input) = self.keychain.keep_run(name, key)?;
+        self.keychain.add(&args, &input)
+    }
+
+    fn read<'a>(
+        &'a self,
+        name: &'a KeyName,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
+        Box::pin(self.read_key(name, halt))
     }
 }
 

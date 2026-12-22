@@ -30,12 +30,11 @@ use weir_bounded::{Halt, TRY_FOR};
 
 use crate::bodies::v4;
 use crate::calls::ask_follow_releases;
-use crate::error::CallError;
-use crate::key::key_of;
+use crate::error::{Call, CallError};
 use crate::keychain::KeyStore;
 use crate::policy::Policy;
 use crate::statement::CallLabels;
-use crate::tokens::attached;
+use crate::tokens::{attached, key_for_call};
 
 /// A followed repository's releases on the follow's channel, as the cloud
 /// answered the read. It holds no credential.
@@ -265,7 +264,7 @@ pub(crate) async fn follow_releases_within(
     policy: &Policy,
 ) -> Result<FollowReleases, CallError> {
     let attachment = attached(path)?;
-    let key = key_of(path, &attachment, store)?;
+    let key = key_for_call(Call::FollowReleases, path, &attachment, store, halt).await?;
     ask_follow_releases(
         labels,
         &attachment.cloud_origin,

@@ -7,7 +7,7 @@ use std::process::Command;
 
 use nix::sys::signal::{kill, Signal};
 use nix::unistd::Pid;
-use weir_resident::children::{record, Call, Run};
+use weir_resident::children::{record, Call, Halt, Run};
 use weir_resident::kit::{self, Setup};
 
 use crate::helper::{SERVE, SERVER};
@@ -20,13 +20,23 @@ fn a_core_call_runs_its_child_on_the_edge() {
         let folder = children.folder().to_path_buf();
         let (version, held) = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let mut git = Command::new("git");
                 git.arg("--version");
-                let version = Run::output(&children, Call::new("git", git)).unwrap();
+                let version = Run::output(
+                    &children,
+                    Call::new("git", git, kit::LIMIT),
+                    &Halt::default(),
+                )
+                .unwrap();
                 let mut own = Command::new("sh");
                 own.args(["-c", "cat \"$0/$$\"", &folder.display().to_string()]);
-                let held = Run::output(&children, Call::new("git", own)).unwrap();
+                let held = Run::output(
+                    &children,
+                    Call::new("git", own, kit::LIMIT),
+                    &Halt::default(),
+                )
+                .unwrap();
                 (version, held)
             })
             .await;
@@ -51,10 +61,10 @@ fn a_core_call_that_holds_the_whole_blocking_pool_gets_its_answer() {
         let children = kit.children().await;
         let ended = kit
             .tasks()
-            .core(move || {
+            .core(move |_| {
                 let mut sh = Command::new("sh");
                 sh.args(["-c", "echo answered"]);
-                Run::output(&children, Call::new("sh", sh)).unwrap()
+                Run::output(&children, Call::new("sh", sh, kit::LIMIT), &Halt::default()).unwrap()
             })
             .await;
         assert!(
@@ -74,7 +84,10 @@ fn a_call_answers_though_a_process_that_left_its_group_keeps_its_output() {
         serve
             .args(["--exact", SERVE, "--ignored", "--test-threads=1", "-q"])
             .env(SERVER, &pid_file);
-        let ended = children.output(Call::new("server", serve)).await.unwrap();
+        let ended = children
+            .output(Call::new("server", serve, kit::LIMIT), &Halt::default())
+            .await
+            .unwrap();
         let server: i32 = std::fs::read_to_string(&pid_file).unwrap().parse().unwrap();
         let _ = kill(Pid::from_raw(server), Signal::SIGKILL);
         assert!(
