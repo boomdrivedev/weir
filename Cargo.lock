@@ -3654,6 +3654,7 @@ dependencies = [
  "tempfile",
  "time",
  "toml",
+ "weir-drive-id",
  "weir-policy",
 ]
 
