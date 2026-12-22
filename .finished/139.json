@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 139,
+  "branch": "bolt/weir-publishes-its-macos-archive",
+  "head": "890cf1815968f12ab87a13fbcefba7b3e33e55ee",
+  "from": {
+    "agent": "fix/weir-publishes-its-macos-archive-1",
+    "worktree": "fix/weir-publishes-its-macos-archive-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-publishes-its-macos-archive-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T07:01:31Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "f576be6d2a64be0a145f04698ea198a3b1795d2b",
+    "on": "9ddc58bcf6c63e8e4bd2f87cdb832797f66d5b13",
+    "submissions": [
+      139
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e6a36f13694a90e8cf80b37ecfe50aae1cdf5495",
+  "drive": "local",
+  "under_test_ms": 291000,
+  "span": "00-854d8c8b06962bac40b781cbd56da87f-9257ad2c64b865d2-01"
+}

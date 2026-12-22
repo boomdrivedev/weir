@@ -1,0 +1,33 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 138,
+  "branch": "bolt/weir-publishes-its-macos-archive",
+  "head": "ed597f2edcd9c3872ca13b4cfbe8d1d08c8f17a1",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T06:34:35Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "failed",
+  "tested": {
+    "combination": "54675ae0127fa89e4f593cef96ac0573b42ea053",
+    "on": "9ddc58bcf6c63e8e4bd2f87cdb832797f66d5b13",
+    "submissions": [
+      138
+    ]
+  },
+  "result": "failed",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 367000,
+  "runs_with_no_outcome": 7,
+  "span": "00-4ec455fd51095a38ca44d1c81c3b97d6-c5dd347aefaab103-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-22T06:41:08Z"
+  }
+}
