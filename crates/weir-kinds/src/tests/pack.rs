@@ -1725,3 +1725,52 @@ fn a_stage_that_proposes_is_a_case_of_its_own() {
     );
     assert_eq!(differences(name, &proposes), Vec::<String>::new());
 }
+
+/// A kind of each format that names its change reader reads with it, a
+/// package of one with its identity and its content hash too, and a kind of
+/// each format whose change reader is no plugin's name is refused naming
+/// the field
+/// (a-kind-names-its-change-reader-by-the-plugin-that-gives-it).
+#[test]
+fn the_cases_of_a_change_reader() {
+    let name = "every-field-of-a-kind";
+    let simple = case(name);
+    let kinds = declaration_expect(&simple).kinds.as_ref().unwrap();
+    assert_eq!(kinds["bump"].change_reader.as_deref(), Some("openspec"));
+    assert_eq!(differences(name, &simple), Vec::<String>::new());
+
+    let name = "every-field-of-a-statechart-kind";
+    let statechart = case(name);
+    let kinds = declaration_expect(&statechart)
+        .statecharts
+        .as_ref()
+        .unwrap();
+    assert_eq!(kinds["release"].change_reader.as_deref(), Some("openspec"));
+    assert_eq!(differences(name, &statechart), Vec::<String>::new());
+
+    let name = "a-package-of-a-kind-that-names-its-change-reader";
+    let packaged = case(name);
+    let expect = package_expect(&packaged);
+    assert_eq!(expect.identity.as_deref(), Some("acme/propose@1"));
+    assert!(expect.hash.is_some(), "{name}");
+    let kind = expect.kind.as_ref().unwrap();
+    assert_eq!(kind.change_reader.as_deref(), Some("openspec"));
+    assert_eq!(differences(name, &packaged), Vec::<String>::new());
+
+    let name = "a-change-reader-that-is-no-plugins-name";
+    let refusing = case(name);
+    let refused = declaration_expect(&refusing).refused.as_ref().unwrap();
+    let fields: Vec<_> = refused.iter().map(|r| r.field.as_str()).collect();
+    assert_eq!(
+        fields,
+        ["kinds.bump.change_reader", "kinds.persona.change_reader"],
+        "{name}"
+    );
+    for refusal in refused {
+        assert!(
+            refusal.reason_holds.starts_with("a plugin's name is "),
+            "{name}"
+        );
+    }
+    assert_eq!(differences(name, &refusing), Vec::<String>::new());
+}
