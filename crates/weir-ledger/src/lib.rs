@@ -18,13 +18,18 @@
 //! crates/weir-ledger/src/events`, run in weir's shell, writes the folder
 //! `events` again, and a test holds it to the generator's output byte for
 //! byte, so the crate's format task leaves the files as prettyplease laid
-//! them out. An event is read only once it passes its version's check
-//! (a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
+//! them out. An event is read without each property that its version in
+//! the pinned definition lacks, and only once the rest passes the
+//! version's check; the digest of an event, and the root of a head, are of
+//! the event as the log holds it, with each such property
+//! (a-reader-ignores-properties-its-pinned-set-lacks,
+//! a-stores-generated-event-is-checked-and-names-a-later-version-in-its-variant).
 //!
 //! A tool opens an account's copy through [`opening`]: the store `ledger`
 //! with the account's id in place of a drive's, the copy's schema of each
 //! event and no table of the ledger's, and the ledger as the cloud speaks
-//! it, each version that the pinned copy marks stable
+//! it, each event name of the generated Rust, which a test holds to the
+//! events of the versions that the pinned copy marks stable
 //! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
 //! each-tool-offers-only-schema-versions-the-cloud-speaks). The tool gives
 //! its build, and `weir-resident` adds the table `build` with the build's
@@ -88,7 +93,7 @@ mod teams;
 
 pub use heads::{Act, Counted, StoreHead};
 pub use keys::{Held, Part, Principal, StandingKey};
-pub use opening::{opening, schema, spoken, SPOKEN};
+pub use opening::{opening, schema, spoken};
 pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, Unread, Words};
 pub use teams::{Members, Standing, Team, Teams};
 

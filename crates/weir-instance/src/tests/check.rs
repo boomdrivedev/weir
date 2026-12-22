@@ -190,6 +190,20 @@ fn the_values_text_kept_out() {
 }
 
 #[test]
+fn a_property_that_the_file_lacks_checked() {
+    let value = written_with(json!({"colour": "red"}));
+    let refused = check(NOTES, "v1.NoteWritten", &value).unwrap_err();
+    assert_eq!(
+        refused,
+        failed("v1.NoteWritten", &[("", "additionalProperties")])
+    );
+    let text = refused.to_string();
+    let debug = format!("{refused:?}");
+    assert!(!text.contains("colour"), "{text}");
+    assert!(!debug.contains("colour"), "{debug}");
+}
+
+#[test]
 fn one_value_checked_twice() {
     let value = written_with(json!({"written_at": "soon"}));
     let first = check(NOTES, "v1.NoteWritten", &value);

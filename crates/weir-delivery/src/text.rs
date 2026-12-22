@@ -135,14 +135,19 @@ pub struct Time {
 
 impl Time {
     /// The time `text` writes, or a refusal naming `field` when it is not
-    /// RFC 3339 with its offset.
+    /// RFC 3339 with its offset, a `T` between its date and its time. The
+    /// `time` crate reads other characters there, which the `date-time` of
+    /// the records' definitions refuses.
     pub fn parse(text: &str, field: &str) -> Result<Time, Refusal> {
+        let between = text.as_bytes().get("2026-11-08".len());
         OffsetDateTime::parse(text, &Rfc3339)
+            .ok()
+            .filter(|_| matches!(between, Some(b'T' | b't')))
             .map(|at| Time {
                 text: text.to_string(),
                 at,
             })
-            .map_err(|_| {
+            .ok_or_else(|| {
                 Refusal::new(
                     field,
                     format!("`{text}` is not an RFC 3339 time with its offset"),

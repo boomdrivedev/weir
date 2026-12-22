@@ -4,6 +4,7 @@
 use crate::{Event, Number, Numbered};
 
 mod confirm;
+mod definitions;
 mod deliver;
 mod delivery;
 mod json;

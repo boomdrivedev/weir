@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A delivery handed over to one of its readers, by a way and when. It moves no reader's position.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "key", "reader", "by", "at"],
+  "properties": {
+    "format": {
+      "description": "The record's format and major.",
+      "type": "string",
+      "const": "weir-handover/1"
+    },
+    "key": {
+      "description": "The key of the delivery handed over. One line, never empty, with no space or tab at either end.",
+      "type": "string",
+      "pattern": "^[^ \\t\\r\\n]([^\\r\\n]*[^ \\t\\r\\n])?$"
+    },
+    "reader": {
+      "description": "The reader it was handed over to. One line, never empty, with no space or tab at either end.",
+      "type": "string",
+      "pattern": "^[^ \\t\\r\\n]([^\\r\\n]*[^ \\t\\r\\n])?$"
+    },
+    "by": {
+      "description": "The way it was handed over, as the deliverer names it. One line, never empty, with no space or tab at either end.",
+      "type": "string",
+      "pattern": "^[^ \\t\\r\\n]([^\\r\\n]*[^ \\t\\r\\n])?$"
+    },
+    "at": {
+      "description": "When it was handed over, by RFC 3339 with its offset.",
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

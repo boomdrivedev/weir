@@ -219,10 +219,10 @@ fn schema() -> SchemaBuilder {
         })
 }
 
-/// The test store as the cloud speaks it: each version of its generated
+/// The test store as the cloud speaks it: each event name of its generated
 /// Rust, its generated check, and no event that names its maker.
 const SPOKEN: Spoken = Spoken {
-    versions: test_store::VERSIONS,
+    names: test_store::NAMES,
     check: test_store::check,
     makers: &[],
 };
