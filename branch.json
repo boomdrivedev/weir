@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-publishes-its-file-for-macs",
+  "log": "sluice/log@1",
+  "base": "70398e5b59a526a0950bcd2ab444f00007d1020a",
+  "verified": false,
+  "window": 4,
+  "next_place": 10,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "70398e5b59a526a0950bcd2ab444f00007d1020a",
+  "made_from": "main",
+  "kept": "2026-12-23T19:13:32Z",
+  "pool_starts": {
+    "forge": [
+      5,
+      3,
+      6,
+      3,
+      6
+    ]
+  }
+}

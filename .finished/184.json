@@ -1,0 +1,30 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 184,
+  "branch": "bolt/weir-publishes-its-file-for-macs",
+  "head": "cda2b28d9241dea6833ce08324538d765e2a87f5",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T18:55:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "73dfe2d7ce80da557a0bd45e84fe7eff4d953861",
+    "on": "70398e5b59a526a0950bcd2ab444f00007d1020a",
+    "submissions": [
+      184
+    ]
+  },
+  "withdrawn": {
+    "by": "operator",
+    "at": "2026-12-23T18:59:09Z"
+  },
+  "under_test_ms": 136000,
+  "span": "00-9c1d9845df4aa80d64929af66b01a131-fa9591d660c56992-01"
+}

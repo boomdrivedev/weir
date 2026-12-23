@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 180,
+  "branch": "bolt/weir-publishes-its-file-for-macs",
+  "head": "21254fe5db009e22f7c85385ba10cad0f07ca0b3",
+  "from": {
+    "agent": "chore/weir-publishes-its-mac-archive",
+    "worktree": "chore/weir-publishes-its-mac-archive",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-publishes-its-mac-archive",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T18:32:00Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "b08bf6feb833d3520fca1d30d96fe890f2b9891b",
+    "on": "69cb5c1c5790d9baf6a5f2d7c9d524a2431997a5",
+    "submissions": [
+      180
+    ]
+  },
+  "result": "passed",
+  "landed_as": "70398e5b59a526a0950bcd2ab444f00007d1020a",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 1024000,
+  "span": "00-0b64f3ca84fc24557c1be27e3c56972d-8802deac7c796a08-01"
+}
