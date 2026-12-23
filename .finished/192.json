@@ -1,0 +1,22 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 192,
+  "branch": "bolt/weirs-kinds-name-their-change-reader",
+  "head": "15169662eeed3fdfb54bbbaa10f72636a1e6c4ba",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T20:11:42Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 4,
+  "state": "withdrawn",
+  "withdrawn": {
+    "by": "landing",
+    "at": "2026-12-23T20:28:57Z"
+  },
+  "span": "00-7d8eb95d3e9553a214d84a8f07256a4f-b8527934a06ba3d7-01"
+}

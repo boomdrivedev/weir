@@ -1,0 +1,33 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 188,
+  "branch": "bolt/weirs-kinds-name-their-change-reader",
+  "head": "5c473ae39e6c0cdad1fe9b225517e2622091335a",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T19:11:53Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 3,
+  "state": "conflict",
+  "conflict": {
+    "paths": [
+      "crates/weir-kinds/src/kinds.rs",
+      "crates/weir-kinds/src/statechart.rs",
+      "crates/weir-kinds/src/tests/pack.rs",
+      "openspec/specs/kinds/spec.md",
+      "openspec/specs/statechart-kinds/spec.md",
+      "pack/kinds/every-field-of-a-kind/case.toml"
+    ],
+    "with": []
+  },
+  "span": "00-bfa45830c4cd15cf0079048329c3f249-8658a9741cd528c9-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-23T19:12:59Z"
+  }
+}

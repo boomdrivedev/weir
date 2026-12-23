@@ -1,0 +1,32 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 168,
+  "branch": "bolt/weirs-kinds-name-their-change-reader",
+  "head": "78ec26bf18cdb833b5ab55e5aa1a5db154ebf387",
+  "from": {
+    "agent": "fix/weirs-kinds-name-their-change-reader--take-main-061eedd",
+    "worktree": "fix/weirs-kinds-name-their-change-reader--take-main-061eedd",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weirs-kinds-name-their-change-reader--take-main-061eedd",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T12:37:08Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "95bad95ede9befba3846c2649e39ba639670c427",
+    "on": "14a63bb7092bbabadbadde3cce2f69c32843a4b3",
+    "submissions": [
+      168
+    ]
+  },
+  "withdrawn": {
+    "by": "planner",
+    "at": "2026-12-23T13:04:35Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 1641000,
+  "runs_with_no_outcome": 63,
+  "span": "00-4a93bb2de5e78df9e4426d19dbd033b9-2a13ce64592cda94-01"
+}
