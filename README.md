@@ -24,7 +24,7 @@ conformance pack do that for the family's captures.
 
 | crate | what |
 |---|---|
-| `weir-capture` | The capture contract: its types and key rules, JSON in flight, recutils at rest, a sha256 content hash and the excerpt cut. |
+| `weir-capture` | The capture contract: its types and key rules, JSON in flight, recutils at rest, a sha256 content hash and the excerpt cut, and an adapter's declaration, which can name the store whose news runs it. |
 | `weir-signals` | The signal, move and item records, and the inbox's layout. |
 | `weir-adapters` | The folder drop, the meeting file and the signals-folder import. |
 | `weir-branch` | The one write protocol for a shared branch. |
@@ -38,7 +38,7 @@ conformance pack do that for the family's captures.
 | `weir-instance` | The one check of a value against its version: an event against the JSON Schema of its version in a store's schema, or a body against its schema of calls, with every limit and format of the file, fetching nothing, and a refusal that names each place and keyword and none of the value's text; and the read beside it, which leaves out each property that the file lacks, at any depth, and holds the rest to the file. |
 | `weir-attach` | A host's attachment to the cloud: `host.toml` read and written at its caller's path, the host's key kept in its credential store, and the attach, sync token and forge token calls to the cloud's Worker that the key signs. |
 | `weir-sign` | A person's act signed at the machine with their security key or a plain `ssh-ed25519` key through `ssh-keygen`, and the check of a security key's, a passkey's or a plain key's signature: the caller's namespace, SHA-512, the key, the signature and, for a security key's or a passkey's, the person present. It answers whether a touch signed the act. |
-| `weir-resident` | The resident's skeleton: a tool's store for a drive, in its own folder of the tool's state, its tables named by its tool's build, led by one process, committed to and shut once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, and synced with the store's object in the cloud while `host.toml` names its drive. |
+| `weir-resident` | The resident's skeleton: a tool's store for a drive, in its own folder of the tool's state, its tables named by its tool's build, led by one process, committed to and shut once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, synced with the store's object in the cloud while `host.toml` names its drive, and served to the other programs of its user on its host, on the resident's own Unix socket. |
 | `weir-ledger` | The reader of the host's copy of an account's ledger, for every tool that counts approvals: the ledger's events as weir's generator writes them from the published schema, the copy's opening, and each team of the account with its members at a moment, read from the copy's log whatever schema the tool opened it with. |
 | the conformance pack | Contract lines in, the records a host must write out. |
 

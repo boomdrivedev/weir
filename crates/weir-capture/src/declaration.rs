@@ -1,12 +1,16 @@
 //! An adapter's declaration: how it is started, the shape of its
-//! configuration, and the secrets it needs, by name. The shape is a JSON
-//! Schema, draft 2020-12 (the-eight-format-rulings-of-the-capture-contract).
+//! configuration, the secrets it needs, by name, and the store whose news
+//! runs it, where it names one. The shape is a JSON Schema, draft 2020-12
+//! (the-eight-format-rulings-of-the-capture-contract). weir reads the
+//! news, `news`, and the keeper of the schedule acts on it
+//! (a-channels-move-runs-each-source-that-reads-it-within-a-minute).
 
 use std::ffi::OsString;
 use std::fmt;
 use std::path::Path;
 
 use toml::{Table, Value};
+use weir_drive_id::{NotAStoreName, StoreName};
 
 /// The environment variable that names the file holding a run's
 /// configuration.
@@ -23,6 +27,11 @@ pub struct Declaration {
     /// The secrets' names; a declaration holds no secret's value
     /// (no-record-of-weirs-holds-a-secret).
     pub secrets: Vec<String>,
+    /// The name of the tool's store whose news runs the adapter, or none
+    /// where the declaration names none
+    /// (a-channels-move-runs-each-source-that-reads-it-within-a-minute). A
+    /// run's command line and its environment are the same with it.
+    pub news: Option<StoreName>,
 }
 
 /// How a run is started: the command line, and the names of the
@@ -82,7 +91,8 @@ fn refused(field: impl Into<String>, reason: impl Into<String>) -> DeclarationEr
 
 /// Every `[adapter.<name>]` table of `text`, in name order, each read
 /// whole; a table missing a field, or holding one of the wrong shape, is
-/// refused naming it. Every other table and field is ignored.
+/// refused naming it. `news` alone may be left out. Every other table and
+/// field is ignored.
 pub fn read_declarations(text: &str) -> Result<Vec<Declaration>, DeclarationError> {
     let table: Table = text.parse().map_err(|error| DeclarationError {
         field: None,
@@ -116,11 +126,25 @@ pub fn read_declarations(text: &str) -> Result<Vec<Declaration>, DeclarationErro
             if let Some(n) = secrets.iter().position(String::is_empty) {
                 return Err(refused(format!("{path}.secrets[{n}]"), "is empty"));
             }
+            let news = match adapter.get("news") {
+                None => None,
+                Some(news) => Some(
+                    news.as_str()
+                        .and_then(|news| StoreName::new(news).ok())
+                        .ok_or_else(|| {
+                            refused(
+                                format!("{path}.news"),
+                                format!("is not a store's name: {}", NotAStoreName::FORM),
+                            )
+                        })?,
+                ),
+            };
             Ok(Declaration {
                 name: name.clone(),
                 command,
                 config,
                 secrets,
+                news,
             })
         })
         .collect()
@@ -238,7 +262,69 @@ mod tests {
                 command: vec!["meetings".into(), "capture".into()],
                 config: "config.schema.json".into(),
                 secrets: vec!["MEETINGS_TOKEN".into()],
+                news: None,
             }]
+        );
+    }
+
+    /// The one declaration of `[adapter.versions]` with its three fields
+    /// and `more`.
+    fn versions(more: &str) -> Result<Declaration, DeclarationError> {
+        read_declarations(&format!(
+            r#"
+            [adapter.versions]
+            command = ["versions", "capture"]
+            config = "config.schema.json"
+            secrets = []
+            {more}
+            "#
+        ))
+        .map(|mut read| read.remove(0))
+    }
+
+    #[test]
+    fn a_declaration_that_names_a_store() {
+        let declaration = versions("news = \"notes\"").unwrap();
+        assert_eq!(declaration.name, "versions");
+        assert_eq!(declaration.news, Some(StoreName::new("notes").unwrap()));
+    }
+
+    #[test]
+    fn a_declaration_that_names_no_store() {
+        assert_eq!(versions("").unwrap().news, None);
+    }
+
+    #[test]
+    fn a_news_out_of_its_form() {
+        let long = format!("\"{}\"", "n".repeat(33));
+        for news in [
+            "\"\"",
+            "\"Notes\"",
+            "\"notes_local\"",
+            "\"7notes\"",
+            long.as_str(),
+            "[\"notes\"]",
+            "true",
+        ] {
+            let error = versions(&format!("news = {news}")).expect_err(news);
+            assert_eq!(
+                error.field.as_deref(),
+                Some("adapter.versions.news"),
+                "{news}"
+            );
+            assert_eq!(
+                error.to_string(),
+                "`adapter.versions.news` is not a store's name: 1 to 32 lowercase letters and digits, starting with a letter"
+            );
+        }
+    }
+
+    #[test]
+    fn a_run_of_an_adapter_with_news() {
+        let run = |declaration: Declaration| declaration.invocation(Path::new("/r/1"), Some("c9"));
+        assert_eq!(
+            run(versions("news = \"notes\"").unwrap()),
+            run(versions("").unwrap())
         );
     }
 

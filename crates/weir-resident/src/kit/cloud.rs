@@ -22,7 +22,8 @@
 //! its first events and the count that remains, and nothing after, answer
 //! each pull of a client with no more than a number of its first events
 //! and the count that remains, hold each push of a client with no
-//! answer, so its events wait on the client, refuse a number of a
+//! answer until the test lets them go, so its events wait on the client,
+//! refuse a number of a
 //! client's upgrades with a status, and take an event in place of one of
 //! its log, as a log that another history wrote. It records each upgrade,
 //! and each pull and each push that it takes, in their order.
@@ -159,6 +160,14 @@ struct State {
     past: HashMap<String, usize>,
     /// The tokens whose pushes the object holds with no answer.
     unpushed: HashSet<String>,
+    /// Each push that the object holds: its token, its socket, its id and
+    /// the push.
+    pushing: Vec<(
+        String,
+        mpsc::UnboundedSender<String>,
+        RequestId,
+        PushRequest,
+    )>,
     /// The tokens whose next upgrades the object refuses: how many more,
     /// and the status of each refusal.
     refusing: HashMap<String, (usize, u16)>,
@@ -387,9 +396,26 @@ impl Cloud {
     }
 
     /// Holds each push of the client of `token` with no answer, and takes
-    /// none of its events, so they wait on the client.
+    /// none of its events, so they wait on the client, until
+    /// [`Cloud::let_pushes_go`].
     pub fn hold_pushes_of(&self, token: &str) {
         self.state().unpushed.insert(token.to_string());
+    }
+
+    /// Answers each push of the client of `token` that the object holds, in
+    /// their order, and each later one, as it answers any push. A push
+    /// whose events the client numbered again since then no longer follows
+    /// the object's head, so the object answers that it is ahead.
+    pub fn let_pushes_go(&self, token: &str) {
+        let mut state = self.state();
+        state.unpushed.remove(token);
+        let (theirs, others) = std::mem::take(&mut state.pushing)
+            .into_iter()
+            .partition(|(of, ..)| of == token);
+        state.pushing = others;
+        for (_, out, id, push) in theirs {
+            taken(&mut state, token, &out, &id, push);
+        }
     }
 
     /// Refuses the next `count` upgrades of the client of `token` with
@@ -784,7 +810,7 @@ async fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
             }
             "SyncWsRpc.Push" => {
                 let push: PushRequest = serde_json::from_value(request.payload).unwrap();
-                pushed(&mut state, &token, &out, &request.id, push);
+                pushed(&mut state, &token, &out, request.id, push);
             }
             _ => {}
         }
@@ -859,16 +885,13 @@ fn answer(
     }
 }
 
-/// Takes a push whose first event follows the head, sends its events to
-/// each live pull, then lists each pull that waited on a push, closes each
-/// socket that the test has it close after a
-/// page, and then answers the push; otherwise answers that the object is
-/// ahead, and closes the socket where the test has it do so.
+/// Takes a push of the client of `token`: holds it where the test has the
+/// object hold this client's pushes, and otherwise answers it.
 fn pushed(
     state: &mut State,
     token: &str,
     out: &mpsc::UnboundedSender<String>,
-    id: &RequestId,
+    id: RequestId,
     push: PushRequest,
 ) {
     let numbers = push.batch.iter().map(|event| event.seq_num).collect();
@@ -876,8 +899,26 @@ fn pushed(
         .asks
         .push((token.to_string(), Asked::Push { numbers }));
     if state.unpushed.contains(token) {
+        state
+            .pushing
+            .push((token.to_string(), out.clone(), id, push));
         return;
     }
+    taken(state, token, out, &id, push);
+}
+
+/// Takes a push whose first event follows the head, sends its events to
+/// each live pull, then lists each pull that waited on a push, closes each
+/// socket that the test has it close after a
+/// page, and then answers the push; otherwise answers that the object is
+/// ahead, and closes the socket where the test has it do so.
+fn taken(
+    state: &mut State,
+    token: &str,
+    out: &mpsc::UnboundedSender<String>,
+    id: &RequestId,
+    push: PushRequest,
+) {
     let head = state.events.last().map_or(0, |event| event.seq_num);
     let parent = push
         .batch
