@@ -13,6 +13,7 @@ require = [
   "#check-fast",
   "weir:dist-x86_64-linux",
   "weir:dist-aarch64-linux",
+  "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
@@ -25,6 +26,7 @@ remote = "origin"
 [branches."bolt/*".systems_for]
 "weir:dist-x86_64-linux" = ["linux-x64"]
 "weir:dist-aarch64-linux" = ["linux-arm64"]
+"weir:dist-aarch64-darwin" = ["pool-macos-arm64"]
 
 [branches.main]
 require = [
@@ -32,6 +34,7 @@ require = [
   "#check-fast",
   "weir:dist-x86_64-linux",
   "weir:dist-aarch64-linux",
+  "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
@@ -47,9 +50,11 @@ reviews = 0
 [branches.main.systems_for]
 "weir:dist-x86_64-linux" = ["linux-x64"]
 "weir:dist-aarch64-linux" = ["linux-arm64"]
+"weir:dist-aarch64-darwin" = ["pool-macos-arm64"]
 
 [systems]
 macos-arm64 = { os = "macos", arch = "aarch64" }
+pool-macos-arm64 = { os = "macos", arch = "aarch64" }
 linux-x64 = { os = "linux", arch = "x86_64" }
 linux-arm64 = { os = "linux", arch = "aarch64" }
 
@@ -59,4 +64,4 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 [pools.forge]
 github = { workflow = ".github/workflows/sluice.yml" }
 signer = "forge"
-runners = { linux-x64 = "ubuntu-24.04" }
+runners = { pool-macos-arm64 = "macos-15", linux-x64 = "ubuntu-24.04" }

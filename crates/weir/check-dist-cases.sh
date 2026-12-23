@@ -1,6 +1,6 @@
 #!/bin/sh
 # weir:dist-cases: dist.sh's answer over each case of dist-cases/, one
-# folder for each kind of answer it gives, the two archives and each kind
+# folder for each kind of answer it gives, the three archives and each kind
 # of refusal, compared byte for byte with the case's said.txt
 # (wrong-input-is-one-table-of-cases-for-each-input). It builds nothing:
 # each case runs a copy of dist.sh in a scratch tree of its own, with
@@ -20,7 +20,9 @@
 #                     none;
 #   version           the line the built weir answers to --version;
 #   interpreter       whether readelf shows the built weir's INTERP
-#                     header.
+#                     header;
+#   libraries         the libraries otool shows the built weir to load,
+#                     none where the case leaves it out.
 # The cargo stand-in logs its arguments and the CARGO_ZIGBUILD_ZIG_PATH it
 # was given, and writes a weir that answers the case's line. A case's
 # answer is dist.sh's standard output and standard error as one stream,
@@ -177,6 +179,16 @@ echo '      [Requesting program interpreter: /lib/ld-musl-x86_64.so.1]'
 EOF
     echo "echo '  LOAD           0x0000000000000000 0x0000000000000000 0x0000000000000000'"
   } >"$tree/bin/readelf"
+  {
+    cat <<'EOF'
+#!/bin/sh
+[ "${1:-}" = -L ] || { echo "otool stand-in: $*" >&2 && exit 1; }
+echo "$2:"
+cat <<'LIBRARIES'
+EOF
+    jq -r '(.libraries // [])[] | "\t\(.) (compatibility version 1.0.0, current version 1.0.0)"' "$json"
+    echo LIBRARIES
+  } >"$tree/bin/otool"
   chmod +x "$tree/bin/"* "$tree/built/weir"
 
   code=0

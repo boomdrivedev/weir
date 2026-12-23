@@ -1,0 +1,30 @@
+# A package of a kind that names its change reader by the plugin that gives
+# it: the plugin is no part of the package, which holds the kind's prompt
+# alone beside `kind.toml`, and the content hash is over those two files
+# (a-kind-names-its-change-reader-by-the-plugin-that-gives-it,
+# a-package-holds-one-kind-whole-and-refers-to-nothing-outside-itself).
+satisfies = [52, 89, 92]
+
+[package]
+held = "acme/propose@1"
+
+[package.files]
+"kind.toml" = """
+[kinds.propose]
+change_reader = "openspec"
+
+[[kinds.propose.stages]]
+name = "propose"
+prompt = "prompts/propose.md"
+deliverables = ["change"]
+"""
+"prompts/propose.md" = "Propose the change the brief asks for.\n"
+
+[expect]
+identity = "acme/propose@1"
+hash = "sha256:c80a627c9c351dabe4bf7c5dcdb8c11cecebfe74345c72eca1267894ecd0f150"
+
+[expect.kind]
+version = 1
+change_reader = "openspec"
+stages = [{ name = "propose", end = "change" }]

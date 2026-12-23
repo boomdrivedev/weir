@@ -1,2 +1,2 @@
-release: release-cases/an-output-left-out/timber.toml: the component gives outputs = ["weir-x86_64-linux.tar.gz"], where it must give outputs = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz"]
+release: release-cases/an-output-left-out/timber.toml: the component gives outputs = ["weir-x86_64-linux.tar.gz", "weir-aarch64-darwin.tar.gz"], where it must give outputs = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz", "weir-aarch64-darwin.tar.gz"]
 exit 1

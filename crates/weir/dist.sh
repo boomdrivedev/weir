@@ -1,12 +1,13 @@
 #!/bin/sh
 # The archive of the weir command line for <system>, which the family's
-# jobs install on GitHub's Linux runners: `weir`, built for the system's
-# static musl target, --release --locked, in the target folder the task
-# names, and packed into crates/weir/dist/weir-<system>.tar.gz, the task's
+# jobs install on GitHub's runners and a person on a Mac: `weir`, built
+# for the system's target, static musl on Linux and aarch64-apple-darwin
+# on macOS, --release --locked, in the target folder the task names, and
+# packed alone into crates/weir/dist/weir-<system>.tar.gz, the task's
 # one output, which timber's publish takes from the cache entry the pool
 # pushed.
 #
-# `cargo zigbuild` builds it: zig links the static binary, with the zig and
+# `cargo zigbuild` builds it: zig links the binary, with the zig and
 # the cargo-zigbuild that .prototools lists, on a host and on a pool set
 # up by proto alike (the-linux-archives-build-with-zig-from-the-trees-pins).
 # Before it builds, it fails unless the zig and the cargo-zigbuild it would
@@ -17,17 +18,15 @@
 # of another system, naming both, and packs nothing. It fails unless the
 # binary it built names its revision
 # (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree) and
-# asks for no program interpreter, so each archive is static.
+# is linked as its system asks. A Linux binary asks for no program
+# interpreter, so it is static. A macOS binary cannot be static: it links
+# no library outside /usr/lib and /System, so it runs on any Mac of its
+# processor, with no Nix and no library of a package manager.
 #
-# It follows sluice's crates/sluice/dist.sh, which timber's
-# crates/timber/dist.sh copies, for the package weir and the two Linux
-# systems alone: a fix to one goes to each. It builds no macOS archive:
-# no macOS build of timber that timber-action takes can push one's cache
-# entry to timber's store, so a version that declared it would be refused.
-# The macOS archive comes back, built with `cargo build` and Apple's
-# toolchain as sluice's is, when timber publishes that build.
+# It follows timber's crates/timber/dist.sh, which follows sluice's
+# crates/sluice/dist.sh, for the package weir: a fix to one goes to each.
 #
-# Usage: sh crates/weir/dist.sh x86_64-linux|aarch64-linux
+# Usage: sh crates/weir/dist.sh x86_64-linux|aarch64-linux|aarch64-darwin
 set -eu
 
 fail() {
@@ -39,8 +38,9 @@ system=${1:-}
 case $system in
 x86_64-linux) target=x86_64-unknown-linux-musl ;;
 aarch64-linux) target=aarch64-unknown-linux-musl ;;
+aarch64-darwin) target=aarch64-apple-darwin ;;
 *)
-  echo "usage: sh crates/weir/dist.sh x86_64-linux|aarch64-linux" >&2
+  echo "usage: sh crates/weir/dist.sh x86_64-linux|aarch64-linux|aarch64-darwin" >&2
   exit 2
   ;;
 esac
@@ -48,6 +48,7 @@ esac
 # The host's system, as the archives name systems.
 case "$(uname -s) $(uname -m)" in
 "Darwin arm64") host=aarch64-darwin ;;
+"Darwin x86_64") host=x86_64-darwin ;;
 "Linux x86_64") host=x86_64-linux ;;
 "Linux aarch64" | "Linux arm64") host=aarch64-linux ;;
 *) host="$(uname -s) $(uname -m)" ;;
@@ -101,10 +102,25 @@ case $line in
 "weir revision "*) ;;
 *) fail "the weir it built says $line, where it names its revision; it packed nothing" ;;
 esac
-if readelf -l "$built/weir" | grep -q 'INTERP'; then
-  fail "weir for $system is linked dynamically, where a Linux archive's binary is static; it packed nothing"
-fi
+case $system in
+*-linux)
+  if readelf -l "$built/weir" | grep -q 'INTERP'; then
+    fail "weir for $system is linked dynamically, where a Linux archive's binary is static; it packed nothing"
+  fi
+  ;;
+*-darwin)
+  # otool names each library the binary loads on the lines after the
+  # binary's own.
+  said=$(otool -L "$built/weir") || fail "otool could not read weir for $system: $said"
+  outside=$(printf '%s\n' "$said" | sed -n '2,$s/^[[:space:]]*\([^[:space:]]*\) (.*$/\1/p' |
+    grep -v -e '^/usr/lib/' -e '^/System/') || true
+  [ -z "$outside" ] ||
+    fail "weir for $system links $(printf '%s' "$outside" | tr '\n' ' '), where a macOS archive's binary links only the system's libraries, under /usr/lib and /System; it packed nothing"
+  ;;
+esac
 
+# macOS's tar would pack the binary's extended attributes as a second file,
+# ._weir, but for COPYFILE_DISABLE.
 mkdir -p crates/weir/dist
-tar -czf "crates/weir/dist/weir-$system.tar.gz" -C "$built" weir
+COPYFILE_DISABLE=1 tar -czf "crates/weir/dist/weir-$system.tar.gz" -C "$built" weir
 echo "dist: crates/weir/dist/weir-$system.tar.gz holds weir: $line"
