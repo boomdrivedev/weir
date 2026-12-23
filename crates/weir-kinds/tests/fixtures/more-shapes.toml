@@ -18,7 +18,7 @@ name = ""
 prompt = 7
 deliverables = "commits"
 agents = ["claude"]
-wait = 1
+policy = 3
 quiet = "1.5h"
 on_fail = 3
 max_send_backs = -1
@@ -26,7 +26,7 @@ max_send_backs = -1
 [[kinds.stage-shapes.stages]]
 name = "review"
 prompt = "prompts/review.md"
-conversation = "yes"
+policy = "review"
 
 [[kinds.stage-shapes.stages]]
 name = "verify"

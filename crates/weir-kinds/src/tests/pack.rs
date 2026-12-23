@@ -1,9 +1,9 @@
 //! The pack's kinds cases, `pack/kinds/<case>/case.toml`, each of one form:
 //! a declaration and the kinds it reads into, each with its landing fix and
-//! its bound where it names them, and each stage with its end, its repeat,
-//! its hibernate and the kinds of claims it proposes, and the statechart
-//! kinds it reads into, each with its
-//! title, its regions and states and its states' parameters; a package held
+//! its bound where it names them, and each stage with its deliverable, its
+//! policy, its repeat, its hibernate and whether it asks for its
+//! repository's rules, and the statechart kinds it reads
+//! into, each with its title, its regions and states and its states' parameters; a package held
 //! at an identity, laid out in two folders, and the kind, identity and
 //! content hash it reads into, checked against a lock where the case names
 //! one; or a lock and the identities and hashes it records; or each field
@@ -20,8 +20,8 @@ use std::path::{Path, PathBuf};
 
 use crate::weir_engine::Region;
 use crate::{
-    read_elaboration, read_kinds, read_lock, read_package_dir, ContentHash, Declaration, End,
-    Identity, Kind, Package, ParamAgents, Params, Problem, StatechartKind,
+    read_elaboration, read_kinds, read_lock, read_package_dir, ContentHash, Declaration, Identity,
+    Kind, Package, ParamAgents, Params, Policy, Problem, Stage, StatechartKind,
 };
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -126,6 +126,9 @@ struct ExpectEntry {
 struct ExpectKind {
     version: u64,
     stages: Vec<ExpectStage>,
+    /// What its merges land as, as written; left out where the kind gives
+    /// none (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    lands_as: Option<String>,
     /// Its landing fix, the identity as spelled; left out where the kind
     /// names none
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
@@ -138,23 +141,48 @@ struct ExpectKind {
     unread: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+/// A stage as its case writes it, and as one read is spelled to be held
+/// against it.
+#[derive(Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExpectStage {
     name: String,
-    /// Its deliverable as the format spells it, or `conversation`.
-    end: String,
+    /// Its deliverable as the format spells it; left out where it has none.
+    end: Option<String>,
+    /// Who ends it as the format spells it; auto where the case leaves it
+    /// out (a-stages-end-takes-the-policy-auto-or-manual).
+    #[serde(default = "auto")]
+    policy: String,
     /// How it repeats as the format spells it; left out when it does not.
     repeat: Option<String>,
     /// Whether it hibernates, as written; left out where the case's stage
     /// leaves it out
     /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     hibernate: Option<bool>,
-    /// The kinds of claims it proposes, as written; empty where the case's
-    /// stage leaves it out
-    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+    /// Whether it asks for its repository's rules; false where the case
+    /// leaves it out
+    /// (a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository).
     #[serde(default)]
-    proposes: Vec<String>,
+    repository_rules: bool,
+}
+
+/// The policy a case leaves out.
+fn auto() -> String {
+    Policy::Auto.to_string()
+}
+
+impl ExpectStage {
+    /// The stage read, spelled as a case writes it.
+    fn spelling(stage: &Stage) -> Self {
+        Self {
+            name: stage.name.clone(),
+            end: stage.deliverable.as_ref().map(ToString::to_string),
+            policy: stage.policy.to_string(),
+            repeat: stage.repeat.map(|repeat| repeat.to_string()),
+            hibernate: stage.hibernate,
+            repository_rules: stage.repository_rules,
+        }
+    }
 }
 
 /// A statechart kind as its case writes it.
@@ -165,6 +193,9 @@ struct ExpectStatechart {
     title: String,
     /// Its label; left out where the kind names none.
     label: Option<String>,
+    /// What its merges land as, as written; left out where the kind gives
+    /// none (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    lands_as: Option<String>,
     /// Its landing fix, the identity as spelled; left out where the kind
     /// names none
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
@@ -211,8 +242,9 @@ struct ExpectState {
 
 /// A state's stage-template parameters as its case writes them, each left
 /// out where the state gives none: its agents spelled `entries <n>` or
-/// `rule <rule>`, its join, send-back and bound, and its deliverables as
-/// the format spells them.
+/// `rule <rule>`, its join, send-back and bound, its policy, auto when left
+/// out, its deliverables as the format spells them, and whether it asks for
+/// its repository's rules, false when left out.
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExpectParams {
@@ -220,7 +252,11 @@ struct ExpectParams {
     join: Option<String>,
     on_fail: Option<String>,
     max_send_backs: Option<u64>,
+    #[serde(default = "auto")]
+    policy: String,
     deliverables: Option<Vec<String>>,
+    #[serde(default)]
+    repository_rules: bool,
 }
 
 impl ExpectParams {
@@ -234,10 +270,12 @@ impl ExpectParams {
             join: params.join.map(|join| join.to_string()),
             on_fail: params.on_fail.clone(),
             max_send_backs: params.max_send_backs,
+            policy: params.policy.to_string(),
             deliverables: params
                 .deliverables
                 .as_ref()
                 .map(|all| all.iter().map(ToString::to_string).collect()),
+            repository_rules: params.repository_rules,
         }
     }
 }
@@ -377,14 +415,6 @@ fn cases() -> Vec<(String, Case)> {
             (name, case)
         })
         .collect()
-}
-
-/// A stage's end as the case spells it.
-fn spelled(end: &End) -> String {
-    match end {
-        End::Deliverable(deliverable) => deliverable.to_string(),
-        End::Conversation => "conversation".to_string(),
-    }
 }
 
 /// The declaration read, its elaboration sections with it, as whoever runs
@@ -677,51 +707,18 @@ fn lock_differences(name: &str, text: &str, expect: &ExpectLock) -> Vec<String> 
 fn kind_differences(name: &str, kind: &Kind, expected: &ExpectKind) -> Vec<String> {
     let mut said = Vec::new();
     let kind_name = &kind.name;
-    let stages: Vec<(String, String, Option<String>, Option<bool>)> = kind
-        .stages
-        .iter()
-        .map(|stage| {
-            (
-                stage.name.clone(),
-                spelled(&stage.end),
-                stage.repeat.map(|repeat| repeat.to_string()),
-                stage.hibernate,
-            )
-        })
-        .collect();
-    let expected_stages: Vec<(String, String, Option<String>, Option<bool>)> = expected
-        .stages
-        .iter()
-        .map(|stage| {
-            (
-                stage.name.clone(),
-                stage.end.clone(),
-                stage.repeat.clone(),
-                stage.hibernate,
-            )
-        })
-        .collect();
-    if kind.version != expected.version || stages != expected_stages {
+    let stages: Vec<ExpectStage> = kind.stages.iter().map(ExpectStage::spelling).collect();
+    if kind.version != expected.version || stages != expected.stages {
         said.push(format!(
             "{name}: reads {kind_name}@{} with {stages:?}, and the case expects \
-             {kind_name}@{} with {expected_stages:?}",
-            kind.version, expected.version
+             {kind_name}@{} with {:?}",
+            kind.version, expected.version, expected.stages
         ));
     }
-    let proposes: Vec<(&str, &[String])> = kind
-        .stages
-        .iter()
-        .map(|stage| (stage.name.as_str(), stage.proposes.as_slice()))
-        .collect();
-    let expected_proposes: Vec<(&str, &[String])> = expected
-        .stages
-        .iter()
-        .map(|stage| (stage.name.as_str(), stage.proposes.as_slice()))
-        .collect();
-    if proposes != expected_proposes {
+    if kind.lands_as != expected.lands_as {
         said.push(format!(
-            "{name}: reads {kind_name} with proposes {proposes:?}, and the case expects \
-             proposes {expected_proposes:?}"
+            "{name}: reads {kind_name} with lands_as {:?}, and the case expects lands_as {:?}",
+            kind.lands_as, expected.lands_as
         ));
     }
     let landing_fix = kind.landing_fix.as_ref().map(ToString::to_string);
@@ -779,6 +776,11 @@ fn statechart_differences(
         format!("{:?}", expected.label),
     );
     differs(
+        "lands_as",
+        format!("{:?}", kind.lands_as),
+        format!("{:?}", expected.lands_as),
+    );
+    differs(
         "landing_fix",
         format!("{:?}", kind.landing_fix.as_ref().map(ToString::to_string)),
         format!("{:?}", expected.landing_fix),
@@ -829,9 +831,19 @@ fn statechart_differences(
                 format!("{:?}", expects.max_send_backs),
             );
             differs(
+                &format!("{at}.policy"),
+                format!("{:?}", read.policy),
+                format!("{:?}", expects.policy),
+            );
+            differs(
                 &format!("{at}.deliverables"),
                 format!("{:?}", read.deliverables),
                 format!("{:?}", expects.deliverables),
+            );
+            differs(
+                &format!("{at}.repository_rules"),
+                read.repository_rules.to_string(),
+                expects.repository_rules.to_string(),
             );
         }
     }
@@ -1259,12 +1271,24 @@ fn the_cases_of_a_statechart_kind_beside_a_simple_kind_and_a_transition_to_no_st
     assert_eq!(read(text), read(&fixture), "{name}");
     let kinds = expect.kinds.as_ref().unwrap();
     assert_eq!(kinds.keys().collect::<Vec<_>>(), ["bump"]);
-    let stages: Vec<(&str, &str)> = kinds["bump"]
+    let stages: Vec<(&str, Option<&str>, &str)> = kinds["bump"]
         .stages
         .iter()
-        .map(|stage| (stage.name.as_str(), stage.end.as_str()))
+        .map(|stage| {
+            (
+                stage.name.as_str(),
+                stage.end.as_deref(),
+                stage.policy.as_str(),
+            )
+        })
         .collect();
-    assert_eq!(stages, [("code", "commits"), ("review", "conversation")]);
+    assert_eq!(
+        stages,
+        [
+            ("code", Some("commits"), "auto"),
+            ("review", None, "manual")
+        ]
+    );
     let statecharts = expect.statecharts.as_ref().unwrap();
     assert_eq!(statecharts.keys().collect::<Vec<_>>(), ["persona"]);
     let persona = &statecharts["persona"];
@@ -1414,44 +1438,18 @@ declaration = """
 [[kinds.talk.stages]]
 name = "draft"
 prompt = "prompts/talk-draft.md"
-conversation = true
+policy = "manual"
 """
 
 [expect.kinds.talk]
 version = 1
-stages = [{ name = "draft", end = "conversation", hibernate = true }]
+stages = [{ name = "draft", policy = "manual", hibernate = true }]
 "#;
     let case = read_case("wrong-hibernate", text).unwrap();
     assert_eq!(
         differences("wrong-hibernate", &case),
         [
-            r#"wrong-hibernate: reads talk@1 with [("draft", "conversation", None, None)], and the case expects talk@1 with [("draft", "conversation", None, Some(true))]"#,
-        ]
-    );
-}
-
-#[test]
-fn a_case_whose_stage_differs_in_what_it_proposes_is_named() {
-    // What a stage proposes is held against the stage read, a stage the case
-    // expects with `proposes` left out being one read proposing none.
-    let text = r#"
-satisfies = [53]
-declaration = """
-[[kinds.talk.stages]]
-name = "draft"
-prompt = "prompts/talk-draft.md"
-conversation = true
-"""
-
-[expect.kinds.talk]
-version = 1
-stages = [{ name = "draft", end = "conversation", proposes = ["decision"] }]
-"#;
-    let case = read_case("wrong-proposes", text).unwrap();
-    assert_eq!(
-        differences("wrong-proposes", &case),
-        [
-            r#"wrong-proposes: reads talk with proposes [("draft", [])], and the case expects proposes [("draft", ["decision"])]"#,
+            r#"wrong-hibernate: reads talk@1 with [ExpectStage { name: "draft", end: None, policy: "manual", repeat: None, hibernate: None, repository_rules: false }], and the case expects talk@1 with [ExpectStage { name: "draft", end: None, policy: "manual", repeat: None, hibernate: Some(true), repository_rules: false }]"#,
         ]
     );
 }
@@ -1616,37 +1614,99 @@ fn a_stage_that_hibernates_is_a_case_of_its_own() {
     assert_eq!(differences(name, &hibernates), Vec::<String>::new());
 }
 
-/// A stage that proposes and one that proposes none, a case of its own.
+/// One kind written in both formats, a case of its own: each stage and the
+/// state of its name read with the same policy, deliverable and answer on
+/// the repository's rules, and the two kinds land alike
+/// (a-stages-end-takes-the-policy-auto-or-manual).
 #[test]
-fn a_stage_that_proposes_is_a_case_of_its_own() {
-    let name = "a-stage-that-proposes";
-    let proposes = case(name);
-    let cites: Vec<i64> = proposes
-        .satisfies
-        .iter()
-        .filter_map(toml::Value::as_integer)
-        .collect();
-    assert_eq!(cites, [53, 58]);
-    let kinds = declaration_expect(&proposes).kinds.as_ref().unwrap();
-    let expected: Vec<_> = kinds["study"]
-        .stages
-        .iter()
-        .map(|stage| (stage.name.as_str(), stage.proposes.clone()))
-        .collect();
+fn one_kind_in_both_formats_reads_alike() {
+    let name = "one-kind-in-both-formats";
+    let both = case(name);
+    assert_eq!(differences(name, &both), Vec::<String>::new());
+    let Form::Declaration { text, .. } = &both.form else {
+        panic!("{name}: a declaration's case");
+    };
+    let declaration = read(text).unwrap();
+    let simple = &declaration.kinds["change"];
+    let chart = &declaration.statecharts["change-chart"];
+    assert_eq!((simple.lands, chart.lands), (true, true));
+    assert_eq!(simple.lands_as.as_deref(), Some("feat"));
+    assert_eq!(simple.lands_as, chart.lands_as);
+
+    let stages: Vec<&str> = simple.stages.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(stages, ["propose", "rule", "talk", "apply"]);
+    assert_eq!(chart.params.len(), stages.len());
+    for stage in &simple.stages {
+        let params = &chart.params[&format!("stages.{}", stage.name)];
+        assert_eq!(stage.policy, params.policy, "{}", stage.name);
+        assert_eq!(
+            stage.deliverable.as_slice(),
+            params.deliverables.as_deref().unwrap_or_default(),
+            "{}",
+            stage.name
+        );
+        assert_eq!(
+            stage.repository_rules, params.repository_rules,
+            "{}",
+            stage.name
+        );
+    }
+}
+
+#[test]
+fn a_case_that_differs_in_each_key_of_a_stages_end_is_named() {
+    // Each key is held against what is read, in each format, and what a case
+    // leaves out is what the format reads for it.
+    let text = r#"
+satisfies = [53, 94]
+declaration = """
+[kinds.simple]
+lands = true
+lands_as = "feat"
+
+[[kinds.simple.stages]]
+name = "propose"
+prompt = "prompts/propose.md"
+deliverables = ["change"]
+policy = "manual"
+repository_rules = true
+
+[kinds.chart]
+title = "Chart"
+lands = true
+lands_as = "feat"
+
+[kinds.chart.regions.main]
+initial = "propose"
+states.propose.params = { deliverables = ["change"], policy = "manual", repository_rules = true }
+"""
+
+[expect.kinds.simple]
+version = 1
+lands_as = "fix"
+stages = [{ name = "propose", end = "change" }]
+
+[expect.statecharts.chart]
+version = 1
+title = "Chart"
+lands_as = "fix"
+
+[expect.statecharts.chart.regions.main]
+initial = "propose"
+states.propose = {}
+
+[expect.statecharts.chart.params."main.propose"]
+deliverables = ["change"]
+"#;
+    let case = read_case("wrong-end", text).unwrap();
     assert_eq!(
-        expected,
+        differences("wrong-end", &case),
         [
-            ("gather", Vec::new()),
-            (
-                "conclude",
-                vec![
-                    "narrative".to_owned(),
-                    "decision".to_owned(),
-                    "invariant".to_owned()
-                ]
-            ),
-        ],
-        "{name}"
+            r#"wrong-end: reads simple@1 with [ExpectStage { name: "propose", end: Some("change"), policy: "manual", repeat: None, hibernate: None, repository_rules: true }], and the case expects simple@1 with [ExpectStage { name: "propose", end: Some("change"), policy: "auto", repeat: None, hibernate: None, repository_rules: false }]"#,
+            r#"wrong-end: reads simple with lands_as Some("feat"), and the case expects lands_as Some("fix")"#,
+            r#"wrong-end: reads chart with lands_as Some("feat"), and the case expects Some("fix")"#,
+            r#"wrong-end: reads chart with params."main.propose".policy "manual", and the case expects "auto""#,
+            r#"wrong-end: reads chart with params."main.propose".repository_rules true, and the case expects false"#,
+        ]
     );
-    assert_eq!(differences(name, &proposes), Vec::<String>::new());
 }

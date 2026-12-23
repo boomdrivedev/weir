@@ -1,12 +1,12 @@
-# A conversation that hibernates, a stage delivering commits that does not,
-# and a conversation that declares no `hibernate`, which is returned left
+# A manual stage that hibernates, a stage delivering commits that does not,
+# and a manual stage that declares no `hibernate`, which is returned left
 # out (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 [kinds.talk]
 
 [[kinds.talk.stages]]
 name = "draft"
 prompt = "prompts/talk-draft.md"
-conversation = true
+policy = "manual"
 hibernate = true
 
 [[kinds.talk.stages]]
@@ -18,4 +18,4 @@ hibernate = false
 [[kinds.talk.stages]]
 name = "review"
 prompt = "prompts/talk-review.md"
-conversation = true
+policy = "manual"
