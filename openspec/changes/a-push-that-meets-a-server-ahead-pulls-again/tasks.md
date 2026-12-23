@@ -35,8 +35,8 @@ rests on a claim names it. No doc or test names a tool
 
 ## 5. The specs and the checks
 
-- [x] 5.1 The delta specs of `store-sync` and `store-sync-health` archive cleanly. True when `devenv shell -- moon run root:changes` passes.
-- [x] 5.2 The checks of the projects the change touches pass. True when `devenv shell -- moon run resident:format resident:lint resident:typecheck resident:test root:format root:changes root:specs` passes.
+- [x] 5.1 The delta specs of `store-sync` and `store-sync-health` archive cleanly. True when `devenv shell -- moon run root:openspec` passes.
+- [x] 5.2 The checks of the projects the change touches pass. True when `devenv shell -- moon run resident:format resident:lint resident:typecheck resident:test root:format root:openspec` passes.
 
 ## Workflow follow-up
 

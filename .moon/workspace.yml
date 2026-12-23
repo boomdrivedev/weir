@@ -22,6 +22,7 @@ projects:
   instance: 'crates/weir-instance'
   kinds: 'crates/weir-kinds'
   ledger: 'crates/weir-ledger'
+  make-drives: 'packages/make-drives'
   pack: 'crates/weir-pack'
   policy: 'crates/weir-policy'
   resident: 'crates/weir-resident'

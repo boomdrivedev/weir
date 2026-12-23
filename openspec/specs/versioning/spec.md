@@ -236,7 +236,7 @@ no key but `require`
 
 ### Requirement: Every branch's gate builds each archive on its own system
 
-`.config/sluice.toml`'s `[branches.main]` and `[branches."bolt/*"]` SHALL each require `weir:dist-x86_64-linux` and `weir:dist-aarch64-linux` beside `#check-static` and `#check-fast`, send each task by `systems_for` to its own system alone, `linux-x64` and `linux-arm64`, and trust `forge` beside `sessions` (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+`.config/sluice.toml`'s `[branches.main]` and `[branches."bolt/*"]` SHALL each require `weir:dist-x86_64-linux` and `weir:dist-aarch64-linux` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64` and `linux-arm64`, and trust `forge` beside `sessions` (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
 
 #### Scenario: The gate as it lands
 
@@ -284,7 +284,7 @@ no key but `require`
 
 ### Requirement: The pool's run pushes each build's cache entry
 
-`.github/workflows/sluice.yml`'s run job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
+`.github/workflows/sluice.yml`'s checks job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
 
 #### Scenario: The push as it lands
 
