@@ -218,6 +218,7 @@ lands = true
 lands_as = "feat"
 landing_fix = "acme/fix@1"
 max_landing_fixes = 2
+change_reader = "openspec"
 owner = "release"
 "#,
         ),
@@ -234,6 +235,7 @@ owner = "release"
         Some("acme/fix@1".to_owned())
     );
     assert_eq!(persona.max_landing_fixes, Some(2));
+    assert_eq!(persona.change_reader.as_deref(), Some("openspec"));
     assert_eq!(persona.sections, table("owner = \"release\""));
 }
 
@@ -247,6 +249,7 @@ fn a_statechart_kinds_fields_left_out() {
     assert_eq!(persona.label, None);
     assert_eq!(persona.landing_fix, None);
     assert_eq!(persona.max_landing_fixes, None);
+    assert_eq!(persona.change_reader, None);
     assert!(persona.sections.is_empty());
 }
 
@@ -953,6 +956,29 @@ transitions = [{ when = { always = true }, to = "nowhere" }]
             format!("{at}.regions.b.states.s.params.join"),
             format!("{at}.regions.b.initial"),
             format!("{at}.regions.b.states.s.transitions[0].to"),
+        ]
+    );
+}
+
+// A region's failing fields are named in the region's walk.
+
+#[test]
+fn a_regions_states_refused_beside_its_initial() {
+    let refusal = refused(
+        r#"
+[kinds.persona]
+title = "Persona test"
+regions.a.initial = "x"
+regions.b.initial = "y"
+regions.b.states.s.final = "yes"
+"#,
+    );
+    assert_eq!(
+        fields(&refusal),
+        [
+            "kinds.persona.regions.a.states",
+            "kinds.persona.regions.b.states.s.final",
+            "kinds.persona.regions.b.initial",
         ]
     );
 }

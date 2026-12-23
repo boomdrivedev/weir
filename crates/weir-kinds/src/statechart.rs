@@ -17,7 +17,8 @@ use crate::fields::{boolean, field, flag, strings, unnamed};
 use crate::guard::read_guard;
 use crate::identity::Identity;
 use crate::kinds::{
-    read_branch, read_landing_fix, read_lands_as, read_max_landing_fixes, read_version,
+    read_branch, read_change_reader, read_landing_fix, read_lands_as, read_max_landing_fixes,
+    read_version,
 };
 use crate::name::{fault, NAME};
 use crate::policy::{
@@ -28,7 +29,7 @@ use crate::refusal::Problems;
 
 /// The fields of a statechart kind the format names; every other key is a
 /// section (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
-const KIND_FIELDS: [&str; 9] = [
+const KIND_FIELDS: &[&str] = &[
     "version",
     "title",
     "label",
@@ -37,6 +38,7 @@ const KIND_FIELDS: [&str; 9] = [
     "lands_as",
     "landing_fix",
     "max_landing_fixes",
+    "change_reader",
     "regions",
 ];
 
@@ -124,6 +126,13 @@ pub struct StatechartKind {
     /// names it
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     pub max_landing_fixes: Option<u64>,
+    /// Its change reader, named by the plugin that gives it, as a simple
+    /// kind's is and returned as written, whether or not the kind lands;
+    /// `None` when left out, and the kind then reads no change. Finding the
+    /// plugin is the reader's
+    /// (a-kind-names-its-change-reader-by-the-plugin-that-gives-it,
+    /// weir-resolves-no-kind-name-and-checks-no-agent-setting).
+    pub change_reader: Option<String>,
     /// The stage template's parameters of each state that gives `params`,
     /// by the state's path: its regions' names and its own joined by `.`,
     /// as `stages.test`.
@@ -244,7 +253,7 @@ impl fmt::Display for Join {
 ///
 /// The walk names its problems in one order: the kind's `version`,
 /// `branch`, `title`, `label`, `lands` and `lands_as`, its regions in name order, then
-/// its `landing_fix` and `max_landing_fixes`. In a region, its key, its
+/// its `landing_fix`, `max_landing_fixes` and `change_reader`. In a region, its key, its
 /// `initial`'s shape and its states in name order; in a state, its key,
 /// `final`, `decision`, `entry`, `exit`, `machine`, `params`, `enter`, its
 /// own regions and its transitions in order. Once a region's states are
@@ -285,6 +294,7 @@ pub(crate) fn read_statechart_kind(
         at,
         walk.problems,
     );
+    let change_reader = read_change_reader(kind, at, walk.problems);
     StatechartKind {
         statechart: Statechart {
             name: name.to_owned(),
@@ -298,8 +308,9 @@ pub(crate) fn read_statechart_kind(
         lands_as,
         landing_fix,
         max_landing_fixes,
+        change_reader,
         params: walk.params,
-        sections: unnamed(kind, &KIND_FIELDS),
+        sections: unnamed(kind, KIND_FIELDS),
     }
 }
 

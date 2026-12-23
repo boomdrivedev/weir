@@ -1,0 +1,2 @@
+release: release-cases/a-release-token-not-passed/workflows/timber.yml: it holds no line weir-releases=${{ github.token }}, the job's own token, by the name that weir's release on GitHub reads, in the action's input credentials
+exit 1

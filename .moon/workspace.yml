@@ -2,7 +2,7 @@
 #   check-static  each project's format, lint and typecheck, a crate's lint,
 #                 Clippy, being its typecheck: runs no test and builds no
 #                 binary; carried beside check-fast
-#   check-fast    every check but the two Linux archives, which build on the pool
+#   check-fast    every check but the three archives, which build on the pool
 # A task in no layer but test-files says why above it. A test task is a script, to which moon
 # passes no argument after `--`, so it always runs its whole suite. test-files
 # runs the tests named after `--`, and is a task of its own because moon 2.6.1

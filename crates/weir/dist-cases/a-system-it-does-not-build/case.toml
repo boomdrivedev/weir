@@ -1,6 +1,6 @@
-# A system dist.sh builds no archive for, macOS: it answers its usage.
-system = "aarch64-darwin"
-host = "Darwin arm64"
+# A system dist.sh builds no archive for, macOS on Intel: it answers its usage.
+system = "x86_64-darwin"
+host = "Darwin x86_64"
 zig_listed = "0.17.1"
 zig = "0.17.1"
 zigbuild_listed = "0.24.1"
