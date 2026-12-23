@@ -1,5 +1,5 @@
 # Written by `timber init actions`, and written again by `timber init actions
-# --force`, but for the two lines that say so below.
+# --force`, but for the `registry` line, as it says below.
 name: timber
 on:
   push:
@@ -28,9 +28,7 @@ jobs:
       id-token: write
       packages: write
     steps:
-      # Not what timber writes: v1.1.0, by its hash, while v1 installs a timber
-      # whose every publish fails on a new runner. `@v1` comes back once v1 moves.
-      - uses: boomdrivedev/timber-action@80a7b3ab2dbf9746b7fea6bd0ac36c1e24b8348b
+      - uses: boomdrivedev/timber-action@v1
         with:
           # Not what timber writes: timber-action requires it, and timber learns
           # no registry from the cloud at sign-in yet.
