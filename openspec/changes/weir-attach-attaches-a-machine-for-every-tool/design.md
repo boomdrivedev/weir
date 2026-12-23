@@ -283,12 +283,13 @@ and with it each key's name.
   drive stops syncing until one is. Its events wait on the host, and none
   is lost.
 
-So the files and their keys must be in weir's folder before the first tool
-moves. `weir attachments copy --from <folder>` puts them there. It keeps
-each key again under its new name, inside the credential store, so the
-host stays the same host in the cloud, no code is spent and no page
-changes. It leaves today's folder whole, so a tool that has not moved
-reads on. **Run once before the first tool moves, nothing stops.**
+So every tool moves to weir's folder in one release of the set, and the
+files and their keys are put there at that switch.
+`weir attachments copy --from <folder>` puts them there. It keeps each key
+again under its new name, inside the credential store, so the host stays
+the same host in the cloud, no code is spent and no page changes. It
+leaves today's folder whole. **Run once on each machine right at the
+switch, no store stops.**
 
 `a-hosts-attachment-lies-in-flumes-configuration-folder@cdb7ec246e1f`
 names both ways, an attach again or one command that the person runs, and
@@ -297,21 +298,21 @@ byte of a key.
 
 What the person does, on each attached machine:
 
-1. Before the first tool moves to weir's folder, run
+1. Right at the switch to the release in which every tool moves, just
+   before its tools start, run
    `weir attachments copy --from <today's folder>`, the folder that holds
    `accounts`.
-2. Once every tool has moved, delete today's `accounts` folder, and today's
-   own `host.toml` where there is one.
+2. Once the tools run from weir's folder, delete today's `accounts` folder,
+   and today's own `host.toml` where there is one.
 
-Between the two, two files name one host. The resident that writes the
-account's drives writes the one that its own release names. The other goes
-stale, and a drive made meanwhile does not sync in a tool that reads it.
-So that tool moves first or with the rest, in one release of the set. A
-file that stands in weir's folder is never replaced by a copy, so a second
-run cannot put old drives back.
+Every tool reads today's folder until the switch and weir's folder after
+it. So one list of an account's drives is read and written at any time,
+and no tool reads a stale one between the two. A file that stands in
+weir's folder is never replaced by a copy, so a second run cannot put old
+drives back.
 
-A machine where nobody ran the command stops only as each tool moves. Run
-then, the command starts its stores again at the tool's next read. An
+A machine where nobody ran the command stops its stores at the switch.
+Run then, the command starts them again at each tool's next read. An
 attach there works too, but as a new machine, and the person removes the
 old one on the page.
 
@@ -326,7 +327,8 @@ Not taken:
   (`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format@4c1fc17f2245`).
 - **weir copies by itself as a tool first reads.** A read would then write
   files and keys that nobody asked for.
-- **A move.** Every tool that has not moved would stop.
+- **A move.** A machine that goes back to the release before the switch
+  would find no attachment.
 
 ### 10. The command
 
@@ -336,11 +338,11 @@ the folder. A key's read needs a child call, and each process that weir
 starts goes through weir-resident's
 (`each-process-a-tool-starts-goes-through-weir-residents-child-call@b238a3f99eb0`),
 so `crates/weir` takes `weir-attach` and `weir-resident`, with a scratch
-state folder for the run. The two Linux archives then hold both crates,
-and the pool builds them at the merge.
+state folder for the run. Each archive of weir then holds both crates.
 
-weir publishes no macOS archive, so on a Mac the command runs from a
-checkout: `devenv shell -- cargo run -p weir -- attachments copy --from <folder>`.
+The person runs the command from weir's published archive, on a Mac as on
+Linux, on the machine as it stands. The Mac archive is the chore
+`weir-publishes-its-mac-archive`'s, which lands on weir's bolt.
 
 ### 11. How each tool takes it
 
@@ -358,9 +360,9 @@ that is awaited. That is none of this change's.
 
 ## Risks / Trade-offs
 
-- [A tool moves before the person ran the copy] → Its stores stop and
-  keep each event. The copy starts them again. The release note of each
-  tool that moves names the command.
+- [The switch reaches a machine before the person ran the copy] → Its
+  stores stop and keep each event, and the copy starts them again. The
+  release that moves the tools names the command.
 - [Until the cloud's half lands, a removed machine comes back as the same
   host] → As today, and it needs a member's code. Decision 5.
 - [The cloud learns of no own drive at an attach] → As today. The person
@@ -369,7 +371,6 @@ that is awaited. That is none of this change's.
   under the file's name] → The next call refuses the key as another
   host's, and an attach again makes a new one.
 - [The `weir` archives grow by two crates, with ring and SQLite in C] →
-  The zig that `.prototools` pins builds both, and the gate builds each
-  archive before a merge.
+  The gate builds each archive before a merge.
 - [Two attaches with a sign-in at once] → Each takes the lock only for its
   own attach, and the later one is the host's key.

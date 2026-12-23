@@ -27,8 +27,9 @@ and stable, so weir can now hold the whole flow.
   code's, and speaks host calls version 7, the newest of the published
   set that weir's shell now pins.
 - weir copies the attachments and keys that a host keeps in another
-  folder into its own, by one command that a person runs once before the
-  first tool moves to weir's folder. So no store stops.
+  folder into its own, by one command that a person runs once on each
+  machine, right at the release in which every tool moves to weir's
+  folder. So no store stops.
 - **BREAKING**: `key_for_attach` goes. No tool's own code calls it, and
   one tool's test does.
 - weir-ledger takes the two events that the new set adds to the ledger, a

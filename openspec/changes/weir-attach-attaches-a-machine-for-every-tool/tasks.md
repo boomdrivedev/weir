@@ -53,5 +53,5 @@ and `crates/weir-ledger/src/events/` are written by `weir schema gen` alone.
 
 - boomdrive-cloud refuses a removed machine's key as `removed` before the code is spent; weir needs no change for it (design 5).
 - Archive the change with `openspec archive`.
-- Before the first tool moves to weir's folder, the person runs `weir attachments copy` on each attached machine (design 9).
+- Every tool moves to weir's folder in one release of the set, and the person runs `weir attachments copy` from weir's archive once on each attached machine right at that switch (design 9 and 10).
 - boomdrive-cloud publishes a way for a host to give its own drives' proofs, and weir then sends them (design 8).
