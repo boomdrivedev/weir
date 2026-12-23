@@ -1,0 +1,26 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer",
+  "log": "sluice/log@1",
+  "base": "2f91783467e77070c33d523f42556b41ecb1c110",
+  "verified": false,
+  "window": 4,
+  "next_place": 9,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "2f91783467e77070c33d523f42556b41ecb1c110",
+  "made_from": "main",
+  "kept": "2026-12-23T18:57:38Z",
+  "pool_starts": {
+    "forge": [
+      7,
+      4,
+      5,
+      5
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 182,
+  "branch": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer",
+  "head": "cda2b28d9241dea6833ce08324538d765e2a87f5",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T18:55:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "2473f40c28eabb1dc5ec3429472367a9f0a91e0f",
+    "on": "2f91783467e77070c33d523f42556b41ecb1c110",
+    "submissions": [
+      182
+    ]
+  },
+  "withdrawn": {
+    "by": "operator",
+    "at": "2026-12-23T18:57:28Z"
+  },
+  "under_test_ms": 102000,
+  "span": "00-ed266daec96398c9d26ab449a3d290d3-94e07f65ebe7fdb2-01"
+}

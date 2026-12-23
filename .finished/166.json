@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 166,
+  "branch": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer",
+  "head": "81b0b309205b7e14cc6072aff329a323c6bf0038",
+  "from": {
+    "agent": "change/weir-gives-each-tool-one-way-to-serve-its-store",
+    "worktree": "change/weir-gives-each-tool-one-way-to-serve-its-store",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-gives-each-tool-one-way-to-serve-its-store",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T04:47:45Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "c2feb80564e42dd983aa2a890738c8052f66c22e",
+    "on": "431034db32eab708348b6c1642ae7830596c83f6",
+    "submissions": [
+      166
+    ]
+  },
+  "result": "passed",
+  "landed_as": "86cdb16678e8e8e6959fd86cf4b0a5383252466e",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 367000,
+  "span": "00-871af543e0c081098e4dac52bbb2895d-f9a17e71f556ea2a-01"
+}
