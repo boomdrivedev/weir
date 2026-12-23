@@ -44,20 +44,20 @@ impl fmt::Display for Policy {
     }
 }
 
-/// The `policy` of the table at `at`: `auto` when left out, and refused
-/// naming the field when it is neither
+/// The `policy` of the table at `at`: `auto` when left out, and `None` with
+/// the field refused when it is neither
 /// (a-stages-end-takes-the-policy-auto-or-manual).
-pub(crate) fn read_policy(table: &Table, at: &str, problems: &mut Problems) -> Policy {
+pub(crate) fn read_policy(table: &Table, at: &str, problems: &mut Problems) -> Option<Policy> {
     let reason = match table.get("policy") {
-        None => return Policy::default(),
+        None => return Some(Policy::default()),
         Some(Value::String(spelling)) => match Policy::from_spelling(spelling) {
-            Some(policy) => return policy,
+            Some(policy) => return Some(policy),
             None => format!("`{spelling}` is not one of auto and manual"),
         },
         Some(_) => "must be auto or manual, written as a string".to_owned(),
     };
     problems.refuse(&field(at, "policy"), reason);
-    Policy::default()
+    None
 }
 
 /// Why an `auto` stage with no deliverable is refused at its `deliverables`
@@ -78,6 +78,11 @@ pub(crate) const MANUAL_REPEATS: &str =
 pub(crate) fn manual_with_agents(count: usize) -> String {
     format!("lists {count} agents on a manual stage, and a manual stage has one agent")
 }
+
+/// Why a `manual` stage whose agents a rule gives is refused at its `agents`
+/// (a-stages-end-takes-the-policy-auto-or-manual).
+pub(crate) const MANUAL_WITH_AGENTS_RULE: &str =
+    "is a rule, which may give several agents, on a manual stage, and a manual stage has one agent";
 
 /// The keys that said who ends a stage before `policy` did, each with why it
 /// is refused, in the order they are named

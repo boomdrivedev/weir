@@ -17,11 +17,12 @@ use crate::repeat::Repeat;
 use crate::statechart::{read_statechart_kind, StatechartKind, STAGES_AND_REGIONS};
 
 /// The fields of a kind the format names; every other key is a section.
-const KIND_FIELDS: [&str; 8] = [
+const KIND_FIELDS: [&str; 9] = [
     "version",
     "branch",
     "starts_unready",
     "lands",
+    "lands_as",
     "agents",
     "stages",
     "landing_fix",
@@ -31,14 +32,16 @@ const KIND_FIELDS: [&str; 8] = [
 /// The fields of a kind's table that declare a kind: a table holding
 /// `agents` and none of these gives settings and declares no kind
 /// (a-kinds-agents-tables-are-returned-as-written). An elaboration kind's
-/// section is the format's own, and a landing fix and its bound are fields
-/// the format names on a kind
-/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
-const DECLARING_FIELDS: [&str; 8] = [
+/// section is the format's own, and what its merges land as, a landing fix
+/// and its bound are fields the format names on a kind
+/// (flume-lands-a-place-under-its-title-and-its-kinds-type,
+/// a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
+const DECLARING_FIELDS: [&str; 9] = [
     "version",
     "branch",
     "starts_unready",
     "lands",
+    "lands_as",
     "stages",
     "landing_fix",
     "max_landing_fixes",
@@ -106,6 +109,12 @@ pub struct Kind {
     /// Whether its work is submitted after the last stage; false when left
     /// out.
     pub lands: bool,
+    /// What its merges land as, a Conventional Commits type, one word of
+    /// ASCII lowercase letters as written; `None` when left out, since the
+    /// format gives no default. Only a kind that lands gives it, and it is
+    /// held against no list of types
+    /// (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    pub lands_as: Option<String>,
     /// Its `agents` table: settings for every stage's agents and for the
     /// stages it names, which a stage's own `agents` come before; empty
     /// when left out (a-kinds-agents-tables-are-returned-as-written).
@@ -401,6 +410,7 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
     let before = problems.len();
     let lands = boolean(kind, "lands", at, problems);
     let lands_read = (problems.len() == before).then_some(lands);
+    let lands_as = read_lands_as(kind, lands_read, at, problems);
     let agents = read_agents(kind, at, problems);
     let stages = read_stages(kind, lands_read, at, problems);
     // `landing_fix` and `max_landing_fixes` are judged against stages read
@@ -426,6 +436,7 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
         branch,
         starts_unready,
         lands,
+        lands_as,
         agents,
         stages,
         landing_fix,
@@ -458,6 +469,35 @@ pub(crate) fn read_branch(name: &str, kind: &Table, at: &str, problems: &mut Pro
             name.to_owned()
         }
     }
+}
+
+/// A kind's `lands_as`, what its merges land as: one word of ASCII lowercase
+/// letters, returned as written; `None` when left out
+/// (flume-lands-a-place-under-its-title-and-its-kinds-type). `lands` is what
+/// the kind's `lands` read as, or `None` where the read refused it. A value
+/// of another shape is refused naming the field, and so is a word on a kind
+/// that does not land; beside a `lands` that is refused only its shape is
+/// judged
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+pub(crate) fn read_lands_as(
+    kind: &Table,
+    lands: Option<bool>,
+    at: &str,
+    problems: &mut Problems,
+) -> Option<String> {
+    let reason = match kind.get("lands_as")? {
+        Value::String(word)
+            if !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase()) =>
+        {
+            if lands != Some(false) {
+                return Some(word.clone());
+            }
+            "is on a kind that does not land, and only a kind that lands says what its merges land as"
+        }
+        _ => "must be one word of ASCII lowercase letters, a Conventional Commits type such as \"feat\"",
+    };
+    problems.refuse(&field(at, "lands_as"), reason);
+    None
 }
 
 /// Why a simple kind whose stages read as one or more names no landing fix
@@ -797,10 +837,10 @@ struct End {
 /// other no further.
 fn read_end(stage: &Table, at: &str, problems: &mut Problems) -> End {
     let before = problems.len();
-    refuse_retired(stage, at, problems);
+    let retired = refuse_retired(stage, at, problems);
     let policy = read_policy(stage, at, problems);
     let deliverable = read_deliverable(stage, at, problems);
-    if problems.len() == before && policy == Policy::Auto {
+    if !retired && policy == Some(Policy::Auto) && problems.len() == before {
         match &deliverable {
             None => problems.refuse(&field(at, "deliverables"), AUTO_WITH_NO_DELIVERABLE),
             Some(Deliverable::Claims) => problems.refuse(&field(at, "policy"), AUTO_WITH_CLAIMS),
@@ -808,7 +848,7 @@ fn read_end(stage: &Table, at: &str, problems: &mut Problems) -> End {
         }
     }
     End {
-        policy,
+        policy: policy.unwrap_or_default(),
         deliverable,
         judged: problems.len() == before,
     }

@@ -126,6 +126,9 @@ struct ExpectEntry {
 struct ExpectKind {
     version: u64,
     stages: Vec<ExpectStage>,
+    /// What its merges land as, as written; left out where the kind gives
+    /// none (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    lands_as: Option<String>,
     /// Its landing fix, the identity as spelled; left out where the kind
     /// names none
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
@@ -190,6 +193,9 @@ struct ExpectStatechart {
     title: String,
     /// Its label; left out where the kind names none.
     label: Option<String>,
+    /// What its merges land as, as written; left out where the kind gives
+    /// none (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    lands_as: Option<String>,
     /// Its landing fix, the identity as spelled; left out where the kind
     /// names none
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
@@ -236,8 +242,9 @@ struct ExpectState {
 
 /// A state's stage-template parameters as its case writes them, each left
 /// out where the state gives none: its agents spelled `entries <n>` or
-/// `rule <rule>`, its join, send-back and bound, and its deliverables as
-/// the format spells them.
+/// `rule <rule>`, its join, send-back and bound, its policy, auto when left
+/// out, its deliverables as the format spells them, and whether it asks for
+/// its repository's rules, false when left out.
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExpectParams {
@@ -245,7 +252,11 @@ struct ExpectParams {
     join: Option<String>,
     on_fail: Option<String>,
     max_send_backs: Option<u64>,
+    #[serde(default = "auto")]
+    policy: String,
     deliverables: Option<Vec<String>>,
+    #[serde(default)]
+    repository_rules: bool,
 }
 
 impl ExpectParams {
@@ -259,10 +270,12 @@ impl ExpectParams {
             join: params.join.map(|join| join.to_string()),
             on_fail: params.on_fail.clone(),
             max_send_backs: params.max_send_backs,
+            policy: params.policy.to_string(),
             deliverables: params
                 .deliverables
                 .as_ref()
                 .map(|all| all.iter().map(ToString::to_string).collect()),
+            repository_rules: params.repository_rules,
         }
     }
 }
@@ -702,6 +715,12 @@ fn kind_differences(name: &str, kind: &Kind, expected: &ExpectKind) -> Vec<Strin
             kind.version, expected.version, expected.stages
         ));
     }
+    if kind.lands_as != expected.lands_as {
+        said.push(format!(
+            "{name}: reads {kind_name} with lands_as {:?}, and the case expects lands_as {:?}",
+            kind.lands_as, expected.lands_as
+        ));
+    }
     let landing_fix = kind.landing_fix.as_ref().map(ToString::to_string);
     if landing_fix != expected.landing_fix {
         said.push(format!(
@@ -757,6 +776,11 @@ fn statechart_differences(
         format!("{:?}", expected.label),
     );
     differs(
+        "lands_as",
+        format!("{:?}", kind.lands_as),
+        format!("{:?}", expected.lands_as),
+    );
+    differs(
         "landing_fix",
         format!("{:?}", kind.landing_fix.as_ref().map(ToString::to_string)),
         format!("{:?}", expected.landing_fix),
@@ -807,9 +831,19 @@ fn statechart_differences(
                 format!("{:?}", expects.max_send_backs),
             );
             differs(
+                &format!("{at}.policy"),
+                format!("{:?}", read.policy),
+                format!("{:?}", expects.policy),
+            );
+            differs(
                 &format!("{at}.deliverables"),
                 format!("{:?}", read.deliverables),
                 format!("{:?}", expects.deliverables),
+            );
+            differs(
+                &format!("{at}.repository_rules"),
+                read.repository_rules.to_string(),
+                expects.repository_rules.to_string(),
             );
         }
     }

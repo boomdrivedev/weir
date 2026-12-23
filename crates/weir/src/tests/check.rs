@@ -71,6 +71,20 @@ fn a_kind_that_lands_with_no_stages_is_listed() {
 }
 
 #[test]
+fn a_kind_of_each_format_that_says_what_it_lands_as() {
+    // (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    let output = check(&fixture("lands-as.toml"));
+    assert_eq!(
+        text(&output.stdout),
+        "change@1\n  lands as feat\n  code: commits\n\
+         persona@1\n  title Persona test\n  lands as feat\n  landing fix acme/fix@1\n\
+         \x20 region main from done: done (final)\n"
+    );
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
 fn a_kind_that_names_its_fix_is_listed() {
     // The fix is the landing fix
     // (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).

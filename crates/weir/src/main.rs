@@ -255,6 +255,9 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
         if kind.stages.is_empty() {
             lines.push("  lands with no stages".to_owned());
         }
+        if let Some(lands_as) = &kind.lands_as {
+            lines.push(format!("  lands as {lands_as}"));
+        }
         if let Some(landing_fix) = &kind.landing_fix {
             lines.push(format!("  landing fix {landing_fix}"));
         }
@@ -292,6 +295,9 @@ fn statechart_listing(kind: &StatechartKind) -> Vec<String> {
         format!("{}@{}", kind.name(), kind.version()),
         format!("  title {}", kind.title),
     ];
+    if let Some(lands_as) = &kind.lands_as {
+        lines.push(format!("  lands as {lands_as}"));
+    }
     if let Some(landing_fix) = &kind.landing_fix {
         lines.push(format!("  landing fix {landing_fix}"));
     }

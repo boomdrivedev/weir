@@ -12,7 +12,7 @@ fn reads(text: &str) -> Declaration {
 }
 
 /// The declaration `text` refused, which must be refused.
-fn refused(text: &str) -> Refusal {
+pub fn refused(text: &str) -> Refusal {
     match read_kinds(text) {
         Ok(declaration) => panic!("read: {declaration:?}"),
         Err(refusal) => refusal,
@@ -20,12 +20,12 @@ fn refused(text: &str) -> Refusal {
 }
 
 /// The fields a refusal names, in its order.
-fn fields(refusal: &Refusal) -> Vec<&str> {
+pub fn fields(refusal: &Refusal) -> Vec<&str> {
     refusal.problems.iter().map(|p| p.field.as_str()).collect()
 }
 
 /// The one statechart kind `name` of the declaration `text`.
-fn statechart(text: &str, name: &str) -> StatechartKind {
+pub fn statechart(text: &str, name: &str) -> StatechartKind {
     reads(text).statecharts[name].clone()
 }
 
@@ -119,7 +119,7 @@ regions.main.states.done.final = true
 "#;
 
 /// A statechart kind `name`, its table's own `fields` beside one region.
-fn kind(name: &str, fields: &str) -> String {
+pub fn kind(name: &str, fields: &str) -> String {
     format!("[kinds.{name}]\n{fields}\n{ONE_REGION}")
 }
 
@@ -215,6 +215,7 @@ title = "Persona test"
 label = "construction"
 branch = "persona"
 lands = true
+lands_as = "feat"
 landing_fix = "acme/fix@1"
 max_landing_fixes = 2
 owner = "release"
@@ -227,6 +228,7 @@ owner = "release"
     assert_eq!(persona.label.as_deref(), Some("construction"));
     assert_eq!(persona.branch, "persona");
     assert!(persona.lands);
+    assert_eq!(persona.lands_as.as_deref(), Some("feat"));
     assert_eq!(
         persona.landing_fix.as_ref().map(ToString::to_string),
         Some("acme/fix@1".to_owned())
@@ -241,6 +243,7 @@ fn a_statechart_kinds_fields_left_out() {
     assert_eq!(persona.version(), 1);
     assert_eq!(persona.branch, "persona");
     assert!(!persona.lands);
+    assert_eq!(persona.lands_as, None);
     assert_eq!(persona.label, None);
     assert_eq!(persona.landing_fix, None);
     assert_eq!(persona.max_landing_fixes, None);
@@ -680,7 +683,7 @@ fn a_statechart_reads_as_written() {
 
 #[test]
 fn a_states_params_read_as_the_stage_templates() {
-    use crate::{Deliverable, Join, ParamAgents, Params};
+    use crate::{Deliverable, Join, ParamAgents, Params, Policy};
 
     let declaration = reads(&format!(
         "{PERSONA}\n{}",
@@ -707,7 +710,9 @@ params = { command = ["bin/move"], deliverables = ["commits"], on_fail = "fix", 
             join: Some(Join::All),
             on_fail: Some("build".to_owned()),
             max_send_backs: Some(2),
+            policy: Policy::Auto,
             deliverables: Some(vec![Deliverable::Commits]),
+            repository_rules: false,
         }
     );
     assert_eq!(
@@ -720,7 +725,9 @@ params = { command = ["bin/move"], deliverables = ["commits"], on_fail = "fix", 
             join: Some(Join::All),
             on_fail: Some("build".to_owned()),
             max_send_backs: Some(2),
+            policy: Policy::Auto,
             deliverables: Some(vec![Deliverable::Committed("tests/personas.md".to_owned())]),
+            repository_rules: false,
         }
     );
     let mover = &declaration.statecharts["mover"];
@@ -731,7 +738,9 @@ params = { command = ["bin/move"], deliverables = ["commits"], on_fail = "fix", 
             join: None,
             on_fail: Some("fix".to_owned()),
             max_send_backs: Some(3),
+            policy: Policy::Auto,
             deliverables: Some(vec![Deliverable::Commits]),
+            repository_rules: false,
         }
     );
     let state = &mover.statechart.regions["main"].states["move"];
@@ -743,7 +752,7 @@ params = { command = ["bin/move"], deliverables = ["commits"], on_fail = "fix", 
 
 /// A statechart kind whose one region `main` holds the final state `done`
 /// and, for each of `params`, a state `s<n>` giving it.
-fn with_params(params: &[&str]) -> String {
+pub fn with_params(params: &[&str]) -> String {
     let mut text = "[kinds.p]\ntitle = \"Params\"\nregions.main.initial = \"done\"\n\
                     regions.main.states.done.final = true\n"
         .to_owned();
