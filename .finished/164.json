@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 164,
+  "branch": "bolt/weirs-checks-of-specs-and-format",
+  "head": "0a2be66e43c537b38554ad4381565c300a5e90df",
+  "from": {
+    "agent": "fix/weirs-checks-of-specs-and-format-1",
+    "worktree": "fix/weirs-checks-of-specs-and-format-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weirs-checks-of-specs-and-format-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T03:27:38Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "bf5e0ca1e15f65ad8fcff5aaddc25ee5c3a18526",
+    "on": "1b985ba9a73e2c3f244156a01ebfc215f384ba88",
+    "submissions": [
+      164
+    ]
+  },
+  "result": "passed",
+  "landed_as": "db0ae3c411e3b255b62d01451573d90d3b520862",
+  "drive": "local",
+  "under_test_ms": 284000,
+  "span": "00-0faf7236d1eb7053a70a061848aaa7cb-5d55b024a8cf41e2-01"
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-checks-of-specs-and-format",
+  "log": "sluice/log@1",
+  "base": "db0ae3c411e3b255b62d01451573d90d3b520862",
+  "verified": true,
+  "covered_by": {
+    "at": "db0ae3c411e3b255b62d01451573d90d3b520862",
+    "result": "passed",
+    "ran": 1,
+    "replayed": 100
+  },
+  "window": 4,
+  "next_place": 7,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "db0ae3c411e3b255b62d01451573d90d3b520862",
+  "made_from": "main",
+  "kept": "2026-12-23T03:32:33Z",
+  "pool_starts": {
+    "forge": [
+      5,
+      3,
+      6,
+      4
+    ]
+  }
+}

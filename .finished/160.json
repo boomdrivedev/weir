@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 160,
+  "branch": "bolt/weirs-checks-of-specs-and-format",
+  "head": "1e902d24c594536d5bcc6cf8c3e85d33fda07be4",
+  "from": {
+    "agent": "chore/weir-runs-check-openspec-and-checks-its-format-in-a-copy",
+    "worktree": "chore/weir-runs-check-openspec-and-checks-its-format-in-a-copy",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weir-runs-check-openspec-and-checks-its-format-in-a-copy",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T00:36:26Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "62642c8b6d07df1e56344b7c4af5b6e975927957",
+    "on": "69cb5c1c5790d9baf6a5f2d7c9d524a2431997a5",
+    "submissions": [
+      160
+    ]
+  },
+  "result": "passed",
+  "landed_as": "1b985ba9a73e2c3f244156a01ebfc215f384ba88",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 600000,
+  "span": "00-a3d54819acdeeb3ba4ee7e847d411f73-8543a79cf151dba0-01"
+}

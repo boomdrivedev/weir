@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 163,
+  "branch": "bolt/weirs-checks-of-specs-and-format",
+  "head": "e4c0fadb1246ebf7870a134740af3416b491e161",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T02:36:39Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "conflict",
+  "conflict": {
+    "paths": [
+      "CLAUDE.md"
+    ],
+    "with": []
+  },
+  "span": "00-b8dcb433f2cb3161303c5513713f56ad-ca488e76e9f2e09e-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-23T02:36:50Z"
+  }
+}
