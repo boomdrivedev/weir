@@ -1,0 +1,101 @@
+# Every way that a state's policy, a key that said who ends its stage before,
+# its repository_rules and a statechart kind's lands_as may fail, one kind or
+# state each, named for what it holds: each refused naming its field once, in
+# one refusal, with the reason that a simple kind has for it
+# (a-statechart-kind-is-read-by-read-kinds-and-checked-whole,
+# a-stages-end-takes-the-policy-auto-or-manual).
+satisfies = [57, 95]
+declaration = """
+[kinds.lands-as-no-word]
+title = "Lands"
+lands = true
+lands_as = "Feat"
+regions.main.initial = "done"
+regions.main.states.done.final = true
+
+[kinds.lands-as-not-landing]
+title = "Lands"
+lands_as = "feat"
+regions.main.initial = "done"
+regions.main.states.done.final = true
+
+[kinds.states]
+title = "States"
+
+[kinds.states.regions.main]
+initial = "done"
+states.done.final = true
+states.auto-with-agents.params = { agents = [{ model = "opus" }] }
+states.auto-with-claims.params = { deliverables = ["claims"] }
+states.auto-with-no-deliverable.params = { policy = "auto" }
+states.conversation.params = { conversation = true }
+states.ending.params = { ending = "standing" }
+states.manual-with-agents.params = { policy = "manual", agents = [{ model = "opus" }, { model = "sonnet" }] }
+states.manual-with-agents-rule.params = { policy = "manual", agents = { rule = "every-file" } }
+states.manual-with-repeat.params = { deliverables = ["tasks"], policy = "manual", repeat = "per-task-group" }
+states.policy-of-another-shape.params = { deliverables = ["commits"], policy = true }
+states.policy-of-another-value.params = { deliverables = ["commits"], policy = "review" }
+states.proposes.params = { proposes = ["decision"] }
+states.repository-rules.params = { deliverables = ["commits"], repository_rules = "yes" }
+states.wait.params = { deliverables = ["commits"], wait = true }
+"""
+
+[[expect.refused]]
+field = "kinds.lands-as-no-word.lands_as"
+reason_holds = 'must be one word of ASCII lowercase letters'
+
+[[expect.refused]]
+field = "kinds.lands-as-not-landing.lands_as"
+reason_holds = 'is on a kind that does not land'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.auto-with-agents.params.deliverables"
+reason_holds = 'nothing would end an auto stage with no deliverable'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.auto-with-claims.params.policy"
+reason_holds = 'a person answers claims'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.auto-with-no-deliverable.params.deliverables"
+reason_holds = 'nothing would end an auto stage with no deliverable'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.conversation.params.conversation"
+reason_holds = 'a stage that a person ends gives `policy = "manual"`'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.ending.params.ending"
+reason_holds = '`policy` says who ends it'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.manual-with-agents.params.agents"
+reason_holds = 'a manual stage has one agent'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.manual-with-agents-rule.params.agents"
+reason_holds = 'is a rule, which may give several agents'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.manual-with-repeat.params.repeat"
+reason_holds = 'a manual stage does not repeat'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.policy-of-another-shape.params.policy"
+reason_holds = 'must be auto or manual'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.policy-of-another-value.params.policy"
+reason_holds = '`review` is not one of auto and manual'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.proposes.params.proposes"
+reason_holds = 'gives `deliverables = ["claims"]` with `policy = "manual"`'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.repository-rules.params.repository_rules"
+reason_holds = 'must be true or false'
+
+[[expect.refused]]
+field = "kinds.states.regions.main.states.wait.params.wait"
+reason_holds = 'the stage before it gives `policy = "manual"`'

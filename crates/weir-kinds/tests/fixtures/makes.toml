@@ -9,4 +9,4 @@ makes = ["preview", "page"]
 [[kinds.spike.stages]]
 name = "review"
 prompt = "prompts/review.md"
-conversation = true
+policy = "manual"

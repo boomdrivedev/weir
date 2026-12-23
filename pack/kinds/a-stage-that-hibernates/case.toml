@@ -1,6 +1,6 @@
 # A stage declares whether it hibernates, a bool returned as written: a
-# conversation that waits and hibernates, a stage of commits that does not,
-# and a conversation that leaves it out, returned left out, its meaning the
+# manual stage that hibernates, a stage of commits that does not, and a
+# manual stage that leaves it out, returned left out, its meaning the
 # reader's
 # (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
 # weir-resolves-no-kind-name-and-checks-no-agent-setting).
@@ -11,8 +11,7 @@ declaration = """
 [[kinds.talk.stages]]
 name = "draft"
 prompt = "prompts/talk-draft.md"
-conversation = true
-wait = true
+policy = "manual"
 hibernate = true
 
 [[kinds.talk.stages]]
@@ -24,13 +23,13 @@ hibernate = false
 [[kinds.talk.stages]]
 name = "review"
 prompt = "prompts/talk-review.md"
-conversation = true
+policy = "manual"
 """
 
 [expect.kinds.talk]
 version = 1
 stages = [
-  { name = "draft", end = "conversation", hibernate = true },
+  { name = "draft", policy = "manual", hibernate = true },
   { name = "code", end = "commits", hibernate = false },
-  { name = "review", end = "conversation" },
+  { name = "review", policy = "manual" },
 ]
