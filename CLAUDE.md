@@ -25,10 +25,9 @@ cause is that the tools differ.
 
 **Specs.** A change, new behaviour designed as one, alters
 `openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
-and tasks, validated with
-`sluice exec <base> -- openspec validate --strict` and archived
-with `openspec archive`, so the spec reconciles. A fix or a chore that
-changes what a spec states edits that spec's text in the same commit as
+and tasks, validated with `sluice exec <base> -- check-openspec` and
+archived with `openspec archive`, so the spec reconciles. A fix or a
+chore that changes what a spec states edits that spec's text in the same commit as
 the fix. It writes no OpenSpec change: no proposal, no design, no tasks
 and no archive (the person, 2026-12-18: "It just seems ridiculous to
 write an OpenSpec change for what amounts to one tiny config version
@@ -69,19 +68,19 @@ moon runs the checks, tagged by layer:
 | tag | what | how long |
 |---|---|---|
 | `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`), each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
+| `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change as it would archive (`open-changes-archive-cleanly`) | the gate |
 
-Every branch's gate requires `check-static` and `check-fast`, over the
-projects a candidate affects (`.config/sluice.toml`; the person,
-2026-12-18: "Agents shouldn't be running by hand. They need to be part
+Every branch's gate requires `check-static`, `check-fast` and
+`check-openspec`, over the projects a candidate affects
+(`.config/sluice.toml`; the person, 2026-12-18: "Agents shouldn't be running by hand. They need to be part
 of the merge sluice gate and then they could run by hand using `sluice
 exec`"). No slow tier is in any gate (the user, 2026-12-03). Run the
 gate's layers before a submit with `sluice exec <base>`, and one check
 with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
 `root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
-`commits`, `specs`, `changes`,
-`changes-cases`, `release` and `release-cases` run one each. Each crate
+`commits`, `openspec`, `release` and `release-cases` run one each. Each crate
 brings its cargo tests and lint as a moon project of its own, and
 `weir:dist-cases` holds `crates/weir/dist.sh` to its cases in
 `crates/weir/dist-cases/`. No task
@@ -149,8 +148,8 @@ and records nothing: the host that leads the branch reads the signed
 result from the workflow run and records it
 (`the-leading-host-records-a-pools-signed-result@3b73ff3c3f21`). Every
 branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
-claims `macos-arm64` alone, runs `#check-static` and `#check-fast`. Every
-branch's gate, main's and each bolt's, requires the two dist tasks too,
+claims `macos-arm64` alone, runs `#check-static`, `#check-fast` and
+`#check-openspec`. Every branch's gate, main's and each bolt's, requires the two dist tasks too,
 sends each by its `systems_for` to the pool on its own system,
 `linux-x64` or `linux-arm64`, and trusts the pool's signer `forge` beside
 `sessions`, as sluice's and boom's do

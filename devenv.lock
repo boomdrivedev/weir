@@ -53,10 +53,32 @@
         "type": "github"
       }
     },
+    "plugin-openspec": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797954081,
+        "narHash": "sha256-KHOnaUekBA7VJnCX0SQhegYyPZawC5PWbxii0ob0p2o=",
+        "owner": "boomdrivedev",
+        "repo": "plugin-openspec",
+        "rev": "08811af81e77344b3cdb048d20b87f88883f6a35",
+        "type": "github"
+      },
+      "original": {
+        "owner": "boomdrivedev",
+        "ref": "v0.1.0",
+        "repo": "plugin-openspec",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "devenv": "devenv",
         "nixpkgs": "nixpkgs",
+        "plugin-openspec": "plugin-openspec",
         "schemas": "schemas",
         "treefmt-nix": "treefmt-nix"
       }
