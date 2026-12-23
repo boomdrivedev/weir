@@ -146,7 +146,7 @@ pub struct Params {
     pub max_send_backs: Option<u64>,
     /// Its `deliverables`, each spelled as a simple stage's is, several or
     /// none; `None` when left out
-    /// (a-deliverable-is-one-of-seven-spellings-plan-among-them).
+    /// (a-deliverable-is-one-of-seven-spellings-claims-among-them).
     pub deliverables: Option<Vec<Deliverable>>,
 }
 

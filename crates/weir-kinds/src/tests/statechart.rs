@@ -808,13 +808,49 @@ fn a_deliverable_in_params_not_of_the_forms() {
 }
 
 #[test]
-fn a_state_whose_params_deliver_a_plan() {
-    use crate::Deliverable;
+fn a_state_whose_params_deliver_each_spelling() {
+    let spellings = [
+        "commits",
+        "change",
+        "tasks",
+        "archived",
+        "report:out/conclusion.md",
+        "committed:docs/verify.md",
+        "claims",
+    ];
+    let params = spellings.map(|spelling| match spelling {
+        "claims" => format!("{{ deliverables = [{spelling:?}], policy = \"manual\" }}"),
+        _ => format!("{{ deliverables = [{spelling:?}] }}"),
+    });
+    let p = statechart(&with_params(&params.each_ref().map(String::as_str)), "p");
+    for (n, spelling) in spellings.iter().enumerate() {
+        let deliverables = p.params[&format!("main.s{n}")]
+            .deliverables
+            .as_ref()
+            .unwrap();
+        assert_eq!(deliverables.len(), 1, "{spelling}");
+        assert_eq!(deliverables[0].to_string(), *spelling);
+    }
+}
 
-    let p = statechart(&with_params(&[r#"{ deliverables = ["plan"] }"#]), "p");
-    let deliverables = &p.params["main.s0"].deliverables;
-    assert_eq!(deliverables, &Some(vec![Deliverable::Plan]));
-    assert_eq!(deliverables.as_ref().unwrap()[0].to_string(), "plan");
+#[test]
+fn a_spelling_in_params_not_of_the_seven_is_refused() {
+    let refusal = refused(&with_params(&[
+        r#"{ deliverables = ["plan"] }"#,
+        r#"{ deliverables = ["claims:docs/claims.md"] }"#,
+    ]));
+    assert_eq!(
+        fields(&refusal),
+        [
+            "kinds.p.regions.main.states.s0.params.deliverables",
+            "kinds.p.regions.main.states.s1.params.deliverables",
+        ]
+    );
+    assert_eq!(
+        refusal.problems[0].reason,
+        "`plan` is not one of commits, change, tasks, archived, \
+         report:<path>, committed:<path> and claims"
+    );
 }
 
 // A send-back names a state of its region.

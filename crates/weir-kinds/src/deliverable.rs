@@ -2,7 +2,7 @@ use std::fmt;
 
 /// What a stage that is not a conversation leaves behind: one of seven
 /// forms, each spelled one way
-/// (a-deliverable-is-one-of-seven-spellings-plan-among-them). Its
+/// (a-deliverable-is-one-of-seven-spellings-claims-among-them). Its
 /// [`Display`](fmt::Display) is its spelling.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Deliverable {
@@ -18,8 +18,9 @@ pub enum Deliverable {
     Report(String),
     /// A committed report at a path, spelled `committed:<path>`.
     Committed(String),
-    /// A plan, spelled `plan`.
-    Plan,
+    /// Claims proposed, spelled `claims`. What counts as one is the
+    /// reader's.
+    Claims,
 }
 
 impl Deliverable {
@@ -37,7 +38,7 @@ impl Deliverable {
             "change" => Ok(Self::Change),
             "tasks" => Ok(Self::Tasks),
             "archived" => Ok(Self::Archived),
-            "plan" => Ok(Self::Plan),
+            "claims" => Ok(Self::Claims),
             _ => {
                 if let Some(path) = spelling.strip_prefix("report:") {
                     at_path("report", path, Self::Report)
@@ -46,7 +47,7 @@ impl Deliverable {
                 } else {
                     Err(format!(
                         "`{spelling}` is not one of commits, change, tasks, archived, \
-                         report:<path>, committed:<path> and plan"
+                         report:<path>, committed:<path> and claims"
                     ))
                 }
             }
@@ -63,7 +64,7 @@ impl fmt::Display for Deliverable {
             Self::Archived => f.write_str("archived"),
             Self::Report(path) => write!(f, "report:{path}"),
             Self::Committed(path) => write!(f, "committed:{path}"),
-            Self::Plan => f.write_str("plan"),
+            Self::Claims => f.write_str("claims"),
         }
     }
 }

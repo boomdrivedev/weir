@@ -4,7 +4,7 @@ Each check runs in weir's devenv shell. `test-files` runs the tests that the wor
 
 ## 1. The deliverable `claims`
 
-- [ ] 1.1 In `crates/weir-kinds/src/deliverable.rs`, `claims` is the seventh spelling and `plan` is refused, with the seven named in the reason, in a simple stage and in `params`. The fixture `seven-deliverables.toml`, the pack's case `the-seven-deliverables` and the tests that read `plan` follow, `plan-with-path.toml` becomes `claims:docs/claims.md`, a fixture declares `plan`, and each comment that cites `a-deliverable-is-one-of-seven-spellings-plan-among-them` cites `a-deliverable-is-one-of-seven-spellings-claims-among-them`. Verify: `devenv shell -- moon run kinds:test-files -- spelling`, whose tests cover each spelling in a stage, each in a state's `params`, and a spelling not of the seven.
+- [x] 1.1 In `crates/weir-kinds/src/deliverable.rs`, `claims` is the seventh spelling and `plan` is refused, with the seven named in the reason, in a simple stage and in `params`. The fixture `seven-deliverables.toml`, the pack's case `the-seven-deliverables` and the tests that read `plan` follow, `plan-with-path.toml` becomes `claims:docs/claims.md`, a fixture declares `plan`, and each comment that cites `a-deliverable-is-one-of-seven-spellings-plan-among-them` cites `a-deliverable-is-one-of-seven-spellings-claims-among-them`. Verify: `devenv shell -- moon run kinds:test-files -- spelling`, whose tests cover each spelling in a stage, each in a state's `params`, and a spelling not of the seven.
 
 ## 2. A simple kind's stage
 

@@ -390,7 +390,7 @@ fn each_spelling_reads_as_its_form() {
             End::Deliverable(Deliverable::Archived),
             End::Deliverable(Deliverable::Report("out/conclusion.md".to_owned())),
             End::Deliverable(Deliverable::Committed("docs/verify.md".to_owned())),
-            End::Deliverable(Deliverable::Plan),
+            End::Deliverable(Deliverable::Claims),
         ]
     );
     let spellings: Vec<_> = ends
@@ -409,27 +409,9 @@ fn each_spelling_reads_as_its_form() {
             "archived",
             "report:out/conclusion.md",
             "committed:docs/verify.md",
-            "plan",
+            "claims",
         ]
     );
-}
-
-#[test]
-fn a_stage_that_delivers_a_plan() {
-    let declaration = read_kinds(
-        "[[kinds.draft.stages]]\n\
-         name = \"plan\"\n\
-         prompt = \"prompts/plan.md\"\n\
-         deliverables = [\"plan\"]\n",
-    )
-    .unwrap();
-    let plan = &declaration.kinds["draft"].stages[0];
-    assert_eq!(plan.name, "plan");
-    assert_eq!(plan.end, End::Deliverable(Deliverable::Plan));
-    let End::Deliverable(deliverable) = &plan.end else {
-        panic!("the stage is no conversation");
-    };
-    assert_eq!(deliverable.to_string(), "plan");
 }
 
 // A section the reader does not know never fails the read.

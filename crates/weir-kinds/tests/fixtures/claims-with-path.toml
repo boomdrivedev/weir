@@ -1,0 +1,5 @@
+# Claims that name a path, which `claims` never does.
+[[kinds.bump.stages]]
+name = "code"
+prompt = "prompts/bump-code.md"
+deliverables = ["claims:docs/claims.md"]

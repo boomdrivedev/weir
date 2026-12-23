@@ -31,7 +31,8 @@ fn a_spelling_not_of_the_seven_is_refused() {
     for fixture in [
         "unknown-spelling.toml",
         "report-without-path.toml",
-        "plan-with-path.toml",
+        "claims-with-path.toml",
+        "plan.toml",
     ] {
         assert_eq!(
             fields(fixture),
@@ -43,7 +44,7 @@ fn a_spelling_not_of_the_seven_is_refused() {
     assert_eq!(
         reason,
         "`commit` is not one of commits, change, tasks, archived, \
-         report:<path>, committed:<path> and plan"
+         report:<path>, committed:<path> and claims"
     );
     let reason = &read("report-without-path.toml").unwrap_err().problems[0].reason;
     assert_eq!(reason, "`report:` names no path");
