@@ -62,8 +62,11 @@ linux-arm64 = { os = "linux", arch = "aarch64" }
 [signers.forge]
 github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 
+# `sluice init actions --force` writes `action`, a commit of sluice's action,
+# at each of its steps in both workflows. sluice reads them line by line, so
+# the version stands here and not at each step.
 [pools.forge]
-github = { workflow = ".github/workflows/sluice.yml" }
+github = { workflow = ".github/workflows/sluice.yml", action = "75d2ebbfb17e05ddce3367d74c13dc93c9114bbe" } # v2.0.0
 signer = "forge"
 runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
 setup = "proto"
