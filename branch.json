@@ -1,0 +1,30 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weir-checks-its-types-once",
+  "log": "sluice/log@1",
+  "base": "7dd0dbab32514e2fdd440ed0c6459bacd9fe8c89",
+  "verified": false,
+  "window": 4,
+  "next_place": 14,
+  "next_candidate": 5,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "7dd0dbab32514e2fdd440ed0c6459bacd9fe8c89",
+  "made_from": "main",
+  "kept": "2026-12-23T21:14:18Z",
+  "pool_starts": {
+    "forge": [
+      6,
+      4,
+      6,
+      6,
+      8,
+      4,
+      6,
+      4
+    ]
+  }
+}

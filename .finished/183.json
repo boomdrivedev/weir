@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 183,
+  "branch": "bolt/weir-checks-its-types-once",
+  "head": "cda2b28d9241dea6833ce08324538d765e2a87f5",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T18:55:20Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "10c1f9b581e8a218dfb46e5513bf30145435f4b5",
+    "on": "1d2d8070c3092a5a79141cd4f57416232dc64ad7",
+    "submissions": [
+      183
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f057d4b4dbfbce6e045aebc574987209863ec37a",
+  "under_test_ms": 2618000,
+  "span": "00-5ced5786d3217ab42da8d36ebe5e7e1f-28b0b45c449d5577-01"
+}

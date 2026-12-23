@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 193,
+  "branch": "bolt/weir-checks-its-types-once",
+  "head": "07ec8e5b7ccb18f5588cf67ac70dd11780b675d4",
+  "from": {
+    "agent": "fix/weir-checks-its-types-once-1",
+    "worktree": "fix/weir-checks-its-types-once-1",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-checks-its-types-once-1",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T20:19:29Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "a5025808ceca611e1bd67f66b0d8df30cbc0112c",
+    "on": "f057d4b4dbfbce6e045aebc574987209863ec37a",
+    "submissions": [
+      193
+    ]
+  },
+  "result": "passed",
+  "landed_as": "15e9603534ba3761046e6d1a14cf74d3b02a26d7",
+  "drive": "local",
+  "under_test_ms": 881000,
+  "span": "00-c557e05bbeecf728754fae09b8c9055e-c1341642655f209c-01"
+}

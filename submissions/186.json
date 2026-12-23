@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 186,
+  "branch": "bolt/weir-checks-its-types-once",
+  "head": "5c473ae39e6c0cdad1fe9b225517e2622091335a",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T19:11:47Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "conflict",
+  "conflict": {
+    "paths": [
+      "crates/weir-capture/moon.yml",
+      "crates/weir-signals/moon.yml"
+    ],
+    "with": []
+  },
+  "span": "00-da36b068c80570ee52db5cff1b1a7d0e-89ad3173e207f07a-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-23T19:40:40Z"
+  }
+}

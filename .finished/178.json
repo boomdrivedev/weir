@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 178,
+  "branch": "bolt/weir-checks-its-types-once",
+  "head": "4e0a2b95e4c32d7426bfc5da69ff11996b536ea0",
+  "from": {
+    "agent": "chore/weirs-clippy-is-its-type-check",
+    "worktree": "chore/weirs-clippy-is-its-type-check",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weirs-clippy-is-its-type-check",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T18:02:25Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "25b911d1eb715ad7ca004a6f814e42d398ec1396",
+    "on": "5ce3fef0c2dcb39dd049f144ee1cacd04fe0dcf3",
+    "submissions": [
+      178
+    ]
+  },
+  "result": "passed",
+  "landed_as": "1d2d8070c3092a5a79141cd4f57416232dc64ad7",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 866000,
+  "span": "00-6c2bca30e2accd2119ac630fe91552c6-9053a1c00c9668bf-01"
+}
