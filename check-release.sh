@@ -11,9 +11,9 @@
 # which bump and which signers, and which files each version carries:
 #   the component  one, named weir, whose outputs are
 #                  weir-x86_64-linux.tar.gz, weir-aarch64-linux.tar.gz and
-#                  weir-aarch64-darwin.tar.gz, each projected as file, its own bytes, with the prefix
-#                  v and no key but name, outputs, paths, prefix and
-#                  projections;
+#                  weir-aarch64-darwin.tar.gz, each projected as file, its
+#                  own bytes, with the prefix v and no key but name,
+#                  outputs, paths, prefix and projections;
 #   its paths      Cargo.lock, Cargo.toml, crates/**, pack/**,
 #                  rust-toolchain.toml and .prototools, in any order: what
 #                  a build of weir reads of its tree, the toolchain's pins
@@ -22,9 +22,9 @@
 #                  breaking_always_bump_major = false, and no other key;
 #   the builds     [build.outputs] names for each archive, and no other
 #                  output, its dist task, weir:dist-x86_64-linux,
-#                  weir:dist-aarch64-linux or weir:dist-aarch64-darwin, so a publish takes each archive
-#                  from the cache entry of its task's passing verdict and
-#                  builds nothing
+#                  weir:dist-aarch64-linux or weir:dist-aarch64-darwin,
+#                  so a publish takes each archive from the cache entry of
+#                  its task's passing verdict and builds nothing
 #                  (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`);
 #   the signers    [signers.main] gives the workflow timber of
 #                  boomdrivedev/weir on refs/heads/main and the kinds
@@ -44,14 +44,14 @@
 #                  makes each version a release on GitHub that holds the
 #                  three archives, by the credential weir-releases, the
 #                  job's own token, which timber.yml passes by that name.
-# It holds no other top-level key. The gate's policy has every branch's gate build each archive on
-# its own system: main and bolt/* each require the three dist tasks, send
+# It holds no other top-level key. The gate's policy has every branch's
+# gate build each archive on its own system: main and bolt/* each require the three dist tasks, send
 # each by systems_for to its own system alone, linux-x64, linux-arm64 or
 # pool-macos-arm64, the pool's Mac, and trust forge, the pool's signer
 # (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`);
 # [pools.forge] signs as forge, with the runner ubuntu-24.04 for linux-x64,
-# ubuntu-24.04-arm for linux-arm64 and macos-15 for pool-macos-arm64; and [signers.sessions] claims
-# macos-arm64 alone, so deneb never takes an archive's run. The folder
+# ubuntu-24.04-arm for linux-arm64 and macos-15 for pool-macos-arm64; and
+# [signers.sessions] claims macos-arm64 alone, so deneb never takes an archive's run. The folder
 # holds sluice.yml, sluice-pr.yml and timber.yml, the pool's two and
 # timber's one, and no other file
 # (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`,
@@ -60,7 +60,8 @@
 # (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`):
 # its steps use boomdrivedev/timber-action and nothing else, no step
 # runs a command, and it gives the four permissions and the three inputs
-# of the action, the credentials with the job's own token as weir-releases. sluice.yml's checks job is granted packages: write and runs
+# of the action, the credentials with the job's own token as weir-releases.
+# sluice.yml's checks job is granted packages: write and runs
 # boomdrivedev/timber-action/push given the checkout that sluice's
 # action names and the registry, so the cache entry of each archive that a
 # run built reaches timber's store

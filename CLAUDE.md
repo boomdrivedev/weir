@@ -120,7 +120,8 @@ pool's workflow, the signer `forge`, signs
 (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
 Each version becomes a release on weir's GitHub page that holds the three
 archives: the installation `weir.github` follows the channel `beta`, with
-the job's own token, which `timber.yml` passes as `weir-releases`. timber's one workflow, `.github/workflows/timber.yml`,
+the job's own token, which `timber.yml` passes as `weir-releases`.
+timber's one workflow, `.github/workflows/timber.yml`,
 publishes each landing of `main` and follows it by one job's one step,
 `boomdrivedev/timber-action@v1`, to the drive that the organization's
 variable `TIMBER_DRIVE` names
@@ -151,8 +152,8 @@ result from the workflow run and records it
 (`the-leading-host-records-a-pools-signed-result@3b73ff3c3f21`). Every
 branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
 claims `macos-arm64` alone, runs `#check-static`, `#check-fast` and
-`#check-openspec`. Every branch's gate, main's and each bolt's, requires the three dist tasks too,
-sends each by its `systems_for` to the pool on its own system,
+`#check-openspec`. Every branch's gate, main's and each bolt's,
+requires the three dist tasks too, sends each by its `systems_for` to the pool on its own system,
 `linux-x64`, `linux-arm64` or `pool-macos-arm64`, GitHub's Mac and never
 deneb's `macos-arm64`, and trusts the pool's signer `forge` beside
 `sessions`, as sluice's and boom's do
