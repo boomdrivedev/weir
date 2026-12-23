@@ -37,3 +37,7 @@ Each check runs in weir's devenv shell. `test-files` runs the tests that the wor
 - [x] 6.2 The documentation of the listing in `crates/weir/src/main.rs` says the lines that `weir check` prints. Verify: `devenv shell -- moon run weir:lint`.
 - [x] 6.3 The documentation of the listing in `crates/weir/src/main.rs` names no tool of the family, a claim's slug among its words (weirs-code-names-no-tool-of-the-family-and-no-source). Verify: `devenv shell -- moon run weir:test`, whole, since the end-to-end tests in `crates/weir/tests/cli` run only once the crate's own pass.
 - [x] 6.4 `crates/weir-kinds/tests/fixtures/` holds no `no-deliverable.toml`, which no test reads: `policy::an_auto_stage_with_no_deliverable` holds its case. Verify: `devenv shell -- moon run kinds:test-files -- an_auto_stage_with_no_deliverable`.
+
+## Workflow follow-up
+
+- The check of the whole build runs a second time, since its first run was stopped to give the computer's room to another fix. It had found no fault.
