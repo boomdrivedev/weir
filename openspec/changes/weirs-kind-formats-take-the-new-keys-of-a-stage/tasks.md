@@ -27,9 +27,9 @@ Each check runs in weir's devenv shell. `test-files` runs the tests that the wor
 
 ## 5. The pack's cases
 
-- [ ] 5.1 A case whose stage, state or kind differs from what is read in `policy`, `repository_rules` or `lands_as` gives a difference that names the case, the kind and both values, in each format. Verify: `devenv shell -- moon run kinds:test-files -- a_case_that_differs_in_each_key`.
-- [ ] 5.2 `pack/kinds/one-kind-in-both-formats/case.toml` declares one kind as a simple kind and as a statechart kind, each with `lands_as = "feat"` and the stages `propose`, `rule`, `talk` and `apply` of the spec. A test reads it and compares each stage's policy, deliverable and `repository_rules` with its state's, and the two kinds' `lands` and `lands_as`. Verify: `devenv shell -- moon run kinds:test-files -- one_kind_in_both_formats_reads_alike`.
-- [ ] 5.3 `pack/kinds/stages-refused-for-their-end/case.toml` and `pack/kinds/states-refused-for-their-end/case.toml` hold one entry for each kind of refusal of groups 2 to 4 in their format, each with its field and a phrase of its reason. Verify: `devenv shell -- moon run kinds:test-files -- every_kinds_case_is_answered_as_it_says`.
+- [x] 5.1 A case whose stage, state or kind differs from what is read in `policy`, `repository_rules` or `lands_as` gives a difference that names the case, the kind and both values, in each format. Verify: `devenv shell -- moon run kinds:test-files -- a_case_that_differs_in_each_key`.
+- [x] 5.2 `pack/kinds/one-kind-in-both-formats/case.toml` declares one kind as a simple kind and as a statechart kind, each with `lands_as = "feat"` and the stages `propose`, `rule`, `talk` and `apply` of the spec. A test reads it and compares each stage's policy, deliverable and `repository_rules` with its state's, and the two kinds' `lands` and `lands_as`. Verify: `devenv shell -- moon run kinds:test-files -- one_kind_in_both_formats_reads_alike`.
+- [x] 5.3 `pack/kinds/stages-refused-for-their-end/case.toml` and `pack/kinds/states-refused-for-their-end/case.toml` hold one entry for each kind of refusal of groups 2 to 4 in their format, each with its field and a phrase of its reason. Verify: `devenv shell -- moon run kinds:test-files -- every_kinds_case_is_answered_as_it_says`.
 
 ## 6. The crates' words and lint
 

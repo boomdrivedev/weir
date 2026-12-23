@@ -1613,3 +1613,100 @@ fn a_stage_that_hibernates_is_a_case_of_its_own() {
     );
     assert_eq!(differences(name, &hibernates), Vec::<String>::new());
 }
+
+/// One kind written in both formats, a case of its own: each stage and the
+/// state of its name read with the same policy, deliverable and answer on
+/// the repository's rules, and the two kinds land alike
+/// (a-stages-end-takes-the-policy-auto-or-manual).
+#[test]
+fn one_kind_in_both_formats_reads_alike() {
+    let name = "one-kind-in-both-formats";
+    let both = case(name);
+    assert_eq!(differences(name, &both), Vec::<String>::new());
+    let Form::Declaration { text, .. } = &both.form else {
+        panic!("{name}: a declaration's case");
+    };
+    let declaration = read(text).unwrap();
+    let simple = &declaration.kinds["change"];
+    let chart = &declaration.statecharts["change-chart"];
+    assert_eq!((simple.lands, chart.lands), (true, true));
+    assert_eq!(simple.lands_as.as_deref(), Some("feat"));
+    assert_eq!(simple.lands_as, chart.lands_as);
+
+    let stages: Vec<&str> = simple.stages.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(stages, ["propose", "rule", "talk", "apply"]);
+    assert_eq!(chart.params.len(), stages.len());
+    for stage in &simple.stages {
+        let params = &chart.params[&format!("stages.{}", stage.name)];
+        assert_eq!(stage.policy, params.policy, "{}", stage.name);
+        assert_eq!(
+            stage.deliverable.as_slice(),
+            params.deliverables.as_deref().unwrap_or_default(),
+            "{}",
+            stage.name
+        );
+        assert_eq!(
+            stage.repository_rules, params.repository_rules,
+            "{}",
+            stage.name
+        );
+    }
+}
+
+#[test]
+fn a_case_that_differs_in_each_key_of_a_stages_end_is_named() {
+    // Each key is held against what is read, in each format, and what a case
+    // leaves out is what the format reads for it.
+    let text = r#"
+satisfies = [53, 94]
+declaration = """
+[kinds.simple]
+lands = true
+lands_as = "feat"
+
+[[kinds.simple.stages]]
+name = "propose"
+prompt = "prompts/propose.md"
+deliverables = ["change"]
+policy = "manual"
+repository_rules = true
+
+[kinds.chart]
+title = "Chart"
+lands = true
+lands_as = "feat"
+
+[kinds.chart.regions.main]
+initial = "propose"
+states.propose.params = { deliverables = ["change"], policy = "manual", repository_rules = true }
+"""
+
+[expect.kinds.simple]
+version = 1
+lands_as = "fix"
+stages = [{ name = "propose", end = "change" }]
+
+[expect.statecharts.chart]
+version = 1
+title = "Chart"
+lands_as = "fix"
+
+[expect.statecharts.chart.regions.main]
+initial = "propose"
+states.propose = {}
+
+[expect.statecharts.chart.params."main.propose"]
+deliverables = ["change"]
+"#;
+    let case = read_case("wrong-end", text).unwrap();
+    assert_eq!(
+        differences("wrong-end", &case),
+        [
+            r#"wrong-end: reads simple@1 with [ExpectStage { name: "propose", end: Some("change"), policy: "manual", repeat: None, hibernate: None, repository_rules: true }], and the case expects simple@1 with [ExpectStage { name: "propose", end: Some("change"), policy: "auto", repeat: None, hibernate: None, repository_rules: false }]"#,
+            r#"wrong-end: reads simple with lands_as Some("feat"), and the case expects lands_as Some("fix")"#,
+            r#"wrong-end: reads chart with lands_as Some("feat"), and the case expects Some("fix")"#,
+            r#"wrong-end: reads chart with params."main.propose".policy "manual", and the case expects "auto""#,
+            r#"wrong-end: reads chart with params."main.propose".repository_rules true, and the case expects false"#,
+        ]
+    );
+}

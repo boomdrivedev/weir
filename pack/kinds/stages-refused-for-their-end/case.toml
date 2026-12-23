@@ -1,0 +1,157 @@
+# Every way that a stage's policy, a key that said who ends it before, its
+# repository_rules and a kind's lands_as may fail in a simple kind, one kind
+# or stage each, named for what it holds: each refused naming its field once,
+# in one refusal
+# (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+# a-stages-end-takes-the-policy-auto-or-manual).
+satisfies = [53, 54, 57]
+declaration = """
+[kinds.lands-as-no-word]
+lands = true
+lands_as = "Feat"
+
+[[kinds.lands-as-no-word.stages]]
+name = "code"
+prompt = "prompts/code.md"
+deliverables = ["commits"]
+
+[kinds.lands-as-not-landing]
+lands_as = "feat"
+
+[[kinds.lands-as-not-landing.stages]]
+name = "code"
+prompt = "prompts/code.md"
+deliverables = ["commits"]
+
+[[kinds.stages.stages]]
+name = "auto-with-claims"
+prompt = "prompts/auto-with-claims.md"
+deliverables = ["claims"]
+
+[[kinds.stages.stages]]
+name = "auto-with-no-deliverable"
+prompt = "prompts/auto-with-no-deliverable.md"
+policy = "auto"
+
+[[kinds.stages.stages]]
+name = "auto-with-no-policy"
+prompt = "prompts/auto-with-no-policy.md"
+
+[[kinds.stages.stages]]
+name = "conversation"
+prompt = "prompts/conversation.md"
+conversation = true
+
+[[kinds.stages.stages]]
+name = "deliverables-of-none"
+prompt = "prompts/deliverables-of-none.md"
+deliverables = []
+policy = "manual"
+
+[[kinds.stages.stages]]
+name = "ending"
+prompt = "prompts/ending.md"
+ending = "standing"
+
+[[kinds.stages.stages]]
+name = "manual-with-agents"
+prompt = "prompts/manual-with-agents.md"
+policy = "manual"
+agents = [{ model = "opus" }, { model = "sonnet" }]
+
+[[kinds.stages.stages]]
+name = "manual-with-repeat"
+prompt = "prompts/manual-with-repeat.md"
+deliverables = ["tasks"]
+policy = "manual"
+repeat = "per-task-group"
+
+[[kinds.stages.stages]]
+name = "policy-of-another-shape"
+prompt = "prompts/policy-of-another-shape.md"
+deliverables = ["commits"]
+policy = true
+
+[[kinds.stages.stages]]
+name = "policy-of-another-value"
+prompt = "prompts/policy-of-another-value.md"
+deliverables = ["commits"]
+policy = "review"
+
+[[kinds.stages.stages]]
+name = "proposes"
+prompt = "prompts/proposes.md"
+proposes = ["decision"]
+
+[[kinds.stages.stages]]
+name = "repository-rules"
+prompt = "prompts/repository-rules.md"
+deliverables = ["commits"]
+repository_rules = "yes"
+
+[[kinds.stages.stages]]
+name = "wait"
+prompt = "prompts/wait.md"
+deliverables = ["commits"]
+wait = true
+"""
+
+[[expect.refused]]
+field = "kinds.lands-as-no-word.lands_as"
+reason_holds = 'must be one word of ASCII lowercase letters'
+
+[[expect.refused]]
+field = "kinds.lands-as-not-landing.lands_as"
+reason_holds = 'is on a kind that does not land'
+
+[[expect.refused]]
+field = "kinds.stages.stages[0].policy"
+reason_holds = 'a person answers claims'
+
+[[expect.refused]]
+field = "kinds.stages.stages[1].deliverables"
+reason_holds = 'nothing would end an auto stage with no deliverable'
+
+[[expect.refused]]
+field = "kinds.stages.stages[2].deliverables"
+reason_holds = 'nothing would end an auto stage with no deliverable'
+
+[[expect.refused]]
+field = "kinds.stages.stages[3].conversation"
+reason_holds = 'a stage that a person ends gives `policy = "manual"`'
+
+[[expect.refused]]
+field = "kinds.stages.stages[4].deliverables"
+reason_holds = 'a stage with no deliverable leaves the field out'
+
+[[expect.refused]]
+field = "kinds.stages.stages[5].ending"
+reason_holds = '`policy` says who ends it'
+
+[[expect.refused]]
+field = "kinds.stages.stages[6].agents"
+reason_holds = 'a manual stage has one agent'
+
+[[expect.refused]]
+field = "kinds.stages.stages[7].repeat"
+reason_holds = 'a manual stage does not repeat'
+
+[[expect.refused]]
+field = "kinds.stages.stages[8].policy"
+reason_holds = 'must be auto or manual'
+
+[[expect.refused]]
+field = "kinds.stages.stages[9].policy"
+reason_holds = '`review` is not one of auto and manual'
+
+[[expect.refused]]
+field = "kinds.stages.stages[10].proposes"
+reason_holds = 'gives `deliverables = ["claims"]` with `policy = "manual"`'
+
+[[expect.refused]]
+field = "kinds.stages.stages[11].repository_rules"
+reason_holds = 'must be true or false'
+
+[[expect.refused]]
+field = "kinds.stages.stages[12].wait"
+reason_holds = 'the stage before it gives `policy = "manual"`'
