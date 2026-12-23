@@ -2,6 +2,7 @@
 //! git and no network (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod agents;
+mod change_reader;
 mod common;
 mod elaboration;
 mod hash;
