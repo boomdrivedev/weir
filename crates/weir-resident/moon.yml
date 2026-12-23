@@ -1,6 +1,6 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
-# The lint, the typecheck and the tests check with every feature on, the test
+# The lint and the tests check with every feature on, the test
 # kit's `kit` among them.
 language: 'rust'
 
@@ -12,11 +12,6 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-resident --all-targets --all-features -- -D warnings'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-resident --all-targets --all-features'
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}

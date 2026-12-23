@@ -13,11 +13,6 @@ tasks:
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-ledger --all-targets'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
   # The tests sync the copy with the kit's fake cloud on 127.0.0.1.
   # The ledger's schema is read from the store path that WEIR_PUBLISHED_SCHEMAS
   # names, outside the workspace, so the variable is the input that stands for
