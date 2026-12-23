@@ -131,8 +131,24 @@
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
 //!
-//! The socket, its `hello` and a restart in place stay each tool's: its
-//! socket code calls the version and the run.
+//! - **The serving** ([`serve`]): a resident serves its open stores to the
+//!   other programs of its user on its host, on its own Unix socket, one
+//!   JSON object a line: a store's events after a number, a subscription to
+//!   each event as it enters the store, and the commit of events, each
+//!   checked as a tool's own, written together or not at all, and, where
+//!   the caller names the last event that it read, only where that is still
+//!   the last. A caller keeps the settled number as its position, since the
+//!   number of an event past it can change. A tool answers its other asks
+//!   on the same socket, or has weir answer on a socket of its own, and
+//!   each wait on a caller or a commit has its bound
+//!   (each-resident-serves-its-stores-to-a-caller-on-the-host,
+//!   residents-speak-json-lines-over-a-unix-socket,
+//!   a-reader-keeps-its-own-position,
+//!   no-record-of-weirs-holds-a-secret,
+//!   no-wait-on-another-tool-holds-a-resident-past-its-bounds).
+//!
+//! A restart in place, the folder of the socket and a client's start of its
+//! resident stay each tool's: they call the version and the run.
 //!
 //! The crate names no tool: the tool gives its store's name, its data
 //! folder and its state folder, its schema and the store as the cloud
@@ -150,6 +166,7 @@ pub mod kit;
 pub mod ledger_head;
 pub mod restored;
 pub mod run;
+pub mod serve;
 pub mod store;
 pub mod sync;
 pub mod tasks;

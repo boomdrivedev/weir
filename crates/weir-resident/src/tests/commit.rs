@@ -3,17 +3,18 @@
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
 
 use livestore::Store;
 use livestore_schema::{
     Column, MaterializeError, Schema, SchemaBuilder, SqlStatement, SqlValue, Table,
 };
+use livestore_sync::Leader;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
 use super::{build, folders, note, runtime, schema, spoken, NoteWritten};
-use crate::store::{open, CommitError, OpenStore, Opening};
+use crate::store::{open, CommitError, OpenStore, Opening, HELD_WITHIN};
 
 /// Opens `notes_local` with the folders of `root` and `schema`, stopped
 /// by `stop`.
@@ -216,6 +217,99 @@ fn a_store_opened_again_after_its_end() {
         );
         again.shut().await.unwrap();
         drop(first);
+    });
+}
+
+#[test]
+fn a_commit_whose_turn_does_not_come() {
+    let state = tempfile::tempdir().unwrap();
+    // The clock is paused, so the wait for the turn takes no real time.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let tasks = TaskTracker::new();
+        let store = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
+        let turn = store.turn.clone().lock_owned().await;
+        let refusal = store
+            .commit(vec![note("note-1", "Milk.").into()])
+            .await
+            .expect_err("the turn is another's");
+        assert!(
+            matches!(&refusal, CommitError::Busy { store, within }
+                if store == "notes_local" && *within == HELD_WITHIN),
+            "{refusal:?}"
+        );
+        let words = refusal.to_string();
+        assert!(
+            words.contains("notes_local") && words.contains("30 seconds"),
+            "{words}"
+        );
+        assert_eq!(notes_of(&store.store().unwrap()), vec![]);
+        drop(turn);
+        store
+            .commit(vec![note("note-2", "Bread.").into()])
+            .await
+            .unwrap();
+        assert_eq!(
+            notes_of(&store.store().unwrap()),
+            vec![pair("note-2", "Bread.")]
+        );
+        store.shut().await.unwrap();
+    });
+}
+
+/// Holds the database of the leader of `store` on a thread of its own, so
+/// that the leader writes nothing, until the sender it gives sends or
+/// drops.
+pub(crate) fn hold_database(leader: Leader) -> mpsc::Sender<()> {
+    let (held, holds) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let _database = leader.db().lock().unwrap();
+        held.send(()).unwrap();
+        let _ = released.recv();
+    });
+    holds.recv().expect("the database is held");
+    release
+}
+
+#[test]
+fn a_shut_as_a_commit_is_written() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let store =
+            Arc::new(notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await);
+        let release = hold_database(store.leader().unwrap());
+        let writing = tokio::spawn({
+            let store = store.clone();
+            async move { store.commit(vec![note("note-1", "Milk.").into()]).await }
+        });
+        while notes_of(&store.store().unwrap()).is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let shut = tokio::spawn({
+            let store = store.clone();
+            async move { store.shut().await }
+        });
+        store.ending().cancelled().await;
+        let late = store
+            .commit(vec![note("note-2", "Bread.").into()])
+            .await
+            .expect_err("the store's shut has begun");
+        assert!(matches!(&late, CommitError::Refused { .. }), "{late:?}");
+        drop(release);
+        writing.await.unwrap().expect("the commit is written");
+        shut.await.unwrap().unwrap();
+        let again = notes_with(state.path(), schema(), &tasks, CancellationToken::new()).await;
+        assert_eq!(
+            notes_of(&again.store().unwrap()),
+            vec![pair("note-1", "Milk.")]
+        );
+        again.shut().await.unwrap();
     });
 }
 

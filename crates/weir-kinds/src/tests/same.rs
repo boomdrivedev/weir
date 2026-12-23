@@ -3,13 +3,13 @@
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 
 use super::common::read;
-use crate::{Deliverable, End, Kind};
+use crate::{Deliverable, Kind};
 
-/// Each stage of a kind by name, with its end.
-fn stages(kind: &Kind) -> Vec<(&str, &End)> {
+/// Each stage of a kind by name, with its deliverable.
+fn stages(kind: &Kind) -> Vec<(&str, Option<&Deliverable>)> {
     kind.stages
         .iter()
-        .map(|s| (s.name.as_str(), &s.end))
+        .map(|s| (s.name.as_str(), s.deliverable.as_ref()))
         .collect()
 }
 
@@ -22,19 +22,16 @@ fn two_kinds_read_the_same_twice() {
     assert_eq!(fix.version, 1);
     assert!(fix.starts_unready);
     assert!(fix.lands);
-    assert_eq!(
-        stages(fix),
-        [("code", &End::Deliverable(Deliverable::Commits))]
-    );
+    assert_eq!(stages(fix), [("code", Some(&Deliverable::Commits))]);
 
     let change = &first.kinds["change"];
     assert_eq!(change.version, 1);
     assert_eq!(
         stages(change),
         [
-            ("construct", &End::Deliverable(Deliverable::Change)),
-            ("code", &End::Deliverable(Deliverable::Tasks)),
-            ("verify", &End::Deliverable(Deliverable::Archived)),
+            ("construct", Some(&Deliverable::Change)),
+            ("code", Some(&Deliverable::Tasks)),
+            ("verify", Some(&Deliverable::Archived)),
         ]
     );
 

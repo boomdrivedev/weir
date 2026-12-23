@@ -6,7 +6,7 @@ dependsOn: [kinds, capture, adapters, pack, signals, branch, engine, schema]
 tasks:
   format:
     command: 'cargo fmt -p weir --check'
-    inputs: &inputs ['/crates/weir/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/crates/weir-signals/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/crates/weir-delivery/**/*', '/crates/weir-schema/**/*', '/packages/schema-effect/test/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-pack/**/*', '/crates/weir-signals/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/crates/weir-delivery/**/*', '/crates/weir-schema/**/*', '/packages/schema-effect/test/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
