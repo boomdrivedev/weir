@@ -4,14 +4,14 @@
 
 ### Requirement: A run step's report is compared for what the run did not take
 
-A run step of a host case MAY name each version that the host must report as not taken, with its repository and its reason, and SHALL expect none where it names none. `weir conform` SHALL compare the report's list with the step's, and SHALL fail the case where they differ. An intake step or an import step that names one SHALL fail the case's read.
+A run step of a host case MAY name each item that the host must report as not taken, with its key, its reason, and its repository and its version where it has them, and SHALL expect none where it names none. `weir conform` SHALL compare the report's list with the step's, and SHALL fail the case where they differ. An intake step or an import step that names one SHALL fail the case's read.
 
 #### Scenario: A host that drops what the run did not take
-- **WHEN** a run step expects `flake 0.66.3` not taken for `acme/crew`, and the host reports nothing as not taken
+- **WHEN** a run step expects `release/acme/2.1` not taken for `example/site`, and the host reports nothing as not taken
 - **THEN** the case fails, naming what the host reported and what the case expects
 
 #### Scenario: A host that reports it as a failure
-- **WHEN** the same step expects no failure, and the host reports the version among the failures
+- **WHEN** the same step expects no failure, and the host reports the item among the failures
 - **THEN** the case fails for the failures and for what was not taken
 
 #### Scenario: A run step that names none
@@ -19,16 +19,16 @@ A run step of a host case MAY name each version that the host must report as not
 - **THEN** the step expects none
 
 #### Scenario: An intake step that names one
-- **WHEN** an intake step names a version as not taken
+- **WHEN** an intake step names an item as not taken
 - **THEN** reading the case fails, naming the case and `not_taken` as a run's alone
 
-### Requirement: The pack's host cases cover a run that did not take a version
+### Requirement: The pack's host cases cover a run that did not take an item
 
-The pack SHALL hold a host case of a run that offers one capture and whose completion lists a version not taken and no failure, which the host must report complete, with its cursor kept.
+The pack SHALL hold a host case of a run that offers one capture and whose completion lists an item not taken and no failure, which the host must report complete, with its cursor kept.
 
 #### Scenario: The case named
 - **WHEN** `weir conform` runs the example host against the pack's host cases
-- **THEN** the case `a-run-that-did-not-take-a-version` is among them and passes
+- **THEN** the case `a-run-that-did-not-take-an-item` is among them and passes
 
 ## MODIFIED Requirements
 
