@@ -13,11 +13,6 @@ tasks:
     inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-signals --all-targets'
-    inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
   # The tests run recfix, from devenv.nix's recutils.
   test:
     script: 'cargo test -p weir-signals'

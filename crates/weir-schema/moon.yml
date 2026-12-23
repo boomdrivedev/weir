@@ -16,11 +16,6 @@ tasks:
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-schema --all-targets'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
   test:
     script: 'cargo test -p weir-schema'
     inputs: *inputs
