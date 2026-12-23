@@ -13,11 +13,6 @@ tasks:
     inputs: ['/crates/weir-engine/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-engine --all-targets'
-    inputs: ['/crates/weir-engine/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
   test:
     script: 'cargo test -p weir-engine'
     inputs: ['/crates/weir-engine/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']

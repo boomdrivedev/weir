@@ -13,11 +13,6 @@ tasks:
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-attach --all-targets'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
   # The tests serve the Worker's calls on 127.0.0.1, stand in for systemd-creds
   # with a script, and, on macOS, make their own keychain in a scratch folder.
   # The calls' schema is read from the store path that WEIR_PUBLISHED_SCHEMAS
