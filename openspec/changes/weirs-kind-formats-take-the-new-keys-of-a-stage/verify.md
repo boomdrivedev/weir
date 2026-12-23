@@ -1,43 +1,25 @@
 # Verify: weirs-kind-formats-take-the-new-keys-of-a-stage
 
 The work on `change/weirs-kind-formats-take-the-new-keys-of-a-stage` at
-`c2c64e95`, against `bolt/a-kind-of-work-says-who-ends-each-stage` at
-`4d320ef8`. A check fails, so the change is not archived
-and goes back to its apply stage.
+`88779aa9`, against `bolt/a-kind-of-work-says-who-ends-each-stage` at
+`4d320ef8`. The checks pass and the work meets every requirement and
+scenario, so the change is archived.
 
 ## The checks
 
-`sluice exec bolt/a-kind-of-work-says-who-ends-each-stage`, run in the place
-at `c2c64e95`, with no command after it: **failed**, exit 1. 21 tasks
-passed, 2 of them from the cache, and 1 failed, `weir:test`, 71 passed and 1
-failed:
+`sluice exec bolt/a-kind-of-work-says-who-ends-each-stage`, run once in the
+place at `88779aa9`, with no command after it: **passed**, exit 0. 22 tasks
+passed, 3 of them replayed from the cache. Among them `kinds:test` passed
+254 tests, `pack:test` 89, and `weir:test` 72 of the crate's own and 18 end
+to end, `the_commands_code_names_no_tool` and `a_declaration_that_reads`
+among them.
 
-```
----- tests::names::the_commands_code_names_no_tool stdout ----
-thread 'tests::names::the_commands_code_names_no_tool' panicked at crates/weir/src/tests/names.rs:68:13:
-crates/weir/src/main.rs names ["flume"]
-```
-
-The word is in the documentation of `listing`, `crates/weir/src/main.rs:227`,
-which cites `flume-lands-a-place-under-its-title-and-its-kinds-type`. The
-command's code names no tool of the family
-(`weirs-code-names-no-tool-of-the-family-and-no-source`), and the test reads a
-claim's slug as it reads any text. To mend: line 227 says what it says
-without that slug.
-
-cargo stopped at that failure, so the command's end-to-end tests in
-`crates/weir/tests/cli/` did not run, `a_declaration_that_reads` among them.
-Every other test named below ran and passed: `kinds:test` 254,
-`pack:test` 89.
-
-An earlier start of the same command, from the change's own folder, ended
-before any check with exit 3, since sluice opens a repository at its root.
 `weir:dist-x86_64-linux` and `weir:dist-aarch64-linux` were left out, as they
 run only in the pool, `forge`.
 
 ## OpenSpec
 
-- `openspec instructions apply --change <this change> --json`: 16 of 16
+- `openspec instructions apply --change <this change> --json`: 18 of 18
   tasks done, state `all_done`.
 - `openspec validate <this change> --strict`: valid.
 
@@ -87,7 +69,7 @@ none falls short in what it does. Tests are in
 | | An elaboration section with no ending | `elaboration::an_elaboration_section_with_no_ending` |
 | | An elaboration section that names its ending | `elaboration::an_elaboration_section_that_names_its_ending` |
 | | A kind with no elaboration section | `elaboration::a_kind_with_no_elaboration_section` |
-| weir check reads a declaration | A declaration that reads | `a_declaration_that_reads` in `crates/weir/tests/cli/check.rs`, not run here |
+| weir check reads a declaration | A declaration that reads | `a_declaration_that_reads` in `crates/weir/tests/cli/check.rs` |
 | | Stages that a person ends are listed | `check::stages_that_a_person_ends_are_listed` |
 | | An elaboration kind is listed | `check::an_elaboration_kind_is_listed` |
 | | A kind that lands with no stages is listed | `check::a_kind_that_lands_with_no_stages_is_listed` |
@@ -136,9 +118,6 @@ no code left: `Stage::proposes`, `Stage::wait`, `End`, `Ending`,
 
 ## Beside the tasks
 
-- The fixture `crates/weir-kinds/tests/fixtures/no-deliverable.toml` is
-  read by no test: the case it held is now in
-  `policy::an_auto_stage_with_no_deliverable`. It fails nothing.
 - The work follows design.md, and the claims
   `a-stages-end-takes-the-policy-auto-or-manual@9efa228121b6`,
   `a-deliverable-is-one-of-seven-spellings-claims-among-them@0b843fa846ee`,
