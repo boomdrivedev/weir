@@ -3,17 +3,21 @@
 //!
 //! The crate reads a store's schema: closed JSON Schema of draft 2020-12,
 //! one folder for each version, one file for each event naming the one
-//! permission it needs, and the definitions a version's events share. It
+//! permission it needs and, where a reader that does not know the event may
+//! pass over it, marking it skippable
+//! (each-event-is-critical-unless-its-schema-marks-it-skippable), and the
+//! definitions a version's events share. It
 //! checks the schema whole and gives every refusal at once, each naming its
 //! file and its place. From a schema it accepts, it writes the tool's Rust
 //! event types for LiveStore's Rust client, and the TypeScript events of
 //! the cloud and the page, LiveStore's `Events.synced` with their Effect
-//! Schema and the map of each event's permission. The Rust, of a store's
+//! Schema and the maps of each event's permission and of its skippable
+//! mark. The Rust, of a store's
 //! schema or of a schema of calls, holds each version's files, the lists
 //! of the versions and of the events or bodies by name, and the check of a
 //! value against its version through weir-instance
 //! (weir-instance-holds-the-one-check-of-a-value-against-its-version).
-//! A store's Rust holds `Event` too, one enum of each event of each
+//! A store's Rust lists the events marked skippable, and holds `Event` too, one enum of each event of each
 //! version, which reads an event without each property that its version
 //! lacks, and gives its LiveStore input only once the event passes its
 //! check

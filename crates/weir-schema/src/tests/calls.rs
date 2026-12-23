@@ -115,5 +115,9 @@ fn a_stores_schema_read_as_a_schema_of_calls() {
             "{file}: {refusals:#?}"
         );
     }
-    assert_eq!(refusals.len(), 3, "{refusals:#?}");
+    assert!(
+        names_the_keyword(&refusals, "v1/NoteArchived.schema.json", "x-skippable"),
+        "{refusals:#?}"
+    );
+    assert_eq!(refusals.len(), 4, "{refusals:#?}");
 }

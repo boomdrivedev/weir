@@ -4,8 +4,9 @@
 //! is typify's types alone, with no LiveStore item
 //! (each-stores-events-have-one-schema-and-one-generator). Each
 //! version's module of either form holds the text of its files, and
-//! `mod.rs` lists the versions and the events or bodies and gives the
-//! check of a value against its version through weir-instance, so a
+//! `mod.rs` lists the versions and the events or bodies, and of a store
+//! the events marked skippable, and gives the check of a value against its
+//! version through weir-instance, so a
 //! store's Rust needs serde, serde_json and weir-instance beside LiveStore,
 //! and the Rust of calls those three alone
 //! (weir-instance-holds-the-one-check-of-a-value-against-its-version).
@@ -57,7 +58,10 @@ pub fn rust(schema: &Schema) -> Result<Files, GenerateError> {
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
     let lists = lists(schema);
     let event = match schema.form {
-        Form::Store => event(schema),
+        Form::Store => {
+            let (skippable, event) = (skippable(schema), event(schema));
+            quote!(#skippable #event)
+        }
         Form::Calls => TokenStream::new(),
     };
     let file = layout(quote! {
@@ -110,6 +114,31 @@ fn lists(schema: &Schema) -> TokenStream {
         ) -> ::std::result::Result<(), ::weir_instance::Refused> {
             ::weir_instance::check(SCHEMA, name, args)
         }
+    }
+}
+
+/// A store's `SKIPPABLE`: the name of each event that its file marks
+/// skippable, in the order of `NAMES`, and an empty list where none is, so a
+/// caller names it whether or not the store marks an event
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+fn skippable(schema: &Schema) -> TokenStream {
+    let mut names = Vec::new();
+    for version in &schema.versions {
+        let mut events: Vec<String> = version
+            .events
+            .iter()
+            .filter(|event| event.skippable)
+            .map(|event| event.event_name())
+            .collect();
+        events.sort();
+        names.extend(events);
+    }
+    quote! {
+        /// The name `v<N>.<Name>` of each event marked skippable, by
+        /// version and then by name: a reader that does not know one of
+        /// these events may pass over it. Every other event is critical,
+        /// and a reader that does not know it stops at it.
+        pub const SKIPPABLE: &[&str] = &[#(#names),*];
     }
 }
 
