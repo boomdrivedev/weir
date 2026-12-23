@@ -1,0 +1,26 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-kind-of-work-says-who-ends-each-stage",
+  "log": "sluice/log@1",
+  "base": "86c204b3bed7b30d1963c71b547bf4020412ef64",
+  "verified": false,
+  "window": 4,
+  "next_place": 7,
+  "next_candidate": 3,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "86c204b3bed7b30d1963c71b547bf4020412ef64",
+  "made_from": "main",
+  "kept": "2026-12-23T13:44:00Z",
+  "pool_starts": {
+    "forge": [
+      8,
+      3,
+      7,
+      4
+    ]
+  }
+}

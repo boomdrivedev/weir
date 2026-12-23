@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 172,
+  "branch": "bolt/a-kind-of-work-says-who-ends-each-stage",
+  "head": "5ce3fef0c2dcb39dd049f144ee1cacd04fe0dcf3",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T13:38:27Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "74ff45ca91dbb6791157db7d2ae5ec72c3d11ac1",
+    "on": "e249cbcf72907e39bd9d39e4614658d1420a61b7",
+    "submissions": [
+      172
+    ]
+  },
+  "result": "passed",
+  "landed_as": "86c204b3bed7b30d1963c71b547bf4020412ef64",
+  "under_test_ms": 312000,
+  "span": "00-36fc460d60a1a1fa88031e40b85e486d-eb2371adeb201026-01"
+}

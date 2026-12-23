@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 167,
+  "branch": "bolt/a-kind-of-work-says-who-ends-each-stage",
+  "head": "42e8ea0199da0444ba468cc499611a218f7c2bcb",
+  "from": {
+    "agent": "change/weirs-kind-formats-take-the-new-keys-of-a-stage",
+    "worktree": "change/weirs-kind-formats-take-the-new-keys-of-a-stage",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-kind-formats-take-the-new-keys-of-a-stage",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T07:44:49Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "835bf04c578a0de98aa7aa86124610ca85acc1e9",
+    "on": "4d320ef8a04c5b9f969ae81d539340168f149c63",
+    "submissions": [
+      167
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e249cbcf72907e39bd9d39e4614658d1420a61b7",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 298000,
+  "span": "00-9fad9c71eefd429813a15991eb8a12b5-7dfb53a9642301d0-01"
+}
