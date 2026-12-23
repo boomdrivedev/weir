@@ -24,6 +24,7 @@ mod set_schemas;
 mod skippable;
 mod stable_folder;
 mod stable_growth;
+mod stable_mark;
 mod stable_names;
 mod stable_notes;
 mod stable_property;
