@@ -46,6 +46,18 @@ No error, debug form or text that weir gives SHALL hold a sign-in's secret or an
 - **WHEN** each of the two sign-in calls is refused, is answered with a body of another form and reaches no Worker, and weir writes each error and the debug form of a sign-in that waits
 - **THEN** none of the texts holds the secret, the attach code or its last part
 
+### Requirement: An answer that its version gained a property for is read
+
+weir SHALL read an answer, and a refusal, of a call by its body's file, leaving out each property that the pinned file lacks, at any depth, and SHALL hold the rest to the file. It SHALL hold each request that it sends to the file closed.
+
+#### Scenario: A property that the pinned version lacks
+- **WHEN** the Worker answers a sync token's ask with 200 and an answer that its schema takes but for a property `colour` that the version lacks
+- **THEN** the call gives the token
+
+#### Scenario: A refusal with a property that the pinned version lacks
+- **WHEN** the Worker answers an attach 403 with the refusal `removed`, its words and a property `colour`
+- **THEN** the call fails, naming the attach, 403, `removed` and the words
+
 ## MODIFIED Requirements
 
 ### Requirement: An attach sends the code, the key, the machine and the key's signature

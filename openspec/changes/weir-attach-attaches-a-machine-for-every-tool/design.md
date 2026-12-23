@@ -79,6 +79,16 @@ weir-attach sends and reads version 7 alone, at `/host/v7/`
 The statement keeps `<word>.v1 <name>`, and the socket's upgrade keeps
 `/host/v1/connect`.
 
+A version that production speaks only grows
+(`a-released-schema-version-only-grows@0255d45b5e20`), so an answer of
+version 7 can gain an optional property that this pin lacks. weir-attach
+holds an answer to its file closed today, and would refuse it, so each
+tool's sync would stop at the cloud's deploy. So it reads each answer and
+each refusal through `weir_instance::read` over version 7's generated
+`SCHEMA`, which leaves out such a property and holds the rest. The
+generator does not change. A request stays held closed. Any other
+change of a body takes the next version, which the cloud defines first.
+
 The same set changes the ledger, which weir-ledger generates from: the
 words of `v1.DriveStarted`, and two events of version 3,
 `DriveRetirementAsked` and `DriveRetired`. The cloud's definition of the
@@ -187,9 +197,23 @@ This is where the answer of `4981b03a6627` comes in: at step 5, between
 the first attach's refusal and the refusal of the flow. It adds a step to
 `tell` and no field to the answer.
 
-The cloud leaves the code open where it refuses `removed`, so the same
-code goes once more with a new key. The step is told only once the cloud
-took that key.
+With the cloud's half in place, the cloud refuses a removed machine's key
+as `removed` before the code is spent, so the same code goes once more
+with a new key. The step is told only once the cloud took that key.
+
+**Until the cloud's half is on its main**, the cloud takes that key. At
+`9465191ff3` an attach of a removed machine's key is answered 200, spends
+the code, and gives the removed host its own row back. So weir sees an
+attach like any other: it sends one attach, keeps the key, writes the file
+with the same host, and gives no `JoinsAgain`. The machine comes back as
+the host that it was, not as a new one. A person who wants a new machine
+asks for a new key. weir does not try to detect the case, since nothing in
+the answer shows it.
+
+Neither half waits for the other. `removed` is already a refusal word of
+version 7, and weir acts on that word alone, so the day the cloud answers
+it, the rule holds with no change of weir and no new version. The tests
+hold the rule against a Worker of their own.
 
 The claim says that weir-attach writes the sentence on standard error.
 Here the caller writes it, with weir's text. A crate of weir prints
@@ -238,9 +262,10 @@ proof, from a member and not from a host.
 
 So the flow signs each proof for the code's account, before the attach is
 sent, and gives them to its caller in `Attached.joins`. The JSON answer
-does not hold them, since its form is the claim's. Once the cloud
-publishes a field or a call for them, weir sends them at step 5 or after
-it, and no caller changes. That schema is boomdrive-cloud's to add.
+does not hold them, since its form is the claim's. The cloud defines the
+way to send them first: an optional field that version 7 gains, or a body
+of the next version. weir then sends them at step 5 or after it, and no
+caller changes.
 
 A proof is no secret: it lets only the named account take the drive.
 
@@ -336,6 +361,8 @@ that is awaited. That is none of this change's.
 - [A tool moves before the person ran the copy] → Its stores stop and
   keep each event. The copy starts them again. The release note of each
   tool that moves names the command.
+- [Until the cloud's half lands, a removed machine comes back as the same
+  host] → As today, and it needs a member's code. Decision 5.
 - [The cloud learns of no own drive at an attach] → As today. The person
   joins a drive on the page. Decision 8 says where the send goes.
 - [A kill between the key's keep and the file's write leaves the new key

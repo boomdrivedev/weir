@@ -28,7 +28,7 @@ weir SHALL refuse, before any call, a drive, a follow or a repository that the r
 
 ### Requirement: An answer that does not answer the read fails it
 
-weir SHALL fail the read, naming the follow releases call, where its 200 answer is not one that the answer's schema of version 7 takes, where it names a repository other than the one asked, in any case, or where a version's publish time does not read as RFC 3339. Such a failure SHALL not be tried again.
+weir SHALL fail the read, naming the follow releases call, where its 200 answer is not one that the answer's schema of version 7 takes once each property that it lacks is left out, where it names a repository other than the one asked, in any case, or where a version's publish time does not read as RFC 3339. Such a failure SHALL not be tried again.
 
 #### Scenario: Another repository named
 - **WHEN** the Worker answers a read of `example/app` with 200 and the repository `example/other`

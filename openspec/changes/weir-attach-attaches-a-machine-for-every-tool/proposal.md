@@ -19,8 +19,10 @@ and stable, so weir can now hold the whole flow.
   the device sign-in or an attach code made in advance, the choice of the
   account's key, the attach, each own drive's join proof, the write of the
   account's `host.toml`, and one form of answer that holds `file`.
-- A machine that the account removed joins again as a new machine, with
-  the same code.
+- Where the cloud answers that the account removed the machine, it joins
+  again as a new machine, with the same code. The cloud does not answer so
+  yet (design.md, decision 5).
+- weir-attach reads an answer that its version gained a property for.
 - weir-attach makes two more calls, a sign-in code's and its attach
   code's, and speaks host calls version 7, the newest of the published
   set that weir's shell now pins.
@@ -44,7 +46,7 @@ and stable, so weir can now hold the whole flow.
 ### Modified Capabilities
 
 - `host-calls`: each call posts to `/host/v7/<call>`, and two sign-in
-  calls join them.
+  calls join them. An answer that grew is read.
 - `host-calls-schema`: the pinned copy holds versions 1 to 7, weir-attach
   writes version 7, and the two sign-in calls' bodies.
 - `follow-releases`: the read posts to `/host/v7/follow-releases` and is
