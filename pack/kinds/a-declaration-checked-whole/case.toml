@@ -14,7 +14,7 @@ deliverables = ["commit"]
 [[kinds.bump.stages]]
 name = "review"
 prompt = "prompts/bump-review.md"
-conversation = true
+policy = "manual"
 quiet = "an hour"
 """
 

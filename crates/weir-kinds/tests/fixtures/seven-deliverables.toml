@@ -30,6 +30,7 @@ prompt = "prompts/committed.md"
 deliverables = ["committed:docs/verify.md"]
 
 [[kinds.every.stages]]
-name = "plan"
-prompt = "prompts/plan.md"
-deliverables = ["plan"]
+name = "claims"
+prompt = "prompts/claims.md"
+deliverables = ["claims"]
+policy = "manual"

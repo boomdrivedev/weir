@@ -1,0 +1,20 @@
+# A simple kind and a statechart kind that each land and say what their
+# merges land as (flume-lands-a-place-under-its-title-and-its-kinds-type).
+[kinds.change]
+lands = true
+lands_as = "feat"
+
+[[kinds.change.stages]]
+name = "code"
+prompt = "prompts/change-code.md"
+deliverables = ["commits"]
+
+[kinds.persona]
+title = "Persona test"
+lands = true
+lands_as = "feat"
+landing_fix = "acme/fix@1"
+
+[kinds.persona.regions.main]
+initial = "done"
+states.done.final = true

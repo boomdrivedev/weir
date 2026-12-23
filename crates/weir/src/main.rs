@@ -55,7 +55,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use weir_adapters::{folder, meeting, signals_folder};
 use weir_capture::{ImportLine, Line};
-use weir_kinds::{read_elaboration, read_kinds, End, Problem, StatechartKind};
+use weir_kinds::{read_elaboration, read_kinds, Policy, Problem, StatechartKind};
 use weir_pack::Pack;
 
 fn usage() -> String {
@@ -222,15 +222,19 @@ fn check(path: &Path, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
 }
 
 /// A declaration's kinds of both formats in name order. A simple kind is
-/// `<name>@<version>` with a line per stage, or the line
-/// `  lands with no stages` for a kind that lands declaring none, below it
-/// `  landing fix <identity>` where the kind names its landing fix, the
-/// identity as written, and `  landing fixes at most <n>` where it names how
-/// many it runs, neither where left out
-/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats),
-/// and one line for an elaboration kind's ending. A statechart kind is `<name>@<version>`,
-/// `  title <title>`, its landing fix lines as a simple kind's, and a line
-/// per region in name order,
+/// `<name>@<version>`, then the line `  lands with no stages` for a kind
+/// that lands declaring none, `  lands as <type>` where it says what its
+/// merges land as, `  landing fix <identity>` where it names its landing
+/// fix, the identity as written, and `  landing fixes at most <n>` where it
+/// names how many it runs, none of them where left out
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats). A
+/// line per stage follows: `  <stage>: <deliverable>`, with `, manual` after
+/// it where a person ends the stage, or `  <stage>: manual` where that stage
+/// has no deliverable (a-stages-end-takes-the-policy-auto-or-manual). The
+/// line `  elaboration` ends a kind that has that section. A statechart kind
+/// is `<name>@<version>`,
+/// `  title <title>`, its `lands as` and landing fix lines as a simple
+/// kind's, and a line per region in name order,
 /// `  region <region> from <initial>: <state>, <state> (final), …`, its
 /// states in name order, each final state marked, a state's own regions
 /// not listed. Or every problem of the kinds and of their elaboration
@@ -255,6 +259,9 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
         if kind.stages.is_empty() {
             lines.push("  lands with no stages".to_owned());
         }
+        if let Some(lands_as) = &kind.lands_as {
+            lines.push(format!("  lands as {lands_as}"));
+        }
         if let Some(landing_fix) = &kind.landing_fix {
             lines.push(format!("  landing fix {landing_fix}"));
         }
@@ -262,17 +269,18 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
             lines.push(format!("  landing fixes at most {times}"));
         }
         for stage in &kind.stages {
-            lines.push(match &stage.end {
-                End::Deliverable(deliverable) => format!("  {}: {deliverable}", stage.name),
-                End::Conversation => format!("  {}: conversation", stage.name),
-            });
+            let manual = (stage.policy == Policy::Manual).then(|| stage.policy.to_string());
+            let end: Vec<String> = stage
+                .deliverable
+                .iter()
+                .map(ToString::to_string)
+                .chain(manual)
+                .collect();
+            lines.push(format!("  {}: {}", stage.name, end.join(", ")));
         }
         match read_elaboration(kind) {
             Ok(None) => {}
-            Ok(Some(elaboration)) => lines.push(match elaboration.ending {
-                Some(ending) => format!("  elaboration: {ending}"),
-                None => "  elaboration: no ending".to_owned(),
-            }),
+            Ok(Some(_)) => lines.push("  elaboration".to_owned()),
             Err(refusal) => problems.extend(refusal.problems),
         }
     }
@@ -283,14 +291,17 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
     }
 }
 
-/// A statechart kind's lines: its name and version, its title, its
-/// landing fix and its bound where it names them, and each region with its
+/// A statechart kind's lines: its name and version, its title, what its
+/// merges land as, its landing fix and its bound where it gives them, and each region with its
 /// initial state and its states.
 fn statechart_listing(kind: &StatechartKind) -> Vec<String> {
     let mut lines = vec![
         format!("{}@{}", kind.name(), kind.version()),
         format!("  title {}", kind.title),
     ];
+    if let Some(lands_as) = &kind.lands_as {
+        lines.push(format!("  lands as {lands_as}"));
+    }
     if let Some(landing_fix) = &kind.landing_fix {
         lines.push(format!("  landing fix {landing_fix}"));
     }
