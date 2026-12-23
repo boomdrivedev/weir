@@ -34,4 +34,6 @@ jobs:
           # no registry from the cloud at sign-in yet.
           registry: ${{ vars.TIMBER_REGISTRY }}
           drive: ${{ vars.TIMBER_DRIVE }}
-          credentials: ${{ secrets.TIMBER_CREDENTIALS }}
+          credentials: |
+            ${{ secrets.TIMBER_CREDENTIALS }}
+            weir-releases=${{ github.token }}

@@ -1,0 +1,5 @@
+dist: weir for aarch64-darwin links /nix/store/00000000000000000000000000000000-libiconv/lib/libiconv.2.dylib /opt/homebrew/lib/libzstd.1.dylib, where a macOS archive's binary links only the system's libraries, under /usr/lib and /System; it packed nothing
+cargo ran: cargo zigbuild --release --locked -p weir --target aarch64-apple-darwin
+cargo was given CARGO_ZIGBUILD_ZIG_PATH=<tree>/bin/zig
+archive: dist.sh packed none
+exit 1
