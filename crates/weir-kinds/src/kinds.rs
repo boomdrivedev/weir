@@ -46,7 +46,7 @@ const DECLARING_FIELDS: [&str; 8] = [
 ];
 
 /// The fields of a stage the format names; every other key is a section.
-const STAGE_FIELDS: [&str; 12] = [
+const STAGE_FIELDS: [&str; 13] = [
     "name",
     "prompt",
     "standing",
@@ -59,6 +59,7 @@ const STAGE_FIELDS: [&str; 12] = [
     "max_send_backs",
     "repeat",
     "hibernate",
+    "repository_rules",
 ];
 
 /// A declaration read: every kind it declares, simple and statechart, the
@@ -193,6 +194,11 @@ pub struct Stage {
     /// stage that leaves it out does, are its reader's
     /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub hibernate: Option<bool>,
+    /// Whether it asks for every rule of its repository at its agent's
+    /// start; false when left out. Which rules those are, and how an agent
+    /// gets them, are its reader's
+    /// (a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository).
+    pub repository_rules: bool,
     /// Every key of the stage the format does not name, unread and as
     /// written
     /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
@@ -685,10 +691,11 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
         }
     };
     let repeat = read_repeat(stage, &end, at, problems);
-    // Read last, so a stage's refusals name its `hibernate` after every
-    // other field, and judged against no other field of the stage
+    // Read last, so a stage's refusals name these two after every other
+    // field, and judged against no other field of the stage
     // (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     let hibernate = flag(stage, "hibernate", at, problems);
+    let repository_rules = boolean(stage, "repository_rules", at, problems);
     Stage {
         name,
         prompt,
@@ -702,6 +709,7 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
         max_send_backs,
         repeat,
         hibernate,
+        repository_rules,
         sections: unnamed(stage, &STAGE_FIELDS),
     }
 }

@@ -273,10 +273,7 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
         }
         match read_elaboration(kind) {
             Ok(None) => {}
-            Ok(Some(elaboration)) => lines.push(match elaboration.ending {
-                Some(ending) => format!("  elaboration: {ending}"),
-                None => "  elaboration: no ending".to_owned(),
-            }),
+            Ok(Some(_)) => lines.push("  elaboration".to_owned()),
             Err(refusal) => problems.extend(refusal.problems),
         }
     }

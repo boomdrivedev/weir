@@ -1,7 +1,8 @@
 //! The pack's kinds cases, `pack/kinds/<case>/case.toml`, each of one form:
 //! a declaration and the kinds it reads into, each with its landing fix and
 //! its bound where it names them, and each stage with its deliverable, its
-//! policy, its repeat and its hibernate, and the statechart kinds it reads
+//! policy, its repeat, its hibernate and whether it asks for its
+//! repository's rules, and the statechart kinds it reads
 //! into, each with its title, its regions and states and its states' parameters; a package held
 //! at an identity, laid out in two folders, and the kind, identity and
 //! content hash it reads into, checked against a lock where the case names
@@ -155,6 +156,11 @@ struct ExpectStage {
     /// leaves it out
     /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     hibernate: Option<bool>,
+    /// Whether it asks for its repository's rules; false where the case
+    /// leaves it out
+    /// (a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository).
+    #[serde(default)]
+    repository_rules: bool,
 }
 
 /// The policy a case leaves out.
@@ -171,6 +177,7 @@ impl ExpectStage {
             policy: stage.policy.to_string(),
             repeat: stage.repeat.map(|repeat| repeat.to_string()),
             hibernate: stage.hibernate,
+            repository_rules: stage.repository_rules,
         }
     }
 }
@@ -1408,7 +1415,7 @@ stages = [{ name = "draft", policy = "manual", hibernate = true }]
     assert_eq!(
         differences("wrong-hibernate", &case),
         [
-            r#"wrong-hibernate: reads talk@1 with [ExpectStage { name: "draft", end: None, policy: "manual", repeat: None, hibernate: None }], and the case expects talk@1 with [ExpectStage { name: "draft", end: None, policy: "manual", repeat: None, hibernate: Some(true) }]"#,
+            r#"wrong-hibernate: reads talk@1 with [ExpectStage { name: "draft", end: None, policy: "manual", repeat: None, hibernate: None, repository_rules: false }], and the case expects talk@1 with [ExpectStage { name: "draft", end: None, policy: "manual", repeat: None, hibernate: Some(true), repository_rules: false }]"#,
         ]
     );
 }

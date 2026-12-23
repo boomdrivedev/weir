@@ -99,7 +99,7 @@ mod repeat;
 mod statechart;
 
 pub use deliverable::Deliverable;
-pub use elaboration::{read_elaboration, Elaboration, Ending};
+pub use elaboration::{read_elaboration, Elaboration};
 pub use hash::{ContentHash, HashRefusal};
 pub use identity::{Identity, NamedKind, LAUNCH, REPO};
 pub use kinds::{read_kinds, Declaration, Kind, KindAgents, KindSettings, Stage};

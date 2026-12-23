@@ -48,13 +48,18 @@ fn an_elaboration_kind_is_listed() {
     let output = check(&fixture("elaboration.toml"));
     assert_eq!(
         text(&output.stdout),
-        "writeback@1\n  write: committed:books/conclusion.md\n  elaboration: self-closing\n"
+        "writeback@1\n  write: committed:books/conclusion.md\n  elaboration\n"
     );
     assert_eq!(output.status.code(), Some(0));
 
-    let output = check(&fixture("endings.toml"));
-    assert!(text(&output.stdout).contains("open@1\n  write: commits\n  elaboration: no ending\n"));
-    assert_eq!(output.status.code(), Some(0));
+    let output = check(&fixture("elaboration-ending.toml"));
+    assert_eq!(text(&output.stdout), "");
+    let stderr = text(&output.stderr);
+    assert!(
+        stderr.starts_with("kinds.writeback.elaboration.ending: "),
+        "{stderr}"
+    );
+    assert_eq!(output.status.code(), Some(1));
 }
 
 #[test]

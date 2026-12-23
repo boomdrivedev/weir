@@ -6,7 +6,7 @@
 
 use super::common::read;
 use crate::toml::{Table, Value};
-use crate::{read_elaboration, Elaboration, Ending};
+use crate::{read_elaboration, read_kinds, Elaboration};
 
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
@@ -22,7 +22,6 @@ fn both_readers_read_one_elaboration_kind() {
 
     let section: Table = "inputs = [\"books/outline.md\"]\n\
                           conclusion = [\"what changes\"]\n\
-                          ending = \"self-closing\"\n\
                           transcripts = false\n\
                           lands = [\"books/\", \"design/\"]"
         .parse()
@@ -39,7 +38,6 @@ fn both_readers_read_one_elaboration_kind() {
         Ok(Some(Elaboration {
             inputs: strings(&["books/outline.md"]),
             conclusion: strings(&["what changes"]),
-            ending: Some(Ending::SelfClosing),
             transcripts: false,
             lands: strings(&["books/", "design/"]),
             sections: Table::new(),
@@ -49,14 +47,32 @@ fn both_readers_read_one_elaboration_kind() {
 
 #[test]
 fn a_malformed_elaboration_section() {
-    let declaration = read("elaboration-sometimes.toml").unwrap();
+    let declaration = read_kinds(
+        "[[kinds.writeback.stages]]\nname = \"write\"\nprompt = \"prompts/writeback.md\"\n\
+         deliverables = [\"commits\"]\n\n\
+         [kinds.writeback.elaboration]\ntranscripts = \"no\"\n",
+    )
+    .expect("a malformed section never refuses its kind's stages");
+    let refusal = read_elaboration(&declaration.kinds["writeback"]).unwrap_err();
+    let fields: Vec<_> = refusal.problems.iter().map(|p| p.field.as_str()).collect();
+    assert_eq!(fields, ["kinds.writeback.elaboration.transcripts"]);
+}
+
+#[test]
+fn an_elaboration_section_that_names_its_ending() {
+    let declaration = read("elaboration-ending.toml").unwrap();
     let refusal = read_elaboration(&declaration.kinds["writeback"]).unwrap_err();
     let fields: Vec<_> = refusal.problems.iter().map(|p| p.field.as_str()).collect();
     assert_eq!(fields, ["kinds.writeback.elaboration.ending"]);
-    assert_eq!(
-        refusal.problems[0].reason,
-        "`sometimes` is not one of self-closing, standing and with-operator"
-    );
+    let reason = &refusal.problems[0].reason;
+    assert!(reason.contains("a stage's `policy`"), "{reason}");
+
+    // The reason is the one a stage that holds `ending` has.
+    let stage = read_kinds(
+        "[[kinds.talk.stages]]\nname = \"talk\"\nprompt = \"p.md\"\nending = \"standing\"\n",
+    )
+    .unwrap_err();
+    assert_eq!(&stage.problems[0].reason, reason);
 }
 
 #[test]
@@ -67,7 +83,6 @@ fn an_elaboration_section_with_no_ending() {
         Ok(Some(Elaboration {
             inputs: strings(&["books/outline.md"]),
             conclusion: Vec::new(),
-            ending: None,
             transcripts: false,
             lands: Vec::new(),
             sections: Table::new(),
@@ -102,29 +117,12 @@ fn every_field_of_the_section_is_checked() {
 }
 
 #[test]
-fn each_ending_reads_as_its_form() {
-    let declaration = read("endings.toml").unwrap();
-    let ending = |kind: &str| {
-        read_elaboration(&declaration.kinds[kind])
-            .unwrap()
-            .unwrap()
-            .ending
-    };
-    assert_eq!(ending("closing"), Some(Ending::SelfClosing));
-    assert_eq!(ending("standing"), Some(Ending::Standing));
-    assert_eq!(ending("operator"), Some(Ending::WithOperator));
-    assert_eq!(ending("open"), None);
-
+fn an_elaboration_section_the_format_names_nothing_of() {
+    let declaration = read("elaboration-open.toml").unwrap();
     let open = read_elaboration(&declaration.kinds["open"])
         .unwrap()
         .unwrap();
     assert!(open.inputs.is_empty() && open.conclusion.is_empty() && open.lands.is_empty());
     assert!(!open.transcripts);
     assert_eq!(open.sections, "rounds = 4".parse::<Table>().unwrap());
-
-    let spellings: Vec<_> = [Ending::SelfClosing, Ending::Standing, Ending::WithOperator]
-        .iter()
-        .map(Ending::to_string)
-        .collect();
-    assert_eq!(spellings, ["self-closing", "standing", "with-operator"]);
 }

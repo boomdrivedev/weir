@@ -95,25 +95,37 @@ const RETIRED: [(&str, &str); 4] = [
         "wait",
         "is no longer a key of a stage; to wait for a person's word before this stage, the stage before it gives `policy = \"manual\"`",
     ),
-    (
-        ENDING,
-        "is no longer a key of the format, since a stage's `policy` says who ends it; a stage that a person ends gives `policy = \"manual\"`",
-    ),
+    ENDING,
 ];
 
-/// The one retired key that an elaboration section held too.
-const ENDING: &str = "ending";
+/// The one retired key that an elaboration section held too, with the one
+/// reason that both have for it.
+const ENDING: (&str, &str) = (
+    "ending",
+    "is no longer a key of the format, since a stage's `policy` says who ends it; a stage that a person ends gives `policy = \"manual\"`",
+);
 
 /// Refuses each retired key the table at `at` holds, whatever its value, and
 /// says whether it held any: the stage's end is then judged no further
 /// (a-stages-end-takes-the-policy-auto-or-manual).
 pub(crate) fn refuse_retired(table: &Table, at: &str, problems: &mut Problems) -> bool {
-    let mut held = false;
-    for (name, reason) in RETIRED {
-        if table.contains_key(name) {
-            problems.refuse(&field(at, name), reason);
-            held = true;
+    refuse_held(table, &RETIRED, at, problems)
+}
+
+/// Refuses the `ending` of the elaboration section at `at`, whatever its
+/// value (a-stages-end-takes-the-policy-auto-or-manual).
+pub(crate) fn refuse_ending(section: &Table, at: &str, problems: &mut Problems) {
+    refuse_held(section, &[ENDING], at, problems);
+}
+
+/// Refuses each of `keys` that the table at `at` holds, with its reason, and
+/// says whether it held any.
+fn refuse_held(table: &Table, keys: &[(&str, &str)], at: &str, problems: &mut Problems) -> bool {
+    let before = problems.len();
+    for (name, reason) in keys {
+        if table.contains_key(*name) {
+            problems.refuse(&field(at, name), *reason);
         }
     }
-    held
+    problems.len() > before
 }

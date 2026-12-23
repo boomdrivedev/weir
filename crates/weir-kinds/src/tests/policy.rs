@@ -224,3 +224,27 @@ fn a_retired_key_beside_a_deliverable_of_no_spelling() {
     let problems = refused(&["conversation = true\ndeliverables = [\"commit\"]"]);
     assert_eq!(fields(&problems), ["[0].conversation", "[0].deliverables"]);
 }
+
+// A stage reads whether it asks for its repository's rules
+// (a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository).
+
+#[test]
+fn a_stages_repository_rules_read_and_are_false_when_left_out() {
+    let study = reads(&[
+        "deliverables = [\"change\"]\nrepository_rules = true",
+        "deliverables = [\"tasks\"]\nrepository_rules = false",
+        "deliverables = [\"archived\"]",
+    ]);
+    let asks: Vec<_> = study.stages.iter().map(|s| s.repository_rules).collect();
+    assert_eq!(asks, [true, false, false]);
+    for stage in &study.stages {
+        assert!(stage.sections.is_empty(), "{}", stage.name);
+    }
+}
+
+#[test]
+fn a_repository_rules_that_is_not_a_bool() {
+    let problems = refused(&["deliverables = [\"commits\"]\nrepository_rules = \"yes\""]);
+    assert_eq!(fields(&problems), ["[0].repository_rules"]);
+    assert_eq!(problems[0].reason, "must be true or false");
+}
