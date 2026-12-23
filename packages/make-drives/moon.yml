@@ -1,0 +1,25 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# The maker of drives on the cloud's local stage, which attach:cloud and
+# resident:cloud run. It has no test task: it does nothing without the
+# private cloud's checkout and stage, and those two tasks prove it.
+language: 'typescript'
+
+fileGroups:
+  sources: ['src/**/*', 'package.json', 'tsconfig.json']
+  pins: ['/package.json', '/pnpm-workspace.yaml', '/pnpm-lock.yaml', '/tsconfig.json', '/devenv.nix', '/devenv.lock', '/.prototools']
+
+tasks:
+  format:
+    command: 'biome format .'
+    inputs: ['@group(sources)', '@group(pins)', '/biome.json', '@group(ignored)']
+    tags: [check-fast, check-static]
+  lint:
+    command: 'biome lint --error-on-warnings .'
+    inputs: ['@group(sources)', '@group(pins)', '/biome.json', '@group(ignored)']
+    tags: [check-fast, check-static]
+  typecheck:
+    command: 'pnpm exec tsc --noEmit'
+    inputs: ['@group(sources)', '@group(pins)', '@group(ignored)']
+    deps: ['root:install']
+    tags: [check-fast, check-static]

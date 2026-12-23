@@ -1,0 +1,9 @@
+// Run by Node, which strips its types as it runs it: so only syntax that
+// erases.
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src"]
+}

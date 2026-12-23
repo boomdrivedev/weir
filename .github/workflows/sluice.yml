@@ -45,10 +45,8 @@ jobs:
       - uses: boomdrivedev/sluice-action@75d2ebbfb17e05ddce3367d74c13dc93c9114bbe
         id: sluice
       # sluice: your own steps, after the checks, in $SLUICE_CHECKOUT
-      # Pushes each archive to timber's store, where a publish takes it. v1.1.0,
-      # by its hash, while v1 is stuck at a timber with no macOS archive. The
-      # line goes back to `@v1` once v1 moves.
-      - uses: boomdrivedev/timber-action/push@80a7b3ab2dbf9746b7fea6bd0ac36c1e24b8348b
+      # Pushes each archive to timber's store, where a publish takes it.
+      - uses: boomdrivedev/timber-action/push@v1
         if: ${{ !cancelled() && steps.sluice.outputs.checkout != '' }}
         with:
           checkout: ${{ steps.sluice.outputs.checkout }}
