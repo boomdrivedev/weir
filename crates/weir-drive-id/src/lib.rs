@@ -1,4 +1,4 @@
-//! The one form of a drive's id, a drive's id key, the drive's id derived
+//! The one form of a drive's id and of a store's name, a drive's id key, the drive's id derived
 //! from it, the act and the proof of a drive's join to an Account, and the
 //! one check of that proof. weir owns each of them, and every part that
 //! takes a drive's id or a host's drive calls this crate for them
@@ -10,6 +10,10 @@
 //!   store's id. The host's `host.toml` files and a store's opening take
 //!   that one form, and refuse any other text in the same words
 //!   (a-store-of-a-drive-is-named-by-its-store-and-its-drive).
+//! - A store's name is 1 to 32 lowercase letters and digits, starting with
+//!   a letter, as the cloud accepts it. With a drive's id it makes a
+//!   store's id, so its form lies here, and a store's opening and an
+//!   adapter's declaration of its news take it.
 //! - A drive's id key is an Ed25519 key from 32 bytes that its caller
 //!   gives. Its public half is an OpenSSH line, `ssh-ed25519` and the
 //!   base64 of the key, with no comment
@@ -50,7 +54,7 @@ mod join;
 mod key;
 
 pub use check::{check_join, Refusal};
-pub use form::{is_drive_id, DriveId, NotADriveId};
+pub use form::{is_drive_id, DriveId, NotADriveId, NotAStoreName, StoreName};
 pub use join::{act, JoinProof, NoAct, FORMAT, NAMESPACE};
 pub use key::{drive_id_of, is_host_drive_id, DriveIdKey, ID_NAMESPACE};
 

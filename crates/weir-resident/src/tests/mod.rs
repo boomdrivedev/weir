@@ -29,6 +29,8 @@ mod check;
 mod children;
 mod commit;
 #[cfg(feature = "kit")]
+mod commit_at;
+#[cfg(feature = "kit")]
 mod end;
 #[cfg(feature = "kit")]
 mod events;
@@ -46,6 +48,8 @@ mod new_set;
 #[cfg(feature = "kit")]
 mod restored;
 mod run;
+#[cfg(feature = "kit")]
+mod serve;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;

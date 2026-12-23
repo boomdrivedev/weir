@@ -35,6 +35,7 @@ use weir_bounded::Halt;
 use super::commit::notes_of;
 use super::health::cloud;
 use super::{build, folders, note, runtime, schema, spoken, Asked};
+use crate::check::Spoken;
 use crate::health::CloudSync;
 use crate::kit::Cloud;
 use crate::store::{open, OpenStore, Opening};
@@ -76,15 +77,34 @@ pub(crate) async fn client(
     token: &'static str,
     tasks: &TaskTracker,
 ) -> OpenStore {
-    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken(), build());
+    client_until(
+        root,
+        object,
+        token,
+        spoken(),
+        tasks,
+        CancellationToken::new(),
+    )
+    .await
+}
+
+/// Opens the store as [`client`] does, as the cloud speaks it `spoken`,
+/// until its shut or `stop`.
+pub(crate) async fn client_until(
+    root: &Path,
+    object: &Cloud,
+    token: &'static str,
+    spoken: Spoken,
+    tasks: &TaskTracker,
+    stop: CancellationToken,
+) -> OpenStore {
+    let mut opening = Opening::new(&folders(root), "notes", DRIVE, schema(), spoken, build());
     opening.given = Some(Given {
         origin: Origin::of_address(&object.origin).unwrap(),
         principal: "principal-1".to_string(),
         tokens: Arc::new(Named(token)),
     });
-    open(opening, tasks, CancellationToken::new())
-        .await
-        .expect("the store opens")
+    open(opening, tasks, stop).await.expect("the store opens")
 }
 
 /// Waits up to `limit` for `done` to hold, and otherwise fails naming
