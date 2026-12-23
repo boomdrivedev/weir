@@ -1,0 +1,18 @@
+# A stage that ends by itself, a talk, which is a manual stage with no
+# deliverable, and a manual stage that delivers claims
+# (a-stages-end-takes-the-policy-auto-or-manual).
+[[kinds.study.stages]]
+name = "gather"
+prompt = "prompts/study-gather.md"
+deliverables = ["commits"]
+
+[[kinds.study.stages]]
+name = "talk"
+prompt = "prompts/study-talk.md"
+policy = "manual"
+
+[[kinds.study.stages]]
+name = "rule"
+prompt = "prompts/study-rule.md"
+deliverables = ["claims"]
+policy = "manual"

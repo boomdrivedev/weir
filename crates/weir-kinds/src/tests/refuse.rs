@@ -31,7 +31,8 @@ fn a_spelling_not_of_the_seven_is_refused() {
     for fixture in [
         "unknown-spelling.toml",
         "report-without-path.toml",
-        "plan-with-path.toml",
+        "claims-with-path.toml",
+        "plan.toml",
     ] {
         assert_eq!(
             fields(fixture),
@@ -43,26 +44,10 @@ fn a_spelling_not_of_the_seven_is_refused() {
     assert_eq!(
         reason,
         "`commit` is not one of commits, change, tasks, archived, \
-         report:<path>, committed:<path> and plan"
+         report:<path>, committed:<path> and claims"
     );
     let reason = &read("report-without-path.toml").unwrap_err().problems[0].reason;
     assert_eq!(reason, "`report:` names no path");
-}
-
-#[test]
-fn a_stage_with_neither_a_deliverable_nor_a_conversation() {
-    assert_eq!(
-        fields("no-deliverable.toml"),
-        ["kinds.bump.stages[0].deliverables"]
-    );
-}
-
-#[test]
-fn a_conversation_with_a_deliverable() {
-    assert_eq!(
-        fields("conversation-with-deliverable.toml"),
-        ["kinds.bump.stages[0].deliverables"]
-    );
 }
 
 // A declaration is checked whole and refused naming the field.
@@ -277,13 +262,13 @@ fn every_other_shape_the_format_names_is_checked() {
             "kinds.loose",
             "kinds.stage-shapes.stages[0].name",
             "kinds.stage-shapes.stages[0].prompt",
+            "kinds.stage-shapes.stages[0].policy",
             "kinds.stage-shapes.stages[0].deliverables",
             "kinds.stage-shapes.stages[0].agents",
-            "kinds.stage-shapes.stages[0].wait",
             "kinds.stage-shapes.stages[0].quiet",
             "kinds.stage-shapes.stages[0].on_fail",
             "kinds.stage-shapes.stages[0].max_send_backs",
-            "kinds.stage-shapes.stages[1].conversation",
+            "kinds.stage-shapes.stages[1].policy",
             "kinds.stage-shapes.stages[2].deliverables",
             "kinds.stages-strings.stages",
         ]
@@ -353,27 +338,6 @@ fn a_hibernate_of_the_wrong_shape() {
         })
         .collect();
     assert_eq!(refusal.problems, problems);
-}
-
-#[test]
-fn a_proposes_of_the_wrong_shape() {
-    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
-    let refusal = read("proposes-shapes.toml").unwrap_err();
-    let problem = |n: usize, reason: &str| Problem {
-        field: format!("kinds.study.stages[{n}].proposes"),
-        reason: reason.to_owned(),
-    };
-    assert_eq!(
-        refusal.problems,
-        [
-            problem(0, "must be an array of strings"),
-            problem(1, "must be an array of strings"),
-            problem(
-                2,
-                "names a kind of claim by an empty string, and each kind of claim it proposes has a name",
-            ),
-        ]
-    );
 }
 
 #[test]

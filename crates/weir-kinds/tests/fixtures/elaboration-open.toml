@@ -1,0 +1,8 @@
+# An elaboration section that holds only a field the format does not name.
+[[kinds.open.stages]]
+name = "write"
+prompt = "prompts/write.md"
+deliverables = ["commits"]
+
+[kinds.open.elaboration]
+rounds = 4

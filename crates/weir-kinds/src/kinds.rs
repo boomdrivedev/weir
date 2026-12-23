@@ -3,21 +3,26 @@ use std::time::Duration;
 
 use toml::{Table, Value};
 
-use crate::deliverable::{Deliverable, End};
-use crate::fields::{boolean, field, flag, key, names, unnamed};
+use crate::deliverable::Deliverable;
+use crate::fields::{boolean, field, flag, key, strings, unnamed};
 use crate::identity::Identity;
 use crate::name::{fault, not_a_kinds_name, NAME};
+use crate::policy::{
+    manual_with_agents, read_policy, refuse_retired, Policy, AUTO_WITH_CLAIMS,
+    AUTO_WITH_NO_DELIVERABLE, MANUAL_REPEATS,
+};
 use crate::quiet;
 use crate::refusal::{not_toml, Problems, Refusal};
 use crate::repeat::Repeat;
 use crate::statechart::{read_statechart_kind, StatechartKind, STAGES_AND_REGIONS};
 
 /// The fields of a kind the format names; every other key is a section.
-const KIND_FIELDS: [&str; 9] = [
+const KIND_FIELDS: [&str; 10] = [
     "version",
     "branch",
     "starts_unready",
     "lands",
+    "lands_as",
     "agents",
     "stages",
     "landing_fix",
@@ -28,15 +33,17 @@ const KIND_FIELDS: [&str; 9] = [
 /// The fields of a kind's table that declare a kind: a table holding
 /// `agents` and none of these gives settings and declares no kind
 /// (a-kinds-agents-tables-are-returned-as-written). An elaboration kind's
-/// section is the format's own, and a landing fix, its bound and a change
-/// reader are fields the format names on a kind
-/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats,
+/// section is the format's own, and what its merges land as, a landing fix,
+/// its bound and a change reader are fields the format names on a kind
+/// (flume-lands-a-place-under-its-title-and-its-kinds-type,
+/// a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats,
 /// a-kind-names-its-change-reader-by-the-plugin-that-gives-it).
-const DECLARING_FIELDS: [&str; 9] = [
+const DECLARING_FIELDS: [&str; 10] = [
     "version",
     "branch",
     "starts_unready",
     "lands",
+    "lands_as",
     "stages",
     "landing_fix",
     "max_landing_fixes",
@@ -45,21 +52,20 @@ const DECLARING_FIELDS: [&str; 9] = [
 ];
 
 /// The fields of a stage the format names; every other key is a section.
-const STAGE_FIELDS: [&str; 14] = [
+const STAGE_FIELDS: [&str; 13] = [
     "name",
     "prompt",
     "standing",
+    "policy",
     "deliverables",
-    "conversation",
     "agents",
     "makes",
-    "proposes",
-    "wait",
     "quiet",
     "on_fail",
     "max_send_backs",
     "repeat",
     "hibernate",
+    "repository_rules",
 ];
 
 /// A declaration read: every kind it declares, simple and statechart, the
@@ -106,6 +112,12 @@ pub struct Kind {
     /// Whether its work is submitted after the last stage; false when left
     /// out.
     pub lands: bool,
+    /// What its merges land as, a Conventional Commits type, one word of
+    /// ASCII lowercase letters as written; `None` when left out, since the
+    /// format gives no default. Only a kind that lands gives it, and it is
+    /// held against no list of types
+    /// (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    pub lands_as: Option<String>,
     /// Its `agents` table: settings for every stage's agents and for the
     /// stages it names, which a stage's own `agents` come before; empty
     /// when left out (a-kinds-agents-tables-are-returned-as-written).
@@ -159,24 +171,22 @@ pub struct Stage {
     /// text is sent is its own
     /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub standing: Option<String>,
-    /// Its one deliverable, or that it is a conversation.
-    pub end: End,
+    /// Who ends it, `auto` when left out
+    /// (a-stages-end-takes-the-policy-auto-or-manual).
+    pub policy: Policy,
+    /// Its one deliverable; `None` when left out, which only a manual stage
+    /// may, and then it is a talk
+    /// (a-stages-end-takes-the-policy-auto-or-manual).
+    pub deliverable: Option<Deliverable>,
     /// Its agents, each a table of its settings as written, since an
-    /// agent's settings are its runner's; none when left out
-    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
+    /// agent's settings are its runner's; none when left out, and at most one
+    /// on a manual stage
+    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting,
+    /// a-stages-end-takes-the-policy-auto-or-manual).
     pub agents: Vec<Table>,
     /// What it makes besides its deliverable, each by its name as written,
     /// in the order written; none when left out.
     pub makes: Vec<String>,
-    /// The kinds of claims it proposes, each by its name as written, in the
-    /// order written; none when left out or declared empty
-    /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
-    /// Which kinds of claims there are, and what a stage that proposes
-    /// does, are its reader's
-    /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
-    pub proposes: Vec<String>,
-    /// Whether it waits on its caller's word; false when left out.
-    pub wait: bool,
     /// How long its agent may be quiet before the stage is stuck, one whole
     /// number of seconds, minutes or hours; `None` when left out, since the
     /// format gives no default and what it means left out is its reader's
@@ -191,8 +201,8 @@ pub struct Stage {
     /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub max_send_backs: Option<u64>,
     /// Whether it repeats, worked one group of its change's tasks at a
-    /// time; `None` when left out. Only a stage whose deliverable is tasks
-    /// ticked repeats
+    /// time; `None` when left out. Only an auto stage whose deliverable is
+    /// tasks ticked repeats
     /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field);
     /// how a reader works a repetition is its own
     /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
@@ -205,6 +215,11 @@ pub struct Stage {
     /// stage that leaves it out does, are its reader's
     /// (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     pub hibernate: Option<bool>,
+    /// Whether it asks for every rule of its repository at its agent's
+    /// start; false when left out. Which rules those are, and how an agent
+    /// gets them, are its reader's
+    /// (a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository).
+    pub repository_rules: bool,
     /// Every key of the stage the format does not name, unread and as
     /// written
     /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
@@ -262,6 +277,22 @@ pub struct KindSettings {
 /// for its stages
 /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
 /// a-kinds-agents-tables-are-returned-as-written).
+///
+/// A stage reads its `policy`, `auto` when left out, and its one
+/// deliverable. An auto stage with no deliverable or one that delivers
+/// claims is refused, and so is a manual stage that lists several agents or
+/// repeats, and one that holds `conversation`, `proposes`, `wait` or
+/// `ending`, whatever its value, each refusal naming the key that says it.
+/// A stage whose policy or deliverable is refused, or that holds one of
+/// those four, is judged by none of the rules between them
+/// (a-stages-end-takes-the-policy-auto-or-manual,
+/// a-kind-declaration-is-checked-whole-and-refused-naming-the-field). On a
+/// kind's own table the four are sections, unread.
+///
+/// A kind that lands may give `lands_as`, one word of ASCII lowercase
+/// letters; another shape, and any on a kind that does not land, is refused
+/// naming it (flume-lands-a-place-under-its-title-and-its-kinds-type,
+/// a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 ///
 /// A kind that lands with no stages may name its landing fix,
 /// `landing_fix`, by the kind's identity with its version, and how many
@@ -416,6 +447,7 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
     let before = problems.len();
     let lands = boolean(kind, "lands", at, problems);
     let lands_read = (problems.len() == before).then_some(lands);
+    let lands_as = read_lands_as(kind, lands_read, at, problems);
     let agents = read_agents(kind, at, problems);
     let stages = read_stages(kind, lands_read, at, problems);
     // `landing_fix` and `max_landing_fixes` are judged against stages read
@@ -442,6 +474,7 @@ fn read_kind(name: &str, kind: &Table, at: &str, problems: &mut Problems) -> Kin
         branch,
         starts_unready,
         lands,
+        lands_as,
         agents,
         stages,
         landing_fix,
@@ -475,6 +508,35 @@ pub(crate) fn read_branch(name: &str, kind: &Table, at: &str, problems: &mut Pro
             name.to_owned()
         }
     }
+}
+
+/// A kind's `lands_as`, what its merges land as: one word of ASCII lowercase
+/// letters, returned as written; `None` when left out
+/// (flume-lands-a-place-under-its-title-and-its-kinds-type). `lands` is what
+/// the kind's `lands` read as, or `None` where the read refused it. A value
+/// of another shape is refused naming the field, and so is a word on a kind
+/// that does not land; beside a `lands` that is refused only its shape is
+/// judged
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+pub(crate) fn read_lands_as(
+    kind: &Table,
+    lands: Option<bool>,
+    at: &str,
+    problems: &mut Problems,
+) -> Option<String> {
+    let reason = match kind.get("lands_as")? {
+        Value::String(word)
+            if !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase()) =>
+        {
+            if lands != Some(false) {
+                return Some(word.clone());
+            }
+            "is on a kind that does not land, and only a kind that lands says what its merges land as"
+        }
+        _ => "must be one word of ASCII lowercase letters, a Conventional Commits type such as \"feat\"",
+    };
+    problems.refuse(&field(at, "lands_as"), reason);
+    None
 }
 
 /// Why a simple kind whose stages read as one or more names no landing fix
@@ -665,9 +727,7 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
             None
         }
     };
-    let before = problems.len();
     let end = read_end(stage, at, problems);
-    let end_read = problems.len() == before;
     let agents = match stage.get("agents") {
         None => Some(Vec::new()),
         Some(Value::Array(items)) => items
@@ -683,21 +743,16 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
         );
         Vec::new()
     });
-    let makes = names(
-        stage,
-        "makes",
-        at,
-        problems,
-        "names a thing by an empty string, and each thing it makes has a name",
-    );
-    let proposes = names(
-        stage,
-        "proposes",
-        at,
-        problems,
-        "names a kind of claim by an empty string, and each kind of claim it proposes has a name",
-    );
-    let wait = boolean(stage, "wait", at, problems);
+    if end.judged && end.policy == Policy::Manual && agents.len() > 1 {
+        problems.refuse(&field(at, "agents"), manual_with_agents(agents.len()));
+    }
+    let makes = strings(stage, "makes", at, problems);
+    if makes.iter().any(String::is_empty) {
+        problems.refuse(
+            &field(at, "makes"),
+            "names a thing by an empty string, and each thing it makes has a name",
+        );
+    }
     let quiet = match stage.get("quiet") {
         None => None,
         Some(Value::String(text)) => {
@@ -740,41 +795,38 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
             None
         }
     };
-    let repeat = read_repeat(stage, &end, end_read, at, problems);
-    // Read last, so a stage's refusals name its `hibernate` after every
-    // other field, and judged against no other field of the stage
+    let repeat = read_repeat(stage, &end, at, problems);
+    // Read last, so a stage's refusals name these two after every other
+    // field, and judged against no other field of the stage
     // (weir-resolves-no-kind-name-and-checks-no-agent-setting).
     let hibernate = flag(stage, "hibernate", at, problems);
+    let repository_rules = boolean(stage, "repository_rules", at, problems);
     Stage {
         name,
         prompt,
         standing,
-        end,
+        policy: end.policy,
+        deliverable: end.deliverable,
         agents,
         makes,
-        proposes,
-        wait,
         quiet,
         on_fail,
         max_send_backs,
         repeat,
         hibernate,
+        repository_rules,
         sections: unnamed(stage, &STAGE_FIELDS),
     }
 }
 
 /// A stage's `repeat`: none when left out, and refused naming the field
-/// when it is not `per-task-group` or the stage's end is not tasks ticked
-/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field). An
-/// end the read already refused is named once, by its own field, and the
-/// `repeat` is judged against no end.
-fn read_repeat(
-    stage: &Table,
-    end: &End,
-    end_read: bool,
-    at: &str,
-    problems: &mut Problems,
-) -> Option<Repeat> {
+/// when it is not `per-task-group`, when the stage is manual or when its
+/// deliverable is not tasks ticked
+/// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+/// a-stages-end-takes-the-policy-auto-or-manual). An end the read already
+/// refused is named by its own field, and the `repeat` is judged against
+/// none.
+fn read_repeat(stage: &Table, end: &End, at: &str, problems: &mut Problems) -> Option<Repeat> {
     let here = field(at, "repeat");
     let repeat = match stage.get("repeat") {
         None => return None,
@@ -793,20 +845,24 @@ fn read_repeat(
             return None;
         }
     };
-    if !end_read {
+    if !end.judged {
         return None;
     }
-    let delivers = match end {
-        End::Deliverable(Deliverable::Tasks) => return Some(repeat),
-        End::Deliverable(deliverable) => format!("delivers {deliverable}"),
-        End::Conversation => "is a conversation".to_owned(),
-    };
-    problems.refuse(
-        &here,
-        format!(
-            "is on a stage that {delivers}, and only a stage that delivers tasks repeats per task group"
+    if end.policy == Policy::Manual {
+        problems.refuse(&here, MANUAL_REPEATS);
+        return None;
+    }
+    match &end.deliverable {
+        Some(Deliverable::Tasks) => return Some(repeat),
+        Some(deliverable) => problems.refuse(
+            &here,
+            format!(
+                "is on a stage that delivers {deliverable}, and only a stage that delivers tasks repeats per task group"
+            ),
         ),
-    );
+        // An auto stage with no deliverable is refused already.
+        None => {}
+    }
     None
 }
 
@@ -829,54 +885,59 @@ fn required(stage: &Table, name: &str, at: &str, problems: &mut Problems) -> Str
     }
 }
 
-/// A stage's end: exactly one deliverable, or a conversation with
-/// none.
+/// A stage's end as read: its policy and its deliverable, and whether the
+/// rest of the stage may be judged against them, which it may not once
+/// either is refused or the stage holds a retired key.
+struct End {
+    policy: Policy,
+    deliverable: Option<Deliverable>,
+    judged: bool,
+}
+
+/// A stage's end: its `policy`, `auto` when left out, and its one
+/// deliverable, which an auto stage must have and which is claims on a
+/// manual stage alone (a-stages-end-takes-the-policy-auto-or-manual). Each
+/// of the two is refused for its own shape whatever else the stage holds;
+/// beside a retired key, or a shape refused, they are judged against each
+/// other no further.
 fn read_end(stage: &Table, at: &str, problems: &mut Problems) -> End {
-    let here = field(at, "deliverables");
-    let conversation = match stage.get("conversation") {
-        None => Some(false),
-        Some(Value::Boolean(flag)) => Some(*flag),
-        Some(_) => {
-            problems.refuse(&field(at, "conversation"), "must be true or false");
-            None
+    let before = problems.len();
+    let retired = refuse_retired(stage, at, problems);
+    let policy = read_policy(stage, at, problems);
+    let deliverable = read_deliverable(stage, at, problems);
+    if !retired && policy == Some(Policy::Auto) && problems.len() == before {
+        match &deliverable {
+            None => problems.refuse(&field(at, "deliverables"), AUTO_WITH_NO_DELIVERABLE),
+            Some(Deliverable::Claims) => problems.refuse(&field(at, "policy"), AUTO_WITH_CLAIMS),
+            Some(_) => {}
         }
-    };
-    match (conversation, stage.get("deliverables")) {
-        (Some(true), Some(_)) => {
-            problems.refuse(&here, "is declared on a conversation, which has none");
-            End::Conversation
-        }
-        (Some(true), None) => End::Conversation,
-        (Some(false), None) => {
-            problems.refuse(
-                &here,
-                "is missing, and a stage that is not a conversation has exactly one deliverable",
-            );
-            End::Conversation
-        }
-        (_, Some(deliverables)) => read_deliverables(deliverables, &here, problems),
-        // The conversation flag is refused already, and with it the end.
-        (None, None) => End::Conversation,
+    }
+    End {
+        policy: policy.unwrap_or_default(),
+        deliverable,
+        judged: problems.len() == before,
     }
 }
 
-fn read_deliverables(deliverables: &Value, here: &str, problems: &mut Problems) -> End {
-    let spellings = deliverables
+/// A stage's `deliverables`: exactly one where given, `None` when left out
+/// or refused (a-deliverable-is-one-of-seven-spellings-claims-among-them).
+fn read_deliverable(stage: &Table, at: &str, problems: &mut Problems) -> Option<Deliverable> {
+    let spellings = stage
+        .get("deliverables")?
         .as_array()
         .and_then(|items| items.iter().map(Value::as_str).collect::<Option<Vec<_>>>());
     let reason = match spellings.as_deref() {
         None => "must be an array of strings".to_owned(),
         Some([spelling]) => match Deliverable::from_spelling(spelling) {
-            Ok(deliverable) => return End::Deliverable(deliverable),
+            Ok(deliverable) => return Some(deliverable),
             Err(reason) => reason,
         },
-        Some([]) => "is empty, and a stage that is not a conversation has exactly one deliverable"
-            .to_owned(),
+        Some([]) => "is empty, and a stage with no deliverable leaves the field out".to_owned(),
         Some(many) => format!(
             "names {} deliverables, and a stage has exactly one",
             many.len()
         ),
     };
-    problems.refuse(here, reason);
-    End::Conversation
+    problems.refuse(&field(at, "deliverables"), reason);
+    None
 }
