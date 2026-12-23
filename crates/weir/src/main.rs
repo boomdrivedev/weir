@@ -224,10 +224,9 @@ fn check(path: &Path, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
 /// A declaration's kinds of both formats in name order. A simple kind is
 /// `<name>@<version>`, then the line `  lands with no stages` for a kind
 /// that lands declaring none, `  lands as <type>` where it says what its
-/// merges land as (flume-lands-a-place-under-its-title-and-its-kinds-type),
-/// `  landing fix <identity>` where it names its landing fix, the identity
-/// as written, and `  landing fixes at most <n>` where it names how many it
-/// runs, none of them where left out
+/// merges land as, `  landing fix <identity>` where it names its landing
+/// fix, the identity as written, and `  landing fixes at most <n>` where it
+/// names how many it runs, none of them where left out
 /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats). A
 /// line per stage follows: `  <stage>: <deliverable>`, with `, manual` after
 /// it where a person ends the stage, or `  <stage>: manual` where that stage
