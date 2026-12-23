@@ -1,0 +1,50 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 156,
+  "branch": "bolt/weir-proves-that-a-store-comes-back-to-the-cloud-whole",
+  "head": "d1ddd475171f1385be5bbc13950e6121faee8bdf",
+  "from": {
+    "agent": "chore/weirs-cloud-test-stops-a-stores-sync-and-starts-it-again",
+    "worktree": "chore/weirs-cloud-test-stops-a-stores-sync-and-starts-it-again",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weirs-cloud-test-stops-a-stores-sync-and-starts-it-again",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-22T21:09:14Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "b75d03d4999e32c2c143e637e93705202376d2d6",
+    "on": "431034db32eab708348b6c1642ae7830596c83f6",
+    "submissions": [
+      156
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "resident:test",
+      "hash": "4ebddf88ae8d594b09a1c7b8281b3b59c7d3db949e4da77b2c58435a830430a7",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/bolt/weir-proves-that-a-store-comes-back-to-the-cloud-whole/c1-macos-arm64/resident:test.log",
+      "system": "macos-arm64"
+    }
+  ],
+  "run_logs": [
+    {
+      "system": "macos-arm64",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/bolt/weir-proves-that-a-store-comes-back-to-the-cloud-whole/c1-macos-arm64/run.out"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-23T02:14:39Z"
+  },
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 362000,
+  "span": "00-977eeee8eea386df227348333e8909e3-b245b8e57f900087-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-22T21:14:56Z"
+  }
+}

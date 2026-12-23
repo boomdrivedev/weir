@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 161,
+  "branch": "bolt/weir-proves-that-a-store-comes-back-to-the-cloud-whole",
+  "head": "c3e649da9994f889327551aa30493d2a50c8ebb0",
+  "from": {
+    "agent": "chore/weirs-cloud-test-stops-a-stores-sync-and-starts-it-again",
+    "worktree": "chore/weirs-cloud-test-stops-a-stores-sync-and-starts-it-again",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weirs-cloud-test-stops-a-stores-sync-and-starts-it-again",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-23T02:14:39Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "a5f8e810b3f9ce2984d8bb842bf62e332e55052f",
+    "on": "431034db32eab708348b6c1642ae7830596c83f6",
+    "submissions": [
+      161
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c810f02c39827e96ebd76bfc8edff3d1d9e7e155",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 415000,
+  "span": "00-258ad6e7db44435e0ac2dea6f7d1a959-29181da6859a00bb-01"
+}
