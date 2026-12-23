@@ -6,6 +6,9 @@ description = "The capture contract: an adapter's lines and declaration, the sev
 
 [dependencies]
 weir-policy = { path = "../weir-policy" }
+# The one form of a store's name, StoreName, which a declaration's news
+# takes as a store's opening does (a-rule-two-tools-apply-has-one-owner).
+weir-drive-id = { path = "../weir-drive-id" }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true

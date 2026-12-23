@@ -1,6 +1,6 @@
 [package]
 name = "weir-drive-id"
-description = "The one form of a drive's id, letters, digits, '-' and '_' and not empty, with its refusal, a drive's id key, an Ed25519 key given as an ssh-ed25519 line, the drive's id derived from its public key as a lower-case UUID of version 5, the act of a drive's join to an Account and its proof, the id key's armored SSH signature over the act in the namespace weir-drive-join, and the one check of that proof, which takes it only from the key that gives the drive's id; it reads no file, clock, program, network or random source, so it builds for wasm32-unknown-unknown"
+description = "The one form of a drive's id, letters, digits, '-' and '_' and not empty, with its refusal, the one form of a store's name, 1 to 32 lowercase letters and digits that start with a letter, with its refusal, a drive's id key, an Ed25519 key given as an ssh-ed25519 line, the drive's id derived from its public key as a lower-case UUID of version 5, the act of a drive's join to an Account and its proof, the id key's armored SSH signature over the act in the namespace weir-drive-join, and the one check of that proof, which takes it only from the key that gives the drive's id; it reads no file, clock, program, network or random source, so it builds for wasm32-unknown-unknown"
 edition.workspace = true
 license.workspace = true
 

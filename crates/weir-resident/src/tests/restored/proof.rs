@@ -12,6 +12,7 @@
 //! the store shuts, on tokio's paused clock ("A proof that does not reach
 //! the object is tried again").
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
@@ -21,7 +22,7 @@ use super::{paused, upstream, within, Backup, Synced, COPY, STEP};
 use crate::kit::cloud::Asked;
 use crate::ledger_head::HeadAt;
 use crate::restored::{RestoreRefusal, Unproved};
-use crate::store::CommitError;
+use crate::store::{CommitError, OpenStore};
 use crate::tests::health::cloud;
 use crate::tests::{note, runtime};
 
@@ -99,7 +100,7 @@ fn a_copy_that_holds_none_of_its_objects_events() {
 }
 
 /// The refusal of `copy`'s restore that its proof made, once it made one.
-async fn refusal_of(copy: &crate::store::OpenStore) -> RestoreRefusal {
+async fn refusal_of(copy: &OpenStore) -> RestoreRefusal {
     let memory = copy.proof_side().expect("a synced copy").memory;
     within(
         STEP,
@@ -108,6 +109,21 @@ async fn refusal_of(copy: &crate::store::OpenStore) -> RestoreRefusal {
     )
     .await;
     memory.restore_refusal().unwrap()
+}
+
+/// Runs `test` with a copy that holds three events and whose restore its
+/// proof refused, and then shuts it.
+pub(crate) async fn with_refused_copy(test: impl AsyncFnOnce(Arc<OpenStore>)) {
+    let mut synced = Synced::new().await;
+    restored(&mut synced, 3, 2, false).await;
+    synced
+        .object
+        .take_in_place(2, json!({"id": "note-other", "text": "Tea."}));
+    let copy = Arc::new(synced.copy(Some(synced.head(5))).await.unwrap());
+    refusal_of(&copy).await;
+    test(copy.clone()).await;
+    copy.shut().await.unwrap();
+    synced.end().await;
 }
 
 /// The refusal that `commit`, a later commit of a refused copy, names.

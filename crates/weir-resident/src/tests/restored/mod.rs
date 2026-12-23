@@ -22,6 +22,8 @@ mod loss;
 mod opening;
 mod proof;
 
+pub(crate) use proof::with_refused_copy;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
