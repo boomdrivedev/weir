@@ -133,9 +133,12 @@ let
     PROTO_HOME="$(${lib.getExe pkgs.git} rev-parse --path-format=absolute --git-common-dir)/proto"
     export PROTO_HOME
   '';
+  activateTools = ''
+    eval "$(${proto}/bin/proto activate bash --export --no-bin --config-mode upwards 2>/dev/null)"
+  '';
   activate = ''
     ${protoHome}
-    eval "$(${proto}/bin/proto activate bash --export --no-bin --config-mode upwards 2>/dev/null)"
+    ${activateTools}
   '';
 
   # To bump: the version, each hash from the mismatch the build reports, then
@@ -178,11 +181,16 @@ let
     ${config.tasks."devenv:files".exec}
   '';
 
-  # treefmt's rustfmt: the pinned toolchain's.
+  # treefmt's rustfmt: the pinned toolchain's. proto's home is PROTO_HOME where
+  # it is set: root:format sets it, since it runs treefmt in a copy of the tree
+  # that is no git repository.
   rustfmt = pkgs.writeShellApplication {
     name = "rustfmt";
     text = ''
-      ${activate}
+      if [ -z "''${PROTO_HOME:-}" ]; then
+        ${protoHome}
+      fi
+      ${activateTools}
       exec rustfmt "$@"
     '';
   };
@@ -195,6 +203,7 @@ in
     node
     pnpm
     openspec
+    inputs.plugin-openspec.packages.${pkgs.stdenv.hostPlatform.system}.check-openspec
     # The crates' tests hold every record they write to `recfix`.
     pkgs.recutils
     pkgs.shellcheck
