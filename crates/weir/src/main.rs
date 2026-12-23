@@ -55,7 +55,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use weir_adapters::{folder, meeting, signals_folder};
 use weir_capture::{ImportLine, Line};
-use weir_kinds::{read_elaboration, read_kinds, End, Problem, StatechartKind};
+use weir_kinds::{read_elaboration, read_kinds, Policy, Problem, StatechartKind};
 use weir_pack::Pack;
 
 fn usage() -> String {
@@ -262,10 +262,14 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
             lines.push(format!("  landing fixes at most {times}"));
         }
         for stage in &kind.stages {
-            lines.push(match &stage.end {
-                End::Deliverable(deliverable) => format!("  {}: {deliverable}", stage.name),
-                End::Conversation => format!("  {}: conversation", stage.name),
-            });
+            let manual = (stage.policy == Policy::Manual).then(|| stage.policy.to_string());
+            let end: Vec<String> = stage
+                .deliverable
+                .iter()
+                .map(ToString::to_string)
+                .chain(manual)
+                .collect();
+            lines.push(format!("  {}: {}", stage.name, end.join(", ")));
         }
         match read_elaboration(kind) {
             Ok(None) => {}

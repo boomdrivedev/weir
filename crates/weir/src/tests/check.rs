@@ -25,11 +25,23 @@ fn text(bytes: &[u8]) -> &str {
 }
 
 #[test]
-fn a_conversation_and_an_elaboration_kind_are_listed() {
+fn stages_that_a_person_ends_are_listed() {
+    // (a-stages-end-takes-the-policy-auto-or-manual).
+    let output = check(&fixture("study.toml"));
+    assert_eq!(
+        text(&output.stdout),
+        "study@1\n  gather: commits\n  talk: manual\n  rule: claims, manual\n"
+    );
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn an_elaboration_kind_is_listed() {
     let output = check(&fixture("bump.toml"));
     assert_eq!(
         text(&output.stdout),
-        "bump@2\n  code: commits\n  review: conversation\n"
+        "bump@2\n  code: commits\n  review: manual\n"
     );
     assert_eq!(output.status.code(), Some(0));
 
@@ -71,7 +83,7 @@ fn a_statechart_kind_is_listed() {
     let output = check(&fixture("persona.toml"));
     assert_eq!(
         text(&output.stdout),
-        "bump@2\n  code: commits\n  review: conversation\n\
+        "bump@2\n  code: commits\n  review: manual\n\
          persona@1\n  title Persona test\n\
          \x20 region stages from build: build, dropped (final), passed (final), stopped, test\n"
     );

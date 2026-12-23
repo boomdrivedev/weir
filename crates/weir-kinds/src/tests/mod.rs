@@ -11,6 +11,7 @@ mod names;
 mod pack;
 mod package;
 mod package_dir;
+mod policy;
 mod read;
 mod refuse;
 mod repeat;

@@ -1,7 +1,6 @@
 use std::fmt;
 
-/// What a stage that is not a conversation leaves behind: one of seven
-/// forms, each spelled one way
+/// What a stage leaves behind: one of seven forms, each spelled one way
 /// (a-deliverable-is-one-of-seven-spellings-claims-among-them). Its
 /// [`Display`](fmt::Display) is its spelling.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,14 +66,4 @@ impl fmt::Display for Deliverable {
             Self::Claims => f.write_str("claims"),
         }
     }
-}
-
-/// How a stage ends: on its one deliverable, or as a conversation, which
-/// has none.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum End {
-    /// The stage's one deliverable, from `deliverables`.
-    Deliverable(Deliverable),
-    /// The stage is a conversation: `conversation = true`.
-    Conversation,
 }

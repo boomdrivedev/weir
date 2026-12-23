@@ -49,5 +49,5 @@ stages = [
   { name = "four", end = "archived" },
   { name = "five", end = "report:reports/five.md" },
   { name = "six", end = "committed:reports/six.md" },
-  { name = "seven", end = "claims" },
+  { name = "seven", end = "claims", policy = "manual" },
 ]

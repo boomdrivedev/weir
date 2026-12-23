@@ -3,7 +3,7 @@
 //! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
 
 use super::common::read;
-use crate::{Deliverable, End, Problem, Repeat};
+use crate::{Deliverable, Problem, Repeat};
 
 // A stage reads whether it repeats per task group.
 
@@ -24,7 +24,7 @@ fn a_stage_that_repeats_per_task_group() {
         ]
     );
     let code = &change.stages[1];
-    assert_eq!(code.end, End::Deliverable(Deliverable::Tasks));
+    assert_eq!(code.deliverable, Some(Deliverable::Tasks));
     assert!(code.sections.is_empty());
 }
 
@@ -52,7 +52,8 @@ fn another_value_or_shape_of_repeat_is_refused() {
             "kinds.a-list.stages[0].repeat",
             "kinds.another-value.stages[0].repeat",
             "kinds.commits.stages[0].repeat",
-            "kinds.conversation.stages[0].repeat",
+            "kinds.manual.stages[0].repeat",
+            "kinds.talk.stages[0].repeat",
         ]
     );
     assert_eq!(
@@ -66,7 +67,7 @@ fn another_value_or_shape_of_repeat_is_refused() {
 }
 
 #[test]
-fn repeat_on_a_stage_that_does_not_deliver_tasks() {
+fn repeat_on_a_stage_that_does_not_deliver_tasks_or_is_manual() {
     let refusal = read("repeat-refused.toml").unwrap_err();
     let reason = |field: &str| {
         refusal
@@ -80,10 +81,15 @@ fn repeat_on_a_stage_that_does_not_deliver_tasks() {
         reason("kinds.commits.stages[0].repeat"),
         "is on a stage that delivers commits, and only a stage that delivers tasks repeats per task group"
     );
-    assert_eq!(
-        reason("kinds.conversation.stages[0].repeat"),
-        "is on a stage that is a conversation, and only a stage that delivers tasks repeats per task group"
-    );
+    for field in [
+        "kinds.manual.stages[0].repeat",
+        "kinds.talk.stages[0].repeat",
+    ] {
+        assert!(
+            reason(field).contains("a manual stage does not repeat"),
+            "{field}"
+        );
+    }
 }
 
 #[test]

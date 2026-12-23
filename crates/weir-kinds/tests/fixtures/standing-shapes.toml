@@ -10,4 +10,4 @@ deliverables = ["commits"]
 name = "review"
 prompt = "prompts/bump-review.md"
 standing = 3
-conversation = true
+policy = "manual"

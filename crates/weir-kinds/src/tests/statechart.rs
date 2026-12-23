@@ -106,8 +106,7 @@ repeat = "per-task-group"
 [[kinds.bump.stages]]
 name = "review"
 prompt = "prompts/bump-review.md"
-conversation = true
-wait = true
+policy = "manual"
 agents = [{ beside = "operator" }]
 on_fail = "code"
 max_send_backs = 3
@@ -953,23 +952,29 @@ transitions = [{ when = { always = true }, to = "nowhere" }]
 
 #[test]
 fn a_statechart_kind_beside_a_simple_kind() {
-    use crate::{Deliverable, End, Join, ParamAgents};
+    use crate::{Deliverable, Join, ParamAgents, Policy};
 
     let declaration = super::common::read("persona.toml").unwrap();
     assert_eq!(super::common::read("persona.toml").unwrap(), declaration);
     assert_eq!(declaration.kinds.keys().collect::<Vec<_>>(), ["bump"]);
     let bump = &declaration.kinds["bump"];
     assert_eq!(bump.version, 2);
-    let stages: Vec<(&str, &End)> = bump
+    let stages: Vec<(&str, Policy, Option<&Deliverable>)> = bump
         .stages
         .iter()
-        .map(|stage| (stage.name.as_str(), &stage.end))
+        .map(|stage| {
+            (
+                stage.name.as_str(),
+                stage.policy,
+                stage.deliverable.as_ref(),
+            )
+        })
         .collect();
     assert_eq!(
         stages,
         [
-            ("code", &End::Deliverable(Deliverable::Commits)),
-            ("review", &End::Conversation),
+            ("code", Policy::Auto, Some(&Deliverable::Commits)),
+            ("review", Policy::Manual, None),
         ]
     );
     assert_eq!(
