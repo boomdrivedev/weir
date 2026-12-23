@@ -1,0 +1,2 @@
+release: release-cases/a-macos-archive-on-a-hosts-system/sluice.toml: [branches.main.systems_for] sends weir:dist-aarch64-darwin to ["macos-arm64"], where it sends it to pool-macos-arm64 alone, the pool's runner of the archive's own system
+exit 1

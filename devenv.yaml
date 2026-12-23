@@ -6,6 +6,12 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
+  # Gives check-openspec, which root:openspec runs.
+  plugin-openspec:
+    url: github:boomdrivedev/plugin-openspec/v0.1.0
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
   # The published schemas, at the commit that production speaks.
   schemas:
     url: github:boomdrivedev/schemas/ac3cdcf11df06eff7eb14e14e7c8a3bf4425d736

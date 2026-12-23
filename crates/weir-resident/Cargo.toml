@@ -37,7 +37,6 @@ getrandom.workspace = true
 url.workspace = true
 process-wrap.workspace = true
 nix.workspace = true
-sysinfo.workspace = true
 # The memory that takes the output of a run that reads the host's key,
 # wiped where it is dropped (no-record-of-weirs-holds-a-secret).
 zeroize.workspace = true
@@ -64,6 +63,15 @@ semver.workspace = true
 signed_note = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 
+# A process's start time, read by its pid alone: through sysctl on a Mac,
+# where sysinfo lists every process to read one, and through sysinfo
+# elsewhere.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+sysinfo.workspace = true
+
 [dev-dependencies]
 # The tests' runtime of several threads, the paused clock of the test of a
 # server that never answers, and the fake sync server's and the TLS test's
@@ -78,8 +86,11 @@ tokio = { workspace = true, features = [
 # generator writes from the store's schema.
 weir-schema = { path = "../weir-schema" }
 # The test of a store's end holds a forked child between its fork and the
-# start of its program with close, write and read.
+# start of its program with close, write and read, and the test of a read of
+# an ended process waits on it with waitid, which leaves it to be reaped.
 libc.workspace = true
+# The tests' own look at a process, apart from the sweep's.
+sysinfo.workspace = true
 # LiveStore's own mock sync backend, from the feature `testing`, which the
 # tests of a store's sync health sync with in place of the cloud.
 livestore-sync = { workspace = true, features = ["testing"] }

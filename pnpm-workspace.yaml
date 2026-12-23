@@ -1,7 +1,7 @@
-# weir's TypeScript parts: packages/ holds weir-schema's emitter. Every
-# version a part uses is pinned here, exactly, and a part names it as
-# `catalog:`, so the parts never disagree on a tool
-# (tools-at-their-pinned-versions).
+# weir's TypeScript parts: packages/ holds weir-schema's emitter and the
+# maker of drives for the cloud tests. Every version a part uses is
+# pinned here, exactly, and a part names it as `catalog:`, so the parts
+# never disagree on a tool (tools-at-their-pinned-versions).
 packages:
   - packages/*
 

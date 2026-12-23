@@ -25,9 +25,9 @@ cause is that the tools differ.
 
 **Specs.** A change, new behaviour designed as one, alters
 `openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
-and tasks, validated with `openspec validate --strict` and archived
-with `openspec archive`, so the spec reconciles. A fix or a chore that
-changes what a spec states edits that spec's text in the same commit as
+and tasks, validated with `sluice exec <base> -- check-openspec` and
+archived with `openspec archive`, so the spec reconciles. A fix or a
+chore that changes what a spec states edits that spec's text in the same commit as
 the fix. It writes no OpenSpec change: no proposal, no design, no tasks
 and no archive (the person, 2026-12-18: "It just seems ridiculous to
 write an OpenSpec change for what amounts to one tiny config version
@@ -52,24 +52,35 @@ Boom. Where Boom and the narrative docs disagree, Boom wins.
 ## Checks
 
 Every tool runs through the shell, one command at a time:
-`devenv shell -- <command>`. moon runs the checks, tagged by layer:
+`devenv shell -- <command>`, and a build, check or test as
+`devenv shell -- sluice exec <base> -- <command>`.
+
+Every build, check or test you run, a quick, narrow one such as
+`cargo check` or one crate's `cargo test` among them, runs as
+`sluice exec <base> -- <command>`, so sluice counts it in the host's one
+count of cores and memory, and it waits there for room
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). When
+`sluice exec` misbehaves, find the cause and fix it or report it; don't
+route around it.
+
+moon runs the checks, tagged by layer:
 
 | tag | what | how long |
 |---|---|---|
 | `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, the specs, through `openspec validate --strict`, each open change as it would archive, with the check's cases (`open-changes-archive-cleanly`), each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
+| `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change as it would archive (`open-changes-archive-cleanly`) | the gate |
 
-Every branch's gate requires `check-static` and `check-fast`, over the
-projects a candidate affects (`.config/sluice.toml`; the person,
-2026-12-18: "Agents shouldn't be running by hand. They need to be part
+Every branch's gate requires `check-static`, `check-fast` and
+`check-openspec`, over the projects a candidate affects
+(`.config/sluice.toml`; the person, 2026-12-18: "Agents shouldn't be running by hand. They need to be part
 of the merge sluice gate and then they could run by hand using `sluice
 exec`"). No slow tier is in any gate (the user, 2026-12-03). Run the
 gate's layers before a submit with `sluice exec <base>`, and one check
 with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
 `root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
-`commits`, `specs`, `changes`,
-`changes-cases`, `release` and `release-cases` run one each. Each crate
+`commits`, `openspec`, `release` and `release-cases` run one each. Each crate
 brings its cargo tests and lint as a moon project of its own, and
 `weir:dist-cases` holds `crates/weir/dist.sh` to its cases in
 `crates/weir/dist-cases/`. No task
@@ -94,10 +105,11 @@ in adds the license, or the crate by name, with its reason, or drops it.
 ## Releases
 
 **Releases.** `.config/timber.toml` declares what timber releases of
-weir: one component, `weir`, of the two Linux archives of the `weir`
-command line, `weir-x86_64-linux.tar.gz` and `weir-aarch64-linux.tar.gz`,
-each built by its dist task, `weir:dist-x86_64-linux` or
-`weir:dist-aarch64-linux`, which runs `crates/weir/dist.sh` with the zig
+weir: one component, `weir`, of the three archives of the `weir`
+command line, `weir-x86_64-linux.tar.gz`, `weir-aarch64-linux.tar.gz` and
+`weir-aarch64-darwin.tar.gz`, each built by its dist task,
+`weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` or
+`weir:dist-aarch64-darwin`, which runs `crates/weir/dist.sh` with the zig
 and the cargo-zigbuild that `.prototools` lists
 (`the-linux-archives-build-with-zig-from-the-trees-pins@ec57965d6bd8`),
 over `Cargo.lock`, `Cargo.toml`, `crates/**`, `pack/**`,
@@ -106,8 +118,10 @@ the tree, with the prefix `v` and the family's bump. A publish takes each
 archive from the cache entry of its task's passing verdict, which the
 pool's workflow, the signer `forge`, signs
 (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
-weir publishes no macOS archive until timber publishes a macOS build that
-timber-action takes. timber's one workflow, `.github/workflows/timber.yml`,
+Each version becomes a release on weir's GitHub page that holds the three
+archives: the installation `weir.github` follows the channel `beta`, with
+the job's own token, which `timber.yml` passes as `weir-releases`.
+timber's one workflow, `.github/workflows/timber.yml`,
 publishes each landing of `main` and follows it by one job's one step,
 `boomdrivedev/timber-action@v1`, to the drive that the organization's
 variable `TIMBER_DRIVE` names
@@ -126,23 +140,29 @@ it. timber signs as `main`, which the policy lists as that workflow on
 `sluice-pr.yml`, and timber's one workflow, `timber.yml`
 (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`). Each job
 runs a family tool only as one step of its own action
-(`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`),
-but the sign jobs of `sluice.yml`, which install sluice's fix build
-`sluice-a70d071`, checked by its SHA-256, to keep their record step (the
-person, 2026-12-17: "the sign job keeps today's record step"). Every
+(`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`).
+`sluice init actions --force` writes the pool's two from
+`.config/sluice.toml`, keeping timber's push step and the checks job's
+`packages: write`; each step of sluice's action names the commit that
+`[pools.forge]`'s `action` gives, so a new version of the action moves
+that key and the command writes the steps. `sluice.yml`'s one sign job
+signs a dispatched run and a pull request's head alike, holds no secret
+and records nothing: the host that leads the branch reads the signed
+result from the workflow run and records it
+(`the-leading-host-records-a-pools-signed-result@3b73ff3c3f21`). Every
 branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
-claims `macos-arm64` alone, runs `#check-static` and `#check-fast`. Every
-branch's gate, main's and each bolt's, requires the two dist tasks too,
-sends each by its `systems_for` to the pool on its own system,
-`linux-x64` or `linux-arm64`, and trusts the pool's signer `forge` beside
+claims `macos-arm64` alone, runs `#check-static`, `#check-fast` and
+`#check-openspec`. Every branch's gate, main's and each bolt's,
+requires the three dist tasks too, sends each by its `systems_for` to the pool on its own system,
+`linux-x64`, `linux-arm64` or `pool-macos-arm64`, GitHub's Mac and never
+deneb's `macos-arm64`, and trusts the pool's signer `forge` beside
 `sessions`, as sluice's and boom's do
 (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`):
-the pool builds the archives, and its run job pushes each build's cache
-entry to timber's store by `boomdrivedev/timber-action/push@v1`. The pool
-names no setup: sluice's action installs proto for a pool that names
-none, and deneb's sluice, 0.133.0, refuses the key. `root:release` holds
-the two policies and the workflows to the spec `versioning`, and fails
-on any other file in the folder, and
+the pool builds the archives, and its checks job pushes each build's
+cache entry to timber's store by `boomdrivedev/timber-action/push`. The
+pool names its setup, `proto`, which sluice's action installs.
+`root:release` holds the two policies and the workflows to the spec
+`versioning`, and fails on any other file in the folder, and
 `root:release-cases` holds the check to its cases in `release-cases/`.
 A change that makes a build of weir read a file outside the component's
 paths adds the path to the policy, to the spec `versioning` and to

@@ -1,0 +1,2 @@
+release: release-cases/no-installation/timber.toml: it gives no [installations.weir.github], where it must give [installations.weir.github] with channel = "beta" and runs = { ci = "github-actions" } and target = { github_release = { credential = "weir-releases", assets = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz", "weir-aarch64-darwin.tar.gz"] } }, so no version of weir would become a release on GitHub
+exit 1

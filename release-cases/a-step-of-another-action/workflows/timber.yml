@@ -33,4 +33,6 @@ jobs:
         with:
           registry: ${{ vars.TIMBER_REGISTRY }}
           drive: ${{ vars.TIMBER_DRIVE }}
-          credentials: ${{ secrets.TIMBER_CREDENTIALS }}
+          credentials: |
+            ${{ secrets.TIMBER_CREDENTIALS }}
+            weir-releases=${{ github.token }}

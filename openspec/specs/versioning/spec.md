@@ -5,14 +5,14 @@ What timber releases of weir: the one component that `.config/timber.toml` decla
 
 ## Requirements
 
-### Requirement: timber's policy declares weir as one component of its Linux archives
+### Requirement: timber's policy declares weir as one component of its archives
 
-`.config/timber.toml` SHALL declare one `[[component]]`, named `weir`, whose outputs are `weir-x86_64-linux.tar.gz` and `weir-aarch64-linux.tar.gz`, each projected as `file`, with the prefix `v` and no key but `name`, `outputs`, `paths`, `prefix` and `projections`. It SHALL hold no top-level key but `component`, `version`, `build`, `signers` and `acceptance`, so no installation follows a channel of weir.
+`.config/timber.toml` SHALL declare one `[[component]]`, named `weir`, whose outputs are `weir-x86_64-linux.tar.gz`, `weir-aarch64-linux.tar.gz` and `weir-aarch64-darwin.tar.gz`, each projected as `file`, with the prefix `v` and no key but `name`, `outputs`, `paths`, `prefix` and `projections`. It SHALL hold no top-level key but `component`, `version`, `build`, `signers`, `acceptance` and `installations`.
 
 #### Scenario: The component as it lands
 
 - **WHEN** `root:release` reads the tree's `.config/timber.toml`
-- **THEN** it passes, saying that the policy declares weir as one component of `weir-x86_64-linux.tar.gz` and `weir-aarch64-linux.tar.gz`, with the prefix `v`
+- **THEN** it passes, saying that the policy declares weir as one component of `weir-x86_64-linux.tar.gz`, `weir-aarch64-linux.tar.gz` and `weir-aarch64-darwin.tar.gz`, with the prefix `v`
 
 #### Scenario: No policy
 
@@ -36,8 +36,8 @@ What timber releases of weir: the one component that `.config/timber.toml` decla
 
 #### Scenario: A key that the policy does not give
 
-- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-key-the-policy-does-not-give`, whose policy holds `[installations.weir.github]`
-- **THEN** its answer names the policy and the key `installations`, and exits 1
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-key-the-policy-does-not-give`, whose policy holds `[channels.stable]`
+- **THEN** its answer names the policy and the key `channels`, and exits 1
 
 #### Scenario: An output left out
 
@@ -203,12 +203,12 @@ no key but `require`
 
 ### Requirement: Each archive is built by its dist task
 
-`.config/timber.toml`'s `[build.outputs]` SHALL name, for each archive and no other output, the moon task that builds it: `weir:dist-x86_64-linux` for `weir-x86_64-linux.tar.gz` and `weir:dist-aarch64-linux` for `weir-aarch64-linux.tar.gz`, so a publish takes each archive from the cache entry of its task's passing verdict and builds nothing (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
+`.config/timber.toml`'s `[build.outputs]` SHALL name, for each archive and no other output, the moon task that builds it: `weir:dist-x86_64-linux` for `weir-x86_64-linux.tar.gz`, `weir:dist-aarch64-linux` for `weir-aarch64-linux.tar.gz` and `weir:dist-aarch64-darwin` for `weir-aarch64-darwin.tar.gz`, so a publish takes each archive from the cache entry of its task's passing verdict and builds nothing (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
 
 #### Scenario: The tasks as they land
 
 - **WHEN** `root:release` reads the tree's `.config/timber.toml`
-- **THEN** it passes, and its line says that `weir:dist-x86_64-linux` and `weir:dist-aarch64-linux` build the two archives
+- **THEN** it passes, and its line says that `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` build the three archives
 
 #### Scenario: An output of another task
 
@@ -217,12 +217,12 @@ no key but `require`
 
 ### Requirement: A version counts on the pool's verdict of each archive
 
-`.config/timber.toml`'s `[signers.forge]` SHALL give `workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main"`, `kinds = ["verdict"]` and the checks `weir:dist-x86_64-linux` and `weir:dist-aarch64-linux`, and no other key, and `[acceptance]` SHALL require `forge`'s verdict of each of the two tasks beside `main`'s provenance (`the-policy-names-the-artifacts-each-claim-is-asked-of@0aa230145305`).
+`.config/timber.toml`'s `[signers.forge]` SHALL give `workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main"`, `kinds = ["verdict"]` and the checks `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin`, and no other key, and `[acceptance]` SHALL require `forge`'s verdict of each of the three tasks beside `main`'s provenance (`the-policy-names-the-artifacts-each-claim-is-asked-of@0aa230145305`).
 
 #### Scenario: The verdicts as they land
 
 - **WHEN** `root:release` reads the tree's `.config/timber.toml`
-- **THEN** it passes, and its line says that the signer `forge` is the workflow `sluice` on `main`, of the verdicts of the two dist tasks, and that the policy requires each verdict
+- **THEN** it passes, and its line says that the signer `forge` is the workflow `sluice` on `main`, of the verdicts of the three dist tasks, and that the policy requires each verdict
 
 #### Scenario: No verdict signer
 
@@ -234,14 +234,38 @@ no key but `require`
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-verdict-left-out`, whose `[acceptance]` requires `main`'s provenance alone
 - **THEN** its answer names the policy and the verdict of each dist task that it does not require, and exits 1
 
+### Requirement: Each version becomes a release on GitHub
+
+`.config/timber.toml`'s `[installations.weir.github]` SHALL follow the channel `beta`, run as a GitHub Actions job and give `github_release` the credential `weir-releases`, which `timber.yml` passes as the job's own token on a line after the secret `TIMBER_CREDENTIALS`, and the three archives as its assets, in any order. The policy SHALL name no other installation.
+
+#### Scenario: The release as it lands
+
+- **WHEN** `root:release` reads the tree's `.config/timber.toml`
+- **THEN** it passes, and its line says that the installation `weir.github` follows `beta` and makes each version a release on GitHub that holds the three archives
+
+#### Scenario: No installation
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `no-installation`, whose policy gives no `[installations.weir.github]`
+- **THEN** its answer names the policy and the `[installations.weir.github]` that it must give, and exits 1
+
+#### Scenario: A release without an archive
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-release-without-an-archive`, whose assets leave out `weir-aarch64-darwin.tar.gz`
+- **THEN** its answer names the policy, the assets that it gives and the assets that it must give, and exits 1
+
+#### Scenario: A release's token not passed
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-release-token-not-passed`, whose step's credentials are the secret `TIMBER_CREDENTIALS` alone
+- **THEN** its answer names the workflow and the line `weir-releases=${{ github.token }}` that it does not hold, and exits 1
+
 ### Requirement: Every branch's gate builds each archive on its own system
 
-`.config/sluice.toml`'s `[branches.main]` and `[branches."bolt/*"]` SHALL each require `weir:dist-x86_64-linux` and `weir:dist-aarch64-linux` beside `#check-static` and `#check-fast`, send each task by `systems_for` to its own system alone, `linux-x64` and `linux-arm64`, and trust `forge` beside `sessions` (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+`.config/sluice.toml`'s `[branches.main]` and `[branches."bolt/*"]` SHALL each require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions` (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
 
 #### Scenario: The gate as it lands
 
 - **WHEN** `root:release` reads the tree's `.config/sluice.toml`
-- **THEN** it passes, and its line says that main and `bolt/*` each build both archives, each on its own system on the pool
+- **THEN** it passes, and its line says that main and `bolt/*` each build the three archives, each on its own system on the pool
 
 #### Scenario: No gate policy
 
@@ -258,6 +282,11 @@ no key but `require`
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `an-archive-on-another-system`, whose main sends `weir:dist-aarch64-linux` to `linux-x64`
 - **THEN** its answer names the gate policy, main, the task, the systems that it gives and the system that it must give, and exits 1
 
+#### Scenario: A macOS archive on a host's system
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-macos-archive-on-a-hosts-system`, whose main sends `weir:dist-aarch64-darwin` to `macos-arm64`, deneb's system
+- **THEN** its answer names the gate policy, main, the task, `macos-arm64` and `pool-macos-arm64`, the system that it must give, and exits 1
+
 #### Scenario: A gate that trusts no pool
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-gate-that-trusts-no-pool`, whose main trusts `sessions` alone
@@ -265,12 +294,12 @@ no key but `require`
 
 ### Requirement: The pool runs each archive's system and deneb runs none
 
-`.config/sluice.toml`'s `[pools.forge]` SHALL sign as `forge` and give the runner `ubuntu-24.04` for `linux-x64` and `ubuntu-24.04-arm` for `linux-arm64`, and `[signers.sessions]` SHALL claim `macos-arm64` alone, so deneb never takes an archive's run.
+`.config/sluice.toml`'s `[pools.forge]` SHALL sign as `forge` and give the runner `ubuntu-24.04` for `linux-x64`, `ubuntu-24.04-arm` for `linux-arm64` and `macos-15` for `pool-macos-arm64`, and `[signers.sessions]` SHALL claim `macos-arm64` alone, so deneb never takes an archive's run.
 
 #### Scenario: The pool as it lands
 
 - **WHEN** `root:release` reads the tree's `.config/sluice.toml`
-- **THEN** it passes, and its line says that the pool has a runner for `linux-x64` and `linux-arm64` and that `sessions` claims `macos-arm64` alone
+- **THEN** it passes, and its line says that the pool has a runner for `linux-x64`, `linux-arm64` and `pool-macos-arm64` and that `sessions` claims `macos-arm64` alone
 
 #### Scenario: A pool with no runner for an archive
 
@@ -284,7 +313,7 @@ no key but `require`
 
 ### Requirement: The pool's run pushes each build's cache entry
 
-`.github/workflows/sluice.yml`'s run job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
+`.github/workflows/sluice.yml`'s checks job SHALL be granted `packages: write` and, after sluice's action, run `boomdrivedev/timber-action/push` given `checkout: ${{ steps.sluice.outputs.checkout }}` and `registry: ${{ vars.TIMBER_REGISTRY }}`, so the cache entry of each archive that a run built reaches timber's store (`timbers-action-pushes-a-checks-jobs-cache-entries@cc018757fb0c`).
 
 #### Scenario: The push as it lands
 
