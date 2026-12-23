@@ -1,3 +1,4 @@
 release: release-cases/a-bolt-that-builds-no-archive/sluice.toml: [branches."bolt/*"] does not require weir:dist-x86_64-linux, so a merge into bolt/* builds no weir-x86_64-linux.tar.gz
 release: release-cases/a-bolt-that-builds-no-archive/sluice.toml: [branches."bolt/*"] does not require weir:dist-aarch64-linux, so a merge into bolt/* builds no weir-aarch64-linux.tar.gz
+release: release-cases/a-bolt-that-builds-no-archive/sluice.toml: [branches."bolt/*"] does not require weir:dist-aarch64-darwin, so a merge into bolt/* builds no weir-aarch64-darwin.tar.gz
 exit 1

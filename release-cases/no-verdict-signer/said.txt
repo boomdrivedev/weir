@@ -1,2 +1,2 @@
-release: release-cases/no-verdict-signer/timber.toml: it gives no [signers.forge], where it must give [signers.forge] with workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main" and kinds = ["verdict"] and checks = ["weir:dist-x86_64-linux", "weir:dist-aarch64-linux"], so no verdict of the pool's would count toward a version
+release: release-cases/no-verdict-signer/timber.toml: it gives no [signers.forge], where it must give [signers.forge] with workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main" and kinds = ["verdict"] and checks = ["weir:dist-x86_64-linux", "weir:dist-aarch64-linux", "weir:dist-aarch64-darwin"], so no verdict of the pool's would count toward a version
 exit 1

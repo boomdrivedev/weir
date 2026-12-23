@@ -55,9 +55,9 @@ public, and none knows which tool or host uses it. None keeps state but
 | `LICENSE-MIT`, `LICENSE-APACHE` | weir's two licenses |
 | `deny.toml` | the licenses that leave weir free, which the gate holds each crate and each package the emitter bundles to |
 | `CONTRIBUTING.md` | how a contribution comes in: its license and its sign-off |
-| `.config/timber.toml` | timber's policy for weir: the one component it releases, its two Linux archives and the task that builds each, the paths that version it, the prefix of its tags, its bump, its signers and the claims a version counts on |
-| `.config/sluice.toml` | the gate of `main` and of each bolt: the checks it requires, and each Linux archive built on the pool on its own system |
-| `crates/weir/dist.sh` | the build of the `weir` command line's archive for one Linux system, with the zig and the cargo-zigbuild `.prototools` lists |
+| `.config/timber.toml` | timber's policy for weir: the one component it releases, its three archives, two for Linux and one for macOS, and the task that builds each, the paths that version it, the prefix of its tags, its bump, its signers, the claims a version counts on and the release on GitHub that each version becomes |
+| `.config/sluice.toml` | the gate of `main` and of each bolt: the checks it requires, and each archive built on the pool on its own system |
+| `crates/weir/dist.sh` | the build of the `weir` command line's archive for one system, Linux or macOS, with the zig and the cargo-zigbuild `.prototools` lists |
 | `.github/workflows/` | sluice's pool, `sluice.yml` and `sluice-pr.yml`, whose run pushes each build's cache entry to timber's store, and `timber.yml`, timber's one workflow, which publishes each landing of `main` by timber's action |
 
 ```sh
@@ -70,11 +70,12 @@ A landing on `main` that changes `Cargo.toml`, `Cargo.lock`, `crates/`,
 `pack/`, `rust-toolchain.toml` or `.prototools` is a version of weir,
 `v<x.y.z>`, which timber's publish names and tags on the landed commit.
 `.config/timber.toml` declares it, and no file of the tree names a
-version. Each version carries `weir-x86_64-linux.tar.gz` and
-`weir-aarch64-linux.tar.gz`, the `weir` command line that the family's
-jobs install on Linux, which every branch's gate builds and tests on the
-pool, each on its own system; a publish takes each from the pool's build
-and builds nothing. The workflow `timber` publishes each landing of
+version. Each version carries `weir-x86_64-linux.tar.gz`,
+`weir-aarch64-linux.tar.gz` and `weir-aarch64-darwin.tar.gz`, the `weir`
+command line for Linux and for a Mac, and becomes a release on weir's
+GitHub page that holds the three. Every branch's gate builds and tests
+each on the pool, on its own system; a publish takes each from the pool's
+build and builds nothing. The workflow `timber` publishes each landing of
 `main` by the one step of timber's action, `boomdrivedev/timber-action`.
 Each tool takes weir's crates at a revision; weir's first version is
 `v0.1.0`.

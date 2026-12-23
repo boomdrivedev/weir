@@ -3,7 +3,7 @@ runner = "moon"
 toolchain = ["devenv", "print-dev-env"]
 
 # deneb signs its runs with its own key. It claims macos-arm64 alone, so it
-# never takes an archive's run, which only the pool can build.
+# never takes an archive's run, which the pool alone builds.
 [signers.sessions]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 systems = ["macos-arm64"]
@@ -18,6 +18,7 @@ require = [
   "#check-openspec",
   "weir:dist-x86_64-linux",
   "weir:dist-aarch64-linux",
+  "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
@@ -30,6 +31,7 @@ remote = "origin"
 [branches."bolt/*".systems_for]
 "weir:dist-x86_64-linux" = ["linux-x64"]
 "weir:dist-aarch64-linux" = ["linux-arm64"]
+"weir:dist-aarch64-darwin" = ["pool-macos-arm64"]
 
 [branches.main]
 require = [
@@ -38,6 +40,7 @@ require = [
   "#check-openspec",
   "weir:dist-x86_64-linux",
   "weir:dist-aarch64-linux",
+  "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
@@ -53,9 +56,13 @@ reviews = 0
 [branches.main.systems_for]
 "weir:dist-x86_64-linux" = ["linux-x64"]
 "weir:dist-aarch64-linux" = ["linux-arm64"]
+"weir:dist-aarch64-darwin" = ["pool-macos-arm64"]
 
 [systems]
+# deneb is macos-arm64, and the pool's Mac is pool-macos-arm64, so the pool takes
+# none of the runs that a branch's systems name.
 macos-arm64 = { os = "macos", arch = "aarch64" }
+pool-macos-arm64 = { os = "macos", arch = "aarch64" }
 linux-x64 = { os = "linux", arch = "x86_64" }
 linux-arm64 = { os = "linux", arch = "aarch64" }
 
@@ -68,7 +75,7 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 [pools.forge]
 github = { workflow = ".github/workflows/sluice.yml", action = "75d2ebbfb17e05ddce3367d74c13dc93c9114bbe" } # v2.0.0
 signer = "forge"
-runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
+runners = { pool-macos-arm64 = "macos-15", linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
 setup = "proto"
 
 [place]
@@ -77,3 +84,4 @@ setup = "proto"
 "#check-openspec" = ["hosts"]
 "weir:dist-x86_64-linux" = ["forge"]
 "weir:dist-aarch64-linux" = ["forge"]
+"weir:dist-aarch64-darwin" = ["forge"]

@@ -1,2 +1,2 @@
-release: release-cases/a-key-the-policy-does-not-give/timber.toml: it gives installations, a key that the policy does not give
+release: release-cases/a-key-the-policy-does-not-give/timber.toml: it gives channels, a key that the policy does not give
 exit 1
