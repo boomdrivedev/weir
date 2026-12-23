@@ -18,6 +18,14 @@ rules:
   # workflows take that layout from timber's own.
   comments:
     min-spaces-from-content: 1
+  # sluice writes the pool's two workflows with the two comments that open
+  # and close the room for the repository's own steps at the steps'
+  # indentation, and reads a workflow that moves them as one it does not
+  # write. A case of release-cases/ holds the two by a link.
+  comments-indentation:
+    ignore: |
+      sluice.yml
+      sluice-pr.yml
 # pnpm writes its lock in its own layout.
 ignore: |
   pnpm-lock.yaml
