@@ -5,7 +5,8 @@
 //! that weir does not define
 //! (each-stores-copy-of-a-weir-record-shape-is-held-to-weirs-one-definition).
 //! A copy and a definition compare by their shape: each reference read in
-//! place, and each note and the event's permission left out.
+//! place, and each note, the event's permission and its skippable mark left
+//! out.
 //!
 //! An older copy is not held. A released version only grows, so its copy
 //! never changes (a-released-schema-version-only-grows), and a store fixes
@@ -25,8 +26,10 @@ const NOTES: [&str; 4] = ["title", "description", "$comment", "examples"];
 
 /// The keywords of an event's root that no definition of weir's shares: the
 /// draft, which the check of the form holds, and the store's own
-/// permission.
-const ROOT_ALONE: [&str; 2] = ["$schema", "x-permission"];
+/// permission and skippable mark, since the store says whether a reader of
+/// it may pass over its event
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+const ROOT_ALONE: [&str; 3] = ["$schema", "x-permission", "x-skippable"];
 
 /// weir's definitions, each in its shape by the format it names. Each crate
 /// of weir whose records a store holds gives its own.
@@ -128,8 +131,8 @@ fn is_weir_format(format: &str) -> bool {
     words && number
 }
 
-/// The shape of a file's root: its schema's shape, without the draft and
-/// the permission that stand at a root alone.
+/// The shape of a file's root: its schema's shape, without the draft, the
+/// permission and the skippable mark that stand at a root alone.
 fn root_shape(schema: &Value, shared: Option<&Value>) -> Value {
     let mut shape = shape(schema, shared);
     if let Value::Object(members) = &mut shape {
