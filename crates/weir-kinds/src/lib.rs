@@ -52,6 +52,13 @@
 //! crate is re-exported whole, as [`weir_engine`], so that a reader names a
 //! statechart's types at the version `read-kinds` reads into.
 //!
+//! A kind of either format may name its change reader, `change_reader`, by
+//! the plugin that gives it, returned as written; a kind that names none
+//! reads no change. Finding the plugin, and saying whether a host holds
+//! one, are the caller's
+//! (a-kind-names-its-change-reader-by-the-plugin-that-gives-it,
+//! weir-resolves-no-kind-name-and-checks-no-agent-setting).
+//!
 //! A read depends on the text alone and changes nothing
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone). Which
 //! declaration a kind's name resolves to, among a tool's own, a

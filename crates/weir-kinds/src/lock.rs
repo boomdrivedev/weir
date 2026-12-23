@@ -2,7 +2,11 @@
 //! package, read by identity, spelled in identity order, and a package
 //! checked against it
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone,
-//! a-lock-of-kinds-records-each-identity-once-with-its-hash).
+//! a-lock-of-kinds-records-each-identity-once-with-its-hash). A lock
+//! records nothing of the plugin a kind names as its change reader: the
+//! package's hash holds the name, and which version of the plugin a host
+//! holds is never the lock's
+//! (a-package-holds-one-kind-whole-and-refers-to-nothing-outside-itself).
 
 use std::collections::BTreeMap;
 use std::fmt;

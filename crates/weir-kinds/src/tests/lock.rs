@@ -483,3 +483,49 @@ fn recorded_and_not_recorded() {
         Ok(Checked::NotRecorded)
     );
 }
+
+// A lock records nothing of a kind's change reader.
+
+/// `acme/propose@1`'s package, its change reader the plugin `plugin`'s.
+fn proposing(plugin: &str) -> Package {
+    let kind_toml = format!(
+        "[kinds.propose]\nchange_reader = \"{plugin}\"\n\n[[kinds.propose.stages]]\n\
+         name = \"propose\"\nprompt = \"prompts/propose.md\"\ndeliverables = [\"change\"]\n"
+    );
+    let files = [
+        ("kind.toml", kind_toml.as_str()),
+        ("prompts/propose.md", "Propose the change.\n"),
+    ];
+    read_package(files, &identity("acme/propose@1")).unwrap()
+}
+
+#[test]
+fn a_locked_kind_that_names_its_change_reader() {
+    let package = proposing("openspec");
+    let lock = locking(&package);
+    assert_eq!(
+        lock.check(&package.identity, &package.hash),
+        Ok(Checked::Recorded)
+    );
+    assert_eq!(
+        spell_lock(&lock),
+        format!(
+            "[[kinds]]\nkind = \"acme/propose@1\"\nhash = \"{}\"\n",
+            package.hash
+        )
+    );
+}
+
+#[test]
+fn a_change_reader_changed_in_a_locked_package() {
+    let package = proposing("openspec");
+    let changed = proposing("speckit");
+    assert_eq!(
+        locking(&package).check(&changed.identity, &changed.hash),
+        Err(Mismatch {
+            identity: identity("acme/propose@1"),
+            locked: package.hash,
+            given: changed.hash,
+        })
+    );
+}

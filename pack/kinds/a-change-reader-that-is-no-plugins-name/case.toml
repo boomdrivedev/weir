@@ -1,0 +1,30 @@
+# A simple kind and a statechart kind that each name a change reader by a
+# path: each refused naming the field, since a kind names its change reader
+# by the plugin that gives it
+# (a-kind-names-its-change-reader-by-the-plugin-that-gives-it).
+satisfies = [52, 57, 95]
+declaration = """
+[kinds.bump]
+change_reader = "../plugin-openspec/change-reader.toml"
+
+[[kinds.bump.stages]]
+name = "code"
+prompt = "prompts/code.md"
+deliverables = ["commits"]
+
+[kinds.persona]
+title = "Persona test"
+change_reader = "flume/change-reader.toml"
+
+[kinds.persona.regions.stages]
+initial = "done"
+states.done = { final = true }
+"""
+
+[[expect.refused]]
+field = "kinds.bump.change_reader"
+reason_holds = "a plugin's name is one or more ASCII letters, digits, `_` and `-`"
+
+[[expect.refused]]
+field = "kinds.persona.change_reader"
+reason_holds = "a plugin's name is one or more ASCII letters, digits, `_` and `-`"
