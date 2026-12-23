@@ -266,6 +266,22 @@ pub struct KindSettings {
 /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
 /// a-kinds-agents-tables-are-returned-as-written).
 ///
+/// A stage reads its `policy`, `auto` when left out, and its one
+/// deliverable. An auto stage with no deliverable or one that delivers
+/// claims is refused, and so is a manual stage that lists several agents or
+/// repeats, and one that holds `conversation`, `proposes`, `wait` or
+/// `ending`, whatever its value, each refusal naming the key that says it.
+/// A stage whose policy or deliverable is refused, or that holds one of
+/// those four, is judged by none of the rules between them
+/// (a-stages-end-takes-the-policy-auto-or-manual,
+/// a-kind-declaration-is-checked-whole-and-refused-naming-the-field). On a
+/// kind's own table the four are sections, unread.
+///
+/// A kind that lands may give `lands_as`, one word of ASCII lowercase
+/// letters; another shape, and any on a kind that does not land, is refused
+/// naming it (flume-lands-a-place-under-its-title-and-its-kinds-type,
+/// a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+///
 /// A kind that lands with no stages may name its landing fix,
 /// `landing_fix`, by the kind's identity with its version, and how many
 /// landing fixes it runs, `max_landing_fixes`, either without the other

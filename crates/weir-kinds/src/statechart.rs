@@ -1,6 +1,10 @@
 //! A statechart kind: a `[kinds.<kind>]` table holding `regions` and no
 //! `stages`, read into the engine's types beside the simple kinds
-//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). A state's
+//! `params` say who ends its stage by the same `policy` as a simple kind's
+//! stage, and what that stage is refused for a state is too, in the same
+//! words, the keys `conversation`, `proposes`, `wait` and `ending` among it
+//! (a-stages-end-takes-the-policy-auto-or-manual).
 
 use std::collections::BTreeMap;
 use std::fmt;

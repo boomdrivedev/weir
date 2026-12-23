@@ -33,5 +33,5 @@ Each check runs in weir's devenv shell. `test-files` runs the tests that the wor
 
 ## 6. The crates' words and lint
 
-- [ ] 6.1 The documentation of `crates/weir-kinds/src/lib.rs`, `kinds.rs` and `statechart.rs` says what a stage, its `params` and a kind now hold and what is refused, each statement with its claim's slug and none of `conversation`, `proposes`, `wait` or `ending` described as a key that is read. Verify: `devenv shell -- moon run kinds:lint`.
-- [ ] 6.2 The documentation of the listing in `crates/weir/src/main.rs` says the lines that `weir check` prints. Verify: `devenv shell -- moon run weir:lint`.
+- [x] 6.1 The documentation of `crates/weir-kinds/src/lib.rs`, `kinds.rs` and `statechart.rs` says what a stage, its `params` and a kind now hold and what is refused, each statement with its claim's slug and none of `conversation`, `proposes`, `wait` or `ending` described as a key that is read. Verify: `devenv shell -- moon run kinds:lint`.
+- [x] 6.2 The documentation of the listing in `crates/weir/src/main.rs` says the lines that `weir check` prints. Verify: `devenv shell -- moon run weir:lint`.

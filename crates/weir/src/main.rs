@@ -222,15 +222,20 @@ fn check(path: &Path, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
 }
 
 /// A declaration's kinds of both formats in name order. A simple kind is
-/// `<name>@<version>` with a line per stage, or the line
-/// `  lands with no stages` for a kind that lands declaring none, below it
-/// `  landing fix <identity>` where the kind names its landing fix, the
-/// identity as written, and `  landing fixes at most <n>` where it names how
-/// many it runs, neither where left out
-/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats),
-/// and one line for an elaboration kind's ending. A statechart kind is `<name>@<version>`,
-/// `  title <title>`, its landing fix lines as a simple kind's, and a line
-/// per region in name order,
+/// `<name>@<version>`, then the line `  lands with no stages` for a kind
+/// that lands declaring none, `  lands as <type>` where it says what its
+/// merges land as (flume-lands-a-place-under-its-title-and-its-kinds-type),
+/// `  landing fix <identity>` where it names its landing fix, the identity
+/// as written, and `  landing fixes at most <n>` where it names how many it
+/// runs, none of them where left out
+/// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats). A
+/// line per stage follows: `  <stage>: <deliverable>`, with `, manual` after
+/// it where a person ends the stage, or `  <stage>: manual` where that stage
+/// has no deliverable (a-stages-end-takes-the-policy-auto-or-manual). The
+/// line `  elaboration` ends a kind that has that section. A statechart kind
+/// is `<name>@<version>`,
+/// `  title <title>`, its `lands as` and landing fix lines as a simple
+/// kind's, and a line per region in name order,
 /// `  region <region> from <initial>: <state>, <state> (final), …`, its
 /// states in name order, each final state marked, a state's own regions
 /// not listed. Or every problem of the kinds and of their elaboration
@@ -287,8 +292,8 @@ fn listing(text: &str) -> Result<Vec<String>, Vec<Problem>> {
     }
 }
 
-/// A statechart kind's lines: its name and version, its title, its
-/// landing fix and its bound where it names them, and each region with its
+/// A statechart kind's lines: its name and version, its title, what its
+/// merges land as, its landing fix and its bound where it gives them, and each region with its
 /// initial state and its states.
 fn statechart_listing(kind: &StatechartKind) -> Vec<String> {
     let mut lines = vec![
