@@ -1,5 +1,0 @@
-# A stage with neither a deliverable nor a policy, so an auto stage that
-# nothing would end (a-stages-end-takes-the-policy-auto-or-manual).
-[[kinds.bump.stages]]
-name = "code"
-prompt = "prompts/bump-code.md"
