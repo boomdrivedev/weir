@@ -5,8 +5,10 @@
 //! no socket. Every test is ignored unless run by name. Each reads the
 //! Worker's origin from `WEIR_ATTACH_ORIGIN`, and the statement prefix and
 //! auth scheme from `WEIR_ATTACH_WORD` and `WEIR_ATTACH_SCHEME`, so the
-//! test names no tool. The local stage's stand-in member creates a drive
-//! and an attach code through the Worker's own routes, and the host's key
+//! test names no tool. Each test takes a drive of its own from
+//! `WEIR_ATTACH_DRIVES`, those that `cloud.sh` had made on the stage, and
+//! the local stage's stand-in member creates each attach code through the
+//! Worker's own routes. The host's key
 //! is kept in an in-memory store, so the run needs no credential and
 //! touches no keychain. Each test awaits the calls on a tokio runtime of
 //! its own, as a tool does.
@@ -17,6 +19,7 @@ use std::io;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -93,40 +96,50 @@ fn uuid() -> String {
     )
 }
 
-/// Posts `body` to the Worker's own route `path` as the stand-in member's
-/// page would, from the Worker's origin. The route must answer 201.
-async fn as_member(path: &str, body: Value) -> Value {
+/// The next drive of those that `cloud.sh` had made on the stage, by its
+/// id, so no two tests share a drive.
+fn drive() -> String {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let made = given("WEIR_ATTACH_DRIVES");
+    let next = NEXT.fetch_add(1, Ordering::Relaxed);
+    made.split_whitespace()
+        .nth(next)
+        .unwrap_or_else(|| panic!("the stage has no drive {} for this test", next + 1))
+        .to_string()
+}
+
+/// The body of `response`, which must have the status `status`.
+async fn body_of(response: reqwest::Response, status: u16) -> Value {
+    assert_eq!(response.status().as_u16(), status, "{}", response.url());
+    serde_json::from_slice(&response.bytes().await.unwrap()).unwrap()
+}
+
+/// An attach code that the stand-in member takes for their first account,
+/// through the Worker's own routes, as their page would.
+async fn code() -> String {
     // The test's own client, with no proxy, over rustls on ring, which it
     // installs as the process's provider where none is.
     let _ = rustls::crypto::ring::default_provider().install_default();
     let client = reqwest::Client::builder().no_proxy().build().unwrap();
     let origin = origin();
-    let response = client
-        .post(format!("{origin}{path}"))
-        .header("content-type", "application/json")
+    let listed = client
+        .get(format!("{origin}/session/accounts"))
         .header("origin", &origin)
-        .body(body.to_string())
         .send()
         .await
         .unwrap();
-    let status = response.status().as_u16();
-    let bytes = response.bytes().await.unwrap();
-    assert_eq!(status, 201, "{path} answered {status}");
-    serde_json::from_slice(&bytes).unwrap()
-}
-
-/// Has the member create a drive and an attach code, and returns the
-/// drive's id and the code.
-async fn drive_and_code() -> (String, String) {
-    let made = as_member(
-        "/api/account/drives",
-        json!({"messageId": uuid(), "name": "atlas"}),
-    )
-    .await;
-    let issued = as_member("/api/account/attach-codes", json!({"messageId": uuid()})).await;
-    let drive = made["drive"].as_str().unwrap().to_string();
-    let code = issued["code"].as_str().unwrap().to_string();
-    (drive, code)
+    let listed = body_of(listed, 200).await;
+    let account = listed["accounts"][0]["id"].as_str().unwrap();
+    let issued = client
+        .post(format!("{origin}/api/accounts/{account}/attach-codes"))
+        .header("content-type", "application/json")
+        .header("origin", &origin)
+        .body(json!({"messageId": uuid()}).to_string())
+        .send()
+        .await
+        .unwrap();
+    let issued = body_of(issued, 201).await;
+    issued["code"].as_str().unwrap().to_string()
 }
 
 /// A host attached with a code from the member, with its `host.toml`
@@ -142,7 +155,7 @@ struct Host {
 }
 
 async fn attached_host() -> Host {
-    let (drive, code) = drive_and_code().await;
+    let (drive, code) = (drive(), code().await);
     let scratch = tempfile::tempdir().unwrap();
     let path = scratch.path().join("host.toml");
     let store = MemoryStore::default();

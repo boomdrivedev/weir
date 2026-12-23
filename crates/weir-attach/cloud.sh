@@ -12,7 +12,9 @@
 # Each command runs in the checkout with two variables set:
 # WEIR_ATTACH_PORT, a free port on this machine for the stage to serve on,
 # and WEIR_ATTACH_SCRATCH, a folder the command may write in. The serve
-# command returns once the stage answers. The checkout's tools and the
+# command returns once the stage answers, and the stage it serves keeps
+# nothing of an earlier run. packages/make-drives then makes a drive for
+# each test on it, by the checkout's own signer. The checkout's tools and the
 # call labels (the statement prefix and the auth scheme) come from the
 # environment, so the script names neither. The task `attach:cloud` runs
 # this script.
@@ -71,6 +73,11 @@ trap 'exit 130' INT TERM
 
 say "serving the cloud of $tree at http://localhost:$port"
 in_tree "$WEIR_ATTACH_SERVE"
+
+# One drive for each ignored test.
+count=$(grep -c '^#\[ignore' "$root/crates/weir-attach/tests/cloud.rs")
+WEIR_ATTACH_DRIVES=$(node "$root/packages/make-drives/src/main.ts" "$tree" "http://localhost:$port" "$count")
+export WEIR_ATTACH_DRIVES
 
 cd "$root"
 WEIR_ATTACH_ORIGIN=http://localhost:$port \

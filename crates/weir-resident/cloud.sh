@@ -16,9 +16,17 @@
 # Each command runs in the checkout, with WEIR_RESIDENT_PORT, a port free
 # on this machine that the stage serves on, and WEIR_RESIDENT_SCRATCH, a
 # folder the command may write in. The serve command returns once the
-# stage answers. The checkout's tools and the call labels (the statement
+# stage answers, and the stage it serves keeps nothing of an earlier run.
+# packages/make-drives then makes a drive for each test on it, by the
+# checkout's own signer. The checkout's tools and the call labels (the statement
 # prefix and the auth scheme) come from the environment, so the script
 # names neither. The task `resident:cloud` runs this script.
+#
+# Two tests have a store written by an earlier weir, from before host.toml
+# listed a drive's stores. The script takes that revision's tree from this
+# repository's history, builds
+# tests/old_weir/writer.rs there as an example of its weir-resident, in
+# target/old-weir, and names the program in WEIR_RESIDENT_OLD_WRITER.
 set -eu
 
 say() {
@@ -72,8 +80,32 @@ stop() {
 trap stop EXIT
 trap 'exit 130' INT TERM
 
+# The last revision of weir that hosts ran before the lists.
+old=e11092127c0bb0e299916b708240f92cf3fd63b6
+say "building the writer of weir at $old"
+mkdir "$scratch/old-weir"
+git -C "$root" archive -o "$scratch/old-weir.tar" "$old"
+tar -x -f "$scratch/old-weir.tar" -C "$scratch/old-weir"
+mkdir -p "$scratch/old-weir/crates/weir-resident/examples"
+cp "$root/crates/weir-resident/tests/old_weir/writer.rs" \
+  "$scratch/old-weir/crates/weir-resident/examples/old-weir-writer.rs"
+# That tree names no toolchain for rustup, so it builds with this one's.
+cp "$root/rust-toolchain.toml" "$scratch/old-weir/"
+(
+  cd "$scratch/old-weir"
+  CARGO_TARGET_DIR="$root/target/old-weir" \
+    cargo build --quiet --locked -p weir-resident --example old-weir-writer
+)
+WEIR_RESIDENT_OLD_WRITER=$root/target/old-weir/debug/examples/old-weir-writer
+export WEIR_RESIDENT_OLD_WRITER
+
 say "serving the cloud of $tree at http://localhost:$port"
 in_tree "$WEIR_RESIDENT_SERVE"
+
+# One drive for each ignored test.
+count=$(grep -c '^#\[ignore' "$root/crates/weir-resident/tests/cloud.rs")
+WEIR_RESIDENT_DRIVES=$(node "$root/packages/make-drives/src/main.ts" "$tree" "http://localhost:$port" "$count")
+export WEIR_RESIDENT_DRIVES
 
 cd "$root"
 WEIR_RESIDENT_ORIGIN=http://localhost:$port \

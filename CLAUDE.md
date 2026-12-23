@@ -25,7 +25,8 @@ cause is that the tools differ.
 
 **Specs.** A change, new behaviour designed as one, alters
 `openspec/specs/` through an OpenSpec change: a proposal, a delta spec,
-and tasks, validated with `openspec validate --strict` and archived
+and tasks, validated with
+`sluice exec <base> -- openspec validate --strict` and archived
 with `openspec archive`, so the spec reconciles. A fix or a chore that
 changes what a spec states edits that spec's text in the same commit as
 the fix. It writes no OpenSpec change: no proposal, no design, no tasks
@@ -52,7 +53,18 @@ Boom. Where Boom and the narrative docs disagree, Boom wins.
 ## Checks
 
 Every tool runs through the shell, one command at a time:
-`devenv shell -- <command>`. moon runs the checks, tagged by layer:
+`devenv shell -- <command>`, and a build, check or test as
+`devenv shell -- sluice exec <base> -- <command>`.
+
+Every build, check or test you run, a quick, narrow one such as
+`cargo check` or one crate's `cargo test` among them, runs as
+`sluice exec <base> -- <command>`, so sluice counts it in the host's one
+count of cores and memory, and it waits there for room
+(`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). When
+`sluice exec` misbehaves, find the cause and fix it or report it; don't
+route around it.
+
+moon runs the checks, tagged by layer:
 
 | tag | what | how long |
 |---|---|---|
@@ -126,10 +138,16 @@ it. timber signs as `main`, which the policy lists as that workflow on
 `sluice-pr.yml`, and timber's one workflow, `timber.yml`
 (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`). Each job
 runs a family tool only as one step of its own action
-(`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`),
-but the sign jobs of `sluice.yml`, which install sluice's fix build
-`sluice-a70d071`, checked by its SHA-256, to keep their record step (the
-person, 2026-12-17: "the sign job keeps today's record step"). Every
+(`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`).
+`sluice init actions --force` writes the pool's two from
+`.config/sluice.toml`, keeping timber's push step and the checks job's
+`packages: write`; each step of sluice's action names the commit that
+`[pools.forge]`'s `action` gives, so a new version of the action moves
+that key and the command writes the steps. `sluice.yml`'s one sign job
+signs a dispatched run and a pull request's head alike, holds no secret
+and records nothing: the host that leads the branch reads the signed
+result from the workflow run and records it
+(`the-leading-host-records-a-pools-signed-result@3b73ff3c3f21`). Every
 branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
 claims `macos-arm64` alone, runs `#check-static` and `#check-fast`. Every
 branch's gate, main's and each bolt's, requires the two dist tasks too,
@@ -137,12 +155,11 @@ sends each by its `systems_for` to the pool on its own system,
 `linux-x64` or `linux-arm64`, and trusts the pool's signer `forge` beside
 `sessions`, as sluice's and boom's do
 (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`):
-the pool builds the archives, and its run job pushes each build's cache
-entry to timber's store by `boomdrivedev/timber-action/push@v1`. The pool
-names no setup: sluice's action installs proto for a pool that names
-none, and deneb's sluice, 0.133.0, refuses the key. `root:release` holds
-the two policies and the workflows to the spec `versioning`, and fails
-on any other file in the folder, and
+the pool builds the archives, and its checks job pushes each build's
+cache entry to timber's store by `boomdrivedev/timber-action/push`. The
+pool names its setup, `proto`, which sluice's action installs.
+`root:release` holds the two policies and the workflows to the spec
+`versioning`, and fails on any other file in the folder, and
 `root:release-cases` holds the check to its cases in `release-cases/`.
 A change that makes a build of weir read a file outside the component's
 paths adds the path to the policy, to the spec `versioning` and to
