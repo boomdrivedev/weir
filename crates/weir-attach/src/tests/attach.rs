@@ -56,7 +56,7 @@ async fn the_attachs_body_and_signature() {
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
     assert_eq!(request.method, "POST");
-    assert_eq!(request.path, "/host/v4/attach");
+    assert_eq!(request.path, "/host/v7/attach");
     assert_eq!(
         request.header("authorization"),
         Some("Bearer bda1.acct.code.secret")

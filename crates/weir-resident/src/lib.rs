@@ -60,6 +60,17 @@
 //!   a-hosts-snapshot-ask-cuts-its-account-ledger,
 //!   weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
 //!   a-capability-is-built-once-in-the-context-responsible-for-it).
+//! - **The drive's registry** ([`registry`]): an open store gives its tool
+//!   the registry that the cloud names for its drive, from the sync token
+//!   that its sync holds or its next, so the tool makes no call of its own
+//!   to the cloud for it. The ask follows the rules of each other ask for
+//!   the store's token, to the bound that the tool names and the store's
+//!   shut
+//!   (a-timber-sync-tokens-answer-names-the-drives-registry,
+//!   a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour,
+//!   no-wait-on-another-tool-holds-a-resident-past-its-bounds). The socket
+//!   on which a tool gives the registry to its own clients stays the
+//!   tool's.
 //! - **The restored history** ([`restored`]): an open store gives its
 //!   head, the size and the root of the tree over its history, which its
 //!   tool writes into the ledger after each write; at each opening the
@@ -147,8 +158,21 @@
 //!   no-record-of-weirs-holds-a-secret,
 //!   no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 //!
+//! - **The registry statement** ([`registry_statement`]): the statement
+//!   with which a program signs its host in to the cloud's registry, which
+//!   `weir-attach` forms with the host's key, for each ask that a tool's
+//!   socket takes. Each is for the `host.toml` that the tool names and the
+//!   origin that the ask names, and is signed at the system clock's time of
+//!   its ask. The crate keeps no statement and no key between two asks
+//!   (a-host-signs-in-to-the-registry-with-its-key-and-a-job-with-githubs-token,
+//!   a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach,
+//!   no-record-of-weirs-holds-a-secret).
+//!
 //! A restart in place, the folder of the socket and a client's start of its
-//! resident stay each tool's: they call the version and the run.
+//! resident stay each tool's: they call the version and the run. A tool's
+//! socket code calls the registry statement too: it reads the ask and
+//! writes the answer in a form of the tool's
+//! (residents-speak-json-lines-over-a-unix-socket).
 //!
 //! The crate names no tool: the tool gives its store's name, its data
 //! folder and its state folder, its schema and the store as the cloud
@@ -164,6 +188,8 @@ pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;
+pub mod registry;
+pub mod registry_statement;
 pub mod restored;
 pub mod run;
 pub mod serve;

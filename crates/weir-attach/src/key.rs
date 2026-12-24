@@ -3,7 +3,9 @@
 //! from its public half, and the name under which the credential store
 //! keeps its private half: the macOS keychain, or on Linux a credential
 //! that the user's `systemd-creds` encrypts
-//! (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
+//! (the-hosts-key-is-kept-only-in-the-hosts-credential-store). Which key an
+//! attach sends, and when a new one is kept, is the flow's,
+//! [`crate::attach_machine`].
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -109,9 +111,8 @@ pub const SERVICE: &str = "weir-attach";
 /// The name under which the credential store keeps a host's key: the
 /// service `weir-attach`, and as the account, the lowercase hex SHA-256
 /// digest of the absolute path of its `host.toml`. Every tool that reads
-/// the same `host.toml` therefore finds the same key from the path alone,
-/// and a host that lost its `host.toml` finds its key again at the same
-/// path (a-hosts-key-is-kept-under-the-path-of-its-host-toml).
+/// the same `host.toml` therefore finds the same key from the path alone
+/// (a-hosts-key-is-kept-under-the-path-of-its-host-toml).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyName {
     path: PathBuf,
@@ -164,35 +165,6 @@ pub(crate) fn path_bytes(path: &Path) -> Vec<u8> {
     #[cfg(not(unix))]
     {
         path.to_string_lossy().as_bytes().to_vec()
-    }
-}
-
-/// The key to attach with, for the `host.toml` at `path`. This is the key
-/// the store already keeps for the path, or a new key, made and stored,
-/// when none is kept or when `new` is set. A caller sets `new` after the
-/// Worker refuses an attach as `another-account`, as that refusal's
-/// message tells it to. A new key is read back from the store and refused if the
-/// store returns a different key or none, so a broken store is found
-/// before the attach uses up its code
-/// (an-enrollment-checks-the-host-before-it-sends-the-token). Each read
-/// ends at `halt`, as [`KeyStore::read`] says.
-pub async fn key_for_attach(
-    path: &Path,
-    store: &dyn KeyStore,
-    new: bool,
-    halt: &Halt,
-) -> Result<HostKey, KeyError> {
-    let name = KeyName::of(path)?;
-    if !new {
-        if let Some(kept) = store.read(&name, halt).await? {
-            return Ok(kept);
-        }
-    }
-    let key = HostKey::make()?;
-    store.keep(&name, &key)?;
-    match store.read(&name, halt).await? {
-        Some(read) if read == key => Ok(key),
-        _ => Err(KeyError::NotGivenBack(path.to_path_buf())),
     }
 }
 
@@ -367,7 +339,7 @@ impl fmt::Display for KeyError {
             KeyError::Halted { run } => write!(f, "{run} was stopped as its caller asked"),
             KeyError::NotGivenBack(path) => write!(
                 f,
-                "the credential store kept the key of {} and did not give the same key back, so no attach is sent",
+                "the credential store kept the key of {} and did not give the same key back",
                 path.display()
             ),
             KeyError::NoneKept(path) => write!(

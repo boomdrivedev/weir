@@ -1,0 +1,5 @@
+dist: the weir it built says weir 0.1.0, where it names its tree; it packed nothing
+cargo ran: cargo zigbuild --release --locked -p weir --target x86_64-unknown-linux-musl
+cargo was given CARGO_ZIGBUILD_ZIG_PATH=<tree>/bin/zig
+archive: dist.sh packed none
+exit 1
