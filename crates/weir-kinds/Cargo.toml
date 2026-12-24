@@ -13,6 +13,9 @@ weir-capture = { path = "../weir-capture" }
 # (a-statechart-kind-is-read-by-read-kinds-and-checked-whole), re-exported
 # whole.
 weir-engine = { path = "../weir-engine" }
+# The one reader of a length of time, for a stage's quiet time and a
+# guard's age (a-length-of-time-is-a-whole-number-and-one-unit).
+weir-duration = { path = "../weir-duration" }
 
 [dev-dependencies]
 # Generates the inputs of the crate's property tests

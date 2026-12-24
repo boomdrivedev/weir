@@ -4,7 +4,7 @@
 //! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 
 use crate::toml::Table;
-use crate::{read_kinds, Declaration, Refusal, StatechartKind};
+use crate::{read_kinds, Declaration, Problem, Refusal, StatechartKind};
 
 /// The declaration `text` read, which must read.
 fn reads(text: &str) -> Declaration {
@@ -568,6 +568,34 @@ fn an_older_that_is_no_duration() {
     assert_eq!(
         fields(&refusal),
         ["kinds.guards.regions.main.states.a.transitions[0].when.older"]
+    );
+}
+
+#[test]
+fn an_older_of_days() {
+    use crate::weir_engine::{Guard, Test};
+    use std::time::Duration;
+
+    let text = guarded(&[r#"{ ev = "seen", older = "2d" }"#]);
+    let main = &statechart(&text, "guards").statechart.regions["main"];
+    assert_eq!(
+        main.states["a"].transitions[0].when,
+        Guard::Evidence {
+            ev: "seen".to_owned(),
+            test: Test::Older(Duration::from_secs(2 * 24 * 60 * 60)),
+        }
+    );
+}
+
+#[test]
+fn an_older_of_more_than_one_part() {
+    let refusal = refused(&guarded(&[r#"{ ev = "seen", older = "1h30m" }"#]));
+    assert_eq!(
+        refusal.problems,
+        [Problem {
+            field: "kinds.guards.regions.main.states.a.transitions[0].when.older".to_owned(),
+            reason: "`1h30m` has more than one part: write `90m`".to_owned(),
+        }]
     );
 }
 
