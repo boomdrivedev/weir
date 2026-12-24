@@ -17,7 +17,7 @@ One agent works these in order, reading this change (proposal, design, specs). A
 ## 3. The report holds it
 
 - [x] 3.1 In `crates/weir-capture/src/take.rs`, add `Report::not_taken`, copied from the completion by `take`, written after `failed` and required by `read_report`, and make `REPORT_FORMAT` `weir-report/2` (design, decision 4). The docs of `take.rs`, `src/lib.rs` and `src/tests/report.rs` name the new format. In `src/tests/report.rs`, the tests that stand hold the new format and the list, `another_format_is_refused_naming_it` refuses `weir-report/1`, `a_report_lacking_a_field_is_refused_naming_it` covers `not_taken` and an entry with no `why`, and `what_a_report_lacks_is_left_out` holds the empty list written. True when `devenv shell -- sluice exec bolt/a-run-knows-its-news-and-says-what-it-left -- moon run capture:test-files -- tests::report` passes.
-- [ ] 3.2 Add to `crates/weir-capture/src/tests/take.rs` the tests `a_run_that_took_nothing_and_says_why`, `a_failure_beside_an_item_not_taken` and `a_run_that_says_nothing_of_what_it_left`, and hold the list in `the_report_serializes_to_json`. True when `devenv shell -- sluice exec bolt/a-run-knows-its-news-and-says-what-it-left -- moon run capture:test-files -- tests::take` passes.
+- [x] 3.2 Add to `crates/weir-capture/src/tests/take.rs` the tests `a_run_that_took_nothing_and_says_why`, `a_failure_beside_an_item_not_taken` and `a_run_that_says_nothing_of_what_it_left`, and hold the list in `the_report_serializes_to_json`. True when `devenv shell -- sluice exec bolt/a-run-knows-its-news-and-says-what-it-left -- moon run capture:test-files -- tests::take` passes.
 
 ## 4. The pack holds a host to it
 
