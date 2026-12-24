@@ -12,7 +12,7 @@ This design relies on these claims:
 - `flume-defines-no-field-of-the-kind-format@6b922a0063c7`: Flume holds no list of the format's names, so the suggestion is weir's to give.
 - `a-kinds-agents-tables-are-returned-as-written@60ed0b2870d6` and `weir-resolves-no-kind-name-and-checks-no-agent-setting@87440f32ff7a`: an agent's settings are its reader's.
 - `a-rule-over-every-input-is-one-property-test@e907c4f925b9`, `wrong-input-is-one-table-of-cases-for-each-input@6bd7d05b989d` and `logic-is-tested-as-units-and-few-tests-run-the-binary@719ad2373a73`: the form of the tests.
-- `a-tools-dependencies-leave-its-license-free@2803a3e46579`: `strsim` is MIT, which `deny.toml` allows.
+- `a-rule-two-tools-apply-has-one-owner@9141538ac2c2`: one rule of closeness, which `weir-policy` holds.
 
 It departs from none of them.
 
@@ -60,14 +60,15 @@ The accepted rule has weir return each key and the tool let these two stand. So 
 
 What Flume does with the mark is Flume's to design. One case needs its care: a statechart kind's own `agents` table is a key that the format does not name, so it is on the list, as a table with no suggestion, and it is not another tool's.
 
-### The suggestion is by edits, with `strsim`
+### The suggestion is by edits, with weir-policy's `closest`
 
-`strsim::osa_distance` counts an added, dropped or changed letter and a swap of two neighbours as one edit each. The limit is one edit for each three letters of the key, and at least one. `strsim` 0.11.1 is in `Cargo.lock` through clap.
+`closest` in `crates/weir-policy/src/people.rs` names the closest word in a refusal of a policy or a people list. It counts an added, dropped or changed letter and a swap of two neighbours as one edit each, by `strsim::osa_distance`. The limit is one edit for each three letters of the key, and at least one, and the first of two as close is given. It becomes public, and `weir-kinds` calls it. `weir-kinds` already builds `weir-policy` through `weir-capture`, so no crate joins its build, and `strsim` stays a dependency of `weir-policy` alone.
 
 Each table takes its own constant's names. A kind's own table adds `elaboration`. Settings take the names of a kind's own table in both formats, since `agents` beside a misspelled `stages` or `regions` reads as settings, and the list is then the one place that says so.
 
-`fix` and `max_fixes` are the two keys of a kind's table that took a new name, `landing_fix` and `max_landing_fixes`, and neither is close by edits. A small table of the two gives them. It reads no old form.
+`fix` and `max_fixes` are the two keys of a kind's table that took a new name, `landing_fix` and `max_landing_fixes`, and neither is close by edits. A small table of the two gives them, on settings too, whose table is a kind's own. It reads no old form.
 
+- Not taken: a second `closest` in `weir-kinds`, or a crate for the one function.
 - Not taken: every known name in the entry, for the tool to choose. Each tool would then hold a rule of closeness of its own.
 
 ### Where the new rule meets the statechart rules
@@ -140,7 +141,7 @@ So nothing is to be mended for an unnamed key. The four settings files are to be
 
 No record and no cloud store changes. The order is:
 
-1. This change lands on weir's `main`. It adds to `weir-kinds` alone, so no reader stops.
+1. This change lands on weir's `main`. It adds to `weir-kinds`, and one public function to `weir-policy`, so no reader stops.
 2. Flume moves its weir revision, `Cargo.toml:119-144`, `Cargo.lock` and `nix/packages/git-crates.nix:37-93`. Any weir after `d9d6029e` also brings the stage's `policy`, so `mod.rs:116`, `:1471` and `:1472`, which read `End`, change first or in the same move.
 3. Flume refuses the keys, in `flume-refuses-a-key-that-a-kind-does-not-have`. With it change `mod.rs:5-6` and `:1125-1127`, which say that such keys are ignored, the test `fix_and_max_fixes_are_sections_naming_no_landing_fix` at `mod.rs:2660`, and the list of refusals in `site/src/content/docs/guides/kinds.mdx:1004-1021`. The test `an_elaboration_section_is_ignored`, `crates/flume/tests/profiles/kinds_weir.rs:840`, stays.
 4. The four settings files take `policy = "manual"` with the release of that Flume. A stage that is a talk with no deliverable reads in no form under both weirs: the older one needs `conversation`, and the newer one refuses it. So each file lands when the computers that launch from it take the new Flume, and not before.

@@ -56,7 +56,8 @@ key SHALL never suggest itself, and `doc` and `note` SHALL suggest none.
 - **THEN** none of them suggests a key
 
 ### Requirement: A renamed key suggests its new name
-On the own table of a kind of either format, `fix` SHALL suggest
+On the own table of a kind of either format, and on settings given to a
+kind, `fix` SHALL suggest
 `landing_fix` and `max_fixes` SHALL suggest `max_landing_fixes`.
 
 #### Scenario: A kind that holds the old names

@@ -37,5 +37,5 @@ None.
 ## Impact
 
 - `crates/weir-kinds`: a new type and a method on four types. No type that a tool reads today changes.
-- `strsim`, which weir's build already holds through clap, becomes a dependency of `weir-kinds`.
+- `crates/weir-policy`: its function `closest` becomes public, and `weir-kinds` depends on the crate, which it already builds through `weir-capture`.
 - Flume takes this weir and refuses the keys, in its own change `flume-refuses-a-key-that-a-kind-does-not-have`. design.md lists the other repositories, the files to mend and the order.
