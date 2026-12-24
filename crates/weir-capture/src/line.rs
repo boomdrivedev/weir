@@ -722,6 +722,18 @@ mod tests {
         assert!(malformed.reason.contains("read fact"), "{malformed}");
     }
 
+    #[test]
+    fn an_offer_that_states_a_word_of_a_condition() {
+        let malformed = refused(&offer_line(
+            r#""key": "release/x", "source": "release", "event_at": "2026-10-10T14:02:11Z", "facts": {"any": "x"}"#,
+        ));
+        assert_eq!(malformed.field.as_deref(), Some("facts.any"));
+        assert!(
+            malformed.reason.contains("give the fact another name"),
+            "{malformed}"
+        );
+    }
+
     const RELEASE: &str = r#""key": "release/x/1.4.1/again", "source": "release", "event_at": "2026-12-16T09:00:00Z""#;
 
     #[test]

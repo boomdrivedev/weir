@@ -31,7 +31,7 @@ fn fact(name: &str, test: Test) -> Match {
 const LAUNCH: &str = r#"
 [[rules]]
 name = "point-releases"
-when = { fact = "level", in = ["patch", "minor"] }
+match = { level = ["patch", "minor"] }
 kind = "update"
 repository = "~/Code/acme/web-app"
 priority = "low"
@@ -51,7 +51,7 @@ fn the_example_policy_is_read() {
         panic!("three rules");
     };
     assert_eq!(
-        stand_ups.when,
+        stand_ups.condition,
         Match::All(vec![
             fact("source", Test::Is(text("meeting"))),
             fact("title", Test::Contains("stand-up".into())),
@@ -62,7 +62,7 @@ fn the_example_policy_is_read() {
     assert_eq!(stand_ups.window, None);
 
     assert_eq!(
-        point_releases.when,
+        point_releases.condition,
         fact("level", Test::In(vec![text("patch"), text("minor")]))
     );
     assert_eq!(
@@ -85,14 +85,14 @@ fn the_example_policy_is_read() {
     assert_eq!(a_clients_ask.priority, Some(Priority::Urgent));
     assert_eq!(a_clients_ask.window, None);
     assert_eq!(
-        a_clients_ask.when,
+        a_clients_ask.condition,
         Match::All(vec![
-            fact("says", Test::Is(text("request"))),
-            fact("attendee.client", Test::Is(Value::Bool(true))),
             Match::Any(vec![
                 fact("speaker.role", Test::Is(text("executive"))),
                 fact("speaker.client", Test::Is(Value::Bool(true))),
             ]),
+            fact("attendee.client", Test::Is(Value::Bool(true))),
+            fact("says", Test::Is(text("request"))),
         ])
     );
 
@@ -108,7 +108,7 @@ fn a_rule_with_two_outcomes() {
         "rules[0].drop"
     );
     assert_eq!(
-        refused("[[rules]]\nname = \"r\"\nwhen = { all = [] }\n"),
+        refused("[[rules]]\nname = \"r\"\nmatch = { all = [] }\n"),
         "rules[0]"
     );
 }
@@ -134,13 +134,13 @@ fn a_rule_name_with_an_underscore() {
 fn a_drop_with_a_priority() {
     assert_eq!(
         refused(
-            "[[rules]]\nname = \"stand-ups\"\nwhen = { all = [] }\ndrop = \"a stand-up\"\npriority = \"low\"\n"
+            "[[rules]]\nname = \"stand-ups\"\nmatch = { all = [] }\ndrop = \"a stand-up\"\npriority = \"low\"\n"
         ),
         "rules[0].priority"
     );
     assert_eq!(
         refused(
-            "[[rules]]\nname = \"stand-ups\"\nwhen = { all = [] }\ndrop = \"a stand-up\"\nwindow = \"0 9 * * *\"\n"
+            "[[rules]]\nname = \"stand-ups\"\nmatch = { all = [] }\ndrop = \"a stand-up\"\nwindow = \"0 9 * * *\"\n"
         ),
         "rules[0].window"
     );
@@ -167,7 +167,7 @@ fn a_launch_with_no_repository() {
 fn a_repository_out_of_its_place() {
     for settings in [
         LAUNCH.replace("\"~/Code/acme/web-app\"", "\"\""),
-        "[[rules]]\nname = \"r\"\nwhen = { all = [] }\nperson = \"a look\"\nrepository = \"acme/web-app\"\npriority = \"low\"\n".into(),
+        "[[rules]]\nname = \"r\"\nmatch = { all = [] }\nperson = \"a look\"\nrepository = \"acme/web-app\"\npriority = \"low\"\n".into(),
     ] {
         assert_eq!(refused(&settings), "rules[0].repository", "{settings}");
     }
@@ -204,68 +204,66 @@ fn a_field_the_profile_does_not_name() {
     }
 }
 
+/// `LAUNCH` with its condition spelled `condition`.
+fn launch_matching(condition: &str) -> String {
+    LAUNCH.replace(
+        "match = { level = [\"patch\", \"minor\"] }",
+        &format!("match = {condition}"),
+    )
+}
+
+/// Holds that a policy is refused naming `field`, for `reason`.
+fn assert_refused(settings: &str, field: &str, reason: &str) {
+    let error = Policy::read(settings).expect_err(settings);
+    assert_eq!(error.field.as_deref(), Some(field), "{settings}");
+    assert_eq!(error.reason, reason, "{settings}");
+}
+
+#[test]
+fn a_rule_with_no_condition() {
+    assert_refused(
+        "[[rules]]\nname = \"r\"\ndrop = \"a reason\"\n",
+        "rules[0].match",
+        "is missing: write the rule's condition, such as `match = { level = \"patch\" }`",
+    );
+}
+
+#[test]
+fn a_key_close_to_one_that_a_rule_has() {
+    assert_refused(
+        &LAUNCH.replace("match = ", "mach = "),
+        "rules[0].mach",
+        "is not a key here: write `match`",
+    );
+}
+
 #[test]
 fn a_match_on_a_projects_managers() {
-    assert_eq!(
-        refused(&launch_when(
-            r#"{ fact = "project.managers", exists = true }"#
-        )),
-        "rules[0].when.fact"
+    assert_refused(
+        &launch_matching(r#"{ "project.managers" = { exists = true } }"#),
+        r#"rules[0].match."project.managers""#,
+        "is not a fact's name: write lowercase letters, digits, `_` and `-` alone",
     );
 }
 
 #[test]
 fn a_match_of_no_known_form_is_refused() {
-    let with_when = |when: &str| {
-        LAUNCH.replace(
-            "when = { fact = \"level\", in = [\"patch\", \"minor\"] }",
-            &format!("when = {when}"),
-        )
-    };
-    assert_eq!(
-        refused(&with_when("{ fact = \"level\", above = 3 }")),
-        "rules[0].when"
+    assert_refused(
+        &launch_matching("{ level = { above = 3 } }"),
+        "rules[0].match.level.above",
+        "is not a test: write a value, a list of values, `{ contains = \"…\" }` or \
+         `{ exists = true }`",
     );
-    for (when, field) in [
-        ("{ fact = \"level\", is = 1, in = [1] }", "rules[0].when"),
-        ("{ all = [], any = [] }", "rules[0].when"),
-        ("{ is = 1 }", "rules[0].when"),
-        ("\"level\"", "rules[0].when"),
-        (
-            "{ all = [{ all = [] }, { fact = \"Level\", is = 1 }] }",
-            "rules[0].when.all[1].fact",
-        ),
-        ("{ not = { older = \"2x\" } }", "rules[0].when.not.older"),
-        ("{ fact = \"level\", in = \"patch\" }", "rules[0].when.in"),
-        (
-            "{ fact = \"level\", exists = \"yes\" }",
-            "rules[0].when.exists",
-        ),
-        (
-            "{ any = [{ fact = \"level\", contains = 1 }] }",
-            "rules[0].when.any[0].contains",
-        ),
-    ] {
-        assert_eq!(refused(&with_when(when)), field, "{when}");
-    }
-}
-
-/// `LAUNCH` with its `when` spelled `when`.
-fn launch_when(when: &str) -> String {
-    LAUNCH.replace(
-        "when = { fact = \"level\", in = [\"patch\", \"minor\"] }",
-        &format!("when = {when}"),
-    )
 }
 
 #[test]
 fn a_soak_read() {
-    let policy = Policy::read(&launch_when(
+    let policy = Policy::read(&launch_matching(
         r#"{ installation = "production", soak_time = "2d" }"#,
     ))
     .expect("a policy");
     assert_eq!(
-        policy.rules()[0].when,
+        policy.rules()[0].condition,
         Match::Soak {
             installation: "production".into(),
             soak_time: Duration::from_secs(48 * 60 * 60),
@@ -282,20 +280,22 @@ fn each_unit_in_a_match() {
         ("2d", 172_800),
         ("1w", 604_800),
     ];
-    // Every rule of one policy, each `when` of one of the times.
-    let read = |when: &dyn Fn(&str) -> String| -> Vec<Match> {
+    // Every rule of one policy, each condition of one of the times.
+    let read = |spell: &dyn Fn(&str) -> String| -> Vec<Match> {
         let rules: String = times
             .iter()
             .map(|(text, _)| {
-                let when = when(text);
-                format!("[[rules]]\nname = \"r-{text}\"\nwhen = {when}\ndrop = \"a reason\"\n")
+                let condition = spell(text);
+                format!(
+                    "[[rules]]\nname = \"r-{text}\"\nmatch = {condition}\ndrop = \"a reason\"\n"
+                )
             })
             .collect();
         let policy = Policy::read(&rules).unwrap_or_else(|error| panic!("{rules}: {error}"));
         policy
             .rules()
             .iter()
-            .map(|rule| rule.when.clone())
+            .map(|rule| rule.condition.clone())
             .collect()
     };
     let expected = times.map(|(_, seconds)| Duration::from_secs(seconds));
@@ -314,85 +314,74 @@ fn each_unit_in_a_match() {
 
 #[test]
 fn a_length_of_time_in_another_form() {
-    for (when, field, reason) in [
+    for (condition, field, reason) in [
         (
             r#"{ older = "1h30m" }"#,
-            "rules[0].when.older",
+            "rules[0].match.older",
             "is refused: `1h30m` has more than one part: write `90m`",
         ),
         (
             r#"{ installation = "production", soak_time = 48 }"#,
-            "rules[0].when.soak_time",
+            "rules[0].match.soak_time",
             "is refused: `48` has no unit: write `48s`, `48m`, `48h`, `48d` or `48w`, in quotes",
         ),
         (
             "{ older = true }",
-            "rules[0].when.older",
+            "rules[0].match.older",
             "is not a length of time written as a string, such as \"90m\"",
         ),
     ] {
-        let error = Policy::read(&launch_when(when)).expect_err(when);
-        assert_eq!(error.field.as_deref(), Some(field), "{when}");
-        assert_eq!(error.reason, reason, "{when}");
+        let error = Policy::read(&launch_matching(condition)).expect_err(condition);
+        assert_eq!(error.field.as_deref(), Some(field), "{condition}");
+        assert_eq!(error.reason, reason, "{condition}");
     }
 }
 
 #[test]
 fn a_soak_out_of_its_form() {
-    for (when, field) in [
+    for (condition, field) in [
         (
             r#"{ installation = "production", soak_time = "2x" }"#,
-            "rules[0].when.soak_time",
+            "rules[0].match.soak_time",
         ),
         (
             r#"{ installation = "production", soak_time = 48 }"#,
-            "rules[0].when.soak_time",
+            "rules[0].match.soak_time",
         ),
         (
             r#"{ installation = "", soak_time = "1d" }"#,
-            "rules[0].when.installation",
+            "rules[0].match.installation",
         ),
         (
             r#"{ installation = 3, soak_time = "1d" }"#,
-            "rules[0].when.installation",
+            "rules[0].match.installation",
         ),
-        (r#"{ installation = "production" }"#, "rules[0].when"),
+        (r#"{ soak_time = "1d" }"#, "rules[0].match.soak_time"),
         (
-            r#"{ installation = "production", soak_time = "1d", fact = "level" }"#,
-            "rules[0].when",
+            r#"{ installation = ["production-us", "production-eu"], soak_time = "1d" }"#,
+            "rules[0].match.installation",
         ),
         // Under `any`.
         (
             r#"{ any = [{ installation = "production", soak_time = "1x" }] }"#,
-            "rules[0].when.any[0].soak_time",
+            "rules[0].match.any[0].soak_time",
         ),
     ] {
-        assert_eq!(refused(&launch_when(when)), field, "{when}");
+        assert_eq!(refused(&launch_matching(condition)), field, "{condition}");
     }
-    let error =
-        Policy::read(&launch_when(r#"{ installation = "production" }"#)).expect_err("half a soak");
-    assert!(
-        error.reason.contains("`installation` and `soak_time`"),
-        "{}",
-        error.reason
-    );
 }
 
 #[test]
 fn a_value_spelled_as_a_toml_date() {
-    let settings = LAUNCH.replace(
-        "when = { fact = \"level\", in = [\"patch\", \"minor\"] }",
-        "when = { fact = \"due\", is = 2026-11-14 }",
+    assert_refused(
+        &launch_matching("{ due = 2026-11-14 }"),
+        "rules[0].match.due",
+        "is a TOML date: write it in quotes, `\"2026-11-14\"`",
     );
-    assert_eq!(refused(&settings), "rules[0].when.is");
     // Spelled in a string, as an offer spells it, it is a date.
-    let settings = LAUNCH.replace(
-        "when = { fact = \"level\", in = [\"patch\", \"minor\"] }",
-        "when = { fact = \"due\", is = \"2026-11-14\" }",
-    );
-    let policy = Policy::read(&settings).expect("a policy");
+    let policy = Policy::read(&launch_matching(r#"{ due = "2026-11-14" }"#)).expect("a policy");
     assert_eq!(
-        policy.rules()[0].when,
+        policy.rules()[0].condition,
         fact("due", Test::Is(Value::from_text("2026-11-14")))
     );
     assert!(matches!(Value::from_text("2026-11-14"), Value::Date(_)));

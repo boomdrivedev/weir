@@ -274,7 +274,7 @@ A capture whose offer names a wait SHALL be handed with no own signal, not unrea
 Where a rule a take reads holds now and its launch runs in no repository for the capture's stated facts, the take SHALL hand no move of it, in place of the move the other requirements give, and the signal it would move SHALL stay unmoved. A capture with no own excerpt that such a rule matches as it lands SHALL still be handed with its own signal, not unread. A rule's wait SHALL be handed as for any rule (a-releases-work-runs-in-each-repository-that-takes-it).
 
 #### Scenario: A release offered to no repository as it lands
-- **WHEN** a take at 2026-11-12T10:05:00Z, given a policy whose one rule, `updates`, is `{ fact = "level", in = ["patch", "minor"] }` launching `update` at low priority and naming no repository, takes a release's offer with an own excerpt stating `level` as `"patch"` and no `offered_to`
+- **WHEN** a take at 2026-11-12T10:05:00Z, given a policy whose one rule, `updates`, is `{ level = ["patch", "minor"] }` launching `update` at low priority and naming no repository, takes a release's offer with an own excerpt stating `level` as `"patch"` and no `offered_to`
 - **THEN** the inbox is handed the capture, not unread, its own signal, no rule's move and no wait
 
 #### Scenario: A capture with no excerpt offered to no repository
