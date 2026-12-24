@@ -60,6 +60,17 @@
 //!   a-hosts-snapshot-ask-cuts-its-account-ledger,
 //!   weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
 //!   a-capability-is-built-once-in-the-context-responsible-for-it).
+//! - **The drive's registry** ([`registry`]): an open store gives its tool
+//!   the registry that the cloud names for its drive, from the sync token
+//!   that its sync holds or its next, so the tool makes no call of its own
+//!   to the cloud for it. The ask follows the rules of each other ask for
+//!   the store's token, to the bound that the tool names and the store's
+//!   shut
+//!   (a-timber-sync-tokens-answer-names-the-drives-registry,
+//!   a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour,
+//!   no-wait-on-another-tool-holds-a-resident-past-its-bounds). The socket
+//!   on which a tool gives the registry to its own clients stays the
+//!   tool's.
 //! - **The restored history** ([`restored`]): an open store gives its
 //!   head, the size and the root of the tree over its history, which its
 //!   tool writes into the ledger after each write; at each opening the
@@ -177,6 +188,7 @@ pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;
+pub mod registry;
 pub mod registry_statement;
 pub mod restored;
 pub mod run;
