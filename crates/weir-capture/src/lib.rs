@@ -21,7 +21,7 @@
 //! (records-are-recutils-at-rest-and-json-in-flight); `take`, the seven
 //! steps a host takes lines in, through the inbox and the raw bank the
 //! host hands it; and the report of a run, an intake or an import, written
-//! and read as `weir-report/1`, the object a host prints last
+//! and read as `weir-report/2`, the object a host prints last
 //! (a-run-is-recorded-whole, weir-conform-holds-a-host-through-one-seam).
 //!
 //! Every function answers from its arguments alone: the machine's name, the
