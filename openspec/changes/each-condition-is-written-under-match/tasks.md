@@ -20,9 +20,9 @@ One agent works these in order, reading this change (proposal, design, specs). A
 
 ## 4. The crate that takes captures
 
-- [ ] 4.1 Rewrite each policy in `crates/weir-capture/src/tests/policy.rs` in the new form (`:56`, `:262`, `:283`, `:334`, `:339`, `:457` and `:467` at `3577fc4c`). No code of the crate changes. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run capture:test-files -- tests::policy` passes.
-- [ ] 4.2 Add to the inline tests of `crates/weir-capture/src/line.rs` the test `an_offer_that_states_a_word_of_a_condition`: a line whose `facts` holds `any` is refused naming `facts.any`. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run capture:test-files -- an_offer_that_states_a_word_of_a_condition` passes.
-- [ ] 4.3 Run `devenv shell -- treefmt` over the files that the change touched, and mend what clippy finds in `weir-policy`. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run policy:lint` passes.
+- [x] 4.1 Rewrite each policy in `crates/weir-capture/src/tests/policy.rs` in the new form (`:56`, `:262`, `:283`, `:334`, `:339`, `:457` and `:467` at `3577fc4c`). No code of the crate changes. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run capture:test-files -- tests::policy` passes.
+- [x] 4.2 Add to the inline tests of `crates/weir-capture/src/line.rs` the test `an_offer_that_states_a_word_of_a_condition`: a line whose `facts` holds `any` is refused naming `facts.any`. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run capture:test-files -- an_offer_that_states_a_word_of_a_condition` passes.
+- [x] 4.3 Run `devenv shell -- treefmt` over the files that the change touched, and mend what clippy finds in `weir-policy`. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run policy:lint` passes.
 
 ## Workflow follow-up
 
