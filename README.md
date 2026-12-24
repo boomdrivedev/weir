@@ -51,7 +51,7 @@ public, and none knows which tool or host uses it. None keeps state but
 
 | path | what |
 |---|---|
-| `Cargo.toml` | the Rust workspace, with no crates yet |
+| `Cargo.toml` | the Rust workspace of weir's crates |
 | `devenv.nix` | the shell: moon through proto, and OpenSpec |
 | `LICENSE-MIT`, `LICENSE-APACHE` | weir's two licenses |
 | `deny.toml` | the licenses that leave weir free, which the gate holds each crate and each package the emitter bundles to |
@@ -78,8 +78,10 @@ GitHub page that holds the three. Every branch's gate builds and tests
 each on the pool, on its own system; a publish takes each from the pool's
 build and builds nothing. The workflow `timber` publishes each landing of
 `main` by the one step of timber's action, `boomdrivedev/timber-action`.
-Each tool takes weir's crates at a revision; weir's first version is
-`v0.1.0`.
+Each tool takes weir's crates at a revision that `main` holds. A mend for
+the tools on an older revision is one commit on that revision, and `main`
+takes it by a merge that changes no file: `9485643a3` is the mend
+`494028e8a` on `d9d6029e0`. weir's first version is `v0.1.0`.
 
 ## License
 
