@@ -1,6 +1,6 @@
 # A repeat the format does not allow, one kind each: another
 # value, another shape, and the field on a stage that does not deliver
-# tasks.
+# tasks, on a manual stage that does and on one with no deliverable.
 [[kinds.another-value.stages]]
 name = "code"
 prompt = "prompts/code.md"
@@ -25,8 +25,15 @@ prompt = "prompts/code.md"
 deliverables = ["commits"]
 repeat = "per-task-group"
 
-[[kinds.conversation.stages]]
+[[kinds.manual.stages]]
+name = "code"
+prompt = "prompts/code.md"
+deliverables = ["tasks"]
+policy = "manual"
+repeat = "per-task-group"
+
+[[kinds.talk.stages]]
 name = "review"
 prompt = "prompts/review.md"
-conversation = true
+policy = "manual"
 repeat = "per-task-group"

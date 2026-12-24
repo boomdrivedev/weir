@@ -6,7 +6,7 @@
 //! `--raw-dir <dir>` for an intake, `--run <declaration>` for a run or
 //! `--import`; takes lines through an inbox that writes the
 //! branch with `weir-branch` and a bank under the folder `PACK_HOST_BANK`
-//! names; imports with `InboxAt::import`; and prints `weir-report/1` last.
+//! names; imports with `InboxAt::import`; and prints `weir-report/2` last.
 //!
 //! Each fault a host can make is one environment variable, set by a test
 //! that holds `weir conform` to failing it: `PACK_HOST_RAW_IN_RECORD` keeps
@@ -343,7 +343,7 @@ impl Host<'_> {
         let cursor_file = self.state.join("cursors").join(&declaration.name);
         let cursor = fs::read_to_string(&cursor_file).ok();
         let raw_dir = tempfile::tempdir().map_err(|error| error.to_string())?;
-        let invocation = declaration.invocation(raw_dir.path(), cursor.as_deref());
+        let invocation = declaration.invocation(raw_dir.path(), cursor.as_deref(), None);
         let output = Command::new(&invocation.args[0])
             .args(&invocation.args[1..])
             .env(CAPTURE_CONFIG, &config_file)

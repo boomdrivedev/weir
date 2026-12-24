@@ -170,6 +170,21 @@ fn read_run<L: AsRef<str>>(lines: &[L], raw: RawPlace<'_>, exited_ok: bool) -> R
                         }
                     }
                 }
+                for (n, item) in done.not_taken.iter().enumerate() {
+                    for (field, value) in [
+                        ("repository", item.repository.as_deref()),
+                        ("version", item.version.as_deref()),
+                        ("why", Some(item.why.as_str())),
+                    ] {
+                        if value == Some("") {
+                            breach(
+                                Some(number),
+                                9,
+                                format!("`done.not_taken[{n}].{field}` is empty"),
+                            );
+                        }
+                    }
+                }
             }
         }
         read.push((number, line));

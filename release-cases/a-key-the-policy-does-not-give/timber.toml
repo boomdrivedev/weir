@@ -1,7 +1,11 @@
-# The policy of the spec versioning, with an installation of weir, github.
+# The policy of the spec versioning, with a table of channels.
 [[component]]
 name = "weir"
-outputs = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz"]
+outputs = [
+  "weir-x86_64-linux.tar.gz",
+  "weir-aarch64-linux.tar.gz",
+  "weir-aarch64-darwin.tar.gz",
+]
 paths = [
   "Cargo.lock",
   "Cargo.toml",
@@ -11,7 +15,7 @@ paths = [
   ".prototools",
 ]
 prefix = "v"
-projections = { "weir-x86_64-linux.tar.gz" = "file", "weir-aarch64-linux.tar.gz" = "file" }
+projections = { "weir-x86_64-linux.tar.gz" = "file", "weir-aarch64-linux.tar.gz" = "file", "weir-aarch64-darwin.tar.gz" = "file" }
 
 [version]
 features_always_bump_minor = true
@@ -23,10 +27,17 @@ task = "weir:dist-x86_64-linux"
 [build.outputs."weir-aarch64-linux.tar.gz"]
 task = "weir:dist-aarch64-linux"
 
+[build.outputs."weir-aarch64-darwin.tar.gz"]
+task = "weir:dist-aarch64-darwin"
+
 [signers.forge]
 workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main"
 kinds = ["verdict"]
-checks = ["weir:dist-x86_64-linux", "weir:dist-aarch64-linux"]
+checks = [
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+  "weir:dist-aarch64-darwin",
+]
 
 [signers.main]
 workflow = "https://github.com/boomdrivedev/weir/.github/workflows/timber.yml@refs/heads/main"
@@ -43,8 +54,19 @@ require = [
   { kind = "verdict", check = "weir:dist-aarch64-linux", signers = [
     "forge",
   ] },
+  { kind = "verdict", check = "weir:dist-aarch64-darwin", signers = [
+    "forge",
+  ] },
 ]
 
 [installations.weir.github]
 channel = "beta"
 runs = { ci = "github-actions" }
+target.github_release = { credential = "weir-releases", assets = [
+  "weir-x86_64-linux.tar.gz",
+  "weir-aarch64-linux.tar.gz",
+  "weir-aarch64-darwin.tar.gz",
+] }
+
+[channels.stable]
+from = "beta"

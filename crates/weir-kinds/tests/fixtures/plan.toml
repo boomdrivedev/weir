@@ -1,0 +1,6 @@
+# A plan, which is no deliverable
+# (a-deliverable-is-one-of-seven-spellings-claims-among-them).
+[[kinds.bump.stages]]
+name = "code"
+prompt = "prompts/bump-code.md"
+deliverables = ["plan"]

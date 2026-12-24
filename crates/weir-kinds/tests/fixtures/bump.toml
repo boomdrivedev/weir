@@ -16,8 +16,7 @@ quiet = "45m"
 [[kinds.bump.stages]]
 name = "review"
 prompt = "prompts/bump-review.md"
-conversation = true
-wait = true
+policy = "manual"
 agents = [{ beside = "operator" }]
 quiet = "90s"
 on_fail = "code"

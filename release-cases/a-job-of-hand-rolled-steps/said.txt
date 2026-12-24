@@ -5,5 +5,7 @@ release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: line 35 
 release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: no step uses an action, where its one step uses boomdrivedev/timber-action, by @v1 or by a commit's full hash
 release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: it holds no line registry: ${{ vars.TIMBER_REGISTRY }}, the registry of timber's store, the input that the action's current major requires
 release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: it holds no line drive: ${{ vars.TIMBER_DRIVE }}, the drive that a push publishes to, the action's input
-release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: it holds no line credentials: ${{ secrets.TIMBER_CREDENTIALS }}, the credentials of the dispatch's installation, the action's input
+release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: it holds no line credentials: |, the credentials that the action reads, a line each, the action's input
+release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: it holds no line ${{ secrets.TIMBER_CREDENTIALS }}, the credentials of the dispatch's installation, in the action's input credentials
+release: release-cases/a-job-of-hand-rolled-steps/workflows/timber.yml: it holds no line weir-releases=${{ github.token }}, the job's own token, by the name that weir's release on GitHub reads, in the action's input credentials
 exit 1

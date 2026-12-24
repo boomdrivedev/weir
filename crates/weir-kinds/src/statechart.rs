@@ -1,6 +1,10 @@
 //! A statechart kind: a `[kinds.<kind>]` table holding `regions` and no
 //! `stages`, read into the engine's types beside the simple kinds
-//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). A state's
+//! `params` say who ends its stage by the same `policy` as a simple kind's
+//! stage, and what that stage is refused for a state is too, in the same
+//! words, the keys `conversation`, `proposes`, `wait` and `ending` among it
+//! (a-stages-end-takes-the-policy-auto-or-manual).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -9,23 +13,32 @@ use toml::{Table, Value};
 use weir_engine::{Decision, Effect, Guard, Region, State, Statechart, Transition};
 
 use crate::deliverable::Deliverable;
-use crate::fields::{boolean, field, strings, unnamed};
+use crate::fields::{boolean, field, flag, strings, unnamed};
 use crate::guard::read_guard;
 use crate::identity::Identity;
-use crate::kinds::{read_branch, read_landing_fix, read_max_landing_fixes, read_version};
+use crate::kinds::{
+    read_branch, read_change_reader, read_landing_fix, read_lands_as, read_max_landing_fixes,
+    read_version,
+};
 use crate::name::{fault, NAME};
+use crate::policy::{
+    manual_with_agents, read_policy, refuse_retired, Policy, AUTO_WITH_CLAIMS,
+    AUTO_WITH_NO_DELIVERABLE, MANUAL_REPEATS, MANUAL_WITH_AGENTS_RULE,
+};
 use crate::refusal::Problems;
 
 /// The fields of a statechart kind the format names; every other key is a
 /// section (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
-const KIND_FIELDS: [&str; 8] = [
+const KIND_FIELDS: &[&str] = &[
     "version",
     "title",
     "label",
     "branch",
     "lands",
+    "lands_as",
     "landing_fix",
     "max_landing_fixes",
+    "change_reader",
     "regions",
 ];
 
@@ -44,6 +57,12 @@ const STATE_FIELDS: [&str; 9] = [
     "regions",
     "transitions",
 ];
+
+/// The keys of a state's `params` that only a stage with an agent has. A
+/// state that runs a command gives none of them, so a state that gives one is
+/// held to what ends an auto stage and any other is not
+/// (a-stages-end-takes-the-policy-auto-or-manual).
+const AGENT_PARAMS: [&str; 3] = ["agents", "policy", "repository_rules"];
 
 /// The fields of a transition the format names.
 const TRANSITION_FIELDS: [&str; 5] = ["when", "to", "effects", "bump", "enter"];
@@ -90,6 +109,11 @@ pub struct StatechartKind {
     pub branch: String,
     /// Whether its work is submitted; false when left out.
     pub lands: bool,
+    /// What its merges land as, as a simple kind's: one word of ASCII
+    /// lowercase letters as written, on a kind that lands alone; `None` when
+    /// left out
+    /// (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    pub lands_as: Option<String>,
     /// Its landing fix, the kind a place runs when the merge queue sends
     /// its branch back, named by that kind's identity with its version and
     /// returned as written; `None` when left out. Only a statechart kind
@@ -102,6 +126,13 @@ pub struct StatechartKind {
     /// names it
     /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
     pub max_landing_fixes: Option<u64>,
+    /// Its change reader, named by the plugin that gives it, as a simple
+    /// kind's is and returned as written, whether or not the kind lands;
+    /// `None` when left out, and the kind then reads no change. Finding the
+    /// plugin is the reader's
+    /// (a-kind-names-its-change-reader-by-the-plugin-that-gives-it,
+    /// weir-resolves-no-kind-name-and-checks-no-agent-setting).
+    pub change_reader: Option<String>,
     /// The stage template's parameters of each state that gives `params`,
     /// by the state's path: its regions' names and its own joined by `.`,
     /// as `stages.test`.
@@ -144,10 +175,18 @@ pub struct Params {
     /// Its `max_send_backs`, how many times before the work waits on its
     /// caller, at least 0; `None` when left out.
     pub max_send_backs: Option<u64>,
+    /// Its `policy`, who ends its stage; auto when left out, as a simple
+    /// stage's is (a-stages-end-takes-the-policy-auto-or-manual).
+    pub policy: Policy,
     /// Its `deliverables`, each spelled as a simple stage's is, several or
     /// none; `None` when left out
-    /// (a-deliverable-is-one-of-seven-spellings-plan-among-them).
+    /// (a-deliverable-is-one-of-seven-spellings-claims-among-them).
     pub deliverables: Option<Vec<Deliverable>>,
+    /// Its `repository_rules`, whether it asks for every rule of its
+    /// repository at its agent's start; false when left out, as a simple
+    /// stage's is
+    /// (a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository).
+    pub repository_rules: bool,
 }
 
 /// A state's `params.agents`.
@@ -213,8 +252,8 @@ impl fmt::Display for Join {
 /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 ///
 /// The walk names its problems in one order: the kind's `version`,
-/// `branch`, `title`, `label` and `lands`, its regions in name order, then
-/// its `landing_fix` and `max_landing_fixes`. In a region, its key, its
+/// `branch`, `title`, `label`, `lands` and `lands_as`, its regions in name order, then
+/// its `landing_fix`, `max_landing_fixes` and `change_reader`. In a region, its key, its
 /// `initial`'s shape and its states in name order; in a state, its key,
 /// `final`, `decision`, `entry`, `exit`, `machine`, `params`, `enter`, its
 /// own regions and its transitions in order. Once a region's states are
@@ -237,6 +276,7 @@ pub(crate) fn read_statechart_kind(
     let before = walk.problems.len();
     let lands = boolean(kind, "lands", at, walk.problems);
     let lands_read = (walk.problems.len() == before).then_some(lands);
+    let lands_as = read_lands_as(kind, lands_read, at, walk.problems);
     let regions = walk.regions(kind.get("regions"), &field(at, "regions"), None);
     // Beside a `lands` the read refused, `lands` is named once, by its own
     // field, and neither is judged against it
@@ -254,6 +294,7 @@ pub(crate) fn read_statechart_kind(
         at,
         walk.problems,
     );
+    let change_reader = read_change_reader(kind, at, walk.problems);
     StatechartKind {
         statechart: Statechart {
             name: name.to_owned(),
@@ -264,10 +305,12 @@ pub(crate) fn read_statechart_kind(
         label,
         branch,
         lands,
+        lands_as,
         landing_fix,
         max_landing_fixes,
+        change_reader,
         params: walk.params,
-        sections: unnamed(kind, &KIND_FIELDS),
+        sections: unnamed(kind, KIND_FIELDS),
     }
 }
 
@@ -497,8 +540,11 @@ impl Walk<'_> {
     /// read whatever its `machine` names, its `on_fail` gathered in
     /// `targets`; every other key is a template's own, left as written in
     /// the state
-    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). The keys
+    /// that said who ends a stage before `policy` did are refused first.
     fn stage_params(&mut self, params: &Table, at: &str, targets: &mut Targets) -> Params {
+        let retired = refuse_retired(params, at, self.problems);
+        let policy = read_policy(params, at, self.problems);
         let agents = params.get("agents").and_then(|agents| {
             let read = match agents {
                 Value::Array(items) => items
@@ -571,12 +617,61 @@ impl Walk<'_> {
             })
             .ok()
         });
+        let repository_rules = flag(params, "repository_rules", at, self.problems);
+        // Beside a retired key, or a policy refused, the end is judged no
+        // further.
+        if let (false, Some(policy)) = (retired, policy) {
+            let refused = params.contains_key("agents") && agents.is_none()
+                || params.contains_key("deliverables") && deliverables.is_none()
+                || params.contains_key("repository_rules") && repository_rules.is_none();
+            let delivers = deliverables.as_deref().unwrap_or_default();
+            match policy {
+                Policy::Auto => self.auto_end(params, delivers, refused, at),
+                Policy::Manual => self.manual_end(params, agents.as_ref(), at),
+            }
+        }
         Params {
             agents,
             join,
             on_fail,
             max_send_backs,
+            policy: policy.unwrap_or_default(),
             deliverables,
+            repository_rules: repository_rules.unwrap_or(false),
+        }
+    }
+
+    /// The end of a state whose `params` at `at` are `auto`: it delivers no
+    /// claims, and where it runs an agent's stage it delivers something,
+    /// which is not judged where `refused` says that one of the fields that
+    /// tell it was refused
+    /// (a-stages-end-takes-the-policy-auto-or-manual).
+    fn auto_end(&mut self, params: &Table, delivers: &[Deliverable], refused: bool, at: &str) {
+        let runs_an_agent = AGENT_PARAMS.iter().any(|name| params.contains_key(*name));
+        if delivers.contains(&Deliverable::Claims) {
+            self.problems.refuse(&field(at, "policy"), AUTO_WITH_CLAIMS);
+        } else if delivers.is_empty() && runs_an_agent && !refused {
+            self.problems
+                .refuse(&field(at, "deliverables"), AUTO_WITH_NO_DELIVERABLE);
+        }
+    }
+
+    /// The end of a state whose `params` at `at` are `manual`: it has one
+    /// agent, which a rule may not promise, and does not repeat. Its
+    /// `repeat` is no parameter the format names, so it is refused by its
+    /// presence (a-stages-end-takes-the-policy-auto-or-manual).
+    fn manual_end(&mut self, params: &Table, agents: Option<&ParamAgents>, at: &str) {
+        let here = field(at, "agents");
+        match agents {
+            Some(ParamAgents::Entries(entries)) if entries.len() > 1 => {
+                self.problems
+                    .refuse(&here, manual_with_agents(entries.len()));
+            }
+            Some(ParamAgents::Rule { .. }) => self.problems.refuse(&here, MANUAL_WITH_AGENTS_RULE),
+            _ => {}
+        }
+        if params.contains_key("repeat") {
+            self.problems.refuse(&field(at, "repeat"), MANUAL_REPEATS);
         }
     }
 

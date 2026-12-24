@@ -8,16 +8,11 @@ dependsOn: [branch, delivery]
 tasks:
   format:
     command: 'cargo fmt -p weir-schema --check'
-    inputs: &inputs ['/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/packages/schema-effect/test/notes/**/*', '/packages/schema-effect/test/greetings/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/packages/schema-effect/test/notes/**/*', '/packages/schema-effect/test/greetings/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-schema --all-targets -- -D warnings'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-schema --all-targets'
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}

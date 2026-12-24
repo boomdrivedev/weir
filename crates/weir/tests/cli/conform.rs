@@ -62,11 +62,12 @@ fn conform(fault: Option<&str>) -> (Option<i32>, BTreeMap<String, String>) {
 }
 
 /// The host cases the pack holds at least.
-const NAMED: [&str; 8] = [
+const NAMED: [&str; 9] = [
     "an-own-excerpt-cut-at-the-limit",
     "the-same-offer-held",
     "fourteen-offers-one-under-moves",
     "a-run-without-its-completion",
+    "a-run-that-did-not-take-an-item",
     "a-malformed-line-among-good-ones",
     "raw-material-at-an-intake-with-no-raw-place",
     "a-secret-in-a-field-the-contract-does-not-name",
@@ -112,7 +113,7 @@ done
 printf '%s\n' "$inbox" >"$call/inbox"
 git --git-dir "$inbox" ls-tree -r --name-only inbox >"$call/tip"
 echo "talk before the report"
-echo '{"format":"weir-report/1","taken":[],"held":0,"refused":[],"failed":[],"complete":false}'
+echo '{"format":"weir-report/2","taken":[],"held":0,"refused":[],"failed":[],"not_taken":[],"complete":false}'
 "#;
 
 const CAPTURE: &str = "format: weir-capture/2\nkey: release/acme/1.0\nsource: release\n";

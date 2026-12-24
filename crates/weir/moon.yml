@@ -14,11 +14,6 @@ tasks:
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir --all-targets'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
   test:
     script: 'cargo test -p weir'
     inputs: *inputs
@@ -44,6 +39,12 @@ tasks:
     command: 'sh crates/weir/dist.sh aarch64-linux'
     inputs: *dist
     outputs: ['dist/weir-aarch64-linux.tar.gz']
+    env: {CARGO_TARGET_DIR: 'target/dist'}
+    options: {runFromWorkspaceRoot: true}
+  dist-aarch64-darwin:
+    command: 'sh crates/weir/dist.sh aarch64-darwin'
+    inputs: *dist
+    outputs: ['dist/weir-aarch64-darwin.tar.gz']
     env: {CARGO_TARGET_DIR: 'target/dist'}
     options: {runFromWorkspaceRoot: true}
   test-files:

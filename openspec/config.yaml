@@ -55,7 +55,7 @@ rules:
   tasks:
     - "Each task says what must be true and names the moon task that proves it, run as `devenv shell -- moon run <project>:<task>`. No task is a step done by hand, a deploy or work after the landing."
     - "A task that edits a spec names `check-openspec`, run through sluice (`sluice exec <base> -- check-openspec`), as its check."
-    - "A task that adds a crate adds it to the workspace's `members` and as a moon project of its own in .moon/workspace.yml, with a task per check, format, lint, typecheck and test, each tagged with its layer and declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (each-part-is-a-moon-project, one-task-per-check)."
+    - "A task that adds a crate adds it to the workspace's `members` and as a moon project of its own in .moon/workspace.yml, with a task per check, format, lint and test, the lint's `cargo clippy --all-targets`, with every feature the crate has, being its type check, each tagged with its layer and declaring its inputs, /devenv.nix, /devenv.lock and /.prototools among them (each-part-is-a-moon-project, one-task-per-check)."
     - "A task that adds a file type has treefmt.nix claim it with a formatter or name it in an exclude, with its reason, in the same task."
     - "The last task runs the checks of the moon projects the change touches, never the whole workspace, which sluice runs at the merge."
 

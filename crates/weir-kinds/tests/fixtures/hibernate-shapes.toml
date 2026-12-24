@@ -4,17 +4,17 @@
 [[kinds.talk.stages]]
 name = "draft"
 prompt = "prompts/talk-draft.md"
-conversation = true
+policy = "manual"
 hibernate = "yes"
 
 [[kinds.talk.stages]]
 name = "review"
 prompt = "prompts/talk-review.md"
-conversation = true
+policy = "manual"
 hibernate = 1
 
 [[kinds.talk.stages]]
 name = "close"
 prompt = "prompts/talk-close.md"
-conversation = true
+policy = "manual"
 hibernate = [true]
