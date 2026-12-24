@@ -3718,6 +3718,7 @@ dependencies = [
  "weir-capture",
  "weir-duration",
  "weir-engine",
+ "weir-policy",
 ]
 
 [[package]]
