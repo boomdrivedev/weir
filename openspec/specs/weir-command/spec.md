@@ -289,42 +289,6 @@ Each run of `weir schema compare`, `weir schema publish` and `weir schema publis
 - **WHEN** `weir schema publish` runs with `TMPDIR` naming an empty folder, once landing a set and once refused
 - **THEN** the folder is empty after each run
 
-### Requirement: weir names its revision and its build, never a version
-
-`weir --version` and `weir -V` SHALL print one line, `weir revision <revision>, built by <compiler> for <target>`, exit 0, and name no version. `<revision>` SHALL be the commit that `WEIR_REVISION` names where the build is given a value that is not empty, else the commit that the HEAD of the build's git checkout names, else `unknown`. `<compiler>` SHALL be what the build's `rustc -V` prints, and `<target>` the build's target.
-
-#### Scenario: The version line
-- **WHEN** `weir --version` runs
-- **THEN** it prints `weir revision <revision>, built by rustc <release> for <target>` and a newline, exits 0, and the line holds no `0.0.0`
-
-#### Scenario: The short flag
-- **WHEN** `weir -V` runs
-- **THEN** it prints the line that `weir --version` prints
-
-#### Scenario: A build in a checkout
-- **WHEN** weir is built in a git checkout and given no `WEIR_REVISION`
-- **THEN** `<revision>` is the full commit that the checkout's HEAD names
-
-#### Scenario: A revision given
-- **WHEN** weir is built in a git checkout with `WEIR_REVISION` naming another commit
-- **THEN** `<revision>` is the commit that `WEIR_REVISION` names
-
-#### Scenario: An empty revision given
-- **WHEN** weir is built in a git checkout with `WEIR_REVISION` set and empty
-- **THEN** `<revision>` is the full commit that the checkout's HEAD names
-
-#### Scenario: No checkout
-- **WHEN** weir is built in a folder that no git checkout holds and given no `WEIR_REVISION`
-- **THEN** `<revision>` is `unknown`
-
-#### Scenario: A commit on the branch builds the line again
-- **WHEN** the checkout's HEAD names a branch
-- **THEN** the build runs again when HEAD's file or the branch's file changes, each of which a commit, a checkout or a reset writes
-
-#### Scenario: A detached HEAD
-- **WHEN** the checkout's HEAD names a commit and no branch
-- **THEN** the build runs again when HEAD's file changes
-
 ### Requirement: weir schema published --json answers with the head's index digest and its time
 
 With `--json`, `weir schema published` SHALL fetch `<branch>` as it does without, and write on standard output one JSON object on one line, holding `version`, `index`, `commit` and `at`: the version and the index digest that the head's commit names, the commit, and the commit's time in RFC 3339 in UTC. It SHALL exit 0. Where the remote holds no such branch, each of the four SHALL be null.
@@ -368,3 +332,35 @@ With `--json`, where the head's commit is no publish's, `weir schema published` 
 #### Scenario: The folder drop handed the number of a trigger
 - **WHEN** `weir capture folder <dir> --raw-dir <raw>` runs over one folder with `CAPTURE_TRIGGER` as `4190`, and again without it
 - **THEN** both print the same lines and exit 0
+
+### Requirement: weir names its installed version, its tree and its build
+
+`weir --version` and `weir -V` SHALL print one line, `weir <version>, tree <id>, built by <compiler> for <target>`, and exit 0. `<version>` SHALL be the one that `weir.version` gives in the folder of the executable, read as weir runs and through every link; where none is given the line SHALL be `weir tree <id>, built by <compiler> for <target>`. `<id>` SHALL be the build's tree id, or `unknown`, as the spec `git-tree` gives it from `WEIR_TREE`. The binary itself SHALL hold no version.
+
+#### Scenario: The version line
+- **WHEN** `weir --version` runs with no `weir.version` beside it
+- **THEN** it prints `weir tree <id>, built by rustc <release> for <target>` and a newline, exits 0, and the line holds no `0.0.0`
+
+#### Scenario: An installed weir
+- **WHEN** the file `weir.version` beside the executable holds `0.31.0-bolt.reads-its-store.2` and a newline, and weir is run through a link in another folder
+- **THEN** the line begins `weir 0.31.0-bolt.reads-its-store.2, tree <id>, built by `
+
+#### Scenario: A file that gives no version
+- **WHEN** `weir.version` is empty, holds `v0.31.0`, holds a version with build metadata, or holds two lines
+- **THEN** the line begins `weir tree <id>, built by `
+
+#### Scenario: The short flag
+- **WHEN** `weir -V` runs
+- **THEN** it prints the line that `weir --version` prints
+
+### Requirement: The weir program alone holds its build's id
+
+The package `weir` SHALL hold the program alone: it takes its tree id and its build from its build script, and hands them as values to the library that holds the command line. No other package of the workspace SHALL depend on `weir-git-tree`, so a commit compiles no library again. A test of the library SHALL give it an id of the test's own.
+
+#### Scenario: Who takes the crate
+- **WHEN** the manifest of each crate of the workspace is read
+- **THEN** `crates/weir` alone names `weir-git-tree`, as a build dependency
+
+#### Scenario: The library given an id
+- **WHEN** the library's version line is asked for with the tree id `4b825dc642cb6eb9a060e54bf8d69288fbee4904` and the build `rustc 0.0.0 for a-test`
+- **THEN** it gives `weir tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904, built by rustc 0.0.0 for a-test`

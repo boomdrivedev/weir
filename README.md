@@ -41,6 +41,9 @@ conformance pack do that for the family's captures.
 | `weir-resident` | The resident's skeleton: a tool's store for a drive, in its own folder of the tool's state, its tables named by its tool's build, led by one process, committed to and shut once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, synced with the store's object in the cloud while `host.toml` names its drive, and served to the other programs of its user on its host, on the resident's own Unix socket. |
 | `weir-ledger` | The reader of the host's copy of an account's ledger, for every tool that counts approvals: the ledger's events as weir's generator writes them from the published schema, the copy's opening, and each team of the account with its members at a moment, read from the copy's log whatever schema the tool opened it with. |
 | `weir-duration` | The one reader of a length of time in a settings file or a command: a whole number and one unit, `s`, `m`, `h`, `d` or `w`, within the least and the greatest time that its caller gives, and a refusal that says what to write. It needs no other package. |
+| `weir-git-tree` | The one way a tool names a build by its files: a build script's one call, which gives the program the tree id of its checkout's tracked files as they are on disk, never a commit, with its compiler and target; and `source-tree.sh`, which gives a flake's source the same id inside a Nix build. It needs no other package. |
+| `weir-command` | The `weir` command line whole, a caller of the crates above, but for the name of its build. |
+| `weir` | The `weir` program: the tree id of its files and its build, handed to `weir-command`. It alone is compiled again at each commit. |
 | the conformance pack | Contract lines in, the records a host must write out. |
 
 Each record format is named `weir-<record>/<major>`. Every crate is
