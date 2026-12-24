@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 204,
+  "branch": "bolt/every-tool-reads-a-condition-and-a-time-in-one-form",
+  "head": "dc71ff9410723254b7ac224cd28358b57e278e9d",
+  "from": {
+    "agent": "change/each-condition-is-written-under-match",
+    "worktree": "change/each-condition-is-written-under-match",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--each-condition-is-written-under-match",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T07:05:15Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "94f2cef4653ed2538da1a41a0a54c08a9e88cfe1",
+    "on": "0835a66ad1757489fbd9ff7f89b4bc20735c16ea",
+    "submissions": [
+      204
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4aa995847d79723a30e3e3c6d8e4be59ec6ea31b",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 395000,
+  "span": "00-aa540df96ca28ca3277e1b02c6a428e2-8b53454886582a71-01"
+}

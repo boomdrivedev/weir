@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 203,
+  "branch": "bolt/every-tool-reads-a-condition-and-a-time-in-one-form",
+  "head": "bb79142aef59901dc098cd33201bbc8a3ecefb47",
+  "from": {
+    "agent": "change/weir-reads-a-length-of-time-for-every-tool",
+    "worktree": "change/weir-reads-a-length-of-time-for-every-tool",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-reads-a-length-of-time-for-every-tool",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T06:29:47Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "963938f9a4a59c37a578a7b61ac39bb4696887eb",
+    "on": "3577fc4c32929a93a616813032f5a7821c195f85",
+    "submissions": [
+      203
+    ]
+  },
+  "result": "passed",
+  "landed_as": "0835a66ad1757489fbd9ff7f89b4bc20735c16ea",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 456000,
+  "span": "00-bd25a777dcf60ed983257684fbcfe9c3-86316c4c411f00a3-01"
+}
