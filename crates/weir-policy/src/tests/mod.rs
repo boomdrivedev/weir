@@ -2,6 +2,7 @@
 //! git and no network (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod at_rest;
+mod condition;
 mod facts;
 mod item_name;
 mod join;
@@ -11,3 +12,4 @@ mod names;
 mod people;
 mod read_policy;
 mod reading;
+mod refusals;
