@@ -36,6 +36,7 @@ mod retry;
 mod runs;
 mod schema;
 mod secret;
+mod sign_in_calls;
 mod snapshot;
 mod socket;
 mod sources;

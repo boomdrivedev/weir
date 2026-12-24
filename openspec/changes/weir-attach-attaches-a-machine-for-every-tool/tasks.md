@@ -28,8 +28,8 @@ and `crates/weir-ledger/src/events/` are written by `weir schema gen` alone.
 
 ## 3. The two sign-in calls
 
-- [ ] 3.1 `Call` gains `SignInCode` and `AttachCode`, `Body` their four bodies, and an ask's authorization is optional, so each of the two sends no `Authorization` (design 6). `sign_in.rs` holds the two calls under the token calls' policy, the check of the confirm page's origin, and the sign-in's secret in memory that is wiped, with no byte of it in a debug form. `tests/sign_in_calls.rs` holds each scenario of the four requirements of the sign-in that `host-calls` adds. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::sign_in_calls` passes.
-- [ ] 3.2 `tests/schema.rs` holds "An attach code of another form" and `the_bodies_of_the_two_sign_in_calls`, which captures each body through the tests' Worker. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::schema` passes.
+- [x] 3.1 `Call` gains `SignInCode` and `AttachCode`, `Body` their four bodies, and an ask's authorization is optional, so each of the two sends no `Authorization` (design 6). `sign_in.rs` holds the two calls under the token calls' policy, the check of the confirm page's origin, and the sign-in's secret in memory that is wiped, with no byte of it in a debug form. `tests/sign_in_calls.rs` holds each scenario of the four requirements of the sign-in that `host-calls` adds. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::sign_in_calls` passes.
+- [x] 3.2 `tests/schema.rs` holds "An attach code of another form" and `the_bodies_of_the_two_sign_in_calls`, which captures each body through the tests' Worker. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::schema` passes.
 
 ## 4. The flow
 

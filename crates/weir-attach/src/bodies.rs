@@ -54,13 +54,17 @@ pub(crate) enum Body {
     FileDownloadsAnswer,
     FollowReleasesRequest,
     FollowReleasesAnswer,
+    SignInCodeRequest,
+    SignInCodeAnswer,
+    AttachCodeRequest,
+    AttachCodeAnswer,
     Refusal,
 }
 
 impl Body {
     /// Every version 7 body that the crate sends or reads.
     #[cfg(test)]
-    pub(crate) const ALL: [Body; 13] = [
+    pub(crate) const ALL: [Body; 17] = [
         Body::AttachRequest,
         Body::AttachAnswer,
         Body::SyncTokenRequest,
@@ -73,6 +77,10 @@ impl Body {
         Body::FileDownloadsAnswer,
         Body::FollowReleasesRequest,
         Body::FollowReleasesAnswer,
+        Body::SignInCodeRequest,
+        Body::SignInCodeAnswer,
+        Body::AttachCodeRequest,
+        Body::AttachCodeAnswer,
         Body::Refusal,
     ];
 
@@ -91,6 +99,10 @@ impl Body {
             Body::FileDownloadsAnswer => "FileDownloadsAnswer",
             Body::FollowReleasesRequest => "FollowReleasesRequest",
             Body::FollowReleasesAnswer => "FollowReleasesAnswer",
+            Body::SignInCodeRequest => "SignInCodeRequest",
+            Body::SignInCodeAnswer => "SignInCodeAnswer",
+            Body::AttachCodeRequest => "AttachCodeRequest",
+            Body::AttachCodeAnswer => "AttachCodeAnswer",
             Body::Refusal => "Refusal",
         }
     }

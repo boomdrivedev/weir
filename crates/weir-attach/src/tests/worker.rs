@@ -62,10 +62,16 @@ impl Worker {
     /// A Worker that returns `answers`, one per request in order, and 500
     /// once they run out.
     pub fn start(answers: Vec<Answer>) -> Worker {
+        Worker::given(|_| answers)
+    }
+
+    /// As [`Worker::start`], with the answers that `answers` gives for the
+    /// Worker's own origin, as those that name an address of the cloud's.
+    pub fn given(answers: impl FnOnce(&str) -> Vec<Answer>) -> Worker {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
-        let mut answers = VecDeque::from(answers);
+        let mut answers = VecDeque::from(answers(&origin));
         let connections = Arc::new(Mutex::new(0));
         let (kept, counted) = (Arc::clone(&requests), Arc::clone(&connections));
         std::thread::spawn(move || {

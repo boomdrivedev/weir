@@ -139,6 +139,7 @@ mod policy;
 mod resolve;
 mod runs;
 mod secret;
+mod sign_in;
 mod snapshot;
 mod socket;
 mod statement;
@@ -175,6 +176,7 @@ pub use secret::{
     keep_secret_and_read_back, secret_store, secret_store_for, NamePart, Secret, SecretName,
     SecretStore, MOST_SECRET_BYTES,
 };
+pub use sign_in::Confirm;
 pub use snapshot::{snapshot, Snapshot, StoreSnapshot};
 pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::{check_statement, CallLabels, Statement, StatementRefused};

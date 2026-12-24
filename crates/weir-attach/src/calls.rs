@@ -1,6 +1,7 @@
-//! The six version 7 calls to the cloud's Worker: attach, sync token,
-//! forge token, file uploads, file downloads and the follow's read of
-//! releases. Each is an async call on its caller's tokio runtime, of one
+//! The eight version 7 calls to the cloud's Worker: attach, sync token,
+//! forge token, file uploads, file downloads, the follow's read of
+//! releases, and the two calls of a sign-in, whose asks `sign_in.rs` holds.
+//! Each is an async call on its caller's tokio runtime, of one
 //! thread or of several. The crate starts no runtime and no thread, and
 //! runs no part of a call as a blocking task of its own
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
@@ -34,8 +35,8 @@
 //! (an-in-process-call-to-a-remote-reads-its-halt-before-its-try,
 //! a-halt-can-be-awaited-on-tokios-notify).
 //!
-//! The sync token, forge token, file uploads and file downloads calls and
-//! the follow's read try again under one policy, `backon`'s exponential
+//! The sync token, forge token, file uploads and file downloads calls, the
+//! follow's read and the two sign-in calls try again under one policy, `backon`'s exponential
 //! backoff with jitter, slept on tokio
 //! (weirs-retry-policy-is-the-familys-backon,
 //! every-call-to-a-remote-runs-under-one-retry-policy,
@@ -71,13 +72,16 @@
 //! (files-go-to-r2-by-presigned-url-and-logs-stay-on-the-host, the
 //! cloud's).
 //!
+//! The two sign-in calls carry no `Authorization`: the machine holds no
+//! credential of the cloud before it attaches.
+//!
 //! Each request body is checked against its version 7 schema, closed, before
 //! it is sent. Each answer and each refusal is read by its body's schema,
 //! which leaves out each property that the pinned version lacks and holds
 //! the rest, since a version that production speaks only grows
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published,
 //! a-released-schema-version-only-grows). No error
-//! contains a code, a statement, a signature, a token, a header, an
+//! contains a code, a sign-in's secret, a statement, a signature, a token, a header, an
 //! upload's URL or a download's URL, and the crate prints nothing
 //! (no-record-of-weirs-holds-a-secret).
 
@@ -166,7 +170,7 @@ pub(crate) async fn attach_within(
             (Body::AttachRequest, &request),
             limit,
         )?,
-        |_| Ok(authorization.clone()),
+        |_| Ok(Some(authorization.clone())),
         |answer: v7::AttachAnswer| {
             if answer.host == id {
                 Ok(answer)
@@ -261,22 +265,24 @@ impl From<Failure> for Missed {
 
 /// Asks `ask` of the Worker, and reads its answer with `read`. Each try
 /// reads `halt`, then sends the `authorization` it is given for the whole
-/// seconds the call has run, measured on tokio's clock. With no policy the
+/// seconds the call has run, measured on tokio's clock, or no
+/// `Authorization` where it is given none. With no policy the
 /// call makes one try; under `policy` it tries again as the policy's
 /// backoff draws, each wait the larger of the draw and the answer's
 /// `Retry-After`. The whole call runs against `halt`'s wait.
 pub(crate) async fn asked<A: DeserializeOwned, R>(
     ask: Ask<'_>,
-    authorization: impl Fn(i64) -> Result<String, CallError> + Sync,
+    authorization: impl Fn(i64) -> Result<Option<String>, CallError> + Sync,
     read: impl Fn(A) -> Result<R, String> + Sync,
     halt: &Halt,
     policy: Option<&Policy>,
 ) -> Result<R, CallError> {
     let (asking, authorization, read) = (&ask, &authorization, &read);
     let once = move |run| async move {
-        let header = sendable(asking.call, &authorization(run).map_err(Missed::Given)?)
+        let header = authorization(run)
+            .and_then(|given| given.map(|given| sendable(asking.call, &given)).transpose())
             .map_err(Missed::Given)?;
-        asking.try_once(&header, read).await
+        asking.try_once(header.as_ref(), read).await
     };
     tried(ask.call, ask.origin, once, halt, policy).await
 }
@@ -350,6 +356,8 @@ fn answer_of(call: Call) -> Option<Body> {
         Call::FileUploads => Some(Body::FileUploadsAnswer),
         Call::FileDownloads => Some(Body::FileDownloadsAnswer),
         Call::FollowReleases => Some(Body::FollowReleasesAnswer),
+        Call::SignInCode => Some(Body::SignInCodeAnswer),
+        Call::AttachCode => Some(Body::AttachCodeAnswer),
         Call::TreeHeadKey | Call::Snapshot => None,
     }
 }
@@ -454,11 +462,11 @@ impl<'a> Ask<'a> {
         })
     }
 
-    /// Sends one try with `authorization`, and reads its answer, read by
+    /// Sends one try with `authorization`, where it has one, and reads its answer, read by
     /// the schema of `A`'s body, with `read`.
     async fn try_once<A: DeserializeOwned, R>(
         &self,
-        authorization: &HeaderValue,
+        authorization: Option<&HeaderValue>,
         read: &impl Fn(A) -> Result<R, String>,
     ) -> Result<R, Missed> {
         let answered = self.send(authorization).await?;
@@ -471,14 +479,17 @@ impl<'a> Ask<'a> {
 
     /// Sends the request, its timeout `limit`, and reads the answer chunk
     /// by chunk, failing past 64 KiB.
-    async fn send(&self, authorization: &HeaderValue) -> Result<Answered, Failure> {
-        let response = self
+    async fn send(&self, authorization: Option<&HeaderValue>) -> Result<Answered, Failure> {
+        let mut request = self
             .client
             .post(&self.url)
-            .header(AUTHORIZATION, authorization.clone())
             .header(CONTENT_TYPE, "application/json")
             .timeout(self.limit)
-            .body(self.body.clone())
+            .body(self.body.clone());
+        if let Some(authorization) = authorization {
+            request = request.header(AUTHORIZATION, authorization.clone());
+        }
+        let response = request
             .send()
             .await
             .map_err(|error| failure_of(&error, self.limit))?;
@@ -738,6 +749,7 @@ pub(crate) async fn ask_sync_token(
                 call,
                 &[("store id", store_id)],
             )
+            .map(Some)
         },
         |answer: v7::SyncTokenAnswer| SyncToken::of_answer(answer, store_id),
         halt,
@@ -811,6 +823,7 @@ pub(crate) async fn ask_forge_token(
                 call,
                 &[("repository", repository)],
             )
+            .map(Some)
         },
         |answer: v7::ForgeTokenAnswer| forge_token_of(answer, repository),
         halt,
@@ -859,7 +872,7 @@ pub(crate) async fn ask_file_uploads(
     let authorization = format!("Bearer {}", token.token());
     asked(
         Ask::new(call, origin, (Body::FileUploadsRequest, &request), limit)?,
-        |_| Ok(authorization.clone()),
+        |_| Ok(Some(authorization.clone())),
         |answer: v7::FileUploadsAnswer| FileUploads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
@@ -885,7 +898,7 @@ pub(crate) async fn ask_file_downloads(
     let authorization = format!("Bearer {}", token.token());
     asked(
         Ask::new(call, origin, (Body::FileDownloadsRequest, &request), limit)?,
-        |_| Ok(authorization.clone()),
+        |_| Ok(Some(authorization.clone())),
         |answer: v7::FileDownloadsAnswer| FileDownloads::of_answer(answer, token.store(), files),
         halt,
         Some(policy),
@@ -932,6 +945,7 @@ pub(crate) async fn ask_follow_releases(
                     ("repository", repository),
                 ],
             )
+            .map(Some)
         },
         |answer: v7::FollowReleasesAnswer| FollowReleases::of_answer(answer, repository),
         halt,

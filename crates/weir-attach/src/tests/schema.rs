@@ -10,9 +10,16 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
+use weir_bounded::Halt;
 use weir_schema::{check_schema, read_schema, Form, Mark, Schema};
 
+use super::calls::LIMIT;
+use super::sign_in_calls::{attach_code, attach_code_answer, sign_in_answer};
+use super::worker::Worker;
 use crate::bodies::VERSION;
+use crate::policy::Policy;
+use crate::sign_in::{ask_attach_code, ask_sign_in_code};
+use crate::Origin;
 
 /// The variable that names the folder of the published schemas at the
 /// commit weir pins.
@@ -543,6 +550,33 @@ fn an_answer_with_no_policy_records() {
     assert!(!takes("FollowReleasesAnswer", &answer));
     answer["policy_records"] = json!([]);
     assert!(takes("FollowReleasesAnswer", &answer));
+}
+
+#[test]
+fn an_attach_code_of_another_form() {
+    let answer = |code: Value| json!({"code": code, "lapses_at": "2026-12-18T10:14:30Z"});
+    let short = json!("bda1.acct-1.code-1.short");
+    assert!(!takes("AttachCodeAnswer", &answer(short)));
+    assert!(takes("AttachCodeAnswer", &answer(Value::Null)));
+    let whole = json!(attach_code("acct-1"));
+    assert!(takes("AttachCodeAnswer", &answer(whole)));
+}
+
+#[tokio::test]
+async fn the_bodies_of_the_two_sign_in_calls() {
+    let worker = Worker::given(|origin| vec![sign_in_answer(origin), attach_code_answer(None)]);
+    let origin = Origin::read(&worker.origin).unwrap();
+    let (halt, policy) = (Halt::default(), Policy::default());
+    let sign_in = ask_sign_in_code(&origin, "studio", &halt, LIMIT, &policy)
+        .await
+        .unwrap();
+    ask_attach_code(&origin, &sign_in, &halt, LIMIT, &policy)
+        .await
+        .unwrap();
+    let requests = worker.requests();
+    assert_eq!(requests.len(), 2);
+    assert!(takes("SignInCodeRequest", &requests[0].json()));
+    assert!(takes("AttachCodeRequest", &requests[1].json()));
 }
 
 #[test]
