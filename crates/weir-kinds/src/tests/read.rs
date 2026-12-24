@@ -207,7 +207,7 @@ fn a_stage_reads_its_standing_instructions() {
     assert_eq!(code.standing, None);
 }
 
-// A stage's quiet time is one whole number of s, m or h.
+// A stage's quiet time is a length of time.
 
 #[test]
 fn a_stages_quiet_time_reads_as_a_duration() {
@@ -219,6 +219,8 @@ fn a_stages_quiet_time_reads_as_a_duration() {
             Some(Duration::from_secs(45 * 60)),
             Some(Duration::from_secs(90)),
             Some(Duration::from_secs(2 * 60 * 60)),
+            Some(Duration::from_secs(24 * 60 * 60)),
+            Some(Duration::from_secs(7 * 24 * 60 * 60)),
         ]
     );
 }

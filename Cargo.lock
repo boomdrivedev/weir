@@ -3684,6 +3684,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-duration"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "weir-engine"
 version = "0.0.0"
 dependencies = [
@@ -3709,7 +3716,9 @@ dependencies = [
  "tempfile",
  "toml",
  "weir-capture",
+ "weir-duration",
  "weir-engine",
+ "weir-policy",
 ]
 
 [[package]]
@@ -3758,9 +3767,11 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "strsim",
  "time",
  "toml",
  "weir-cadence",
+ "weir-duration",
 ]
 
 [[package]]

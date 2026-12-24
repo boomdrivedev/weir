@@ -35,8 +35,8 @@ mod reading;
 mod soak;
 
 pub use fact::{sort, FactError, Facts, Sort, Value};
-pub use people::{About, Org, People, Person, SettingsError};
-pub use policy::{is_rule_name, Holds, Match, Outcome, Policy, Priority, Rule, Span, Test};
+pub use people::{closest, About, Org, People, Person, SettingsError};
+pub use policy::{is_rule_name, Holds, Match, Outcome, Policy, Priority, Reads, Rule, Test};
 pub use reading::{Answer, Stated};
 pub use soak::{instant, SoakError, Soaks};
 
