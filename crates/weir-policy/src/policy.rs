@@ -4,19 +4,27 @@
 //! A policy is its settings document's `[[rules]]`, in order. A rule whose
 //! fields or match are out of their shape, a rule named twice, or a field
 //! the profile does not name refuses the whole policy, naming the field by
-//! its path counting from 0, as `rules[1].when.all[0].fact`
+//! its path counting from 0, as `rules[1].match.all[0].level`
 //! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
+//!
+//! A rule's condition stands under `match`, and [`Match::read`] is the one
+//! reader of a condition, wherever one stands
+//! (every-condition-is-a-match-in-one-form).
 
 use std::fmt;
+use std::time::Duration;
 
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Number;
 use toml::{Table, Value as Toml};
 use weir_cadence::Schedule;
+use weir_duration::{parse_duration, DurationOptions};
 
-use crate::fact::{is_text, sort, Facts, Value};
-use crate::people::{document, path, required_text, tables, text, unnamed, SettingsError};
+use crate::fact::{fixed_names, is_text, is_word, sort, Facts, Sort, Value};
+use crate::people::{
+    closest, document, key, path, quoted, required_text, tables, text, unnamed, SettingsError,
+};
 use crate::soak::{instant, Soaks};
 
 /// A keeper's rules for one inbox, in order.
@@ -30,8 +38,8 @@ pub struct Policy {
 pub struct Rule {
     /// Its name: lowercase letters, digits and `-`, no other rule's.
     pub name: String,
-    /// Its match.
-    pub when: Match,
+    /// Its condition, the rule's `match`.
+    pub condition: Match,
     /// Its outcome, one of three.
     pub outcome: Outcome,
     /// Its priority, for a launch or a person's turn, and none for a drop.
@@ -77,13 +85,13 @@ pub enum Outcome {
     /// ```toml
     /// [[rules]]
     /// name     = "security-updates"
-    /// when     = { fact = "advisories", exists = true }
+    /// match    = { advisories = { exists = true } }
     /// kind     = "update"
     /// priority = "high"
     ///
     /// [[rules]]
     /// name     = "routine-updates"
-    /// when     = { fact = "level", in = ["patch", "minor"] }
+    /// match    = { level = ["patch", "minor"] }
     /// kind     = "update"
     /// priority = "low"
     /// window   = "0 9 * * 1"
@@ -189,33 +197,51 @@ impl fmt::Display for Priority {
     }
 }
 
-/// A rule's match.
+/// What a condition may read besides facts, as the caller of
+/// [`Match::read`] says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reads {
+    /// Facts alone: `older` and `soak_time` are refused, and `installation`
+    /// is a fact.
+    Facts,
+    /// Facts, a capture's age and its soaks, as an inbox's rule reads them
+    /// (a-rule-reads-facts-and-age-alone-and-its-drive-owners-set-its-outcome).
+    FactsAgeAndSoaks,
+}
+
+/// A condition, as a table under `match` writes it
+/// (every-condition-is-a-match-in-one-form). [`Match::read`] reads one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Match {
-    /// `{ all = [...] }`: every match of the list holds.
+    /// `{ all = [...] }`: every match of the list holds. A table of several
+    /// keys, as `{ source = "meeting", level = "patch" }`, is the same of
+    /// each key alone, in the order of the keys' names.
     All(Vec<Match>),
     /// `{ any = [...] }`: some match of the list holds.
     Any(Vec<Match>),
     /// `{ not = ... }`: the match does not hold.
     Not(Box<Match>),
-    /// `{ fact = "<name>", ... }`: a fact compared.
+    /// `{ <name> = <test> }`: a fact compared. A name that holds a dot is
+    /// quoted, as `{ "speaker.role" = "executive" }`.
     Fact {
         /// The fact's name, one of a known sort.
         name: String,
         /// The comparison.
         test: Test,
     },
-    /// `{ older = "<span>" }`: the capture's age past a span.
-    Older(Span),
-    /// `{ installation = "<name>", soak_time = "<span>" }` holds once the
-    /// installation has run the version, or a later one, for the span, with
+    /// `{ older = "<time>" }`: the capture's age past a length of time, a
+    /// whole number and one unit, `s`, `m`, `h`, `d` or `w`
+    /// (a-length-of-time-is-a-whole-number-and-one-unit).
+    Older(Duration),
+    /// `{ installation = "<name>", soak_time = "<time>" }` holds once the
+    /// installation has run the version, or a later one, for that time, with
     /// no failed apply and no move back
     /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
     ///
     /// | key | value | default |
     /// |---|---|---|
     /// | `installation` | the name of one installation of the publisher, as the publisher names it | none: a soak names one |
-    /// | `soak_time` | a span: a whole number and `m`, `h` or `d`, as `"30m"`, `"48h"` or `"2d"`; a day is twenty-four hours | none: a soak gives one |
+    /// | `soak_time` | a length of time: a whole number and one unit, `s`, `m`, `h`, `d` or `w`, as `"30m"`, `"48h"` or `"2d"`; a day is twenty-four hours, and a week seven days | none: a soak gives one |
     ///
     /// - The publisher's follow states when each soak started, for each
     ///   installation that it shows its followers. A soak holds at that
@@ -231,6 +257,8 @@ pub enum Match {
     ///   capture.
     /// - An installation that runs no version at or after this one when the
     ///   capture is taken has no soak, and the rule does not hold.
+    /// - Other facts may stand in the same table, and hold together with the
+    ///   soak. An `installation` with no `soak_time` beside it is a fact.
     /// - Several installations are several soaks under `all`, and the rule
     ///   waits for the last of them. Under `any`, it waits for the first.
     /// - Under `not`, a soak is read when the capture is taken, and never
@@ -242,18 +270,14 @@ pub enum Match {
     /// ```toml
     /// [[rules]]
     /// name = "patches-after-production"
-    /// when = { all = [
-    ///   { fact = "level", in = ["patch", "minor"] },
-    ///   { installation = "production", soak_time = "1d" },
-    /// ] }
+    /// match = { level = ["patch", "minor"], installation = "production", soak_time = "1d" }
     /// kind = "update"
     /// repository = "acme/web"
     /// priority = "low"
     ///
     /// [[rules]]
     /// name = "majors-after-production"
-    /// when = { all = [
-    ///   { fact = "level", is = "major" },
+    /// match = { level = "major", all = [
     ///   { installation = "production-us", soak_time = "7d" },
     ///   { installation = "production-eu", soak_time = "7d" },
     /// ] }
@@ -264,8 +288,8 @@ pub enum Match {
     Soak {
         /// The installation, as its publisher names it.
         installation: String,
-        /// The span its soak lasts.
-        soak_time: Span,
+        /// How long its soak lasts.
+        soak_time: Duration,
     },
 }
 
@@ -300,68 +324,29 @@ impl Holds {
 /// How a fact is compared.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Test {
-    /// `is`: a value of the fact is this one.
+    /// `level = "patch"`: a value of the fact is this one.
     Is(Value),
-    /// `in`: a value of the fact is one of the list's.
+    /// `level = ["patch", "minor"]`: a value of the fact is one of the
+    /// list's.
     In(Vec<Value>),
-    /// `exists`: the fact has a value, or has none.
+    /// `level = { exists = true }`: the fact has a value, or, of `false`,
+    /// has none.
     Exists(bool),
-    /// `contains`: a text value of the fact holds this text, its case
-    /// evened.
+    /// `title = { contains = "stand-up" }`: a text value of the fact holds
+    /// this text, its case evened.
     Contains(String),
-}
-
-/// A span a capture's age is compared with: a whole number of `m`, `h` or
-/// `d`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Span {
-    text: String,
-    duration: SignedDuration,
-}
-
-impl Span {
-    /// The span `text` spells, or none.
-    pub fn parse(text: &str) -> Option<Span> {
-        let unit = text.chars().last()?;
-        let count = &text[..text.len() - unit.len_utf8()];
-        if count.is_empty() || !count.chars().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
-        let seconds: i64 = match unit {
-            'm' => 60,
-            'h' => 60 * 60,
-            'd' => 24 * 60 * 60,
-            _ => return None,
-        };
-        let duration = count.parse::<i64>().ok()?.checked_mul(seconds)?;
-        Some(Span {
-            text: text.to_string(),
-            duration: SignedDuration::from_secs(duration),
-        })
-    }
-
-    /// The span as a duration, a day being twenty-four hours.
-    pub fn duration(&self) -> SignedDuration {
-        self.duration
-    }
-}
-
-impl fmt::Display for Span {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.text)
-    }
 }
 
 impl Match {
     /// When the match holds over `facts` and `soaks` at `now`: now, at a
     /// later instant, or at no time. A fact's test and the capture's
     /// `older` hold now or at no time. A fact of several values holds a
-    /// comparison when any value does, and a fact absent holds no `is`,
-    /// `in` or `contains`; `contains` evens the case of both texts
+    /// comparison when any value does, and a fact absent holds no value, no
+    /// list and no `contains`; `contains` evens the case of both texts
     /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     /// `older` reads the `event_at` fact against `now`, and holds when the
-    /// age is past its span, strictly. A soak holds at its start plus its
-    /// span, that instant included, and at no time where `soaks` holds no
+    /// age is past its time, strictly. A soak holds at its start plus its
+    /// time, that instant included, and at no time where `soaks` holds no
     /// start for its installation
     /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
     /// `all` holds at no time where a part does, and else at the latest
@@ -415,15 +400,19 @@ impl Match {
                     }
                 })
             }
-            Match::Older(span) => {
-                Holds::now_if(age(facts, now).is_some_and(|age| age > span.duration()))
-            }
+            // An event after the time given has a negative age, which is
+            // no `Duration` and past no time.
+            Match::Older(time) => Holds::now_if(
+                age(facts, now)
+                    .and_then(|age| Duration::try_from(age).ok())
+                    .is_some_and(|age| age > *time),
+            ),
             Match::Soak {
                 installation,
                 soak_time,
             } => match soaks
                 .get(installation)
-                .and_then(|start| start.checked_add(soak_time.duration()).ok())
+                .and_then(|start| start.checked_add(*soak_time).ok())
             {
                 None => Holds::Never,
                 Some(at) if at <= now => Holds::Now,
@@ -469,7 +458,7 @@ impl Rule {
 /// Every field a rule may hold.
 const RULE_FIELDS: [&str; 8] = [
     "name",
-    "when",
+    "match",
     "kind",
     "repository",
     "person",
@@ -477,10 +466,6 @@ const RULE_FIELDS: [&str; 8] = [
     "priority",
     "window",
 ];
-
-const NOT_A_MATCH: &str = "is not a match: a table of exactly one of `all`, `any`, `not` and \
-                           `older`, of `fact` with exactly one of `is`, `in`, `exists` and \
-                           `contains`, or of exactly `installation` and `soak_time` (123)";
 
 impl Policy {
     /// Reads the policy of a settings document
@@ -523,6 +508,13 @@ pub fn is_rule_name(name: &str) -> bool {
 /// priority and window, after any field the profile does not name
 /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
+    if table.contains_key("when") {
+        return Err(SettingsError::new(
+            path(at, "when"),
+            "is not a key of a rule: write the condition under `match`, such as \
+             `match = { level = \"patch\" }`",
+        ));
+    }
     unnamed(table, &RULE_FIELDS, at)?;
     let name = required_text(table, "name", at)?;
     if !is_rule_name(&name) {
@@ -531,9 +523,14 @@ fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
             format!("is `{name}`, not lowercase letters, digits and `-`"),
         ));
     }
-    let when = match table.get("when") {
-        None => return Err(SettingsError::new(path(at, "when"), "is missing")),
-        Some(when) => read_match(when, &path(at, "when"))?,
+    let condition = match table.get("match") {
+        None => {
+            return Err(SettingsError::new(
+                path(at, "match"),
+                "is missing: write the rule's condition, such as `match = { level = \"patch\" }`",
+            ));
+        }
+        Some(condition) => Match::read(condition, &path(at, "match"), Reads::FactsAgeAndSoaks)?,
     };
     let outcome = read_outcome(table, at)?;
     let is_drop = matches!(outcome, Outcome::Drop(_));
@@ -575,7 +572,7 @@ fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
     };
     Ok(Rule {
         name,
-        when,
+        condition,
         outcome,
         priority,
         window,
@@ -623,99 +620,312 @@ fn read_outcome(table: &Table, at: &str) -> Result<Outcome, SettingsError> {
     }
 }
 
-/// The match `value` spells at `at`.
-fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
-    let Toml::Table(table) = value else {
-        return Err(SettingsError::new(at, NOT_A_MATCH));
-    };
-    let only = |name: &str| table.len() == 1 && table.contains_key(name);
-    if only("all") || only("any") {
-        let name = if only("all") { "all" } else { "any" };
-        let list = path(at, name);
-        let Toml::Array(items) = &table[name] else {
-            return Err(SettingsError::new(list, "is not a list of matches"));
-        };
-        let matches = items
-            .iter()
-            .enumerate()
-            .map(|(n, item)| read_match(item, &format!("{list}[{n}]")))
-            .collect::<Result<Vec<_>, _>>()?;
-        return Ok(if name == "all" {
-            Match::All(matches)
-        } else {
-            Match::Any(matches)
-        });
-    }
-    if only("not") {
-        return Ok(Match::Not(Box::new(read_match(
-            &table["not"],
-            &path(at, "not"),
-        )?)));
-    }
-    if only("older") {
-        return read_span(&table["older"], &path(at, "older")).map(Match::Older);
-    }
-    if table.len() == 2 && table.contains_key("installation") && table.contains_key("soak_time") {
-        let field = path(at, "installation");
-        let installation = match &table["installation"] {
-            Toml::String(name) if name.is_empty() => {
-                return Err(SettingsError::new(field, "is empty"));
-            }
-            Toml::String(name) => name.clone(),
-            _ => return Err(SettingsError::new(field, "is not a text")),
-        };
-        let soak_time = read_span(&table["soak_time"], &path(at, "soak_time"))?;
-        return Ok(Match::Soak {
-            installation,
-            soak_time,
-        });
-    }
-    let test = table.keys().find(|key| *key != "fact").map(String::as_str);
-    let (true, 2, Some(test @ ("is" | "in" | "exists" | "contains"))) =
-        (table.contains_key("fact"), table.len(), test)
-    else {
-        return Err(SettingsError::new(at, NOT_A_MATCH));
-    };
-    let name = match &table["fact"] {
-        Toml::String(name) if sort(name).is_some() => name.clone(),
-        Toml::String(name) => {
+impl Match {
+    /// Reads the condition `value`, which stands at the path `at` of its
+    /// file, such as `rules[0].match`
+    /// (every-condition-is-a-match-in-one-form). It is the one reader of a
+    /// condition, and its caller says by `reads` what the condition may
+    /// read.
+    ///
+    /// A refusal names the path of the wrong key and says what to write in
+    /// its place, and it is the same each time: a table's `fact` is refused
+    /// first, and then the first wrong key in the order of the keys' names.
+    pub fn read(value: &Toml, at: &str, reads: Reads) -> Result<Match, SettingsError> {
+        let Toml::Table(table) = value else {
             return Err(SettingsError::new(
-                path(at, "fact"),
-                format!("is `{name}`, not a fact's name C.9 spells"),
+                at,
+                "is not a condition: write a table, such as `{ level = \"patch\" }`",
+            ));
+        };
+        if table.is_empty() {
+            return Err(SettingsError::new(
+                at,
+                "is empty: name a fact, or write `{ all = [] }` to match everything",
             ));
         }
-        _ => return Err(SettingsError::new(path(at, "fact"), "is not a text")),
-    };
-    let field = path(at, test);
-    let text = is_text(&name);
-    let test = match (test, &table[test]) {
-        ("is", value) => Test::Is(read_value(value, &field, text)?),
-        ("in", Toml::Array(items)) => Test::In(
-            items
-                .iter()
-                .enumerate()
-                .map(|(n, item)| read_value(item, &format!("{field}[{n}]"), text))
-                .collect::<Result<Vec<_>, _>>()?,
-        ),
-        ("in", _) => return Err(SettingsError::new(field, "is not a list of values")),
-        ("exists", Toml::Boolean(flag)) => Test::Exists(*flag),
-        ("exists", _) => return Err(SettingsError::new(field, "is not true or false")),
-        (_, Toml::String(text)) => Test::Contains(text.clone()),
-        _ => return Err(SettingsError::new(field, "is not a text")),
-    };
-    Ok(Match::Fact { name, test })
+        if let Some(named) = table.get("fact") {
+            return Err(named_by_fact(table, named, at));
+        }
+        let ages = reads == Reads::FactsAgeAndSoaks;
+        let mut parts = Vec::new();
+        for name in sorted(table) {
+            let (value, field) = (&table[name], path(at, name));
+            parts.push(match name {
+                "all" => Match::All(read_list(value, name, &field, reads)?),
+                "any" => Match::Any(read_list(value, name, &field, reads)?),
+                "not" => Match::Not(Box::new(Match::read(value, &field, reads)?)),
+                "older" if ages => Match::Older(read_duration(value, &field)?),
+                "older" => {
+                    return Err(SettingsError::new(
+                        field,
+                        "tests an age, which only an inbox's rule reads: take it out",
+                    ));
+                }
+                "installation" if ages && table.contains_key("soak_time") => Match::Soak {
+                    installation: read_installation(value, &field)?,
+                    soak_time: read_duration(&table["soak_time"], &path(at, "soak_time"))?,
+                },
+                "soak_time" if !ages => {
+                    return Err(SettingsError::new(
+                        field,
+                        "tests a soak, which only an inbox's rule reads: take it out",
+                    ));
+                }
+                // Read with its installation, above.
+                "soak_time" if table.contains_key("installation") => continue,
+                "soak_time" => {
+                    return Err(SettingsError::new(
+                        field,
+                        "names no installation: write `installation = \"production\"` beside it",
+                    ));
+                }
+                "is" | "in" => {
+                    let test = spelled(name, value).unwrap_or_else(|| "\"patch\"".into());
+                    return Err(SettingsError::new(
+                        field,
+                        format!(
+                            "is not a word of a condition: write the fact as the key and its \
+                             value beside it, such as `level = {test}`"
+                        ),
+                    ));
+                }
+                "contains" | "exists" => {
+                    let test = spelled(name, value)
+                        .unwrap_or_else(|| "{ contains = \"stand-up\" }".into());
+                    return Err(SettingsError::new(
+                        field,
+                        format!(
+                            "tests a fact and names none: write it in the fact's value, such as \
+                             `title = {test}`"
+                        ),
+                    ));
+                }
+                _ if sort(name).is_none() => {
+                    return Err(SettingsError::new(field, not_a_name(name, ages)));
+                }
+                _ => Match::Fact {
+                    name: name.to_string(),
+                    test: read_test(name, value, &field)?,
+                },
+            });
+        }
+        Ok(match parts.len() {
+            1 => parts.remove(0),
+            _ => Match::All(parts),
+        })
+    }
 }
 
-/// The span `value` spells at `at`, as `older` and `soak_time` give one.
-fn read_span(value: &Toml, at: &str) -> Result<Span, SettingsError> {
+/// The keys of `table` in the order of their names, whatever order its
+/// parser keeps, so that each reading gives the same first refusal.
+fn sorted(table: &Table) -> Vec<&str> {
+    let mut names: Vec<&str> = table.keys().map(String::as_str).collect();
+    names.sort_unstable();
+    names
+}
+
+/// The list of conditions that `all` or `any`, named `name`, holds.
+fn read_list(
+    value: &Toml,
+    name: &str,
+    at: &str,
+    reads: Reads,
+) -> Result<Vec<Match>, SettingsError> {
+    let Toml::Array(items) = value else {
+        return Err(SettingsError::new(
+            at,
+            format!(
+                "is not a list: write a list of conditions, such as \
+                 `{name} = [{{ level = \"patch\" }}]`"
+            ),
+        ));
+    };
+    items
+        .iter()
+        .enumerate()
+        .map(|(n, item)| Match::read(item, &format!("{at}[{n}]"), reads))
+        .collect()
+}
+
+/// The installation that a soak names.
+fn read_installation(value: &Toml, at: &str) -> Result<String, SettingsError> {
     match value {
-        Toml::String(text) => Span::parse(text).ok_or_else(|| {
-            SettingsError::new(
-                at,
-                format!("is `{text}`, not a whole number of `m`, `h` or `d`"),
-            )
-        }),
-        _ => Err(SettingsError::new(at, "is not a span")),
+        Toml::String(name) if !name.is_empty() => Ok(name.clone()),
+        Toml::Array(_) => Err(SettingsError::new(
+            at,
+            "is not one installation's name: write one soak for each under `all`",
+        )),
+        _ => Err(SettingsError::new(
+            at,
+            "is not an installation's name: write one, such as `installation = \"production\"`",
+        )),
+    }
+}
+
+/// The test of the fact `name` that `value`, at `at`, spells.
+fn read_test(name: &str, value: &Toml, at: &str) -> Result<Test, SettingsError> {
+    let text = is_text(name);
+    match value {
+        Toml::Array(items) => items
+            .iter()
+            .enumerate()
+            .map(|(n, item)| read_value(item, &format!("{at}[{n}]"), text))
+            .collect::<Result<_, _>>()
+            .map(Test::In),
+        Toml::Table(table) => read_test_table(name, table, at),
+        value => read_value(value, at, text).map(Test::Is),
+    }
+}
+
+/// The two tests that a table spells.
+const TESTS: [&str; 2] = ["contains", "exists"];
+
+/// The test of the fact `name` that `table`, at `at`, spells.
+fn read_test_table(name: &str, table: &Table, at: &str) -> Result<Test, SettingsError> {
+    if let Some(test) = sorted(table).into_iter().find(|test| !TESTS.contains(test)) {
+        return Err(SettingsError::new(
+            path(at, test),
+            not_a_test(name, test, &table[test]),
+        ));
+    }
+    match (table.get("contains"), table.get("exists")) {
+        (Some(Toml::String(text)), None) => Ok(Test::Contains(text.clone())),
+        (Some(_), None) => Err(SettingsError::new(
+            path(at, "contains"),
+            "is not a text: write one in quotes, such as `contains = \"stand-up\"`",
+        )),
+        (None, Some(Toml::Boolean(exists))) => Ok(Test::Exists(*exists)),
+        (None, Some(_)) => Err(SettingsError::new(
+            path(at, "exists"),
+            "is not true or false: write `exists = true` or `exists = false`",
+        )),
+        (Some(_), Some(_)) => Err(SettingsError::new(
+            at,
+            "holds both `contains` and `exists`: write one of them",
+        )),
+        (None, None) => Err(SettingsError::new(at, format!("is empty: {A_TEST}"))),
+    }
+}
+
+/// What to write as a fact's value.
+const A_TEST: &str =
+    "write a value, a list of values, `{ contains = \"…\" }` or `{ exists = true }`";
+
+/// Why `test`, with its `value`, is no test in the table of the fact `name`:
+/// a test of the old form, the rest of a name whose dot has no quotes, a
+/// test misspelled, or none of them.
+fn not_a_test(name: &str, test: &str, value: &Toml) -> String {
+    if matches!(test, "is" | "in") {
+        let test = spelled(test, value).unwrap_or_else(|| "\"patch\"".into());
+        return format!("is not a test: write `{} = {test}`", key(name));
+    }
+    let dotted = format!("{name}.{test}");
+    if sort(&dotted) == Some(Sort::Joined) {
+        let test = match value {
+            Toml::Array(_) => spelled("in", value),
+            Toml::Table(table) if table.len() == 1 => TESTS
+                .iter()
+                .find_map(|test| spelled(test, table.get(*test)?)),
+            _ => spelled("is", value),
+        };
+        let whole = match test {
+            Some(test) => format!("{} = {test}", key(&dotted)),
+            None => key(&dotted),
+        };
+        return format!("is a fact whose name holds a dot: quote the name, as `{whole}`");
+    }
+    match closest(test, TESTS) {
+        Some(word) => format!("is not a test: write `{word}`"),
+        None => format!("is not a test: {A_TEST}"),
+    }
+}
+
+/// Why `name` is no fact's name, with the name to write where one is close:
+/// the same in lowercase, or else a fact whose name is fixed or a word that
+/// starts a condition, `older` and `soak_time` where `ages` may be read.
+fn not_a_name(name: &str, ages: bool) -> String {
+    let lower = name.to_lowercase();
+    let word = if sort(&lower).is_some() && !is_word(&lower) {
+        Some(lower.as_str())
+    } else {
+        None
+    };
+    let fixed = fixed_names();
+    let known = fixed
+        .iter()
+        .map(String::as_str)
+        .chain(["all", "any", "not"])
+        .chain(["older", "soak_time"].into_iter().filter(|_| ages));
+    match word.or_else(|| closest(&lower, known)) {
+        Some(word) => format!("is not a fact's name: write `{}`", key(word)),
+        None => "is not a fact's name: write lowercase letters, digits, `_` and `-` alone".into(),
+    }
+}
+
+/// The refusal of a table that names a fact by the key `fact`, whose value
+/// is `named`: the same condition in the form of `match` where the table
+/// holds a fact's name and one test in its shape, and an example of the form
+/// otherwise. It is never read as a condition
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+fn named_by_fact(table: &Table, named: &Toml, at: &str) -> SettingsError {
+    let mut tests = ["is", "in", "exists", "contains"]
+        .into_iter()
+        .filter_map(|test| Some((test, table.get(test)?)));
+    let same = match (named, tests.next(), tests.next()) {
+        (Toml::String(name), Some((test, value)), None)
+            if sort(name).is_some() && !is_word(name) =>
+        {
+            spelled(test, value).map(|test| format!("{} = {test}", key(name)))
+        }
+        _ => None,
+    };
+    SettingsError::new(
+        path(at, "fact"),
+        format!(
+            "is not a word of a condition: the fact is the key and its test is the value. Write \
+             `{}`",
+            same.as_deref().unwrap_or("level = \"patch\"")
+        ),
+    )
+}
+
+/// The value that a fact's key takes for the test `test` of `value`, as
+/// `["patch", "minor"]` for `in`, or none where `value` is out of the shape
+/// of that test.
+fn spelled(test: &str, value: &Toml) -> Option<String> {
+    let scalar = |value: &Toml| {
+        read_value(value, "", false).ok().map(|_| match value {
+            Toml::String(text) => quoted(text),
+            other => other.to_string(),
+        })
+    };
+    match (test, value) {
+        ("is", value) => scalar(value),
+        ("in", Toml::Array(items)) => {
+            let items = items.iter().map(scalar).collect::<Option<Vec<_>>>()?;
+            Some(format!("[{}]", items.join(", ")))
+        }
+        ("contains", Toml::String(text)) => Some(format!("{{ contains = {} }}", quoted(text))),
+        ("exists", Toml::Boolean(exists)) => Some(format!("{{ exists = {exists} }}")),
+        _ => None,
+    }
+}
+
+/// The length of time `value` spells at `at`, as `older` and `soak_time`
+/// give one (a-length-of-time-is-a-whole-number-and-one-unit). A bare number
+/// is refused with the forms to write in quotes.
+fn read_duration(value: &Toml, at: &str) -> Result<Duration, SettingsError> {
+    let read = |text: &str| parse_duration(text, &DurationOptions::new());
+    match value {
+        Toml::String(text) => {
+            read(text).map_err(|error| SettingsError::new(at, format!("is refused: {error}")))
+        }
+        Toml::Integer(number) => read(&number.to_string())
+            .map_err(|error| SettingsError::new(at, format!("is refused: {error}, in quotes"))),
+        _ => Err(SettingsError::new(
+            at,
+            "is not a length of time written as a string, such as \"90m\"",
+        )),
     }
 }
 
@@ -730,17 +940,20 @@ fn read_value(value: &Toml, at: &str, text: bool) -> Result<Value, SettingsError
         Toml::String(spelled) if text => Ok(Value::Text(spelled.clone())),
         Toml::String(text) => Ok(Value::from_text(text)),
         Toml::Integer(number) => Ok(Value::Number(Number::from(*number))),
-        Toml::Float(number) => Number::from_f64(*number)
-            .map(Value::Number)
-            .ok_or_else(|| SettingsError::new(at, "is not a number JSON spells")),
+        Toml::Float(number) => Number::from_f64(*number).map(Value::Number).ok_or_else(|| {
+            SettingsError::new(at, "is not a number that a fact has: write a finite one")
+        }),
         Toml::Boolean(flag) => Ok(Value::Bool(*flag)),
-        Toml::Datetime(_) => Err(SettingsError::new(
+        Toml::Datetime(given) => Err(SettingsError::new(
             at,
-            "is a TOML date or time: a date is spelled as an offer spells it, in a string",
+            format!(
+                "is a TOML {}: write it in quotes, `\"{given}\"`",
+                if given.date.is_some() { "date" } else { "time" }
+            ),
         )),
         _ => Err(SettingsError::new(
             at,
-            "is not a text, a number, true or false, or a date",
+            "is not a value: write a text, a number, or true or false",
         )),
     }
 }

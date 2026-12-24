@@ -32,4 +32,4 @@ reason_holds = "`commit` is not one of commits, change, tasks, archived"
 
 [[expect.refused]]
 field = "kinds.bump.stages[1].quiet"
-reason_holds = "is not one whole number followed by s, m or h"
+reason_holds = "is not a whole number and one unit"
