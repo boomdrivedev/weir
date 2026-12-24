@@ -50,7 +50,9 @@ pub use import::{
     read_import_line, ImportLine, ImportLineCapture, ImportLineMove, ImportLineSignal,
 };
 pub use key::{Key, KeyError, SignalId};
-pub use line::{read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, Offer, Wait};
+pub use line::{
+    read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, NotTaken, Offer, Wait,
+};
 pub use rec::{RecError, Record};
 pub use take::{
     read_report, take, Bank, Inbox, OwnSignal, RawFile, Refusal, Refused, Report, ReportError,
