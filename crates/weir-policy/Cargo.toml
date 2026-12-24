@@ -6,6 +6,9 @@ license.workspace = true
 
 [dependencies]
 weir-cadence = { path = "../weir-cadence" }
+# The one reader of a length of time, for a match's age and a soak's time
+# (a-length-of-time-is-a-whole-number-and-one-unit).
+weir-duration = { path = "../weir-duration" }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true

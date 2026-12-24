@@ -73,6 +73,11 @@
 #                          checkpoint under a head key, and each
 #                          consistency and inclusion proof, with no file,
 #                          clock, network or random source
+#   crates/weir-duration   the one reader of a length of time in a
+#                          settings file or a command: a whole number and
+#                          one unit, a key's least and greatest time, and
+#                          the refusal that says what to write, with no
+#                          dependency
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -98,6 +103,7 @@ members = [
   "crates/weir-ledger",
   "crates/weir-drive-id",
   "crates/weir-tree",
+  "crates/weir-duration",
 ]
 
 [workspace.package]

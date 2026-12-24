@@ -4,14 +4,13 @@ use std::time::Duration;
 use toml::{Table, Value};
 
 use crate::deliverable::Deliverable;
-use crate::fields::{boolean, field, flag, key, strings, unnamed};
+use crate::fields::{boolean, duration, field, flag, key, strings, unnamed};
 use crate::identity::Identity;
 use crate::name::{fault, not_a_kinds_name, NAME};
 use crate::policy::{
     manual_with_agents, read_policy, refuse_retired, Policy, AUTO_WITH_CLAIMS,
     AUTO_WITH_NO_DELIVERABLE, MANUAL_REPEATS,
 };
-use crate::quiet;
 use crate::refusal::{not_toml, Problems, Refusal};
 use crate::repeat::Repeat;
 use crate::statechart::{read_statechart_kind, StatechartKind, STAGES_AND_REGIONS};
@@ -187,9 +186,11 @@ pub struct Stage {
     /// What it makes besides its deliverable, each by its name as written,
     /// in the order written; none when left out.
     pub makes: Vec<String>,
-    /// How long its agent may be quiet before the stage is stuck, one whole
-    /// number of seconds, minutes or hours; `None` when left out, since the
-    /// format gives no default and what it means left out is its reader's
+    /// How long its agent may be quiet before the stage is stuck, a whole
+    /// number and one unit, `s`, `m`, `h`, `d` or `w`
+    /// (a-length-of-time-is-a-whole-number-and-one-unit); `None` when left
+    /// out, since the format gives no default and what it means left out is
+    /// its reader's
     /// (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
     pub quiet: Option<Duration>,
     /// The stage of its kind a failed submission sends a place back to;
@@ -753,26 +754,9 @@ fn read_stage(stage: &Table, at: &str, problems: &mut Problems) -> Stage {
             "names a thing by an empty string, and each thing it makes has a name",
         );
     }
-    let quiet = match stage.get("quiet") {
-        None => None,
-        Some(Value::String(text)) => {
-            let quiet = quiet::parse(text);
-            if quiet.is_none() {
-                problems.refuse(
-                    &field(at, "quiet"),
-                    format!("`{text}` is not one whole number followed by s, m or h, such as 45m"),
-                );
-            }
-            quiet
-        }
-        Some(_) => {
-            problems.refuse(
-                &field(at, "quiet"),
-                "must be a duration written as a string, such as \"45m\"",
-            );
-            None
-        }
-    };
+    let quiet = stage
+        .get("quiet")
+        .and_then(|value| duration(value, &field(at, "quiet"), problems));
     let on_fail = match stage.get("on_fail") {
         None => None,
         Some(Value::String(target)) => Some(target.clone()),

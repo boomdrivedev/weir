@@ -19,6 +19,7 @@ projects:
   capture: 'crates/weir-capture'
   delivery: 'crates/weir-delivery'
   drive-id: 'crates/weir-drive-id'
+  duration: 'crates/weir-duration'
   engine: 'crates/weir-engine'
   instance: 'crates/weir-instance'
   kinds: 'crates/weir-kinds'

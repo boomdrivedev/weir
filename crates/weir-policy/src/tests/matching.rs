@@ -4,11 +4,13 @@
 //! weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on,
 //! a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
 
-use crate::{Facts, Holds, Match, People, Policy, Soaks, Span, Value};
+use crate::{Facts, Holds, Match, People, Policy, Soaks, Value};
 use jiff::tz::{Offset, TimeZone};
 use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;
 use serde_json::json;
+use std::time::Duration;
+use weir_duration::{parse_duration, DurationOptions};
 
 /// The match a rule's `when` spells.
 fn when(when: &str) -> Match {
@@ -17,11 +19,15 @@ fn when(when: &str) -> Match {
     policy.rules()[0].when.clone()
 }
 
+fn time(text: &str) -> Duration {
+    parse_duration(text, &DurationOptions::new()).expect("a length of time")
+}
+
 /// A soak of `installation` for `soak_time`.
 fn soak(installation: &str, soak_time: &str) -> Match {
     Match::Soak {
         installation: installation.to_string(),
-        soak_time: Span::parse(soak_time).expect("a span"),
+        soak_time: time(soak_time),
     }
 }
 
@@ -204,6 +210,13 @@ fn an_installation_with_no_soak() {
     );
 }
 
+#[test]
+fn a_soak_past_every_date_holds_at_no_time() {
+    let soaks = soaks(json!({"production": "2026-12-14T09:00:00Z"}));
+    let longest = soak("production", &format!("{}s", i64::MAX));
+    assert_eq!(longest.holds(&Facts::new(), &soaks, now()), Holds::Never);
+}
+
 /// The capture of the scenarios of two soaks.
 fn two_soaks() -> Soaks {
     soaks(json!({
@@ -278,7 +291,7 @@ proptest! {
         start in 946_684_800_i64..4_102_444_800,
         offset in -1439_i32..=1439,
         count in 0_i64..=100_000,
-        unit in prop::sample::select(vec!['m', 'h', 'd']),
+        unit in prop::sample::select(vec!['s', 'm', 'h', 'd', 'w']),
         past in prop_oneof![
             Just(0_i64),
             Just(-1_i64),
@@ -290,8 +303,8 @@ proptest! {
         let zone = TimeZone::fixed(Offset::from_seconds(offset * 60).expect("an offset"));
         let spelled = start.to_zoned(zone).strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
         let soaks = Soaks::stated(&json!({ "production": spelled })).expect("stated soaks");
-        let span = Span::parse(&format!("{count}{unit}")).expect("a span");
-        let due = start.checked_add(span.duration()).expect("a due time");
+        let span = time(&format!("{count}{unit}"));
+        let due = start.checked_add(span).expect("a due time");
         let now = due
             .checked_add(SignedDuration::from_secs(past))
             .expect("a time given");
