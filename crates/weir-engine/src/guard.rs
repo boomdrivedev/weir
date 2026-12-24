@@ -71,7 +71,7 @@ pub enum Test {
     /// `lte`: less than or equal to the value, by order.
     Lte(Value),
     /// `older`: older than the duration, by age, written as a whole number
-    /// and one unit, `s`, `m`, `h`, `d` or `w`.
+    /// and one of `s`, `m`, `h`, `d` or `w`.
     Older(Duration),
     /// `eq_ev`: equal to another evidence, by its name.
     EqEv(String),
