@@ -2,8 +2,8 @@
 //! lacks, and answers as of the entry before it, marked stale (ledger-read,
 //! "The read stops just before an event that its definition lacks";
 //! each-event-is-critical-unless-its-schema-marks-it-skippable). The fake
-//! cloud writes a `v3.DriveRetired`, an event of the cloud's that the
-//! pinned set lacks, and the copy pulls it.
+//! cloud writes a `v9.NoteWritten`, a name that no published set of the
+//! ledger holds, and the copy pulls it.
 
 use serde_json::{json, Value};
 use ssh_key::public::KeyData;
@@ -12,19 +12,19 @@ use super::log::{person, Log};
 use super::{at, made, member, of_member, runtime, team};
 use crate::{At, Principal, Stop};
 
-/// The name of the event that the pinned set lacks.
-const RETIRED: &str = "v3.DriveRetired";
+/// The name of the event that no published set holds.
+const NOTE_WRITTEN: &str = "v9.NoteWritten";
 
-/// The arguments of a `v3.DriveRetired`, as the cloud writes it.
-fn retired() -> Value {
-    json!({"drive": "0bc8f58a-dcdf-80a9-974d-71196d4a35ed", "at": at("12:00")})
+/// The arguments of a `v9.NoteWritten`.
+fn note_written() -> Value {
+    json!({"note": "n-1", "at": at("12:00")})
 }
 
-/// The stop at entry 3 of a `v3.DriveRetired`.
+/// The stop at entry 3 of a `v9.NoteWritten`.
 fn stop_at_three() -> Stop {
     Stop {
         number: 3,
-        event: RETIRED.to_string(),
+        event: NOTE_WRITTEN.to_string(),
     }
 }
 
@@ -35,7 +35,7 @@ fn an_event_that_weirs_definition_lacks() {
         let mut log = Log::new();
         log.first_key(&member(1), &a);
         log.nothing();
-        log.push(RETIRED, retired());
+        log.push(NOTE_WRITTEN, note_written());
         assert_eq!(log.member_key(&member(1), &b, &a), 4);
         let scene = log.taken().await;
         let ledger = scene.ledger();
@@ -53,7 +53,7 @@ fn an_event_that_weirs_definition_lacks() {
         assert_eq!(ledger.stop(), Some(&stop_at_three()));
         let words = stop_at_three().to_string();
         assert!(
-            words.contains("entry 3") && words.contains(RETIRED),
+            words.contains("entry 3") && words.contains(NOTE_WRITTEN),
             "{words}"
         );
         scene.end().await;
@@ -66,7 +66,7 @@ fn teams_past_the_stop() {
         let mut log = Log::new();
         log.nothing();
         log.push("v3.TeamMade", made(&team(1), "release", &at("09:00")));
-        log.push(RETIRED, retired());
+        log.push(NOTE_WRITTEN, note_written());
         log.push(
             "v3.TeamMemberAdded",
             of_member(&team(1), &member(1), &at("10:00")),
