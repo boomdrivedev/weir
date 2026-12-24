@@ -1,0 +1,15 @@
+[package]
+name = "weir-git-tree"
+description = "The one way a tool names a build by its files: the tree id that git gives a checkout's tracked files as they are on disk, or the id that the build is given, handed to the program by its build script with the build's compiler and target, and never a commit; and source-tree.sh, which gives the same id for a flake's source inside a Nix build; it needs no other package and writes nothing in the checkout"
+edition.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

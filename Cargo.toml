@@ -78,6 +78,11 @@
 #                          one unit, a key's least and greatest time, and
 #                          the refusal that says what to write, with no
 #                          dependency
+#   crates/weir-git-tree   the name of a build by its files: the tree id of
+#                          a checkout for a tool's build script, and
+#                          source-tree.sh, which gives the same id for a
+#                          flake's source inside a Nix build, with no
+#                          dependency
 #   crates/weir            the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 [workspace]
@@ -104,6 +109,7 @@ members = [
   "crates/weir-drive-id",
   "crates/weir-tree",
   "crates/weir-duration",
+  "crates/weir-git-tree",
 ]
 
 [workspace.package]

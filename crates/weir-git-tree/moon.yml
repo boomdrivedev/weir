@@ -1,0 +1,23 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: 'rust'
+
+tasks:
+  format:
+    command: 'cargo fmt -p weir-git-tree --check'
+    inputs: &inputs ['/crates/weir-git-tree/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  lint:
+    command: 'cargo clippy -p weir-git-tree --all-targets -- -D warnings'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  test:
+    script: 'cargo test -p weir-git-tree'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  test-files:
+    command: 'cargo test -p weir-git-tree'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

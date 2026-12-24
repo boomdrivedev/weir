@@ -135,6 +135,8 @@ A move of HEAD is one file: git writes a line to HEAD's log at each. Where a che
 
 A program names the files as they were when its script last ran. One that was built before the last edit of a document names the tree without that edit, until the next commit or edit of code. A new file joins the id once it is added, at the next such run. A program built after its last commit, as each archive is, names the commit's tree.
 
+A build that is found again by the files that its task reads names the tree that it was built from. So an archive after a commit of documents alone names the tree before it. That is what the rule asks, since it names the checkout that built it.
+
 ### The gain, measured
 
 A throwaway prototype of this design, outside the place, was built in turns with the head that this change starts from, three rounds in one run. Each round gave the same counts. The tests are all those of weir's command line, built by `cargo test --no-run` and not run.

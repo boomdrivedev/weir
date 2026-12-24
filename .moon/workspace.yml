@@ -21,6 +21,7 @@ projects:
   drive-id: 'crates/weir-drive-id'
   duration: 'crates/weir-duration'
   engine: 'crates/weir-engine'
+  git-tree: 'crates/weir-git-tree'
   instance: 'crates/weir-instance'
   kinds: 'crates/weir-kinds'
   ledger: 'crates/weir-ledger'

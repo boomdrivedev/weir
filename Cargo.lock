@@ -3703,6 +3703,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-git-tree"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "weir-instance"
 version = "0.0.0"
 dependencies = [
