@@ -6,8 +6,7 @@
 use toml::{Table, Value};
 use weir_engine::{ChildrenTest, Guard, Test};
 
-use crate::fields::field;
-use crate::quiet;
+use crate::fields::{duration, field};
 use crate::refusal::Problems;
 
 /// Why a guard of no form the format names is refused
@@ -152,22 +151,7 @@ fn evidence(table: &Table, at: &str, problems: &mut Problems) -> Guard {
             }
         },
         "exists" => Test::Exists(flag(value, &here, problems)),
-        "older" => Test::Older(match value {
-            Value::String(text) => quiet::parse(text).unwrap_or_else(|| {
-                problems.refuse(
-                    &here,
-                    format!("`{text}` is not one whole number followed by s, m or h, such as 2h"),
-                );
-                Default::default()
-            }),
-            _ => {
-                problems.refuse(
-                    &here,
-                    "must be a duration written as a string, such as \"2h\"",
-                );
-                Default::default()
-            }
-        }),
+        "older" => Test::Older(duration(value, &here, problems).unwrap_or_default()),
         "eq_ev" => Test::EqEv(name(value, &here, problems)),
         "ne_ev" => Test::NeEv(name(value, &here, problems)),
         "gt_ev" => Test::GtEv(name(value, &here, problems)),

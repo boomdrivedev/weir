@@ -1,12 +1,12 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 language: 'rust'
-dependsOn: [cadence]
+dependsOn: [cadence, duration]
 
 tasks:
   format:
     command: 'cargo fmt -p weir-policy --check'
-    inputs: &inputs ['/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:

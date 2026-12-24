@@ -60,7 +60,7 @@ pub struct Org {
 }
 
 /// Why a people list or a policy was refused, naming the field by its path
-/// counting from 0, as `person[0].name` or `rules[1].when.all[0].fact`
+/// counting from 0, as `person[0].name` or `rules[1].match.all[0].level`
 /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on),
 /// or naming none where the document is not TOML.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -277,13 +277,53 @@ pub(crate) fn document(settings: &str) -> Result<Table, SettingsError> {
     })
 }
 
-/// The path of the field `name` of the table at `at`.
+/// The path of the field `name` of the table at `at`, the name in quotes
+/// where TOML quotes it.
 pub(crate) fn path(at: &str, name: &str) -> String {
+    let name = key(name);
     if at.is_empty() {
-        name.to_string()
+        name
     } else {
         format!("{at}.{name}")
     }
+}
+
+/// `name` as TOML writes a key: bare where it is letters, digits, `_` and
+/// `-`, and in quotes otherwise.
+pub(crate) fn key(name: &str) -> String {
+    let bare = !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if bare {
+        name.to_string()
+    } else {
+        quoted(name)
+    }
+}
+
+/// `text` as a TOML string on one line. Each escape that JSON writes is
+/// TOML's too, and TOML escapes one character more, the delete character.
+pub(crate) fn quoted(text: &str) -> String {
+    serde_json::Value::from(text)
+        .to_string()
+        .replace('\u{7f}', "\\u007F")
+}
+
+/// The one of `words` closest to `written`, none where none is close: at
+/// most one edit for each three letters written, and at least one. An edit
+/// adds, drops or changes a letter, or swaps two neighbours, and of two as
+/// close the first is given. weir-kinds suggests a kind's key by it too
+/// (a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused,
+/// a-rule-two-tools-apply-has-one-owner).
+pub fn closest<'a>(written: &str, words: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let most = (written.chars().count() / 3).max(1);
+    words
+        .into_iter()
+        .map(|word| (strsim::osa_distance(written, word), word))
+        .filter(|(edits, _)| *edits <= most)
+        .min_by_key(|(edits, _)| *edits)
+        .map(|(_, word)| word)
 }
 
 /// Each table of the array of tables `name`, with its path, none where it
@@ -311,12 +351,17 @@ pub(crate) fn tables<'a>(
         .collect()
 }
 
-/// Refuses the first key of `table` the profile does not name.
+/// Refuses the first key of `table` the profile does not name, with the
+/// closest that it does, where one is close
+/// (a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused).
 pub(crate) fn unnamed(table: &Table, named: &[&str], at: &str) -> Result<(), SettingsError> {
     match table.keys().find(|key| !named.contains(&key.as_str())) {
         Some(key) => Err(SettingsError::new(
             path(at, key),
-            "is a field the profile does not name",
+            match closest(key, named.iter().copied()) {
+                Some(word) => format!("is not a key here: write `{word}`"),
+                None => "is not a key here".to_string(),
+            },
         )),
         None => Ok(()),
     }

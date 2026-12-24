@@ -1,0 +1,12 @@
+# Quiet times with no unit, one a number and one a string.
+[[kinds.bump.stages]]
+name = "code"
+prompt = "prompts/bump-code.md"
+deliverables = ["commits"]
+quiet = 45
+
+[[kinds.bump.stages]]
+name = "check"
+prompt = "prompts/bump-check.md"
+deliverables = ["commits"]
+quiet = "45"

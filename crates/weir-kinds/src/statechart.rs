@@ -29,7 +29,7 @@ use crate::refusal::Problems;
 
 /// The fields of a statechart kind the format names; every other key is a
 /// section (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
-const KIND_FIELDS: &[&str] = &[
+pub(crate) const KIND_FIELDS: &[&str] = &[
     "version",
     "title",
     "label",
@@ -43,10 +43,10 @@ const KIND_FIELDS: &[&str] = &[
 ];
 
 /// The fields of a region the format names.
-const REGION_FIELDS: [&str; 2] = ["initial", "states"];
+pub(crate) const REGION_FIELDS: [&str; 2] = ["initial", "states"];
 
 /// The fields of a state the format names.
-const STATE_FIELDS: [&str; 9] = [
+pub(crate) const STATE_FIELDS: [&str; 9] = [
     "final",
     "decision",
     "entry",
@@ -65,13 +65,13 @@ const STATE_FIELDS: [&str; 9] = [
 const AGENT_PARAMS: [&str; 3] = ["agents", "policy", "repository_rules"];
 
 /// The fields of a transition the format names.
-const TRANSITION_FIELDS: [&str; 5] = ["when", "to", "effects", "bump", "enter"];
+pub(crate) const TRANSITION_FIELDS: [&str; 5] = ["when", "to", "effects", "bump", "enter"];
 
 /// The fields of an effect the format names.
-const EFFECT_FIELDS: [&str; 2] = ["do", "args"];
+pub(crate) const EFFECT_FIELDS: [&str; 2] = ["do", "args"];
 
 /// The fields of a decision the format names.
-const DECISION_FIELDS: [&str; 3] = ["kind", "answers", "shows"];
+pub(crate) const DECISION_FIELDS: [&str; 3] = ["kind", "answers", "shows"];
 
 /// Why a statechart kind that does not land names no landing fix
 /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
@@ -922,7 +922,7 @@ fn agents_rule(table: &Table) -> Option<ParamAgents> {
 
 /// A table's entries in name order, whatever order the table keeps, so
 /// that a walk names its problems in one order.
-fn in_name_order(table: &Table) -> Vec<(&String, &Value)> {
+pub(crate) fn in_name_order(table: &Table) -> Vec<(&String, &Value)> {
     let mut entries: Vec<_> = table.iter().collect();
     entries.sort_by(|a, b| a.0.cmp(b.0));
     entries
