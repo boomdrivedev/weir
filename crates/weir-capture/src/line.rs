@@ -108,14 +108,43 @@ pub enum Nature {
 /// The mark a complete run ends with (a-run-is-recorded-whole).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Completion {
+    /// The adapter's own count of what its listing held.
     pub listed: u64,
     pub failed: Vec<Failure>,
+    /// Each item that the run found and did not take, in the adapter's
+    /// order, apart from `failed`; left out of a line where there are none
+    /// (each-version-carries-the-path-of-what-caused-it).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_taken: Vec<NotTaken>,
 }
 
 /// One event the listing could not offer, and why (a-run-is-recorded-whole).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Failure {
     pub what: String,
+    pub why: String,
+}
+
+/// One item that a run found, read, and rightly did not take, and why
+/// (each-version-carries-the-path-of-what-caused-it). It is no failure, and
+/// gives a host no cause to run the source again. What a run could not
+/// read, or could not read yet, is a [`Failure`] and never an entry here:
+/// a host runs a source again for its failures alone
+/// (a-channels-move-runs-each-source-that-reads-it-within-a-minute).
+///
+/// An item left for two repositories is two entries with one key, each
+/// with its own reason.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct NotTaken {
+    /// The key that an offer of the item has, by which a later act names it
+    /// (one-event-has-one-key-everywhere).
+    pub key: Key,
+    /// The repository that the item was not taken for, where it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// The item's version, where it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     pub why: String,
 }
 
@@ -390,7 +419,39 @@ fn read_completion(value: &Value) -> Result<Completion, Malformed> {
             why: required_string(entry, "why", &format!("{path}.why"))?,
         });
     }
-    Ok(Completion { listed, failed })
+    let not_taken = match done.get("not_taken") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(value) => read_not_taken(value, "done.not_taken")?,
+    };
+    Ok(Completion {
+        listed,
+        failed,
+        not_taken,
+    })
+}
+
+/// The items not taken that the list `value` holds, in their order; `path`
+/// names the list in a refusal, as `done.not_taken`.
+pub(crate) fn read_not_taken(value: &Value, path: &str) -> Result<Vec<NotTaken>, Malformed> {
+    let Value::Array(entries) = value else {
+        return Err(Malformed::field(path, "is not a list"));
+    };
+    entries
+        .iter()
+        .enumerate()
+        .map(|(n, entry)| {
+            let path = format!("{path}[{n}]");
+            let Value::Object(entry) = entry else {
+                return Err(Malformed::field(path, "is not an object"));
+            };
+            Ok(NotTaken {
+                key: read_key(entry, &format!("{path}.key"))?,
+                repository: string(entry, "repository", &format!("{path}.repository"))?,
+                version: string(entry, "version", &format!("{path}.version"))?,
+                why: required_string(entry, "why", &format!("{path}.why"))?,
+            })
+        })
+        .collect()
 }
 
 /// The key the field `key` holds, by the key rule
@@ -528,7 +589,8 @@ mod tests {
             read[2],
             Line::Done(Completion {
                 listed: 14,
-                failed: vec![]
+                failed: vec![],
+                not_taken: vec![],
             })
         );
     }
@@ -984,6 +1046,7 @@ mod tests {
                 what: "github:jdx/mise".into(),
                 why: "HTTP 502".into(),
             }],
+            not_taken: vec![],
         });
         for line in [offer, waits, bare, cursor, done] {
             let written = line.to_json();
@@ -1005,7 +1068,8 @@ mod tests {
                 failed: vec![Failure {
                     what: "github:jdx/mise".into(),
                     why: "HTTP 502".into()
-                }]
+                }],
+                not_taken: vec![],
             }))
         );
         for (line, field) in [
@@ -1015,6 +1079,147 @@ mod tests {
             (r#"{"done": {"listed": 1, "failed": {}}}"#, "done.failed"),
         ] {
             assert_eq!(refused(line).field.as_deref(), Some(field), "{line}");
+        }
+    }
+
+    /// The completion `line` is.
+    fn completion(line: &str) -> Completion {
+        match read_line(line) {
+            Ok(Line::Done(done)) => done,
+            read => panic!("not a completion: {read:?}"),
+        }
+    }
+
+    fn not_taken(key: &str, repository: Option<&str>, version: Option<&str>) -> NotTaken {
+        NotTaken {
+            key: Key::parse(key).unwrap(),
+            repository: repository.map(str::to_string),
+            version: version.map(str::to_string),
+            why: "all that is new in it came of example/site".into(),
+        }
+    }
+
+    #[test]
+    fn a_completion_that_lists_an_item_not_taken() {
+        assert_eq!(
+            completion(
+                r#"{"done": {"listed": 2, "failed": [], "not_taken": [{"key": "release/acme/2.1", "repository": "example/site", "version": "2.1", "why": "all that is new in it came of example/site"}]}}"#
+            ),
+            Completion {
+                listed: 2,
+                failed: vec![],
+                not_taken: vec![not_taken(
+                    "release/acme/2.1",
+                    Some("example/site"),
+                    Some("2.1")
+                )],
+            }
+        );
+    }
+
+    #[test]
+    fn one_item_not_taken_for_two_repositories() {
+        let done = completion(
+            r#"{"done": {"listed": 1, "failed": [], "not_taken": [{"key": "release/acme/2.1", "repository": "example/site", "why": "it came of example/site"}, {"key": "release/acme/2.1", "repository": "example/api", "why": "it came of example/api"}]}}"#,
+        );
+        let read: Vec<(&str, Option<&str>, &str)> = done
+            .not_taken
+            .iter()
+            .map(|item| {
+                (
+                    item.key.as_str(),
+                    item.repository.as_deref(),
+                    item.why.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (
+                    "release/acme/2.1",
+                    Some("example/site"),
+                    "it came of example/site"
+                ),
+                (
+                    "release/acme/2.1",
+                    Some("example/api"),
+                    "it came of example/api"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_item_with_no_repository_and_no_version() {
+        let done = completion(
+            r#"{"done": {"listed": 1, "failed": [], "not_taken": [{"key": "meeting/wispr/m-1", "why": "it was canceled"}]}}"#,
+        );
+        assert_eq!(done.not_taken[0].repository, None);
+        assert_eq!(done.not_taken[0].version, None);
+        assert_eq!(
+            Line::Done(done).to_json(),
+            r#"{"done":{"listed":1,"failed":[],"not_taken":[{"key":"meeting/wispr/m-1","why":"it was canceled"}]}}"#
+        );
+    }
+
+    #[test]
+    fn a_completion_that_lists_none() {
+        let done = completion(r#"{"done": {"listed": 14, "failed": []}}"#);
+        assert_eq!(done.not_taken, []);
+        assert_eq!(
+            Line::Done(done).to_json(),
+            r#"{"done":{"listed":14,"failed":[]}}"#
+        );
+        // `null` counts as absent, as for an offer's optional fields.
+        assert_eq!(
+            completion(r#"{"done": {"listed": 14, "failed": [], "not_taken": null}}"#).not_taken,
+            []
+        );
+    }
+
+    #[test]
+    fn a_written_completion_reads_back_the_same() {
+        let done = Line::Done(Completion {
+            listed: 3,
+            failed: vec![Failure {
+                what: "github:acme".into(),
+                why: "HTTP 502".into(),
+            }],
+            not_taken: vec![
+                not_taken("release/acme/2.1", Some("example/site"), Some("2.1")),
+                not_taken("meeting/wispr/m-1", None, None),
+            ],
+        });
+        let written = done.to_json();
+        assert!(!written.contains('\n'), "{written}");
+        assert_eq!(read_line(&written), Ok(done));
+    }
+
+    #[test]
+    fn a_list_out_of_its_form() {
+        for (list, field) in [
+            ("{}", "done.not_taken"),
+            (r#"["release/acme/2.1"]"#, "done.not_taken[0]"),
+            (r#"[{"why": "x"}]"#, "done.not_taken[0].key"),
+            (
+                r#"[{"key": "moves/x", "why": "x"}]"#,
+                "done.not_taken[0].key",
+            ),
+            (r#"[{"key": "release/acme/2.1"}]"#, "done.not_taken[0].why"),
+            (
+                r#"[{"key": "release/acme/2.1", "why": "x", "repository": 3}]"#,
+                "done.not_taken[0].repository",
+            ),
+            (
+                r#"[{"key": "release/acme/2.1", "why": "x", "version": 3}]"#,
+                "done.not_taken[0].version",
+            ),
+        ] {
+            let malformed = refused(&format!(
+                r#"{{"done": {{"listed": 1, "failed": [], "not_taken": {list}}}}}"#
+            ));
+            assert_eq!(malformed.field.as_deref(), Some(field), "{list}");
         }
     }
 }

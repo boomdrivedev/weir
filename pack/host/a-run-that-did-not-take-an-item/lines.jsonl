@@ -1,0 +1,3 @@
+{"capture": {"key": "release/acme/2.0", "source": "release", "event_at": "2026-10-10T14:02:11Z"}}
+{"cursor": "c-after-two"}
+{"done": {"listed": 2, "failed": [], "not_taken": [{"key": "release/acme/2.1", "repository": "example/site", "version": "2.1", "why": "all that is new in it came of example/site"}]}}

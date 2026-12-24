@@ -344,3 +344,11 @@ With `--json`, where the head's commit is no publish's, `weir schema published` 
 #### Scenario: The answer for a head that no publish made
 - **WHEN** the remote's `beta` head is a commit whose message's first line is `add the license`, and `weir schema published --repository file://<remote> --branch beta --json` runs
 - **THEN** it writes nothing on standard output, one line on standard error naming that commit, and exits 1
+
+### Requirement: The built-in adapters run the same whatever news they are handed
+
+`weir capture folder` and `weir capture meeting` SHALL read no `CAPTURE_NEWS`: a run that is handed one SHALL print the lines, and exit with the code, of a run that is not.
+
+#### Scenario: The folder drop handed a number of news
+- **WHEN** `weir capture folder <dir> --raw-dir <raw>` runs over one folder with `CAPTURE_NEWS` as `4190`, and again without it
+- **THEN** both print the same lines and exit 0
