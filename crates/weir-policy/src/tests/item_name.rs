@@ -23,7 +23,7 @@ fn c9_rule(name: &str) -> Rule {
 
 fn windowed(window: &str) -> Rule {
     let settings = format!(
-        "[[rules]]\nname = \"mornings\"\nwhen = {{ all = [] }}\nperson = \"a look\"\npriority = \"normal\"\nwindow = \"{window}\"\n"
+        "[[rules]]\nname = \"mornings\"\nmatch = {{ all = [] }}\nperson = \"a look\"\npriority = \"normal\"\nwindow = \"{window}\"\n"
     );
     Policy::read(&settings).expect("a policy").rules()[0].clone()
 }

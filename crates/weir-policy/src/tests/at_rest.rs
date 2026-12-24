@@ -43,6 +43,13 @@ fn facts_at_rest_in_their_names_order() {
 }
 
 #[test]
+fn a_recorded_fact_under_a_word_of_a_condition() {
+    let field = r#"any "x""#;
+    let read = Facts::from_fields([field]).expect("a fact at rest");
+    assert_eq!(read.to_fields(), [field]);
+}
+
+#[test]
 fn a_fact_field_out_of_shape() {
     let error = Facts::from_fields(["level patch"]).expect_err("not JSON");
     assert_eq!(error.field, "fact");

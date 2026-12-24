@@ -6,9 +6,15 @@ license.workspace = true
 
 [dependencies]
 weir-cadence = { path = "../weir-cadence" }
+# The one reader of a length of time, for a match's age and a soak's time
+# (a-length-of-time-is-a-whole-number-and-one-unit).
+weir-duration = { path = "../weir-duration" }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The distance between two words, for the closest word that a refusal names
+# (a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused).
+strsim.workspace = true
 toml.workspace = true
 # Reads an RFC 3339 date-time with its offset, the one parse of a soak's
 # start and of a capture's event time.
