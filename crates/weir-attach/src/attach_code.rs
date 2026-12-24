@@ -1,7 +1,7 @@
 //! An attach code as the machine reads it before it sends it:
 //! `bda1.<account>.<id>.<secret>`, which names the account that the
 //! machine attaches to
-//! (flume-host-attach-makes-a-new-key-only-on-the-persons-ask). A code of
+//! (a-machine-attaches-once-through-weir-attach-for-every-tool). A code of
 //! another form, such as one cut short in a paste, is refused before
 //! anything is sent. A code is a secret: it is held in memory that is
 //! wiped, and no words and no debug form hold a part of it

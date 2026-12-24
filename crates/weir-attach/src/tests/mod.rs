@@ -19,6 +19,7 @@ mod attach_machine;
 mod attachment;
 mod bodies;
 mod calls;
+mod copy;
 mod downloads;
 mod drives;
 mod folder;

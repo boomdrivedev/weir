@@ -2,9 +2,7 @@
 //! machine, the choice and the keep of the key, the attach, and the write of
 //! the account's `host.toml`
 //! (a-machine-attaches-once-through-weir-attach-for-every-tool,
-//! an-enrollment-checks-the-host-before-it-sends-the-token,
-//! flume-host-attach-makes-a-new-key-only-on-the-persons-ask,
-//! flume-host-attach-writes-only-host-toml).
+//! an-enrollment-checks-the-host-before-it-sends-the-token).
 
 use std::future::Future;
 use std::os::unix::fs::PermissionsExt;
@@ -420,14 +418,11 @@ async fn unfinished(scene: &Scene, keys: &dyn KeyStore, host: &str) -> Unfinishe
     }
     assert_eq!(scene.bytes("acct-1"), before);
     assert_eq!(scene.key("acct-1").await.unwrap().id(), host);
-    let AttachRefused::NotFinished {
-        why, not_put_back, ..
-    } = refused
-    else {
+    let AttachRefused::NotFinished(unfinished) = refused else {
         panic!("{refused:?}");
     };
-    assert_eq!(not_put_back, None);
-    why
+    assert_eq!(unfinished.not_put_back, None);
+    unfinished.why
 }
 
 #[tokio::test]

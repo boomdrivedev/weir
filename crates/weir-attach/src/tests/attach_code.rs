@@ -1,6 +1,6 @@
 //! An attach code names its account, and one of another form is refused in
 //! words that hold no part of it
-//! (flume-host-attach-makes-a-new-key-only-on-the-persons-ask,
+//! (a-machine-attaches-once-through-weir-attach-for-every-tool,
 //! no-record-of-weirs-holds-a-secret).
 
 use super::sign_in_calls::{attach_code, ATTACH_SECRET};

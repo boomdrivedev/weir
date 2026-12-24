@@ -15,13 +15,13 @@
 //! A key made new takes its place only on the person's ask, or where the
 //! cloud answers the attach that the machine was removed, and is kept only
 //! once the cloud took it
-//! (flume-host-attach-makes-a-new-key-only-on-the-persons-ask). weir acts
+//! (a-machine-attaches-once-through-weir-attach-for-every-tool). weir acts
 //! on the cloud's word `removed` alone: a cloud that takes a removed
 //! machine's key gives the machine back as the host that it was, and
 //! nothing in that answer shows it.
 //!
 //! The attach writes the account's `host.toml` and no other file
-//! (flume-host-attach-writes-only-host-toml). It holds the folder's lock
+//! (a-machine-attaches-once-through-weir-attach-for-every-tool). It holds the folder's lock
 //! from the choice of the key until the file is written, and none while a
 //! person confirms a sign-in.
 //!
@@ -61,7 +61,7 @@ pub const SIGN_IN_FOR: Duration = Duration::from_secs(15 * 60);
 
 /// What a caller writes for [`Step::JoinsAgain`], so that every front door
 /// says one thing
-/// (flume-host-attach-makes-a-new-key-only-on-the-persons-ask).
+/// (a-machine-attaches-once-through-weir-attach-for-every-tool).
 pub const JOINS_AGAIN: &str =
     "This machine was removed from the account. It joins again as a new machine.";
 
@@ -178,19 +178,23 @@ pub enum AttachRefused {
     },
     /// The cloud took the attach, and its key could not be kept or its file
     /// written.
-    NotFinished {
-        /// The host that the cloud took.
-        host: String,
-        /// Its account.
-        account: String,
-        /// The account's `host.toml`, left as it was.
-        file: PathBuf,
-        /// What failed.
-        why: Unfinished,
-        /// Why the key kept before the attach could not be put back, where
-        /// that failed too.
-        not_put_back: Option<KeyError>,
-    },
+    NotFinished(Box<NotFinished>),
+}
+
+/// An attach that the cloud took and the machine did not finish.
+#[derive(Debug)]
+pub struct NotFinished {
+    /// The host that the cloud took.
+    pub host: String,
+    /// Its account.
+    pub account: String,
+    /// The account's `host.toml`, left as it was.
+    pub file: PathBuf,
+    /// What failed.
+    pub why: Unfinished,
+    /// Why the key kept before the attach could not be put back, where that
+    /// failed too.
+    pub not_put_back: Option<KeyError>,
 }
 
 /// What failed once the cloud took an attach.
@@ -319,13 +323,13 @@ pub(crate) async fn attach_machine_within(
     .await;
     if let Err(why) = finished {
         let put_back = kept.filter(|_| replaces);
-        return Err(AttachRefused::NotFinished {
+        return Err(AttachRefused::NotFinished(Box::new(NotFinished {
             host: attachment.host_id,
             account: attachment.account_id,
             file,
             why,
             not_put_back: put_back.and_then(|kept| machine.keys.keep(&name, &kept).err()),
-        });
+        })));
     }
     // The machine is attached. An id key that stays makes a proof that the
     // account needs no more, and the next attach deletes it.
@@ -534,26 +538,27 @@ impl fmt::Display for AttachRefused {
                 f,
                 "the attach code is of the account {asked}, and the cloud answered with the account {named}, so no key was kept and no file was written: take a new code"
             ),
-            AttachRefused::NotFinished {
-                host,
-                account,
-                file,
-                why,
-                not_put_back,
-            } => {
-                write!(
-                    f,
-                    "the cloud took this machine as the host {host} of the account {account}, and {} was not written: {why}. Attach again with a new code",
-                    file.display()
-                )?;
-                match not_put_back {
-                    Some(error) => write!(
-                        f,
-                        "; the key kept for the file before could not be put back: {error}"
-                    ),
-                    None => Ok(()),
-                }
-            }
+            AttachRefused::NotFinished(unfinished) => unfinished.fmt(f),
+        }
+    }
+}
+
+impl fmt::Display for NotFinished {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the cloud took this machine as the host {} of the account {}, and {} was not written: {}. Attach again with a new code",
+            self.host,
+            self.account,
+            self.file.display(),
+            self.why
+        )?;
+        match &self.not_put_back {
+            Some(error) => write!(
+                f,
+                "; the key kept for the file before could not be put back: {error}"
+            ),
+            None => Ok(()),
         }
     }
 }

@@ -35,6 +35,10 @@
 //!   account's `host.toml`. It gives its caller each [`Step`] that a person
 //!   must read, and the proof of each of the host's own drives' joins, and
 //!   [`Answer`] is the one answer that every front door writes.
+//! - [`copy_attachments`] copies another folder's `host.toml` files into the
+//!   host's, each with its keys kept again under its new path, for a host
+//!   attached before its tools read that folder
+//!   (a-hosts-attachment-lies-in-flumes-configuration-folder).
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
@@ -138,6 +142,7 @@ mod attach_code;
 mod attach_machine;
 mod attachment;
 mod calls;
+mod copy;
 mod downloads;
 mod drives;
 mod error;
@@ -166,14 +171,15 @@ mod uploads;
 
 pub use answer::{Answer, AnswerDrive};
 pub use attach_machine::{
-    attach_machine, AttachRefused, Attached, Login, Machine, Step, Unfinished, JOINS_AGAIN,
-    SIGN_IN_FOR,
+    attach_machine, AttachRefused, Attached, Login, Machine, NotFinished, Step, Unfinished,
+    JOINS_AGAIN, SIGN_IN_FOR,
 };
 pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
     Refusal, ATTACH_LINE, FORMAT, LEDGER,
 };
 pub use calls::{attach, ForgeToken};
+pub use copy::{copy_attachments, CopyEnd, CopyRefused, FileCopy, NotCopied};
 pub use downloads::{file_downloads, Download, FileDownload, FileDownloads};
 pub use drives::{
     is_drive_id, read_host_drives, read_own_drives, DriveAccount, HostDrives, KeptDrive, OwnDrive,

@@ -17,7 +17,7 @@ use super::sign_in_calls::{
 use super::worker::{Answer as Given, Worker};
 use crate::{
     Answer, AttachRefused, Attached, Attachment, AttachmentError, Drive, FolderError, IdKeyError,
-    KeyError, KeyName, KeyStore, Login, Origin, Step, Unfinished,
+    KeyError, KeyName, KeyStore, Login, NotFinished, Origin, Step, Unfinished,
 };
 
 #[test]
@@ -129,12 +129,14 @@ fn one_of_each() -> Vec<AttachRefused> {
         path: file.clone(),
         error: std::io::Error::other("the disk is full"),
     };
-    let unfinished = |why, not_put_back| AttachRefused::NotFinished {
-        host: rfc_8032_key().id(),
-        account: "acct-1".into(),
-        file: file.clone(),
-        why,
-        not_put_back,
+    let unfinished = |why, not_put_back| {
+        AttachRefused::NotFinished(Box::new(NotFinished {
+            host: rfc_8032_key().id(),
+            account: "acct-1".into(),
+            file: file.clone(),
+            why,
+            not_put_back,
+        }))
     };
     let not_kept = || KeyError::NotGivenBack(file.clone());
     vec![
