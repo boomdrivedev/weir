@@ -21,6 +21,7 @@ Before the first task, read whether `each-condition-is-written-under-match` has 
 - [x] 3.2 A guard's `older` in `guard.rs` is read by the same function, and the doc of `Test::Older` in `crates/weir-engine/src/guard.rs` names the five units. `src/tests/statechart.rs` holds `an_older_that_is_no_duration`, `an_older_of_days` and `an_older_of_more_than_one_part`. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run kinds:test-files -- an_older` passes.
 - [x] 3.3 The pack's case `pack/kinds/a-declaration-checked-whole/case.toml` holds `is not a whole number and one unit` as the reason for its `quiet`. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run kinds:test-files -- tests::pack` passes.
 - [x] 3.4 Run `devenv shell -- treefmt` over the files touched, and mend what clippy finds in `weir-kinds`. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run kinds:lint` passes.
+- [x] 3.5 The doc of `Test::Older` in `crates/weir-engine/src/guard.rs` says "a whole number and one of `s`, `m`, `h`, `d` or `w`", so that no file under the engine's `src` names a reader's object. True when `devenv shell -- sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form -- moon run engine:test` passes.
 
 ## 4. Policies
 
