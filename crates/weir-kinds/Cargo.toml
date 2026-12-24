@@ -16,6 +16,9 @@ weir-engine = { path = "../weir-engine" }
 # The one reader of a length of time, for a stage's quiet time and a
 # guard's age (a-length-of-time-is-a-whole-number-and-one-unit).
 weir-duration = { path = "../weir-duration" }
+# The one rule of the closest word, for the key to write in an unknown
+# key's place (a-rule-two-tools-apply-has-one-owner).
+weir-policy = { path = "../weir-policy" }
 
 [dev-dependencies]
 # Generates the inputs of the crate's property tests

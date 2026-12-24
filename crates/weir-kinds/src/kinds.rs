@@ -16,7 +16,7 @@ use crate::repeat::Repeat;
 use crate::statechart::{read_statechart_kind, StatechartKind, STAGES_AND_REGIONS};
 
 /// The fields of a kind the format names; every other key is a section.
-const KIND_FIELDS: [&str; 10] = [
+pub(crate) const KIND_FIELDS: [&str; 10] = [
     "version",
     "branch",
     "starts_unready",
@@ -51,7 +51,7 @@ const DECLARING_FIELDS: [&str; 10] = [
 ];
 
 /// The fields of a stage the format names; every other key is a section.
-const STAGE_FIELDS: [&str; 13] = [
+pub(crate) const STAGE_FIELDS: [&str; 13] = [
     "name",
     "prompt",
     "standing",

@@ -311,11 +311,12 @@ pub(crate) fn quoted(text: &str) -> String {
 }
 
 /// The one of `words` closest to `written`, none where none is close: at
-/// most one edit for each three letters written, and at least one.
-pub(crate) fn closest<'a>(
-    written: &str,
-    words: impl IntoIterator<Item = &'a str>,
-) -> Option<&'a str> {
+/// most one edit for each three letters written, and at least one. An edit
+/// adds, drops or changes a letter, or swaps two neighbours, and of two as
+/// close the first is given. weir-kinds suggests a kind's key by it too
+/// (a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused,
+/// a-rule-two-tools-apply-has-one-owner).
+pub fn closest<'a>(written: &str, words: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let most = (written.chars().count() / 3).max(1);
     words
         .into_iter()

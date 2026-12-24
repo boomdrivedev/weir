@@ -59,6 +59,18 @@
 //! (a-kind-names-its-change-reader-by-the-plugin-that-gives-it,
 //! weir-resolves-no-kind-name-and-checks-no-agent-setting).
 //!
+//! A kind of either format that reads gives, by its `unknown_keys`, every
+//! key of its tables that the format does not name, each an [`UnknownKey`]:
+//! the table that holds it, whether it is a table itself, and the key to
+//! write in its place, where the format has one. [`KindSettings`] and
+//! [`PackageKind`] give theirs too. weir refuses none of them: the tool
+//! that runs the kind refuses each but `doc` and `note`, and passes over a
+//! table with no suggestion, which is another tool's
+//! (a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused). A
+//! key of a state's `params` is on no list, since a template's parameters
+//! are their reader's
+//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+//!
 //! A read depends on the text alone and changes nothing
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone). Which
 //! declaration a kind's name resolves to, among a tool's own, a
@@ -121,6 +133,7 @@ mod policy;
 mod refusal;
 mod repeat;
 mod statechart;
+mod unknown;
 
 pub use deliverable::Deliverable;
 pub use elaboration::{read_elaboration, Elaboration};
@@ -138,6 +151,7 @@ pub use statechart::{Join, ParamAgents, Params, StatechartKind};
 /// (the-kind-format-is-weirs-and-read-through-weir-kinds-alone), so that a
 /// caller reads them with the same version.
 pub use toml;
+pub use unknown::UnknownKey;
 /// The engine's crate, whose types a statechart kind's statechart is read
 /// into (a-statechart-kind-is-read-by-read-kinds-and-checked-whole), so
 /// that a caller names the same version.
