@@ -12,11 +12,11 @@ use serde_json::json;
 use std::time::Duration;
 use weir_duration::{parse_duration, DurationOptions};
 
-/// The match a rule's `when` spells.
-fn when(when: &str) -> Match {
-    let settings = format!("[[rules]]\nname = \"r\"\nwhen = {when}\ndrop = \"a reason\"\n");
-    let policy = Policy::read(&settings).unwrap_or_else(|error| panic!("{when}: {error}"));
-    policy.rules()[0].when.clone()
+/// The condition a rule's `match` spells.
+fn condition(spelled: &str) -> Match {
+    let settings = format!("[[rules]]\nname = \"r\"\nmatch = {spelled}\ndrop = \"a reason\"\n");
+    let policy = Policy::read(&settings).unwrap_or_else(|error| panic!("{spelled}: {error}"));
+    policy.rules()[0].condition.clone()
 }
 
 fn time(text: &str) -> Duration {
@@ -44,9 +44,9 @@ fn soaks(json: serde_json::Value) -> Soaks {
     Soaks::stated(&json).expect("stated soaks")
 }
 
-/// When `when` holds over `facts`, with no soaks, at the scenarios' time.
-fn over(when: &Match, facts: &Facts) -> Holds {
-    when.holds(facts, &Soaks::new(), now())
+/// When `condition` holds over `facts`, with no soaks, at the scenarios' time.
+fn over(condition: &Match, facts: &Facts) -> Holds {
+    condition.holds(facts, &Soaks::new(), now())
 }
 
 #[test]
@@ -72,18 +72,12 @@ domains = ["initech.com"]
         Some(&[Value::Bool(false), Value::Bool(true)][..])
     );
     for (spelled, holds) in [
-        (r#"{ fact = "attendee.client", is = true }"#, Holds::Now),
-        (r#"{ fact = "attendee.client", is = false }"#, Holds::Now),
-        (
-            r#"{ fact = "attendee.org", in = ["Umbrella", "Globex"] }"#,
-            Holds::Now,
-        ),
-        (
-            r#"{ fact = "attendee.org", in = ["Umbrella"] }"#,
-            Holds::Never,
-        ),
+        (r#"{ "attendee.client" = true }"#, Holds::Now),
+        (r#"{ "attendee.client" = false }"#, Holds::Now),
+        (r#"{ "attendee.org" = ["Umbrella", "Globex"] }"#, Holds::Now),
+        (r#"{ "attendee.org" = ["Umbrella"] }"#, Holds::Never),
     ] {
-        assert_eq!(over(&when(spelled), &joined), holds, "{spelled}");
+        assert_eq!(over(&condition(spelled), &joined), holds, "{spelled}");
     }
 }
 
@@ -92,14 +86,14 @@ fn contains_evens_case() {
     let mut facts = Facts::new();
     facts.push("title", Value::Text("Daily Stand-up".into()));
     for (spelled, holds) in [
-        (r#"{ fact = "title", contains = "stand-up" }"#, Holds::Now),
-        (r#"{ fact = "title", contains = "STAND-UP" }"#, Holds::Now),
-        (r#"{ fact = "title", contains = "retro" }"#, Holds::Never),
+        (r#"{ title = { contains = "stand-up" } }"#, Holds::Now),
+        (r#"{ title = { contains = "STAND-UP" } }"#, Holds::Now),
+        (r#"{ title = { contains = "retro" } }"#, Holds::Never),
         // A fact absent holds no comparison.
-        (r#"{ fact = "level", contains = "" }"#, Holds::Never),
-        (r#"{ fact = "level", is = "patch" }"#, Holds::Never),
+        (r#"{ level = { contains = "" } }"#, Holds::Never),
+        (r#"{ level = "patch" }"#, Holds::Never),
     ] {
-        assert_eq!(over(&when(spelled), &facts), holds, "{spelled}");
+        assert_eq!(over(&condition(spelled), &facts), holds, "{spelled}");
     }
 }
 
@@ -107,13 +101,13 @@ fn contains_evens_case() {
 fn exists_false_on_a_fact_not_stated() {
     let facts = Facts::stated(&json!({"length": 900})).expect("stated facts");
     for (spelled, holds) in [
-        (r#"{ fact = "level", exists = false }"#, Holds::Now),
-        (r#"{ fact = "level", exists = true }"#, Holds::Never),
-        (r#"{ fact = "length", exists = true }"#, Holds::Now),
+        (r#"{ level = { exists = false } }"#, Holds::Now),
+        (r#"{ level = { exists = true } }"#, Holds::Never),
+        (r#"{ length = { exists = true } }"#, Holds::Now),
         // 900 and 900.0 are one number.
-        (r#"{ fact = "length", is = 900.0 }"#, Holds::Now),
+        (r#"{ length = 900.0 }"#, Holds::Now),
     ] {
-        assert_eq!(over(&when(spelled), &facts), holds, "{spelled}");
+        assert_eq!(over(&condition(spelled), &facts), holds, "{spelled}");
     }
 }
 
@@ -134,17 +128,20 @@ fn older_than_a_span() {
         (r#"{ older = "119m" }"#, Holds::Now),
         (r#"{ older = "1d" }"#, Holds::Never),
     ] {
-        assert_eq!(over(&when(spelled), &facts), holds, "{spelled}");
+        assert_eq!(over(&condition(spelled), &facts), holds, "{spelled}");
     }
     // No event time, or one after the time given, is past no span.
     assert_eq!(
-        over(&when(r#"{ older = "0m" }"#), &Facts::new()),
+        over(&condition(r#"{ older = "0m" }"#), &Facts::new()),
         Holds::Never
     );
     let later = event_at("2026-12-16T10:00:00Z");
-    assert_eq!(over(&when(r#"{ older = "0m" }"#), &later), Holds::Never);
     assert_eq!(
-        over(&when(r#"{ not = { older = "1h" } }"#), &Facts::new()),
+        over(&condition(r#"{ older = "0m" }"#), &later),
+        Holds::Never
+    );
+    assert_eq!(
+        over(&condition(r#"{ not = { older = "1h" } }"#), &Facts::new()),
         Holds::Now
     );
 }
@@ -153,8 +150,8 @@ fn older_than_a_span() {
 fn an_empty_all_holds_and_an_empty_any_does_not() {
     let some = Facts::stated(&json!({"level": "patch"})).expect("stated facts");
     for facts in [Facts::new(), some] {
-        assert_eq!(over(&when("{ all = [] }"), &facts), Holds::Now);
-        assert_eq!(over(&when("{ any = [] }"), &facts), Holds::Never);
+        assert_eq!(over(&condition("{ all = [] }"), &facts), Holds::Now);
+        assert_eq!(over(&condition("{ any = [] }"), &facts), Holds::Never);
     }
 }
 
@@ -217,6 +214,29 @@ fn a_soak_past_every_date_holds_at_no_time() {
     assert_eq!(longest.holds(&Facts::new(), &soaks, now()), Holds::Never);
 }
 
+#[test]
+fn a_soak_beside_a_fact() {
+    let patches =
+        condition(r#"{ level = "patch", installation = "production", soak_time = "1d" }"#);
+    // The soak started an hour before the time given.
+    let soaks = soaks(json!({"production": "2026-12-16T08:00:00Z"}));
+    for (level, holds) in [
+        ("patch", Holds::At(at("2026-12-17T08:00:00Z"))),
+        ("major", Holds::Never),
+    ] {
+        let facts = Facts::stated(&json!({ "level": level })).expect("stated facts");
+        assert_eq!(patches.holds(&facts, &soaks, now()), holds, "{level}");
+    }
+}
+
+#[test]
+fn an_installation_with_no_soak_time_is_a_fact() {
+    let facts = Facts::stated(&json!({"installation": "production"})).expect("stated facts");
+    let production = condition(r#"{ installation = "production" }"#);
+    assert_eq!(over(&production, &facts), Holds::Now);
+    assert_eq!(over(&production, &Facts::new()), Holds::Never);
+}
+
 /// The capture of the scenarios of two soaks.
 fn two_soaks() -> Soaks {
     soaks(json!({
@@ -253,10 +273,7 @@ fn two_soaks_under_any_wait_for_the_earlier() {
 fn a_fact_that_does_not_hold_ends_the_wait_of_an_all() {
     let facts = Facts::stated(&json!({"level": "patch"})).expect("stated facts");
     let soaks = soaks(json!({"production": "2026-12-14T09:00:00Z"}));
-    let major = Match::All(vec![
-        when(r#"{ fact = "level", is = "major" }"#),
-        soak("production", "7d"),
-    ]);
+    let major = condition(r#"{ level = "major", installation = "production", soak_time = "7d" }"#);
     assert_eq!(major.holds(&facts, &soaks, now()), Holds::Never);
 }
 
@@ -264,7 +281,7 @@ fn a_fact_that_does_not_hold_ends_the_wait_of_an_all() {
 fn the_captures_older_never_waits() {
     let facts = event_at("2026-12-14T09:00:00Z");
     let soaks = soaks(json!({"production": "2026-12-14T09:00:00Z"}));
-    let old = Match::All(vec![when(r#"{ older = "30d" }"#), soak("production", "1d")]);
+    let old = condition(r#"{ older = "30d", installation = "production", soak_time = "1d" }"#);
     assert_eq!(old.holds(&facts, &soaks, now()), Holds::Never);
 }
 

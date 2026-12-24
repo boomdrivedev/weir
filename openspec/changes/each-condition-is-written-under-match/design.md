@@ -88,7 +88,7 @@ A refusal is a `SettingsError`, as today: `field`, the path of the wrong key, an
 
 - The refusal of the old form gives the reader's own fact and values, where the table holds `fact`, a text that is a fact's name, and exactly one of the four tests in its right shape. Otherwise it gives the example `level = "patch"`. It never reads the old form as a condition.
 - A test table of both `contains` and `exists`, or of neither, is refused at the fact.
-- Close means at most one edit for each three letters of the word written, and at least one, by `strsim::osa_distance`. The words compared are those of the place: a rule's keys, the two tests, or the facts whose names are fixed. `unnamed` in `people.rs` takes the same help, so a person's or an org's misspelled key names the right one too. `strsim` is MIT, is in `Cargo.lock` already and has no dependency. Not taken: an edit distance of our own.
+- Close means at most one edit for each three letters of the word written, and at least one, by `strsim::osa_distance`. The words compared are those of the place: a rule's keys, the two tests, or the facts whose names are fixed with the words that start a condition. A fact's name in capitals is answered with the same in lowercase, as `Level` with `level`. `unnamed` in `people.rs` takes the same help, so a person's or an org's misspelled key names the right one too. `strsim` is MIT, is in `Cargo.lock` already and has no dependency. Not taken: an edit distance of our own.
 - A path quotes each key that TOML would quote. `path` in `people.rs` does it, for every field.
 
 A stated fact's name is a source's to choose, so `levle = "patch"` is a condition on a fact named `levle`, and nothing here can call it wrong.

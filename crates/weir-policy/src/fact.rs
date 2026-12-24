@@ -171,6 +171,19 @@ pub(crate) fn is_text(name: &str) -> bool {
     TEXTS.contains(&name)
 }
 
+/// Each fact whose name is fixed: the read ones, the joined ones and the
+/// offer's own fields. A stated fact's name is its source's to choose.
+pub(crate) fn fixed_names() -> Vec<String> {
+    let joined = WHOM
+        .into_iter()
+        .flat_map(|whom| JOINED.map(|fact| format!("{whom}.{fact}")));
+    READ.into_iter()
+        .chain(OWN_FIELDS)
+        .map(String::from)
+        .chain(joined)
+        .collect()
+}
+
 /// The sort the name `name` spells, or none where it spells none.
 pub fn sort(name: &str) -> Option<Sort> {
     if READ.contains(&name) {
