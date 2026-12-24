@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 197,
+  "branch": "bolt/a-record-can-be-marked-safe-to-skip",
+  "head": "a559ea6ca1836e83f338757feb167ec0d382d105",
+  "from": {
+    "agent": "change/weirs-check-of-a-records-form-takes-the-mark",
+    "worktree": "change/weirs-check-of-a-records-form-takes-the-mark",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weirs-check-of-a-records-form-takes-the-mark",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T00:16:41Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "24b8caccba8bab9adaa0359e9bf624f84519f3fe",
+    "on": "98e8beb7d041ec8541a1b4e5b7c1c643b967d451",
+    "submissions": [
+      197
+    ]
+  },
+  "result": "passed",
+  "landed_as": "1bf169bc682b2f5d6fc1433bcf25bcfa0ea708cd",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 932000,
+  "span": "00-6ceb54784005d4f77f474c2779e349eb-c37729c29f762aa0-01"
+}

@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-record-can-be-marked-safe-to-skip",
+  "log": "sluice/log@1",
+  "base": "1bf169bc682b2f5d6fc1433bcf25bcfa0ea708cd",
+  "verified": true,
+  "covered_by": {
+    "at": "1bf169bc682b2f5d6fc1433bcf25bcfa0ea708cd",
+    "result": "passed",
+    "ran": 4,
+    "replayed": 80
+  },
+  "window": 4,
+  "next_place": 5,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "1bf169bc682b2f5d6fc1433bcf25bcfa0ea708cd",
+  "made_from": "main",
+  "kept": "2026-12-24T00:32:24Z",
+  "pool_starts": {
+    "forge": [
+      6,
+      3,
+      5
+    ]
+  }
+}
