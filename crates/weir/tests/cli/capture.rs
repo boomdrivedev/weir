@@ -7,6 +7,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use weir_capture::declaration::CAPTURE_NEWS;
 use weir_capture::{content_hash, read_line, Completion, Line};
 
 fn weir(args: &[&str]) -> Output {
@@ -69,6 +70,30 @@ fn the_folder_drop_through_the_command() {
             failed: vec![]
         })
     );
+}
+
+/// An event's number changes nothing of a run of an adapter that does not
+/// read it (a-channels-move-runs-each-source-that-reads-it-within-a-minute).
+#[test]
+fn the_folder_drop_handed_a_number_of_news() {
+    let (_top, dir) = folder("drop", &[("a.txt", b"a"), ("b.txt", b"b")]);
+    let run = |news: Option<&str>| {
+        let raw = tempfile::tempdir().unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_weir"));
+        command
+            .args(["capture", "folder", path(&dir), "--raw-dir"])
+            .arg(raw.path())
+            .env_remove(CAPTURE_NEWS);
+        if let Some(news) = news {
+            command.env(CAPTURE_NEWS, news);
+        }
+        let output = command.output().expect("the weir binary runs");
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        stdout_lines(&output)
+    };
+    let handed = run(Some("4190"));
+    assert_eq!(handed.len(), 3, "{handed:?}");
+    assert_eq!(handed, run(None));
 }
 
 #[test]

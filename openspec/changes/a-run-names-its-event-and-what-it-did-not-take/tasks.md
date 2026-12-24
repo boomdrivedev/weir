@@ -5,7 +5,7 @@ One agent works these in order, reading this change (proposal, design, specs). A
 ## 1. The call names the event
 
 - [x] 1.1 In `crates/weir-capture/src/declaration.rs`, add `CAPTURE_NEWS`, the third argument `news: Option<u64>` of `Declaration::invocation` and the field `Invocation::news` (design, decisions 1 and 2), with the docs of the module, of both types and of `Declaration::news` saying what a host hands and when it hands none, and the crate's doc in `src/lib.rs` naming the event. Pass none in `crates/weir/examples/pack-host/main.rs` and in the tests that stand. Add the tests `a_run_for_an_event_of_the_news`, `a_run_on_its_schedule` and `an_event_for_an_adapter_that_names_no_news`; `a_run_of_an_adapter_with_news` holds its scenario with no number. True when `devenv shell -- sluice exec bolt/a-run-knows-its-news-and-says-what-it-left -- moon run capture:test-files -- declaration::tests` passes.
-- [ ] 1.2 Add `the_folder_drop_handed_a_number_of_news` to `crates/weir/tests/cli/capture.rs`: the program run over one folder with `CAPTURE_NEWS` as `4190` and without it prints the same lines and exits 0. True when `devenv shell -- sluice exec bolt/a-run-knows-its-news-and-says-what-it-left -- moon run weir:test-files -- the_folder_drop_handed_a_number_of_news` passes.
+- [x] 1.2 Add `the_folder_drop_handed_a_number_of_news` to `crates/weir/tests/cli/capture.rs`: the program run over one folder with `CAPTURE_NEWS` as `4190` and without it prints the same lines and exits 0. True when `devenv shell -- sluice exec bolt/a-run-knows-its-news-and-says-what-it-left -- moon run weir:test-files -- the_folder_drop_handed_a_number_of_news` passes.
 
 ## 2. The completion lists what the run did not take
 
