@@ -185,40 +185,40 @@ An offer's `wait` SHALL be an object of `rule`, a rule's name as a policy spells
 - **WHEN** an offer names a wait and holds an own excerpt
 - **THEN** it is refused with its key, naming `excerpt`
 
-### Requirement: A declaration can name the store whose news runs its adapter
+### Requirement: A declaration can name the store that triggers its adapter
 
-An adapter's declaration MAY hold `news`, the name of the tool's store whose news runs the adapter: 1 to 32 lowercase letters and digits, starting with a letter. A declaration that leaves it out SHALL be read with none. A `news` that is not such a name SHALL refuse the declaration, naming `adapter.<name>.news`. The field SHALL change nothing of the command line or the environment of a run that is handed no number of its news.
+An adapter's declaration MAY hold `trigger`, the name of the tool's store whose events make the adapter run at once: 1 to 32 lowercase letters and digits, starting with a letter. A declaration that leaves it out SHALL be read with none. A `trigger` that is not such a name SHALL refuse the declaration, naming `adapter.<name>.trigger`. The field SHALL change nothing of the command line or the environment of a run that is handed no number of a trigger.
 
 #### Scenario: A declaration that names a store
-- **WHEN** `[adapter.versions]` with `command = ["versions", "capture"]`, `config = "config.schema.json"`, `secrets = []` and `news = "notes"` is read
-- **THEN** the declaration of `versions` holds the news of `notes`
+- **WHEN** `[adapter.versions]` with `command = ["versions", "capture"]`, `config = "config.schema.json"`, `secrets = []` and `trigger = "notes"` is read
+- **THEN** the declaration of `versions` holds `notes` as the store that triggers it
 
 #### Scenario: A declaration that names no store
-- **WHEN** a declaration with `command`, `config` and `secrets` and no `news` is read
-- **THEN** it is read, with no news
+- **WHEN** a declaration with `command`, `config` and `secrets` and no `trigger` is read
+- **THEN** it is read, with no trigger
 
-#### Scenario: A news out of its form
-- **WHEN** `[adapter.x]` holds, beside its three fields, `news` as `""`, `"Notes"`, `"notes_local"`, `"7notes"`, a name of 33 letters, `["notes"]` or `true`
-- **THEN** each is refused, naming `adapter.x.news`
+#### Scenario: A trigger out of its form
+- **WHEN** `[adapter.x]` holds, beside its three fields, `trigger` as `""`, `"Notes"`, `"notes_local"`, `"7notes"`, a name of 33 letters, `["notes"]` or `true`
+- **THEN** each is refused, naming `adapter.x.trigger`
 
-#### Scenario: A run of an adapter with news
-- **WHEN** a run that is handed no number of its news is formed from each of two declarations that differ only in their `news`
+#### Scenario: A run of an adapter with a trigger
+- **WHEN** a run that is handed no number of a trigger is formed from each of two declarations that differ only in their `trigger`
 - **THEN** the two runs have the same command line and the same environment
 
-### Requirement: A run can be handed the number of its news
+### Requirement: A run can be handed the number of its trigger
 
-A run of an adapter whose declaration names `news` MAY be handed the number of the event, of the store that `news` names, that it runs for. Its environment SHALL then name `CAPTURE_NEWS` too, whose value is that number in decimal digits, and its command line SHALL be the same as without it. A run that is handed no number, or whose declaration names no `news`, SHALL name no `CAPTURE_NEWS`.
+A run of an adapter whose declaration names `trigger` MAY be handed the number of the event, of the store that `trigger` names, that triggered it. Its environment SHALL then name `CAPTURE_TRIGGER` too, whose value is that number in decimal digits, and its command line SHALL be the same as without it. A run that is handed no number, or whose declaration names no `trigger`, SHALL name no `CAPTURE_TRIGGER`.
 
-#### Scenario: A run for an event of the news
-- **WHEN** a run of `versions`, whose declaration names the news of `notes` and the secret `VERSIONS_TOKEN`, is formed with raw place `/r/1`, cursor `c9` and the event 4190
-- **THEN** its command line is `versions capture --raw-dir /r/1 --cursor c9`, its environment names `CAPTURE_CONFIG`, `CAPTURE_NEWS` and `VERSIONS_TOKEN`, and the value of `CAPTURE_NEWS` is `4190`
+#### Scenario: A run that an event triggered
+- **WHEN** a run of `versions`, whose declaration names the trigger `notes` and the secret `VERSIONS_TOKEN`, is formed with raw place `/r/1`, cursor `c9` and the event 4190
+- **THEN** its command line is `versions capture --raw-dir /r/1 --cursor c9`, its environment names `CAPTURE_CONFIG`, `CAPTURE_TRIGGER` and `VERSIONS_TOKEN`, and the value of `CAPTURE_TRIGGER` is `4190`
 
 #### Scenario: A run on its schedule
 - **WHEN** a run of the same declaration is formed with no event
-- **THEN** its environment names `CAPTURE_CONFIG` and `VERSIONS_TOKEN` alone, and it gives no value of `CAPTURE_NEWS`
+- **THEN** its environment names `CAPTURE_CONFIG` and `VERSIONS_TOKEN` alone, and it gives no value of `CAPTURE_TRIGGER`
 
-#### Scenario: An event for an adapter that names no news
-- **WHEN** a run is formed with the event 4190 from a declaration that names no `news`
+#### Scenario: An event for an adapter that names no trigger
+- **WHEN** a run is formed with the event 4190 from a declaration that names no `trigger`
 - **THEN** it is the same run as one formed with no event
 
 ### Requirement: A completion can list what the run did not take

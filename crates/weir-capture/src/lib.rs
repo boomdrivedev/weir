@@ -10,9 +10,8 @@
 //! alone reads, never `take`
 //! (an-import-is-written-by-the-import-operation-alone); the key rule
 //! (one-event-has-one-key-everywhere); an adapter's declaration, its
-//! configuration's schema, the store whose news runs it, and how a run is
-//! started: its command line, and the number of the event of the news that
-//! it is for
+//! configuration's schema, the store that triggers it, and how a run is
+//! started: its command line, and the number of the event that triggered it
 //! (a-channels-move-runs-each-source-that-reads-it-within-a-minute); the
 //! sha256 content hash the built-in adapters key files by
 //! (the-built-in-adapters-speak-the-contract-like-any-adapter); the cut of

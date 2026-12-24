@@ -9,7 +9,7 @@
 //!
 //! And the one form of a store's name, the other half of a store's id: 1
 //! to 32 lowercase letters and digits, starting with a letter, as the cloud
-//! accepts it. A store's opening and an adapter's declaration of its news
+//! accepts it. A store's opening and an adapter's declaration of its trigger
 //! take that one form (a-rule-two-tools-apply-has-one-owner).
 
 use std::fmt;
