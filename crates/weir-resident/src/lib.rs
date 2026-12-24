@@ -158,8 +158,21 @@
 //!   no-record-of-weirs-holds-a-secret,
 //!   no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 //!
+//! - **The registry statement** ([`registry_statement`]): the statement
+//!   with which a program signs its host in to the cloud's registry, which
+//!   `weir-attach` forms with the host's key, for each ask that a tool's
+//!   socket takes. Each is for the `host.toml` that the tool names and the
+//!   origin that the ask names, and is signed at the system clock's time of
+//!   its ask. The crate keeps no statement and no key between two asks
+//!   (a-host-signs-in-to-the-registry-with-its-key-and-a-job-with-githubs-token,
+//!   a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach,
+//!   no-record-of-weirs-holds-a-secret).
+//!
 //! A restart in place, the folder of the socket and a client's start of its
-//! resident stay each tool's: they call the version and the run.
+//! resident stay each tool's: they call the version and the run. A tool's
+//! socket code calls the registry statement too: it reads the ask and
+//! writes the answer in a form of the tool's
+//! (residents-speak-json-lines-over-a-unix-socket).
 //!
 //! The crate names no tool: the tool gives its store's name, its data
 //! folder and its state folder, its schema and the store as the cloud
@@ -176,6 +189,7 @@ pub mod health;
 pub mod kit;
 pub mod ledger_head;
 pub mod registry;
+pub mod registry_statement;
 pub mod restored;
 pub mod run;
 pub mod serve;

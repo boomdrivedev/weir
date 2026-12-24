@@ -37,6 +37,7 @@ mod names;
 mod origin;
 mod policy;
 mod refusals;
+mod registry_statement;
 mod resolve;
 mod retry;
 mod runs;
