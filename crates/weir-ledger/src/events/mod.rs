@@ -26,6 +26,8 @@ pub const NAMES: &[&str] = &[
     "v2.MachineKeyRevoked",
     "v3.DriveAccessGranted",
     "v3.DriveAccessRemoved",
+    "v3.DriveRetired",
+    "v3.DriveRetirementAsked",
     "v3.HostKeyRegistered",
     "v3.LocalDomainJoined",
     "v3.TeamMade",
@@ -76,6 +78,8 @@ pub enum Event {
     MachineKeyRevoked(v2::MachineKeyRevoked),
     DriveAccessGranted(v3::DriveAccessGranted),
     DriveAccessRemoved(v3::DriveAccessRemoved),
+    DriveRetired(v3::DriveRetired),
+    DriveRetirementAsked(v3::DriveRetirementAsked),
     V3HostKeyRegistered(v3::HostKeyRegistered),
     LocalDomainJoined(v3::LocalDomainJoined),
     TeamMade(v3::TeamMade),
@@ -174,6 +178,16 @@ impl ::std::convert::From<v3::DriveAccessRemoved> for Event {
         Event::DriveAccessRemoved(event)
     }
 }
+impl ::std::convert::From<v3::DriveRetired> for Event {
+    fn from(event: v3::DriveRetired) -> Self {
+        Event::DriveRetired(event)
+    }
+}
+impl ::std::convert::From<v3::DriveRetirementAsked> for Event {
+    fn from(event: v3::DriveRetirementAsked) -> Self {
+        Event::DriveRetirementAsked(event)
+    }
+}
 impl ::std::convert::From<v3::HostKeyRegistered> for Event {
     fn from(event: v3::HostKeyRegistered) -> Self {
         Event::V3HostKeyRegistered(event)
@@ -234,6 +248,8 @@ impl Event {
             Event::MachineKeyRevoked(_) => "v2.MachineKeyRevoked",
             Event::DriveAccessGranted(_) => "v3.DriveAccessGranted",
             Event::DriveAccessRemoved(_) => "v3.DriveAccessRemoved",
+            Event::DriveRetired(_) => "v3.DriveRetired",
+            Event::DriveRetirementAsked(_) => "v3.DriveRetirementAsked",
             Event::V3HostKeyRegistered(_) => "v3.HostKeyRegistered",
             Event::LocalDomainJoined(_) => "v3.LocalDomainJoined",
             Event::TeamMade(_) => "v3.TeamMade",
@@ -264,6 +280,8 @@ impl Event {
             Event::MachineKeyRevoked(_) => 2,
             Event::DriveAccessGranted(_) => 3,
             Event::DriveAccessRemoved(_) => 3,
+            Event::DriveRetired(_) => 3,
+            Event::DriveRetirementAsked(_) => 3,
             Event::V3HostKeyRegistered(_) => 3,
             Event::LocalDomainJoined(_) => 3,
             Event::TeamMade(_) => 3,
@@ -295,6 +313,8 @@ impl Event {
             Event::MachineKeyRevoked(event) => ::serde_json::to_value(event),
             Event::DriveAccessGranted(event) => ::serde_json::to_value(event),
             Event::DriveAccessRemoved(event) => ::serde_json::to_value(event),
+            Event::DriveRetired(event) => ::serde_json::to_value(event),
+            Event::DriveRetirementAsked(event) => ::serde_json::to_value(event),
             Event::V3HostKeyRegistered(event) => ::serde_json::to_value(event),
             Event::LocalDomainJoined(event) => ::serde_json::to_value(event),
             Event::TeamMade(event) => ::serde_json::to_value(event),
@@ -415,6 +435,16 @@ impl Event {
                     .map(Event::DriveAccessRemoved)
                     .map_err(|_| unread())
             }
+            "v3.DriveRetired" => {
+                ::serde_json::from_value(args)
+                    .map(Event::DriveRetired)
+                    .map_err(|_| unread())
+            }
+            "v3.DriveRetirementAsked" => {
+                ::serde_json::from_value(args)
+                    .map(Event::DriveRetirementAsked)
+                    .map_err(|_| unread())
+            }
             "v3.HostKeyRegistered" => {
                 ::serde_json::from_value(args)
                     .map(Event::V3HostKeyRegistered)
@@ -517,6 +547,12 @@ impl Event {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::DriveAccessRemoved(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::DriveRetired(event) => {
+                    ::livestore_schema::EventInput::from(event.clone())
+                }
+                Event::DriveRetirementAsked(event) => {
                     ::livestore_schema::EventInput::from(event.clone())
                 }
                 Event::V3HostKeyRegistered(event) => {

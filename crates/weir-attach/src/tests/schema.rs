@@ -1,6 +1,6 @@
 //! The calls' bodies, defined by the published schema of calls
 //! `calls/host` at the commit weir pins, whose folder weir's shell names in
-//! `WEIR_PUBLISHED_SCHEMAS`: each body of version 4, the version whose
+//! `WEIR_PUBLISHED_SCHEMAS`: each body of version 7, the version whose
 //! bodies the crate sends and reads, is closed to unknown fields and
 //! carries the limits that the Worker checks
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
@@ -10,9 +10,16 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
+use weir_bounded::Halt;
 use weir_schema::{check_schema, read_schema, Form, Mark, Schema};
 
+use super::calls::LIMIT;
+use super::sign_in_calls::{attach_code, attach_code_answer, sign_in_answer};
+use super::worker::Worker;
 use crate::bodies::VERSION;
+use crate::policy::Policy;
+use crate::sign_in::{ask_attach_code, ask_sign_in_code};
+use crate::Origin;
 
 /// The variable that names the folder of the published schemas at the
 /// commit weir pins.
@@ -99,8 +106,8 @@ fn the_schema_read() {
     let schema = schema();
     assert_eq!(schema.form, Form::Calls);
     let numbers: Vec<u32> = schema.versions.iter().map(|v| v.number).collect();
-    assert_eq!(numbers, [1, 2, 3, 4]);
-    let version = &schema.versions[3];
+    assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7]);
+    let version = &schema.versions[6];
     let bodies: Vec<&str> = version.events.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(
         bodies,
@@ -108,6 +115,8 @@ fn the_schema_read() {
             "AgentIdentityAnswer",
             "AgentIdentityRequest",
             "AttachAnswer",
+            "AttachCodeAnswer",
+            "AttachCodeRequest",
             "AttachRequest",
             "FileDownloadsAnswer",
             "FileDownloadsRequest",
@@ -123,7 +132,11 @@ fn the_schema_read() {
             "LocalLedgerRequest",
             "MachineKeyAnswer",
             "MachineKeyRequest",
+            "MemberKeyAnswer",
+            "MemberKeyRequest",
             "Refusal",
+            "SignInCodeAnswer",
+            "SignInCodeRequest",
             "SyncTokenAnswer",
             "SyncTokenRequest"
         ]
@@ -135,17 +148,22 @@ fn the_schema_read() {
         definitions,
         [
             "channel",
+            "credential",
             "digest",
             "drive",
             "envelope",
             "expires_at",
             "fingerprint",
             "follow",
+            "lapses_at",
             "ledger_size",
             "local_entry",
             "member",
+            "member_key",
             "repository",
             "revision",
+            "sign_in_code",
+            "sign_in_secret",
             "size",
             "sshsig",
             "store"
@@ -205,6 +223,18 @@ fn a_drive_with_no_stores() {
         "stores": []
     }));
     assert!(takes("AttachAnswer", &answer));
+}
+
+#[test]
+fn a_sync_token_with_no_registry() {
+    let mut answer = json!({
+        "token": "bds1.abc",
+        "store": "test_atlas",
+        "expires_at": "2026-12-01T10:15:00Z"
+    });
+    assert!(takes("SyncTokenAnswer", &answer));
+    answer["registry"] = Value::Null;
+    assert!(takes("SyncTokenAnswer", &answer));
 }
 
 #[test]
@@ -510,6 +540,46 @@ fn a_digest_of_another_form() {
 }
 
 #[test]
+fn an_answer_with_no_policy_records() {
+    let mut answer = published("FollowReleasesAnswer");
+    answer
+        .as_object_mut()
+        .unwrap()
+        .remove("policy_records")
+        .unwrap();
+    assert!(!takes("FollowReleasesAnswer", &answer));
+    answer["policy_records"] = json!([]);
+    assert!(takes("FollowReleasesAnswer", &answer));
+}
+
+#[test]
+fn an_attach_code_of_another_form() {
+    let answer = |code: Value| json!({"code": code, "lapses_at": "2026-12-18T10:14:30Z"});
+    let short = json!("bda1.acct-1.code-1.short");
+    assert!(!takes("AttachCodeAnswer", &answer(short)));
+    assert!(takes("AttachCodeAnswer", &answer(Value::Null)));
+    let whole = json!(attach_code("acct-1"));
+    assert!(takes("AttachCodeAnswer", &answer(whole)));
+}
+
+#[tokio::test]
+async fn the_bodies_of_the_two_sign_in_calls() {
+    let worker = Worker::given(|origin| vec![sign_in_answer(origin), attach_code_answer(None)]);
+    let origin = Origin::read(&worker.origin).unwrap();
+    let (halt, policy) = (Halt::default(), Policy::default());
+    let sign_in = ask_sign_in_code(&origin, "studio", &halt, LIMIT, &policy)
+        .await
+        .unwrap();
+    ask_attach_code(&origin, &sign_in, &halt, LIMIT, &policy)
+        .await
+        .unwrap();
+    let requests = worker.requests();
+    assert_eq!(requests.len(), 2);
+    assert!(takes("SignInCodeRequest", &requests[0].json()));
+    assert!(takes("AttachCodeRequest", &requests[1].json()));
+}
+
+#[test]
 fn the_committed_rust() {
     let rust = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/bodies");
     let outputs = weir_schema::Outputs {
@@ -596,7 +666,7 @@ fn the_version_written_is_stable() {
         .iter()
         .map(|version| (version.number, version.mark))
         .collect();
-    assert_eq!(VERSION, 4);
+    assert_eq!(VERSION, 7);
     assert!(
         marks.contains(&(VERSION, Some(Mark::Stable))),
         "the pinned copy does not mark version {VERSION} stable: {marks:?}"

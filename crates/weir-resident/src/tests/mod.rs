@@ -45,6 +45,8 @@ mod ledger_head;
 mod names;
 #[cfg(feature = "kit")]
 mod new_set;
+mod registry;
+mod registry_statement;
 #[cfg(feature = "kit")]
 mod restored;
 mod run;

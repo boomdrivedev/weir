@@ -23,7 +23,8 @@
 //! (a-sync-token-is-renewed-five-minutes-before-its-end). A failure of
 //! either source is kept by one rule: the cloud's refusal of the ask stops
 //! the asks for an hour, and each other failure fails its own connection
-//! alone (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
+//! alone, and an ask of the tool's for the drive's registry follows the same
+//! rule (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
 //!
 //! The watch wraps the backend of a store's sync, passes each call to it,
 //! and keeps the last failure of a connection, of an item of a pull, of a
@@ -693,9 +694,9 @@ fn held(held: &Mutex<Option<SyncToken>>) -> MutexGuard<'_, Option<SyncToken>> {
 }
 
 /// A store's own source of sync tokens and the token its sync holds, which
-/// each upgrade of its socket and each take of its ledger head ask alike,
-/// by one rule: the held token while it is for the store and not due, and
-/// otherwise the source's next
+/// each upgrade of its socket, each take of its ledger head and each ask
+/// for its drive's registry ask alike, by one rule: the held token while it
+/// is for the store and not due, and otherwise the source's next
 /// (a-sync-token-is-renewed-five-minutes-before-its-end).
 pub(crate) struct TokenSource {
     tokens: Arc<dyn Tokens>,
@@ -721,6 +722,38 @@ impl TokenSource {
     }
 }
 
+/// A sync token of the store `store_id`, by the one rule of each ask that a
+/// connection of its sync or its tool makes. While `memory` keeps the
+/// cloud's refusal of an earlier ask, it gives the refusal's words and asks
+/// nothing. Otherwise it asks `source`, which gives the token held or holds
+/// the one given, ended at once by `halt`. A failure is the last error in
+/// `memory`, in words that name the store and hold no part of a token, and
+/// the cloud's refusal ([`refused_by_the_cloud`]) is kept there too, so that
+/// no ask goes until [`REFUSAL_KEPT_FOR`] after it, whichever ask met it
+/// (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour,
+/// a-sync-token-is-renewed-five-minutes-before-its-end).
+pub(crate) async fn token_of(
+    store_id: &str,
+    source: &TokenSource,
+    memory: &Memory,
+    halt: &Halt,
+) -> Result<SyncToken, String> {
+    if let Some(refusal) = memory.refusal() {
+        return Err(refusal);
+    }
+    source.token(store_id, halt).await.map_err(|error| {
+        let why = error.to_string();
+        if refused_by_the_cloud(&error) {
+            memory.refuse(format!(
+                "the sync of {store_id} asks for no token for an hour after the cloud's refusal: {why}"
+            ));
+        }
+        let words = format!("no sync token of {store_id}: {why}");
+        memory.failed(words.clone());
+        words
+    })
+}
+
 /// [`headers_from`] a source of `tokens` of its own, which holds no token
 /// yet, as a test of the provider makes one.
 #[cfg(test)]
@@ -735,7 +768,8 @@ pub(crate) fn headers(
 
 /// Supplies the upgrade headers for each connection of the store
 /// `store_id`. Before every connection, the first and each reconnection,
-/// it awaits its ask of `source`, the store's own source of tokens, in the
+/// it awaits its ask of `source`, the store's own source of tokens, by the
+/// rule of [`token_of`], in the
 /// header provider's future, on the
 /// store's runtime and with no blocking task, passing the token it holds
 /// and the store's `halt`; it keeps the token it gets back, and returns the
@@ -781,24 +815,7 @@ pub(crate) fn headers_from(
                     format!("the store {store_id} is shut, so its sync asks for no token").into(),
                 );
             }
-            if let Some(refusal) = memory.refusal() {
-                return Err(refusal.into());
-            }
-            let answer = source.token(&store_id, &halt).await;
-            let given = match answer {
-                Ok(given) => given,
-                Err(error) => {
-                    let why = error.to_string();
-                    if refused_by_the_cloud(&error) {
-                        memory.refuse(format!(
-                            "the sync of {store_id} asks for no token for an hour after the cloud's refusal: {why}"
-                        ));
-                    }
-                    let words = format!("no sync token of {store_id}: {why}");
-                    memory.failed(words.clone());
-                    return Err(words.into());
-                }
-            };
+            let given = token_of(&store_id, &source, &memory, &halt).await?;
             let authorization = format!("Bearer {}", given.token());
             Ok(vec![("authorization".to_string(), authorization)])
         }

@@ -141,7 +141,7 @@ pub(crate) enum Class {
 /// fails the build here, and a test holds the table to that list, so a new
 /// event of the definition is classed before the reader builds and passes
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-pub(crate) const EVENTS: [(&str, Class); 25] = [
+pub(crate) const EVENTS: [(&str, Class); 27] = [
     (<v1::DriveStarted as Defined>::NAME, Class::Nothing),
     (<v1::FirstKeyRegistered as Defined>::NAME, Class::Key),
     (<v1::FirstRoleRegistered as Defined>::NAME, Class::Nothing),
@@ -163,6 +163,8 @@ pub(crate) const EVENTS: [(&str, Class); 25] = [
     (<v2::MachineKeyRevoked as Defined>::NAME, Class::Key),
     (<v3::DriveAccessGranted as Defined>::NAME, Class::Nothing),
     (<v3::DriveAccessRemoved as Defined>::NAME, Class::Nothing),
+    (<v3::DriveRetired as Defined>::NAME, Class::Nothing),
+    (<v3::DriveRetirementAsked as Defined>::NAME, Class::Nothing),
     (<v3::HostKeyRegistered as Defined>::NAME, Class::Key),
     (<v3::LocalDomainJoined as Defined>::NAME, Class::Nothing),
     (<v3::TeamMade as Defined>::NAME, Class::Team),
@@ -376,6 +378,8 @@ pub(crate) fn change_of(event: Event) -> Classed {
         | Event::LocalOwnerKeyRevoked(_)
         | Event::DriveAccessGranted(_)
         | Event::DriveAccessRemoved(_)
+        | Event::DriveRetired(_)
+        | Event::DriveRetirementAsked(_)
         | Event::LocalDomainJoined(_) => Classed::Nothing,
     }
 }

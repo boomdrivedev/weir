@@ -1,7 +1,9 @@
 //! Why a call to the cloud's Worker returned no answer: it was refused
 //! before it was sent, or it was sent and failed. No error message and no
-//! debug output contains a code, a key, a statement, a signature, a token,
-//! an upload's URL or a download's URL (no-record-of-weirs-holds-a-secret).
+//! debug output contains a code, a sign-in's secret, a key, a statement, a
+//! signature, a token, an upload's URL or a download's URL
+//! (no-record-of-weirs-holds-a-secret). The flow, [`crate::attach_machine`],
+//! gives a failed call's words whole in its own refusal.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -11,35 +13,42 @@ use crate::attachment::AttachmentError;
 use crate::key::KeyError;
 use crate::policy::LONGEST_WAIT;
 
-/// A call to the cloud: a version 4 call to its Worker, posted to
-/// `/host/v4/<call>`, of the newest version alone
+/// A call to the cloud: a version 7 call to its Worker, posted to
+/// `/host/v7/<call>`, of the newest version alone
 /// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format),
 /// or a `GET` at one of the cloud's other doors: the read of its tree-head
 /// key and a store's snapshot ask.
 /// Its statement keeps the form `<word>.v1 <name>` at every version of the
 /// calls, and the socket's upgrade keeps `/host/v1/connect`. Each call but
-/// the two file calls carries a statement that the host's key signs, which
-/// weir-attach alone forms: its context's name, then the origin, the key,
-/// the time and the nonce, then the fields of what the call asks
+/// the two file calls and the two sign-in calls carries a statement that
+/// the host's key signs, which weir-attach alone forms: its context's name,
+/// then the origin, the key, the time and the nonce, then the fields of what
+/// the call asks
 /// (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {
-    /// `POST /host/v4/attach`.
+    /// `POST /host/v7/attach`.
     Attach,
-    /// `POST /host/v4/sync-token`.
+    /// `POST /host/v7/sync-token`.
     SyncToken,
-    /// `POST /host/v4/forge-token`.
+    /// `POST /host/v7/forge-token`.
     ForgeToken,
-    /// `POST /host/v4/file-uploads`, made on a store's sync token with no
+    /// `POST /host/v7/file-uploads`, made on a store's sync token with no
     /// statement.
     FileUploads,
-    /// `POST /host/v4/file-downloads`, made on a store's sync token with no
+    /// `POST /host/v7/file-downloads`, made on a store's sync token with no
     /// statement.
     FileDownloads,
-    /// `POST /host/v4/follow-releases`, a host's read of one follow's
+    /// `POST /host/v7/follow-releases`, a host's read of one follow's
     /// releases, under a statement over the following drive, the follow and
     /// the repository.
     FollowReleases,
+    /// `POST /host/v7/sign-in-code`, the ask for a sign-in code, with no
+    /// credential.
+    SignInCode,
+    /// `POST /host/v7/attach-code`, the ask for a sign-in's attach code,
+    /// with the sign-in's secret as its body and no other credential.
+    AttachCode,
     /// `GET /.well-known/<word>/tree-head-key`, the read of the cloud's
     /// tree-head key, with no credential.
     TreeHeadKey,
@@ -58,12 +67,14 @@ impl Call {
             Call::FileUploads => "the file uploads call",
             Call::FileDownloads => "the file downloads call",
             Call::FollowReleases => "the follow releases call",
+            Call::SignInCode => "the sign-in code call",
+            Call::AttachCode => "the attach code call",
             Call::TreeHeadKey => "the read of the tree-head key",
             Call::Snapshot => "the snapshot ask",
         }
     }
 
-    /// The call's path under `<origin>/host/v4/`, or none for the two
+    /// The call's path under `<origin>/host/v7/`, or none for the two
     /// calls at the cloud's other doors, which each form their own.
     pub(crate) fn path(self) -> Option<&'static str> {
         match self {
@@ -73,21 +84,29 @@ impl Call {
             Call::FileUploads => Some("file-uploads"),
             Call::FileDownloads => Some("file-downloads"),
             Call::FollowReleases => Some("follow-releases"),
+            Call::SignInCode => Some("sign-in-code"),
+            Call::AttachCode => Some("attach-code"),
             Call::TreeHeadKey | Call::Snapshot => None,
         }
     }
 
     /// The name that follows `<statement prefix>.v1 ` in the call's signed
-    /// context, or none for the file uploads and file downloads calls,
-    /// which sign no statement: the store's sync token is their credential
-    /// (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+    /// context, or none for a call that signs no statement: the store's
+    /// sync token is the credential of the file uploads and file downloads
+    /// calls (a-store-syncs-with-its-object-while-host-toml-names-its-drive),
+    /// and the two sign-in calls carry none.
     pub(crate) fn context_name(self) -> Option<&'static str> {
         match self {
             Call::Attach => Some("attach"),
             Call::SyncToken => Some("sync"),
             Call::ForgeToken => Some("forge token"),
             Call::FollowReleases => Some("follow releases"),
-            Call::FileUploads | Call::FileDownloads | Call::TreeHeadKey | Call::Snapshot => None,
+            Call::FileUploads
+            | Call::FileDownloads
+            | Call::SignInCode
+            | Call::AttachCode
+            | Call::TreeHeadKey
+            | Call::Snapshot => None,
         }
     }
 }
@@ -130,9 +149,8 @@ pub enum Failure {
     Unreadable(String),
 }
 
-/// Why a call to the cloud's Worker returned no answer. weir has tried the
-/// sync token, forge token, file uploads and file downloads calls again
-/// under its policy already, where [`CallError::is_tried_again`] says so;
+/// Why a call to the cloud's Worker returned no answer. weir has tried
+/// every call but the attach again under its policy already, where [`CallError::is_tried_again`] says so;
 /// a tool that calls again later calls on its own schedule, never at once.
 #[derive(Debug)]
 pub enum CallError {

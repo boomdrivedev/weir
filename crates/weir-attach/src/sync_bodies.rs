@@ -10,11 +10,13 @@
 //! `weir schema gen "$WEIR_PUBLISHED_SCHEMAS/calls/sync" --calls --rust
 //! crates/weir-attach/src/sync_bodies`, run in weir's shell, writes the
 //! folder `sync_bodies` again: the types, each body's file and the check
-//! of a body against its version, which holds it through weir's one check
-//! (weir-instance-holds-the-one-check-of-a-value-against-its-version). A
-//! test checks that the folder matches the generator's output byte for
-//! byte, so the crate's format task leaves the files as prettyplease laid
-//! them out.
+//! of a body against its version
+//! (weir-instance-holds-the-one-check-of-a-value-against-its-version). The
+//! crate sends no body of the sync calls, so it holds none closed: `read`
+//! reads an answer through weir's one read over the version's files, past
+//! each property that they lack. A test checks that the folder matches the
+//! generator's output byte for byte, so the crate's format task leaves the
+//! files as prettyplease laid them out.
 
 #[rustfmt::skip]
 #[path = "sync_bodies/mod.rs"]
@@ -48,11 +50,15 @@ impl Body {
     }
 }
 
-/// Checks `value` against the version 1 JSON Schema of `body`, through
-/// the generated `check`, in the words of the host calls' check: each
-/// failing location and the keyword that failed there, and none of the
-/// value itself.
-pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
+/// Reads `value`, an answer, as `body` of version 1: leaves out each
+/// property that the pinned file lacks, at any depth, and holds the rest to
+/// the file, failing in the words of the host calls' read: each failing
+/// location and the keyword that failed there, and none of the value
+/// itself. A version that production speaks only grows, so an answer of
+/// version 1 can gain an optional property that this pin lacks
+/// (a-released-schema-version-only-grows).
+pub(crate) fn read(body: Body, value: Value) -> Result<Value, String> {
     let name = format!("v{VERSION}.{}", body.name());
-    refused_in_words(body.name(), VERSION, written::check(&name, value))
+    let answer = weir_instance::read(&[v1::SCHEMA], &name, value);
+    refused_in_words(body.name(), VERSION, answer)
 }

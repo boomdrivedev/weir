@@ -16,11 +16,17 @@ use super::statement::example;
 use super::worker::{Answer, Worker};
 use crate::calls::ask_sync_token;
 use crate::policy::Policy;
-use crate::{attach, Call, CallError, Failure, KeyError, Origin};
+use crate::{attach, Call, CallError, Failure, KeyError, Origin, SyncToken};
+
+/// Asks the Worker for a sync token for `test_atlas`, which it does not
+/// give.
+async fn ask(worker: &Worker) -> CallError {
+    asked(worker).await.unwrap_err()
+}
 
 /// Asks the Worker for a sync token for `test_atlas`, under a test's
 /// policy of three tries, so a try the policy would try again shows.
-async fn ask(worker: &Worker) -> CallError {
+async fn asked(worker: &Worker) -> Result<SyncToken, CallError> {
     let origin = Origin::read(&worker.origin).unwrap();
     ask_sync_token(
         &example(),
@@ -33,7 +39,6 @@ async fn ask(worker: &Worker) -> CallError {
         &Policy::fixed(3, Duration::from_millis(20)),
     )
     .await
-    .unwrap_err()
 }
 
 #[tokio::test]
@@ -128,6 +133,44 @@ async fn an_answer_of_another_form() {
     let words = error.to_string();
     assert!(words.contains("the sync token call"), "{words}");
     assert!(!words.contains("abc"), "{words}");
+}
+
+#[tokio::test]
+async fn a_property_that_the_pinned_version_lacks() {
+    let worker = Worker::start(vec![Answer::Json(
+        200,
+        json!({
+            "token": "bds1.abc",
+            "store": "test_atlas",
+            "expires_at": "2026-12-01T10:15:00Z",
+            "colour": "green"
+        }),
+    )]);
+    let token = asked(&worker).await.unwrap();
+    assert_eq!(token.token(), "bds1.abc");
+    assert_eq!(token.store(), "test_atlas");
+}
+
+#[tokio::test]
+async fn a_refusal_with_a_property_that_the_pinned_version_lacks() {
+    let worker = Worker::start(vec![Answer::Json(
+        403,
+        json!({"refused": "removed", "words": "The host was removed.", "colour": "green"}),
+    )]);
+    let error = attach(
+        &example(),
+        &worker.origin,
+        "bda1.acct.code.secret",
+        &rfc_8032_key(),
+        "studio",
+        &Halt::default(),
+    )
+    .await
+    .unwrap_err();
+    let words = error.to_string();
+    for part in ["the attach", "403", "`removed`", "The host was removed."] {
+        assert!(words.contains(part), "{words} names no {part}");
+    }
 }
 
 #[tokio::test]
