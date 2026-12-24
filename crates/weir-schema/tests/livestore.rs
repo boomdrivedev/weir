@@ -1,9 +1,10 @@
 //! The test schema's generated Rust, built against LiveStore's Rust client
 //! and weir-instance: each event is a LiveStore event under its name, reads
 //! and writes its JSON as its schema gives it, and is held to its version
-//! by the generated `check`
+//! by the generated `check`, and the events marked skippable are listed
 //! (each-stores-events-have-one-schema-and-one-generator,
-//! weir-instance-holds-the-one-check-of-a-value-against-its-version).
+//! weir-instance-holds-the-one-check-of-a-value-against-its-version,
+//! each-event-is-critical-unless-its-schema-marks-it-skippable).
 
 // The generated Rust as weir-schema wrote it, which its tests hold byte for
 // byte, so the crate's format task leaves it as prettyplease laid it out.
@@ -64,6 +65,11 @@ fn each_event_defines_its_name() {
     defines::<notes::v1::NoteWritten>(1, "NoteWritten");
     defines::<notes::v1::NoteArchived>(1, "NoteArchived");
     defines::<notes::v2::NoteWritten>(2, "NoteWritten");
+}
+
+#[test]
+fn the_test_schemas_marked_events() {
+    assert_eq!(notes::SKIPPABLE, ["v1.NoteArchived"]);
 }
 
 #[test]

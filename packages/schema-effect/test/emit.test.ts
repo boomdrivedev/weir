@@ -85,6 +85,20 @@ test("writes the permission map", () => {
   assert.deepEqual(expected, { "v1.NoteArchived": "note.archive", "v1.NoteWritten": "note.write" });
 });
 
+test("writes the map of marks", () => {
+  const marks = (version: number, names: ReadonlyArray<string>) =>
+    Object.fromEntries(
+      names.map((name) => [
+        `v${version}.${name}`,
+        eventFile(version, name)["x-skippable"] === true,
+      ]),
+    );
+  assert.deepEqual({ ...v1.skippable }, marks(1, ["NoteArchived", "NoteWritten"]));
+  assert.deepEqual({ ...v1.skippable }, { "v1.NoteArchived": true, "v1.NoteWritten": false });
+  assert.deepEqual({ ...v2.skippable }, marks(2, ["NoteWritten"]));
+  assert.deepEqual({ ...v2.skippable }, { "v2.NoteWritten": false });
+});
+
 test("begins each file with its comment", () => {
   for (const [name, written] of Object.entries(emit(documents()))) {
     const version = name.slice(1, -".ts".length);

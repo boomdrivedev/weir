@@ -1,5 +1,5 @@
 //! A schema of calls is read by every rule of a store's schema but the
-//! permission, which a body never names
+//! permission and the skippable mark, which a body never holds
 //! (each-stores-events-have-one-schema-and-one-generator).
 
 use serde_json::json;
@@ -57,13 +57,12 @@ fn refused(tree: &Tree) -> Vec<Refusal> {
     }
 }
 
-/// Whether one refusal names `file` at the root and the keyword
-/// `x-permission`.
-fn names_the_permission(refusals: &[Refusal], file: &str) -> bool {
+/// Whether one refusal names `file` at the root and the keyword `keyword`.
+fn names_the_keyword(refusals: &[Refusal], file: &str, keyword: &str) -> bool {
     refusals.iter().any(|refusal| {
         refusal.file == file
             && refusal.pointer.is_empty()
-            && refusal.reason.contains("`x-permission`")
+            && refusal.reason.contains(&format!("`{keyword}`"))
     })
 }
 
@@ -85,7 +84,18 @@ fn a_body_that_names_a_permission() {
     let tree = greetings(|answer| answer["x-permission"] = json!("greet.send"));
     let refusals = refused(&tree);
     assert!(
-        names_the_permission(&refusals, "v1/GreetAnswer.schema.json"),
+        names_the_keyword(&refusals, "v1/GreetAnswer.schema.json", "x-permission"),
+        "{refusals:#?}"
+    );
+    assert_eq!(refusals.len(), 1, "{refusals:#?}");
+}
+
+#[test]
+fn a_body_marked_skippable() {
+    let tree = greetings(|answer| answer["x-skippable"] = json!(true));
+    let refusals = refused(&tree);
+    assert!(
+        names_the_keyword(&refusals, "v1/GreetAnswer.schema.json", "x-skippable"),
         "{refusals:#?}"
     );
     assert_eq!(refusals.len(), 1, "{refusals:#?}");
@@ -101,9 +111,13 @@ fn a_stores_schema_read_as_a_schema_of_calls() {
         "v2/NoteWritten.schema.json",
     ] {
         assert!(
-            names_the_permission(&refusals, file),
+            names_the_keyword(&refusals, file, "x-permission"),
             "{file}: {refusals:#?}"
         );
     }
-    assert_eq!(refusals.len(), 3, "{refusals:#?}");
+    assert!(
+        names_the_keyword(&refusals, "v1/NoteArchived.schema.json", "x-skippable"),
+        "{refusals:#?}"
+    );
+    assert_eq!(refusals.len(), 4, "{refusals:#?}");
 }
