@@ -112,7 +112,7 @@ done
 printf '%s\n' "$inbox" >"$call/inbox"
 git --git-dir "$inbox" ls-tree -r --name-only inbox >"$call/tip"
 echo "talk before the report"
-echo '{"format":"weir-report/1","taken":[],"held":0,"refused":[],"failed":[],"complete":false}'
+echo '{"format":"weir-report/2","taken":[],"held":0,"refused":[],"failed":[],"not_taken":[],"complete":false}'
 "#;
 
 const CAPTURE: &str = "format: weir-capture/2\nkey: release/acme/1.0\nsource: release\n";

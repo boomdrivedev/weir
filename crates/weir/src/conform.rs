@@ -3,7 +3,7 @@
 //! every-profile-host-and-adapter-passes-the-pack). For each case, a bare git
 //! repository with no remote in a temporary folder, its branch `inbox`
 //! seeded with the case's starting records; the host run once per step
-//! with the case's flags and input, and the `weir-report/1` it prints last
+//! with the case's flags and input, and the `weir-report/2` it prints last
 //! compared with the step's; then the records at the branch's tip
 //! compared with the case's, through `weir-pack`. Nothing is fetched or
 //! pushed anywhere else, and the temporary folder goes with the case

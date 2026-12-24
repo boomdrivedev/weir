@@ -67,7 +67,8 @@ fn the_folder_drop_through_the_command() {
         lines[2],
         Line::Done(Completion {
             listed: 2,
-            failed: vec![]
+            failed: vec![],
+            not_taken: vec![],
         })
     );
 }

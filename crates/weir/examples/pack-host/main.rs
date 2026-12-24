@@ -6,7 +6,7 @@
 //! `--raw-dir <dir>` for an intake, `--run <declaration>` for a run or
 //! `--import`; takes lines through an inbox that writes the
 //! branch with `weir-branch` and a bank under the folder `PACK_HOST_BANK`
-//! names; imports with `InboxAt::import`; and prints `weir-report/1` last.
+//! names; imports with `InboxAt::import`; and prints `weir-report/2` last.
 //!
 //! Each fault a host can make is one environment variable, set by a test
 //! that holds `weir conform` to failing it: `PACK_HOST_RAW_IN_RECORD` keeps
