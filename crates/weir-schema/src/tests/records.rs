@@ -226,6 +226,13 @@ fn the_stores_own_notes_and_permission() {
 }
 
 #[test]
+fn the_stores_own_mark() {
+    let copy = delivery_with(|copy| copy["x-skippable"] = json!(true));
+    let schema = accepted(&Tree::new().file(V4, copy));
+    assert!(schema.versions[0].events[0].skippable);
+}
+
+#[test]
 fn a_definition_given_in_place() {
     let copy = delivery_with(|_| {});
     let given: Value = serde_json::from_slice(&copy).unwrap();

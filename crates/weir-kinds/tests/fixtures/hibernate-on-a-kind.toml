@@ -7,4 +7,4 @@ hibernate = true
 [[kinds.talk.stages]]
 name = "draft"
 prompt = "prompts/talk-draft.md"
-conversation = true
+policy = "manual"

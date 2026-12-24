@@ -6,4 +6,4 @@ deliverables = ["commits"]
 
 [[kinds.bump.stages]]
 name = "review"
-conversation = true
+policy = "manual"

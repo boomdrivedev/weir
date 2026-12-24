@@ -6,16 +6,11 @@ dependsOn: [capture, delivery, kinds, engine]
 tasks:
   format:
     command: 'cargo fmt -p weir-pack --check'
-    inputs: &inputs ['/crates/weir-pack/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-delivery/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-pack/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-delivery/**/*', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-pack --all-targets -- -D warnings'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-pack --all-targets'
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}

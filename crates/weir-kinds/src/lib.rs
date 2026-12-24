@@ -4,36 +4,60 @@
 //! A declaration is TOML. [`read_kinds`] is `read-kinds`
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone): given a
 //! declaration's text, it returns every kind under its `kinds` table, each
-//! with its stages, whether each repeats, whether each hibernates and the
-//! kinds of claims each proposes, its agents' settings and the sections the
-//! format does not name, and apart from them the settings given to kinds
-//! the declaration does not declare, or refuses the declaration whole,
-//! naming every field that fails it
-//! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field). What
-//! a stage's hibernating means, which kinds of claims there are and what a
-//! stage that proposes does are the caller's
-//! (weir-resolves-no-kind-name-and-checks-no-agent-setting). A kind's
-//! stages are one or more, or none where it lands, declared as
-//! `stages = []`. A kind that lands with no stages may name its landing
-//! fix, the kind a place runs when the merge queue sends its branch back,
-//! by that kind's identity with its version returned as written, and how
-//! many landing fixes it runs; which kind that identity resolves to is the
-//! caller's
+//! with its stages, its agents' settings and the sections the format does
+//! not name, and apart from them the settings given to kinds the
+//! declaration does not declare, or refuses the declaration whole, naming
+//! every field that fails it
+//! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+//!
+//! A stage holds its [`Policy`], which says who ends it: `auto`, as it is
+//! when left out, once its deliverable exists, or `manual`, which also waits
+//! for a person's word. An auto stage has one [`Deliverable`], and not
+//! claims, which a person answers; a manual stage may have none, and has at
+//! most one agent and no repeat. A stage that breaks any of these is
+//! refused, and so is one that holds `conversation`, `proposes`, `wait` or
+//! `ending`, keys the format reads no more, each with the key to write in
+//! its place (a-stages-end-takes-the-policy-auto-or-manual). A stage also
+//! says whether it repeats, whether it hibernates and whether it asks for
+//! every rule of its repository
+//! (a-kind-declaration-is-checked-whole-and-refused-naming-the-field,
+//! a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository).
+//! How a stage is ended, what its hibernating means and which rules it gets
+//! are the caller's
+//! (weir-resolves-no-kind-name-and-checks-no-agent-setting).
+//!
+//! A kind's stages are one or more, or none where it lands, declared as
+//! `stages = []`. A kind that lands may say what its merges land as, one
+//! lowercase word returned as written
+//! (flume-lands-a-place-under-its-title-and-its-kinds-type). A kind that
+//! lands with no stages may name its landing fix, the kind a place runs when
+//! the merge queue sends its branch back, by that kind's identity with its
+//! version returned as written, and how many landing fixes it runs; which
+//! kind that identity resolves to is the caller's
 //! (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
-//! An elaboration kind's section is one of those sections: whoever runs
-//! places never looks inside it, and whoever runs elaborations reads it
-//! with [`read_elaboration`].
+//! An elaboration kind's section is returned unread among the kind's
+//! sections: whoever runs places never looks inside it, and whoever runs
+//! elaborations reads it with [`read_elaboration`].
 //!
 //! A `[kinds.<kind>]` table holding `regions` and no `stages` is a
 //! statechart kind, a [`StatechartKind`]: `read-kinds` returns it in the
 //! declaration's `statecharts`, beside the simple kinds in its `kinds`, its
 //! statechart read into the engine's types, the kind's name and version the
 //! statechart's own, and each state's stage-template parameters read by the
-//! state's path
-//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole). A
+//! state's path, its policy and what is refused beside it as a simple
+//! kind's stage has them
+//! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole,
+//! a-stages-end-takes-the-policy-auto-or-manual). A
 //! statechart kind is checked whole, as a simple kind is. The engine's
 //! crate is re-exported whole, as [`weir_engine`], so that a reader names a
 //! statechart's types at the version `read-kinds` reads into.
+//!
+//! A kind of either format may name its change reader, `change_reader`, by
+//! the plugin that gives it, returned as written; a kind that names none
+//! reads no change. Finding the plugin, and saying whether a host holds
+//! one, are the caller's
+//! (a-kind-names-its-change-reader-by-the-plugin-that-gives-it,
+//! weir-resolves-no-kind-name-and-checks-no-agent-setting).
 //!
 //! A read depends on the text alone and changes nothing
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone). Which
@@ -93,19 +117,21 @@ mod kinds;
 mod lock;
 mod name;
 mod package;
+mod policy;
 mod quiet;
 mod refusal;
 mod repeat;
 mod statechart;
 
-pub use deliverable::{Deliverable, End};
-pub use elaboration::{read_elaboration, Elaboration, Ending};
+pub use deliverable::Deliverable;
+pub use elaboration::{read_elaboration, Elaboration};
 pub use hash::{ContentHash, HashRefusal};
 pub use identity::{Identity, NamedKind, LAUNCH, REPO};
 pub use kinds::{read_kinds, Declaration, Kind, KindAgents, KindSettings, Stage};
 pub use lock::{read_lock, spell_lock, Checked, Lock, LockEntry, Mismatch};
 pub use name::{check_name, NameRefusal};
 pub use package::{read_package, read_package_dir, Package, PackageKind};
+pub use policy::Policy;
 pub use refusal::{Problem, Refusal};
 pub use repeat::Repeat;
 pub use statechart::{Join, ParamAgents, Params, StatechartKind};

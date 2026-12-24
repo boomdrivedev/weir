@@ -1,6 +1,7 @@
 //! Each version as one document: its events as roots by name, its shared
-//! definitions under `$defs`, and its permissions, or, for a schema of
-//! calls, its bodies as roots by name and its shared definitions.
+//! definitions under `$defs`, its permissions and its skippable marks, or,
+//! for a schema of calls, its bodies as roots by name and its shared
+//! definitions.
 
 use serde_json::{Map, Value};
 
@@ -15,16 +16,19 @@ const SHARED_REF: &str = "shared.schema.json#/$defs/";
 /// every object's keys in sorted order: what the TypeScript half reads.
 ///
 /// Each document holds `version`, its number; `events`, each event's JSON
-/// Schema by its name in the version, its `$schema` and `x-permission`
-/// taken out; `$defs`, the shared definitions; and `permissions`, each
-/// event's permission by the event's name. Each reference to a shared
-/// definition, `shared.schema.json#/$defs/<name>`, is written
+/// Schema by its name in the version, its `$schema`, `x-permission` and
+/// `x-skippable` taken out; `$defs`, the shared definitions; `permissions`,
+/// each event's permission by the event's name; and `skippable`, by the
+/// event's name, `true` where the event's file marks it skippable and
+/// `false` where it is critical
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable). Each
+/// reference to a shared definition, `shared.schema.json#/$defs/<name>`, is written
 /// `#/$defs/<name>`, and each schema's `examples`, the schema's own test
 /// data and no part of an event's shape, are taken out.
 ///
 /// A schema of calls' document holds `form`, `"calls"`, and `bodies` in
-/// place of `events`, each body's JSON Schema by its name, and no
-/// `permissions`.
+/// place of `events`, each body's JSON Schema by its name, and neither
+/// `permissions` nor `skippable`.
 pub fn documents(schema: &Schema) -> String {
     let documents = schema
         .versions
@@ -47,17 +51,20 @@ pub(crate) fn roots_key(form: Form) -> &'static str {
 pub(crate) fn document(form: Form, version: &Version) -> Value {
     let mut events = Map::new();
     let mut permissions = Map::new();
+    let mut skippable = Map::new();
     for event in &version.events {
         let mut root = event.schema.clone();
         if let Some(root) = root.as_object_mut() {
             root.remove("$schema");
             root.remove("x-permission");
+            root.remove("x-skippable");
         }
         local(&mut root);
         events.insert(event.name.clone(), root);
         if let Some(permission) = &event.permission {
             permissions.insert(event.event_name(), Value::String(permission.clone()));
         }
+        skippable.insert(event.event_name(), Value::Bool(event.skippable));
     }
     let mut definitions = version
         .shared
@@ -74,6 +81,7 @@ pub(crate) fn document(form: Form, version: &Version) -> Value {
     match form {
         Form::Store => {
             document.insert("permissions".into(), Value::Object(permissions));
+            document.insert("skippable".into(), Value::Object(skippable));
         }
         Form::Calls => {
             document.insert("form".into(), Value::String("calls".into()));

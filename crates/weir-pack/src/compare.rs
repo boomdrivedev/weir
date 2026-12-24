@@ -1,5 +1,5 @@
 //! What a host case compares (weir-conform-holds-a-host-through-one-seam):
-//! the `weir-report/1` a host prints after each step with the step's, and
+//! the `weir-report/2` a host prints after each step with the step's, and
 //! the files at the branch's tip after the last step with the case's
 //! `tip/`. Every file and field is compared as written, but the three
 //! fields of a capture the host wrote during the case that are the host's
@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
-use weir_capture::read_report;
+use weir_capture::{read_report, NotTaken, REPORT_FORMAT};
 
 use crate::host::{Expected, HostCase, Offered};
 
@@ -38,13 +38,14 @@ fn or_none<T: std::fmt::Display>(value: Option<T>) -> String {
 /// differs from what the step expects; none when it agrees. A refusal is
 /// matched by its line and key, its reason holding the step's phrase
 /// (weir-conform-holds-a-host-through-one-seam); a run's listing, failures,
-/// cursor and completeness are compared besides (a-run-is-recorded-whole).
+/// items not taken, cursor and completeness are compared besides
+/// (a-run-is-recorded-whole).
 pub fn compare_report(expected: &Expected, printed: &str) -> Vec<String> {
     let report = match read_report(printed) {
         Ok(report) => report,
         Err(error) => {
             return vec![format!(
-                "the report does not read as weir-report/1: {error}"
+                "the report does not read as {REPORT_FORMAT}: {error}"
             )]
         }
     };
@@ -111,6 +112,13 @@ pub fn compare_report(expected: &Expected, printed: &str) -> Vec<String> {
                 report.failed, run.failed
             ));
         }
+        if report.not_taken != run.not_taken {
+            said.push(format!(
+                "it reports as not taken {}, and the case expects {}",
+                left(&report.not_taken),
+                left(&run.not_taken)
+            ));
+        }
         if report.cursor != run.cursor {
             said.push(format!(
                 "it kept the cursor {}, and the case expects {}",
@@ -127,6 +135,29 @@ pub fn compare_report(expected: &Expected, printed: &str) -> Vec<String> {
         }
     }
     said
+}
+
+/// The items not taken as the comparison spells them: each by its key, its
+/// repository and its version where it has them, and its reason.
+fn left(items: &[NotTaken]) -> String {
+    if items.is_empty() {
+        return "nothing".to_string();
+    }
+    let items: Vec<String> = items
+        .iter()
+        .map(|item| {
+            let version = item.version.as_ref();
+            let repository = item.repository.as_ref();
+            format!(
+                "`{}`{}{} because `{}`",
+                item.key,
+                version.map_or_else(String::new, |version| format!(" at version `{version}`")),
+                repository.map_or_else(String::new, |repository| format!(" for `{repository}`")),
+                item.why
+            )
+        })
+        .collect();
+    items.join(" and ")
 }
 
 fn complete(complete: bool) -> &'static str {
