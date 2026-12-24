@@ -25,7 +25,7 @@ and a store in memory.
 - [x] 2.2 `src/tests/registry_statement.rs` holds "An ask on a tool's socket" as `an_ask_on_a_tools_socket`: the test's own socket code, on one end of a Unix socket, reads one JSON line that names the origin, asks `RegistryStatements` and writes one JSON line with the statement, and the program on the other end reads it. The test compares it with `weir_attach::registry_statement` for the same key and origin at the statement's own time. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run resident:test-files -- tests::registry_statement::an_ask_on_a_tools_socket` passes.
 - [x] 2.3 The crate's doc in `src/lib.rs` lists the registry statement among the crate's parts, and its words on the socket say that a tool's socket code calls it too. `Cargo.toml`'s `description` names it. The new code, docs and tests name no tool of the family. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run resident:test-files -- tests::names` passes.
 - [x] 2.4 The Rust of weir-resident is lint-clean. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run resident:lint` passes.
-- [ ] 2.5 The two `Cargo.toml` files that the change touches are lint-clean. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run root:lint-toml` passes.
+- [x] 2.5 The two `Cargo.toml` files that the change touches are lint-clean. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run root:lint-toml` passes.
 
 ## Workflow follow-up
 
