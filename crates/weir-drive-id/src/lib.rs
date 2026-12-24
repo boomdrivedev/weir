@@ -13,7 +13,7 @@
 //! - A store's name is 1 to 32 lowercase letters and digits, starting with
 //!   a letter, as the cloud accepts it. With a drive's id it makes a
 //!   store's id, so its form lies here, and a store's opening and an
-//!   adapter's declaration of its news take it.
+//!   adapter's declaration of its trigger take it.
 //! - A drive's id key is an Ed25519 key from 32 bytes that its caller
 //!   gives. Its public half is an OpenSSH line, `ssh-ed25519` and the
 //!   base64 of the key, with no comment

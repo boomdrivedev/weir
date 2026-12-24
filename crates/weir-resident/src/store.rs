@@ -212,7 +212,7 @@ pub const RELEASED_WITHIN: Duration = Duration::from_secs(5);
 const LOOKS_EVERY: Duration = Duration::from_millis(10);
 
 /// A store's name, in the one form that weir-drive-id owns and an adapter's
-/// declaration of its news takes too (a-rule-two-tools-apply-has-one-owner).
+/// declaration of its trigger takes too (a-rule-two-tools-apply-has-one-owner).
 pub use weir_drive_id::StoreName;
 
 impl From<weir_drive_id::NotAStoreName> for OpenError {
