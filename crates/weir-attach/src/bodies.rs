@@ -3,9 +3,9 @@
 //! weir pins, whose folder weir's shell names in `WEIR_PUBLISHED_SCHEMAS`
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
 //! The generator writes each version of the pinned set, and the crate
-//! sends and reads the bodies of version 4 alone, the newest
+//! sends and reads the bodies of version 7 alone, the newest
 //! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
-//! it posts each call to `/host/v4/<call>`. The statement keeps its form,
+//! it posts each call to `/host/v7/<call>`. The statement keeps its form,
 //! `<word>.v1 <name>`, at every version of the calls, and the socket's
 //! upgrade keeps `/host/v1/connect`.
 //!
@@ -15,16 +15,17 @@
 //! against its version, which holds it through weir's one check
 //! (weir-instance-holds-the-one-check-of-a-value-against-its-version). The
 //! crate holds no schema file and no checker of its own: `check` holds a
-//! body through the generated `check`, and gives its refusal in the words a
-//! call gives. A test checks that the folder matches the generator's output
-//! byte for byte, so the crate's format task leaves the files as
-//! prettyplease laid them out.
+//! request closed through the generated `check`, `read` reads an answer or
+//! a refusal through weir's one read over the version's files, and each
+//! gives its refusal in the words a call gives. A test checks that the
+//! folder matches the generator's output byte for byte, so the crate's
+//! format task leaves the files as prettyplease laid them out.
 
 #[rustfmt::skip]
 #[path = "bodies/mod.rs"]
 mod written;
 
-pub(crate) use written::v4;
+pub(crate) use written::v7;
 
 use serde_json::Value;
 use weir_instance::Refused;
@@ -34,10 +35,10 @@ use weir_instance::Refused;
 /// one that the pinned published copy marks stable, which a test holds
 /// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format,
 /// each-tool-offers-only-schema-versions-the-cloud-speaks). The types it
-/// names are the version's own, `v4`.
-pub(crate) const VERSION: u32 = 4;
+/// names are the version's own, `v7`.
+pub(crate) const VERSION: u32 = 7;
 
-/// A version 4 request or answer body that the crate sends or reads. Each
+/// A version 7 request or answer body that the crate sends or reads. Each
 /// has its own file in the version of the published schema of calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Body {
@@ -57,7 +58,7 @@ pub(crate) enum Body {
 }
 
 impl Body {
-    /// Every version 4 body that the crate sends or reads.
+    /// Every version 7 body that the crate sends or reads.
     #[cfg(test)]
     pub(crate) const ALL: [Body; 13] = [
         Body::AttachRequest,
@@ -95,7 +96,7 @@ impl Body {
     }
 }
 
-/// Checks `value` against the version 4 JSON Schema of `body`, through
+/// Checks `value` against the version 7 JSON Schema of `body`, through
 /// the generated `check`. When the check fails, the error lists each
 /// failing location and the keyword that failed there, and none of the
 /// value itself, since a body may contain a code or a token.
@@ -104,17 +105,29 @@ pub(crate) fn check(body: Body, value: &Value) -> Result<(), String> {
     refused_in_words(body.name(), VERSION, written::check(&name, value))
 }
 
-/// The words of a generated check's answer for the body `body` of
+/// Reads `value`, an answer or a refusal, as `body` of version 7: leaves
+/// out each property that the pinned file lacks, at any depth, and holds
+/// the rest to the file, failing in the words that [`check`] gives. A
+/// version that production speaks only grows, so an answer of version 7 can
+/// gain an optional property that this pin lacks
+/// (a-released-schema-version-only-grows).
+pub(crate) fn read(body: Body, value: Value) -> Result<Value, String> {
+    let name = format!("v{VERSION}.{}", body.name());
+    let answer = weir_instance::read(&[v7::SCHEMA], &name, value);
+    refused_in_words(body.name(), VERSION, answer)
+}
+
+/// The words of a check's or a read's answer for the body `body` of
 /// `version`: each failing location and the keyword that failed there, and
 /// none of the value itself. Each folder of generated bodies gives its
 /// refusals in these words.
-pub(crate) fn refused_in_words(
+pub(crate) fn refused_in_words<T>(
     body: &str,
     version: u32,
-    answer: Result<(), Refused>,
-) -> Result<(), String> {
+    answer: Result<T, Refused>,
+) -> Result<T, String> {
     let failures = match answer {
-        Ok(()) => return Ok(()),
+        Ok(taken) => return Ok(taken),
         Err(Refused::Failed { failures, .. }) => failures,
         Err(fault) => {
             return Err(format!(
