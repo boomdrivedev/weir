@@ -53,22 +53,6 @@ On an operating system other than macOS and Linux, weir SHALL refuse to keep or 
 - **WHEN** weir is asked for the credential store of `freebsd`
 - **THEN** it refuses, naming `freebsd`, the macOS keychain and `systemd-creds`, and writes no file
 
-### Requirement: An attach takes the kept key, or a new one only on the caller's ask
-
-For an attach, weir SHALL take the key kept for the `host.toml`'s path where one is, and make and keep a new key where none is. It SHALL make a new key in place of a kept one only where its caller asks. Before the attach sends its code, weir SHALL read the key back from the store, and refuse where the store does not give the same key.
-
-#### Scenario: A host whose host.toml was lost
-- **WHEN** weir takes the key for an attach at a path whose key the store keeps and where no `host.toml` is
-- **THEN** it takes the kept key, and the host's id is the one it had
-
-#### Scenario: A new key asked for
-- **WHEN** the caller asks for a new key for an attach at a path whose key the store keeps
-- **THEN** the store keeps the new key under the path's name, and its id differs from the old one's
-
-#### Scenario: A store that does not give the key back
-- **WHEN** a store keeps a key without error and then gives another key, or none, under its name
-- **THEN** weir refuses the attach before any call, naming the store
-
 ### Requirement: A call takes the key of its host.toml's host
 
 For a call, weir SHALL read the key kept for the `host.toml`'s path, and refuse where none is kept or where the key's id is not the `host_id` of that `host.toml`, naming the path and the id it found.
