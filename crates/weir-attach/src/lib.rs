@@ -24,6 +24,17 @@
 //!   default (weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive,
 //!   host-toml-lists-every-drive-the-host-keeps,
 //!   a-tool-takes-the-named-drive-else-its-repositorys-else-the-default).
+//! - [`attach_machine`] is the one flow that attaches a machine to an
+//!   account of the cloud, for every tool
+//!   (a-machine-attaches-once-through-weir-attach-for-every-tool). It
+//!   checks the machine before it sends anything
+//!   (an-enrollment-checks-the-host-before-it-sends-the-token), signs the
+//!   machine in by a code that a person confirms on the cloud's page, or
+//!   takes an attach code made in advance, chooses the machine's key,
+//!   attaches, keeps a new key only once the cloud took it, and writes the
+//!   account's `host.toml`. It gives its caller each [`Step`] that a person
+//!   must read, and the proof of each of the host's own drives' joins, and
+//!   [`Answer`] is the one answer that every front door writes.
 //! - The host's key is an Ed25519 key pair made on the host. Its private
 //!   half is kept only in the host's credential store: the macOS keychain,
 //!   or on Linux a credential that the user's `systemd-creds` encrypts
@@ -56,19 +67,21 @@
 //!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
 //!   No file in the clear, error or debug form holds a byte of one
 //!   (no-record-of-weirs-holds-a-secret).
-//! - The crate makes six version 7 calls to the cloud's Worker, each
+//! - The crate makes eight version 7 calls to the cloud's Worker, each
 //!   posted to `/host/v7/<call>`, the newest version of the calls and the
 //!   one whose bodies alone it sends and reads
 //!   (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format):
-//!   attach, sync token, forge token, file uploads, file downloads and the
-//!   follow's read of releases. The statement keeps its form,
+//!   the ask for a sign-in code, the ask for its attach code, attach, sync
+//!   token, forge token, file uploads, file downloads and the follow's read
+//!   of releases. The statement keeps its form,
 //!   `<word>.v1 <name>`, at every version, and the socket's upgrade keeps
 //!   `/host/v1/connect`. The attach, the two token calls and the follow's
 //!   read are signed by the host's key; the file uploads and file
 //!   downloads calls are each made on a store's sync token, which its
 //!   caller holds, with no statement
-//!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive). Each
-//!   is async, on its caller's tokio runtime: the crate starts no runtime
+//!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive); the
+//!   two asks of a sign-in carry no credential of a host, which has none
+//!   yet. Each is async, on its caller's tokio runtime: the crate starts no runtime
 //!   and no thread
 //!   (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
 //!   Each try runs within the limit in `weir_bounded` and ends at its
@@ -120,6 +133,9 @@
 //! machine name, and calls the cloud only when its caller asks.
 #![deny(missing_docs)]
 
+mod answer;
+mod attach_code;
+mod attach_machine;
 mod attachment;
 mod calls;
 mod downloads;
@@ -133,6 +149,7 @@ mod id_key;
 mod joins;
 mod key;
 mod keychain;
+mod lock;
 mod make;
 mod origin;
 mod policy;
@@ -147,6 +164,11 @@ mod systemd;
 mod tokens;
 mod uploads;
 
+pub use answer::{Answer, AnswerDrive};
+pub use attach_machine::{
+    attach_machine, AttachRefused, Attached, Login, Machine, Step, Unfinished, JOINS_AGAIN,
+    SIGN_IN_FOR,
+};
 pub use attachment::{
     can_write_attachment, read_attachment, write_attachment, Attachment, AttachmentError, Drive,
     Refusal, ATTACH_LINE, FORMAT, LEDGER,
@@ -166,7 +188,7 @@ pub use id_key::{
     id_key_store, id_key_store_for, IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE,
 };
 pub use joins::{forget_joined_id_keys, join_proofs, CannotJoin, DriveJoin};
-pub use key::{key_for_attach, key_of, HostKey, KeyError, KeyName, SERVICE};
+pub use key::{key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys};
 pub use make::make_drive;
 pub use origin::{Origin, OriginError};

@@ -1,7 +1,9 @@
 //! Why a call to the cloud's Worker returned no answer: it was refused
 //! before it was sent, or it was sent and failed. No error message and no
 //! debug output contains a code, a sign-in's secret, a key, a statement, a
-//! signature, a token, an upload's URL or a download's URL (no-record-of-weirs-holds-a-secret).
+//! signature, a token, an upload's URL or a download's URL
+//! (no-record-of-weirs-holds-a-secret). The flow, [`crate::attach_machine`],
+//! gives a failed call's words whole in its own refusal.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -18,9 +20,10 @@ use crate::policy::LONGEST_WAIT;
 /// key and a store's snapshot ask.
 /// Its statement keeps the form `<word>.v1 <name>` at every version of the
 /// calls, and the socket's upgrade keeps `/host/v1/connect`. Each call but
-/// the two file calls and the two sign-in calls carries a statement that the host's key signs, which
-/// weir-attach alone forms: its context's name, then the origin, the key,
-/// the time and the nonce, then the fields of what the call asks
+/// the two file calls and the two sign-in calls carries a statement that
+/// the host's key signs, which weir-attach alone forms: its context's name,
+/// then the origin, the key, the time and the nonce, then the fields of what
+/// the call asks
 /// (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Call {

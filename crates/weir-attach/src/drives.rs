@@ -344,15 +344,10 @@ impl KeptDrive {
     }
 }
 
-/// Lists every drive that the host keeps, from `folder`: each account's
-/// `host.toml` at `accounts/<account id>/host.toml`, the accounts in the
-/// order of their folders' names, then the host's own `host.toml` at the
-/// folder's top. A file that is not there gives no drive. A file that does
-/// not read gives no drive and is given in [`HostDrives::unread`], so a
-/// host with one broken file keeps its other drives and no drive is passed
-/// over in silence. Where `accounts` is there and cannot be listed, the
-/// list is refused, naming it.
-pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
+/// The path of each account's `host.toml` in `folder`, whether or not the
+/// file is there, in the order of the accounts' folders' names. Where
+/// `accounts` is there and cannot be listed, it is refused, naming it.
+pub(crate) fn account_files(folder: &Path) -> Result<Vec<PathBuf>, AttachmentError> {
     let accounts = folder.join(ACCOUNTS);
     let failed = |error: io::Error| AttachmentError::Io {
         path: accounts.clone(),
@@ -372,6 +367,21 @@ pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
         Err(error) => return Err(failed(error)),
     }
     names.sort();
+    Ok(names
+        .into_iter()
+        .map(|name| accounts.join(name).join(HOST_TOML))
+        .collect())
+}
+
+/// Lists every drive that the host keeps, from `folder`: each account's
+/// `host.toml` at `accounts/<account id>/host.toml`, the accounts in the
+/// order of their folders' names, then the host's own `host.toml` at the
+/// folder's top. A file that is not there gives no drive. A file that does
+/// not read gives no drive and is given in [`HostDrives::unread`], so a
+/// host with one broken file keeps its other drives and no drive is passed
+/// over in silence. Where `accounts` is there and cannot be listed, the
+/// list is refused, naming it.
+pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
     let mut drives: Vec<KeptDrive> = Vec::new();
     let mut unread = Vec::new();
     let mut keep = |drive: KeptDrive| {
@@ -379,8 +389,7 @@ pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
             drives.push(drive);
         }
     };
-    for name in names {
-        let host_toml = accounts.join(name).join(HOST_TOML);
+    for host_toml in account_files(folder)? {
         match read_attachment(&host_toml) {
             Ok(Some(attachment)) => {
                 for drive in &attachment.drives {

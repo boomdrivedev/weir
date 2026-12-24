@@ -10,7 +10,12 @@ use weir_drive_id::DriveIdKey;
 
 use crate::{IdKeyName, IdKeyStore, KeyError};
 
+#[cfg(unix)]
+mod answer;
 mod attach;
+mod attach_code;
+#[cfg(unix)]
+mod attach_machine;
 mod attachment;
 mod bodies;
 mod calls;
@@ -36,6 +41,8 @@ mod retry;
 mod runs;
 mod schema;
 mod secret;
+#[cfg(unix)]
+mod sign_in;
 mod sign_in_calls;
 mod snapshot;
 mod socket;
