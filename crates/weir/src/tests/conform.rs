@@ -60,7 +60,7 @@ fn a_steps_words_name_the_step() {
 
 #[test]
 fn a_host_that_printed_no_report_is_named_by_how_it_ended() {
-    let report = r#"{"format":"weir-report/1"}"#;
+    let report = r#"{"format":"weir-report/2"}"#;
     let printed = format!("talk before the report\n{report}\n\n");
     assert_eq!(
         crate::conform::last_report(printed.as_bytes(), b"", Some(0)),

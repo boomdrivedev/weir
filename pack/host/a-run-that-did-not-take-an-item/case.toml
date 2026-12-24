@@ -1,0 +1,23 @@
+# A run finds two versions, offers one and rightly leaves the other, since
+# all that is new in it came of the repository it would be offered for
+# (each-version-carries-the-path-of-what-caused-it). The host reports the
+# item with its key, its repository, its version and its reason, apart
+# from the failures, of which there are none; the run is complete and its
+# cursor is kept (a-run-is-recorded-whole).
+satisfies = [9, 23]
+limit = 8192
+
+[[step]]
+run = "adapter.sh"
+lines = "lines.jsonl"
+taken = ["release/acme/2.0"]
+held = 0
+listed = 2
+cursor = "c-after-two"
+complete = true
+
+[[step.not_taken]]
+key = "release/acme/2.1"
+repository = "example/site"
+version = "2.1"
+why = "all that is new in it came of example/site"

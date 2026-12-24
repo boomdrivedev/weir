@@ -24,7 +24,7 @@ conformance pack do that for the family's captures.
 
 | crate | what |
 |---|---|
-| `weir-capture` | The capture contract: its types and key rules, JSON in flight, recutils at rest, a sha256 content hash and the excerpt cut, and an adapter's declaration, which can name the store whose news runs it. |
+| `weir-capture` | The capture contract: its types and key rules, JSON in flight, recutils at rest, a sha256 content hash and the excerpt cut, and an adapter's declaration, which can name the store that triggers it. |
 | `weir-signals` | The signal, move and item records, and the inbox's layout. |
 | `weir-adapters` | The folder drop, the meeting file and the signals-folder import. |
 | `weir-branch` | The one write protocol for a shared branch. |

@@ -5,7 +5,9 @@
 use std::fs;
 
 use crate::take::{take, Bank, Inbox, OwnSignal, RawFile, Refused, Take, TakeError, Taken};
-use crate::{closing_line, cut, CameIn, Capture, Facts, Key, Nature, Soaks, SMALLEST_LIMIT};
+use crate::{
+    closing_line, cut, CameIn, Capture, Facts, Key, Nature, NotTaken, Soaks, SMALLEST_LIMIT,
+};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
@@ -706,6 +708,61 @@ fn a_completion_with_failures_and_success() {
     assert_eq!(report.failed[0].why, "HTTP 502");
 }
 
+const NOT_TAKEN: &str = r#"{"key": "release/acme/2.1", "repository": "example/site", "why": "all that is new in it came of example/site"}"#;
+
+/// A completion that lists the failures `failed` and the items `not_taken`.
+fn done_leaving(listed: u64, failed: &str, not_taken: &str) -> String {
+    format!(
+        r#"{{"done": {{"listed": {listed}, "failed": [{failed}], "not_taken": [{not_taken}]}}}}"#
+    )
+}
+
+/// The report of a run of `lines` that exits reporting success, on a host
+/// that holds nothing.
+fn report_of(lines: &[String]) -> crate::Report {
+    let (mut inbox, mut bank, _) = host();
+    take(lines, None, &take_on("deneb"), &mut inbox, &mut bank).finish(true)
+}
+
+#[test]
+fn a_run_that_took_nothing_and_says_why() {
+    let report = report_of(&[cursor("c2"), done_leaving(1, "", NOT_TAKEN)]);
+    assert!(report.complete);
+    assert_eq!(report.cursor.as_deref(), Some("c2"));
+    assert!(report.taken.is_empty());
+    assert_eq!(report.failed, []);
+    assert_eq!(
+        report.not_taken,
+        [NotTaken {
+            key: Key::parse("release/acme/2.1").unwrap(),
+            repository: Some("example/site".into()),
+            version: None,
+            why: "all that is new in it came of example/site".into(),
+        }]
+    );
+}
+
+#[test]
+fn a_failure_beside_an_item_not_taken() {
+    let failure = r#"{"what": "github:acme", "why": "HTTP 502"}"#;
+    let report = report_of(&[done_leaving(2, failure, NOT_TAKEN)]);
+    let failed: Vec<&str> = report.failed.iter().map(|f| f.what.as_str()).collect();
+    assert_eq!(failed, ["github:acme"]);
+    let left: Vec<&str> = report.not_taken.iter().map(|n| n.key.as_str()).collect();
+    assert_eq!(left, ["release/acme/2.1"]);
+}
+
+#[test]
+fn a_run_that_says_nothing_of_what_it_left() {
+    let with = |completion| report_of(&[offer("release/a/1", ""), cursor("c2"), completion]);
+    let silent = with(done(2, ""));
+    assert_eq!(silent.not_taken, []);
+    let mut listing = with(done_leaving(2, "", NOT_TAKEN));
+    assert_eq!(listing.not_taken.len(), 1);
+    listing.not_taken.clear();
+    assert_eq!(silent, listing);
+}
+
 #[test]
 fn a_completion_then_a_failing_exit() {
     let (mut inbox, mut bank, _) = host();
@@ -737,7 +794,7 @@ fn the_report_serializes_to_json() {
         offer("moves/x", ""),
         "not json".into(),
         cursor("c9"),
-        done(4, r#"{"what": "x", "why": "HTTP 502"}"#),
+        done_leaving(4, r#"{"what": "x", "why": "HTTP 502"}"#, NOT_TAKEN),
     ];
     let report = take(&lines, None, &take_on("deneb"), &mut inbox, &mut bank).finish(true);
     let json = serde_json::to_value(&report).unwrap();
@@ -751,6 +808,14 @@ fn the_report_serializes_to_json() {
     assert_eq!(
         json["failed"],
         serde_json::json!([{"what": "x", "why": "HTTP 502"}])
+    );
+    assert_eq!(
+        json["not_taken"],
+        serde_json::json!([{
+            "key": "release/acme/2.1",
+            "repository": "example/site",
+            "why": "all that is new in it came of example/site",
+        }])
     );
     assert_eq!(json["complete"], true);
     assert_eq!(json["cursor"], "c9");
