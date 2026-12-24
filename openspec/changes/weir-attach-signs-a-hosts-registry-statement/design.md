@@ -69,7 +69,7 @@ tool.
 
 ### 2. The caller gives the origin, as an `Origin`
 
-`registry.rs` in weir-attach holds:
+`registry_statement.rs` in weir-attach holds:
 
 ```rust
 pub async fn registry_statement(
@@ -103,7 +103,7 @@ as in every other call. weir picks none.
 
 ### 4. weir-resident gives a call, and the tool's socket carries it
 
-`registry.rs` in weir-resident holds `RegistryStatements`, made with the
+`registry_statement.rs` in weir-resident holds `RegistryStatements`, made with the
 resident's key store and the calls' labels, as `AttachedTokens` is. Its
 one method takes the path, the origin and a halt, and answers with
 weir-attach's `RegistryStatement`. The tool's socket code reads the ask,

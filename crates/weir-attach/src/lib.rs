@@ -125,6 +125,14 @@
 //!   the tree's crate, `weir_tree`.
 //! - The crate builds the signed upgrade for the host's version 1 socket,
 //!   once the host's key is read. The caller opens the socket; weir sends nothing for it.
+//! - The crate forms a host's registry statement, [`registry_statement`],
+//!   which a program sends to the cloud's registry as the host's refresh
+//!   token. It is for the origin that its caller names, which need not be
+//!   the file's `cloud_origin`, and it holds no nonce, since the cloud takes
+//!   one statement for several asks. The caller sends it; weir sends nothing
+//!   for it
+//!   (a-host-signs-in-to-the-registry-with-its-key-and-a-job-with-githubs-token,
+//!   a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 //! - [`check_statement`] checks a host's signed statement of an attach, a
 //!   connect or a sync from its fields, with the first word that its
 //!   caller gives, as a ledger's entry carries it. Its context comes from
@@ -158,6 +166,7 @@ mod lock;
 mod make;
 mod origin;
 mod policy;
+mod registry_statement;
 mod resolve;
 mod runs;
 mod secret;
@@ -198,6 +207,7 @@ pub use key::{key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys};
 pub use make::make_drive;
 pub use origin::{Origin, OriginError};
+pub use registry_statement::{registry_statement, RegistryStatement};
 pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
 pub use runs::{Runs, StoreEnd, StoreRun, KEY_READ_FOR};
 pub use secret::{
