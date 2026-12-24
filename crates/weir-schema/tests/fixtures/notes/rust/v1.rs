@@ -167,7 +167,7 @@ pub const SCHEMA: ::weir_instance::Version<'static> = ::weir_instance::Version {
     files: &[
         (
             "NoteArchived",
-            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"description\": \"A note was archived.\",\n  \"x-permission\": \"note.archive\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"id\", \"reason\"],\n  \"properties\": {\n    \"id\": { \"description\": \"The note archived.\", \"$ref\": \"shared.schema.json#/$defs/note_id\" },\n    \"reason\": { \"type\": \"string\", \"enum\": [\"done\", \"duplicate\", \"spam\"] },\n    \"note\": { \"type\": \"string\", \"maxLength\": 500 }\n  },\n  \"examples\": [\n    { \"id\": \"note-0a1b2c3d\", \"reason\": \"done\" },\n    { \"id\": \"note-12345678\", \"reason\": \"duplicate\", \"note\": \"Kept the older one.\" }\n  ]\n}\n",
+            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"description\": \"A note was archived.\",\n  \"x-permission\": \"note.archive\",\n  \"x-skippable\": true,\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\"id\", \"reason\"],\n  \"properties\": {\n    \"id\": { \"description\": \"The note archived.\", \"$ref\": \"shared.schema.json#/$defs/note_id\" },\n    \"reason\": { \"type\": \"string\", \"enum\": [\"done\", \"duplicate\", \"spam\"] },\n    \"note\": { \"type\": \"string\", \"maxLength\": 500 }\n  },\n  \"examples\": [\n    { \"id\": \"note-0a1b2c3d\", \"reason\": \"done\" },\n    { \"id\": \"note-12345678\", \"reason\": \"duplicate\", \"note\": \"Kept the older one.\" }\n  ]\n}\n",
         ),
         (
             "NoteWritten",
