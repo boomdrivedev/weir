@@ -56,7 +56,7 @@ use crate::sync::{
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
 /// The id of the tests' store.
-const STORE: &str = "notes_7c9e6679-7425-40de-944b-e07fc1f90ae7";
+pub(crate) const STORE: &str = "notes_7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
 /// The id of the ledger's copy of the tests' account, `acct-1`.
 const LEDGER_COPY: &str = "ledger_acct-1";
@@ -64,7 +64,7 @@ const LEDGER_COPY: &str = "ledger_acct-1";
 /// One upgrade that the fake sync server received: its path, its query
 /// and its `authorization` header.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Upgrade {
+pub(crate) struct Upgrade {
     path: String,
     query: Option<String>,
     authorization: Option<String>,
@@ -72,7 +72,7 @@ struct Upgrade {
 
 /// What the fake sync server does with each upgrade it receives.
 #[derive(Clone, Copy, Debug)]
-enum Answer {
+pub(crate) enum Answer {
     /// Takes the upgrade and holds the socket open.
     Holds,
     /// Takes the upgrade and closes the socket with the code.
@@ -83,8 +83,8 @@ enum Answer {
 
 /// A fake sync server on 127.0.0.1: its origin, each upgrade it received,
 /// and the number of connections it accepted.
-struct FakeSync {
-    origin: String,
+pub(crate) struct FakeSync {
+    pub(crate) origin: String,
     upgrades: Arc<Mutex<Vec<Upgrade>>>,
     connections: Arc<AtomicUsize>,
 }
@@ -92,7 +92,7 @@ struct FakeSync {
 impl FakeSync {
     /// Serves on a free port on 127.0.0.1, answering each upgrade with
     /// `answer`.
-    async fn serve(answer: Answer) -> FakeSync {
+    pub(crate) async fn serve(answer: Answer) -> FakeSync {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let upgrades: Arc<Mutex<Vec<Upgrade>>> = Arc::default();
@@ -156,7 +156,7 @@ impl FakeSync {
 
     /// The upgrades, once `count` of them have arrived, waiting at most ten
     /// seconds.
-    async fn upgrades_once(&self, count: usize) -> Vec<Upgrade> {
+    pub(crate) async fn upgrades_once(&self, count: usize) -> Vec<Upgrade> {
         within(|| self.upgrades().len() >= count, "the upgrades").await;
         self.upgrades()
     }
@@ -245,7 +245,7 @@ impl Tokens for Timed {
 /// nothing to do, its clock jumps to the next timer, so a test can wait
 /// out `TRY_FOR` in no real time. Only tests that wait on no real
 /// handshake use it.
-fn paused() -> tokio::runtime::Runtime {
+pub(crate) fn paused() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .start_paused(true)
@@ -255,7 +255,7 @@ fn paused() -> tokio::runtime::Runtime {
 
 /// Waits up to ten seconds for `done` to hold, and otherwise fails naming
 /// `what`.
-async fn within(done: impl Fn() -> bool, what: &str) {
+pub(crate) async fn within(done: impl Fn() -> bool, what: &str) {
     tokio::time::timeout(Duration::from_secs(10), async {
         while !done() {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -304,7 +304,7 @@ impl Tokens for Giving {
 /// Opens `notes_<drive>` with the folders of `root`, with `tokens` as the
 /// token source and a `host.toml` in `scratch` that names the drive at
 /// `origin`.
-async fn synced(
+pub(crate) async fn synced(
     root: &Path,
     scratch: &Path,
     origin: &str,
@@ -371,11 +371,11 @@ impl Tokens for Ending {
 /// `notes_other`, valid for fifteen minutes, at each ask, whatever store it
 /// is asked for, and counts its asks.
 #[derive(Default)]
-struct OfAnother(AtomicUsize);
+pub(crate) struct OfAnother(AtomicUsize);
 
 impl OfAnother {
     /// The token it gives.
-    const TOKEN: &'static str = "secret-token-of-another";
+    pub(crate) const TOKEN: &'static str = "secret-token-of-another";
 
     fn asks(&self) -> usize {
         self.0.load(Ordering::SeqCst)
@@ -397,7 +397,7 @@ impl Tokens for OfAnother {
 /// Opens `notes_<drive>` with the folders of `root` and a sync of the
 /// test's own at `origin`, as `principal-1`, with `tokens` as the tool's
 /// source of tokens, and with no `host.toml`.
-async fn given_synced(
+pub(crate) async fn given_synced(
     root: &Path,
     origin: &str,
     tokens: Arc<dyn Tokens>,

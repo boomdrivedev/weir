@@ -135,7 +135,7 @@ use tokio::sync::watch;
 use tokio::time::{timeout, timeout_at, Instant};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::Origin;
+use weir_attach::{DriveRegistry, Origin};
 use weir_bounded::Halt;
 use weir_instance::Refused;
 use weir_tree::TreeHash;
@@ -143,6 +143,7 @@ use weir_tree::TreeHash;
 use crate::check::{check, Spoken, Unfit};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
 use crate::ledger_head::{HeadAt, HeadError, HeadTake};
+use crate::registry::{self, RegistryError};
 use crate::restored::{self, Loss, RestoreRefusal};
 use crate::sync::{
     backend_of, install_tls, leader_sync, Attached, Backend, Given, Holding, SyncHold, TokenSource,
@@ -1457,6 +1458,45 @@ impl OpenStore {
             within,
             sync: Box::new(sync),
         })
+    }
+
+    /// The drive's registry, as the cloud names it to this store, or none
+    /// where it names none, which is no failure
+    /// (a-timber-sync-tokens-answer-names-the-drives-registry). It is the
+    /// registry of the sync token that the store's sync holds, with no ask,
+    /// while that token is not due, and otherwise of the store's next token,
+    /// which the sync holds from then on
+    /// (a-sync-token-is-renewed-five-minutes-before-its-end). A tool's own
+    /// source names a registry by the token that it gives
+    /// ([`SyncToken::with_registry`](weir_attach::SyncToken::with_registry)).
+    ///
+    /// The ask waits at most `within`, the bound that the tool names, or
+    /// weir-bounded's `TRY_FOR` where that is shorter, and ends at the
+    /// store's shut (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
+    /// It fails as [`RegistryError`] names: a store with no backend and a
+    /// shut store ask nothing, and neither does one whose sync keeps the
+    /// cloud's refusal of its token
+    /// (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
+    /// The store stays open after a failure.
+    pub async fn registry(&self, within: Duration) -> Result<Option<DriveRegistry>, RegistryError> {
+        let Some(sources) = &self.health else {
+            return Err(RegistryError::NoBackend {
+                store: self.id.clone(),
+            });
+        };
+        if self.shut.is_cancelled() {
+            return Err(RegistryError::Shut {
+                store: self.id.clone(),
+            });
+        }
+        registry::ask(
+            &self.id,
+            &sources.source,
+            &sources.memory,
+            &self.halt,
+            within,
+        )
+        .await
     }
 
     /// LiveStore's store, for the tool's reads, until shutdown. A clone
