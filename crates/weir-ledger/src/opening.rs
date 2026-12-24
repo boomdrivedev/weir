@@ -33,6 +33,8 @@ const MAKERS: &[(&str, &str)] = &[
     (<v2::MachineKeyRevoked as Event>::NAME, "by"),
     (<v3::DriveAccessGranted as Event>::NAME, "by"),
     (<v3::DriveAccessRemoved as Event>::NAME, "by"),
+    (<v3::DriveRetired as Event>::NAME, "by"),
+    (<v3::DriveRetirementAsked as Event>::NAME, "by"),
     (<v3::TeamMade as Event>::NAME, "by"),
     (<v3::TeamMemberAdded as Event>::NAME, "by"),
     (<v3::TeamMemberRemoved as Event>::NAME, "by"),
@@ -89,6 +91,8 @@ pub fn schema() -> SchemaBuilder {
     let builder = nothing::<v2::MachineKeyRevoked>(builder);
     let builder = nothing::<v3::DriveAccessGranted>(builder);
     let builder = nothing::<v3::DriveAccessRemoved>(builder);
+    let builder = nothing::<v3::DriveRetired>(builder);
+    let builder = nothing::<v3::DriveRetirementAsked>(builder);
     let builder = nothing::<v3::HostKeyRegistered>(builder);
     let builder = nothing::<v3::LocalDomainJoined>(builder);
     let builder = nothing::<v3::TeamMade>(builder);

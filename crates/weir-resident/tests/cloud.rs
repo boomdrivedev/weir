@@ -53,8 +53,8 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 use weir_attach::{
-    attach, key_for_attach, read_attachment, write_attachment, CallError, CallLabels, HostKey,
-    KeyError, KeyName, KeyStore, Origin, SyncToken,
+    attach, read_attachment, write_attachment, CallError, CallLabels, HostKey, KeyError, KeyName,
+    KeyStore, Origin, SyncToken,
 };
 use weir_bounded::Halt;
 use weir_resident::check::Spoken;
@@ -191,9 +191,8 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     let scratch = tempfile::tempdir().unwrap();
     let host_toml = scratch.path().join("host.toml");
     let keys = Arc::new(MemoryStore::default());
-    let key = key_for_attach(&host_toml, keys.as_ref(), false, &Halt::default())
-        .await
-        .unwrap();
+    let key = HostKey::make().unwrap();
+    keys.keep(&KeyName::of(&host_toml).unwrap(), &key).unwrap();
     let mut attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default())
         .await
         .unwrap();

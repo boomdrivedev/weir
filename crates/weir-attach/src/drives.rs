@@ -1,13 +1,14 @@
 //! The host's drives: the host's own `host.toml`, which lists each drive
 //! that no account holds and names the default drive, and the list of
-//! every drive that the host keeps, read from the folder that its caller
-//! gives (host-toml-lists-every-drive-the-host-keeps,
+//! every drive that the host keeps, read from the folder of the host's
+//! `host.toml` files (host-toml-lists-every-drive-the-host-keeps,
 //! weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive).
 //!
 //! The folder holds the host's own `host.toml` at its top, and each
 //! account's `host.toml` at `accounts/<account id>/host.toml`
-//! (a-hosts-attachment-lies-in-flumes-configuration-folder). weir names no
-//! folder of a host's: the caller gives it.
+//! (a-hosts-attachment-lies-in-flumes-configuration-folder). weir forms the
+//! folder, as [`HostFolder`](crate::HostFolder), and the reads here take its
+//! path.
 //!
 //! A drive of an account's file carries the stores that its table lists,
 //! none where it gives none, and syncs those alone; a drive of the host's
@@ -24,7 +25,7 @@ use crate::attachment::{drive_syncs, kind, read_attachment, texts, AttachmentErr
 /// and each account's, in the account's folder under [`ACCOUNTS`].
 pub const HOST_TOML: &str = "host.toml";
 
-/// The folder, at the top of the folder that the caller gives, that holds
+/// The folder, at the top of the folder of the host's files, that holds
 /// one folder for each account, named for the account's id, each with its
 /// `host.toml`.
 pub const ACCOUNTS: &str = "accounts";
@@ -343,15 +344,10 @@ impl KeptDrive {
     }
 }
 
-/// Lists every drive that the host keeps, from `folder`: each account's
-/// `host.toml` at `accounts/<account id>/host.toml`, the accounts in the
-/// order of their folders' names, then the host's own `host.toml` at the
-/// folder's top. A file that is not there gives no drive. A file that does
-/// not read gives no drive and is given in [`HostDrives::unread`], so a
-/// host with one broken file keeps its other drives and no drive is passed
-/// over in silence. Where `accounts` is there and cannot be listed, the
-/// list is refused, naming it.
-pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
+/// The path of each account's `host.toml` in `folder`, whether or not the
+/// file is there, in the order of the accounts' folders' names. Where
+/// `accounts` is there and cannot be listed, it is refused, naming it.
+pub(crate) fn account_files(folder: &Path) -> Result<Vec<PathBuf>, AttachmentError> {
     let accounts = folder.join(ACCOUNTS);
     let failed = |error: io::Error| AttachmentError::Io {
         path: accounts.clone(),
@@ -371,6 +367,21 @@ pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
         Err(error) => return Err(failed(error)),
     }
     names.sort();
+    Ok(names
+        .into_iter()
+        .map(|name| accounts.join(name).join(HOST_TOML))
+        .collect())
+}
+
+/// Lists every drive that the host keeps, from `folder`: each account's
+/// `host.toml` at `accounts/<account id>/host.toml`, the accounts in the
+/// order of their folders' names, then the host's own `host.toml` at the
+/// folder's top. A file that is not there gives no drive. A file that does
+/// not read gives no drive and is given in [`HostDrives::unread`], so a
+/// host with one broken file keeps its other drives and no drive is passed
+/// over in silence. Where `accounts` is there and cannot be listed, the
+/// list is refused, naming it.
+pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
     let mut drives: Vec<KeptDrive> = Vec::new();
     let mut unread = Vec::new();
     let mut keep = |drive: KeptDrive| {
@@ -378,8 +389,7 @@ pub fn read_host_drives(folder: &Path) -> Result<HostDrives, AttachmentError> {
             drives.push(drive);
         }
     };
-    for name in names {
-        let host_toml = accounts.join(name).join(HOST_TOML);
+    for host_toml in account_files(folder)? {
         match read_attachment(&host_toml) {
             Ok(Some(attachment)) => {
                 for drive in &attachment.drives {

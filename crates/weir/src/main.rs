@@ -42,10 +42,16 @@
 //! remote through git's credential helpers alone, which its caller sets up
 //! (no-record-of-weirs-holds-a-secret).
 //!
+//! `weir attachments copy --from <folder>` copies another folder's
+//! `host.toml` files, each with its keys, into the folder of the host's,
+//! for a host attached before its tools read that folder
+//! (a-hosts-attachment-lies-in-flumes-configuration-folder).
+//!
 //! `weir --version` and `weir -V` name the revision the binary was built
 //! from and the build that made it, and no version
 //! (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
 
+mod attachments;
 mod conform;
 
 use std::io::{self, Write};
@@ -91,6 +97,10 @@ fn usage() -> String {
          print the version that the branch's head names, or with --json one JSON object of\n      \
          its version, its index digest, its commit and the commit's time, each null where\n      \
          the remote holds no such branch\n  \
+         weir attachments copy --from <folder>\n      \
+         copy the host.toml files of <folder>, an absolute path, with their keys, into the\n      \
+         folder of the host's, weir in the configuration home, leaving each file that stands\n      \
+         there, one line a file\n  \
          <repository> is <owner>/<name> on GitHub, or a git address holding ://\n",
         signals_folder::HELP
     )
@@ -179,6 +189,7 @@ fn run(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
         ["schema", "compare", rest @ ..] => schema_compare(rest, out, err),
         ["schema", "publish", rest @ ..] => schema_publish(rest, out, err),
         ["schema", "published", rest @ ..] => schema_published(rest, out, err),
+        ["attachments", "copy", rest @ ..] => attachments::copy(rest, out, err),
         _ => Exit::Usage,
     };
     if exit == Exit::Usage {
@@ -621,7 +632,7 @@ fn fetch_failed(branches: &[&str], address: &str, failure: &weir_branch::Failure
     )
 }
 
-/// Reads the options of a schema set command: each of `options` takes one
+/// Reads the options of a schema set command or of the attachments' copy: each of `options` takes one
 /// value, given once, and one argument that is no option is the folder
 /// where `folder` is asked for. `None` for a usage: an option not taken,
 /// given twice or with no value, or a second folder.

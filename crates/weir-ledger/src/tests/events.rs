@@ -47,6 +47,8 @@ fn the_team_events() {
         vec![
             "DriveAccessGranted",
             "DriveAccessRemoved",
+            "DriveRetired",
+            "DriveRetirementAsked",
             "HostKeyRegistered",
             "LocalDomainJoined",
             "TeamMade",

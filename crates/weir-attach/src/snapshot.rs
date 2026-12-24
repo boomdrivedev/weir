@@ -3,8 +3,10 @@
 //! (a-hosts-snapshot-ask-cuts-its-account-ledger, the cloud's). weir asks
 //! it with `GET <origin>/sync/snapshot?storeId=<id>`, at the host's sync
 //! door, and reads the answer as version 1 of `calls/sync`'s
-//! `SnapshotAnswer`, through the generated check
-//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published).
+//! `SnapshotAnswer`, past each property that the pinned version lacks,
+//! since a version that production speaks only grows
+//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published,
+//! a-released-schema-version-only-grows).
 //! It fetches no snapshot's bytes and reads no `LedgerSnapshot`: a host
 //! never starts its copy from a snapshot, and a caller takes the
 //! snapshot's checkpoint, the store's signed head at its event.
@@ -34,7 +36,7 @@ use crate::error::{Call, CallError, Failure};
 use crate::origin::Origin;
 use crate::policy::Policy;
 use crate::statement::field;
-use crate::sync_bodies::{check, v1, Body};
+use crate::sync_bodies::{read, v1, Body};
 use crate::tokens::SyncToken;
 
 /// The cloud's answer to a store's snapshot ask: the store, and its newest
@@ -131,14 +133,14 @@ pub(crate) async fn snapshot_within(
 }
 
 /// The snapshot in a try's answer to the ask for the store `asked`: a 200
-/// of JSON held to `SnapshotAnswer`'s schema of version 1, naming that
-/// store.
+/// of JSON read by `SnapshotAnswer`'s schema of version 1, which leaves out
+/// each property that the pinned version lacks, naming that store.
 fn snapshot_of(answered: &Answered, asked: &str) -> Result<StoreSnapshot, Failure> {
     fetched_status(answered)?;
     let unreadable = |why: String| Failure::Unreadable(why);
     let value: Value = serde_json::from_slice(answered.bytes())
         .map_err(|_| unreadable("its 200 answer is not JSON".into()))?;
-    check(Body::SnapshotAnswer, &value).map_err(unreadable)?;
+    let value = read(Body::SnapshotAnswer, value).map_err(unreadable)?;
     let answer: v1::SnapshotAnswer = serde_json::from_value(value).map_err(|error| {
         unreadable(format!(
             "its 200 answer does not read as SnapshotAnswer: {error}"

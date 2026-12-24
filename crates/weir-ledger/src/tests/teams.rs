@@ -152,6 +152,12 @@ fn the_readers_classes_of_events() {
         of_class(Class::Head),
         ["v1.HeadWritten", "v1.HourlyHeadWritten"]
     );
+    for retirement in ["v3.DriveRetired", "v3.DriveRetirementAsked"] {
+        assert!(
+            of_class(Class::Nothing).contains(&retirement),
+            "{retirement} is not of the events that carry nothing"
+        );
+    }
     let classes = [Class::Team, Class::Key, Class::Head, Class::Nothing];
     let mut in_classes: Vec<&str> = classes.iter().flat_map(|class| of_class(*class)).collect();
     in_classes.sort_unstable();
