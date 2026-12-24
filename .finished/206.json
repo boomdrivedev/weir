@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 206,
+  "branch": "bolt/weir-attach-is-every-tools-one-sign-in",
+  "head": "8732a846bb2e7224ca12b63fd16a4e56374be97e",
+  "from": {
+    "agent": "change/weir-attach-attaches-a-machine-for-every-tool",
+    "worktree": "change/weir-attach-attaches-a-machine-for-every-tool",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-attach-attaches-a-machine-for-every-tool",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T09:46:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ecadbeb22eec517c4e7e6efb364081a608fe844b",
+    "on": "5ce3fef0c2dcb39dd049f144ee1cacd04fe0dcf3",
+    "submissions": [
+      206
+    ]
+  },
+  "result": "passed",
+  "landed_as": "83349752e4a84a437ed1e55f9a8e46f4325ed767",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 357000,
+  "span": "00-803dcce4643a9ba2b0990c9c3603ea3c-b1deea461bd48abe-01"
+}

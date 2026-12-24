@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 212,
+  "branch": "bolt/weir-attach-is-every-tools-one-sign-in",
+  "head": "8ecd6615d685d033cd986845bca21c3953f97fb0",
+  "from": {
+    "agent": "main",
+    "worktree": "main",
+    "head": "main",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T15:19:39Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "conflict",
+  "conflict": {
+    "paths": [
+      "crates/weir/moon.yml"
+    ],
+    "with": []
+  },
+  "span": "00-87d1bd7921a160ee32b045a24923f068-780781a5fcef650c-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-24T15:19:50Z"
+  }
+}

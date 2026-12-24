@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 213,
+  "branch": "bolt/weir-attach-is-every-tools-one-sign-in",
+  "head": "a2075fd452726ee6850a7f5c54cac3bba906e8af",
+  "from": {
+    "agent": "change/weir-attach-signs-a-hosts-registry-statement",
+    "worktree": "change/weir-attach-signs-a-hosts-registry-statement",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-attach-signs-a-hosts-registry-statement",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T15:54:22Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "3a48e1e3c6226a6b47dc336c7459d32ab1bcca06",
+    "on": "cf97e8a0b389e51123fa6eca933beddd23ae6d94",
+    "submissions": [
+      213
+    ]
+  },
+  "result": "passed",
+  "landed_as": "2409b2f32fdb21fb323ed57b7dd67b427fee9ced",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 542000,
+  "span": "00-7759aa5ca75fd41694dcbb83e653026c-6eb3db57c1fac9d1-01"
+}
