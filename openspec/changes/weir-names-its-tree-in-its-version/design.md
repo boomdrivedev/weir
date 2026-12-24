@@ -139,18 +139,16 @@ A build that is found again by the files that its task reads names the tree that
 
 ### The gain, measured
 
-A throwaway prototype of this design, outside the place, was built in turns with the head that this change starts from, three rounds in one run. Each round gave the same counts. The tests are all those of weir's command line, built by `cargo test --no-run` and not run.
+One run built the head that this change starts from, with `main` merged, and this change's head, in turns, five times each, in two clones outside the place. The tests are all those of weir's command line, built by `cargo test --no-run` and not run. Each time is the median of five, and the processor time is the user's and the system's together, by `/usr/bin/time -p`. The host's load was 30 at the start and 27 at the end, on 18 cores, so both sides met the same load.
 
-| | Before: compiled, linked | After: compiled, linked | Processor time before | After |
-|---|---|---|---|---|
-| a document edited, not committed: the program | 0, 0 | 0, 0 | about 0.2 s | about 0.2 s |
-| a document edited, not committed: the tests | 0, 0 | 0, 0 | about 0.2 s | about 0.2 s |
-| a commit of a document alone: the program | 1, 1 | 1, 1 | about 1.5 s | about 1.3 s |
-| a commit of a document alone: the tests | 4, 4 | 3, 3 | about 4.3 s | about 1.9 s |
+| After a commit of a document alone | Before: compiled, linked | After: compiled, linked | On the clock before | After | Processor time before | After |
+|---|---|---|---|---|---|---|
+| the program, `cargo build -p weir` | 1, 1 | 1, 1 | 1.18 s | 1.04 s | 1.83 s | 1.44 s |
+| the tests | 4, 4 | 2, 2 | 1.45 s | 1.10 s | 5.10 s | 1.80 s |
 
-The counts are what a busy computer does not change. The processor time is the user's and the system's together, by `/usr/bin/time -l`, and it is rough: the computer was busy, with a load of about 70.
+Each of the five turns gave the same counts, which a busy computer does not change. A document that is edited and not committed compiles nothing on either side, and each build then takes about 0.2 s.
 
-Before, the four are the program, the tests of its whole command line, the tests that start it and the example host. After, the three all belong to `crates/weir`: the program of a few lines, its one test, and an empty test program that Cargo makes of `main.rs`. No library and no test of one is compiled. The manifest sets `test = false` for the program, which the prototype did not, so the last of the three should go too.
+Before, the four are the program, the tests of its whole command line, the tests that start it and the example host. After, the two belong to `crates/weir`: the program of a few lines and its one test. No library and no test of one is compiled.
 
 weir gains little on its program, since its other crates were packages of their own already. A tool whose library shares a package with its program compiles that whole library, and links each of that package's tests, at each commit today.
 
