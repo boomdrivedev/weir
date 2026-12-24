@@ -1,13 +1,14 @@
 //! The host's drives: the host's own `host.toml`, which lists each drive
 //! that no account holds and names the default drive, and the list of
-//! every drive that the host keeps, read from the folder that its caller
-//! gives (host-toml-lists-every-drive-the-host-keeps,
+//! every drive that the host keeps, read from the folder of the host's
+//! `host.toml` files (host-toml-lists-every-drive-the-host-keeps,
 //! weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive).
 //!
 //! The folder holds the host's own `host.toml` at its top, and each
 //! account's `host.toml` at `accounts/<account id>/host.toml`
-//! (a-hosts-attachment-lies-in-flumes-configuration-folder). weir names no
-//! folder of a host's: the caller gives it.
+//! (a-hosts-attachment-lies-in-flumes-configuration-folder). weir forms the
+//! folder, as [`HostFolder`](crate::HostFolder), and the reads here take its
+//! path.
 //!
 //! A drive of an account's file carries the stores that its table lists,
 //! none where it gives none, and syncs those alone; a drive of the host's
@@ -24,7 +25,7 @@ use crate::attachment::{drive_syncs, kind, read_attachment, texts, AttachmentErr
 /// and each account's, in the account's folder under [`ACCOUNTS`].
 pub const HOST_TOML: &str = "host.toml";
 
-/// The folder, at the top of the folder that the caller gives, that holds
+/// The folder, at the top of the folder of the host's files, that holds
 /// one folder for each account, named for the account's id, each with its
 /// `host.toml`.
 pub const ACCOUNTS: &str = "accounts";

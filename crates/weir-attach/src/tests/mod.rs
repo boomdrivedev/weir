@@ -16,6 +16,7 @@ mod bodies;
 mod calls;
 mod downloads;
 mod drives;
+mod folder;
 mod follows;
 mod head_key;
 mod id_key;

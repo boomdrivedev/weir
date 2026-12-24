@@ -24,7 +24,7 @@ and `crates/weir-ledger/src/events/` are written by `weir schema gen` alone.
 
 ## 2. The folder
 
-- [ ] 2.1 `crates/weir-attach/src/folder.rs` holds `HostFolder` with `of`, `at`, `path`, `own`, `accounts` and `account`, and its error, which names the two values or the id (design 2). The docs of the crate and of `drives.rs` say that weir forms the folder. `tests/folder.rs` holds the four scenarios of `host-folder`'s first two requirements, the pairs of values as one table. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::folder` passes.
+- [x] 2.1 `crates/weir-attach/src/folder.rs` holds `HostFolder` with `of`, `at`, `path`, `own`, `accounts` and `account`, and its error, which names the two values or the id (design 2). The docs of the crate and of `drives.rs` say that weir forms the folder. `tests/folder.rs` holds the four scenarios of `host-folder`'s first two requirements, the pairs of values as one table. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::folder` passes.
 
 ## 3. The two sign-in calls
 

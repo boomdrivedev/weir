@@ -11,9 +11,14 @@
 //!   lists the store, and the ledger's copy, [`LEDGER`] with the account's
 //!   id in place of a drive's, while the file names its account
 //!   (a-store-syncs-with-its-object-while-host-toml-names-its-drive).
+//! - The crate forms the one folder of the host's `host.toml` files, `weir`
+//!   in the configuration home, from the values of `XDG_CONFIG_HOME` and
+//!   `HOME` that its caller gives, as [`HostFolder`]
+//!   (a-hosts-attachment-lies-in-flumes-configuration-folder,
+//!   weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller).
 //! - The crate reads the host's own `host.toml`, which lists each drive
 //!   that no account holds and names the default drive, lists every drive
-//!   that the host keeps from the folder that its caller gives, each once,
+//!   that the host keeps from the path of that folder, each once,
 //!   and takes each tool's drive from that list: the drive it names, else
 //!   its variable's, else the drive that keeps its repository, else the
 //!   default (weir-attach-lists-the-hosts-drives-and-takes-each-tools-drive,
@@ -121,6 +126,7 @@ mod downloads;
 mod drives;
 mod error;
 mod files;
+mod folder;
 mod follows;
 mod head_key;
 mod id_key;
@@ -152,6 +158,7 @@ pub use drives::{
 };
 pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
+pub use folder::{FolderError, HostFolder};
 pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
 pub use head_key::{tree_head_key, HeadWords};
 pub use id_key::{
