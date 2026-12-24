@@ -42,8 +42,7 @@ What stands today:
 
 **Non-Goals:**
 
-- No move of the pinned set, and no generated file changes. The bolt's
-  last chore holds the set to the stable branch.
+- No move of the pinned set, and no generated file changes.
 - No tool's socket message, command or binding of the registry.
 - No credential of the registry, and no check of its name's form past the
   published schema.

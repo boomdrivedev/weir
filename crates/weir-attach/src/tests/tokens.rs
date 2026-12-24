@@ -1,9 +1,11 @@
 //! A sync token is issued, held by its caller, and renewed before it
-//! expires (a-sync-token-is-renewed-five-minutes-before-its-end).
+//! expires (a-sync-token-is-renewed-five-minutes-before-its-end). It keeps
+//! the drive's registry that its answer names
+//! (a-timber-sync-tokens-answer-names-the-drives-registry).
 
 use std::path::PathBuf;
 
-use serde_json::json;
+use serde_json::{json, Value};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_bounded::{Halt, Stopped};
@@ -17,7 +19,8 @@ use super::worker::{Answer, Worker};
 use crate::policy::Policy;
 use crate::tokens::sync_token_within;
 use crate::{
-    write_attachment, CallError, Failure, KeyError, KeyName, KeyStore, Keychain, Origin, SyncToken,
+    write_attachment, CallError, DriveRegistry, Failure, KeyError, KeyName, KeyStore, Keychain,
+    Origin, SyncToken,
 };
 
 /// The time `clock`, written `hh:mm:ss`, on 2026-12-01 in UTC.
@@ -301,4 +304,128 @@ async fn a_key_read_past_its_limit_passes() {
     }
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+/// The Worker's answer giving `bds1.new` for `test_atlas`, expiring at
+/// 10:30, with `registry` as its `registry`.
+fn naming(registry: Value) -> Answer {
+    Answer::Json(
+        200,
+        json!({
+            "token": "bds1.new",
+            "store": "test_atlas",
+            "expires_at": "2026-12-01T10:30:00Z",
+            "registry": registry,
+        }),
+    )
+}
+
+/// The registry `name`, with the drive's path `shop` in it.
+fn registry(name: &str, hosted: bool) -> DriveRegistry {
+    DriveRegistry {
+        name: name.to_string(),
+        path: "shop".to_string(),
+        hosted,
+    }
+}
+
+/// Asks for a sync token of `test_atlas` whose answer names the registry
+/// `registry.example/acme` with `hosted`, and checks that the token holds
+/// it and that its debug form shows it and no part of the token.
+async fn keeps_the_registry(hosted: bool) {
+    let worker = Worker::start(vec![naming(
+        json!({"name": "registry.example/acme", "path": "shop", "hosted": hosted}),
+    )]);
+    let host = host(&worker);
+    let token = ask(&host, "test_atlas", None, at("10:15:00"))
+        .await
+        .unwrap();
+    assert_eq!(
+        token.registry(),
+        Some(&registry("registry.example/acme", hosted))
+    );
+    let debug = format!("{token:?}");
+    assert!(debug.contains("registry.example/acme"), "{debug}");
+    assert!(!debug.contains("bds1"), "{debug}");
+}
+
+#[tokio::test]
+async fn a_token_whose_answer_names_a_registry() {
+    keeps_the_registry(true).await;
+}
+
+#[tokio::test]
+async fn a_registry_that_is_not_the_hosted_one() {
+    keeps_the_registry(false).await;
+}
+
+#[tokio::test]
+async fn a_token_whose_answer_names_no_registry() {
+    let worker = Worker::start(vec![
+        naming(Value::Null),
+        given("bds1.new", "test_atlas", "10:30:00"),
+    ]);
+    let host = host(&worker);
+    for answer in ["a null registry", "no registry"] {
+        let token = ask(&host, "test_atlas", None, at("10:15:00"))
+            .await
+            .unwrap();
+        assert_eq!(token.token(), "bds1.new", "{answer}");
+        assert_eq!(token.registry(), None, "{answer}");
+    }
+    assert_eq!(worker.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn a_registry_of_another_form() {
+    let worker = Worker::start(vec![naming(
+        json!({"name": "registry.example/acme", "hosted": true}),
+    )]);
+    let host = host(&worker);
+    let error = ask(&host, "test_atlas", None, at("10:15:00"))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error.failure(), Some(Failure::Unreadable(_))),
+        "{error:?}"
+    );
+    let words = error.to_string();
+    assert!(words.contains("the sync token call"), "{words}");
+    assert!(!words.contains("bds1.new"), "{words}");
+}
+
+#[tokio::test]
+async fn a_held_token_with_a_registry_not_due() {
+    let worker = Worker::start(vec![naming(Value::Null)]);
+    let host = host(&worker);
+    let held = SyncToken::new("bds1.held", "test_atlas", at("10:15:00"))
+        .with_registry(registry("registry.example/acme", true));
+    let token = ask(&host, "test_atlas", Some(held.clone()), at("10:05:00"))
+        .await
+        .unwrap();
+    assert_eq!(token, held);
+    assert_eq!(
+        token.registry(),
+        Some(&registry("registry.example/acme", true))
+    );
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_eq!(worker.connections(), 0, "a connection reached the Worker");
+}
+
+#[tokio::test]
+async fn a_registry_changed_at_the_renewal() {
+    let worker = Worker::start(vec![naming(
+        json!({"name": "registry.example/other", "path": "shop", "hosted": true}),
+    )]);
+    let host = host(&worker);
+    let held = SyncToken::new("bds1.held", "test_atlas", at("10:15:00"))
+        .with_registry(registry("registry.example/acme", true));
+    let token = ask(&host, "test_atlas", Some(held), at("10:11:00"))
+        .await
+        .unwrap();
+    assert_eq!(token.token(), "bds1.new");
+    assert_eq!(
+        token.registry(),
+        Some(&registry("registry.example/other", true))
+    );
 }

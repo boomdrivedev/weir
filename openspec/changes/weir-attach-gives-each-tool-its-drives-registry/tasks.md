@@ -13,8 +13,8 @@ under `crates/weir-attach/src/bodies/` changes.
 
 ## 1. The sync token keeps the registry
 
-- [ ] 1.1 `crates/weir-attach/src/tokens.rs` holds `DriveRegistry`, and `SyncToken` holds one or none, with `registry` and `with_registry`; `of_answer` keeps the answer's, and `lib.rs` exports the type (design 1). The docs of `tokens.rs` and `lib.rs`, and the crate's `description` in `Cargo.toml`, say that a sync token keeps the registry its answer names. `src/tests/tokens.rs` holds the six scenarios of the delta `specs/host-sync-tokens/spec.md`. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::tokens` passes.
-- [ ] 1.2 The Rust of weir-attach is lint-clean. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:lint` passes.
+- [x] 1.1 `crates/weir-attach/src/tokens.rs` holds `DriveRegistry`, and `SyncToken` holds one or none, with `registry` and `with_registry`; `of_answer` keeps the answer's, and `lib.rs` exports the type (design 1). The docs of `tokens.rs` and `lib.rs`, and the crate's `description` in `Cargo.toml`, say that a sync token keeps the registry its answer names. `src/tests/tokens.rs` holds the six scenarios of the delta `specs/host-sync-tokens/spec.md`. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:test-files -- tests::tokens` passes.
+- [x] 1.2 The Rust of weir-attach is lint-clean. True when `devenv shell -- sluice exec bolt/weir-attach-is-every-tools-one-sign-in -- moon run attach:lint` passes.
 
 ## 2. The open store gives it
 
@@ -26,5 +26,4 @@ under `crates/weir-attach/src/bodies/` changes.
 ## Workflow follow-up
 
 - Archive the change with `openspec archive`.
-- The bolt's last chore holds weir's pin to the stable branch of the published schemas before the bolt goes to main.
 - The fix `main--an-attached-host-binds-its-drives-registry`, in the repository of the tool that publishes, moves its weir pin and binds the registry that its open store gives.

@@ -91,6 +91,11 @@
 //!   Each try runs within the limit in `weir_bounded` and ends at its
 //!   caller's halt
 //!   (no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit).
+//! - A sync token keeps the drive's registry that its answer names, as
+//!   [`DriveRegistry`]: the registry's name, the drive's path in it and
+//!   whether it is the hosted one. So a tool that holds its store's token
+//!   makes no call of its own to learn it
+//!   (a-timber-sync-tokens-answer-names-the-drives-registry).
 //! - The file uploads call gives the caller a presigned upload for each
 //!   file of a store that the cloud does not hold. The crate sends no
 //!   file's bytes: the caller puts each file by the URL and the headers
@@ -209,7 +214,7 @@ pub use snapshot::{snapshot, Snapshot, StoreSnapshot};
 pub use socket::{socket_upgrade, SocketUpgrade};
 pub use statement::{check_statement, CallLabels, Statement, StatementRefused};
 pub use systemd::{SystemdCreds, SystemdKeys};
-pub use tokens::{forge_token, sync_token, SyncToken, RENEW_BEFORE};
+pub use tokens::{forge_token, sync_token, DriveRegistry, SyncToken, RENEW_BEFORE};
 pub use uploads::{file_uploads, FileUpload, FileUploads, Upload};
 
 // The request and answer bodies. weir's generator writes the folder
