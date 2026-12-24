@@ -62,11 +62,12 @@ fn conform(fault: Option<&str>) -> (Option<i32>, BTreeMap<String, String>) {
 }
 
 /// The host cases the pack holds at least.
-const NAMED: [&str; 8] = [
+const NAMED: [&str; 9] = [
     "an-own-excerpt-cut-at-the-limit",
     "the-same-offer-held",
     "fourteen-offers-one-under-moves",
     "a-run-without-its-completion",
+    "a-run-that-did-not-take-an-item",
     "a-malformed-line-among-good-ones",
     "raw-material-at-an-intake-with-no-raw-place",
     "a-secret-in-a-field-the-contract-does-not-name",
