@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 216,
+  "branch": "bolt/weir-gives-every-build-its-tree",
+  "head": "2c653171f3075e1f4ce0a5b43043daef66b8cbb5",
+  "from": {
+    "agent": "change/weir-names-its-tree-in-its-version",
+    "worktree": "change/weir-names-its-tree-in-its-version",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-names-its-tree-in-its-version",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T22:21:42Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "d7f70c99ad48f252d73dfbba642106f696e7a5ed",
+    "on": "36a474cbd6cbcf46b3993d53e1991354dab8124c",
+    "submissions": [
+      216
+    ]
+  },
+  "result": "passed",
+  "landed_as": "91e8b6007c762a86cfd053d8b0f210319d01fb8b",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 842000,
+  "span": "00-ed5f8f8d897332e86435967767f1608a-8baa765110c37202-01"
+}
