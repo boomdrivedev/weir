@@ -25,7 +25,7 @@ Claims this design relies on:
 **Non-Goals:**
 - An inbox's `[[gates]]`: no key, type or reading of it.
 - A gate or a wake of a standing agent. Flume reads those later, through this function.
-- The length of time. The change `weir-reads-a-length-of-time-for-every-tool` replaces `Span` and its refusals.
+- The length of time. The crate `weir-duration` reads it and words its refusals.
 - The guard of a statechart kind, whose key stays `when`, and a requirement of a timber channel.
 - The other keys of a rule. `person` and `drop` stay.
 
@@ -118,7 +118,6 @@ rollway, timber and sluice lock `weir-policy` through another crate and read no 
 - [A drive's recorded settings hold a rule in the old form] → millpond refuses the policy with the new words, runs no rule and leaves every signal unmoved, so none is lost. An owner saves the settings again. The planner's words say that no store held any on 2026-12-24, and millpond's change checks it again.
 - [A person copies headwater's new rules into a drive whose millpond is older] → the old millpond refuses the policy. So one set carries both tools, millpond first.
 - [An adapter outside our tools states a fact such as `any`] → its offer is refused, naming the fact. No outside account runs one today.
-- [The change of the length of time edits the same lines] → see the next part.
 
 ## Migration Plan
 
@@ -130,13 +129,12 @@ rollway, timber and sluice lock `weir-policy` through another crate and read no 
 
 No record of a store changes its schema: the settings are one text inside an event. So nothing waits on the cloud. To go back, a tool returns to its earlier pin, and its rules return with the same commit.
 
-`weir-reads-a-length-of-time-for-every-tool` lands in the same bolt. This change calls `read_span` at one place for `older` and one for `soak_time`, and leaves `Span` as it is. Whichever lands second takes the other's: the second one's delta of "A soak's form is read whole and refused naming the field" starts from the spec as the first left it. No scenario or test here uses `w` as a unit that is refused, since that change makes it one that reads.
+`older` and `soak_time` are read by `weir-duration`'s `parse_duration`, through `read_duration` in `policy.rs`, which `weir-reads-a-length-of-time-for-every-tool` put on this bolt.
 
 ## What a builder checks again
 
-- `crates/weir-policy/src/policy.rs`: `Rule::when` at `:33`, the docs' examples at `:78-93` and `:240-267`, `Match` at `:201-300`, `RULE_FIELDS` and `NOT_A_MATCH` at `:470-483`, `read_match` at `:627` and `read_span` at `:710`.
+- `crates/weir-policy/src/policy.rs`: `Rule::when` at `:33`, the docs' examples at `:78-93` and `:240-267`, `Match` at `:201-300`, `RULE_FIELDS` and `NOT_A_MATCH` at `:470-483`, `read_match` at `:627` and `read_duration` after it.
 - `Rule::when` is read in `reading.rs:96`, `:165` and `:174`, and by no other crate and no other repository.
 - `path`, `unnamed` and `SettingsError` in `people.rs`, whose doc at `:63` shows an old path.
-- Whether the change of the length of time has landed in the bolt, and what it left of `Span` and `read_span`.
 - That `toml` is still 1.x in weir, millpond, headwater and flume (1.1.8, 1.2.1, 1.2.1 and 1.1.8 at the reading), and that `strsim` 0.11 is still in `Cargo.lock`.
 - That no adapter states a fact under one of the ten words. The facts found were headwater's `label`, `tier`, `pin`, `version`, `level`, `date`, `advisories` and `lookup`, and millpond's `new_intent`, `identity` and `offered_to`.

@@ -242,7 +242,7 @@ A match SHALL answer that it holds now, at a later time, or at no time. A fact's
 
 ### Requirement: A soak's form is read whole and refused naming the field
 
-A soak SHALL be read from `installation`, a text that is not empty, beside `soak_time`, a span, and the other keys of its table SHALL hold together with it. An `installation` beside `soak_time` that is not such a text SHALL refuse the policy naming `<at>.installation`, and a `soak_time` that is not a span, or has no `installation` beside it, naming `<at>.soak_time` (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
+A soak SHALL be read from `installation`, a text that is not empty, beside `soak_time`, a length of time, and the other keys of its table SHALL hold together with it. An `installation` beside `soak_time` that is not such a text SHALL refuse the policy naming `<at>.installation`, and a `soak_time` that is not a length of time, or has no `installation` beside it, naming `<at>.soak_time` (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
 
 #### Scenario: A soak read
 - **WHEN** a rule's `match` is `{ installation = "production", soak_time = "2d" }`
