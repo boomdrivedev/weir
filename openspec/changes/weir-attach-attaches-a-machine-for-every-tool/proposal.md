@@ -22,7 +22,8 @@ and stable, so weir can now hold the whole flow.
 - Where the cloud answers that the account removed the machine, it joins
   again as a new machine, with the same code. The cloud does not answer so
   yet (design.md, decision 5).
-- weir-attach reads an answer that its version gained a property for.
+- weir-attach reads an answer that its version gained a property for, a
+  store's snapshot answer among them.
 - weir-attach makes two more calls, a sign-in code's and its attach
   code's, and speaks host calls version 7, the newest of the published
   set that weir's shell now pins.
@@ -55,13 +56,16 @@ and stable, so weir can now hold the whole flow.
 - `host-key`: the rule of an attach's key leaves it for `machine-attach`.
 - `ledger-teams`: the ledger's version 3 holds eleven events, and the
   opening names the maker of each new one.
+- `ledger-read`: the two scenarios of the read's stop name an event that no
+  published set holds.
+- `sync-calls`: a snapshot's answer that grew is read.
 - `weir-command`: `weir attachments copy`.
 
 ## Impact
 
 - `devenv.yaml` and `devenv.lock`: the pin of the published schemas.
 - `crates/weir-attach`: six new modules, the generated bodies, the calls'
-  version and `key.rs`.
+  version, the snapshot ask's read and `key.rs`.
 - `crates/weir-ledger`: the generated events, the opening and the classes.
 - `crates/weir`: the new command, and its dependencies on `weir-attach`
   and `weir-resident`.

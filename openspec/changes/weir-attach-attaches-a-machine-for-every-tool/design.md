@@ -89,13 +89,27 @@ each refusal through `weir_instance::read` over version 7's generated
 generator does not change. A request stays held closed. Any other
 change of a body takes the next version, which the cloud defines first.
 
+The answer of a store's snapshot ask is read the same way, over
+`calls/sync` version 1's `SCHEMA`. The pinned copy marks that version
+stable, so `SnapshotAnswer` and the snapshot in it can each gain an
+optional property too.
+
+Each answer that weir-attach checks was read once for this gap. The
+attach, the two tokens, the two file calls, the follow's read and each
+refusal go through one function, `read_answer`, which reads them so, and
+the two sign-in calls' answers go through it too. The tree-head key is one
+line of text with no schema, and weir opens no socket, so neither has the
+gap. The snapshot's answer was the one left.
+
 The same set changes the ledger, which weir-ledger generates from: the
 words of `v1.DriveStarted`, and two events of version 3,
 `DriveRetirementAsked` and `DriveRetired`. The cloud's definition of the
 ledger names the maker of each in `by`
 (`an-event-that-names-its-maker-is-pushed-by-its-maker@2ad4f8c4d86b`).
 The opening takes both, and the classes read each as an event that
-carries nothing for the teams, the keys or the heads.
+carries nothing for the teams, the keys or the heads. The read's stop is
+specified and tested with `v9.NoteWritten`, a name that no published set
+of the ledger holds, so no later set breaks its scenarios.
 
 Not taken: the sign-in at version 7 and the other calls at version 4,
 which reads two versions at once.
