@@ -6,6 +6,14 @@
 
 use std::path::Path;
 
+use crate::Build;
+
+/// The build that the tests hand the library, the example `weir`'s.
+pub const BUILD: Build = Build {
+    tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+    built_by: "rustc 0.0.0 for a-test",
+};
+
 /// What a run of the command wrote, and how it would exit.
 pub struct Output {
     pub status: Status,
@@ -25,7 +33,7 @@ impl Status {
 /// `weir <args>`, run in this process.
 pub fn weir(args: &[&str]) -> Output {
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-    let exit = crate::run(args, &mut stdout, &mut stderr);
+    let exit = crate::run(args, BUILD, &mut stdout, &mut stderr);
     Output {
         status: Status(exit.code()),
         stdout,

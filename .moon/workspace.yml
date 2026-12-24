@@ -17,6 +17,7 @@ projects:
   branch: 'crates/weir-branch'
   cadence: 'crates/weir-cadence'
   capture: 'crates/weir-capture'
+  command: 'crates/weir-command'
   delivery: 'crates/weir-delivery'
   drive-id: 'crates/weir-drive-id'
   duration: 'crates/weir-duration'

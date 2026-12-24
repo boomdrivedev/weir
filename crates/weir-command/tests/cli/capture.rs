@@ -1,5 +1,5 @@
 //! `weir capture folder` and `weir capture meeting`, run as a host runs
-//! any adapter: the built binary, its standard output read as the
+//! any adapter: the example `weir`, its standard output read as the
 //! contract's lines
 //! (the-built-in-adapters-speak-the-contract-like-any-adapter).
 
@@ -7,11 +7,13 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use super::weir_program;
+
 use weir_capture::declaration::CAPTURE_TRIGGER;
 use weir_capture::{content_hash, read_line, Completion, Line};
 
 fn weir(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_weir"))
+    Command::new(weir_program())
         .args(args)
         .output()
         .expect("the weir binary runs")
@@ -80,7 +82,7 @@ fn the_folder_drop_handed_the_number_of_a_trigger() {
     let (_top, dir) = folder("drop", &[("a.txt", b"a"), ("b.txt", b"b")]);
     let run = |trigger: Option<&str>| {
         let raw = tempfile::tempdir().unwrap();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_weir"));
+        let mut command = Command::new(weir_program());
         command
             .args(["capture", "folder", path(&dir), "--raw-dir"])
             .arg(raw.path())

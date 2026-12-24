@@ -1,9 +1,11 @@
-//! `weir check` reads a declaration: the built binary run against the kind
+//! `weir check` reads a declaration: the example `weir` run against the kind
 //! format's fixtures, each fixture's bytes the same after as before
 //! (the-kind-format-is-weirs-and-read-through-weir-kinds-alone).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+
+use super::weir_program;
 
 /// A fixture of the kind format's crate.
 fn fixture(name: &str) -> PathBuf {
@@ -15,7 +17,7 @@ fn fixture(name: &str) -> PathBuf {
 /// `weir check <path>`, run on a file that is the same bytes after it.
 fn check(path: &Path) -> Output {
     let before = std::fs::read(path).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_weir"))
+    let output = Command::new(weir_program())
         .arg("check")
         .arg(path)
         .output()

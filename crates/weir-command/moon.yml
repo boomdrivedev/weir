@@ -1,0 +1,32 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: 'rust'
+dependsOn: [kinds, capture, adapters, pack, signals, branch, engine, schema, attach, resident, bounded, drive-id]
+
+tasks:
+  format:
+    command: 'cargo fmt -p weir-command --check'
+    inputs: &inputs ['/crates/weir-command/**/*', '/crates/weir/src/**/*', '/crates/weir/build.rs', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '/crates/weir-pack/**/*', '/crates/weir-signals/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/crates/weir-delivery/**/*', '/crates/weir-schema/**/*', '/crates/weir-attach/**/*', '/crates/weir-resident/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '/packages/schema-effect/test/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  lint:
+    command: 'cargo clippy -p weir-command --all-targets -- -D warnings'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # A test reads the manifest of each crate, so these inputs are the others'
+  # and each manifest.
+  test:
+    script: 'cargo test -p weir-command'
+    inputs: ['/crates/*/Cargo.toml', '/crates/weir-command/**/*', '/crates/weir/src/**/*', '/crates/weir/build.rs', '/crates/weir-kinds/**/*', '/crates/weir-engine/**/*', '/crates/weir-adapters/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '/crates/weir-pack/**/*', '/crates/weir-signals/**/*', '/crates/weir-branch/**/*', '/crates/weir-bounded/**/*', '/crates/weir-delivery/**/*', '/crates/weir-schema/**/*', '/crates/weir-attach/**/*', '/crates/weir-resident/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '/packages/schema-effect/test/**/*', '/pack/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  # The programs that the tests of tests/cli start, which cargo builds for the
+  # whole suite and not for a run narrowed to one of its files. In no layer.
+  examples:
+    command: 'cargo build -p weir-command --examples'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
+  test-files:
+    command: 'cargo test -p weir-command'
+    deps: ['~:examples']
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

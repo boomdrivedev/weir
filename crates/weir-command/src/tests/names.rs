@@ -1,5 +1,5 @@
-//! The command's own code, its build script among it, and the example
-//! host's beside it, names no tool of the family: what it says of a body it
+//! The command's own code, the program's and its build script's among it, and
+//! the examples' beside it, names no tool of the family: what it says of a body it
 //! imports comes from the crate that reads it
 //! (weirs-code-names-no-tool-of-the-family-and-no-source).
 
@@ -54,7 +54,7 @@ fn files(dir: &Path, found: &mut Vec<PathBuf>) {
 #[test]
 fn the_commands_code_names_no_tool() {
     let mut checked = 0;
-    for entry in ["build.rs", "build", "src", "examples"] {
+    for entry in ["src", "examples", "../weir/src", "../weir/build.rs"] {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(entry);
         let mut in_entry = 0;
         let mut found = Vec::new();

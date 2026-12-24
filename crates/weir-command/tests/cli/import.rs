@@ -1,4 +1,4 @@
-//! `weir import signals`, run as a host runs it: the built binary, its
+//! `weir import signals`, run as a host runs it: the example `weir`, its
 //! standard output read as import lines and its standard error as what it
 //! could not carry (an-import-is-written-by-the-import-operation-alone).
 
@@ -6,11 +6,13 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use super::weir_program;
+
 use weir_adapters::signals_folder;
 use weir_capture::{read_import_line, CameIn};
 
 fn weir(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_weir"))
+    Command::new(weir_program())
         .args(args)
         .output()
         .expect("the weir binary runs")

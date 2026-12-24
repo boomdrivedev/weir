@@ -3560,21 +3560,8 @@ dependencies = [
 name = "weir"
 version = "0.0.0"
 dependencies = [
- "clap",
- "serde_json",
- "tempfile",
- "time",
- "weir-adapters",
- "weir-attach",
- "weir-bounded",
- "weir-branch",
- "weir-capture",
- "weir-drive-id",
- "weir-kinds",
- "weir-pack",
- "weir-resident",
- "weir-schema",
- "weir-signals",
+ "weir-command",
+ "weir-git-tree",
 ]
 
 [[package]]
@@ -3661,6 +3648,28 @@ dependencies = [
  "toml",
  "weir-drive-id",
  "weir-policy",
+]
+
+[[package]]
+name = "weir-command"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "serde_json",
+ "tempfile",
+ "time",
+ "toml",
+ "weir-adapters",
+ "weir-attach",
+ "weir-bounded",
+ "weir-branch",
+ "weir-capture",
+ "weir-drive-id",
+ "weir-kinds",
+ "weir-pack",
+ "weir-resident",
+ "weir-schema",
+ "weir-signals",
 ]
 
 [[package]]

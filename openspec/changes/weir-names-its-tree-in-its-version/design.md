@@ -156,7 +156,7 @@ weir gains little on its program, since its other crates were packages of their 
 
 ### The version line
 
-`weir 0.31.0, tree <id>, built by <compiler> for <target>` where `weir.version` stands beside the executable, and `weir tree <id>, built by …` where it does not. The library reads the file through every link, and takes its one line where `semver` reads it with no build metadata. `semver` is a dependency of the workspace already. A file that gives no version is the same as none, as the claim has it.
+`weir 0.31.0, tree <id>, built by <compiler> for <target>` where `weir.version` stands beside the executable, and `weir tree <id>, built by …` where it does not. The library reads the file through every link, and takes its one line where `weir_resident::version::Version` reads it, by `semver` and with no build metadata, so weir reads a version in one way. The command line depends on that crate already. A file that gives no version is the same as none, as the claim has it.
 
 `dist.sh` builds where no installer has been, so its line has no version. It asks for 40 hexadecimal digits, since `weir tree unknown` would pass a check of the first words, and names no files.
 

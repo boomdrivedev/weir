@@ -1,4 +1,4 @@
-# A built weir whose version line names no revision: it packs nothing.
+# A built weir whose version line names no tree: it packs nothing.
 system = "x86_64-linux"
 host = "Linux x86_64"
 zig_listed = "0.17.1"

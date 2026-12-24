@@ -1,4 +1,4 @@
-//! `weir conform`, run as a host's tests run it: the built binary against
+//! `weir conform`, run as a host's tests run it: the example `weir` against
 //! the example host, `examples/pack-host`, and against a host that only
 //! records how it was run. Each case runs against a fresh bare repository,
 //! the host's report and the records at the tip are compared with the
@@ -11,14 +11,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::{example, weir_program};
+
 /// The example host, built beside the command.
 fn example_host() -> PathBuf {
-    let host = Path::new(env!("CARGO_BIN_EXE_weir"))
-        .parent()
-        .unwrap()
-        .join("examples/pack-host");
-    assert!(host.is_file(), "{} is not built", host.display());
-    host
+    example("pack-host")
 }
 
 /// The repository's pack.
@@ -35,7 +32,7 @@ fn text(path: &Path) -> &str {
 /// status, and each case's line by its name.
 fn conform(fault: Option<&str>) -> (Option<i32>, BTreeMap<String, String>) {
     let bank = tempfile::tempdir().unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_weir"));
+    let mut command = Command::new(weir_program());
     command
         .args([
             "conform",
@@ -188,7 +185,7 @@ fn each_step_is_one_of_three_invocations_with_the_cases_flags() {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_weir"))
+    let output = Command::new(weir_program())
         .args([
             "conform",
             "--pack",

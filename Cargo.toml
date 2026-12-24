@@ -83,14 +83,17 @@
 #                          source-tree.sh, which gives the same id for a
 #                          flake's source inside a Nix build, with no
 #                          dependency
-#   crates/weir            the `weir` command line, a caller of the
+#   crates/weir-command    the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
+#   crates/weir            the `weir` program, which hands the command line
+#                          the name of its build
 [workspace]
 resolver = "2"
 members = [
   "crates/weir-capture",
   "crates/weir-kinds",
   "crates/weir",
+  "crates/weir-command",
   "crates/weir-cadence",
   "crates/weir-branch",
   "crates/weir-adapters",

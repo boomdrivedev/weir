@@ -1,13 +1,15 @@
-//! `weir schema gen` and `weir schema check`: the built binary run over the
+//! `weir schema gen` and `weir schema check`: the example `weir` run over the
 //! test schema, its TypeScript by the `node` on its `PATH`, its Rust with
 //! none (weir-schema-gen-builds-on-typify-and-effects-own-json-schema-import).
-//! `weir schema publish`: the built binary run against a bare repository
+//! `weir schema publish`: the example `weir` run against a bare repository
 //! through a `file://` address, its temporary folder its own
 //! (weir-checks-and-publishes-each-schema-set,
 //! no-crate-keeps-state-or-outlives-its-call).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+
+use super::weir_program;
 
 /// The test schema's folder, and what is committed beside it.
 fn notes() -> PathBuf {
@@ -31,7 +33,7 @@ fn typescript_greetings() -> PathBuf {
 
 /// `weir schema <args>`, its `PATH` the caller's, or `path` where given.
 fn schema(args: &[&Path], path: Option<&Path>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_weir"));
+    let mut command = Command::new(weir_program());
     command.arg("schema").args(args);
     if let Some(path) = path {
         command.env("PATH", path);
@@ -393,7 +395,7 @@ fn a_publish_leaves_its_temporary_folder_as_it_found_it() {
         if branch == "stable" {
             std::fs::write(set.join("NoteWritten.schema.json"), "{\"a\": 1}\n").unwrap();
         }
-        let output = Command::new(env!("CARGO_BIN_EXE_weir"))
+        let output = Command::new(weir_program())
             .args([
                 "schema",
                 "publish",
