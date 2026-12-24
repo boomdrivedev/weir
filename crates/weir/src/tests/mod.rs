@@ -6,6 +6,7 @@
 //! folders
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
+mod attachments;
 mod capture;
 mod check;
 mod common;

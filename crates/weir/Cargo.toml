@@ -2,7 +2,7 @@
 name = "weir"
 edition.workspace = true
 license.workspace = true
-description = "The family's weir command line: weir check reads a declaration of kinds, weir capture and weir import signals run the built-in adapters and the signals-folder import, weir conform runs a host against the pack's host cases, and weir schema gen and weir schema check write a store's Rust and TypeScript from its schema and check what is committed (each-stores-events-have-one-schema-and-one-generator), weir schema check --stable holds each version the stable release before carries to that release's folder, where it only grows (a-released-schema-version-only-grows), and weir schema compare, weir schema publish and weir schema published hold each version of a stable schema set to growth, listing each growth, commit a set onto the beta or the stable branch of a repository, its commit naming the version's index digest given as --index, and name the version a branch's head holds, or with --json answer in one JSON object with its version, its index digest, its commit and the commit's time (weir-checks-and-publishes-each-schema-set, a-released-schema-version-only-grows)."
+description = "The family's weir command line: weir check reads a declaration of kinds, weir capture and weir import signals run the built-in adapters and the signals-folder import, weir conform runs a host against the pack's host cases, and weir schema gen and weir schema check write a store's Rust and TypeScript from its schema and check what is committed (each-stores-events-have-one-schema-and-one-generator), weir schema check --stable holds each version the stable release before carries to that release's folder, where it only grows (a-released-schema-version-only-grows), and weir schema compare, weir schema publish and weir schema published hold each version of a stable schema set to growth, listing each growth, commit a set onto the beta or the stable branch of a repository, its commit naming the version's index digest given as --index, and name the version a branch's head holds, or with --json answer in one JSON object with its version, its index digest, its commit and the commit's time (weir-checks-and-publishes-each-schema-set, a-released-schema-version-only-grows), and weir attachments copy copies another folder's host.toml files with their keys into the folder of the host's (a-hosts-attachment-lies-in-flumes-configuration-folder)."
 
 [[bin]]
 name = "weir"
@@ -21,6 +21,19 @@ time.workspace = true
 tempfile.workspace = true
 # The one JSON object of weir schema published --json.
 serde_json.workspace = true
+# The copy of a host's host.toml files with their keys, and the host's
+# credential store, of weir attachments copy.
+weir-attach = { path = "../weir-attach" }
+# The child call that each read of a host's key runs through, and the
+# runtime that it runs on
+# (each-process-a-tool-starts-goes-through-weir-residents-child-call).
+weir-resident = { path = "../weir-resident" }
+# The halt that the copy's reads of keys take.
+weir-bounded = { path = "../weir-bounded" }
+
+[dev-dependencies]
+# The tests' store of drives' id keys names the key's type.
+weir-drive-id = { path = "../weir-drive-id" }
 
 [lints]
 workspace = true

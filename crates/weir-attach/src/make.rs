@@ -12,7 +12,6 @@
 //! (every-tool-takes-its-drive-through-weirs-one-reading-of-host-toml,
 //! a-hosts-attachment-lies-in-flumes-configuration-folder).
 
-use std::fs::File;
 use std::io;
 use std::path::Path;
 
@@ -22,6 +21,7 @@ use zeroize::Zeroizing;
 use crate::attachment::{write_whole, AttachmentError, Refusal};
 use crate::drives::{is_repository, parse_own, read_host_drives, OwnDrive, HOST_TOML, OWN_FORMAT};
 use crate::id_key::{IdKeyError, IdKeyName, IdKeyStore};
+use crate::lock::lock;
 
 /// Makes a drive of the host named `name`, keeping `repositories`, each
 /// `<owner>/<name>`, in the folder `folder` of the host's `host.toml`
@@ -113,18 +113,8 @@ pub fn make_drive(
     }
 }
 
-/// Makes `folder` where none is, and holds an exclusive lock on it until
-/// the file that it answers drops, so makes at once take turns. The lock
-/// leaves no file behind.
-fn lock(folder: &Path) -> Result<File, IdKeyError> {
-    std::fs::create_dir_all(folder).map_err(|error| io_error(folder, error))?;
-    let opened = File::open(folder).map_err(|error| io_error(folder, error))?;
-    opened.lock().map_err(|error| io_error(folder, error))?;
-    Ok(opened)
-}
-
 /// A drive's id key from 32 bytes of the operating system's random source.
-fn make_key() -> Result<DriveIdKey, IdKeyError> {
+pub(crate) fn make_key() -> Result<DriveIdKey, IdKeyError> {
     let mut seed = Zeroizing::new([0u8; 32]);
     getrandom::fill(seed.as_mut()).map_err(|error| IdKeyError::Random(error.to_string()))?;
     Ok(DriveIdKey::from_seed(&seed))

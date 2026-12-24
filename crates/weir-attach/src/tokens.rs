@@ -35,6 +35,11 @@
 //! never writes it to a file, a terminal or a log. The caller supplies the
 //! time; the crate never reads a clock
 //! (no-crate-keeps-state-or-outlives-its-call).
+//!
+//! A sync token keeps the drive's registry that its answer names, as
+//! [`DriveRegistry`], so a tool learns the registry from the one ask for its
+//! store's token and makes no call of its own for it
+//! (a-timber-sync-tokens-answer-names-the-drives-registry).
 
 use std::fmt;
 use std::path::Path;
@@ -45,7 +50,7 @@ use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::attachment::{read_attachment, Attachment};
-use crate::bodies::v4;
+use crate::bodies::v7;
 use crate::calls::{ask_forge_token, ask_sync_token, ForgeToken};
 use crate::error::{Call, CallError, Failure};
 use crate::key::{key_of, HostKey, KeyError};
@@ -60,24 +65,55 @@ use crate::statement::CallLabels;
 /// (a-sync-token-is-renewed-five-minutes-before-its-end).
 pub const RENEW_BEFORE: time::Duration = time::Duration::minutes(5);
 
-/// A sync token: the token the Worker gave, the store it is for, and when
-/// it expires. It is a plain value, so a caller can rebuild one from what
-/// it held. Its debug output shows the store and the expiry, never the
-/// token.
+/// The registry of a drive, as the cloud's answer to a sync token's ask
+/// names it: where the drive's versions are published. It is a plain value
+/// and holds no secret and no credential of the registry
+/// (a-timber-sync-tokens-answer-names-the-drives-registry).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DriveRegistry {
+    /// The registry's name, its host and path.
+    pub name: String,
+    /// The drive's path in the registry.
+    pub path: String,
+    /// Whether it is the cloud's hosted registry. Another registry is
+    /// reached with the caller's own credential.
+    pub hosted: bool,
+}
+
+/// A sync token: the token the Worker gave, the store it is for, when it
+/// expires, and the drive's registry where the answer named one. It is a
+/// plain value, so a caller can rebuild one from what it held. Its debug
+/// output shows the store, the expiry and the registry, never the token.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SyncToken {
     token: String,
     store: String,
     ends: OffsetDateTime,
+    /// The drive's registry that the answer named, or none. The cloud names
+    /// one only for the store that publishes the drive's versions, and only
+    /// where the drive has one
+    /// (a-timber-sync-tokens-answer-names-the-drives-registry).
+    registry: Option<DriveRegistry>,
 }
 
 impl SyncToken {
-    /// The token `token` for the store `store`, expiring at `ends`.
+    /// The token `token` for the store `store`, expiring at `ends`, with no
+    /// registry.
     pub fn new(token: &str, store: &str, ends: OffsetDateTime) -> SyncToken {
         SyncToken {
             token: token.to_string(),
             store: store.to_string(),
             ends,
+            registry: None,
+        }
+    }
+
+    /// The token with `registry` as its drive's registry, for a caller that
+    /// rebuilds a token whose answer named one.
+    pub fn with_registry(self, registry: DriveRegistry) -> SyncToken {
+        SyncToken {
+            registry: Some(registry),
+            ..self
         }
     }
 
@@ -96,6 +132,14 @@ impl SyncToken {
         self.ends
     }
 
+    /// The drive's registry that the token's answer named, or none where it
+    /// named none: the drive has none, or the token is for a store that does
+    /// not publish the drive's versions
+    /// (a-timber-sync-tokens-answer-names-the-drives-registry).
+    pub fn registry(&self) -> Option<&DriveRegistry> {
+        self.registry.as_ref()
+    }
+
     /// Whether the token is due for renewal at `now`, which it is from
     /// five minutes before it expires.
     pub fn due(&self, now: OffsetDateTime) -> bool {
@@ -103,9 +147,9 @@ impl SyncToken {
     }
 
     /// The token in the Worker's answer to a request for the store
-    /// `asked`. Refused if the answer is for another store or its expiry
+    /// `asked`, with the registry that the answer names. Refused if the answer is for another store or its expiry
     /// does not parse.
-    pub(crate) fn of_answer(answer: v4::SyncTokenAnswer, asked: &str) -> Result<SyncToken, String> {
+    pub(crate) fn of_answer(answer: v7::SyncTokenAnswer, asked: &str) -> Result<SyncToken, String> {
         if answer.store != asked {
             return Err(format!(
                 "it gives a token for the store {}, and the ask was for {asked}",
@@ -122,6 +166,11 @@ impl SyncToken {
             token: answer.token,
             store: answer.store,
             ends,
+            registry: answer.registry.map(|registry| DriveRegistry {
+                name: registry.name,
+                path: registry.path,
+                hosted: registry.hosted,
+            }),
         })
     }
 }
@@ -131,6 +180,7 @@ impl fmt::Debug for SyncToken {
         f.debug_struct("SyncToken")
             .field("store", &self.store)
             .field("ends", &self.ends)
+            .field("registry", &self.registry)
             .finish_non_exhaustive()
     }
 }

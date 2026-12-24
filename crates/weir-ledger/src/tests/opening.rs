@@ -133,6 +133,8 @@ fn the_makers_the_cloud_names() {
             ("v2.MachineKeyRevoked", "by"),
             ("v3.DriveAccessGranted", "by"),
             ("v3.DriveAccessRemoved", "by"),
+            ("v3.DriveRetired", "by"),
+            ("v3.DriveRetirementAsked", "by"),
             ("v3.TeamMade", "by"),
             ("v3.TeamMemberAdded", "by"),
             ("v3.TeamMemberRemoved", "by"),

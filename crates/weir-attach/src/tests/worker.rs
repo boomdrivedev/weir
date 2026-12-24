@@ -10,7 +10,11 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
 use serde_json::Value;
+
+use crate::key::host_id_of;
 
 /// One request the Worker received.
 #[derive(Debug, Clone)]
@@ -45,6 +49,9 @@ impl Request {
 pub(crate) enum Answer {
     /// A status and a body of JSON.
     Json(u16, Value),
+    /// A 200 answer to an attach, of JSON, with the host of the key that
+    /// the request sent, as the cloud names it.
+    Attached(Value),
     /// A status, headers and a body as given.
     Raw(u16, Vec<(String, String)>, Vec<u8>),
     /// The connection is accepted and never answered.
@@ -62,10 +69,16 @@ impl Worker {
     /// A Worker that returns `answers`, one per request in order, and 500
     /// once they run out.
     pub fn start(answers: Vec<Answer>) -> Worker {
+        Worker::given(|_| answers)
+    }
+
+    /// As [`Worker::start`], with the answers that `answers` gives for the
+    /// Worker's own origin, as those that name an address of the cloud's.
+    pub fn given(answers: impl FnOnce(&str) -> Vec<Answer>) -> Worker {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
-        let mut answers = VecDeque::from(answers);
+        let mut answers = VecDeque::from(answers(&origin));
         let connections = Arc::new(Mutex::new(0));
         let (kept, counted) = (Arc::clone(&requests), Arc::clone(&connections));
         std::thread::spawn(move || {
@@ -95,6 +108,14 @@ impl Worker {
     pub fn requests(&self) -> Vec<Request> {
         self.requests.lock().unwrap().clone()
     }
+}
+
+/// The id of the host whose key the body `attach` of an attach sends.
+pub(crate) fn host_of(attach: &Value) -> String {
+    let key = URL_SAFE_NO_PAD
+        .decode(attach["key"].as_str().unwrap())
+        .unwrap();
+    host_id_of(&key.try_into().unwrap())
 }
 
 /// Reads one request from `stream`, records it, and sends `answer`. For a
@@ -131,6 +152,13 @@ fn serve(
         .unwrap_or(0);
     let mut body = vec![0; length];
     reader.read_exact(&mut body).ok()?;
+    let answer = match answer {
+        Some(Answer::Attached(mut value)) => {
+            value["host"] = host_of(&serde_json::from_slice(&body).ok()?).into();
+            Some(Answer::Json(200, value))
+        }
+        other => other,
+    };
     requests.lock().unwrap().push(Request {
         method,
         path,
@@ -144,7 +172,7 @@ fn serve(
             (status, Vec::new(), serde_json::to_vec(&value).unwrap())
         }
         Some(Answer::Raw(status, headers, body)) => (status, headers, body),
-        Some(Answer::Silent) | None => (500, Vec::new(), b"{}".to_vec()),
+        Some(Answer::Attached(_) | Answer::Silent) | None => (500, Vec::new(), b"{}".to_vec()),
     };
     let mut stream = stream;
     // An answer whose headers name its type is of that type alone.
