@@ -8,12 +8,14 @@
 //! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
 use std::fmt;
+use std::time::Duration;
 
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Number;
 use toml::{Table, Value as Toml};
 use weir_cadence::Schedule;
+use weir_duration::{parse_duration, DurationOptions};
 
 use crate::fact::{is_text, sort, Facts, Value};
 use crate::people::{document, path, required_text, tables, text, unnamed, SettingsError};
@@ -205,17 +207,19 @@ pub enum Match {
         /// The comparison.
         test: Test,
     },
-    /// `{ older = "<span>" }`: the capture's age past a span.
-    Older(Span),
-    /// `{ installation = "<name>", soak_time = "<span>" }` holds once the
-    /// installation has run the version, or a later one, for the span, with
+    /// `{ older = "<time>" }`: the capture's age past a length of time, a
+    /// whole number and one unit, `s`, `m`, `h`, `d` or `w`
+    /// (a-length-of-time-is-a-whole-number-and-one-unit).
+    Older(Duration),
+    /// `{ installation = "<name>", soak_time = "<time>" }` holds once the
+    /// installation has run the version, or a later one, for that time, with
     /// no failed apply and no move back
     /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
     ///
     /// | key | value | default |
     /// |---|---|---|
     /// | `installation` | the name of one installation of the publisher, as the publisher names it | none: a soak names one |
-    /// | `soak_time` | a span: a whole number and `m`, `h` or `d`, as `"30m"`, `"48h"` or `"2d"`; a day is twenty-four hours | none: a soak gives one |
+    /// | `soak_time` | a length of time: a whole number and one unit, `s`, `m`, `h`, `d` or `w`, as `"30m"`, `"48h"` or `"2d"`; a day is twenty-four hours, and a week seven days | none: a soak gives one |
     ///
     /// - The publisher's follow states when each soak started, for each
     ///   installation that it shows its followers. A soak holds at that
@@ -264,8 +268,8 @@ pub enum Match {
     Soak {
         /// The installation, as its publisher names it.
         installation: String,
-        /// The span its soak lasts.
-        soak_time: Span,
+        /// How long its soak lasts.
+        soak_time: Duration,
     },
 }
 
@@ -311,47 +315,6 @@ pub enum Test {
     Contains(String),
 }
 
-/// A span a capture's age is compared with: a whole number of `m`, `h` or
-/// `d`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Span {
-    text: String,
-    duration: SignedDuration,
-}
-
-impl Span {
-    /// The span `text` spells, or none.
-    pub fn parse(text: &str) -> Option<Span> {
-        let unit = text.chars().last()?;
-        let count = &text[..text.len() - unit.len_utf8()];
-        if count.is_empty() || !count.chars().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
-        let seconds: i64 = match unit {
-            'm' => 60,
-            'h' => 60 * 60,
-            'd' => 24 * 60 * 60,
-            _ => return None,
-        };
-        let duration = count.parse::<i64>().ok()?.checked_mul(seconds)?;
-        Some(Span {
-            text: text.to_string(),
-            duration: SignedDuration::from_secs(duration),
-        })
-    }
-
-    /// The span as a duration, a day being twenty-four hours.
-    pub fn duration(&self) -> SignedDuration {
-        self.duration
-    }
-}
-
-impl fmt::Display for Span {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.text)
-    }
-}
-
 impl Match {
     /// When the match holds over `facts` and `soaks` at `now`: now, at a
     /// later instant, or at no time. A fact's test and the capture's
@@ -360,8 +323,8 @@ impl Match {
     /// `in` or `contains`; `contains` evens the case of both texts
     /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     /// `older` reads the `event_at` fact against `now`, and holds when the
-    /// age is past its span, strictly. A soak holds at its start plus its
-    /// span, that instant included, and at no time where `soaks` holds no
+    /// age is past its time, strictly. A soak holds at its start plus its
+    /// time, that instant included, and at no time where `soaks` holds no
     /// start for its installation
     /// (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).
     /// `all` holds at no time where a part does, and else at the latest
@@ -415,15 +378,19 @@ impl Match {
                     }
                 })
             }
-            Match::Older(span) => {
-                Holds::now_if(age(facts, now).is_some_and(|age| age > span.duration()))
-            }
+            // An event after the time given has a negative age, which is
+            // no `Duration` and past no time.
+            Match::Older(time) => Holds::now_if(
+                age(facts, now)
+                    .and_then(|age| Duration::try_from(age).ok())
+                    .is_some_and(|age| age > *time),
+            ),
             Match::Soak {
                 installation,
                 soak_time,
             } => match soaks
                 .get(installation)
-                .and_then(|start| start.checked_add(soak_time.duration()).ok())
+                .and_then(|start| start.checked_add(*soak_time).ok())
             {
                 None => Holds::Never,
                 Some(at) if at <= now => Holds::Now,
@@ -653,7 +620,7 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
         )?)));
     }
     if only("older") {
-        return read_span(&table["older"], &path(at, "older")).map(Match::Older);
+        return read_duration(&table["older"], &path(at, "older")).map(Match::Older);
     }
     if table.len() == 2 && table.contains_key("installation") && table.contains_key("soak_time") {
         let field = path(at, "installation");
@@ -664,7 +631,7 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
             Toml::String(name) => name.clone(),
             _ => return Err(SettingsError::new(field, "is not a text")),
         };
-        let soak_time = read_span(&table["soak_time"], &path(at, "soak_time"))?;
+        let soak_time = read_duration(&table["soak_time"], &path(at, "soak_time"))?;
         return Ok(Match::Soak {
             installation,
             soak_time,
@@ -706,16 +673,21 @@ fn read_match(value: &Toml, at: &str) -> Result<Match, SettingsError> {
     Ok(Match::Fact { name, test })
 }
 
-/// The span `value` spells at `at`, as `older` and `soak_time` give one.
-fn read_span(value: &Toml, at: &str) -> Result<Span, SettingsError> {
+/// The length of time `value` spells at `at`, as `older` and `soak_time`
+/// give one (a-length-of-time-is-a-whole-number-and-one-unit). A bare number
+/// is refused with the forms to write in quotes.
+fn read_duration(value: &Toml, at: &str) -> Result<Duration, SettingsError> {
+    let read = |text: &str| parse_duration(text, &DurationOptions::new());
     match value {
-        Toml::String(text) => Span::parse(text).ok_or_else(|| {
-            SettingsError::new(
-                at,
-                format!("is `{text}`, not a whole number of `m`, `h` or `d`"),
-            )
-        }),
-        _ => Err(SettingsError::new(at, "is not a span")),
+        Toml::String(text) => {
+            read(text).map_err(|error| SettingsError::new(at, format!("is refused: {error}")))
+        }
+        Toml::Integer(number) => read(&number.to_string())
+            .map_err(|error| SettingsError::new(at, format!("is refused: {error}, in quotes"))),
+        _ => Err(SettingsError::new(
+            at,
+            "is not a length of time written as a string, such as \"90m\"",
+        )),
     }
 }
 

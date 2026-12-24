@@ -2,7 +2,9 @@
 //! (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome,
 //! weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
-use crate::{Match, Outcome, Policy, Priority, Span, Test, Value};
+use std::time::Duration;
+
+use crate::{Match, Outcome, Policy, Priority, Test, Value};
 use weir_cadence::Schedule;
 
 const C9: &str = include_str!("../../tests/c9.toml");
@@ -233,7 +235,7 @@ fn a_match_of_no_known_form_is_refused() {
             "{ all = [{ all = [] }, { fact = \"Level\", is = 1 }] }",
             "rules[0].when.all[1].fact",
         ),
-        ("{ not = { older = \"2w\" } }", "rules[0].when.not.older"),
+        ("{ not = { older = \"2x\" } }", "rules[0].when.not.older"),
         ("{ fact = \"level\", in = \"patch\" }", "rules[0].when.in"),
         (
             "{ fact = \"level\", exists = \"yes\" }",
@@ -266,20 +268,80 @@ fn a_soak_read() {
         policy.rules()[0].when,
         Match::Soak {
             installation: "production".into(),
-            soak_time: Span::parse("2d").expect("a span"),
+            soak_time: Duration::from_secs(48 * 60 * 60),
         }
     );
+}
+
+#[test]
+fn each_unit_in_a_match() {
+    let times = [
+        ("90s", 90),
+        ("30m", 1_800),
+        ("48h", 172_800),
+        ("2d", 172_800),
+        ("1w", 604_800),
+    ];
+    // Every rule of one policy, each `when` of one of the times.
+    let read = |when: &dyn Fn(&str) -> String| -> Vec<Match> {
+        let rules: String = times
+            .iter()
+            .map(|(text, _)| {
+                let when = when(text);
+                format!("[[rules]]\nname = \"r-{text}\"\nwhen = {when}\ndrop = \"a reason\"\n")
+            })
+            .collect();
+        let policy = Policy::read(&rules).unwrap_or_else(|error| panic!("{rules}: {error}"));
+        policy
+            .rules()
+            .iter()
+            .map(|rule| rule.when.clone())
+            .collect()
+    };
+    let expected = times.map(|(_, seconds)| Duration::from_secs(seconds));
     assert_eq!(
-        Span::parse("2d").expect("a span").duration(),
-        jiff::SignedDuration::from_hours(48)
+        read(&|text| format!("{{ older = \"{text}\" }}")),
+        expected.map(Match::Older)
     );
+    assert_eq!(
+        read(&|text| format!("{{ installation = \"production\", soak_time = \"{text}\" }}")),
+        expected.map(|soak_time| Match::Soak {
+            installation: "production".into(),
+            soak_time,
+        })
+    );
+}
+
+#[test]
+fn a_length_of_time_in_another_form() {
+    for (when, field, reason) in [
+        (
+            r#"{ older = "1h30m" }"#,
+            "rules[0].when.older",
+            "is refused: `1h30m` has more than one part: write `90m`",
+        ),
+        (
+            r#"{ installation = "production", soak_time = 48 }"#,
+            "rules[0].when.soak_time",
+            "is refused: `48` has no unit: write `48s`, `48m`, `48h`, `48d` or `48w`, in quotes",
+        ),
+        (
+            "{ older = true }",
+            "rules[0].when.older",
+            "is not a length of time written as a string, such as \"90m\"",
+        ),
+    ] {
+        let error = Policy::read(&launch_when(when)).expect_err(when);
+        assert_eq!(error.field.as_deref(), Some(field), "{when}");
+        assert_eq!(error.reason, reason, "{when}");
+    }
 }
 
 #[test]
 fn a_soak_out_of_its_form() {
     for (when, field) in [
         (
-            r#"{ installation = "production", soak_time = "2w" }"#,
+            r#"{ installation = "production", soak_time = "2x" }"#,
             "rules[0].when.soak_time",
         ),
         (
