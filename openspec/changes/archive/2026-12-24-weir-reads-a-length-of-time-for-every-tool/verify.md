@@ -1,27 +1,18 @@
 # Verify
 
-Read at `b17d999f` on 2026-12-24. The change is not archived: one check fails.
+Read at `150b3e57` on 2026-12-24. The checks pass and the work meets the specs, so the change is archived.
 
 ## The checks
 
-`sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form`, run once with no command, exits 1: 88 tasks pass and `engine:test` fails, with 56 tests passed and 1 failed.
+`sluice exec bolt/every-tool-reads-a-condition-and-a-time-in-one-form`, run once with no command, exits 0: 88 tasks pass, 85 of them replayed from earlier passing runs. `engine:test`, `duration:test`, `duration:build-wasm`, `kinds:test`, `policy:test` and `root:openspec` are among the 88.
 
-```
-thread 'tests::boundary::the_engine_names_no_readers_object' panicked at crates/weir-engine/src/tests/boundary.rs:76:5:
-assertion `left == right` failed
-  left: ["crates/weir-engine/src/guard.rs: unit"]
- right: []
-```
-
-(The path is shortened to the repository's.) The change caused it. The doc of `Test::Older`, `crates/weir-engine/src/guard.rs:73-74`, now says "a whole number and one unit", and `unit` is among the readers' objects that no file under the engine's `src` may name as a whole word (`the-engines-tick-is-one-pure-function`). Task 3.2 asks that doc to name the five units, which it can do without that word, such as "a whole number and one of `s`, `m`, `h`, `d` or `w`". Task 3.2's own check runs `kinds:test-files` alone, so it did not show this.
-
-sluice left out the three `weir:dist-*` tasks, which run only in the pool `forge`.
+sluice left out the three `weir:dist-*` tasks, which run only in the pool `forge`. They have not run for this head.
 
 ## OpenSpec
 
-- `openspec instructions apply --json`: `all_done`, 12 of 12 tasks.
+- `openspec instructions apply --json`: `all_done`, 13 of 13 tasks.
 - `openspec validate --strict`: valid.
-- `root:openspec` passes: the change would archive to specs that pass.
+- `root:openspec`: the change archives to specs that pass.
 
 ## The requirements
 
@@ -40,8 +31,4 @@ Read against the code and the tests, which passed in the run above. Each require
 | `policy` | An age and a soak time are lengths of time | `each_unit_in_a_match`, `a_length_of_time_in_another_form` |
 | `policy` | A soak's form is read whole and refused naming the field | `a_soak_read`, `a_soak_out_of_its_form` |
 
-The design's table of refusals is held word for word by `each_row`. weir's two older readers, `quiet.rs` and `Span`, are gone, and every `moon.yml` that lists `weir-kinds` or `weir-policy` among its inputs lists `weir-duration` too.
-
-## What is left
-
-Reword the doc at `crates/weir-engine/src/guard.rs:73-74` so that it does not hold the word `unit`, and see `engine:test` pass.
+`each_row` holds the design's table of refusals word for word. weir's two older readers, `quiet.rs` and `Span`, are gone, and every `moon.yml` that lists `weir-kinds` or `weir-policy` among its inputs lists `weir-duration` too.
