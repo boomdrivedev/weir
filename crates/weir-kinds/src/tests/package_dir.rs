@@ -12,7 +12,10 @@ use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use crate::{read_package, read_package_dir, ContentHash, Identity, Package, Problem, Refusal};
+use crate::{
+    read_kinds, read_package, read_package_dir, ContentHash, Identity, Package, PackageKind,
+    Problem, Refusal,
+};
 
 const REVIEW: &str = r#"
 [kinds.review]
@@ -222,6 +225,61 @@ fn a_package_of_a_kind_that_names_its_fix() {
         .sections
         .is_empty());
     assert_eq!(on_disk.hash, ContentHash::of(files));
+}
+
+#[test]
+fn a_package_of_a_kind_that_names_its_change_reader() {
+    // The plugin named is no part of the package, which holds only what its
+    // kind names, and its hash covers the name as bytes of `kind.toml`
+    // alone
+    // (a-package-holds-one-kind-whole-and-refers-to-nothing-outside-itself,
+    // a-packages-content-hash-is-one-function).
+    let propose = "[kinds.propose]\nchange_reader = \"openspec\"\n\n[[kinds.propose.stages]]\nname = \"propose\"\nprompt = \"prompts/propose.md\"\ndeliverables = [\"change\"]\n";
+    let persona = "[kinds.persona]\ntitle = \"Persona test\"\nchange_reader = \"openspec\"\n\n[kinds.persona.regions.stages]\ninitial = \"done\"\nstates.done = { final = true }\n";
+    let simple = [
+        ("kind.toml", propose),
+        ("prompts/propose.md", "Propose the change.\n"),
+    ];
+    let statechart = [("kind.toml", persona)];
+    for (held, files) in [
+        ("acme/propose@1", simple.as_slice()),
+        ("acme/persona@1", statechart.as_slice()),
+    ] {
+        let held = identity(held);
+        let top = tempfile::tempdir().unwrap();
+        lay_out(top.path(), files);
+        let on_disk = read_package_dir(top.path(), &held).unwrap();
+        let in_memory = read_package(files.iter().copied(), &held).unwrap();
+        assert_eq!(on_disk, in_memory);
+        let change_reader = match &on_disk.kind {
+            PackageKind::Simple(kind) => &kind.change_reader,
+            PackageKind::Statechart(kind) => &kind.change_reader,
+        };
+        assert_eq!(change_reader.as_deref(), Some("openspec"), "{held}");
+        assert_eq!(
+            on_disk.hash,
+            ContentHash::of(files.iter().copied()),
+            "{held}"
+        );
+    }
+}
+
+#[test]
+fn a_package_that_names_a_change_reader_by_a_path() {
+    // Refused as `read-kinds` refuses it, though the package holds a file
+    // at that path.
+    let kind_toml = REVIEW.replace(
+        "version = 1\n",
+        "version = 1\nchange_reader = \"change-reader.toml\"\n",
+    );
+    let (_top, dir) = review_package();
+    lay_out(
+        &dir,
+        &[("kind.toml", &kind_toml), ("change-reader.toml", "")],
+    );
+    let problems = refused(read_package_dir(&dir, &held()));
+    assert_eq!(fields(&problems), ["kinds.review.change_reader"]);
+    assert_eq!(problems, read_kinds(&kind_toml).unwrap_err().problems);
 }
 
 #[test]

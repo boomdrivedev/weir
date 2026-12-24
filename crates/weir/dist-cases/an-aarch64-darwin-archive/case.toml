@@ -1,0 +1,14 @@
+# The archive for aarch64-darwin on a host of that system, its weir linking
+# the system's libraries alone: it packs weir alone.
+system = "aarch64-darwin"
+host = "Darwin arm64"
+zig_listed = "0.17.1"
+zig = "0.17.1"
+zigbuild_listed = "0.24.1"
+zigbuild = "0.24.1"
+version = "weir revision 4b825dc642cb6eb9a060e54bf8d69288fbee4904, built by dist-cases"
+interpreter = false
+libraries = [
+  "/usr/lib/libSystem.B.dylib",
+  "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+]

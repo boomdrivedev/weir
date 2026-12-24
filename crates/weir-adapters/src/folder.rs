@@ -68,7 +68,11 @@ pub fn run(dir: &Path, raw_dir: &Path) -> Result<Vec<Line>, String> {
             }),
         }
     }
-    lines.push(Line::Done(Completion { listed, failed }));
+    lines.push(Line::Done(Completion {
+        listed,
+        failed,
+        not_taken: Vec::new(),
+    }));
     Ok(lines)
 }
 
@@ -294,7 +298,8 @@ mod tests {
             done(&lines),
             &Completion {
                 listed: 2,
-                failed: vec![]
+                failed: vec![],
+                not_taken: vec![],
             }
         );
         // The second copy is removed, and nothing is left under its

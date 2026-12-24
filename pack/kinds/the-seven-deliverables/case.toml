@@ -1,6 +1,6 @@
 # Each of the seven forms a deliverable takes, spelled the one way the
 # format spells it
-# (a-deliverable-is-one-of-seven-spellings-plan-among-them).
+# (a-deliverable-is-one-of-seven-spellings-claims-among-them).
 satisfies = [54]
 declaration = """
 [[kinds.all.stages]]
@@ -36,7 +36,8 @@ deliverables = ["committed:reports/six.md"]
 [[kinds.all.stages]]
 name = "seven"
 prompt = "p.md"
-deliverables = ["plan"]
+deliverables = ["claims"]
+policy = "manual"
 """
 
 [expect.kinds.all]
@@ -48,5 +49,5 @@ stages = [
   { name = "four", end = "archived" },
   { name = "five", end = "report:reports/five.md" },
   { name = "six", end = "committed:reports/six.md" },
-  { name = "seven", end = "plan" },
+  { name = "seven", end = "claims", policy = "manual" },
 ]

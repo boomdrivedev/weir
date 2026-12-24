@@ -25,30 +25,61 @@ fn text(bytes: &[u8]) -> &str {
 }
 
 #[test]
-fn a_conversation_and_an_elaboration_kind_are_listed() {
+fn stages_that_a_person_ends_are_listed() {
+    // (a-stages-end-takes-the-policy-auto-or-manual).
+    let output = check(&fixture("study.toml"));
+    assert_eq!(
+        text(&output.stdout),
+        "study@1\n  gather: commits\n  talk: manual\n  rule: claims, manual\n"
+    );
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn an_elaboration_kind_is_listed() {
     let output = check(&fixture("bump.toml"));
     assert_eq!(
         text(&output.stdout),
-        "bump@2\n  code: commits\n  review: conversation\n"
+        "bump@2\n  code: commits\n  review: manual\n"
     );
     assert_eq!(output.status.code(), Some(0));
 
     let output = check(&fixture("elaboration.toml"));
     assert_eq!(
         text(&output.stdout),
-        "writeback@1\n  write: committed:books/conclusion.md\n  elaboration: self-closing\n"
+        "writeback@1\n  write: committed:books/conclusion.md\n  elaboration\n"
     );
     assert_eq!(output.status.code(), Some(0));
 
-    let output = check(&fixture("endings.toml"));
-    assert!(text(&output.stdout).contains("open@1\n  write: commits\n  elaboration: no ending\n"));
-    assert_eq!(output.status.code(), Some(0));
+    let output = check(&fixture("elaboration-ending.toml"));
+    assert_eq!(text(&output.stdout), "");
+    let stderr = text(&output.stderr);
+    assert!(
+        stderr.starts_with("kinds.writeback.elaboration.ending: "),
+        "{stderr}"
+    );
+    assert_eq!(output.status.code(), Some(1));
 }
 
 #[test]
 fn a_kind_that_lands_with_no_stages_is_listed() {
     let output = check(&fixture("lands-with-no-stages.toml"));
     assert_eq!(text(&output.stdout), "train@1\n  lands with no stages\n");
+    assert_eq!(text(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0));
+}
+
+#[test]
+fn a_kind_of_each_format_that_says_what_it_lands_as() {
+    // (flume-lands-a-place-under-its-title-and-its-kinds-type).
+    let output = check(&fixture("lands-as.toml"));
+    assert_eq!(
+        text(&output.stdout),
+        "change@1\n  lands as feat\n  code: commits\n\
+         persona@1\n  title Persona test\n  lands as feat\n  landing fix acme/fix@1\n\
+         \x20 region main from done: done (final)\n"
+    );
     assert_eq!(text(&output.stderr), "");
     assert_eq!(output.status.code(), Some(0));
 }
@@ -71,7 +102,7 @@ fn a_statechart_kind_is_listed() {
     let output = check(&fixture("persona.toml"));
     assert_eq!(
         text(&output.stdout),
-        "bump@2\n  code: commits\n  review: conversation\n\
+        "bump@2\n  code: commits\n  review: manual\n\
          persona@1\n  title Persona test\n\
          \x20 region stages from build: build, dropped (final), passed (final), stopped, test\n"
     );

@@ -13,11 +13,6 @@ tasks:
     inputs: *inputs
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
-  typecheck:
-    command: 'cargo check -p weir-drive-id --all-targets'
-    inputs: *inputs
-    tags: [check-fast, check-static]
-    options: {runFromWorkspaceRoot: true}
   # A dependency that reads the operating system's random source, or any other
   # runtime, fails it.
   build-wasm:

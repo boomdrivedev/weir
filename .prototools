@@ -6,6 +6,6 @@ moon = "2.6.1"
 rust = "1.99.1"
 node = "26.13.0"
 pnpm = "12.16.1"
-# They link the Linux archives, at sluice's and timber's releases.
+# They link the archives, at sluice's and timber's releases.
 zig = "0.17.1"
 "cargo:cargo-zigbuild" = "0.24.1"

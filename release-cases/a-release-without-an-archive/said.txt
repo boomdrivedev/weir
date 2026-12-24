@@ -1,0 +1,2 @@
+release: release-cases/a-release-without-an-archive/timber.toml: [installations.weir.github]'s github_release gives assets = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz"], where it must give assets = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz", "weir-aarch64-darwin.tar.gz"]
+exit 1

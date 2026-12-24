@@ -360,3 +360,11 @@ With `--json`, where the head's commit is no publish's, `weir schema published` 
 #### Scenario: A usage error
 - **WHEN** the command runs with no `--from`, and with `--from accounts`
 - **THEN** it prints its usage on standard error, copies nothing and exits 2
+
+### Requirement: The built-in adapters run the same whatever trigger they are handed
+
+`weir capture folder` and `weir capture meeting` SHALL read no `CAPTURE_TRIGGER`: a run that is handed one SHALL print the lines, and exit with the code, of a run that is not.
+
+#### Scenario: The folder drop handed the number of a trigger
+- **WHEN** `weir capture folder <dir> --raw-dir <raw>` runs over one folder with `CAPTURE_TRIGGER` as `4190`, and again without it
+- **THEN** both print the same lines and exit 0

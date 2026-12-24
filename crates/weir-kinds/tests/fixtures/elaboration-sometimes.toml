@@ -1,8 +1,0 @@
-# An elaboration section whose ending is none of the three.
-[[kinds.writeback.stages]]
-name = "write"
-prompt = "prompts/writeback.md"
-deliverables = ["committed:books/conclusion.md"]
-
-[kinds.writeback.elaboration]
-ending = "sometimes"

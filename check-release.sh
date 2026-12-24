@@ -10,10 +10,10 @@
 # that lands says which landings make a version of weir, under which tag,
 # which bump and which signers, and which files each version carries:
 #   the component  one, named weir, whose outputs are
-#                  weir-x86_64-linux.tar.gz and weir-aarch64-linux.tar.gz,
-#                  each projected as file, its own bytes, with the prefix
-#                  v and no key but name, outputs, paths, prefix and
-#                  projections;
+#                  weir-x86_64-linux.tar.gz, weir-aarch64-linux.tar.gz and
+#                  weir-aarch64-darwin.tar.gz, each projected as file, its
+#                  own bytes, with the prefix v and no key but name,
+#                  outputs, paths, prefix and projections;
 #   its paths      Cargo.lock, Cargo.toml, crates/**, pack/**,
 #                  rust-toolchain.toml and .prototools, in any order: what
 #                  a build of weir reads of its tree, the toolchain's pins
@@ -21,10 +21,10 @@
 #   the bump       [version] gives features_always_bump_minor = true and
 #                  breaking_always_bump_major = false, and no other key;
 #   the builds     [build.outputs] names for each archive, and no other
-#                  output, its dist task, weir:dist-x86_64-linux or
-#                  weir:dist-aarch64-linux, so a publish takes each archive
-#                  from the cache entry of its task's passing verdict and
-#                  builds nothing
+#                  output, its dist task, weir:dist-x86_64-linux,
+#                  weir:dist-aarch64-linux or weir:dist-aarch64-darwin,
+#                  so a publish takes each archive from the cache entry of
+#                  its task's passing verdict and builds nothing
 #                  (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`);
 #   the signers    [signers.main] gives the workflow timber of
 #                  boomdrivedev/weir on refs/heads/main and the kinds
@@ -32,22 +32,26 @@
 #                  (`timber-signs-in-a-ci-job-by-its-workflow-identity@e93c0bf8dc9e`),
 #                  and [signers.forge] the workflow sluice on
 #                  refs/heads/main, the kind verdict and the checks of the
-#                  two dist tasks, in any order, each with no other key,
-#                  and no other signer;
+#                  three dist tasks, in any order, each with no other
+#                  key, and no other signer;
 #   acceptance     [acceptance] requires main's provenance and forge's
 #                  verdict of each dist task, and no other claim, so only
 #                  a version that main signed and whose archives the pool
 #                  built counts
-#                  (`the-policy-names-the-artifacts-each-claim-is-asked-of@0aa230145305`).
-# It holds no other top-level key, so no installation follows a channel of
-# weir. The gate's policy has every branch's gate build each archive on
-# its own system: main and bolt/* each require both dist tasks, send each
-# by systems_for to its own system alone, linux-x64 or linux-arm64, and
-# trust forge, the pool's signer
+#                  (`the-policy-names-the-artifacts-each-claim-is-asked-of@0aa230145305`);
+#   the release    [installations.weir.github], and no other installation,
+#                  follows the channel beta by a GitHub Actions job and
+#                  makes each version a release on GitHub that holds the
+#                  three archives, by the credential weir-releases, the
+#                  job's own token, which timber.yml passes by that name.
+# It holds no other top-level key. The gate's policy has every branch's
+# gate build each archive on its own system: main and bolt/* each require the three dist tasks, send
+# each by systems_for to its own system alone, linux-x64, linux-arm64 or
+# pool-macos-arm64, the pool's Mac, and trust forge, the pool's signer
 # (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`);
-# [pools.forge] signs as forge, with the runner ubuntu-24.04 for linux-x64
-# and ubuntu-24.04-arm for linux-arm64; and [signers.sessions] claims
-# macos-arm64 alone, so deneb never takes an archive's run. The folder
+# [pools.forge] signs as forge, with the runner ubuntu-24.04 for linux-x64,
+# ubuntu-24.04-arm for linux-arm64 and macos-15 for pool-macos-arm64; and
+# [signers.sessions] claims macos-arm64 alone, so deneb never takes an archive's run. The folder
 # holds sluice.yml, sluice-pr.yml and timber.yml, the pool's two and
 # timber's one, and no other file
 # (`sluice-runs-in-a-workflow-by-its-own-action@e0bc9dd12448`,
@@ -56,7 +60,8 @@
 # (`a-tool-runs-in-a-workflow-only-as-one-step-of-its-own-action@f003ba29d660`):
 # its steps use boomdrivedev/timber-action and nothing else, no step
 # runs a command, and it gives the four permissions and the three inputs
-# of the action. sluice.yml's checks job is granted packages: write and runs
+# of the action, the credentials with the job's own token as weir-releases.
+# sluice.yml's checks job is granted packages: write and runs
 # boomdrivedev/timber-action/push given the checkout that sluice's
 # action names and the registry, so the cache entry of each archive that a
 # run built reaches timber's store
@@ -124,7 +129,7 @@ hold() {
 }
 
 # What both programs share: a value written as TOML, a list in words, and
-# the two archives, each with its dist task and the system it is built on.
+# the archives, each with its dist task and the system it is built on.
 common=$(
   cat <<'EOF'
 def key: if test("^[A-Za-z0-9_-]+$") then . else tojson end;
@@ -135,7 +140,8 @@ def toml:
 def listed: if length < 2 then .[0] // "" else (.[:-1] | join(", ")) + " and " + .[-1] end;
 def archives: [
   {output: "weir-x86_64-linux.tar.gz", task: "weir:dist-x86_64-linux", system: "linux-x64", runner: "ubuntu-24.04"},
-  {output: "weir-aarch64-linux.tar.gz", task: "weir:dist-aarch64-linux", system: "linux-arm64", runner: "ubuntu-24.04-arm"}
+  {output: "weir-aarch64-linux.tar.gz", task: "weir:dist-aarch64-linux", system: "linux-arm64", runner: "ubuntu-24.04-arm"},
+  {output: "weir-aarch64-darwin.tar.gz", task: "weir:dist-aarch64-darwin", system: "pool-macos-arm64", runner: "macos-15"}
 ];
 def holds($what; $key; $want):
   if has($key) | not then "\($what) gives no \($key), where it must give \($key) = \($want | toml)"
@@ -270,9 +276,39 @@ def accepts:
           | "[acceptance] requires \(toml), a claim that the policy does not require"),
         unknown("[acceptance]"; ["require"])
     end;
+def release: {
+  channel: "beta",
+  runs: {ci: "github-actions"},
+  target: {github_release: {credential: "weir-releases", assets: (archives | map(.output))}}
+};
+def installs:
+  "[installations.weir.github]" as $what
+  | "\($what) with \(release | to_entries | map("\(.key) = \(.value | toml)") | join(" and "))" as $whole
+  | if (.installations | type) != "object" or (.installations.weir | type) != "object" or (.installations.weir | has("github") | not) then
+      "it gives no \($what), where it must give \($whole), so no version of weir would become a release on GitHub"
+    elif (.installations.weir.github | type) != "object" then
+      "it gives installations.weir.github = \(.installations.weir.github | toml), where it must give \($whole)"
+    else .installations.weir.github
+      | holds($what; "channel"; release.channel),
+        holds($what; "runs"; release.runs),
+        (if (.target | type) != "object" or (.target.github_release | type) != "object" then holds($what; "target"; release.target)
+         else (.target | unknown("\($what)'s target"; ["github_release"])),
+           (.target.github_release
+             | holds("\($what)'s github_release"; "credential"; release.target.github_release.credential),
+               holds_any_order("\($what)'s github_release"; "assets"; release.target.github_release.assets),
+               unknown("\($what)'s github_release"; release.target.github_release | keys))
+         end),
+        unknown($what; release | keys)
+    end,
+    (if (.installations | type) == "object" then
+       .installations | to_entries[] | .key as $component
+       | if (.value | type) != "object" then "it gives installations.\($component | key), an installation that the policy does not name"
+         else .value | keys[] | select($component != "weir" or . != "github")
+           | "it gives [installations.\($component | key).\(key)], an installation that the policy does not name" end
+     else empty end);
 def top:
-  unknown("it"; ["component", "version", "build", "signers", "acceptance"]);
-component, version, build, signers, accepts, top
+  unknown("it"; ["component", "version", "build", "signers", "acceptance", "installations"]);
+component, version, build, signers, accepts, installs, top
 EOF
 )
 
@@ -333,7 +369,7 @@ fi
 found "$policy" "$scratch/found"
 
 if [ ! -f "$gate" ]; then
-  echo "there is none, so no gate builds an archive, where main and bolt/* each build both on the pool" >"$scratch/found"
+  echo "there is none, so no gate builds an archive, where main and bolt/* each build all three on the pool" >"$scratch/found"
 else
   hold "$gate" "$scratch/gate.json" "$gates"
 fi
@@ -409,8 +445,12 @@ BEGIN {
   why[5] = "the registry of timber's store, the input that the action's current major requires"
   need[6] = "drive: ${{ vars.TIMBER_DRIVE }}"
   why[6] = "the drive that a push publishes to, the action's input"
-  need[7] = "credentials: ${{ secrets.TIMBER_CREDENTIALS }}"
-  why[7] = "the credentials of the dispatch's installation, the action's input"
+  need[7] = "credentials: |"
+  why[7] = "the credentials that the action reads, a line each, the action's input"
+  need[8] = "${{ secrets.TIMBER_CREDENTIALS }}"
+  why[8] = "the credentials of the dispatch's installation, in the action's input credentials"
+  need[9] = "weir-releases=${{ github.token }}"
+  why[9] = "the job's own token, by the name that weir's release on GitHub reads, in the action's input credentials"
 }
 line ~ /^uses:/ { uses[++n] = used }
 line ~ /^run:/ {
@@ -424,7 +464,7 @@ END {
     for (i = 2; i <= n; i++) list = list (i == n ? " and " : ", ") uses[i]
     print "its steps use " list ", where its one step uses " by
   }
-  for (i = 1; i <= 7; i++) {
+  for (i = 1; i <= 9; i++) {
     if (!(need[i] in seen)) print "it holds no line " need[i] ", " why[i]
   }
 }
@@ -470,5 +510,5 @@ if [ -f "$pool" ]; then
   found "$pool" "$scratch/found"
 fi
 
-[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component of weir-x86_64-linux.tar.gz and weir-aarch64-linux.tar.gz, each packed as its own file, over Cargo.lock, Cargo.toml, crates/**, pack/**, rust-toolchain.toml and .prototools, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. weir:dist-x86_64-linux and weir:dist-aarch64-linux build the two archives. Its signer main is the workflow timber on main, of provenance and promotion, and its signer forge is the workflow sluice on main, of the verdicts of the two dist tasks; it requires main's provenance and each verdict. $gate has main and bolt/* each build both archives, each on its own system on the pool, which has a runner for linux-x64 and linux-arm64, and sessions claims macos-arm64 alone. $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone; the pool's run pushes each build's cache entry by boomdrivedev/timber-action/push, and timber.yml runs boomdrivedev/timber-action as its one step, with the registry, the drive and the credentials as its inputs; each names its action by @v1 or by a commit's full hash"
+[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component of weir-x86_64-linux.tar.gz, weir-aarch64-linux.tar.gz and weir-aarch64-darwin.tar.gz, each packed as its own file, over Cargo.lock, Cargo.toml, crates/**, pack/**, rust-toolchain.toml and .prototools, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. weir:dist-x86_64-linux, weir:dist-aarch64-linux and weir:dist-aarch64-darwin build the three archives. Its signer main is the workflow timber on main, of provenance and promotion, and its signer forge is the workflow sluice on main, of the verdicts of the three dist tasks; it requires main's provenance and each verdict. Its installation weir.github follows beta and makes each version a release on GitHub that holds the three archives. $gate has main and bolt/* each build the three archives, each on its own system on the pool, which has a runner for linux-x64, linux-arm64 and pool-macos-arm64, and sessions claims macos-arm64 alone. $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone; the pool's run pushes each build's cache entry by boomdrivedev/timber-action/push, and timber.yml runs boomdrivedev/timber-action as its one step, with the registry, the drive and the credentials, the job's own token as weir-releases among them, as its inputs; each names its action by @v1 or by a commit's full hash"
 exit $status

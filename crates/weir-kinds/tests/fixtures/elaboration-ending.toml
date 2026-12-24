@@ -1,0 +1,9 @@
+# An elaboration section that names its ending, which a stage's policy says
+# (a-stages-end-takes-the-policy-auto-or-manual).
+[[kinds.writeback.stages]]
+name = "write"
+prompt = "prompts/writeback.md"
+deliverables = ["committed:books/conclusion.md"]
+
+[kinds.writeback.elaboration]
+ending = "self-closing"

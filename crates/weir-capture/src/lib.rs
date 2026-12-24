@@ -10,7 +10,9 @@
 //! alone reads, never `take`
 //! (an-import-is-written-by-the-import-operation-alone); the key rule
 //! (one-event-has-one-key-everywhere); an adapter's declaration, its
-//! configuration's schema and the command line a run is started with; the
+//! configuration's schema, the store that triggers it, and how a run is
+//! started: its command line, and the number of the event that triggered it
+//! (a-channels-move-runs-each-source-that-reads-it-within-a-minute); the
 //! sha256 content hash the built-in adapters key files by
 //! (the-built-in-adapters-speak-the-contract-like-any-adapter); the cut of
 //! an own excerpt (the-excerpt-cut-is-one-function); the capture's record,
@@ -18,7 +20,7 @@
 //! (records-are-recutils-at-rest-and-json-in-flight); `take`, the seven
 //! steps a host takes lines in, through the inbox and the raw bank the
 //! host hands it; and the report of a run, an intake or an import, written
-//! and read as `weir-report/1`, the object a host prints last
+//! and read as `weir-report/2`, the object a host prints last
 //! (a-run-is-recorded-whole, weir-conform-holds-a-host-through-one-seam).
 //!
 //! Every function answers from its arguments alone: the machine's name, the
@@ -47,7 +49,9 @@ pub use import::{
     read_import_line, ImportLine, ImportLineCapture, ImportLineMove, ImportLineSignal,
 };
 pub use key::{Key, KeyError, SignalId};
-pub use line::{read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, Offer, Wait};
+pub use line::{
+    read_line, Completion, Excerpt, Failure, Line, Malformed, Nature, NotTaken, Offer, Wait,
+};
 pub use rec::{RecError, Record};
 pub use take::{
     read_report, take, Bank, Inbox, OwnSignal, RawFile, Refusal, Refused, Report, ReportError,
