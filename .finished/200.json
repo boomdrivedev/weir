@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 200,
+  "branch": "bolt/a-run-knows-its-news-and-says-what-it-left",
+  "head": "42c52593c9839556e13a9ff79678789195de02a8",
+  "from": {
+    "agent": "change/a-run-names-its-event-and-what-it-did-not-take",
+    "worktree": "change/a-run-names-its-event-and-what-it-did-not-take",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--a-run-names-its-event-and-what-it-did-not-take",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T00:56:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "ed41ddaad01a52825e59e156ded3d14b9d26784b",
+    "on": "98e8beb7d041ec8541a1b4e5b7c1c643b967d451",
+    "submissions": [
+      200
+    ]
+  },
+  "result": "passed",
+  "landed_as": "87225d9ae7432013703defcbb19b9936b02954dd",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 513000,
+  "span": "00-c252edc97f7848e2e6fbe8375908eb73-255d839095fd8283-01"
+}

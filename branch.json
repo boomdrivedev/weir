@@ -1,0 +1,37 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-run-knows-its-news-and-says-what-it-left",
+  "log": "sluice/log@1",
+  "base": "9355895079521152efcf7fbf47f45ac11e742c88",
+  "verified": true,
+  "covered_by": {
+    "at": "9355895079521152efcf7fbf47f45ac11e742c88",
+    "result": "passed",
+    "ran": 0,
+    "replayed": 41
+  },
+  "window": 4,
+  "next_place": 13,
+  "next_candidate": 4,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "9355895079521152efcf7fbf47f45ac11e742c88",
+  "made_from": "main",
+  "kept": "2026-12-24T02:07:47Z",
+  "pool_starts": {
+    "forge": [
+      6,
+      3,
+      5,
+      6,
+      4,
+      4,
+      7,
+      4,
+      10
+    ]
+  }
+}

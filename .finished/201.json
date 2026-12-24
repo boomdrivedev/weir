@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 201,
+  "branch": "bolt/a-run-knows-its-news-and-says-what-it-left",
+  "head": "cd29595ebfe1583eb2f264cbf24d1a4bc01b2b00",
+  "from": {
+    "agent": "fix/a-run-knows-its-news-and-says-what-it-left--its-names-are-words-a-developer-knows",
+    "worktree": "fix/a-run-knows-its-news-and-says-what-it-left--its-names-are-words-a-developer-knows",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--a-run-knows-its-news-and-says-what-it-left--its-names-are-words-a-developer-knows",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-24T02:00:40Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "25d2c315888e538dc5202474de3e2f23bbc9aaaa",
+    "on": "87225d9ae7432013703defcbb19b9936b02954dd",
+    "submissions": [
+      201
+    ]
+  },
+  "result": "passed",
+  "landed_as": "9355895079521152efcf7fbf47f45ac11e742c88",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 396000,
+  "span": "00-87440b80c2435c4625090e3791ce8326-517b339379862e00-01"
+}
