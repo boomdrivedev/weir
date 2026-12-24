@@ -49,7 +49,7 @@ pub use weir_bounded::{Ended, Stopped};
 
 use owner::{Held, Leader, Owned};
 use record::Recorder;
-use sweep::{Fate, Running};
+use sweep::{Fate, Processes, Running};
 
 /// The variable that names a child's owner to a process that starts
 /// children on the owner's behalf: `<pid>:<start>:<folder>`, the owner's
@@ -339,16 +339,18 @@ pub(crate) fn records(folder: &Path) -> Vec<(u32, Result<Record, record::Unread>
 /// whose pid is no child of this process, such as a child that a process
 /// with no runtime started on the owner's behalf, is left where its leader
 /// runs as recorded, since that process owns it, and removed with no
-/// signal where it does not. A record that does not read is left as it
-/// is: it may be of another major, which this sweep cannot judge.
-fn sweep(folder: &Path, me: Owner) -> Vec<u32> {
+/// signal where it does not. A record whose owner or leader the system does
+/// not answer for is left with its group, for the next sweep to read again.
+/// A record that does not read is left as it is: it may be of another
+/// major, which this sweep cannot judge.
+pub(crate) fn sweep(folder: &Path, me: Owner, processes: &dyn Processes) -> Vec<u32> {
     let mut again = Vec::new();
     for (pid, record) in records(folder) {
         let Ok(record) = record else {
             continue;
         };
         let file = folder.join(pid.to_string());
-        match sweep::fate(pid, &record, me, &Running) {
+        match sweep::fate(pid, &record, me, processes) {
             Fate::Kill => {
                 kill_recorded(pid);
                 let _ = std::fs::remove_file(&file);
@@ -364,7 +366,7 @@ fn sweep(folder: &Path, me: Owner) -> Vec<u32> {
                     let _ = std::fs::remove_file(&file);
                 }
                 Err(_) => {
-                    if sweep::of_another_parent(pid, &record, &Running) == Fate::Remove {
+                    if sweep::of_another_parent(pid, &record, processes) == Fate::Remove {
                         let _ = std::fs::remove_file(&file);
                     }
                 }
@@ -397,7 +399,7 @@ impl Children {
         let swept = folder.clone();
         let (owner, again) = tokio::task::spawn_blocking(move || {
             let owner = sweep::this(&Running)?;
-            let again = sweep(&swept, owner);
+            let again = sweep(&swept, owner, &Running);
             Ok::<_, io::Error>((owner, again))
         })
         .await

@@ -97,6 +97,22 @@ When a resident owns its children, before its first child starts, weir SHALL rea
 - **WHEN** a resident starts, and a record names an owner that runs and is not this resident
 - **THEN** weir leaves the record and its group as they are
 
+### Requirement: A process that does not read is not taken for ended
+
+A read of one process SHALL answer that it runs, with its start time, that it is gone, or that it does not read. weir SHALL take an owner for ended only where it is gone, a process that waits to be reaped among them, or where its pid has another start time. Where a record's owner or leader does not read, weir SHALL send no signal and SHALL keep the record for the next sweep.
+
+#### Scenario: An owner or a leader that does not read
+- **WHEN** a resident starts, and the system does not answer for the owner that a record names, or for its leader once its owner has ended
+- **THEN** weir sends no signal, and keeps the record
+
+### Requirement: A process is read by its pid alone
+
+To read one process, weir SHALL ask the system for that process and SHALL list no others. Where a resident's own start time does not read, weir SHALL fail the resident's start, saying so.
+
+#### Scenario: A read while many processes start
+- **WHEN** a resident starts on a Mac while so many processes start that the system's list of them fills the room made for it
+- **THEN** the resident's own start time reads, and the resident starts
+
 ### Requirement: A child of an earlier image is owned again
 
 Where a resident replaces its own image in place and owns its children again, weir SHALL wait again on each child that its records name with this process as the owner and that still runs. weir SHALL end each such child at the stop as it ends its other children.

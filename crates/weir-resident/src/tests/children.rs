@@ -4,10 +4,12 @@
 //! holds (resident-children).
 
 use std::collections::BTreeMap;
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::children::record::{bytes, read, Owner, Record, FORMAT};
-use crate::children::sweep::{fate, of_another_parent, Fate, Processes};
+use crate::children::sweep::{fate, of_another_parent, Fate, Processes, Running, Started};
 
 /// 2026-01-01T00:00:00Z, in seconds since the epoch.
 const NEW_YEAR: u64 = 1_767_225_600;
@@ -61,12 +63,13 @@ mod record {
 mod sweep {
     use super::*;
 
-    /// The facts of the processes that run: each pid's start time.
-    struct Facts(BTreeMap<u32, u64>);
+    /// The facts of the processes: what the read of each pid answers, and
+    /// that each other pid is gone.
+    struct Facts(BTreeMap<u32, Started>);
 
     impl Processes for Facts {
-        fn started(&self, pid: u32) -> Option<u64> {
-            self.0.get(&pid).copied()
+        fn started(&self, pid: u32) -> Started {
+            self.0.get(&pid).copied().unwrap_or(Started::Gone)
         }
     }
 
@@ -99,7 +102,19 @@ mod sweep {
 
     /// The facts of the processes `running`.
     fn facts(running: &[(u32, u64)]) -> Facts {
-        Facts(running.iter().copied().collect())
+        Facts(
+            running
+                .iter()
+                .map(|&(pid, start)| (pid, Started::At(start)))
+                .collect(),
+        )
+    }
+
+    /// The facts of the processes `running`, where `pid` does not read.
+    fn unread(pid: u32, running: &[(u32, u64)]) -> Facts {
+        let mut facts = facts(running);
+        facts.0.insert(pid, Started::Unread);
+        facts
     }
 
     #[test]
@@ -122,6 +137,56 @@ mod sweep {
     fn leaves_the_record_of_an_owner_that_runs() {
         let running = facts(&[(EARLIER.pid, EARLIER.start), (CHILD, WRITTEN)]);
         assert_eq!(fate(CHILD, &record_of(EARLIER), ME, &running), Fate::Leave);
+    }
+
+    #[test]
+    fn leaves_a_record_whose_owner_does_not_read() {
+        let live = unread(EARLIER.pid, &[(ME.pid, ME.start), (CHILD, WRITTEN)]);
+        assert_eq!(fate(CHILD, &record_of(EARLIER), ME, &live), Fate::Leave);
+        let gone = unread(EARLIER.pid, &[(ME.pid, ME.start)]);
+        assert_eq!(fate(CHILD, &record_of(EARLIER), ME, &gone), Fate::Leave);
+    }
+
+    #[test]
+    fn leaves_a_record_whose_leader_does_not_read() {
+        let running = unread(CHILD, &[(ME.pid, ME.start)]);
+        assert_eq!(fate(CHILD, &record_of(EARLIER), ME, &running), Fate::Leave);
+        assert_eq!(
+            of_another_parent(CHILD, &record_of(ME), &running),
+            Fate::Leave
+        );
+    }
+
+    /// A child in a group of its own, killed and reaped at its drop.
+    struct Live(Child);
+
+    impl Drop for Live {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    #[test]
+    fn a_sweep_ends_nothing_and_keeps_the_record_where_the_owner_does_not_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut leader = Live(
+            Command::new("sleep")
+                .arg("600")
+                .process_group(0)
+                .spawn()
+                .unwrap(),
+        );
+        let pid = leader.0.id();
+        let file = folder.path().join(pid.to_string());
+        std::fs::write(&file, bytes(EARLIER, "sleep")).unwrap();
+        let written = read(&file).unwrap().written;
+        let start = written.duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let running = unread(EARLIER.pid, &[(ME.pid, ME.start), (pid, start)]);
+        let again = crate::children::sweep(folder.path(), ME, &running);
+        assert!(again.is_empty(), "{again:?}");
+        assert!(file.exists(), "the record of a live owner's child went");
+        assert_eq!(leader.0.try_wait().unwrap(), None, "the child was ended");
     }
 
     #[test]
@@ -169,6 +234,52 @@ mod sweep {
         assert_eq!(fate(CHILD, &record, ME, &running), Fate::Kill);
         let later = facts(&[(CHILD, now - 3)]);
         assert_eq!(fate(CHILD, &record, ME, &later), Fate::Remove);
+    }
+}
+
+mod running {
+    use super::*;
+
+    #[test]
+    fn this_process_reads_with_its_start_time() {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let Started::At(start) = Running.started(std::process::id()) else {
+            panic!("this process does not read");
+        };
+        assert!((NEW_YEAR..=now + 2).contains(&start), "{start}, at {now}");
+    }
+
+    #[test]
+    fn an_ended_process_is_gone_before_and_after_it_is_reaped() {
+        let mut child = Command::new("true").spawn().unwrap();
+        let pid = child.id();
+        // SAFETY: zeros are a value of `siginfo_t`, and the call writes to
+        // it alone. `WNOWAIT` leaves the child to be reaped.
+        let waited = unsafe {
+            let mut info: libc::siginfo_t = std::mem::zeroed();
+            libc::waitid(libc::P_PID, pid, &mut info, libc::WEXITED | libc::WNOWAIT)
+        };
+        assert_eq!(waited, 0, "{}", std::io::Error::last_os_error());
+        assert_eq!(Running.started(pid), Started::Gone);
+        child.wait().unwrap();
+        assert_eq!(Running.started(pid), Started::Gone);
+    }
+
+    #[test]
+    fn a_pid_that_no_process_can_have_is_gone() {
+        assert_eq!(Running.started(0), Started::Gone);
+        assert_eq!(Running.started(u32::MAX), Started::Gone);
+    }
+
+    /// launchd is another user's process, which `proc_pidinfo` refuses: an
+    /// ended owner whose pid such a process was given still reads as ended.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_process_of_another_user_reads() {
+        assert!(matches!(Running.started(1), Started::At(start) if start > 0));
     }
 }
 
