@@ -343,7 +343,7 @@ impl Host<'_> {
         let cursor_file = self.state.join("cursors").join(&declaration.name);
         let cursor = fs::read_to_string(&cursor_file).ok();
         let raw_dir = tempfile::tempdir().map_err(|error| error.to_string())?;
-        let invocation = declaration.invocation(raw_dir.path(), cursor.as_deref());
+        let invocation = declaration.invocation(raw_dir.path(), cursor.as_deref(), None);
         let output = Command::new(&invocation.args[0])
             .args(&invocation.args[1..])
             .env(CAPTURE_CONFIG, &config_file)

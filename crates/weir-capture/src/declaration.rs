@@ -2,7 +2,8 @@
 //! configuration, the secrets it needs, by name, and the store whose news
 //! runs it, where it names one. The shape is a JSON Schema, draft 2020-12
 //! (the-eight-format-rulings-of-the-capture-contract). weir reads the
-//! news, `news`, and the keeper of the schedule acts on it
+//! news, `news`, and the keeper of the schedule acts on it: it runs the
+//! adapter, and hands the run the number of the event that it runs for
 //! (a-channels-move-runs-each-source-that-reads-it-within-a-minute).
 
 use std::ffi::OsString;
@@ -15,6 +16,13 @@ use weir_drive_id::{NotAStoreName, StoreName};
 /// The environment variable that names the file holding a run's
 /// configuration.
 pub const CAPTURE_CONFIG: &str = "CAPTURE_CONFIG";
+
+/// The environment variable that holds the number of the event of the news
+/// that a run is for, in decimal digits
+/// (a-channels-move-runs-each-source-that-reads-it-within-a-minute). The
+/// declaration's `news` names the store that numbered it. An adapter that
+/// does not read it runs as it does without it.
+pub const CAPTURE_NEWS: &str = "CAPTURE_NEWS";
 
 /// One `[adapter.<name>]` table.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,25 +38,48 @@ pub struct Declaration {
     /// The name of the tool's store whose news runs the adapter, or none
     /// where the declaration names none
     /// (a-channels-move-runs-each-source-that-reads-it-within-a-minute). A
-    /// run's command line and its environment are the same with it.
+    /// run for an event of that store is handed the event's number, as
+    /// [`Invocation::news`]. The command line of every run, and the
+    /// environment of a run that is handed no number, are the same with it.
     pub news: Option<StoreName>,
 }
 
-/// How a run is started: the command line, and the names of the
-/// environment variables the host places, holding no value
-/// (no-record-of-weirs-holds-a-secret).
+/// How a run is started: the command line, the names of the environment
+/// variables the host places, and the number of the event of the news that
+/// the run is for, where it has one. It holds no secret's value
+/// (no-record-of-weirs-holds-a-secret), and an event's number is no secret.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invocation {
     pub args: Vec<OsString>,
-    /// [`CAPTURE_CONFIG`], then each secret's name, as declared.
+    /// [`CAPTURE_CONFIG`], then [`CAPTURE_NEWS`] where `news` holds a
+    /// number, then each secret's name, as declared.
     pub env: Vec<String>,
+    /// The value of [`CAPTURE_NEWS`], written in decimal digits: the number
+    /// of the event that the run is for, in the store that the declaration's
+    /// `news` names
+    /// (a-channels-move-runs-each-source-that-reads-it-within-a-minute).
+    /// Where it is none, the host starts the adapter without the variable,
+    /// also where the host's own environment holds one.
+    pub news: Option<u64>,
 }
 
 impl Declaration {
     /// The run of this adapter with the raw place `raw_dir` and, when one
     /// is kept, the cursor of its last complete run
     /// (a-cursor-is-opaque-to-all-but-its-adapter). It starts nothing.
-    pub fn invocation(&self, raw_dir: &Path, cursor: Option<&str>) -> Invocation {
+    ///
+    /// `news` is the number of the event of the news that the run is for
+    /// (a-channels-move-runs-each-source-that-reads-it-within-a-minute):
+    /// the greatest number where several events started the run, and none
+    /// for a run that no event started, such as one on its schedule. A
+    /// declaration that names no `news` drops the number, since it would
+    /// name an event of no store.
+    pub fn invocation(
+        &self,
+        raw_dir: &Path,
+        cursor: Option<&str>,
+        news: Option<u64>,
+    ) -> Invocation {
         let mut args: Vec<OsString> = self.command.iter().map(OsString::from).collect();
         args.push("--raw-dir".into());
         args.push(raw_dir.into());
@@ -56,10 +87,12 @@ impl Declaration {
             args.push("--cursor".into());
             args.push(cursor.into());
         }
+        let news = news.filter(|_| self.news.is_some());
         let env = std::iter::once(CAPTURE_CONFIG.to_string())
+            .chain(news.map(|_| CAPTURE_NEWS.to_string()))
             .chain(self.secrets.iter().cloned())
             .collect();
-        Invocation { args, env }
+        Invocation { args, env, news }
     }
 }
 
@@ -321,11 +354,56 @@ mod tests {
 
     #[test]
     fn a_run_of_an_adapter_with_news() {
-        let run = |declaration: Declaration| declaration.invocation(Path::new("/r/1"), Some("c9"));
+        let run =
+            |declaration: Declaration| declaration.invocation(Path::new("/r/1"), Some("c9"), None);
         assert_eq!(
             run(versions("news = \"notes\"").unwrap()),
             run(versions("").unwrap())
         );
+    }
+
+    /// `versions`, which needs the secret `VERSIONS_TOKEN`, with `more`.
+    fn versions_with_a_secret(more: &str) -> Declaration {
+        Declaration {
+            secrets: vec!["VERSIONS_TOKEN".into()],
+            ..versions(more).unwrap()
+        }
+    }
+
+    #[test]
+    fn a_run_for_an_event_of_the_news() {
+        let run = versions_with_a_secret("news = \"notes\"").invocation(
+            Path::new("/r/1"),
+            Some("c9"),
+            Some(4190),
+        );
+        assert_eq!(
+            words(&run.args),
+            ["versions", "capture", "--raw-dir", "/r/1", "--cursor", "c9"]
+        );
+        assert_eq!(
+            run.env,
+            ["CAPTURE_CONFIG", "CAPTURE_NEWS", "VERSIONS_TOKEN"]
+        );
+        assert_eq!(run.news.map(|n| n.to_string()).as_deref(), Some("4190"));
+    }
+
+    #[test]
+    fn a_run_on_its_schedule() {
+        let run = versions_with_a_secret("news = \"notes\"").invocation(
+            Path::new("/r/1"),
+            Some("c9"),
+            None,
+        );
+        assert_eq!(run.env, ["CAPTURE_CONFIG", "VERSIONS_TOKEN"]);
+        assert_eq!(run.news, None);
+    }
+
+    #[test]
+    fn an_event_for_an_adapter_that_names_no_news() {
+        let declaration = versions_with_a_secret("");
+        let run = |news| declaration.invocation(Path::new("/r/1"), Some("c9"), news);
+        assert_eq!(run(Some(4190)), run(None));
     }
 
     #[test]
@@ -490,7 +568,7 @@ mod tests {
 
     #[test]
     fn a_run_with_a_cursor() {
-        let run = meetings().invocation(Path::new("/r/1"), Some("c9"));
+        let run = meetings().invocation(Path::new("/r/1"), Some("c9"), None);
         assert_eq!(
             words(&run.args),
             ["meetings", "capture", "--raw-dir", "/r/1", "--cursor", "c9"]
@@ -500,7 +578,7 @@ mod tests {
 
     #[test]
     fn a_first_run_has_no_cursor() {
-        let run = meetings().invocation(Path::new("/r/1"), None);
+        let run = meetings().invocation(Path::new("/r/1"), None, None);
         assert_eq!(
             words(&run.args),
             ["meetings", "capture", "--raw-dir", "/r/1"]
