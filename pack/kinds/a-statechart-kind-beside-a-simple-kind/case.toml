@@ -18,7 +18,7 @@ deliverables = ["commits"]
 [[kinds.bump.stages]]
 name = "review"
 prompt = "prompts/bump-review.md"
-conversation = true
+policy = "manual"
 
 [kinds.persona]
 version = 1
@@ -72,7 +72,7 @@ final = true
 version = 2
 stages = [
   { name = "code", end = "commits" },
-  { name = "review", end = "conversation" },
+  { name = "review", policy = "manual" },
 ]
 
 [expect.statecharts.persona]

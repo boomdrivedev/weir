@@ -38,4 +38,4 @@ makes = [""]
 agents = { model = "opus" }
 
 [kinds.elaboration-agents.elaboration]
-ending = "standing"
+transcripts = true

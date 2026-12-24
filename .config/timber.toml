@@ -1,10 +1,12 @@
-# No macOS archive: a publish takes each archive from the cache entry that its
-# build pushed, and no macOS build of timber that timber-action takes can push
-# one. The paths are what a build of weir reads of the tree; weir-pack's build
-# script reads pack/.
+# The paths are what a build of weir reads of the tree; weir-pack's build script
+# reads pack/.
 [[component]]
 name = "weir"
-outputs = ["weir-x86_64-linux.tar.gz", "weir-aarch64-linux.tar.gz"]
+outputs = [
+  "weir-x86_64-linux.tar.gz",
+  "weir-aarch64-linux.tar.gz",
+  "weir-aarch64-darwin.tar.gz",
+]
 paths = [
   "Cargo.lock",
   "Cargo.toml",
@@ -14,7 +16,7 @@ paths = [
   ".prototools",
 ]
 prefix = "v"
-projections = { "weir-x86_64-linux.tar.gz" = "file", "weir-aarch64-linux.tar.gz" = "file" }
+projections = { "weir-x86_64-linux.tar.gz" = "file", "weir-aarch64-linux.tar.gz" = "file", "weir-aarch64-darwin.tar.gz" = "file" }
 
 # While the major version is 0, a breaking change bumps the minor version.
 [version]
@@ -27,10 +29,17 @@ task = "weir:dist-x86_64-linux"
 [build.outputs."weir-aarch64-linux.tar.gz"]
 task = "weir:dist-aarch64-linux"
 
+[build.outputs."weir-aarch64-darwin.tar.gz"]
+task = "weir:dist-aarch64-darwin"
+
 [signers.forge]
 workflow = "https://github.com/boomdrivedev/weir/.github/workflows/sluice.yml@refs/heads/main"
 kinds = ["verdict"]
-checks = ["weir:dist-x86_64-linux", "weir:dist-aarch64-linux"]
+checks = [
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+  "weir:dist-aarch64-darwin",
+]
 
 # It claims a promotion too, or the follow's move would be refused.
 [signers.main]
@@ -48,4 +57,18 @@ require = [
   { kind = "verdict", check = "weir:dist-aarch64-linux", signers = [
     "forge",
   ] },
+  { kind = "verdict", check = "weir:dist-aarch64-darwin", signers = [
+    "forge",
+  ] },
 ]
+
+# Each version is a release on weir's GitHub page. The credential is the job's own
+# token, which .github/workflows/timber.yml passes by this name.
+[installations.weir.github]
+channel = "beta"
+runs = { ci = "github-actions" }
+target.github_release = { credential = "weir-releases", assets = [
+  "weir-x86_64-linux.tar.gz",
+  "weir-aarch64-linux.tar.gz",
+  "weir-aarch64-darwin.tar.gz",
+] }

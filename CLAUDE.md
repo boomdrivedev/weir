@@ -67,7 +67,7 @@ moon runs the checks, tagged by layer:
 
 | tag | what | how long |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt`, `cargo clippy` and `cargo check`, and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
+| `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt` and `cargo clippy`, which is its type check (`one-task-per-check@b09b9c7af93a`), and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
 | `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change as it would archive (`open-changes-archive-cleanly`) | the gate |
 
@@ -105,10 +105,11 @@ in adds the license, or the crate by name, with its reason, or drops it.
 ## Releases
 
 **Releases.** `.config/timber.toml` declares what timber releases of
-weir: one component, `weir`, of the two Linux archives of the `weir`
-command line, `weir-x86_64-linux.tar.gz` and `weir-aarch64-linux.tar.gz`,
-each built by its dist task, `weir:dist-x86_64-linux` or
-`weir:dist-aarch64-linux`, which runs `crates/weir/dist.sh` with the zig
+weir: one component, `weir`, of the three archives of the `weir`
+command line, `weir-x86_64-linux.tar.gz`, `weir-aarch64-linux.tar.gz` and
+`weir-aarch64-darwin.tar.gz`, each built by its dist task,
+`weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` or
+`weir:dist-aarch64-darwin`, which runs `crates/weir/dist.sh` with the zig
 and the cargo-zigbuild that `.prototools` lists
 (`the-linux-archives-build-with-zig-from-the-trees-pins@ec57965d6bd8`),
 over `Cargo.lock`, `Cargo.toml`, `crates/**`, `pack/**`,
@@ -117,8 +118,10 @@ the tree, with the prefix `v` and the family's bump. A publish takes each
 archive from the cache entry of its task's passing verdict, which the
 pool's workflow, the signer `forge`, signs
 (`a-publish-with-verdicts-asks-the-build-seam-for-nothing@6c7560548546`).
-weir publishes no macOS archive until timber publishes a macOS build that
-timber-action takes. timber's one workflow, `.github/workflows/timber.yml`,
+Each version becomes a release on weir's GitHub page that holds the three
+archives: the installation `weir.github` follows the channel `beta`, with
+the job's own token, which `timber.yml` passes as `weir-releases`.
+timber's one workflow, `.github/workflows/timber.yml`,
 publishes each landing of `main` and follows it by one job's one step,
 `boomdrivedev/timber-action@v1`, to the drive that the organization's
 variable `TIMBER_DRIVE` names
@@ -149,9 +152,10 @@ result from the workflow run and records it
 (`the-leading-host-records-a-pools-signed-result@3b73ff3c3f21`). Every
 branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
 claims `macos-arm64` alone, runs `#check-static`, `#check-fast` and
-`#check-openspec`. Every branch's gate, main's and each bolt's, requires the two dist tasks too,
-sends each by its `systems_for` to the pool on its own system,
-`linux-x64` or `linux-arm64`, and trusts the pool's signer `forge` beside
+`#check-openspec`. Every branch's gate, main's and each bolt's,
+requires the three dist tasks too, sends each by its `systems_for` to the pool on its own system,
+`linux-x64`, `linux-arm64` or `pool-macos-arm64`, GitHub's Mac and never
+deneb's `macos-arm64`, and trusts the pool's signer `forge` beside
 `sessions`, as sluice's and boom's do
 (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`):
 the pool builds the archives, and its checks job pushes each build's

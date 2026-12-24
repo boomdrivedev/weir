@@ -36,3 +36,8 @@ export const permissions = {
   "v1.NoteArchived": "note.archive",
   "v1.NoteWritten": "note.write",
 } as const;
+
+export const skippable = {
+  "v1.NoteArchived": true,
+  "v1.NoteWritten": false,
+} as const;

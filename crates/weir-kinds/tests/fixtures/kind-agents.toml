@@ -20,7 +20,7 @@ agents = [{ model = "haiku" }]
 [[kinds.bump.stages]]
 name = "review"
 prompt = "prompts/bump-review.md"
-conversation = true
+policy = "manual"
 
 [kinds.tidy]
 agents = { model = "haiku" }

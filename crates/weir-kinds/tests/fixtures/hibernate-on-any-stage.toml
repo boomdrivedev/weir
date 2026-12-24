@@ -1,5 +1,5 @@
-# Any stage may hibernate: a conversation that waits, and a stage delivering
-# tasks that repeats per task group, each declaring `hibernate = true`,
+# Any stage may hibernate: a manual stage with no deliverable, and a stage
+# delivering tasks that repeats per task group, each declaring `hibernate = true`,
 # judged against no other field of the stage
 # (weir-resolves-no-kind-name-and-checks-no-agent-setting).
 [kinds.talk]
@@ -7,8 +7,7 @@
 [[kinds.talk.stages]]
 name = "draft"
 prompt = "prompts/talk-draft.md"
-conversation = true
-wait = true
+policy = "manual"
 hibernate = true
 
 [[kinds.talk.stages]]

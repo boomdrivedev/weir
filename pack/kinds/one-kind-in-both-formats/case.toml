@@ -1,0 +1,107 @@
+# One kind written as a simple kind, change, and as a statechart kind,
+# change-chart: a stage that a person reads before the next starts, a ruling
+# on claims, a talk and a stage that ends by itself. Each stage and the state
+# of its name read with the same policy, deliverable and answer on the
+# repository's rules, and both kinds land as feat
+# (a-stages-end-takes-the-policy-auto-or-manual,
+# a-deliverable-is-one-of-seven-spellings-claims-among-them,
+# a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository,
+# flume-lands-a-place-under-its-title-and-its-kinds-type).
+satisfies = [52, 53, 54, 58, 94]
+declaration = """
+[kinds.change]
+lands = true
+lands_as = "feat"
+
+[[kinds.change.stages]]
+name = "propose"
+prompt = "prompts/propose.md"
+deliverables = ["change"]
+policy = "manual"
+repository_rules = true
+
+[[kinds.change.stages]]
+name = "rule"
+prompt = "prompts/rule.md"
+deliverables = ["claims"]
+policy = "manual"
+
+[[kinds.change.stages]]
+name = "talk"
+prompt = "prompts/talk.md"
+policy = "manual"
+
+[[kinds.change.stages]]
+name = "apply"
+prompt = "prompts/apply.md"
+deliverables = ["tasks"]
+
+[kinds.change-chart]
+title = "Change"
+lands = true
+lands_as = "feat"
+
+[kinds.change-chart.regions.stages]
+initial = "propose"
+
+[kinds.change-chart.regions.stages.states.propose]
+machine = "stage"
+params = { deliverables = ["change"], policy = "manual", repository_rules = true }
+transitions = [{ when = { final = "passed" }, to = "rule" }]
+
+[kinds.change-chart.regions.stages.states.rule]
+machine = "stage"
+params = { deliverables = ["claims"], policy = "manual" }
+transitions = [{ when = { final = "passed" }, to = "talk" }]
+
+[kinds.change-chart.regions.stages.states.talk]
+machine = "stage"
+params = { policy = "manual" }
+transitions = [{ when = { final = "passed" }, to = "apply" }]
+
+[kinds.change-chart.regions.stages.states.apply]
+machine = "stage"
+params = { deliverables = ["tasks"] }
+transitions = [{ when = { final = "passed" }, to = "done" }]
+
+[kinds.change-chart.regions.stages.states.done]
+final = true
+"""
+
+[expect.kinds.change]
+version = 1
+lands_as = "feat"
+stages = [
+  { name = "propose", end = "change", policy = "manual", repository_rules = true },
+  { name = "rule", end = "claims", policy = "manual" },
+  { name = "talk", policy = "manual" },
+  { name = "apply", end = "tasks" },
+]
+
+[expect.statecharts.change-chart]
+version = 1
+title = "Change"
+lands_as = "feat"
+
+[expect.statecharts.change-chart.regions.stages]
+initial = "propose"
+states.apply = { machine = "stage", to = ["done"] }
+states.done = { final = true }
+states.propose = { machine = "stage", to = ["rule"] }
+states.rule = { machine = "stage", to = ["talk"] }
+states.talk = { machine = "stage", to = ["apply"] }
+
+[expect.statecharts.change-chart.params."stages.propose"]
+policy = "manual"
+deliverables = ["change"]
+repository_rules = true
+
+[expect.statecharts.change-chart.params."stages.rule"]
+policy = "manual"
+deliverables = ["claims"]
+
+[expect.statecharts.change-chart.params."stages.talk"]
+policy = "manual"
+
+[expect.statecharts.change-chart.params."stages.apply"]
+deliverables = ["tasks"]

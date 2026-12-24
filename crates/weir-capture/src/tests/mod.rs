@@ -4,5 +4,6 @@
 mod fakes;
 mod names;
 mod policy;
+mod published;
 mod report;
 mod take;

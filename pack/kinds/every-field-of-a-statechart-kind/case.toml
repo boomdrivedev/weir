@@ -1,7 +1,8 @@
 # Every field of a statechart kind: a title, label, branch, landing, landing
-# fix and its bound; a state's own regions, a decision, entry and exit
-# effects, machine, params and enter; transitions with effects, a bump and
-# an enter; every form of guard; and a `doc` returned unread
+# fix, its bound and a change reader; a state's own regions, a decision,
+# entry and exit effects, machine, params and enter; transitions with
+# effects, a bump and an enter; every form of guard; and a `doc` returned
+# unread
 # (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 satisfies = [94]
 declaration = """
@@ -13,6 +14,7 @@ branch = "release"
 lands = true
 landing_fix = "acme/fix@1"
 max_landing_fixes = 2
+change_reader = "openspec"
 doc = "Ships a release; words for a person, which change nothing."
 
 [kinds.release.regions.main]
@@ -69,6 +71,7 @@ title = "Release"
 label = "construction"
 landing_fix = "acme/fix@1"
 max_landing_fixes = 2
+change_reader = "openspec"
 unread = ["doc"]
 
 [expect.statecharts.release.regions.main]

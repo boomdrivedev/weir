@@ -11,6 +11,5 @@ deliverables = ["committed:books/conclusion.md"]
 [kinds.writeback.elaboration]
 inputs = ["books/outline.md"]
 conclusion = ["what changes"]
-ending = "self-closing"
 transcripts = false
 lands = ["books/", "design/"]
