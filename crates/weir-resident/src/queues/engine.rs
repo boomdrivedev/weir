@@ -1,0 +1,1141 @@
+//! The queues themselves: each thing's messages in their order, and each
+//! turn, which reads the state, asks the function and writes its events.
+
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use livestore_schema::EventInput;
+use tokio::sync::{mpsc, oneshot, watch, Notify};
+
+use super::confirm::Turned;
+use super::follow::Follower;
+use super::probe::{Probe, StopPoint};
+use super::waiting::{Waits, Why};
+use super::{
+    Act, Answer, AnyActs, Confirm, Decide, Decision, Limit, Message, Records, Step, Stood, Stores,
+    Tables, Unanswered,
+};
+use crate::settled::{Ahead, Known};
+use crate::store::{CommitError, Logged, OpenStore, FOLLOWS_EVERY};
+use crate::tasks::{Panicked, Tasks};
+
+/// How long after a failure its first new try comes. Each later one comes
+/// after twice as long, at most [`AGAIN_AT_MOST`].
+const AGAIN_AFTER: Duration = Duration::from_secs(1);
+
+/// The longest wait between two tries of what fails.
+const AGAIN_AT_MOST: Duration = Duration::from_secs(60);
+
+/// How long to wait before the try after `failures` failed ones.
+pub(super) fn again_after(failures: u32) -> Duration {
+    let doubled = 2u32.saturating_pow(failures.saturating_sub(1));
+    AGAIN_AFTER.saturating_mul(doubled).min(AGAIN_AT_MOST)
+}
+
+/// The place of a message among its thing's: the order in which messages
+/// came, and among the unfinished acts that one look found, theirs.
+pub(super) type At = (u64, u32);
+
+/// An act of a thing.
+pub(super) type Key<D> = (<D as Decide>::Thing, String);
+
+/// The queues of a tool's things.
+pub(super) struct Engine<D: Decide> {
+    pub(super) store: Arc<OpenStore>,
+    host: Option<Arc<OpenStore>>,
+    pub(super) decide: D,
+    pub(super) records: Arc<dyn Records<D>>,
+    pub(super) acts: Arc<dyn AnyActs<D>>,
+    pub(super) limits: HashMap<String, Limit>,
+    pub(super) tasks: Tasks,
+    state: Mutex<State<D>>,
+    pub(super) waits: Waits<D::Thing>,
+    pub(super) busy: Busy,
+    pub(super) probe: Probe,
+}
+
+/// What runs now, and nothing that the store holds.
+pub(super) struct State<D: Decide> {
+    /// The place of the next message.
+    next: u64,
+    /// The inbox of each thing with a message, while its task runs.
+    inboxes: HashMap<D::Thing, Inbox<D>>,
+    /// The turns of each thing that wait until what they rest on stands, in
+    /// their order, while the task that waits for them runs. A turn leaves the
+    /// list only through [`State::takes_off`].
+    unconfirmed: HashMap<D::Thing, VecDeque<Turned<D>>>,
+    /// Each act that runs, waits to, or whose end is not recorded yet, and
+    /// each read that runs.
+    pub(super) acts: HashMap<Key<D>, Slot<D>>,
+    /// What still runs of an act whose end has come.
+    pub(super) left: HashMap<Key<D>, Vec<Tasks>>,
+    /// The end of each read whose turn failed and is to be tried again,
+    /// marked once a later end of the read is decided.
+    late_reads: HashMap<Key<D>, Arc<AtomicBool>>,
+    /// The tool's feeds, or none once the follower of the log has ended.
+    feeds: Option<Vec<mpsc::UnboundedSender<Stood<D>>>>,
+}
+
+impl<D: Decide> State<D> {
+    /// What each turn of `thing` rests on that came before `at` and waits for
+    /// the order.
+    fn unconfirmed_before(&self, thing: &D::Thing, at: At) -> Vec<Vec<D::Event>> {
+        let turns = self.unconfirmed.get(thing).into_iter().flatten();
+        turns
+            .filter(|turned| turned.queued.at < at)
+            .filter_map(|turned| turned.rests_on().map(|(_, events)| events))
+            .collect()
+    }
+
+    /// Gives up the places of the acts that `decision` begins, as none of
+    /// its events is known to stand.
+    pub(super) fn release(&mut self, thing: &D::Thing, decision: &Decision<D>) {
+        for step in decision.steps() {
+            if let Step::Begin(_, act) = step {
+                self.acts.remove(&(thing.clone(), act.id().to_string()));
+            }
+        }
+    }
+
+    /// Puts `turned` after the turns of `thing` that wait for the order, and
+    /// says whether it is the first, so that no task waits for them yet.
+    pub(super) fn puts_on(&mut self, thing: &D::Thing, turned: Turned<D>) -> bool {
+        let first = !self.unconfirmed.contains_key(thing);
+        self.unconfirmed
+            .entry(thing.clone())
+            .or_default()
+            .push_back(turned);
+        first
+    }
+
+    /// The first turn of `thing` that waits for the order.
+    pub(super) fn first_on(&self, thing: &D::Thing) -> Option<&Turned<D>> {
+        self.unconfirmed.get(thing)?.front()
+    }
+
+    /// Takes the first `count` turns of `thing` off those that wait for the
+    /// order, and wakes the thing's queue, which can sleep until one of them
+    /// waits no more. Each way off the list, whether the turn stands, fell or
+    /// is given up, and whatever its message is, goes through here.
+    pub(super) fn takes_off(&mut self, thing: &D::Thing, count: usize) -> VecDeque<Turned<D>> {
+        let Some(turns) = self.unconfirmed.get_mut(thing) else {
+            return VecDeque::new();
+        };
+        let stay = turns.split_off(count.min(turns.len()));
+        let off = std::mem::replace(turns, stay);
+        if let Some(inbox) = self.inboxes.get(thing).filter(|_| !off.is_empty()) {
+            inbox.moved.notify_one();
+        }
+        off
+    }
+
+    /// Takes every turn of `thing` off those that wait for the order, as the
+    /// task that waits for them ends.
+    pub(super) fn takes_all_off(&mut self, thing: &D::Thing) -> VecDeque<Turned<D>> {
+        let off = self.takes_off(thing, usize::MAX);
+        self.unconfirmed.remove(thing);
+        off
+    }
+}
+
+/// An act that is under way.
+pub(super) enum Slot<D: Decide> {
+    /// An act that changes something, until its end is recorded.
+    Begun,
+    /// A read, until its run ends, and the read that was asked for since.
+    Read(Option<Act<D::Job>>),
+}
+
+struct Inbox<D: Decide> {
+    sender: mpsc::UnboundedSender<Queued<D>>,
+    /// Whether news waits in it.
+    news: bool,
+    /// Wakes its task, where that waits for an overtaken message, as a
+    /// message comes or a turn waits for the order no more.
+    moved: Arc<Notify>,
+}
+
+/// A message in its queue, or on its way back to it. Its drop leaves its
+/// caller without an answer, which says that the queues stop.
+pub(super) struct Queued<D: Decide> {
+    pub(super) at: At,
+    pub(super) what: What<D>,
+    reply: Option<oneshot::Sender<Answer<D>>>,
+    /// Whether it is the end of a read.
+    of_read: bool,
+    /// How many of its turns failed.
+    failures: u32,
+    /// The events of its last turn, whose commit may have been written.
+    unheld: Option<Vec<D::Event>>,
+    /// Whether a later end of the same read was decided.
+    late: Option<Arc<AtomicBool>>,
+    _busy: Token,
+}
+
+/// What a turn is of.
+pub(super) enum What<D: Decide> {
+    /// A message for the function.
+    Message(Arc<Message<D>>),
+    /// A look for the thing's acts with no recorded end, with the ids of those
+    /// that it has handed over. Each of these answers for itself from then on.
+    Recover(Vec<String>),
+}
+
+impl<D: Decide> Clone for What<D> {
+    fn clone(&self) -> What<D> {
+        match self {
+            What::Message(message) => What::Message(message.clone()),
+            What::Recover(handed) => What::Recover(handed.clone()),
+        }
+    }
+}
+
+impl<D: Decide> Queued<D> {
+    fn is_news(&self) -> bool {
+        matches!(&self.what, What::Message(message) if matches!(**message, Message::News))
+    }
+
+    /// The act whose end it is, or that is unfinished.
+    pub(super) fn act(&self) -> Option<&Act<D::Job>> {
+        match &self.what {
+            What::Message(message) => match &**message {
+                Message::Ended { act, .. } | Message::Unfinished(act) => Some(act),
+                Message::Request(_) | Message::Stored(_) | Message::News => None,
+            },
+            What::Recover(_) => None,
+        }
+    }
+
+    /// Whether it is the end of an act that changes something.
+    fn ends_an_act(&self) -> bool {
+        !self.of_read && self.is_end()
+    }
+
+    fn is_end(&self) -> bool {
+        matches!(&self.what, What::Message(message) if matches!(**message, Message::Ended { .. }))
+    }
+
+    /// Answers its caller, where it has one.
+    pub(super) fn answer(&mut self, answer: Answer<D>) {
+        if let Some(reply) = self.reply.take() {
+            // A caller that left has asked all the same.
+            let _ = reply.send(answer);
+        }
+    }
+}
+
+/// What one look at a thing on the blocking pool gave.
+pub(super) struct Looked<D: Decide, T> {
+    pub(super) found: T,
+    /// Whether the thing's events stand only on sync, on a store that syncs.
+    pub(super) on_sync: bool,
+    /// The thing's events that the state held and that waited for their
+    /// place in the cloud's order, in order.
+    pub(super) rests: Vec<(Known, D::Event)>,
+}
+
+/// Why a look at a thing gave nothing.
+pub(super) enum Unread {
+    /// The queues stop, and the tables and the leader did not hold the same
+    /// events yet, which may never come.
+    Stops,
+    /// It failed with these words.
+    Failed(String),
+}
+
+impl Unread {
+    fn words(self) -> String {
+        match self {
+            Unread::Stops => "the resident stops".to_string(),
+            Unread::Failed(words) => words,
+        }
+    }
+}
+
+impl From<String> for Unread {
+    fn from(words: String) -> Unread {
+        Unread::Failed(words)
+    }
+}
+
+/// What a turn found on the state.
+enum Found<D: Decide> {
+    /// The order passed over an earlier turn of the thing, whose message is
+    /// not back in the queue yet.
+    Overtaken,
+    /// The acts with no recorded end.
+    Unfinished(Vec<Act<D::Job>>),
+    /// There is nothing to decide: an unfinished act that has an end since,
+    /// or an end that an earlier try has recorded.
+    Nothing,
+    /// The function's answer, with each event as the store takes it, and the
+    /// acts with no recorded end.
+    Decided {
+        answer: Result<Written<D>, D::Refusal>,
+        unfinished: HashSet<String>,
+    },
+}
+
+/// A decision with its events as the stores take them.
+struct Written<D: Decide> {
+    decision: Decision<D>,
+    host: Vec<EventInput>,
+    own: Vec<EventInput>,
+}
+
+/// The words of a read on a store that is shut.
+fn shut() -> String {
+    "the store is shut".to_string()
+}
+
+/// The words of a call's panic.
+pub(super) fn panicked(panic: &Panicked) -> String {
+    match panic.words() {
+        Some(words) => words.to_string(),
+        None => panic.to_string(),
+    }
+}
+
+impl<D: Decide> Engine<D> {
+    pub(super) async fn open(
+        stores: Stores,
+        decide: D,
+        records: Arc<dyn Records<D>>,
+        acts: Arc<dyn AnyActs<D>>,
+        limits: Vec<Limit>,
+        tasks: &Tasks,
+    ) -> Result<Arc<Engine<D>>, String> {
+        let engine = Arc::new(Engine {
+            store: stores.store,
+            host: stores.host,
+            decide,
+            records,
+            acts,
+            limits: limits
+                .into_iter()
+                .map(|limit| (limit.name().to_string(), limit))
+                .collect(),
+            tasks: tasks.clone(),
+            state: Mutex::new(State {
+                next: 0,
+                inboxes: HashMap::new(),
+                unconfirmed: HashMap::new(),
+                acts: HashMap::new(),
+                left: HashMap::new(),
+                late_reads: HashMap::new(),
+                feeds: Some(Vec::new()),
+            }),
+            waits: Waits::default(),
+            busy: Busy::default(),
+            probe: Probe::default(),
+        });
+        // The follower begins before the things are read, so an event that
+        // comes between the two is a message and never missed.
+        let follower = Follower::start(&engine.store).ok_or("the store is shut")?;
+        let things = loop {
+            engine.follows().await.map_err(Unread::words)?;
+            let reads = engine.clone();
+            let things = engine
+                .tasks
+                .core_caught(move |_| reads.untorn(false, |tables, _| reads.records.things(tables)))
+                .await
+                .map_err(|panic| panicked(&panic))??;
+            match things {
+                Some(things) => break things,
+                None if engine.sleeps(FOLLOWS_EVERY).await => {}
+                None => return Err(Unread::Stops.words()),
+            }
+        };
+        for thing in things {
+            engine.recover(thing.clone());
+            engine.news(thing);
+        }
+        engine.spawn(follower.follow(engine.clone()));
+        Ok(engine)
+    }
+
+    /// What runs now, though a thread panicked holding it.
+    pub(super) fn state(&self) -> MutexGuard<'_, State<D>> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Runs `task` on the tool's tasks.
+    pub(super) fn spawn(
+        self: &Arc<Self>,
+        task: impl std::future::Future<Output = ()> + Send + 'static,
+    ) {
+        let engine = self.clone();
+        self.tasks
+            .spawn(|_| async move { engine.probe.until_killed(task).await });
+    }
+
+    /// Whether the queues stop.
+    pub(super) fn stops(&self) -> bool {
+        self.tasks.token().is_cancelled()
+    }
+
+    /// Waits for `time`, or answers that the queues stop.
+    pub(super) async fn sleeps(&self, time: Duration) -> bool {
+        tokio::select! {
+            biased;
+            () = self.tasks.token().cancelled() => false,
+            () = tokio::time::sleep(time) => true,
+        }
+    }
+
+    /// Waits until the tables hold all that the leader holds, which never comes
+    /// where the leader is gone. The queues' stop and the store's shut end it.
+    async fn follows(&self) -> Result<(), Unread> {
+        tokio::select! {
+            biased;
+            follows = self.store.follows() => follows.map_err(|_| Unread::Failed(shut())),
+            () = self.tasks.token().cancelled() => Err(Unread::Stops),
+        }
+    }
+
+    pub(super) fn request(
+        self: &Arc<Self>,
+        thing: D::Thing,
+        request: D::Request,
+    ) -> oneshot::Receiver<Answer<D>> {
+        let (reply, answer) = oneshot::channel();
+        let mut queued = self.queued(What::Message(Arc::new(Message::Request(request))));
+        queued.reply = Some(reply);
+        self.enqueue(&thing, queued);
+        answer
+    }
+
+    pub(super) fn news(self: &Arc<Self>, thing: D::Thing) {
+        self.message(&thing, Message::News);
+    }
+
+    pub(super) fn recover(self: &Arc<Self>, thing: D::Thing) {
+        let queued = self.queued(What::Recover(Vec::new()));
+        self.enqueue(&thing, queued);
+    }
+
+    /// Queues `message` of `thing` after every other.
+    pub(super) fn message(self: &Arc<Self>, thing: &D::Thing, message: Message<D>) {
+        let queued = self.queued(What::Message(Arc::new(message)));
+        self.enqueue(thing, queued);
+    }
+
+    /// Queues the end of `act`.
+    pub(super) fn ended(
+        self: &Arc<Self>,
+        thing: &D::Thing,
+        act: Act<D::Job>,
+        end: super::End<D::Outcome>,
+        of_read: bool,
+    ) {
+        let mut queued = self.queued(What::Message(Arc::new(Message::Ended { act, end })));
+        queued.of_read = of_read;
+        self.enqueue(thing, queued);
+    }
+
+    /// A new message, at the place after every other.
+    fn queued(&self, what: What<D>) -> Queued<D> {
+        let next = {
+            let mut state = self.state();
+            state.next += 1;
+            state.next
+        };
+        Queued {
+            at: (next, 0),
+            what,
+            reply: None,
+            of_read: false,
+            failures: 0,
+            unheld: None,
+            late: None,
+            _busy: self.busy.token(),
+        }
+    }
+
+    /// Puts `queued` into its thing's queue, at its own place, and starts the
+    /// queue's task where none runs. Where the queues stop, it is dropped.
+    pub(super) fn enqueue(self: &Arc<Self>, thing: &D::Thing, queued: Queued<D>) {
+        self.enqueue_in(self.state(), thing, queued);
+    }
+
+    /// [`Engine::enqueue`] under a lock that the caller holds already.
+    pub(super) fn enqueue_in(
+        self: &Arc<Self>,
+        mut state: MutexGuard<'_, State<D>>,
+        thing: &D::Thing,
+        queued: Queued<D>,
+    ) {
+        let is_news = queued.is_news();
+        if self.stops() {
+            return;
+        }
+        if let Some(inbox) = state.inboxes.get_mut(thing) {
+            if is_news && inbox.news {
+                return;
+            }
+            inbox.news |= is_news;
+            // Its task takes the inbox away under this lock before it ends.
+            let _ = inbox.sender.send(queued);
+            inbox.moved.notify_one();
+            return;
+        }
+        let (sender, inbox) = mpsc::unbounded_channel();
+        let moved = Arc::new(Notify::new());
+        let _ = sender.send(queued);
+        state.inboxes.insert(
+            thing.clone(),
+            Inbox {
+                sender,
+                news: is_news,
+                moved: moved.clone(),
+            },
+        );
+        drop(state);
+        self.spawn(self.clone().queue(thing.clone(), inbox, moved));
+    }
+
+    /// The task of one thing's queue: one turn after another, until no
+    /// message is left or the queues stop.
+    ///
+    /// A message that comes after one that the order passed over is not
+    /// decided until that one is back. It keeps its place meanwhile, and the
+    /// task waits for the next message or for the end of a turn's wait.
+    async fn queue(
+        self: Arc<Self>,
+        thing: D::Thing,
+        mut inbox: mpsc::UnboundedReceiver<Queued<D>>,
+        moved: Arc<Notify>,
+    ) {
+        let mut waiting: BTreeMap<At, Queued<D>> = BTreeMap::new();
+        loop {
+            let (next, earlier) = {
+                let mut state = self.state();
+                while let Ok(queued) = inbox.try_recv() {
+                    waiting.insert(queued.at, queued);
+                }
+                match waiting.pop_first() {
+                    Some((_, queued)) if !self.stops() => {
+                        if queued.is_news() {
+                            if let Some(inbox) = state.inboxes.get_mut(&thing) {
+                                inbox.news = false;
+                            }
+                        }
+                        // Under the lock that emptied the inbox, so each
+                        // overtaken message is here or among the messages.
+                        let earlier = state.unconfirmed_before(&thing, queued.at);
+                        (queued, earlier)
+                    }
+                    _ => {
+                        state.inboxes.remove(&thing);
+                        return;
+                    }
+                }
+            };
+            let Some(overtaken) = self.turn(&thing, next, earlier).await else {
+                continue;
+            };
+            if !overtaken.is_news() || self.keeps_news(&thing) {
+                waiting.insert(overtaken.at, overtaken);
+            }
+            tokio::select! {
+                biased;
+                () = self.tasks.token().cancelled() => {}
+                () = moved.notified() => {}
+            }
+        }
+    }
+
+    /// Marks that news of `thing` waits again, or answers no where later news
+    /// waits already and stands for it.
+    fn keeps_news(&self, thing: &D::Thing) -> bool {
+        let mut state = self.state();
+        let inbox = state.inboxes.get_mut(thing);
+        inbox.is_some_and(|inbox| !std::mem::replace(&mut inbox.news, true))
+    }
+
+    /// One turn: the message `queued` decided on the thing's state, and its
+    /// events written. Gives the message back undecided where the order passed
+    /// over one of the turns that rest on `earlier`.
+    async fn turn(
+        self: &Arc<Self>,
+        thing: &D::Thing,
+        queued: Queued<D>,
+        earlier: Vec<Vec<D::Event>>,
+    ) -> Option<Queued<D>> {
+        if queued.is_news() {
+            self.probe.at(StopPoint::BeforeNews).await;
+        }
+        if queued
+            .late
+            .as_ref()
+            .is_some_and(|late| late.load(Ordering::Relaxed))
+        {
+            return None;
+        }
+        if let What::Message(message) = &queued.what {
+            if let Message::Unfinished(act) = &**message {
+                let key = (thing.clone(), act.id().to_string());
+                if self.state().acts.contains_key(&key) {
+                    return None;
+                }
+            }
+        }
+        let looked = match self.found(thing, &queued, earlier).await {
+            Ok(looked) => looked,
+            // Nothing was decided, and the drop tells the caller of the stop.
+            Err(Unread::Stops) => return None,
+            Err(Unread::Failed(words)) => {
+                self.failed(thing, queued, words);
+                return None;
+            }
+        };
+        let mut turned = Turned {
+            answer: Ok(Decision::new()),
+            events: Vec::new(),
+            on_sync: looked.on_sync,
+            rests: looked.rests,
+            last: None,
+            waits: Vec::new(),
+            queued,
+        };
+        let (answer, unfinished) = match looked.found {
+            Found::Overtaken => return Some(turned.queued),
+            Found::Unfinished(acts) => {
+                self.hands_over(thing, &mut turned.queued, acts);
+                self.confirm(thing, turned);
+                return None;
+            }
+            // The state can hold an act's end, or an end that an earlier try
+            // wrote, that falls, and then there is something to decide.
+            Found::Nothing => {
+                self.confirm(thing, turned);
+                return None;
+            }
+            Found::Decided { answer, unfinished } => (answer, unfinished),
+        };
+        match answer {
+            // An end is a fact, so a refusal of it is a turn that failed.
+            Err(refusal) if turned.queued.is_end() => {
+                self.failed(thing, turned.queued, refusal.to_string());
+                return None;
+            }
+            Err(refusal) => turned.answer = Err(Unanswered::Refused(refusal)),
+            Ok(written) => {
+                if let Err(words) = self.has_limits(&written.decision) {
+                    self.failed(thing, turned.queued, words);
+                    return None;
+                }
+                if let Err(words) = self.reserve(thing, &written.decision, &unfinished) {
+                    // An end is tried again, as where the function refuses it.
+                    if turned.queued.is_end() {
+                        self.failed(thing, turned.queued, words);
+                        return None;
+                    }
+                    // The event that began the act can fall, so this refusal
+                    // waits as one of the function's does.
+                    turned.answer = Err(Unanswered::Failed(words));
+                    self.confirm(thing, turned);
+                    return None;
+                }
+                turned.last = written
+                    .own
+                    .last()
+                    .map(|event| (event.name().to_string(), event.args().clone()));
+                turned.events = written
+                    .decision
+                    .steps()
+                    .iter()
+                    .filter_map(|step| match step {
+                        Step::Write(event) | Step::Begin(event, _) => Some(event.clone()),
+                        Step::WriteOnHost(_) | Step::Retry(_) | Step::Read(_) => None,
+                    })
+                    .collect();
+                if let Err((words, unheld)) =
+                    self.write(&turned.queued, written.host, written.own).await
+                {
+                    self.state().release(thing, &written.decision);
+                    if unheld {
+                        // The events may be written, and then the acts that
+                        // they begin have no recorded end.
+                        turned.queued.unheld = Some(turned.events);
+                        self.recover(thing.clone());
+                    }
+                    self.failed(thing, turned.queued, words);
+                    return None;
+                }
+                turned.answer = Ok(written.decision);
+            }
+        }
+        self.confirm(thing, turned);
+        None
+    }
+
+    /// Queues each of `acts` that `recover` has not handed over yet, after it
+    /// and before every later message. It comes back where the state that it
+    /// read held an end that fell, and then finds that act too.
+    fn hands_over(
+        self: &Arc<Self>,
+        thing: &D::Thing,
+        recover: &mut Queued<D>,
+        acts: Vec<Act<D::Job>>,
+    ) {
+        let What::Recover(handed) = &mut recover.what else {
+            return;
+        };
+        for act in acts {
+            if handed.iter().any(|id| id == act.id()) {
+                continue;
+            }
+            handed.push(act.id().to_string());
+            let place = u32::try_from(handed.len()).unwrap_or(u32::MAX);
+            let mut unfinished = self.queued(What::Message(Arc::new(Message::Unfinished(act))));
+            unfinished.at = (recover.at.0, place);
+            self.enqueue(thing, unfinished);
+        }
+    }
+
+    /// Writes a decision's events, those for the host's store first. Gives
+    /// the words of why it failed, and whether the thing's store may hold
+    /// them all the same.
+    async fn write(
+        &self,
+        queued: &Queued<D>,
+        host: Vec<EventInput>,
+        own: Vec<EventInput>,
+    ) -> Result<(), (String, bool)> {
+        if host.is_empty() && own.is_empty() {
+            return Ok(());
+        }
+        if queued.ends_an_act() {
+            self.probe.at(StopPoint::BeforeEndCommit).await;
+        } else if !queued.is_end() {
+            self.probe.at(StopPoint::BeforeCommit).await;
+        }
+        if !host.is_empty() {
+            let store = self.host.as_ref().ok_or_else(|| {
+                let words = "the decision writes to the host's own store, and the queues have none";
+                (words.to_string(), false)
+            })?;
+            store
+                .commit(host)
+                .await
+                .map_err(|error| (error.to_string(), false))?;
+        }
+        if own.is_empty() {
+            return Ok(());
+        }
+        self.store.commit(own).await.map_err(|error| {
+            let unheld = matches!(error, CommitError::Unheld { .. });
+            (error.to_string(), unheld)
+        })
+    }
+
+    /// Reads the thing's state and asks what `queued` is for.
+    async fn found(
+        self: &Arc<Self>,
+        thing: &D::Thing,
+        queued: &Queued<D>,
+        earlier: Vec<Vec<D::Event>>,
+    ) -> Result<Looked<D, Found<D>>, Unread> {
+        let what = queued.what.clone();
+        let of_read = queued.of_read;
+        let retried = queued.unheld.is_some();
+        let of = thing.clone();
+        let mut asks = earlier;
+        let before = asks.len();
+        asks.extend(queued.unheld.clone());
+        self.look(thing, asks, move |engine, state, applied| {
+            // Asked after the state was read, so where each earlier turn stood
+            // then, it stands in the state too.
+            let (earlier, unheld) = applied.split_at(before);
+            if earlier.contains(&false) {
+                return Ok(Found::Overtaken);
+            }
+            let unheld = retried.then(|| unheld == [true]);
+            engine.finds(&of, state, &what, of_read, unheld)
+        })
+        .await
+    }
+
+    /// What a turn finds on `state`, on the blocking pool. `unheld` says of a
+    /// turn that is tried again whether the tables applied the events of its
+    /// last try.
+    fn finds(
+        &self,
+        thing: &D::Thing,
+        state: &D::State,
+        what: &What<D>,
+        of_read: bool,
+        unheld: Option<bool>,
+    ) -> Result<Found<D>, String> {
+        let unfinished = self.decide.unfinished(state);
+        let holds = |act: &Act<D::Job>| unfinished.iter().any(|other| other.id() == act.id());
+        let message = match what {
+            What::Recover(_) => return Ok(Found::Unfinished(unfinished)),
+            What::Message(message) => message,
+        };
+        match (&**message, unheld) {
+            (Message::Unfinished(act), _) if !holds(act) => return Ok(Found::Nothing),
+            // No event of the tool's begins a read, so the tables say whether
+            // they hold the events that its end gave.
+            (Message::Ended { .. }, Some(applied)) if of_read => {
+                if applied {
+                    return Ok(Found::Nothing);
+                }
+            }
+            (Message::Ended { act, .. }, Some(_)) if !holds(act) => return Ok(Found::Nothing),
+            _ => {}
+        }
+        let answer = match self.decide.decide(thing, state, message) {
+            Err(refusal) => Err(refusal),
+            Ok(decision) => {
+                let (mut host, mut own) = (Vec::new(), Vec::new());
+                for step in decision.steps() {
+                    match step {
+                        Step::WriteOnHost(event) => host.push(self.records.event(event)?),
+                        Step::Write(event) | Step::Begin(event, _) => {
+                            own.push(self.records.event(event)?);
+                        }
+                        Step::Retry(_) | Step::Read(_) => {}
+                    }
+                }
+                Ok(Written {
+                    decision,
+                    host,
+                    own,
+                })
+            }
+        };
+        Ok(Found::Decided {
+            answer,
+            unfinished: unfinished.iter().map(|act| act.id().to_string()).collect(),
+        })
+    }
+
+    /// Runs `read` on the state of `thing` on the blocking pool, with whether
+    /// the tables applied each group of events in `asks`, and says which of the
+    /// thing's events the state held that wait for their place in the cloud's
+    /// order. Gives the words of why the state did not read, or of a panic. A
+    /// stop ends its waits for the tables, but no read that began.
+    pub(super) async fn look<T, F>(
+        self: &Arc<Self>,
+        thing: &D::Thing,
+        asks: Vec<Vec<D::Event>>,
+        read: F,
+    ) -> Result<Looked<D, T>, Unread>
+    where
+        T: Send + 'static,
+        F: Fn(&Engine<D>, &D::State, &[bool]) -> Result<T, String> + Send + Sync + 'static,
+    {
+        let (asks, read) = (Arc::new(asks), Arc::new(read));
+        loop {
+            self.follows().await?;
+            let (engine, thing) = (self.clone(), thing.clone());
+            let (asks, read) = (asks.clone(), read.clone());
+            let looked = self
+                .tasks
+                .core_caught(move |_| engine.looks(&thing, &asks, &*read))
+                .await
+                .map_err(|panic| panicked(&panic))??;
+            if let Some(looked) = looked {
+                return Ok(looked);
+            }
+            if !self.sleeps(FOLLOWS_EVERY).await {
+                return Err(Unread::Stops);
+            }
+        }
+    }
+
+    /// One look at the state of `thing`, or none where it has to look again
+    /// ([`Engine::untorn`]). `read` gets a state that is whole, and once.
+    fn looks<T>(
+        &self,
+        thing: &D::Thing,
+        asks: &[Vec<D::Event>],
+        read: &(dyn Fn(&Engine<D>, &D::State, &[bool]) -> Result<T, String> + Send + Sync),
+    ) -> Result<Option<Looked<D, T>>, String> {
+        let on_sync = self.store.syncs() && self.records.confirm(thing) == Confirm::OnSync;
+        let seen = self.untorn(on_sync, |tables, before| {
+            let applied = || {
+                let asks = asks.iter();
+                asks.map(|events| self.records.applied(tables, thing, events))
+                    .collect::<Result<Vec<bool>, String>>()
+            };
+            if !on_sync {
+                let state = self.records.state(tables, thing)?;
+                return Ok((state, applied()?, Vec::new()));
+            }
+            // An event that the state holds waits before the read of the state
+            // or after it, as one can get its place, or come, between the two.
+            let mut waiting = self.of_thing(thing, &before.pending);
+            let mut held = self.held(tables, thing, &waiting)?;
+            let state = self.records.state(tables, thing)?;
+            let applied = applied()?;
+            let after = self.store.ahead().ok_or_else(shut)?;
+            for (known, event) in self.of_thing(thing, &after.pending) {
+                if !waiting.iter().any(|(other, _)| *other == known) {
+                    waiting.push((known, event));
+                }
+            }
+            held.resize(waiting.len(), false);
+            for (held, after) in held.iter_mut().zip(self.held(tables, thing, &waiting)?) {
+                *held |= after;
+            }
+            let rests = waiting.into_iter().zip(held);
+            let rests = rests.filter_map(|(waits, held)| held.then_some(waits));
+            Ok((state, applied, rests.collect()))
+        })?;
+        let Some((state, applied, rests)) = seen else {
+            return Ok(None);
+        };
+        Ok(Some(Looked {
+            found: read(self, &state, &applied)?,
+            on_sync,
+            rests,
+        }))
+    }
+
+    /// What `read` gives of the store's tables, or none where they have to be
+    /// read again. LiveStore takes back the events that wait for their place
+    /// and applies them again in steps, as another writer's event comes first,
+    /// and a read beside it sees tables that lack some of them. With `even`,
+    /// the leader must hold each event that the tables hold too, as only then
+    /// it says which of them wait for their place.
+    fn untorn<T>(
+        &self,
+        even: bool,
+        read: impl FnOnce(&Tables, &Ahead) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
+        let tables = self.store.tables().ok_or_else(shut)?;
+        let before = self.store.ahead().ok_or_else(shut)?;
+        // The session says so only between two steps of its own.
+        let waits = self.store.session_waits().map_err(|_| shut())?;
+        if (even && waits) || !self.store.at(before.head).map_err(|_| shut())? {
+            return Ok(None);
+        }
+        let given = read(&tables, &before);
+        // The leader moves before the session, so a step that began during the
+        // read shows here.
+        let after = self.store.ahead().ok_or_else(shut)?;
+        let taken_back = waits || !before.pending.is_empty();
+        if taken_back && before.overtaken_by(&after) {
+            return Ok(None);
+        }
+        given.map(Some)
+    }
+
+    /// Whether the tables applied each of `waiting`.
+    fn held(
+        &self,
+        tables: &Tables,
+        thing: &D::Thing,
+        waiting: &[(Known, D::Event)],
+    ) -> Result<Vec<bool>, String> {
+        waiting
+            .iter()
+            .map(|(_, event)| {
+                self.records
+                    .applied(tables, thing, std::slice::from_ref(event))
+            })
+            .collect()
+    }
+
+    /// Those of `events` that are of `thing`.
+    fn of_thing(
+        &self,
+        thing: &D::Thing,
+        events: &[livestore_core::Event],
+    ) -> Vec<(Known, D::Event)> {
+        events
+            .iter()
+            .filter_map(|event| {
+                let logged = Logged {
+                    number: event.seq_num.global,
+                    name: event.name.clone(),
+                    args: event.args.clone(),
+                };
+                let (of, own) = self.records.stored(&logged)?;
+                (of == *thing).then_some(((logged.name, logged.args), own))
+            })
+            .collect()
+    }
+
+    /// Refuses `decision`, with the words of why, where an act of it names a
+    /// limit that the queues do not have. That rests on no event.
+    fn has_limits(&self, decision: &Decision<D>) -> Result<(), String> {
+        for act in decision.acts() {
+            if let Some(limit) = act.limit() {
+                if !self.limits.contains_key(limit) {
+                    return Err(format!(
+                        "the act `{}` names the limit `{limit}`, which the queues do not have",
+                        act.id()
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Keeps a place for each act that `decision` begins, so that nothing
+    /// begins it twice, or refuses the whole decision with the words of why.
+    fn reserve(
+        &self,
+        thing: &D::Thing,
+        decision: &Decision<D>,
+        unfinished: &HashSet<String>,
+    ) -> Result<(), String> {
+        let mut state = self.state();
+        let mut begins = HashSet::new();
+        for step in decision.steps() {
+            let Step::Begin(_, act) = step else { continue };
+            let key = (thing.clone(), act.id().to_string());
+            if unfinished.contains(act.id()) || state.acts.contains_key(&key) || !begins.insert(key)
+            {
+                return Err(format!(
+                    "the act `{}` was begun before and has no recorded end, so it does not begin again",
+                    act.id()
+                ));
+            }
+        }
+        let slots = begins.into_iter().map(|key| (key, Slot::Begun));
+        state.acts.extend(slots);
+        Ok(())
+    }
+
+    /// The end that `queued` is has been recorded, so its act runs no more.
+    fn recorded(&self, thing: &D::Thing, queued: &Queued<D>) {
+        let Some(act) = queued.act().filter(|_| queued.is_end()) else {
+            return;
+        };
+        let key = (thing.clone(), act.id().to_string());
+        let mut state = self.state();
+        if queued.of_read {
+            if let Some(late) = state.late_reads.remove(&key) {
+                late.store(true, Ordering::Relaxed);
+            }
+        } else {
+            state.acts.remove(&key);
+        }
+    }
+
+    /// Answers a turn whose events and whose state stand, and starts the acts
+    /// of its decision. One that begins an act which is begun already failed.
+    pub(super) fn conclude(self: &Arc<Self>, thing: &D::Thing, turned: Turned<D>) {
+        let Turned {
+            mut queued,
+            answer,
+            on_sync,
+            ..
+        } = turned;
+        let decision = match answer {
+            Ok(decision) => decision,
+            Err(Unanswered::Failed(words)) => return self.failed(thing, queued, words),
+            Err(why) => return queued.answer(Err(why)),
+        };
+        self.recorded(thing, &queued);
+        queued.answer(Ok(decision.events().cloned().collect()));
+        for step in decision.into_steps() {
+            match step {
+                Step::Begin(_, act) => self.begin(thing, act),
+                Step::Retry(act) => self.retry(thing, act, on_sync),
+                Step::Read(act) => self.read(thing, act),
+                Step::Write(_) | Step::WriteOnHost(_) => {}
+            }
+        }
+    }
+
+    /// Ends a turn that failed with `words`: a request with those words, and
+    /// any other message with a new try after a while, at its own place, as
+    /// nobody else would send it again.
+    fn failed(self: &Arc<Self>, thing: &D::Thing, mut queued: Queued<D>, words: String) {
+        if queued.reply.is_some() {
+            return queued.answer(Err(Unanswered::Failed(words)));
+        }
+        if matches!(&queued.what, What::Message(message) if matches!(**message, Message::Request(_)))
+        {
+            return;
+        }
+        queued.failures += 1;
+        if queued.of_read && queued.late.is_none() {
+            // Of two ends of one read that wait, the later one holds.
+            let late = Arc::new(AtomicBool::new(false));
+            if let Some(act) = queued.act() {
+                let key = (thing.clone(), act.id().to_string());
+                let earlier = self.state().late_reads.insert(key, late.clone());
+                if let Some(earlier) = earlier {
+                    earlier.store(true, Ordering::Relaxed);
+                }
+            }
+            queued.late = Some(late);
+        }
+        let act = queued.act().map(|act| act.id().to_string());
+        let waits = self
+            .waits
+            .add(Some(thing), act.as_deref(), Why::Failed(words));
+        let (engine, thing) = (self.clone(), thing.clone());
+        self.spawn(async move {
+            let goes_on = engine.sleeps(again_after(queued.failures)).await;
+            drop(waits);
+            if goes_on {
+                engine.enqueue(&thing, queued);
+            }
+        });
+    }
+
+    /// Gives `stood` to each of the tool's feeds.
+    pub(super) fn feeds(&self, thing: &D::Thing, event: &D::Event) {
+        if let Some(feeds) = &mut self.state().feeds {
+            feeds.retain(|feed| {
+                feed.send(Stood {
+                    thing: thing.clone(),
+                    event: event.clone(),
+                })
+                .is_ok()
+            });
+        }
+    }
+
+    /// A new feed, which ends at once where the queues have stopped.
+    pub(super) fn feed(&self) -> mpsc::UnboundedReceiver<Stood<D>> {
+        let (feed, stood) = mpsc::unbounded_channel();
+        if let Some(feeds) = &mut self.state().feeds {
+            feeds.push(feed);
+        }
+        stood
+    }
+
+    /// Ends each feed, and each one taken from now on.
+    pub(super) fn end_feeds(&self) {
+        self.state().feeds = None;
+    }
+}
+
+/// How many messages and acts are left.
+#[derive(Default)]
+pub(super) struct Busy(watch::Sender<usize>);
+
+impl Busy {
+    /// Counts one more until the answer drops.
+    pub(super) fn token(&self) -> Token {
+        self.0.send_modify(|count| *count += 1);
+        Token(self.0.clone())
+    }
+
+    /// Returns once none is left.
+    #[cfg(feature = "kit")]
+    pub(super) async fn none(&self) {
+        // This holds the sender, so the wait ends only at none.
+        let _ = self.0.subscribe().wait_for(|count| *count == 0).await;
+    }
+}
+
+/// One message or act that is left.
+pub(super) struct Token(watch::Sender<usize>);
+
+impl Drop for Token {
+    fn drop(&mut self) {
+        self.0.send_modify(|count| *count -= 1);
+    }
+}

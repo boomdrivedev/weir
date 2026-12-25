@@ -225,7 +225,7 @@ impl Tasks {
     /// How many tasks and core calls of this scope and of every scope under
     /// it run now. The tasks that set the halts, which end at the stop
     /// token, are on the resident's tracker alone and are left out.
-    fn running(&self) -> usize {
+    pub(crate) fn running(&self) -> usize {
         match self.scopes.last() {
             Some(own) => own.len(),
             None => self.resident.len().saturating_sub(self.halts.len()),

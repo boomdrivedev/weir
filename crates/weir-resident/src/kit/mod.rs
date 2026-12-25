@@ -27,6 +27,12 @@
 //! snapshot ask with a head that a test seed signs over its log, and gives
 //! the attachment that syncs an opening with it. It reaches no other
 //! network (no-credential-in-the-repository).
+//!
+//! [`FakeActs`] stands in for a tool's acts: a test scripts each act by its
+//! id, and the fake keeps the runs and the effects. [`Kit::queues`] opens the
+//! queues that a resident opens ([`crate::queues`]) on the kit's tasks and
+//! clock, as [`KitQueues`], which a test can wait on until they are idle, and
+//! kill at a point that it names, as a kill of the process would.
 
 use std::future::Future;
 use std::io;
@@ -48,10 +54,12 @@ use crate::tasks::{Clock, Tasks};
 
 pub mod cloud;
 pub(crate) mod live;
+mod queues;
 mod scripted;
 pub(crate) mod watch;
 
 pub use cloud::Cloud;
+pub use queues::{Effect, FakeActs, KitQueues, Scripting};
 pub use scripted::{Answer, Called, Scripted};
 
 use live::{Listed, Live};
