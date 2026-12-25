@@ -64,7 +64,8 @@ on that way, once for each tool.
 - `schema-generation`: the generated Rust makes an event from JSON for a writer.
 - `instance-check`: a check for a writer that names each field that the file
   lacks.
-- `resident-test-kit`: a kit opens a store with what a tool says of its fields.
+- `resident-test-kit`: a kit opens a store with what a tool says of its fields,
+  and writes events as a store's sync brings them.
 - `delivery-calls`: a reader's position is of one writer's deliveries, and a key
   that two writers recorded is confirmed alone.
 - `tool-stores`: a tool reads the log and the sync's state with no way to write.

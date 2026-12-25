@@ -36,6 +36,7 @@ Each task leaves the crates and their tests building. Each commit is made with
 - [x] 3.4 `OwnCheck` and `Fault` are as design decision 3 has them, and weir asks the tool's check last, with `Unfit::Own`. `checked/own.rs` holds the two scenarios of "A tool adds its own checks". True when `devenv shell -- sluice exec bolt/weir-checks-each-event-before-a-store-takes-it -- moon run resident:test-files -- tests::checked::own` passes.
 - [x] 3.5 No refusal holds a value. `checked/any.rs` holds `any_refused_event`, a `proptest` that puts a token or a path at any place of an event, as a text or as a key, and reads the refusal's text and its debug form. True when `devenv shell -- sluice exec bolt/weir-checks-each-event-before-a-store-takes-it -- moon run resident:test-files -- tests::checked::any` passes.
 - [x] 3.6 A kit opens a store with a tool's `Fields`, by a call beside `Kit::store`, which stays as it is. `src/tests/kit.rs` holds `a_tools_fields_in_the_kit`. True when `devenv shell -- sluice exec bolt/weir-checks-each-event-before-a-store-takes-it -- moon run resident:test-files -- tests::kit::a_tools_fields_in_the_kit` passes.
+- [ ] 3.7 The kit has `brought`, under the feature `kit` alone, as design decision 4 says. `an_event_that_a_sync_brings` in `src/tests/kit.rs` holds the two scenarios of "The kit writes what a store's sync brings". True when `devenv shell -- sluice exec bolt/weir-checks-each-event-before-a-store-takes-it -- moon run resident:test-files -- tests::kit::an_event_that_a_sync_brings` passes.
 
 ## 4. No way past the check
 

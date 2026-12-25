@@ -128,7 +128,7 @@ A tool SHALL be able to give a check of its own at a store's opening. weir SHALL
 
 ### Requirement: No event reaches a store unchecked
 
-Every write of an event through weir SHALL pass the one check: a decision's events, an event of no thing that a tool commits, a caller's commit on the socket, and weir's own loss entry. weir SHALL give a tool no call that hands out LiveStore's own store or leader, since each of them can write.
+Every write of an event through weir SHALL pass the one check: a decision's events, an event of no thing that a tool commits, a caller's commit on the socket, and weir's own loss entry. Only the test kit's `brought`, which stands in for a store's sync, SHALL write without it. weir SHALL give a tool no call that hands out LiveStore's own store or leader, since each of them can write.
 
 #### Scenario: A caller's commit on the socket
 - **WHEN** a caller commits an event whose `text` holds a token on the resident's socket

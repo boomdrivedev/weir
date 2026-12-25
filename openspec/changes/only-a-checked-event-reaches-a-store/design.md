@@ -27,6 +27,8 @@
 | `answered` | The tool's read of the events that its tables applied under a request's id. |
 | `Event::write` | The generated way in for a writer, from a name and JSON. |
 | `Refused::Lacking` | The refusal that names each property that the event's version lacks. |
+| `store_with` | The kit's call that opens a store with a tool's `Fields`. |
+| `brought` | The kit's call that writes events as a store's sync writes what the cloud sends, with no check. |
 
 ## Context
 
@@ -325,6 +327,13 @@ that the tools hand it, so `Watch<DbQueryDef<T>>` stays as it is written.
 - Not taken: `store()` behind a feature of the kit. Any crate can turn a feature
   on.
 
+**What a sync brings** is not checked, since the cloud took each event from its
+writer. A test without the kit's fake cloud stands in for a sync with
+`kit::brought(&store, events)`, the one call that writes unchecked. It is in the
+kit's module, under the feature `kit`, which a tool turns on for its tests alone.
+It writes the events that it is given and hands out neither LiveStore's store nor
+its leader.
+
 ### 5. A decision is checked whole
 
 A turn does this, each step before the next:
@@ -471,7 +480,9 @@ event of another writer can settle before them, and before a delivery that a
 reader confirmed. One position for each reader would take that delivery as
 confirmed, though nobody read it. So a position is kept for each pair of reader
 and writer, and a delivery is held against its own writer's. The stored forms
-and the arguments of the calls stay.
+and the arguments of the calls stay. Two claims say this in their proposed
+versions: `a-reader-keeps-its-own-position@a8917cf2f18c` and
+`a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position@b9cee5cb84db`.
 
 A delivery's writer is that of the first event under its key. Where two writers
 recorded the key before the confirmation, nobody can say which of the two the
@@ -497,8 +508,10 @@ each reader.
 - [A store that syncs whose events hold a path in their words, such as a design
   text that names a file of the home folder, or a message kept byte for byte, is
   refused] → The tool cleans those words. No setting lets a synced store hold a
-  path. A tool whose events must keep such words whole needs a ruling before it
-  takes this weir.
+  path. Words that must stay byte for byte, such as a message, are in the host's
+  own store, which never syncs and can name their field in `paths`. A delivery
+  in a drive's store is an end alone, whose words are cleaned before it is
+  recorded.
 - [An absolute route such as `/api/notes`, a JSON Pointer or a slash command
   opens a word as a path does] → Cleaning puts `<path>` for it. A store that
   never syncs can name the field.
