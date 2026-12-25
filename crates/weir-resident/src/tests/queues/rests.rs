@@ -45,6 +45,104 @@ fn a_refusal_that_rests_on_an_event_that_fell() {
     });
 }
 
+/// The words of a request that failed.
+fn failed(answer: crate::queues::Answer<Steps>) -> String {
+    match answer {
+        Err(Unanswered::Failed(words)) => words,
+        other => panic!("the request did not fail: {other:?}"),
+    }
+}
+
+#[test]
+fn a_second_begin_of_an_act_whose_begin_stands() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let mut tool = Tool::on(&store, &tasks).await;
+        let first = tool.answers("a", Ask::Begin(act("push-1")));
+        let second = tool.answers("a", Ask::Begin(act("push-1")));
+        until(
+            || tool.steps.count("a: begin push-1") == 2,
+            "both decisions",
+        )
+        .await;
+        tokio::time::sleep(HELD).await;
+        assert!(!second.is_finished(), "the begin can still fall");
+        object.let_pushes_go(TOKEN);
+        assert_eq!(answered(first).await.unwrap().len(), 1);
+        let words = failed(answered(second).await);
+        assert!(words.contains("`push-1`"), "{words}");
+        assert_eq!(tool.steps.count("a: begin push-1"), 2);
+        let _run = tool.run().await;
+        assert!(tool.no_run(), "the act runs twice");
+        assert_eq!(tool.steps("a"), [step("began", "")]);
+    });
+}
+
+/// Another host claims the thing first, so the request that began the act is
+/// refused as it is decided again, and the act's place is free for the second.
+#[test]
+fn a_second_begin_of_an_act_whose_begin_fell() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let mut tool = Tool::on(&store, &tasks).await;
+        let first = tool.answers("a", Ask::BeginUnclaimed(act("push-1")));
+        let second = tool.answers("a", Ask::Begin(act("push-1")));
+        let begins = || tool.steps.count("a: begin push-1");
+        until(|| begins() == 2, "both decisions").await;
+        another(&object, "a", "theirs-1", "", "claimed");
+        object.let_pushes_go(TOKEN);
+        let why = "a is claimed by theirs-1".to_string();
+        assert_eq!(answered(first).await, Err(Unanswered::Refused(why)));
+        let began = answered(second).await.expect("the act's place is free");
+        assert_eq!((began.len(), began[0].kind.as_str()), (1, "began"));
+        tool.run().await.done("pushed");
+        tool.queues.idle().await;
+        assert!(tool.no_run(), "the act ran twice");
+        assert_eq!(
+            tool.steps.seen(),
+            [
+                "a: begin push-1",
+                "a: begin push-1",
+                "a: begin push-1",
+                "a: begin push-1",
+                "a: stored theirs-1, held true",
+                "a: push-1 ended: pushed",
+            ]
+        );
+    });
+}
+
+#[test]
+fn a_second_begin_on_a_state_with_no_event_that_waits() {
+    with_object(|object, store, tasks| async move {
+        let mut tool = Tool::on(&store, &tasks).await;
+        tool.ask("a", Ask::Begin(act("push-1"))).await.unwrap();
+        let _run = tool.run().await;
+        object.hold_pushes_of(TOKEN);
+        // An event of another thing that waits holds nobody.
+        let other = tool.answers("b", Ask::Count);
+        until(|| tool.steps("b").len() == 1, "the other decision").await;
+        let words = failed(answered(tool.answers("a", Ask::Begin(act("push-1")))).await);
+        assert!(words.contains("`push-1`"), "{words}");
+        assert!(!other.is_finished());
+        assert!(tool.no_run(), "the act runs twice");
+        assert_eq!(tool.steps("a"), [step("began", "")]);
+    });
+}
+
+#[test]
+fn an_unknown_limit_on_a_state_with_an_event_that_waits() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let tool = Tool::on(&store, &tasks).await;
+        let first = tool.answers("a", Ask::Count);
+        let limited = act("push-1").counted("none");
+        let words = failed(answered(tool.answers("a", Ask::Begin(limited))).await);
+        assert!(words.contains("`none`"), "{words}");
+        assert!(!first.is_finished());
+    });
+}
+
 #[test]
 fn an_answer_with_no_event() {
     with_object(|object, store, tasks| async move {

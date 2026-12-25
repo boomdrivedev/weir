@@ -159,6 +159,8 @@ enum Ask {
     Claimed,
     /// To begin the act.
     Begin(Act<Job>),
+    /// To begin the act, which is refused where the thing is claimed.
+    BeginUnclaimed(Act<Job>),
     /// To begin the act, with a fact of the host's own store.
     BeginOnHost(Act<Job>),
     /// To begin the act with an event that does not fit the store.
@@ -217,15 +219,17 @@ impl State {
         self.steps.iter().find(|step| step.kind == "claimed")
     }
 
+    /// Whether the act has an end.
+    fn has_ended(&self, act: &str) -> bool {
+        let mut steps = self.steps.iter();
+        steps.any(|step| step.kind == "ended" && step.act == act)
+    }
+
     /// Each act that began and has no end.
     fn open(&self) -> impl Iterator<Item = &Stepped> {
-        let ended = |act: &str| {
-            let ends = |step: &&Stepped| step.kind == "ended" && step.act == act;
-            self.steps.iter().any(|step| ends(&step))
-        };
         self.steps
             .iter()
-            .filter(move |step| step.kind == "began" && !ended(&step.act))
+            .filter(|step| step.kind == "began" && !self.has_ended(&step.act))
     }
 }
 
@@ -280,6 +284,7 @@ impl Decide for Steps {
                 Ask::Count | Ask::Twice | Ask::Run(_) => "count".to_string(),
                 Ask::Claim | Ask::Claimed => "claim".to_string(),
                 Ask::Begin(act)
+                | Ask::BeginUnclaimed(act)
                 | Ask::BeginOnHost(act)
                 | Ask::BeginUnfit(act)
                 | Ask::RunAndBegin(_, act) => {
@@ -326,13 +331,16 @@ impl Decide for Steps {
                     run();
                     decision.write(step("counted", "", &(count + 1).to_string()))
                 }
-                Ask::Claim => match state.claim() {
-                    Some(by) => return Err(format!("{thing} is claimed by {}", by.id)),
-                    None => decision.write(step("claimed", "", "")),
-                },
+                Ask::Claim | Ask::BeginUnclaimed(_) if state.claim().is_some() => {
+                    let by = state.claim().map(|by| by.id.as_str()).unwrap_or_default();
+                    return Err(format!("{thing} is claimed by {by}"));
+                }
+                Ask::Claim => decision.write(step("claimed", "", "")),
                 Ask::Claimed if state.claim().is_some() => decision,
                 Ask::Claimed => decision.write(step("claimed", "", "")),
-                Ask::Begin(act) => decision.begin(step("began", act.id(), ""), act.clone()),
+                Ask::Begin(act) | Ask::BeginUnclaimed(act) => {
+                    decision.begin(step("began", act.id(), ""), act.clone())
+                }
                 Ask::RunAndBegin(run, act) => {
                     run();
                     decision.begin(step("began", act.id(), ""), act.clone())

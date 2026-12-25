@@ -55,6 +55,9 @@ enum Does {
     Look,
     /// A request that begins an act that takes so many milliseconds.
     Begin(u64),
+    /// The same for the act that the last such request of the thing named, in
+    /// this opening or an earlier one.
+    Again(u64),
     /// The outside changes, and news of it comes.
     News,
     /// Another host writes a step, late or not.
@@ -118,6 +121,7 @@ fn plans() -> impl Strategy<Value = Plan> {
         1 => Just(Does::Claim),
         1 => Just(Does::Look),
         2 => prop::sample::select(vec![0, 3, 200, 5000]).prop_map(Does::Begin),
+        2 => prop::sample::select(vec![0, 3, 200, 5000]).prop_map(Does::Again),
         7 => Just(Does::News),
         4 => prop::bool::weighted(0.1).prop_map(|late| Does::Theirs { late }),
     ];
@@ -151,6 +155,8 @@ fn plans() -> impl Strategy<Value = Plan> {
 struct Asks {
     id: String,
     does: Does,
+    /// The act that it begins, where it begins one.
+    act: String,
 }
 
 /// How long an act takes, in milliseconds.
@@ -190,13 +196,20 @@ impl Decide for Notes {
             words: words.to_string(),
         };
         let decision = Decision::new();
+        // The act that a decision begins though the state holds it begun with
+        // no end, so that weir has to refuse it.
+        let mut begun = None;
         let (of, answer) = match message {
-            Message::Request(Asks { id, does }) => {
+            Message::Request(Asks { id, does, act }) => {
                 let answer = match does {
                     Does::Claim if state.claim().is_some() => Err("it is claimed".to_string()),
                     Does::Claim => Ok(decision.write(step("claimed", "", id))),
-                    Does::Begin(takes) => {
-                        let act = Act::new(format!("act-{id}"), TIMEOUT, *takes);
+                    Does::Begin(_) | Does::Again(_) if state.has_ended(act) => {
+                        Err("the act has ended".to_string())
+                    }
+                    Does::Begin(takes) | Does::Again(takes) => {
+                        begun = state.open().find(|step| step.act == *act);
+                        let act = Act::new(act.clone(), TIMEOUT, *takes);
                         Ok(decision.begin(step("began", act.id(), id), act))
                     }
                     Does::Look => Ok(decision),
@@ -225,12 +238,14 @@ impl Decide for Notes {
         let wrote = answer
             .as_ref()
             .ok()
+            .filter(|_| begun.is_none())
             .and_then(|decision| decision.events().next());
         self.noted.lock().unwrap().push(Noted::Ran(Run {
             thing: thing.clone(),
             of,
             state: state.steps.iter().map(|step| step.id.clone()).collect(),
             wrote: wrote.map(|step: &Stepped| step.id.clone()),
+            begun: begun.map(|step| step.act.clone()),
         }));
         answer
     }
@@ -373,6 +388,8 @@ async fn goes_through(kit: Kit, plan: Plan) -> Vec<String> {
     let note = |what: Noted| noted.lock().unwrap().push(what);
     let mut store = opened(&kit, &object).await;
     let mut answers = Vec::new();
+    // The act that each thing's last request to begin one named.
+    let mut named: BTreeMap<String, String> = BTreeMap::new();
     let mut count = 0;
     let mut next = || {
         count += 1;
@@ -444,11 +461,20 @@ async fn goes_through(kit: Kit, plan: Plan) -> Vec<String> {
                     });
                     object.another(&thing, &id, late);
                 }
-                Does::Count | Does::Claim | Does::Look | Does::Begin(_) => {
+                Does::Count | Does::Claim | Does::Look | Does::Begin(_) | Does::Again(_) => {
                     let id = format!("ask-{}", next());
+                    let act = match does {
+                        Does::Again(_) => named.get(&thing).cloned(),
+                        _ => None,
+                    };
+                    let act = act.unwrap_or_else(|| format!("act-{id}"));
+                    if let Does::Begin(_) | Does::Again(_) = does {
+                        named.insert(thing.clone(), act.clone());
+                    }
                     let asks = Asks {
                         id: id.clone(),
                         does,
+                        act,
                     };
                     asked.push((id, tokio::spawn(queues.request(thing, asks))));
                 }
