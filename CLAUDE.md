@@ -49,6 +49,25 @@ A change to one is a new version of the claim
 that covers it. The claim stays proposed until the person accepts it in
 Boom. Where Boom and the narrative docs disagree, Boom wins.
 
+## Builds are the scarce thing
+
+An edit runs only the checks of its own part. That is a goal of this
+repository, as much as a passing gate.
+
+- Moon reuses a result when no input of the task changed, and every
+  worktree of a clone shares those results. So a task names as inputs
+  only the files that it reads, and a slow test or lint that names
+  nearly every crate is a fault to mend, not a fact to live with. Here
+  `command:lint` and `command:test` name nearly every crate.
+- Before you add a crate, a dependency between crates, or an input: ask
+  which slow checks each later edit will then run. Put logic where few
+  others depend on it.
+- See what an edit costs: `sluice exec <base> -- moon run
+  <project>:<task> --summary`. A check of more than 30 seconds that ran
+  though your edit can't change its answer goes into your report, with
+  its input that is too wide.
+- Run a build in the background and go on working.
+
 ## Checks
 
 Every tool runs through the shell, one command at a time:
