@@ -1,90 +1,79 @@
 # Verify
 
-The work was read at `c1d15a5c0`, and `8b3f5bcb3` adds one test and its
-paragraph of the design. Both are against `bolt/weir-gives-each-tool-its-queues`.
+The work was read at `ad62d9783` against `bolt/weir-gives-each-tool-its-queues`
+at `b3a12ed`.
 
-**Outcome: the work falls short of one requirement, so the change is not
-archived.** The checks and OpenSpec's own validation pass.
+**Outcome: a thing's queue can stop, so the change is not archived.** The
+checks and OpenSpec's own validation pass.
 
 ## The checks
 
-At `c1d15a5c0`, `sluice exec bolt/weir-gives-each-tool-its-queues`, run once with no command:
+`sluice exec bolt/weir-gives-each-tool-its-queues`, run once with no command:
 exit 0, `passed: 100 tasks (99 replayed)`, `recorded already under their keys
-for c1d15a5`. The gate runs once more on the commit of this report, and its
-outcome is in the stage's words, since a line here would move the head.
+for ad62d97`. It left out the three `weir:dist-*` tasks, which run only in the
+pool `forge`.
 
 ## OpenSpec
 
 - `openspec instructions apply --change weir-resident-gives-each-tool-its-queues --json`:
-  `all_done`, 32 of 32 tasks complete.
+  `all_done`, 33 of 33 tasks complete.
 - `openspec validate weir-resident-gives-each-tool-its-queues --strict`:
   `Change 'weir-resident-gives-each-tool-its-queues' is valid`.
 - `openspec archive` was not run.
 
 ## What falls short
 
-`resident-queues`, "A decision that another writer overtook is made again":
+Overtaken news that comes back while later news waits does not wake its queue.
+The queue then sleeps, with every message that it holds, until a message that
+is not news comes. All later news is swallowed. Three requirements of
+`resident-queues` are not met:
 
-> It SHALL hand its message to the function again, before every later message,
-> on the state that the order left.
+- "A decision that another writer overtook is made again": the message is not
+  handed to the function again.
+- "News wakes a queue and carries no fact": later news wakes nothing.
+- "Another writer's event wakes its thing's queue": the other host's event
+  waits in the same queue and is not handed over.
 
-A later message can be decided before the overtaken ones. Design decision 3
-says the same as the spec: weir "puts the message back at its place before all
-later ones".
+**Cause.** `Engine::enqueue_in` (`crates/weir-resident/src/queues/engine.rs`)
+returns at `if is_news && inbox.news` before `inbox.moved.notify_one()`.
+`Engine::confirms` (`confirm.rs`) has just taken the overtaken turn off the list
+of those that wait, and calls `State::moved` only where a turn stands. So where
+later news was put back and set `inbox.news`, nothing tells the queue's task that
+the turn it sleeps for is gone.
 
-**Cause.** `Engine::confirms` (`crates/weir-resident/src/queues/confirm.rs`)
-puts an overtaken message back only after it has waited for the order, waited
-for the tables to follow and asked `Records::applied` on the blocking pool. It
-does so for one turn at a time. Nothing holds the thing's queue meanwhile, so
-`Engine::queue` (`engine.rs`) takes any message that is there. The place that
-`At` keeps sorts only the messages that are in the queue already. The other
-writer's own event, which `follow.rs` queues as `Message::Stored` at that same
-moment, is such a later message each time.
+**Seen.** A probe in a scratch clone, not committed, ran once in each form:
 
-**Seen.** A probe in a scratch clone, not committed, ran 20 rounds. In each,
-the object held the push, `a: count` and `a: claim` were decided, another
-host's event was ordered first, and a third request, `a: withdraw`, came once
-that event was in the tables. What the function got after the fall:
+1. The object holds the push. The store holds an event of `a` from before the
+   queues opened, as after a restart.
+2. The queues open. The start's news of `a` gives a read, which waits, as it
+   rests on that event.
+3. Another host's event comes first, and the tables pass over ours.
+4. In the second form alone, news of `a` comes.
+5. The object takes the push.
 
-| Rounds | Order |
-|---|---|
-| 15 | stored theirs-1, withdraw, count, claim |
-| 4 | count, claim, stored theirs-1, withdraw |
-| 1 | count, claim, withdraw, stored theirs-1 |
+| | With no later news | With later news |
+|---|---|---|
+| The function gets the news again | yes | no, in 5 seconds |
+| The read runs | yes | no |
+| One more piece of news | is decided | no decision, in 5 more seconds |
+| `stored theirs-1` | is handed over | only once a request came |
+| `Queues::waiting()` | empty | empty, so nothing shows the stop |
 
-In 15 of 20 the third request went ahead of the two that came before it.
+A request of `a` then woke the queue, and the function got `stored theirs-1`,
+`news` and `count`.
 
-**Why the tests pass.** `another_writers_event_comes_first` in
-`crates/weir-resident/src/tests/queues/overtaken.rs` drops each `stored`
-message before it compares the order, and makes no later request.
+**Why the tests pass.** `later_messages_while_the_overtaken_ones_wait` sends
+later news, but the messages that fell there are requests, whose return always
+wakes the queue. No test has overtaken news with later news behind it.
 
-**What would meet it.** Once the order has passed over a turn of a thing, no
-later message of that thing is decided until each overtaken one is back in its
-place. A test makes a later request as the other writer's event arrives, and
-compares the whole order, `stored` included.
-
-## A turn that meets an unconfirmed commit
-
-A turn of a thing whose events stand on sync looks again until the tables and
-the store's leader hold the same events (`Engine::looks`, `engine.rs`). No test
-forced this. `a_refusal_that_rests_on_an_unconfirmed_commit` in
-`crates/weir-resident/src/tests/queues/rests.rs` now does, with the helpers
-that the tests had, `hold_database` among them, and nothing new in the kit. It
-holds the leader's database while a claim is committed, so the tables hold the
-claim and the leader does not, and then asks for a second claim.
-
-- With the second look taken out once, that test alone failed, with
-  `the claim is missed`: the refusal came before the claim stood. The other
-  five tests of `rests` passed.
-- With it put back, all six pass, and `engine.rs` is as it was.
-
-The test holds the commit under way, and does not wait the 30 seconds after
-which it answers `Unheld`. The tables and the leader differ in the same way in
-both. Design decision 3 names the case.
+**What would meet it.** Each turn that leaves the list of those that wait wakes
+its thing's queue, also where its message is news that later news stands for. A
+test holds the second form above.
 
 ## The other requirements
 
 By reading the code and its tests, I found no other requirement that the work
-does not meet. Each scenario of the four specs has a test of its name, and
-the tests ran in the checks above. This was a reading: only the requirement
-above was probed.
+does not meet. The order that the last report found wrong is now held:
+`a_later_request_as_another_writers_event_arrives` compares the whole order of
+60 things, `stored` included, and is among the checks that passed. Each scenario
+of the four specs has a test. This was a reading: only the case above was probed.
