@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 218,
+  "branch": "bolt/weir-gives-each-tool-its-queues",
+  "head": "3d151667d943e0d7ce27e3699e82b12325b54e1b",
+  "from": {
+    "agent": "change/weir-resident-gives-each-tool-its-queues",
+    "worktree": "change/weir-resident-gives-each-tool-its-queues",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-resident-gives-each-tool-its-queues",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-25T04:32:27Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "a8f3c9b088c2af72807f920604321a9c11118c86",
+    "on": "b3a12ed09e39a29def2a326c390894f74bc5ea65",
+    "submissions": [
+      218
+    ]
+  },
+  "result": "passed",
+  "landed_as": "a51c640a6c01f665bde9c3688c2aafc611ddbdf6",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 475000,
+  "span": "00-1ba79c78a00495dd6b1b48985dfda18d-820c93228343d98f-01"
+}

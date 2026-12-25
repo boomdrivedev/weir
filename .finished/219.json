@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 219,
+  "branch": "bolt/weir-gives-each-tool-its-queues",
+  "head": "3c8c25da13b1bf7d4a65f3c6cb2b5c37852a528b",
+  "from": {
+    "agent": "fix/weir-gives-each-tool-its-queues--a-refusal-for-an-act-begun-waits-for-its-begin",
+    "worktree": "fix/weir-gives-each-tool-its-queues--a-refusal-for-an-act-begun-waits-for-its-begin",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/fix--weir-gives-each-tool-its-queues--a-refusal-for-an-act-begun-waits-for-its-begin",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-25T05:16:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "c9f5b7fb7738e3cfcae0dc2db383954c4e97affb",
+    "on": "a51c640a6c01f665bde9c3688c2aafc611ddbdf6",
+    "submissions": [
+      219
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3c71765d276763bf370e768213daa31608ddb076",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 485000,
+  "span": "00-e1f878d8d2ff74e377ca66645ff90a60-faf392da20244c25-01"
+}
