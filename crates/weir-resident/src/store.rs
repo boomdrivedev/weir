@@ -938,9 +938,22 @@ pub struct OpenStore {
     /// events and before their push to the leader.
     #[cfg(test)]
     pub(crate) after_try: Option<AfterTry>,
+    /// How a test has each commit of the tool's fail, while it has one.
+    #[cfg(test)]
+    pub(crate) fault: Mutex<Option<Fault>>,
     /// The time in which a test has a caller's commit answered.
     #[cfg(test)]
     pub(crate) answered_within: Duration,
+}
+
+/// How a test has a commit of the tool's fail.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fault {
+    /// It writes nothing, as where another commit is still being written.
+    Busy,
+    /// It writes its events and does not hear in time that they are held.
+    Unheld,
 }
 
 /// The one turn of a store: a commit holds it until the leader holds its
@@ -1240,6 +1253,8 @@ pub(crate) async fn open_with(
         tasks: tasks.clone(),
         #[cfg(test)]
         after_try: None,
+        #[cfg(test)]
+        fault: Mutex::default(),
         #[cfg(test)]
         answered_within: HELD_WITHIN,
     };
@@ -1614,6 +1629,15 @@ impl OpenStore {
     /// begun is refused as on a shut store.
     pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
         let store_id = || self.id.clone();
+        #[cfg(test)]
+        let fault = *self.fault.lock().unwrap_or_else(PoisonError::into_inner);
+        #[cfg(test)]
+        if fault == Some(Fault::Busy) {
+            return Err(CommitError::Busy {
+                store: store_id(),
+                within: HELD_WITHIN,
+            });
+        }
         let shut = || CommitError::Refused {
             store: store_id(),
             why: "the store is shut".to_string(),
@@ -1682,6 +1706,13 @@ impl OpenStore {
             }
         })
         .await;
+        #[cfg(test)]
+        if fault == Some(Fault::Unheld) {
+            return Err(CommitError::Unheld {
+                store: store_id(),
+                within: HELD_WITHIN,
+            });
+        }
         match held {
             Ok(Ok(())) => Ok(()),
             Ok(Err(cause)) => Err(stopped(cause)),

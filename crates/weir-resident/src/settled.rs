@@ -23,7 +23,38 @@ fn is(event: &Event, known: &Known) -> bool {
     event.name == known.0 && event.args == known.1
 }
 
+/// The leader's sync state at one moment.
+pub(crate) struct Ahead {
+    /// The place of its last event.
+    pub(crate) head: SeqNum,
+    /// The number of the last event that has its place: the last that the
+    /// object ordered, or the last of the log for a store with no backend.
+    pub(crate) placed: i64,
+    /// Each event that waits for its place, in order, which a store with no
+    /// backend has none of.
+    pub(crate) pending: Vec<Event>,
+}
+
 impl OpenStore {
+    /// The leader's sync state now, or none once the store's shut has begun.
+    pub(crate) fn ahead(&self) -> Option<Ahead> {
+        let states = self.states()?;
+        let state = states.borrow();
+        Some(if self.syncs() {
+            Ahead {
+                head: state.local_head,
+                placed: state.upstream_head.global,
+                pending: state.pending.clone(),
+            }
+        } else {
+            Ahead {
+                head: state.local_head,
+                placed: state.local_head.global,
+                pending: Vec::new(),
+            }
+        })
+    }
+
     /// Returns once each event that the store holds at this call has its
     /// place in the order of the store's object, whatever its number is by
     /// then, and the tables that the tool reads have followed. On a store
@@ -91,6 +122,15 @@ impl OpenStore {
             }
         }
         Ok(())
+    }
+
+    /// Whether the session holds the leader's events up to `head`, and none
+    /// that the leader does not hold yet, as while a commit is under way or
+    /// after one that was not held in time.
+    pub(crate) fn even(&self, head: SeqNum) -> Result<bool, Ended> {
+        let store = self.store().ok_or(Ended::Shut)?;
+        let waits = !store.sync_processor().sync_state().pending.is_empty();
+        Ok(!waits && self.at(head)?)
     }
 
     /// Whether the session holds the leader's events up to `head`.

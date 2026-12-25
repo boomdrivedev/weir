@@ -45,6 +45,8 @@ mod ledger_head;
 mod names;
 #[cfg(feature = "kit")]
 mod new_set;
+#[cfg(feature = "kit")]
+mod queues;
 mod registry;
 mod registry_statement;
 #[cfg(feature = "kit")]

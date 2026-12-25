@@ -43,6 +43,20 @@
 //!   build's tables from the store's own log
 //!   (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
 //!   a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+//! - **The queues** ([`queues`]): one queue for each thing that a tool
+//!   decides on, which takes one message at a time, hands the tool's one
+//!   deciding function the thing's state from the store, writes the events
+//!   that it answers before anything follows, and runs its acts beside the
+//!   queue, each to its timeout. An end is tried until it is recorded, an
+//!   act with none is handed back at the opening and checked before it is
+//!   repeated, and news wakes a queue and decides nothing. The function's
+//!   types are `weir-decide`'s
+//!   (weir-resident-gives-each-tool-its-queues-and-runs-its-acts,
+//!   the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it,
+//!   a-call-that-can-wait-never-holds-a-queue,
+//!   an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated,
+//!   news-from-outside-wakes-a-tool-and-decides-nothing,
+//!   decision-logic-is-in-a-crate-with-no-runtime-network-git-or-database).
 //! - **The ledger's head** ([`ledger_head`]): an account's ledger copy
 //!   takes its ledger's signed head, which the snapshot ask cuts, only
 //!   where the head's signature checks under the cloud's key, its origin
@@ -190,6 +204,7 @@ pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;
+pub mod queues;
 pub mod registry;
 pub mod registry_statement;
 pub mod restored;

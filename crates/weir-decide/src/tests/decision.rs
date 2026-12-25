@@ -130,5 +130,6 @@ fn each_part_of_a_decision_is_read_back() {
     assert_eq!((act.job(), read.job()), (&7, &9));
     assert_eq!(decision.events().count(), 3);
     assert_eq!(decision.acts().count(), 3);
+    assert_eq!(decision.into_steps().len(), 5);
     assert!(Decision::<Counts>::default().steps().is_empty());
 }

@@ -309,6 +309,11 @@ impl<D: Decide> Decision<D> {
         &self.steps
     }
 
+    /// Its parts, in order, each its caller's own.
+    pub fn into_steps(self) -> Vec<Step<D>> {
+        self.steps
+    }
+
     /// Each event that it writes, to either store, in order.
     pub fn events(&self) -> impl Iterator<Item = &D::Event> {
         self.steps.iter().filter_map(|step| match step {
