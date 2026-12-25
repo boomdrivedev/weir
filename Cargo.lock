@@ -3673,6 +3673,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-decide"
+version = "0.0.0"
+
+[[package]]
 name = "weir-delivery"
 version = "0.0.0"
 dependencies = [
@@ -3831,6 +3835,7 @@ dependencies = [
  "uuid",
  "weir-attach",
  "weir-bounded",
+ "weir-decide",
  "weir-drive-id",
  "weir-instance",
  "weir-schema",
@@ -3884,6 +3889,17 @@ dependencies = [
  "toml",
  "weir-capture",
  "weir-policy",
+]
+
+[[package]]
+name = "weir-testing"
+version = "0.0.0"
+dependencies = [
+ "livestore-schema",
+ "serde",
+ "serde_json",
+ "tokio",
+ "weir-resident",
 ]
 
 [[package]]

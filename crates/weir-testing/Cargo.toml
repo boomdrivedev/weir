@@ -1,0 +1,21 @@
+[package]
+name = "weir-testing"
+description = "The test helpers that only tests take: the four restart cases, which stop a tool's own deciding function and its own acts before a commit, before an act's run, before an end's commit and before news is read, start them again on the same stores, and hold that nothing is lost and no effect is done twice"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+weir-resident = { path = "../weir-resident", features = ["kit"] }
+# The bound, on the paused clock, of the wait until a tool's queues are idle.
+tokio.workspace = true
+
+[dev-dependencies]
+livestore-schema.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

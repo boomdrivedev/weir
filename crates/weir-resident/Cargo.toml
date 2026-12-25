@@ -26,6 +26,10 @@ tokio-tungstenite.workspace = true
 rustls.workspace = true
 weir-attach = { path = "../weir-attach" }
 weir-bounded = { path = "../weir-bounded" }
+# The types of a decision, which the queues of a tool's things hand its
+# deciding function and take from it
+# (decision-logic-is-in-a-crate-with-no-runtime-network-git-or-database).
+weir-decide = { path = "../weir-decide" }
 # The one form of a drive's id, DriveId, and of a store's name, StoreName,
 # whose checks a store's opening makes (a-rule-two-tools-apply-has-one-owner).
 weir-drive-id = { path = "../weir-drive-id" }

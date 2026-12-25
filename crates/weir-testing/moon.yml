@@ -1,0 +1,26 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# The inputs hold all that weir-resident's own checks read, as the crate
+# builds on it, and each crate's manifest, which `only_tests_take_the_crate`
+# reads.
+language: 'rust'
+
+tasks:
+  format:
+    command: 'cargo fmt -p weir-testing --check'
+    inputs: &inputs ['/crates/weir-testing/**/*', '/crates/*/Cargo.toml', '/crates/weir-resident/**/*', '/crates/weir-decide/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  lint:
+    command: 'cargo clippy -p weir-testing --all-targets -- -D warnings'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  test:
+    script: 'cargo test -p weir-testing'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  test-files:
+    command: 'cargo test -p weir-testing'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
