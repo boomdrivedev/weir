@@ -50,6 +50,15 @@ pub enum Refused {
         /// keyword, each once.
         failures: Vec<Failure>,
     },
+    /// A writer's value holds properties that the file of the name lacks.
+    Lacking {
+        /// The name `v<N>.<Name>` of the file.
+        name: String,
+        /// The JSON Pointer of each such property, ordered, each once. Where
+        /// the property's own name holds a secret or a path of the computer,
+        /// it is the pointer of its object.
+        fields: Vec<String>,
+    },
     /// The file of the name, or its version's shared definitions, is not
     /// JSON or does not build as JSON Schema.
     Unbuilt {
@@ -78,12 +87,17 @@ impl fmt::Display for Refused {
                     if at > 0 {
                         f.write_str(", ")?;
                     }
-                    let place = if failure.at.is_empty() {
-                        "its root"
-                    } else {
-                        failure.at.as_str()
-                    };
-                    write!(f, "{place} fails `{}`", failure.keyword)?;
+                    write!(f, "{} fails `{}`", place(&failure.at), failure.keyword)?;
+                }
+                Ok(())
+            }
+            Refused::Lacking { name, fields } => {
+                write!(f, "`{name}` has no such property: ")?;
+                for (at, field) in fields.iter().enumerate() {
+                    if at > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(place(field))?;
                 }
                 Ok(())
             }
@@ -100,6 +114,15 @@ impl fmt::Display for Refused {
 }
 
 impl std::error::Error for Refused {}
+
+/// How a refusal names the JSON Pointer `at`.
+fn place(at: &str) -> &str {
+    if at.is_empty() {
+        "its root"
+    } else {
+        at
+    }
+}
 
 /// Holds `value` to the file that `name`, `v<N>.<Name>`, names among
 /// `versions`: JSON Schema of draft 2020-12 with each format checked, and

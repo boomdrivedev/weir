@@ -3730,6 +3730,7 @@ dependencies = [
  "jsonschema 0.60.1",
  "proptest",
  "serde_json",
+ "weir-words",
 ]
 
 [[package]]
@@ -3914,6 +3915,13 @@ dependencies = [
  "sha2 0.11.1",
  "signed_note",
  "tlog_tiles",
+]
+
+[[package]]
+name = "weir-words"
+version = "0.0.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]

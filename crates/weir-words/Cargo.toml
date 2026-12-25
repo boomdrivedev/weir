@@ -1,0 +1,14 @@
+[package]
+name = "weir-words"
+description = "The one set of patterns that finds a path of the computer and a secret in words, and the cleaning of words from outside by the same set, so that what a tool cleans always passes the check of its events; it has no dependency"
+edition.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
