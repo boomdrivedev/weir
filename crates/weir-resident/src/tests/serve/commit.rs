@@ -90,6 +90,26 @@ fn an_event_that_does_not_fit() {
 }
 
 #[test]
+fn a_callers_commit_on_the_socket() {
+    runtime().block_on(async {
+        let resident = Resident::new().await;
+        let notes = resident.store("notes").await;
+        let mut caller = resident.caller().await;
+        let token = ["ghp_", "0a1B2c3D4e5F6g7H8i9J0k1L"].concat();
+        let events = [json!({"id": "n1", "text": format!("use {token}")})];
+        let refusal = caller.ask(commit("notes_local", &events)).await;
+        assert_eq!(code_of(&refusal), "unfit");
+        assert_eq!(refusal["refused"]["at"], 1);
+        assert_eq!(refusal["refused"]["event"], "v1.NoteWritten");
+        let why = refusal["refused"]["why"].as_str().unwrap();
+        assert!(why.contains("a secret in its field `/text`"), "{why}");
+        assert!(!refusal.to_string().contains(&token), "{refusal}");
+        assert_eq!(notes.head().unwrap().size, 0);
+        resident.end().await;
+    });
+}
+
+#[test]
 fn an_event_made_by_another() {
     runtime().block_on(async {
         let resident = Resident::new().await;

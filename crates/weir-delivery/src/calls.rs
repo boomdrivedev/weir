@@ -78,10 +78,10 @@ pub fn record(
 ) -> Result<Recorded, Refusal> {
     let key = Key::parse(key)?;
     let log = Log::read(events)?;
-    if let Some((number, held)) = log.delivery(&key) {
+    if let Some(held) = log.delivery(&key) {
         return Ok(Recorded::Held {
-            number,
-            delivery: held.clone(),
+            number: held.number,
+            delivery: held.delivery.clone(),
         });
     }
     let message = Message::parse(message)?;
@@ -98,7 +98,8 @@ pub fn record(
 }
 
 /// What `confirm` gives: the events to commit, or the reader's position
-/// where the delivery lies at or before it
+/// among the deliveries of the delivery's writer, where the delivery lies at
+/// or before it
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Confirmed {
@@ -106,9 +107,11 @@ pub enum Confirmed {
     /// delivery, and, where no `weir-known/1` event names the reader, one
     /// making its name known, in that order.
     Add(Vec<Event>),
-    /// The delivery lies at or before the reader's position: that position,
-    /// its number, its key and when the reader confirmed it. Nothing is to
-    /// be committed, since a position moves forward only.
+    /// The delivery lies at or before the reader's position among its
+    /// writer's deliveries: that position, its writer, its number, its key
+    /// and when the reader confirmed it; or the reader confirmed the
+    /// delivery alone, and it is that confirmation. Nothing is to be
+    /// committed, since a position moves forward only.
     AlreadyConfirmed(Position),
 }
 
@@ -139,12 +142,16 @@ fn confirming(log: &Log, key: Key, reader: Reader, at: Time) -> Vec<Event> {
 
 /// `confirm`: `reader`'s confirmation of the delivery under `key` `at`,
 /// naming it by its key and holding no number, so the reader's position
-/// moves to that delivery's number, with its name made known where it was
-/// not (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
+/// among the deliveries of that delivery's writer moves to its number, with
+/// its name made known where it was not
+/// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 /// an-answer-of-what-is-pending-says-whether-the-readers-name-is-known); or,
-/// where the delivery lies at or before the reader's position, that
-/// position, adding nothing. An expired delivery is confirmed as one not
-/// expired
+/// where the delivery lies at or before that position, the position, adding
+/// nothing. Where two writers recorded the key, the confirmation takes that
+/// key alone and moves no position, and a second one adds nothing and gives
+/// the first. A confirmation takes the delivery that it names and the earlier
+/// ones of the same writer. A caller that hands over several confirms each of
+/// them. An expired delivery is confirmed as one not expired
 /// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 /// A call is refused at the first field out of its shape, `key`, `reader`
 /// or `at`; then naming `number` where the events' numbers do not rise;
@@ -160,32 +167,38 @@ pub fn confirm(
     let reader = Reader::parse(reader)?;
     let at = Time::parse(at, "at")?;
     let log = Log::read(events)?;
-    let (number, _) = log.delivery_to(&key, &reader)?;
-    if let Some(position) = log.confirmed(number, &reader) {
+    let held = log.delivery_to(&key, &reader)?;
+    if let Some(position) = log.confirmed(&held, &reader) {
         return Ok(Confirmed::AlreadyConfirmed(position.clone()));
     }
     Ok(Confirmed::Add(confirming(&log, key, reader, at)))
 }
 
 /// What `deliver` gives: the events to commit, or the reader's position
-/// where the delivery lies at or before it
+/// among the deliveries of the delivery's writer, where the delivery lies at
+/// or before it
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Delivered {
     /// The `weir-handover/1` event and, where the reader confirms on
     /// receipt, what `confirm` gives after it, to be committed together.
     Add(Vec<Event>),
-    /// The delivery lies at or before the reader's position: that position.
-    /// Nothing is delivered and nothing is to be committed.
+    /// The delivery lies at or before the reader's position among its
+    /// writer's deliveries: that position; or the reader confirmed the
+    /// delivery alone, and it is that confirmation. Nothing is delivered and
+    /// nothing is to be committed.
     AlreadyConfirmed(Position),
 }
 
 /// `deliver`: the delivery under `key` delivered to `reader` `by` a way
 /// `at`, its `weir-handover/1` event, which moves no position; where
 /// `confirms`, the reader confirming on receipt, what `confirm` gives after
-/// it, in the same answer, so the reader's position moves to the delivery
-/// delivered. Where the delivery lies at or before the reader's position, it
-/// gives that position, adding nothing
+/// it, in the same answer, so the reader confirms the delivery delivered.
+/// A confirmation takes the delivery that it names and the earlier ones of the
+/// same writer. A caller that hands over several confirms each of them.
+/// Where the reader has confirmed the delivery, by its position among the
+/// deliveries of that delivery's writer or alone, it gives what `confirm`
+/// gives then, adding nothing
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 /// A call is refused at the first field out of its shape, `key`, `reader`,
 /// `by` or `at`; then naming `number` where the events' numbers do not
@@ -204,8 +217,8 @@ pub fn deliver(
     let by = Way::parse(by)?;
     let at = Time::parse(at, "at")?;
     let log = Log::read(events)?;
-    let (number, _) = log.delivery_to(&key, &reader)?;
-    if let Some(position) = log.confirmed(number, &reader) {
+    let held = log.delivery_to(&key, &reader)?;
+    if let Some(position) = log.confirmed(&held, &reader) {
         return Ok(Delivered::AlreadyConfirmed(position.clone()));
     }
     let mut add = vec![Handover {

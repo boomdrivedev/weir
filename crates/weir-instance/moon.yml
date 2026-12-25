@@ -5,17 +5,17 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-instance --check'
-    inputs: ['/crates/weir-instance/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-instance/**/*', '/crates/weir-words/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-instance --all-targets -- -D warnings'
-    inputs: ['/crates/weir-instance/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-instance/**/*', '/crates/weir-words/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   test:
     script: 'cargo test -p weir-instance'
-    inputs: ['/crates/weir-instance/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-instance/**/*', '/crates/weir-words/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   test-files:

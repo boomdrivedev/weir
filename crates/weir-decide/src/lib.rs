@@ -46,8 +46,8 @@
 //! impl Decide for Doors {
 //!     type Thing = String;
 //!     type State = Door;
-//!     /// To open the door, by an act with this id.
-//!     type Request = String;
+//!     /// To open the door.
+//!     type Request = ();
 //!     type Refusal = String;
 //!     type Event = Event;
 //!     type Job = ();
@@ -61,8 +61,9 @@
 //!     ) -> Result<Decision<Self>, String> {
 //!         let decision = Decision::new();
 //!         Ok(match message {
-//!             Message::Request(_) if door.open => return Err(format!("{thing} is open")),
-//!             Message::Request(id) => {
+//!             Message::Request { .. } if door.open => return Err(format!("{thing} is open")),
+//!             // The act takes the request's id, so the event holds it.
+//!             Message::Request { id, .. } => {
 //!                 decision.begin(Event::Opening { act: id.clone() }, open(id))
 //!             }
 //!             Message::Unfinished(act) => decision.retry(act.clone()),
@@ -135,7 +136,14 @@ pub trait Decide: Sized + Send + Sync + 'static {
 /// One thing that a queue hands the function.
 pub enum Message<D: Decide> {
     /// A caller asks for something.
-    Request(D::Request),
+    Request {
+        /// What stands for the cause of the request, such as one press of a
+        /// button, the same however often the caller asks. The function puts
+        /// it into each event of its answer, by which a repeat is known.
+        id: String,
+        /// What it asks.
+        request: D::Request,
+    },
     /// An act ended, or the read of one.
     Ended {
         /// The act.

@@ -151,9 +151,8 @@ fn plans() -> impl Strategy<Value = Plan> {
         })
 }
 
-/// What a request asks, with its id, which each step that it writes holds.
+/// What a request asks.
 struct Asks {
-    id: String,
     does: Does,
     /// The act that it begins, where it begins one.
     act: String,
@@ -183,6 +182,10 @@ impl Decide for Notes {
         state: &State,
         message: &Message<Self>,
     ) -> Result<Decision<Self>, String> {
+        let of_request = match message {
+            Message::Request { id, .. } => id.clone(),
+            _ => String::new(),
+        };
         let step = |kind: &str, act: &str, words: &str| Stepped {
             id: format!("step-{}", NEXT.fetch_add(1, Ordering::Relaxed)),
             thing: thing.clone(),
@@ -194,13 +197,17 @@ impl Decide for Notes {
             kind: kind.to_string(),
             act: act.to_string(),
             words: words.to_string(),
+            request: of_request.clone(),
         };
         let decision = Decision::new();
         // The act that a decision begins though the state holds it begun with
         // no end, so that weir has to refuse it.
         let mut begun = None;
         let (of, answer) = match message {
-            Message::Request(Asks { id, does, act }) => {
+            Message::Request {
+                id,
+                request: Asks { does, act },
+            } => {
                 let answer = match does {
                     Does::Claim if state.claim().is_some() => Err("it is claimed".to_string()),
                     Does::Claim => Ok(decision.write(step("claimed", "", id))),
@@ -283,6 +290,20 @@ impl Records<Notes> for NoteRecords {
 
     fn applied(&self, tables: &Tables, of: &String, events: &[Stepped]) -> Result<bool, String> {
         StepRecords.applied(tables, of, events)
+    }
+
+    fn cause(&self, event: &Stepped) -> Option<String> {
+        StepRecords.cause(event)
+    }
+
+    fn answered(
+        &self,
+        tables: &Tables,
+        host: Option<&Tables>,
+        thing: &String,
+        id: &str,
+    ) -> Result<Vec<Stepped>, String> {
+        StepRecords.answered(tables, host, thing, id)
     }
 }
 
@@ -416,6 +437,7 @@ async fn goes_through(kit: Kit, plan: Plan) -> Vec<String> {
                         kind: "counted".to_string(),
                         act: String::new(),
                         words: String::new(),
+                        request: String::new(),
                     };
                     store.commit(vec![step.into()]).await.unwrap();
                 }
@@ -471,12 +493,8 @@ async fn goes_through(kit: Kit, plan: Plan) -> Vec<String> {
                     if let Does::Begin(_) | Does::Again(_) = does {
                         named.insert(thing.clone(), act.clone());
                     }
-                    let asks = Asks {
-                        id: id.clone(),
-                        does,
-                        act,
-                    };
-                    asked.push((id, tokio::spawn(queues.request(thing, asks))));
+                    let answer = queues.request(thing, id.clone(), Asks { does, act });
+                    asked.push((id, tokio::spawn(answer)));
                 }
             }
         }

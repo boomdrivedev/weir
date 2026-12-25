@@ -16,6 +16,7 @@ fn ten_pieces_of_news() {
         let waits = Mutex::new(waits);
         let request = tool.queues.request(
             "a".into(),
+            new_id(),
             Ask::Run(Box::new(move || {
                 let _ = begins.send(());
                 waits.lock().unwrap().recv().expect("the news came");

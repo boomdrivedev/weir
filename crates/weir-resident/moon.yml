@@ -7,7 +7,7 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-resident --check'
-    inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-decide/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: &inputs ['/crates/weir-resident/**/*', '/crates/weir-decide/**/*', '/crates/weir-attach/**/*', '/crates/weir-bounded/**/*', '/crates/weir-schema/**/*', '/crates/weir-instance/**/*', '/crates/weir-words/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-tree/**/*', '/crates/weir-sign/**/*', '/crates/weir-delivery/**/*', '/crates/weir-capture/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:

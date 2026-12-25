@@ -1,12 +1,14 @@
 [package]
 name = "weir-instance"
-description = "The one check of a value against its version: an event against the JSON Schema of its version in a store's schema, or a body against its schema of calls, with a refusal that names each place and keyword and none of the value's text, and the read beside it, which leaves out each property that the file lacks and holds the rest to the file"
+description = "The one check of a value against its version: an event against the JSON Schema of its version in a store's schema, or a body against its schema of calls, with a refusal that names each place and keyword and none of the value's text, and the read beside it, which leaves out each property that the file lacks and holds the rest to the file, and a writer's check, which names each such property"
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 jsonschema.workspace = true
 serde_json.workspace = true
+# What a property's name may hold that no refusal repeats.
+weir-words = { path = "../weir-words" }
 
 [dev-dependencies]
 proptest.workspace = true

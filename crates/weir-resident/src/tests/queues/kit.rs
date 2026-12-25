@@ -42,7 +42,7 @@ mod scripted {
             let queues = opened(&kit, &store, &steps, &acts).await;
             let began = tokio::time::Instant::now();
             let begin = Ask::Begin(act("push-1"));
-            queues.request("a".into(), begin).await.unwrap();
+            queues.request("a".into(), new_id(), begin).await.unwrap();
             queues.idle().await;
             assert_eq!(began.elapsed().as_secs(), 20);
             assert_eq!(steps.count("a: push-1 ended: pushed"), 1);
@@ -59,9 +59,12 @@ mod scripted {
             acts.hold("push-1", "pushed".to_string());
             let queues = opened(&kit, &store, &steps, &acts).await;
             let begin = Ask::Begin(act("push-1"));
-            queues.request("a".into(), begin).await.unwrap();
+            queues.request("a".into(), new_id(), begin).await.unwrap();
             until(|| acts.runs() == ["push-1"], "the run").await;
-            queues.request("a".into(), Ask::Count).await.unwrap();
+            queues
+                .request("a".into(), new_id(), Ask::Count)
+                .await
+                .unwrap();
             assert!(acts.effects().is_empty(), "the reply is held");
             acts.let_go("push-1");
             queues.idle().await;
@@ -80,7 +83,7 @@ mod scripted {
             let acts = FakeActs::of(&kit);
             let queues = opened(&kit, &store, &steps, &acts).await;
             let begin = Ask::Begin(act("push-3"));
-            queues.request("a".into(), begin).await.unwrap();
+            queues.request("a".into(), new_id(), begin).await.unwrap();
             until(|| acts.runs() == ["push-3"], "the run").await;
         });
     }
@@ -96,7 +99,7 @@ mod scripted {
             let queues = opened(&kit, &store, &steps, &acts).await;
             queues.idle().await;
             let begin = Ask::Begin(act("push-1"));
-            queues.request("a".into(), begin).await.unwrap();
+            queues.request("a".into(), new_id(), begin).await.unwrap();
             queues.idle().await;
             assert_eq!(
                 super::super::steps(&store, "a"),
@@ -120,7 +123,7 @@ mod killed {
             let queues = opened(&kit, &store, &steps, &acts).await;
             queues.kill_at(StopPoint::BeforeCommit);
             let begin = Ask::Begin(act("push-1"));
-            let answer = queues.request("a".into(), begin);
+            let answer = queues.request("a".into(), new_id(), begin);
             assert!(queues.killed().await);
             assert_eq!(answer.await, Err(Unanswered::Stopped));
             assert_eq!(steps.count("a: begin push-1"), 1);
@@ -139,7 +142,7 @@ mod killed {
             let queues = opened(&kit, &store, &steps, &acts).await;
             queues.kill_at(StopPoint::BeforeRun);
             let begin = Ask::Begin(act("push-1"));
-            queues.request("a".into(), begin).await.unwrap();
+            queues.request("a".into(), new_id(), begin).await.unwrap();
             assert!(queues.killed().await);
             assert_eq!(super::super::steps(&store, "a"), [step("began", "")]);
             assert!(acts.runs().is_empty());
@@ -164,7 +167,7 @@ mod killed {
             let queues = opened(&kit, &store, &steps, &acts).await;
             queues.kill_at(StopPoint::BeforeEndCommit);
             let begin = Ask::Begin(act("push-1"));
-            queues.request("a".into(), begin).await.unwrap();
+            queues.request("a".into(), new_id(), begin).await.unwrap();
             assert!(queues.killed().await);
             assert_eq!(super::super::steps(&store, "a"), [step("began", "")]);
             assert_eq!(acts.effects(), ["push-1"]);
@@ -183,7 +186,10 @@ mod killed {
             let acts = FakeActs::of(&kit);
             acts.reply("read", "4".to_string());
             let queues = opened(&kit, &store, &steps, &acts).await;
-            queues.request("a".into(), Ask::Count).await.unwrap();
+            queues
+                .request("a".into(), new_id(), Ask::Count)
+                .await
+                .unwrap();
             queues.kill_at(StopPoint::BeforeNews);
             queues.news("a".into());
             assert!(queues.killed().await);

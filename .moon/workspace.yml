@@ -38,6 +38,7 @@ projects:
   testing: 'crates/weir-testing'
   tree: 'crates/weir-tree'
   weir: 'crates/weir'
+  words: 'crates/weir-words'
   root: '.'
 
 vcs:

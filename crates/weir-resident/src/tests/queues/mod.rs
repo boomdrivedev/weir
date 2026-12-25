@@ -42,6 +42,7 @@ use crate::tasks::Tasks;
 mod act;
 mod any;
 mod both_stores;
+mod cause;
 mod feed;
 mod kit;
 mod limit;
@@ -52,6 +53,8 @@ mod overtaken;
 mod permits;
 mod read;
 mod recorded;
+mod refused;
+mod repeat;
 mod rests;
 mod retry;
 mod stop;
@@ -59,6 +62,7 @@ mod stored;
 mod timeout;
 mod turn;
 mod unfinished;
+mod whole;
 
 /// How long a test on a real clock waits for a step of its order.
 const STEP: Duration = Duration::from_secs(10);
@@ -86,10 +90,13 @@ struct Stepped {
     /// The act that it begins or ends, or an empty text.
     act: String,
     words: String,
+    /// The id of the request that it is of, or an empty text.
+    request: String,
 }
 
 /// The tests' store's schema: each step that the tables applied, in their
-/// order.
+/// order. A step written again under its own id takes the place of the first,
+/// as a store of a host keeps the last write of a request.
 fn schema() -> SchemaBuilder {
     let text = |text: String| SqlValue::Text(text);
     Schema::builder()
@@ -100,13 +107,16 @@ fn schema() -> SchemaBuilder {
                 .column(Column::text("kind"))
                 .column(Column::text("act"))
                 .column(Column::text("words"))
+                .column(Column::text("request"))
                 .column(Column::integer("place")),
         )
         .materialize::<Stepped, _>(move |step, _| {
             let of_here = here(&step.thing);
             Ok::<_, MaterializeError>(SqlStatement::new(
-                r#"insert into "steps" ("id", "thing", "kind", "act", "words", "place")
-                   select ?1, ?2, ?3, ?4, ?5, (select count(*) + 1 from "steps")
+                r#"insert or replace into "steps"
+                       ("id", "thing", "kind", "act", "words", "request", "place")
+                   select ?1, ?2, ?3, ?4, ?5, ?8,
+                       (select coalesce(max("place"), 0) + 1 from "steps")
                    where ?6 = 1 or ?7 = coalesce(
                        (select "id" from "steps" where "thing" = ?2 order by "place" desc limit 1),
                        '')"#,
@@ -118,6 +128,7 @@ fn schema() -> SchemaBuilder {
                     text(step.words),
                     SqlValue::Integer(i64::from(of_here)),
                     text(step.after),
+                    text(step.request),
                 ],
             ))
         })
@@ -165,10 +176,19 @@ enum Ask {
     BeginOnHost(Act<Job>),
     /// To begin the act with an event that does not fit the store.
     BeginUnfit(Act<Job>),
-    /// To retry the act, with no event.
+    /// To retry the act, with an event that says so.
     Retry(Act<Job>),
-    /// To run the read.
+    /// To run the read, with an event that says so.
     Read(Act<Job>),
+    /// To run the read, with no event.
+    ReadAlone(Act<Job>),
+    /// To say each of these words, with an event for each.
+    Say(Vec<String>),
+    /// To begin the act with these words, with a fact of the host's own
+    /// store.
+    SayOnHost(Act<Job>, String),
+    /// To count, with an event that does not hold the request's id.
+    Forget,
     /// To withdraw, whatever runs.
     Withdraw,
     /// To run this in the decision, and then to count.
@@ -201,6 +221,9 @@ struct Steps {
     retries: bool,
     /// Whether it answers news with the read `read`.
     reads: bool,
+    /// Whether it cleans the words of an act's end from the second time that
+    /// it gets the end on.
+    cleans: bool,
 }
 
 /// What a thing's steps give.
@@ -214,9 +237,13 @@ impl State {
         self.steps.iter().filter(|step| step.kind == kind).count()
     }
 
-    /// The step that claimed the thing.
+    /// The step that claimed the thing, since it was last withdrawn.
     fn claim(&self) -> Option<&Stepped> {
-        self.steps.iter().find(|step| step.kind == "claimed")
+        let withdrew = self.steps.iter().rposition(|step| step.kind == "withdrew");
+        let since = withdrew.map_or(0, |at| at + 1);
+        self.steps[since..]
+            .iter()
+            .find(|step| step.kind == "claimed")
     }
 
     /// Whether the act has an end.
@@ -235,6 +262,11 @@ impl State {
 
 /// The number of the next step of this process, for its id.
 static NEXT: AtomicU32 = AtomicU32::new(1);
+
+/// The id of a new request.
+fn new_id() -> String {
+    format!("ask-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
 
 /// How an act ended, in words.
 fn words_of(end: &End<String>) -> String {
@@ -280,18 +312,20 @@ impl Decide for Steps {
         message: &Message<Self>,
     ) -> Result<Decision<Self>, String> {
         let words = match message {
-            Message::Request(ask) => match ask {
-                Ask::Count | Ask::Twice | Ask::Run(_) => "count".to_string(),
+            Message::Request { request, .. } => match request {
+                Ask::Count | Ask::Twice | Ask::Run(_) | Ask::Forget => "count".to_string(),
                 Ask::Claim | Ask::Claimed => "claim".to_string(),
                 Ask::Begin(act)
                 | Ask::BeginUnclaimed(act)
                 | Ask::BeginOnHost(act)
                 | Ask::BeginUnfit(act)
+                | Ask::SayOnHost(act, _)
                 | Ask::RunAndBegin(_, act) => {
                     format!("begin {}", act.id())
                 }
                 Ask::Retry(act) => format!("retry {}", act.id()),
-                Ask::Read(act) => format!("read {}", act.id()),
+                Ask::Read(act) | Ask::ReadAlone(act) => format!("read {}", act.id()),
+                Ask::Say(_) => "say".to_string(),
                 Ask::Withdraw => "withdraw".to_string(),
             },
             Message::Ended { act, end } => format!("{} ended: {}", act.id(), words_of(end)),
@@ -302,7 +336,13 @@ impl Decide for Steps {
             }
             Message::News => "news".to_string(),
         };
-        self.seen.lock().unwrap().push(format!("{thing}: {words}"));
+        let words = format!("{thing}: {words}");
+        self.seen.lock().unwrap().push(words.clone());
+        let again = self.count(&words) > 1;
+        let request = match message {
+            Message::Request { id, .. } => id.clone(),
+            _ => String::new(),
+        };
         let mut last = state
             .steps
             .last()
@@ -317,12 +357,13 @@ impl Decide for Steps {
                 kind: kind.to_string(),
                 act: act.to_string(),
                 words: words.to_string(),
+                request: request.clone(),
             }
         };
         let decision = Decision::new();
         let count = state.count("counted");
         Ok(match message {
-            Message::Request(ask) => match ask {
+            Message::Request { request, .. } => match request {
                 Ask::Count => decision.write(step("counted", "", &(count + 1).to_string())),
                 Ask::Twice => decision
                     .write(step("counted", "", &(count + 1).to_string()))
@@ -359,8 +400,27 @@ impl Decide for Steps {
                         act.clone(),
                     ),
                 Ask::BeginUnfit(act) => decision.begin(step("unfit", act.id(), ""), act.clone()),
-                Ask::Retry(act) => decision.retry(act.clone()),
-                Ask::Read(act) => decision.read(act.clone()),
+                Ask::Retry(act) => decision
+                    .write(step("asked", act.id(), "retry"))
+                    .retry(act.clone()),
+                Ask::Read(act) => decision
+                    .write(step("asked", act.id(), "read"))
+                    .read(act.clone()),
+                Ask::ReadAlone(act) => decision.read(act.clone()),
+                Ask::Say(words) => words
+                    .iter()
+                    .fold(decision, |said, words| said.write(step("said", "", words))),
+                Ask::SayOnHost(act, words) => decision
+                    .write_on_host(Stepped {
+                        id: format!("host-{}", act.id()),
+                        thing: "here".to_string(),
+                        ..step("fact", act.id(), "")
+                    })
+                    .begin(step("began", act.id(), words), act.clone()),
+                Ask::Forget => decision.write(Stepped {
+                    request: String::new(),
+                    ..step("counted", "", "")
+                }),
                 Ask::Withdraw => decision.write(step("withdrew", "", "")),
             },
             Message::Ended {
@@ -373,7 +433,13 @@ impl Decide for Steps {
                 } else {
                     "ended"
                 };
-                decision.write(step(kind, act.id(), &words_of(end)))
+                let words = words_of(end);
+                let words = if self.cleans && again {
+                    weir_words::clean(&words, &weir_words::Known::default()).words
+                } else {
+                    words
+                };
+                decision.write(step(kind, act.id(), &words))
             }
             Message::Unfinished(act) if self.retries => decision.retry(act.clone()),
             Message::News if self.reads => decision.read(super::queues::act("read")),
@@ -389,6 +455,12 @@ impl Decide for Steps {
 /// What reads the tests' steps.
 struct StepRecords;
 
+/// The id of the request whose looks at the tables one test counts.
+const COUNTED: &str = "press-counted";
+
+/// How often the tables were read for the events of the request [`COUNTED`].
+static LOOKS: AtomicU32 = AtomicU32::new(0);
+
 /// The steps of `rows`.
 fn steps_of(rows: Vec<livestore_sqlite::Row>) -> Vec<Stepped> {
     let text = |row: &livestore_sqlite::Row, name: &str| {
@@ -402,6 +474,7 @@ fn steps_of(rows: Vec<livestore_sqlite::Row>) -> Vec<Stepped> {
             kind: text(row, "kind"),
             act: text(row, "act"),
             words: text(row, "words"),
+            request: text(row, "request"),
         })
         .collect()
 }
@@ -453,6 +526,35 @@ impl Records<Steps> for StepRecords {
             }
         }
         Ok(true)
+    }
+
+    fn cause(&self, event: &Stepped) -> Option<String> {
+        Some(event.request.clone()).filter(|id| !id.is_empty())
+    }
+
+    fn answered(
+        &self,
+        tables: &Tables,
+        host: Option<&Tables>,
+        thing: &String,
+        id: &str,
+    ) -> Result<Vec<Stepped>, String> {
+        if id == COUNTED {
+            LOOKS.fetch_add(1, Ordering::Relaxed);
+        }
+        let id = SqlValue::Text(id.to_string());
+        let own = steps_of(tables.rows(
+            r#"select * from "steps" where "thing" = ? and "request" = ? order by "place""#,
+            &[SqlValue::Text(thing.clone()), id.clone()],
+        )?);
+        let host = match host {
+            Some(host) if !own.is_empty() => steps_of(host.rows(
+                r#"select * from "steps" where "request" = ? order by "place""#,
+                &[id],
+            )?),
+            _ => Vec::new(),
+        };
+        Ok(host.into_iter().chain(own).collect())
     }
 }
 
@@ -579,15 +681,30 @@ impl Tool {
         Tool::open(stores, steps, vec![], tasks).await
     }
 
-    /// The answer of `ask` of `thing`.
+    /// The answer of `ask` of `thing`, with a new id.
     async fn ask(&self, thing: &str, ask: Ask) -> crate::queues::Answer<Steps> {
-        self.queues.request(thing.to_string(), ask).await
+        self.ask_as(thing, &new_id(), ask).await
     }
 
-    /// The answer of `ask` of `thing`, which is queued as this returns, in a
-    /// task that waits for it.
+    /// The answer of `ask` of `thing` with the id `id`.
+    async fn ask_as(&self, thing: &str, id: &str, ask: Ask) -> crate::queues::Answer<Steps> {
+        self.queues.request(thing.to_string(), id, ask).await
+    }
+
+    /// The answer of `ask` of `thing`, with a new id, which is queued as this
+    /// returns, in a task that waits for it.
     fn answers(&self, thing: &str, ask: Ask) -> JoinHandle<crate::queues::Answer<Steps>> {
-        tokio::spawn(self.queues.request(thing.to_string(), ask))
+        self.answers_as(thing, &new_id(), ask)
+    }
+
+    /// [`Tool::answers`] with the id `id`.
+    fn answers_as(
+        &self,
+        thing: &str,
+        id: &str,
+        ask: Ask,
+    ) -> JoinHandle<crate::queues::Answer<Steps>> {
+        tokio::spawn(self.queues.request(thing.to_string(), id, ask))
     }
 
     /// The next run that begins.
@@ -647,6 +764,24 @@ fn steps(store: &OpenStore, thing: &str) -> Vec<(String, String)> {
 /// `kind` and `words`, as [`steps`] gives a step.
 fn step(kind: &str, words: &str) -> (String, String) {
     (kind.to_string(), words.to_string())
+}
+
+/// The ids of `events`.
+fn ids(events: &[Stepped]) -> Vec<&str> {
+    events.iter().map(|step| step.id.as_str()).collect()
+}
+
+/// The words of a request that failed.
+fn failed(answer: crate::queues::Answer<Steps>) -> String {
+    match answer {
+        Err(crate::queues::Unanswered::Failed(words)) => words,
+        other => panic!("the request did not fail: {other:?}"),
+    }
+}
+
+/// A made-up token, joined here so that no scanner reads it as a real one.
+fn token() -> String {
+    ["ghp_", "0a1B2c3D4e5F6g7H8i9J0k1L"].concat()
 }
 
 /// The kit's store of steps.
@@ -717,6 +852,7 @@ fn another(object: &Cloud, thing: &str, id: &str, after: &str, kind: &str) {
         "v1.Stepped",
         json!({
             "id": id, "thing": thing, "after": after, "kind": kind, "act": "", "words": "theirs",
+            "request": "",
         }),
     );
 }

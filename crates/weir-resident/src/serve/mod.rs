@@ -51,7 +51,8 @@ use tokio_util::sync::CancellationToken;
 pub use connection::{Connection, HELLO_WITHIN, LONGEST_LINE, TAKEN_WITHIN};
 pub use socket::SocketError;
 
-use crate::store::{CommitAtError, Misfit, OpenStore, COMMIT_ENDS_WITHIN};
+use crate::check::Misfit;
+use crate::store::{CommitAtError, OpenStore, COMMIT_ENDS_WITHIN};
 use crate::tasks::Tasks;
 use connection::{own_user, past};
 use follow::{Follower, Unfollowed};

@@ -19,7 +19,7 @@ use weir_resident::sync::{Attached, Backend, Tokens};
 use weir_resident::tasks::Tasks;
 use weir_schema::Mark;
 
-use super::{at, build, folders, ledger_schema, made, runtime, team, ACCOUNT};
+use super::{at, build, folders, ledger_folder, ledger_schema, made, runtime, team, ACCOUNT};
 use crate::events::{self, v3, Event};
 use crate::{opening, schema, spoken};
 
@@ -220,11 +220,11 @@ fn the_copy_names_the_tools_build() {
     runtime().block_on(async {
         let tasks = Tasks::new();
         let copy = copy_of(state.path(), &tasks).await;
-        let live = copy.store().unwrap();
-        let rows = live.query_raw(r#"select * from "build""#, &[]).unwrap();
+        let live = copy.tables().unwrap();
+        let rows = live.rows(r#"select * from "build""#, &[]).unwrap();
         assert!(rows.is_empty(), "{rows:?}");
         let columns = live
-            .query_raw(
+            .rows(
                 "select dflt_value from pragma_table_info('build') where name = 'name'",
                 &[],
             )
@@ -232,7 +232,7 @@ fn the_copy_names_the_tools_build() {
         assert_eq!(columns.len(), 1, "{columns:?}");
         assert_eq!(columns[0]["dflt_value"], "'revision a1, built by b1'");
         let tables: Vec<String> = live
-            .query_raw(
+            .rows(
                 "select name from sqlite_master where type = 'table' order by name",
                 &[],
             )
@@ -244,5 +244,32 @@ fn the_copy_names_the_tools_build() {
         assert_eq!(tables, ["build"]);
         drop(live);
         copy.shut().await.unwrap();
+    });
+}
+
+/// Each example of the pinned definition, whose keys and signatures are real
+/// ones, is taken by a copy that weir's opening opened.
+#[test]
+fn each_published_example_is_taken() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = Tasks::new();
+        let copy = copy_of(state.path(), &tasks).await;
+        for name in events::NAMES {
+            let (version, file) = name.split_once('.').expect("a version and a name");
+            let path = ledger_folder().join(format!("{version}/{file}.schema.json"));
+            let text = std::fs::read_to_string(&path).expect("the event's schema");
+            let schema: serde_json::Value = serde_json::from_str(&text).expect("a JSON file");
+            let examples = schema["examples"].as_array().expect("examples");
+            assert!(!examples.is_empty(), "{name} has no example");
+            for (at, example) in examples.iter().enumerate() {
+                let input = Event::read(name, example.clone())
+                    .and_then(|event| event.input())
+                    .unwrap_or_else(|refused| panic!("{name}'s example {at}: {refused}"));
+                copy.commit(vec![input])
+                    .await
+                    .unwrap_or_else(|refused| panic!("{name}'s example {at}: {refused}"));
+            }
+        }
     });
 }

@@ -18,7 +18,10 @@ fn many_requests_of_one_thing_at_once() {
                 let queues = tool.queues.clone();
                 tokio::spawn(async move {
                     for _ in 0..5 {
-                        queues.request("a".into(), Ask::Count).await.unwrap();
+                        queues
+                            .request("a".into(), new_id(), Ask::Count)
+                            .await
+                            .unwrap();
                     }
                 })
             })
@@ -53,6 +56,7 @@ fn two_things_side_by_side() {
         let runs = Mutex::new(runs);
         let first = tool.queues.request(
             "a".into(),
+            new_id(),
             Ask::Run(Box::new(move || {
                 runs.lock()
                     .unwrap()
@@ -62,6 +66,7 @@ fn two_things_side_by_side() {
         );
         let second = tool.queues.request(
             "b".into(),
+            new_id(),
             Ask::Run(Box::new(move || {
                 let _ = ran.send(());
             })),
@@ -130,10 +135,12 @@ fn a_decision_that_panics() {
     kit::run(Setup::default(), |kit| async move {
         let store = kits(&kit).await;
         let tool = Tool::on(&store, kit.tasks()).await;
-        let panics = tool
-            .queues
-            .request("a".into(), Ask::Run(Box::new(|| panic!("no such door"))));
-        let second = tool.queues.request("a".into(), Ask::Count);
+        let panics = tool.queues.request(
+            "a".into(),
+            new_id(),
+            Ask::Run(Box::new(|| panic!("no such door"))),
+        );
+        let second = tool.queues.request("a".into(), new_id(), Ask::Count);
         assert_eq!(
             panics.await.unwrap_err(),
             Unanswered::Failed("no such door".to_string())
@@ -147,7 +154,7 @@ fn a_caller_that_leaves() {
     kit::run(Setup::default(), |kit| async move {
         let store = kits(&kit).await;
         let tool = Tool::on(&store, kit.tasks()).await;
-        drop(tool.queues.request("a".into(), Ask::Count));
+        drop(tool.queues.request("a".into(), new_id(), Ask::Count));
         tool.queues.idle().await;
         assert_eq!(tool.steps("a"), [step("counted", "1")]);
     });

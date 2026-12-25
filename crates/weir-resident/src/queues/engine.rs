@@ -17,6 +17,7 @@ use super::{
     Act, Answer, AnyActs, Confirm, Decide, Decision, Limit, Message, Records, Step, Stood, Stores,
     Tables, Unanswered,
 };
+use crate::check::{CheckedEvents, Unfit};
 use crate::settled::{Ahead, Known};
 use crate::store::{CommitError, Logged, OpenStore, FOLLOWS_EVERY};
 use crate::tasks::{Panicked, Tasks};
@@ -27,6 +28,11 @@ const AGAIN_AFTER: Duration = Duration::from_secs(1);
 
 /// The longest wait between two tries of what fails.
 const AGAIN_AT_MOST: Duration = Duration::from_secs(60);
+
+/// The longest wait between two looks at a thing's state. The first is
+/// [`FOLLOWS_EVERY`] and each later one twice as long, so that a leader whose
+/// disk stalls has the state read seldom.
+const LOOKS_AT_MOST: Duration = Duration::from_millis(100);
 
 /// How long to wait before the try after `failures` failed ones.
 pub(super) fn again_after(failures: u32) -> Duration {
@@ -202,7 +208,7 @@ impl<D: Decide> Queued<D> {
         match &self.what {
             What::Message(message) => match &**message {
                 Message::Ended { act, .. } | Message::Unfinished(act) => Some(act),
-                Message::Request(_) | Message::Stored(_) | Message::News => None,
+                Message::Request { .. } | Message::Stored(_) | Message::News => None,
             },
             What::Recover(_) => None,
         }
@@ -217,6 +223,17 @@ impl<D: Decide> Queued<D> {
         matches!(&self.what, What::Message(message) if matches!(**message, Message::Ended { .. }))
     }
 
+    /// The id of the request that it is.
+    fn request(&self) -> Option<&str> {
+        match &self.what {
+            What::Message(message) => match &**message {
+                Message::Request { id, .. } => Some(id),
+                _ => None,
+            },
+            What::Recover(_) => None,
+        }
+    }
+
     /// Answers its caller, where it has one.
     pub(super) fn answer(&mut self, answer: Answer<D>) {
         if let Some(reply) = self.reply.take() {
@@ -225,6 +242,13 @@ impl<D: Decide> Queued<D> {
         }
     }
 }
+
+/// What a look does with a thing's state: with whether the tables applied each
+/// group of events that it asked for, and with the events of the request that
+/// it asked for.
+type Reads<D, T> = dyn Fn(&Engine<D>, &<D as Decide>::State, &[bool], Vec<<D as Decide>::Event>) -> Result<T, String>
+    + Send
+    + Sync;
 
 /// What one look at a thing on the blocking pool gave.
 pub(super) struct Looked<D: Decide, T> {
@@ -270,6 +294,9 @@ enum Found<D: Decide> {
     /// There is nothing to decide: an unfinished act that has an end since,
     /// or an end that an earlier try has recorded.
     Nothing,
+    /// The request came before, and these are the events that the tables
+    /// applied for it.
+    Answered(Vec<D::Event>),
     /// The function's answer, with each event as the store takes it, and the
     /// acts with no recorded end.
     Decided {
@@ -285,9 +312,52 @@ struct Written<D: Decide> {
     own: Vec<EventInput>,
 }
 
+/// A decision's events, each checked for its store, and none for a store
+/// that gets none.
+struct Checks<'a> {
+    host: Option<CheckedEvents<'a, EventInput>>,
+    own: Option<CheckedEvents<'a, EventInput>>,
+}
+
+/// `events` checked for `store`, or the words of the refusal, which names
+/// `other`, the other store of the queues, where that one speaks the event
+/// and `store` does not.
+fn checked<'a>(
+    store: &'a OpenStore,
+    events: Vec<EventInput>,
+    other: Option<&OpenStore>,
+) -> Result<CheckedEvents<'a, EventInput>, String> {
+    CheckedEvents::of(store, events).map_err(|mut misfit| {
+        if let (Unfit::Unspoken, Some(other)) = (&misfit.why, other) {
+            if other.speaks(&misfit.event) {
+                misfit.why = Unfit::OtherStore {
+                    store: other.id().to_string(),
+                };
+            }
+        }
+        store.unfit(misfit).to_string()
+    })
+}
+
 /// The words of a read on a store that is shut.
 fn shut() -> String {
     "the store is shut".to_string()
+}
+
+/// The events of `decision`, those for the host's own store first, as they
+/// were written.
+fn written_by<D: Decide>(decision: &Decision<D>) -> Vec<D::Event> {
+    let on_host = |step: &&Step<D>| matches!(step, Step::WriteOnHost(_));
+    let (host, own): (Vec<_>, Vec<_>) = decision.steps().iter().partition(on_host);
+    let steps = host.into_iter().chain(own);
+    steps
+        .filter_map(|step| match step {
+            Step::Write(event) | Step::WriteOnHost(event) | Step::Begin(event, _) => {
+                Some(event.clone())
+            }
+            Step::Retry(_) | Step::Read(_) => None,
+        })
+        .collect()
 }
 
 /// The words of a call's panic.
@@ -398,10 +468,11 @@ impl<D: Decide> Engine<D> {
     pub(super) fn request(
         self: &Arc<Self>,
         thing: D::Thing,
+        id: String,
         request: D::Request,
     ) -> oneshot::Receiver<Answer<D>> {
         let (reply, answer) = oneshot::channel();
-        let mut queued = self.queued(What::Message(Arc::new(Message::Request(request))));
+        let mut queued = self.queued(What::Message(Arc::new(Message::Request { id, request })));
         queued.reply = Some(reply);
         self.enqueue(&thing, queued);
         answer
@@ -613,6 +684,13 @@ impl<D: Decide> Engine<D> {
                 self.confirm(thing, turned);
                 return None;
             }
+            // The state can hold them while they wait for the order, so the
+            // answer waits as the first one does.
+            Found::Answered(events) => {
+                turned.answer = Ok(events.into_iter().fold(Decision::new(), Decision::write));
+                self.confirm(thing, turned);
+                return None;
+            }
             Found::Decided { answer, unfinished } => (answer, unfinished),
         };
         match answer {
@@ -627,22 +705,31 @@ impl<D: Decide> Engine<D> {
                     self.failed(thing, turned.queued, words);
                     return None;
                 }
-                if let Err(words) = self.reserve(thing, &written.decision, &unfinished) {
-                    // An end is tried again, as where the function refuses it.
-                    if turned.queued.is_end() {
-                        self.failed(thing, turned.queued, words);
-                        return None;
-                    }
-                    // The event that began the act can fall, so this refusal
-                    // waits as one of the function's does.
-                    turned.answer = Err(Unanswered::Failed(words));
-                    self.confirm(thing, turned);
-                    return None;
-                }
                 turned.last = written
                     .own
                     .last()
                     .map(|event| (event.name().to_string(), event.args().clone()));
+                let checked = self.passes(written.host, written.own).and_then(|checked| {
+                    self.reserve(thing, &written.decision, &unfinished)
+                        .map(|()| checked)
+                });
+                let checked = match checked {
+                    Ok(checked) => checked,
+                    Err(words) => {
+                        // An end is tried again, as where the function
+                        // refuses it.
+                        if turned.queued.is_end() {
+                            self.failed(thing, turned.queued, words);
+                            return None;
+                        }
+                        // What the decision rests on can fall, so this
+                        // refusal waits as one of the function's does.
+                        turned.last = None;
+                        turned.answer = Err(Unanswered::Failed(words));
+                        self.confirm(thing, turned);
+                        return None;
+                    }
+                };
                 turned.events = written
                     .decision
                     .steps()
@@ -652,15 +739,19 @@ impl<D: Decide> Engine<D> {
                         Step::WriteOnHost(_) | Step::Retry(_) | Step::Read(_) => None,
                     })
                     .collect();
-                if let Err((words, unheld)) =
-                    self.write(&turned.queued, written.host, written.own).await
-                {
+                if let Err((words, unheld)) = self.write(&turned.queued, checked).await {
                     self.state().release(thing, &written.decision);
                     if unheld {
                         // The events may be written, and then the acts that
                         // they begin have no recorded end.
                         turned.queued.unheld = Some(turned.events);
                         self.recover(thing.clone());
+                        // No event begins a read, so nothing hands it over,
+                        // and a repeat of a request starts none.
+                        let steps = written.decision.steps();
+                        if steps.iter().any(|step| matches!(step, Step::Read(_))) {
+                            self.news(thing.clone());
+                        }
                     }
                     self.failed(thing, turned.queued, words);
                     return None;
@@ -696,16 +787,34 @@ impl<D: Decide> Engine<D> {
         }
     }
 
+    /// Checks each of a decision's events for the store that it goes to,
+    /// `host` for the host's own and `own` for the thing's, or gives the words
+    /// of the first refusal. Neither store has taken anything by then.
+    fn passes(&self, host: Vec<EventInput>, own: Vec<EventInput>) -> Result<Checks<'_>, String> {
+        let hosts = self.host.as_deref();
+        let host = match hosts {
+            _ if host.is_empty() => None,
+            None => {
+                return Err(
+                    "the decision writes to the host's own store, and the queues have none"
+                        .to_string(),
+                );
+            }
+            Some(store) => Some(checked(store, host, Some(&self.store))?),
+        };
+        let own = match own.is_empty() {
+            true => None,
+            false => Some(checked(&self.store, own, hosts)?),
+        };
+        Ok(Checks { host, own })
+    }
+
     /// Writes a decision's events, those for the host's store first. Gives
     /// the words of why it failed, and whether the thing's store may hold
     /// them all the same.
-    async fn write(
-        &self,
-        queued: &Queued<D>,
-        host: Vec<EventInput>,
-        own: Vec<EventInput>,
-    ) -> Result<(), (String, bool)> {
-        if host.is_empty() && own.is_empty() {
+    async fn write(&self, queued: &Queued<D>, checked: Checks<'_>) -> Result<(), (String, bool)> {
+        let Checks { host, own } = checked;
+        if host.is_none() && own.is_none() {
             return Ok(());
         }
         if queued.ends_an_act() {
@@ -713,20 +822,15 @@ impl<D: Decide> Engine<D> {
         } else if !queued.is_end() {
             self.probe.at(StopPoint::BeforeCommit).await;
         }
-        if !host.is_empty() {
-            let store = self.host.as_ref().ok_or_else(|| {
-                let words = "the decision writes to the host's own store, and the queues have none";
-                (words.to_string(), false)
-            })?;
-            store
-                .commit(host)
+        if let Some(host) = host {
+            host.write()
                 .await
                 .map_err(|error| (error.to_string(), false))?;
         }
-        if own.is_empty() {
+        let Some(own) = own else {
             return Ok(());
-        }
-        self.store.commit(own).await.map_err(|error| {
+        };
+        own.write().await.map_err(|error| {
             let unheld = matches!(error, CommitError::Unheld { .. });
             (error.to_string(), unheld)
         })
@@ -746,16 +850,30 @@ impl<D: Decide> Engine<D> {
         let mut asks = earlier;
         let before = asks.len();
         asks.extend(queued.unheld.clone());
-        self.look(thing, asks, move |engine, state, applied| {
-            // Asked after the state was read, so where each earlier turn stood
-            // then, it stands in the state too.
-            let (earlier, unheld) = applied.split_at(before);
-            if earlier.contains(&false) {
-                return Ok(Found::Overtaken);
-            }
-            let unheld = retried.then(|| unheld == [true]);
-            engine.finds(&of, state, &what, of_read, unheld)
-        })
+        let asked = queued.request().map(str::to_string);
+        if asked.as_deref() == Some("") {
+            return Err(Unread::Failed(
+                "the request has an empty id, and each request names its cause by one".to_string(),
+            ));
+        }
+        self.look(
+            thing,
+            asks,
+            asked,
+            move |engine, state, applied, answered| {
+                // Asked after the state was read, so where each earlier turn stood
+                // then, it stands in the state too.
+                let (earlier, unheld) = applied.split_at(before);
+                if earlier.contains(&false) {
+                    return Ok(Found::Overtaken);
+                }
+                if !answered.is_empty() {
+                    return Ok(Found::Answered(answered));
+                }
+                let unheld = retried.then(|| unheld == [true]);
+                engine.finds(&of, state, &what, of_read, unheld)
+            },
+        )
         .await
     }
 
@@ -791,6 +909,9 @@ impl<D: Decide> Engine<D> {
         let answer = match self.decide.decide(thing, state, message) {
             Err(refusal) => Err(refusal),
             Ok(decision) => {
+                if let Message::Request { id, .. } = &**message {
+                    self.is_of(&decision, id)?;
+                }
                 let (mut host, mut own) = (Vec::new(), Vec::new());
                 for step in decision.steps() {
                     match step {
@@ -814,47 +935,79 @@ impl<D: Decide> Engine<D> {
         })
     }
 
+    /// Refuses `decision` of the request `id`, with the words of why, where a
+    /// repeat of the request could not be known by its events: where one does
+    /// not hold the id, or where it starts something and writes nothing to
+    /// the thing's own store. Both are faults of the tool's function, which
+    /// rest on no event.
+    fn is_of(&self, decision: &Decision<D>, id: &str) -> Result<(), String> {
+        let holds = |event| self.records.cause(event).as_deref() == Some(id);
+        if !decision.events().all(holds) {
+            return Err(format!(
+                "the function answered the request `{id}` with an event that does not hold the request's id"
+            ));
+        }
+        let mut steps = decision.steps().iter();
+        let kept = steps.any(|step| matches!(step, Step::Write(_) | Step::Begin(..)));
+        if !kept && !decision.steps().is_empty() {
+            return Err(format!(
+                "the function answered the request `{id}` with no event for the thing's own store, so a repeat of it could not be known"
+            ));
+        }
+        Ok(())
+    }
+
     /// Runs `read` on the state of `thing` on the blocking pool, with whether
     /// the tables applied each group of events in `asks`, and says which of the
     /// thing's events the state held that wait for their place in the cloud's
-    /// order. Gives the words of why the state did not read, or of a panic. A
+    /// order. Where `asked` is a request's id, `read` gets the events that the
+    /// tables applied under it too, read with the state. Gives the words of why the state did not read, or of a panic. A
     /// stop ends its waits for the tables, but no read that began.
     pub(super) async fn look<T, F>(
         self: &Arc<Self>,
         thing: &D::Thing,
         asks: Vec<Vec<D::Event>>,
+        asked: Option<String>,
         read: F,
     ) -> Result<Looked<D, T>, Unread>
     where
         T: Send + 'static,
-        F: Fn(&Engine<D>, &D::State, &[bool]) -> Result<T, String> + Send + Sync + 'static,
+        F: Fn(&Engine<D>, &D::State, &[bool], Vec<D::Event>) -> Result<T, String>
+            + Send
+            + Sync
+            + 'static,
     {
         let (asks, read) = (Arc::new(asks), Arc::new(read));
+        let mut wait = FOLLOWS_EVERY;
         loop {
             self.follows().await?;
             let (engine, thing) = (self.clone(), thing.clone());
-            let (asks, read) = (asks.clone(), read.clone());
+            let (asks, asked, read) = (asks.clone(), asked.clone(), read.clone());
             let looked = self
                 .tasks
-                .core_caught(move |_| engine.looks(&thing, &asks, &*read))
+                .core_caught(move |_| engine.looks(&thing, &asks, asked.as_deref(), &*read))
                 .await
                 .map_err(|panic| panicked(&panic))??;
             if let Some(looked) = looked {
                 return Ok(looked);
             }
-            if !self.sleeps(FOLLOWS_EVERY).await {
+            if !self.sleeps(wait).await {
                 return Err(Unread::Stops);
             }
+            wait = wait.saturating_mul(2).min(LOOKS_AT_MOST);
         }
     }
 
-    /// One look at the state of `thing`, or none where it has to look again
-    /// ([`Engine::untorn`]). `read` gets a state that is whole, and once.
+    /// One look at the state of `thing`, or none where it has to look again:
+    /// where the tables were torn ([`Engine::untorn`]), and where they hold the
+    /// events of the request `asked` and the leader may not, since a stop
+    /// would still lose those. `read` gets a state that is whole, and once.
     fn looks<T>(
         &self,
         thing: &D::Thing,
         asks: &[Vec<D::Event>],
-        read: &(dyn Fn(&Engine<D>, &D::State, &[bool]) -> Result<T, String> + Send + Sync),
+        asked: Option<&str>,
+        read: &Reads<D, T>,
     ) -> Result<Option<Looked<D, T>>, String> {
         let on_sync = self.store.syncs() && self.records.confirm(thing) == Confirm::OnSync;
         let seen = self.untorn(on_sync, |tables, before| {
@@ -863,16 +1016,17 @@ impl<D: Decide> Engine<D> {
                 asks.map(|events| self.records.applied(tables, thing, events))
                     .collect::<Result<Vec<bool>, String>>()
             };
+            let answered = || self.answered(tables, thing, asked);
             if !on_sync {
                 let state = self.records.state(tables, thing)?;
-                return Ok((state, applied()?, Vec::new()));
+                return Ok((state, applied()?, answered()?, Vec::new()));
             }
             // An event that the state holds waits before the read of the state
             // or after it, as one can get its place, or come, between the two.
             let mut waiting = self.of_thing(thing, &before.pending);
             let mut held = self.held(tables, thing, &waiting)?;
             let state = self.records.state(tables, thing)?;
-            let applied = applied()?;
+            let (applied, answered) = (applied()?, answered()?);
             let after = self.store.ahead().ok_or_else(shut)?;
             for (known, event) in self.of_thing(thing, &after.pending) {
                 if !waiting.iter().any(|(other, _)| *other == known) {
@@ -885,16 +1039,39 @@ impl<D: Decide> Engine<D> {
             }
             let rests = waiting.into_iter().zip(held);
             let rests = rests.filter_map(|(waits, held)| held.then_some(waits));
-            Ok((state, applied, rests.collect()))
+            Ok((state, applied, answered, rests.collect()))
         })?;
-        let Some((state, applied, rests)) = seen else {
+        let Some((state, applied, answered, rests)) = seen else {
             return Ok(None);
         };
+        // Asked after the events were read, so where none waits, the leader
+        // holds them.
+        if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
+            return Ok(None);
+        }
         Ok(Some(Looked {
-            found: read(self, &state, &applied)?,
+            found: read(self, &state, &applied, answered)?,
             on_sync,
             rests,
         }))
+    }
+
+    /// The events of `thing` that the tables applied under the request
+    /// `asked`, or none where it is no request.
+    fn answered(
+        &self,
+        tables: &Tables,
+        thing: &D::Thing,
+        asked: Option<&str>,
+    ) -> Result<Vec<D::Event>, String> {
+        let Some(id) = asked else {
+            return Ok(Vec::new());
+        };
+        let host = match &self.host {
+            Some(host) => Some(host.tables().ok_or_else(shut)?),
+            None => None,
+        };
+        self.records.answered(tables, host.as_ref(), thing, id)
     }
 
     /// What `read` gives of the store's tables, or none where they have to be
@@ -994,7 +1171,7 @@ impl<D: Decide> Engine<D> {
             if unfinished.contains(act.id()) || state.acts.contains_key(&key) || !begins.insert(key)
             {
                 return Err(format!(
-                    "the act `{}` was begun before and has no recorded end, so it does not begin again",
+                    "the act `{}` had begun already, and its end did not stand when this was decided, so it does not begin again",
                     act.id()
                 ));
             }
@@ -1035,7 +1212,7 @@ impl<D: Decide> Engine<D> {
             Err(why) => return queued.answer(Err(why)),
         };
         self.recorded(thing, &queued);
-        queued.answer(Ok(decision.events().cloned().collect()));
+        queued.answer(Ok(written_by(&decision)));
         for step in decision.into_steps() {
             match step {
                 Step::Begin(_, act) => self.begin(thing, act),
@@ -1053,7 +1230,7 @@ impl<D: Decide> Engine<D> {
         if queued.reply.is_some() {
             return queued.answer(Err(Unanswered::Failed(words)));
         }
-        if matches!(&queued.what, What::Message(message) if matches!(**message, Message::Request(_)))
+        if matches!(&queued.what, What::Message(message) if matches!(**message, Message::Request { .. }))
         {
             return;
         }
