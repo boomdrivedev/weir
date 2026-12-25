@@ -1,6 +1,7 @@
 //! A decision with no event waits for the events that it rests on
 //! (resident-queues).
 
+use super::super::commit::hold_database;
 use super::*;
 use crate::queues::Unanswered;
 
@@ -90,5 +91,46 @@ fn a_state_with_no_event_that_waits() {
         let refused = answered(tool.answers("a", Ask::Claim)).await;
         assert!(matches!(refused, Err(Unanswered::Refused(_))));
         assert!(!other.is_finished());
+    });
+}
+
+/// The tables hold an event of the thing whose commit the leader has not
+/// confirmed, so it is not yet among those that wait for the order. The turn
+/// looks again until the leader holds it too, and then rests on it.
+#[test]
+fn a_refusal_that_rests_on_an_unconfirmed_commit() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let tool = Tool::on(&store, &tasks).await;
+        let release = hold_database(store.leader().unwrap());
+        let claim = Stepped {
+            id: "claim-1".to_string(),
+            thing: "a".to_string(),
+            after: String::new(),
+            kind: "claimed".to_string(),
+            act: String::new(),
+            words: String::new(),
+        };
+        let commits = tokio::spawn({
+            let store = store.clone();
+            async move { store.commit(vec![claim.into()]).await }
+        });
+        until(|| tool.steps("a").len() == 1, "the claim in the tables").await;
+        let waits = || store.states().unwrap().borrow().pending.len();
+        assert_eq!(waits(), 0, "the leader does not hold the claim");
+        let second = tool.answers("a", Ask::Claim);
+        tokio::time::sleep(HELD).await;
+        assert!(!second.is_finished(), "the claim is missed");
+        assert_eq!(tool.steps.count("a: claim"), 0, "it is decided too early");
+        drop(release);
+        commits.await.unwrap().unwrap();
+        until(|| tool.steps.count("a: claim") == 1, "the decision").await;
+        assert_eq!(waits(), 1, "the claim waits for the order");
+        tokio::time::sleep(HELD).await;
+        assert!(!second.is_finished(), "the claim can still fall");
+        object.let_pushes_go(TOKEN);
+        let why = "a is claimed by claim-1".to_string();
+        assert_eq!(answered(second).await, Err(Unanswered::Refused(why)));
+        assert_eq!(tool.steps.count("a: claim"), 1);
     });
 }

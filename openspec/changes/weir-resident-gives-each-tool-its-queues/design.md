@@ -235,6 +235,13 @@ event and there is such a one, its answer, its refusal and its acts wait for
 message is decided again, as above. With none, weir answers at once. A decision
 with events asks `applied` of its own alone, since each names its last write.
 
+The tables can hold an event that the leader does not hold yet, while a commit
+is under way or after one that was not confirmed in time (`Unheld`). The
+leader's list of what waits does not name it, so a turn that read it would miss
+that it rests on it. So a turn of an `OnSync` thing looks again, each
+millisecond, until the tables and the leader hold the same events, and only then
+asks the function. `a_refusal_that_rests_on_an_unconfirmed_commit` holds this.
+
 The wait for the order has no timeout. The write can still stand after any
 timeout, so an answer at the timeout would be wrong either way
 (`a-records-write-stands-once-the-stores-order-puts-it-first@ec2309000ca2`: a
