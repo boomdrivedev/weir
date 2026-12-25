@@ -93,3 +93,48 @@ fn news_at_a_start() {
         assert_eq!(of("b"), ["b: news"]);
     });
 }
+
+/// The start finds no act unfinished, on a state whose end of `push-1` still
+/// waits for the order. Another host's event then overtakes that end.
+#[test]
+fn an_end_that_falls_after_a_restart() {
+    with_object(|object, store, tasks| async move {
+        let step = |id: &str, after: &str, kind: &str| Stepped {
+            id: id.to_string(),
+            thing: "a".to_string(),
+            after: after.to_string(),
+            kind: kind.to_string(),
+            act: "push-1".to_string(),
+            words: String::new(),
+        };
+        store
+            .commit(vec![step("began-1", "", "began").into()])
+            .await
+            .unwrap();
+        until(|| ordered(&object).len() == 1, "the begin's place").await;
+        store.settled().await.unwrap();
+        object.hold_pushes_of(TOKEN);
+        let end = step("ended-1", "began-1", "ended");
+        store.commit(vec![end.into()]).await.unwrap();
+        let steps = Steps {
+            retries: true,
+            ..Steps::default()
+        };
+        let mut tool = Tool::of(&store, steps, &tasks).await;
+        until(|| tool.steps.count("a: news") == 1, "the start's news").await;
+        assert_eq!(tool.steps.seen(), ["a: news"]);
+        another(&object, "a", "theirs-1", "began-1", "counted");
+        object.let_pushes_go(TOKEN);
+        let checking = tokio::time::timeout(STEP, tool.check()).await;
+        let checking = checking.expect("the act is handed back");
+        assert_eq!(checking.act, "push-1");
+        let _ = checking.reply.send(Checked::Happened("pushed".to_string()));
+        until(|| tool.steps("a").len() == 3, "the act's end").await;
+        tool.queues.idle().await;
+        assert_eq!(tool.steps("a")[2], ("ended".into(), "pushed".into()));
+        assert_eq!(tool.steps.count("a: push-1 unfinished"), 1);
+        assert!(tool.no_run(), "the act ran again");
+        // It is handed back before every later message.
+        assert_eq!(tool.steps.seen()[1], "a: push-1 unfinished");
+    });
+}

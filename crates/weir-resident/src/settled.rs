@@ -35,6 +35,23 @@ pub(crate) struct Ahead {
     pub(crate) pending: Vec<Event>,
 }
 
+impl Ahead {
+    /// Whether an event of another writer can have got its place between this
+    /// moment and `later`. LiveStore then takes back each event that waited and
+    /// applies it again after that one, so tables read between the two can lack
+    /// some of them. Without such an event, those that got their place are the
+    /// first that waited here.
+    pub(crate) fn overtaken_by(&self, later: &Ahead) -> bool {
+        let placed = usize::try_from(later.placed - self.placed).unwrap_or(usize::MAX);
+        let Some(ordered) = self.pending.get(..placed) else {
+            return true;
+        };
+        later.pending.first().is_some_and(|first| {
+            (ordered.iter()).any(|event| event.name == first.name && event.args == first.args)
+        })
+    }
+}
+
 impl OpenStore {
     /// The leader's sync state now, or none once the store's shut has begun.
     pub(crate) fn ahead(&self) -> Option<Ahead> {
@@ -124,17 +141,15 @@ impl OpenStore {
         Ok(())
     }
 
-    /// Whether the session holds the leader's events up to `head`, and none
-    /// that the leader does not hold yet, as while a commit is under way or
-    /// after one that was not held in time.
-    pub(crate) fn even(&self, head: SeqNum) -> Result<bool, Ended> {
+    /// Whether the session holds events that the leader does not hold yet, as
+    /// while a commit is under way or after one that was not held in time.
+    pub(crate) fn session_waits(&self) -> Result<bool, Ended> {
         let store = self.store().ok_or(Ended::Shut)?;
-        let waits = !store.sync_processor().sync_state().pending.is_empty();
-        Ok(!waits && self.at(head)?)
+        Ok(!store.sync_processor().sync_state().pending.is_empty())
     }
 
     /// Whether the session holds the leader's events up to `head`.
-    fn at(&self, head: SeqNum) -> Result<bool, Ended> {
+    pub(crate) fn at(&self, head: SeqNum) -> Result<bool, Ended> {
         let store = self.store().ok_or(Ended::Shut)?;
         if store.is_shutdown() {
             return Err(Ended::Shut);

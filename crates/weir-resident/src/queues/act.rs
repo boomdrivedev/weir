@@ -11,7 +11,7 @@ use futures::FutureExt;
 use tokio::time::Instant;
 use weir_bounded::{span, GRACE, KILLED_FOR};
 
-use super::engine::{again_after, panicked, Engine, Key, Slot};
+use super::engine::{again_after, panicked, Engine, Key, Slot, Unread};
 use super::probe::StopPoint;
 use super::waiting::Why;
 use super::{Act, Boxed, Checked, Decide, End, Permit, Running};
@@ -143,7 +143,7 @@ impl<D: Decide> Engine<D> {
         while !self.stops() {
             let id = act.id().to_string();
             let looked = self
-                .look(thing, move |engine, _, state| {
+                .look(thing, Vec::new(), move |engine, state, _| {
                     let unfinished = engine.decide.unfinished(state);
                     Ok(unfinished.iter().any(|act| act.id() == id))
                 })
@@ -162,7 +162,8 @@ impl<D: Decide> Engine<D> {
                         }
                     }
                 },
-                Err(words) => {
+                Err(Unread::Stops) => return false,
+                Err(Unread::Failed(words)) => {
                     failures += 1;
                     waits.now_for(Why::Failed(words));
                     self.sleeps(again_after(failures)).await;

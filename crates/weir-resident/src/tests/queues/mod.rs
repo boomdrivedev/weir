@@ -47,6 +47,7 @@ mod kit;
 mod limit;
 mod news;
 mod ordered;
+mod orders;
 mod overtaken;
 mod permits;
 mod read;

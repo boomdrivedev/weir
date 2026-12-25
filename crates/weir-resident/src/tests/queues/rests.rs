@@ -1,6 +1,8 @@
 //! A decision with no event waits for the events that it rests on
 //! (resident-queues).
 
+use std::sync::atomic::AtomicBool;
+
 use super::super::commit::hold_database;
 use super::*;
 use crate::queues::Unanswered;
@@ -133,4 +135,104 @@ fn a_refusal_that_rests_on_an_unconfirmed_commit() {
         assert_eq!(answered(second).await, Err(Unanswered::Refused(why)));
         assert_eq!(tool.steps.count("a: claim"), 1);
     });
+}
+
+/// [`StepRecords`], but that one read of a state, once `cuts` asks for it, goes
+/// on until another host's event of `c` is in the tables, and then lacks every step,
+/// as a read does that meets LiveStore between its taking back of the events
+/// that wait and its applying of them again.
+struct Cut {
+    cuts: Arc<AtomicBool>,
+}
+
+impl Records<Steps> for Cut {
+    fn things(&self, tables: &Tables) -> Result<Vec<String>, String> {
+        StepRecords.things(tables)
+    }
+
+    fn state(&self, tables: &Tables, thing: &String) -> Result<State, String> {
+        if !self.cuts.swap(false, Ordering::Relaxed) {
+            return StepRecords.state(tables, thing);
+        }
+        let ends = std::time::Instant::now() + STEP;
+        while std::time::Instant::now() < ends {
+            if !StepRecords
+                .state(tables, &"c".to_string())?
+                .steps
+                .is_empty()
+            {
+                return Ok(State { steps: Vec::new() });
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Err("the other host's event did not come".to_string())
+    }
+
+    fn event(&self, event: &Stepped) -> Result<EventInput, String> {
+        StepRecords.event(event)
+    }
+
+    fn stored(&self, event: &Logged) -> Option<(String, Stepped)> {
+        StepRecords.stored(event)
+    }
+
+    fn confirm(&self, thing: &String) -> Confirm {
+        StepRecords.confirm(thing)
+    }
+
+    fn applied(&self, tables: &Tables, of: &String, events: &[Stepped]) -> Result<bool, String> {
+        StepRecords.applied(tables, of, events)
+    }
+}
+
+/// A request of `thing` counts one step that waits for the order, though its
+/// first read of the state met the step as it was taken back.
+fn reads_a_cut_state(thing: &'static str) {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let ours = Stepped {
+            id: "ours-1".to_string(),
+            thing: thing.to_string(),
+            after: String::new(),
+            kind: "counted".to_string(),
+            act: String::new(),
+            words: String::new(),
+        };
+        store.commit(vec![ours.into()]).await.unwrap();
+        let cuts = Arc::new(AtomicBool::new(false));
+        let records = Cut { cuts: cuts.clone() };
+        let steps = Steps::default();
+        let (runs, _runs) = mpsc::unbounded_channel();
+        let (checks, _checks) = mpsc::unbounded_channel();
+        let hands = Hands { runs, checks };
+        let stores = Stores {
+            store: store.clone(),
+            host: None,
+        };
+        let queues = Queues::open(stores, steps.clone(), records, hands, vec![], &tasks)
+            .await
+            .expect("the queues open");
+        let news = format!("{thing}: news");
+        until(|| steps.count(&news) == 1, "the start's news").await;
+        cuts.store(true, Ordering::Relaxed);
+        let asked = tokio::spawn(queues.request(thing.to_string(), Ask::Count));
+        until(|| !cuts.load(Ordering::Relaxed), "the read").await;
+        another(&object, "c", "theirs-1", "", "counted");
+        let count = format!("{thing}: count");
+        until(|| steps.count(&count) == 1, "the decision").await;
+        object.let_pushes_go(TOKEN);
+        let wrote = answered(asked).await.unwrap();
+        assert_eq!(wrote[0].words, "2", "the state lacked the step");
+        assert_eq!(steps.count(&count), 1);
+    });
+}
+
+#[test]
+fn a_state_read_as_events_are_taken_back() {
+    reads_a_cut_state("a");
+}
+
+#[test]
+fn a_state_that_stands_on_commit_read_as_events_are_taken_back() {
+    reads_a_cut_state("here");
 }

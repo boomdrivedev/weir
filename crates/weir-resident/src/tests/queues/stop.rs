@@ -3,6 +3,7 @@
 
 use std::sync::{mpsc, Mutex};
 
+use super::super::commit::hold_database;
 use super::*;
 use crate::kit::{self, Setup};
 use crate::queues::Unanswered;
@@ -89,5 +90,35 @@ fn a_stop_during_a_turn() {
         let _ = turn.await;
         assert_eq!(tool.steps("a"), [step("began", "")]);
         assert!(tool.no_run(), "the act ran");
+    });
+}
+
+/// The leader never confirms a commit whose event the tables hold, so the turn
+/// of a request waits for the two to hold the same, and only a stop ends that.
+#[test]
+fn a_stop_while_a_commit_is_unconfirmed() {
+    with_object(|_, store, tasks| async move {
+        let tool = Tool::on(&store, &tasks).await;
+        let release = hold_database(store.leader().unwrap());
+        let ours = Stepped {
+            id: "ours-1".to_string(),
+            thing: "a".to_string(),
+            after: String::new(),
+            kind: "counted".to_string(),
+            act: String::new(),
+            words: String::new(),
+        };
+        let commits = tokio::spawn({
+            let store = store.clone();
+            async move { store.commit(vec![ours.into()]).await }
+        });
+        until(|| tool.steps("a").len() == 1, "the event in the tables").await;
+        let waits = tool.answers("a", Ask::Count);
+        tokio::time::sleep(HELD).await;
+        tool.stop().await;
+        assert_eq!(answered(waits).await, Err(Unanswered::Stopped));
+        assert_eq!(tool.steps.seen(), [""; 0]);
+        drop(release);
+        commits.await.unwrap().unwrap();
     });
 }

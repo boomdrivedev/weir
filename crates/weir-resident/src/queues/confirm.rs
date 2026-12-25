@@ -63,16 +63,10 @@ impl<D: Decide> Engine<D> {
             }
         }
         turned.waits = waits;
-        let mut state = self.state();
-        if let Some(turns) = state.unconfirmed.get_mut(thing) {
-            turns.push_back(turned);
-            return;
+        let first = self.state().puts_on(thing, turned);
+        if first {
+            self.spawn(self.clone().confirms(thing.clone()));
         }
-        state
-            .unconfirmed
-            .insert(thing.clone(), [turned].into_iter().collect());
-        drop(state);
-        self.spawn(self.clone().confirms(thing.clone()));
     }
 
     /// The task that concludes the turns of one thing that wait, in their
@@ -82,14 +76,10 @@ impl<D: Decide> Engine<D> {
         loop {
             let rests_on = {
                 let mut state = self.state();
-                let first = state
-                    .unconfirmed
-                    .get(&thing)
-                    .and_then(|turns| turns.front());
-                match first.and_then(Turned::rests_on) {
+                match state.first_on(&thing).and_then(Turned::rests_on) {
                     Some(rests_on) => rests_on,
                     None => {
-                        state.unconfirmed.remove(&thing);
+                        state.takes_all_off(&thing);
                         return;
                     }
                 }
@@ -118,13 +108,11 @@ impl<D: Decide> Engine<D> {
             };
             failures = 0;
             let mut state = self.state();
-            let turns = state.unconfirmed.get_mut(&thing);
-            let Some(mut turned) = turns.and_then(|turns| turns.pop_front()) else {
-                return;
+            let Some(mut turned) = state.takes_off(&thing, 1).pop_front() else {
+                continue;
             };
             turned.waits.clear();
             if stands {
-                state.moved(&thing);
                 drop(state);
                 self.conclude(&thing, turned);
                 continue;
@@ -169,8 +157,11 @@ impl<D: Decide> Engine<D> {
     /// as the tool's answer failed with `words`.
     fn first_failed(&self, thing: &D::Thing, words: &str) {
         let state = self.state();
-        let first = state.unconfirmed.get(thing).and_then(|turns| turns.front());
-        for waits in first.iter().flat_map(|turned| &turned.waits) {
+        for waits in state
+            .first_on(thing)
+            .iter()
+            .flat_map(|turned| &turned.waits)
+        {
             waits.now_for(Why::Failed(words.to_string()));
         }
     }
@@ -178,11 +169,8 @@ impl<D: Decide> Engine<D> {
     /// Drops each turn of `thing` that waits, whose callers then hear that
     /// the queues stop.
     fn leaves(&self, thing: &D::Thing) {
-        let left = {
-            let mut state = self.state();
-            state.moved(thing);
-            state.unconfirmed.remove(thing)
-        };
+        // Dropped once the lock is free.
+        let left = self.state().takes_all_off(thing);
         drop(left);
     }
 }

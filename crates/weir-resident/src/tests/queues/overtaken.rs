@@ -216,3 +216,56 @@ fn a_shut_store_while_the_overtaken_ones_wait() {
         assert_eq!(tool.steps.seen(), ["a: count", "a: claim"]);
     });
 }
+
+/// The start's news gives a read, which rests on an event from before the
+/// queues opened. Another host's event overtakes that event, and later news
+/// comes before the order does. So the overtaken news is dropped for the later
+/// one, and nothing but the end of its wait wakes the queue.
+#[test]
+fn overtaken_news_with_later_news_behind_it() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let ours = Stepped {
+            id: "ours-1".to_string(),
+            thing: "a".to_string(),
+            after: String::new(),
+            kind: "counted".to_string(),
+            act: String::new(),
+            words: String::new(),
+        };
+        store.commit(vec![ours.into()]).await.unwrap();
+        let steps = Steps {
+            reads: true,
+            ..Steps::default()
+        };
+        let mut tool = Tool::of(&store, steps, &tasks).await;
+        until(|| tool.steps.count("a: news") == 1, "the start's news").await;
+        another(&object, "a", "theirs-1", "", "counted");
+        until(|| passed_over(&tool, "a"), "the other host's event").await;
+        tool.queues.news("a".to_string());
+        tokio::time::sleep(HELD).await;
+        assert!(tool.no_run(), "the read rests on an event that fell");
+        assert_eq!(tool.steps.seen(), ["a: news"]);
+        object.let_pushes_go(TOKEN);
+        let read = tokio::time::timeout(STEP, tool.run()).await;
+        read.expect("the later news is decided").done("seen");
+        until(
+            || tool.steps.count("a: read ended: seen") == 1,
+            "the read's end",
+        )
+        .await;
+        tool.queues.idle().await;
+        assert_eq!(tool.queues.waiting(), []);
+        let mut seen = tool.steps.seen().split_off(1);
+        // The event and the news come at one moment, in either order.
+        seen[..2].sort();
+        assert_eq!(
+            seen,
+            [
+                "a: news",
+                "a: stored theirs-1, held true",
+                "a: read ended: seen"
+            ]
+        );
+    });
+}
