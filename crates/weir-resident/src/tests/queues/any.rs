@@ -93,7 +93,7 @@ async fn goes_through(kit: Kit, rounds: Vec<(Vec<Goes>, Kill)>) {
             script
                 .after(Duration::from_secs(goes.takes))
                 .effect(goes.effect);
-            drop(queues.request(goes.thing.into(), Ask::Begin(act(&id))));
+            drop(queues.request(goes.thing.into(), new_id(), Ask::Begin(act(&id))));
             queues.news(goes.thing.into());
             asked.push((id, goes));
         }
@@ -126,6 +126,108 @@ async fn goes_through(kit: Kit, rounds: Vec<(Vec<Goes>, Kill)>) {
     }
 }
 
+/// One request of a round.
+#[derive(Clone, Debug)]
+struct Asked {
+    thing: &'static str,
+    /// Whether it begins an act, or else counts.
+    begins: bool,
+    /// How long after the last of the round it first comes, and then how long
+    /// after that each repeat does.
+    comes: Vec<u64>,
+}
+
+fn requests() -> impl Strategy<Value = Asked> {
+    (
+        prop::sample::select(vec!["a", "b", "here"]),
+        any::<bool>(),
+        prop::collection::vec(0..3u64, 1..4),
+    )
+        .prop_map(|(thing, begins, comes)| Asked {
+            thing,
+            begins,
+            comes,
+        })
+}
+
+/// Makes each request of each round as often as it comes, each round to its
+/// kill, and then each once more, and holds that each was done once.
+async fn repeats_through(kit: Kit, rounds: Vec<(Vec<Asked>, Kill)>) {
+    let store = kits(&kit).await;
+    let acts = FakeActs::<Steps>::of(&kit);
+    let opened = || {
+        let steps = Steps {
+            retries: true,
+            ..Steps::default()
+        };
+        let stores = Stores {
+            store: store.clone(),
+            host: None,
+        };
+        kit.queues(stores, steps, StepRecords, acts.clone(), vec![])
+    };
+    let of = |id: &str, begins: bool| match begins {
+        true => Ask::Begin(act(&format!("push-{id}"))),
+        false => Ask::Count,
+    };
+    let mut asked = Vec::new();
+    let mut answers = Vec::new();
+    for (round, (requests, kill)) in rounds.into_iter().enumerate() {
+        let queues = opened().await;
+        if let Kill::At(point) = kill {
+            queues.kill_at(point);
+        }
+        for (at, asks) in requests.into_iter().enumerate() {
+            let id = format!("{round}-{at}");
+            acts.reply(&format!("push-{id}"), "pushed".to_string())
+                .after(Duration::from_secs(2));
+            for gap in asks.comes {
+                tokio::time::sleep(Duration::from_secs(gap)).await;
+                let request = of(&id, asks.begins);
+                let answer = queues.request(asks.thing.into(), id.clone(), request);
+                answers.push((id.clone(), tokio::spawn(answer)));
+            }
+            queues.news(asks.thing.into());
+            asked.push((id, asks.thing, asks.begins));
+        }
+        match kill {
+            Kill::At(_) => {
+                let _ = tokio::time::timeout(POINT, queues.killed()).await;
+            }
+            Kill::After(time) => tokio::time::sleep(Duration::from_secs(time)).await,
+        }
+        queues.kill().await;
+    }
+    let queues = opened().await;
+    for (id, thing, begins) in &asked {
+        let answer = queues.request((*thing).into(), id.clone(), of(id, *begins));
+        answers.push((id.clone(), tokio::spawn(answer)));
+    }
+    queues.idle().await;
+    let mut got: Vec<(String, Vec<String>)> = Vec::new();
+    for (id, answer) in answers {
+        if let Ok(events) = answer.await.unwrap() {
+            got.push((id, events.into_iter().map(|step| step.id).collect()));
+        }
+    }
+    for (id, thing, begins) in asked {
+        let tables = store.tables().expect("the store is open");
+        let state = StepRecords.state(&tables, &thing.to_string()).unwrap();
+        let of_it = state.steps.iter().filter(|step| step.request == id);
+        let held: Vec<String> = of_it.map(|step| step.id.clone()).collect();
+        assert_eq!(held.len(), 1, "the events of the request {id}");
+        let mut answers = got.iter().filter(|(of, _)| *of == id).peekable();
+        assert!(answers.peek().is_some(), "nobody was answered of {id}");
+        for (_, events) in answers {
+            assert_eq!(*events, held, "an answer of {id}");
+        }
+        let push = format!("push-{id}");
+        let began = |step: &&Stepped| step.kind == "began" && step.act == push;
+        let begun = state.steps.iter().filter(began).count();
+        assert_eq!(begun, usize::from(begins), "{push} began {begun} times");
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig {
         cases: 32,
@@ -143,5 +245,18 @@ proptest! {
         )
     ) {
         kit::run(Setup::default(), |kit| goes_through(kit, rounds));
+    }
+
+    /// 32 cases, which take some seconds, each of one to three kills with one
+    /// to four requests before each, and each of those made one to three
+    /// times.
+    #[test]
+    fn any_order_of_repeats_and_kills(
+        rounds in prop::collection::vec(
+            (prop::collection::vec(requests(), 1..5), kill()),
+            1..4,
+        )
+    ) {
+        kit::run(Setup::default(), |kit| repeats_through(kit, rounds));
     }
 }

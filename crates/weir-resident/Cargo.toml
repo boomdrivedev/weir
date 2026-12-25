@@ -52,6 +52,10 @@ tempfile.workspace = true
 # weir's one check of a value against its version, whose refusal the
 # check of each event of a commit gives whole.
 weir-instance = { path = "../weir-instance" }
+# The one set of patterns that finds a secret and a path of the computer, by
+# which the check looks at each text and key of an event
+# (a-pattern-lives-in-code-that-agents-call).
+weir-words = { path = "../weir-words" }
 # An event's arguments as the store's check takes them, and the one message
 # of the sync that would carry the event, whose size the check measures.
 serde_json.workspace = true
@@ -116,8 +120,10 @@ proptest.workspace = true
 # The tests' own root of a tree, apart from the tree's crate.
 sha2.workspace = true
 
+# The doc of the module `check` holds the programs that no way past the check
+# lets build, so this crate alone runs its doc tests.
 [lib]
-doctest = false
+doctest = true
 
 # The contract tests of the seams with a real program: each starts real
 # children through the kit.

@@ -23,7 +23,7 @@ struct State {
 
 enum Request {
     Count,
-    Send(String),
+    Send,
 }
 
 /// The act that sends.
@@ -48,13 +48,21 @@ impl Decide for Counts {
     ) -> Result<Decision<Self>, String> {
         let decision = Decision::new();
         Ok(match message {
-            Message::Request(Request::Count) => decision.write(Event::Counted(state.count + 1)),
-            Message::Request(Request::Send(_)) if state.sending.is_some() => {
+            Message::Request {
+                request: Request::Count,
+                ..
+            } => decision.write(Event::Counted(state.count + 1)),
+            Message::Request {
+                request: Request::Send,
+                ..
+            } if state.sending.is_some() => {
                 return Err(format!("{thing} is being sent"));
             }
-            Message::Request(Request::Send(id)) => {
-                decision.begin(Event::Sending(id.clone()), send(id))
-            }
+            // The act takes the request's id, so the event holds it.
+            Message::Request {
+                id,
+                request: Request::Send,
+            } => decision.begin(Event::Sending(id.clone()), send(id)),
             Message::Ended {
                 act,
                 end: End::Done(true),
@@ -77,11 +85,15 @@ fn a_decision_tested_alone() {
         count: 4,
         sending: None,
     };
-    let counted = decide(&free, Message::Request(Request::Count)).unwrap();
+    let asks = |id: &str, request| Message::Request {
+        id: id.to_string(),
+        request,
+    };
+    let counted = decide(&free, asks("count-1", Request::Count)).unwrap();
     assert_eq!(counted.events().collect::<Vec<_>>(), [&Event::Counted(5)]);
     assert_eq!(counted.acts().count(), 0);
 
-    let began = decide(&free, Message::Request(Request::Send("send-1".into()))).unwrap();
+    let began = decide(&free, asks("send-1", Request::Send)).unwrap();
     assert_eq!(
         began.events().collect::<Vec<_>>(),
         [&Event::Sending("send-1".into())]
@@ -92,7 +104,7 @@ fn a_decision_tested_alone() {
         count: 4,
         sending: Some("send-1".into()),
     };
-    let refused = decide(&sending, Message::Request(Request::Send("send-2".into())));
+    let refused = decide(&sending, asks("send-2", Request::Send));
     assert_eq!(refused.err().unwrap(), "a is being sent");
     assert_eq!(Counts.unfinished(&sending), [send("send-1")]);
     let ended = Message::Ended {

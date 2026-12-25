@@ -204,6 +204,7 @@ pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;
+pub mod log;
 pub mod queues;
 pub mod registry;
 pub mod registry_statement;

@@ -15,6 +15,16 @@
 //!   The function and the reads run on the blocking pool
 //!   (a-residents-core-stays-synchronous-behind-a-tokio-edge). weir writes
 //!   no event of its own and keeps no copy of a state.
+//! - **The check** of a decision is of the whole of it: each event for the
+//!   host's own store and each for the thing's passes before either store
+//!   takes one ([`check`](crate::check)). A refusal is the request's answer,
+//!   and an act's end that is refused is tried again. An event that is of no
+//!   thing goes through [`OpenStore::commit`] instead, with the same check.
+//! - **A request** has the id of its cause, which each event of its decision
+//!   holds ([`Records::cause`]). One that comes again gets the events that
+//!   the store holds under the id ([`Records::answered`]), and nothing is
+//!   decided, written or run twice, also after a restart. So a decision of a
+//!   request that starts anything writes an event of the thing with it.
 //! - **An act** runs in a task of its own, once the event that begins it is
 //!   written, to its timeout, and its end comes back to the queue as a
 //!   message (a-call-that-can-wait-never-holds-a-queue). An end whose turn
@@ -71,6 +81,20 @@
 //!             Ok(all && !tables.rows(APPLIED, &[id])?.is_empty())
 //!         })
 //!     }
+//!     fn cause(&self, event: &Event) -> Option<String> {
+//!         event.request().map(str::to_string)
+//!     }
+//!     fn answered(
+//!         &self,
+//!         tables: &Tables,
+//!         _: Option<&Tables>,
+//!         door: &String,
+//!         id: &str,
+//!     ) -> Result<Vec<Event>, String> {
+//!         // The tables keep the request of each event that they applied.
+//!         let binds = [SqlValue::Text(door.clone()), SqlValue::Text(id.to_string())];
+//!         events_of(tables.rows(OF_REQUEST, &binds)?)
+//!     }
 //! }
 //!
 //! impl Acts<Doors> for Hinges {
@@ -90,7 +114,7 @@
 //!
 //! let stores = Stores { store: Arc::new(store), host: None };
 //! let queues = Queues::open(stores, Doors, DoorRecords, hinges, vec![], &tasks).await?;
-//! let written = queues.request("front".into(), Request::Open).await?;
+//! let written = queues.request("front".into(), press, Request::Open).await?;
 //! ```
 
 use std::fmt;
@@ -98,7 +122,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use livestore::{Queryable, Store};
+use livestore::Store;
 use livestore_schema::{EventInput, SqlValue};
 use livestore_sqlite::Row;
 use tokio::sync::mpsc;
@@ -106,6 +130,7 @@ use tokio::sync::mpsc;
 use crate::children::Halt;
 use crate::store::{Logged, OpenStore};
 use crate::tasks::Tasks;
+use crate::wait::ReadQuery;
 
 mod act;
 mod confirm;
@@ -136,7 +161,7 @@ impl Tables {
     }
 
     /// The result of `query`, a LiveStore query of the tool's.
-    pub fn read<Q: Queryable>(&self, query: &Q) -> Q::Result {
+    pub fn read<Q: ReadQuery>(&self, query: &Q) -> Q::Result {
         self.0.query(query)
     }
 }
@@ -202,6 +227,28 @@ pub trait Records<D: Decide>: Send + Sync + 'static {
         thing: &D::Thing,
         events: &[D::Event],
     ) -> Result<bool, String>;
+
+    /// The id of the request that `event` is of, as the event holds it, or
+    /// none for an event of no request. weir asks it of each event of a
+    /// request's decision before it writes any.
+    fn cause(&self, event: &D::Event) -> Option<String>;
+
+    /// The events of `thing` that the tables applied under the request `id`,
+    /// those of the host's own store first, each store's in the order of
+    /// their write, or none where the thing's own store applied none. `host`
+    /// is the tables of the host's own store, where the queues have one.
+    ///
+    /// The host's store can hold events of a request whose events the
+    /// thing's store then did not take, and the request is then decided
+    /// again. So the tool keeps there, for each id, the events of its last
+    /// write alone.
+    fn answered(
+        &self,
+        tables: &Tables,
+        host: Option<&Tables>,
+        thing: &D::Thing,
+        id: &str,
+    ) -> Result<Vec<D::Event>, String>;
 }
 
 /// What runs a tool's acts, and looks whether an earlier one happened.
@@ -287,8 +334,10 @@ pub struct Stores {
 pub enum Unanswered<R> {
     /// The function refused it, for this reason.
     Refused(R),
-    /// Its turn failed with these words. None of its events is known to be
-    /// written.
+    /// Its turn failed with these words, those of an event that does not pass
+    /// the check of its store among them. None of its events is known to be
+    /// written, but for those of the host's own store where the thing's own
+    /// then did not take its own.
     Failed(String),
     /// The resident stops, or the store is shut. The request may have been
     /// decided, and then the next start finds what it wrote.
@@ -307,8 +356,8 @@ impl<R: fmt::Display> fmt::Display for Unanswered<R> {
 
 impl<R: fmt::Display + fmt::Debug> std::error::Error for Unanswered<R> {}
 
-/// The answer of a request: the events that its decision wrote, in order,
-/// which stand.
+/// The answer of a request: the events that its decision wrote, those of the
+/// host's own store first, each store's in order, which stand.
 pub type Answer<D> = Result<Vec<<D as Decide>::Event>, Unanswered<<D as Decide>::Refusal>>;
 
 /// The queues of a tool's things. Its clones are one set of queues. They
@@ -360,12 +409,21 @@ impl<D: Decide> Queues<D> {
     /// Queues `request` of `thing` at this call, and gives its answer: the
     /// events that it wrote, once they stand, or why there are none. A
     /// caller that drops the answer has asked all the same.
+    ///
+    /// `id` stands for the cause of the request, such as one press of a
+    /// button or one call of a command, and is the same however often the
+    /// caller asks. A request whose id has events of the thing already is
+    /// answered with those, and nothing is decided, written or run again,
+    /// also after a restart. One that was refused, failed or wrote nothing is
+    /// decided anew. weir makes no id, since only the caller knows that two
+    /// asks are one.
     pub fn request(
         &self,
         thing: D::Thing,
+        id: impl Into<String>,
         request: D::Request,
     ) -> impl Future<Output = Answer<D>> + Send + 'static {
-        let answer = self.0.request(thing, request);
+        let answer = self.0.request(thing, id.into(), request);
         // A queue that stops drops each request that it holds.
         async move { answer.await.unwrap_or(Err(Unanswered::Stopped)) }
     }

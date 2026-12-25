@@ -57,9 +57,11 @@ mod base {
 
 mod store {
     use super::*;
+    use crate::check::{Fields, Unfit};
+    use crate::store::CommitError;
     use crate::store::STORES;
     use crate::sync::Backend;
-    use crate::tests::{test_store, test_store_spoken, written};
+    use crate::tests::{note, test_store, test_store_spoken, written};
 
     #[test]
     fn opens_a_store_that_never_syncs() {
@@ -85,6 +87,32 @@ mod store {
                 .unwrap();
             assert_eq!(rows[0]["text"], "Milk.");
             assert!(store.folder().starts_with(kit.state()));
+        });
+    }
+
+    #[test]
+    fn a_tools_fields_in_the_kit() {
+        kit::run(Setup::default(), |kit| async move {
+            let fields = Fields {
+                paths: &[("v1.NoteWritten", "/id")],
+                ..Fields::default()
+            };
+            let store = kit.store_with(schema(), spoken(), fields).await;
+            let path = "/Users/someone/notes";
+            store
+                .commit(vec![note(path, "Milk.").into()])
+                .await
+                .unwrap();
+            let refused = store.commit(vec![note("n2", path).into()]).await;
+            let Err(CommitError::Unfit { why, .. }) = refused else {
+                panic!("the store took a path in another field");
+            };
+            assert_eq!(
+                why,
+                Unfit::Path {
+                    field: "/text".to_string()
+                }
+            );
         });
     }
 

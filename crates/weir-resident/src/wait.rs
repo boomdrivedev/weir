@@ -9,6 +9,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use livestore::live_queries::DbQueryDef;
 use livestore::{Queryable, SubscribeOptions, Subscription};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -39,9 +40,26 @@ impl fmt::Display for Ended {
 
 impl std::error::Error for Ended {}
 
+/// What closes [`ReadQuery`] to a type of a tool's own.
+mod closed {
+    /// A query that weir knows to read alone.
+    pub trait Closed {}
+}
+
+impl<T> closed::Closed for DbQueryDef<T> {}
+
+/// A LiveStore query that a tool can hand weir: its query of the tables,
+/// [`DbQueryDef`], and no other. LiveStore's own trait gives each query the
+/// store, which can commit, so a query of a tool's own could write events that
+/// no check saw
+/// (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
+pub trait ReadQuery: Queryable + closed::Closed {}
+
+impl<T> ReadQuery for DbQueryDef<T> where DbQueryDef<T>: Queryable {}
+
 /// A wait on one thing's rows: the tool's query of them, its last result,
 /// and the subscription that keeps it, which ends when the wait drops.
-pub struct Watch<Q: Queryable> {
+pub struct Watch<Q: ReadQuery> {
     thing: Q,
     last: watch::Receiver<Q::Result>,
     parts: Parts,
@@ -49,7 +67,7 @@ pub struct Watch<Q: Queryable> {
     _subscription: Subscription,
 }
 
-impl<Q: Queryable> fmt::Debug for Watch<Q> {
+impl<Q: ReadQuery> fmt::Debug for Watch<Q> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Watch").finish_non_exhaustive()
     }
@@ -74,7 +92,7 @@ impl OpenStore {
     /// Fails, saying the store is shut, once its end has begun.
     pub fn watch<Q>(&self, thing: Q) -> Result<Watch<Q>, Ended>
     where
-        Q: Queryable + Send + 'static,
+        Q: ReadQuery + Send + 'static,
     {
         let held = self.parts();
         let store = parts(&held).as_ref().map(|(store, _)| store.clone());
@@ -99,7 +117,7 @@ impl OpenStore {
 
 impl<Q> Watch<Q>
 where
-    Q: Queryable,
+    Q: ReadQuery,
 {
     /// Marks the last result seen and gives it. A tool marks it seen before
     /// it reads what it needs, so that a commit during that read still

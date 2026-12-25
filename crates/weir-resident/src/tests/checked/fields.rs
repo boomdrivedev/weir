@@ -1,0 +1,167 @@
+//! What a tool says of its events' fields: those that may hold a path, those
+//! that hold an identifier, and that a store with a path never syncs
+//! (checked-events).
+
+use std::sync::Arc;
+
+use tokio_util::sync::CancellationToken;
+use weir_attach::{Origin, SyncToken};
+
+use super::*;
+use crate::children::Halt;
+use crate::store::{open, OpenError, Opening, STORES};
+use crate::sync::{Attached, Given, Tokens};
+use crate::tests::{build, folders, Asked};
+
+/// A tool that names its folder for a path and its root for an identifier.
+fn named() -> Fields {
+    Fields {
+        paths: &[("v1.Kept", "/folder")],
+        identifiers: &[("v1.Kept", "/root")],
+        own: None,
+    }
+}
+
+#[test]
+fn a_named_field() {
+    with(named(), |store| async move {
+        let kept = Kept {
+            folder: PATH.to_string(),
+            ..Kept::default()
+        };
+        takes(&store, vec![kept]).await;
+    });
+}
+
+#[test]
+fn a_path_beside_a_named_field() {
+    with(named(), |store| async move {
+        let kept = Kept {
+            folder: PATH.to_string(),
+            ..text(PATH)
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, path("/text"));
+    });
+}
+
+#[test]
+fn a_secret_in_a_named_field() {
+    with(named(), |store| async move {
+        let kept = Kept {
+            folder: token(),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/folder"));
+    });
+}
+
+#[test]
+fn a_revision_an_id_and_a_fingerprint() {
+    with(Fields::default(), |store| async move {
+        let lines = [
+            "0f3c9a7be1d24c5a8f6e7d8c9b0a1f2e3d4c5b6a",
+            "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            "SHA256:q1W2e3R4t5Y6u7I8o9P0a1S2d3F4g5H6j7K8l9Z0x1C",
+        ];
+        let kept = Kept {
+            lines: lines.map(str::to_string).to_vec(),
+            ..Kept::default()
+        };
+        takes(&store, vec![kept]).await;
+    });
+}
+
+#[test]
+fn a_digest_in_a_named_field() {
+    let kept = || Kept {
+        root: DIGEST.to_string(),
+        ..Kept::default()
+    };
+    with(Fields::default(), |store| async move {
+        assert_eq!(refuses(&store, vec![kept()]).await.1, secret("/root"));
+    });
+    with(named(), |store| async move {
+        takes(&store, vec![kept()]).await;
+    });
+}
+
+#[test]
+fn a_token_in_a_named_field() {
+    with(named(), |store| async move {
+        let kept = Kept {
+            root: token(),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
+    });
+}
+
+#[test]
+fn an_item_and_a_value_under_a_star() {
+    let fields = Fields {
+        paths: &[("v1.Kept", "/lines/*")],
+        identifiers: &[("v1.Kept", "/labels/*")],
+        own: None,
+    };
+    with(fields, |store| async move {
+        let kept = Kept {
+            lines: vec![PATH.to_string(), PATH.to_string()],
+            labels: BTreeMap::from([("root".to_string(), DIGEST.to_string())]),
+            ..Kept::default()
+        };
+        takes(&store, vec![kept]).await;
+        let kept = Kept {
+            labels: BTreeMap::from([("root".to_string(), PATH.to_string())]),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, path("/labels/root"));
+        // A star stands for a value, and a key counts as in its object.
+        let kept = Kept {
+            labels: BTreeMap::from([(DIGEST.to_string(), String::new())]),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/labels"));
+    });
+}
+
+/// A source that no opening of these tests asks.
+struct Never;
+
+impl Tokens for Never {
+    fn token<'a>(&'a self, _: &'a str, _: Option<SyncToken>, _: &'a Halt) -> Asked<'a> {
+        unreachable!("the opening is refused before it asks for a token")
+    }
+}
+
+#[test]
+fn a_store_that_can_sync() {
+    kit::run(Setup::default(), |kit| async move {
+        let opening = || {
+            let folders = folders(kit.state());
+            let mut opening = Opening::new(&folders, "kept", "local", schema(), spoken(), build());
+            opening.fields = named();
+            opening
+        };
+        let mut attached = opening();
+        attached.attached = Some(Attached {
+            host_toml: kit.state().join("host.toml"),
+            tokens: Arc::new(Never),
+        });
+        let mut given = opening();
+        given.given = Some(Given {
+            origin: Origin::of_address("https://cloud.example").unwrap(),
+            principal: "principal-1".to_string(),
+            tokens: Arc::new(Never),
+        });
+        for opening in [attached, given] {
+            let folders = opening.folders.clone();
+            let refused = open(opening, kit.tasks().tracker(), CancellationToken::new()).await;
+            let refused = refused.expect_err("a store that can sync may hold a path");
+            assert!(matches!(&refused, OpenError::PathsSync { store } if store == "kept_local"));
+            assert!(refused.to_string().contains("kept_local"), "{refused}");
+            for folder in [folders.data, folders.state] {
+                assert!(!folder.join(STORES).exists(), "a folder was made");
+            }
+        }
+    });
+}

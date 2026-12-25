@@ -38,6 +38,7 @@ fn a_thing_that_a_host_takes_over() {
             kind: "began".to_string(),
             act: "push-2".to_string(),
             words: String::new(),
+            request: String::new(),
         };
         store.commit(vec![other.into()]).await.unwrap();
         tool.queues.recover("here-a".into());
@@ -106,6 +107,7 @@ fn an_end_that_falls_after_a_restart() {
             kind: kind.to_string(),
             act: "push-1".to_string(),
             words: String::new(),
+            request: String::new(),
         };
         store
             .commit(vec![step("began-1", "", "began").into()])

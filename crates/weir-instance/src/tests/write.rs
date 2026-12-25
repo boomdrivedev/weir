@@ -78,7 +78,11 @@ proptest! {
     ) {
         let places: Vec<String> = closed(&value)
             .into_iter()
-            .filter(|place| weir_words::find(place.rsplit('/').next().unwrap_or_default()).is_none())
+            .filter(|place| {
+                let name = place.rsplit('/').next().unwrap_or_default();
+                let name = name.replace("~1", "/").replace("~0", "~");
+                weir_words::find(&name).is_none()
+            })
             .collect();
         let mut fields = BTreeSet::new();
         let given = put.into_iter().fold(value.clone(), |given, (place, name, held)| {

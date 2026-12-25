@@ -232,6 +232,7 @@ fn overtaken_news_with_later_news_behind_it() {
             kind: "counted".to_string(),
             act: String::new(),
             words: String::new(),
+            request: String::new(),
         };
         store.commit(vec![ours.into()]).await.unwrap();
         let steps = Steps {

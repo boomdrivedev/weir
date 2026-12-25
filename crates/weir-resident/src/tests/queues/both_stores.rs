@@ -7,7 +7,7 @@ use crate::kit::{self, Setup};
 use crate::queues::Unanswered;
 
 /// A tool with a store of its host beside the kit's, and that store.
-async fn with_host(kit: &Kit) -> (Tool, Arc<OpenStore>) {
+pub(super) async fn with_host(kit: &Kit) -> (Tool, Arc<OpenStore>) {
     let folders = crate::store::Folders {
         data: kit.data().to_path_buf(),
         state: kit.state().to_path_buf(),
@@ -30,7 +30,7 @@ fn a_decision_for_both_stores() {
         let (mut tool, host) = with_host(&kit).await;
         let answer = tool
             .queues
-            .request("a".into(), Ask::BeginOnHost(act("push-1")));
+            .request("a".into(), new_id(), Ask::BeginOnHost(act("push-1")));
         let run = tool.run().await;
         assert_eq!(run.act, "push-1");
         assert_eq!(steps(&host, "here"), [step("fact", "")]);

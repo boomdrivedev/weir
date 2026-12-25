@@ -3841,6 +3841,7 @@ dependencies = [
  "weir-instance",
  "weir-schema",
  "weir-tree",
+ "weir-words",
  "zeroize",
 ]
 

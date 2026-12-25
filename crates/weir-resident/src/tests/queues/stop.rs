@@ -54,9 +54,9 @@ fn a_stop_with_an_act_and_a_request() {
         tool.ask("a", Ask::Begin(agent)).await.unwrap();
         let run = tool.run().await;
         let (mut gate, runs) = gate();
-        let turn = tool.queues.request("a".into(), Ask::Run(runs));
+        let turn = tool.queues.request("a".into(), new_id(), Ask::Run(runs));
         gate.begun.recv().await.expect("the turn begins");
-        let waits = tool.queues.request("a".into(), Ask::Count);
+        let waits = tool.queues.request("a".into(), new_id(), Ask::Count);
         let stop = stops(&tool).await;
         gate.goes_on.send(()).unwrap();
         assert!(turn.await.is_ok(), "the turn that has begun ends");
@@ -82,7 +82,7 @@ fn a_stop_during_a_turn() {
         let (mut gate, runs) = gate();
         let turn = tool
             .queues
-            .request("a".into(), Ask::RunAndBegin(runs, act("push-1")));
+            .request("a".into(), new_id(), Ask::RunAndBegin(runs, act("push-1")));
         gate.begun.recv().await.expect("the turn begins");
         let stop = stops(&tool).await;
         gate.goes_on.send(()).unwrap();
@@ -107,6 +107,7 @@ fn a_stop_while_a_commit_is_unconfirmed() {
             kind: "counted".to_string(),
             act: String::new(),
             words: String::new(),
+            request: String::new(),
         };
         let commits = tokio::spawn({
             let store = store.clone();

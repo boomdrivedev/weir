@@ -45,14 +45,6 @@ fn a_refusal_that_rests_on_an_event_that_fell() {
     });
 }
 
-/// The words of a request that failed.
-fn failed(answer: crate::queues::Answer<Steps>) -> String {
-    match answer {
-        Err(Unanswered::Failed(words)) => words,
-        other => panic!("the request did not fail: {other:?}"),
-    }
-}
-
 #[test]
 fn a_second_begin_of_an_act_whose_begin_stands() {
     with_object(|object, store, tasks| async move {
@@ -109,6 +101,30 @@ fn a_second_begin_of_an_act_whose_begin_fell() {
                 "a: push-1 ended: pushed",
             ]
         );
+    });
+}
+
+#[test]
+fn a_second_begin_while_the_acts_end_waits() {
+    with_object(|object, store, tasks| async move {
+        let mut tool = Tool::on(&store, &tasks).await;
+        tool.ask("a", Ask::Begin(act("push-1"))).await.unwrap();
+        let run = tool.run().await;
+        object.hold_pushes_of(TOKEN);
+        run.done("pushed");
+        until(|| tool.steps("a").len() == 2, "the end in the tables").await;
+        let second = tool.answers("a", Ask::Begin(act("push-1")));
+        until(
+            || tool.steps.count("a: begin push-1") == 2,
+            "the second decision",
+        )
+        .await;
+        object.let_pushes_go(TOKEN);
+        let words = failed(answered(second).await);
+        assert!(words.contains("`push-1`"), "{words}");
+        assert!(words.contains("its end did not stand"), "{words}");
+        assert!(!words.contains("no recorded end"), "{words}");
+        assert!(tool.no_run(), "the act runs twice");
     });
 }
 
@@ -173,7 +189,7 @@ fn a_read_that_rests_on_an_event_that_waits() {
         assert!(tool.no_run(), "the read runs before the event stands");
         object.let_pushes_go(TOKEN);
         assert_eq!(tool.run().await.act, "read");
-        assert_eq!(ordered(&object).len(), 1);
+        assert_eq!(ordered(&object).len(), 2, "the read's own event stands too");
         answered(first).await.unwrap();
         answered(read).await.unwrap();
     });
@@ -210,6 +226,7 @@ fn a_refusal_that_rests_on_an_unconfirmed_commit() {
             kind: "claimed".to_string(),
             act: String::new(),
             words: String::new(),
+            request: String::new(),
         };
         let commits = tokio::spawn({
             let store = store.clone();
@@ -281,6 +298,20 @@ impl Records<Steps> for Cut {
     fn applied(&self, tables: &Tables, of: &String, events: &[Stepped]) -> Result<bool, String> {
         StepRecords.applied(tables, of, events)
     }
+
+    fn cause(&self, event: &Stepped) -> Option<String> {
+        StepRecords.cause(event)
+    }
+
+    fn answered(
+        &self,
+        tables: &Tables,
+        host: Option<&Tables>,
+        thing: &String,
+        id: &str,
+    ) -> Result<Vec<Stepped>, String> {
+        StepRecords.answered(tables, host, thing, id)
+    }
 }
 
 /// A request of `thing` counts one step that waits for the order, though its
@@ -295,6 +326,7 @@ fn reads_a_cut_state(thing: &'static str) {
             kind: "counted".to_string(),
             act: String::new(),
             words: String::new(),
+            request: String::new(),
         };
         store.commit(vec![ours.into()]).await.unwrap();
         let cuts = Arc::new(AtomicBool::new(false));
@@ -313,7 +345,7 @@ fn reads_a_cut_state(thing: &'static str) {
         let news = format!("{thing}: news");
         until(|| steps.count(&news) == 1, "the start's news").await;
         cuts.store(true, Ordering::Relaxed);
-        let asked = tokio::spawn(queues.request(thing.to_string(), Ask::Count));
+        let asked = tokio::spawn(queues.request(thing.to_string(), new_id(), Ask::Count));
         until(|| !cuts.load(Ordering::Relaxed), "the read").await;
         another(&object, "c", "theirs-1", "", "counted");
         let count = format!("{thing}: count");

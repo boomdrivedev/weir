@@ -30,6 +30,8 @@ struct Stepped {
     id: String,
     kind: String,
     words: String,
+    /// The id of the request that it is of, or an empty text.
+    request: String,
 }
 
 /// The number of the next step of this process, for its id.
@@ -40,6 +42,7 @@ fn step(kind: &str, words: &str) -> Stepped {
         id: format!("step-{}", NEXT.fetch_add(1, Ordering::Relaxed)),
         kind: kind.to_string(),
         words: words.to_string(),
+        request: String::new(),
     }
 }
 
@@ -50,15 +53,17 @@ fn schema() -> SchemaBuilder {
                 .column(Column::integer("place").primary_key())
                 .column(Column::text("id"))
                 .column(Column::text("kind"))
-                .column(Column::text("words")),
+                .column(Column::text("words"))
+                .column(Column::text("request")),
         )
         .materialize::<Stepped, _>(|step, _| {
             Ok::<_, MaterializeError>(SqlStatement::new(
-                r#"insert into "steps" ("id", "kind", "words") values (?, ?, ?)"#,
+                r#"insert into "steps" ("id", "kind", "words", "request") values (?, ?, ?, ?)"#,
                 vec![
                     SqlValue::Text(step.id),
                     SqlValue::Text(step.kind),
                     SqlValue::Text(step.words),
+                    SqlValue::Text(step.request),
                 ],
             ))
         })
@@ -76,6 +81,8 @@ enum Wrong {
     NeverLooks,
     /// Its function decides nothing on news.
     IgnoresNews,
+    /// Its records never find a request's events.
+    ForgetsARequest,
 }
 
 /// The outside: the pushes done, and the place of the branch.
@@ -139,12 +146,16 @@ impl Decide for Small {
     ) -> Result<Decision<Small>, String> {
         let decision = Decision::new();
         Ok(match message {
-            Message::Request(()) if state.iter().any(|step| step.kind == "began") => decision,
-            Message::Request(()) => {
+            Message::Request { .. } if state.iter().any(|step| step.kind == "began") => decision,
+            Message::Request { id, .. } => {
                 if self.wrong == Wrong::ActsAsItDecides {
                     self.push();
                 }
-                decision.begin(step("began", "push-1"), act("push-1", Job::Push))
+                let began = Stepped {
+                    request: id.clone(),
+                    ..step("began", "push-1")
+                };
+                decision.begin(began, act("push-1", Job::Push))
             }
             Message::Ended { act, end } => {
                 let words = match end {
@@ -192,6 +203,7 @@ fn steps(tables: &Tables) -> Result<Vec<Stepped>, String> {
             id: of(row, "id"),
             kind: of(row, "kind"),
             words: of(row, "words"),
+            request: of(row, "request"),
         })
         .collect())
 }
@@ -222,6 +234,22 @@ impl Records<Small> for Small {
     fn applied(&self, tables: &Tables, _: &String, events: &[Stepped]) -> Result<bool, String> {
         let held = steps(tables)?;
         Ok(events.iter().all(|event| held.contains(event)))
+    }
+
+    fn cause(&self, event: &Stepped) -> Option<String> {
+        Some(event.request.clone()).filter(|id| !id.is_empty())
+    }
+
+    fn answered(
+        &self,
+        tables: &Tables,
+        _: Option<&Tables>,
+        _: &String,
+        id: &str,
+    ) -> Result<Vec<Stepped>, String> {
+        let mut held = steps(tables)?;
+        held.retain(|step| step.request == id && self.wrong != Wrong::ForgetsARequest);
+        Ok(held)
     }
 }
 
@@ -282,8 +310,8 @@ impl RestartScenario for Small {
         self.clone()
     }
 
-    fn request(&self) -> (String, ()) {
-        (THING.to_string(), ())
+    fn request(&self) -> (String, String, ()) {
+        (THING.to_string(), "press-1".to_string(), ())
     }
 
     fn change(&self) -> String {
@@ -306,7 +334,7 @@ mod passes {
     use super::*;
 
     #[test]
-    fn a_tool_that_passes() {
+    fn a_tool_that_knows_its_request() {
         restart_cases(|| Small::new(Confirm::OnCommit, Wrong::Nothing));
     }
 
@@ -360,5 +388,11 @@ mod fails {
             words.contains("the stop before the news is read"),
             "{words}"
         );
+    }
+
+    #[test]
+    fn a_tool_that_forgets_a_request() {
+        let words = words(Wrong::ForgetsARequest);
+        assert!(words.contains("the request made again"), "{words}");
     }
 }

@@ -71,6 +71,7 @@ fn a_second_begin_of_one_act() {
             panic!("the act began twice");
         };
         assert!(words.contains("`push-1`"), "{words}");
+        assert!(words.contains("its end did not stand"), "{words}");
         assert_eq!(tool.steps("a"), [step("began", "")]);
         assert!(tool.no_run(), "the act runs twice");
         // Nor where it is unfinished and does not run.
