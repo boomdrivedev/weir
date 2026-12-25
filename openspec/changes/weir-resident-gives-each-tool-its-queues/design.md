@@ -226,6 +226,27 @@ write that fell. Its event names what it was decided on, its `applied` is false
 too, and it is decided again after. The tool's event must name that by the
 last write's id, since a count alone can match another writer's event.
 
+The tables pass over a turn before the task beside the queue has asked
+`applied` and put its message back. Until each overtaken message is back, the
+queue of that one thing decides no later one: no request, no news, no act's
+end, and not the other writer's own event, which weir queues at that same
+moment. A turn takes from the thing's turns that wait for the order what each
+earlier one rests on. Once it has read the state, and before the function, it
+asks `applied` of them on the same tables. Where one fell, the message goes
+back to its own place undecided, and the queue sleeps until a message comes or
+a turn waits for the order no more. The task beside it takes an overtaken turn
+off that list and queues its message under one lock, so the queue finds it in
+one of the two. An earlier message is decided meanwhile, another thing's queue
+never waits, and no act holds the queue
+(`a-call-that-can-wait-never-holds-a-queue`).
+
+An overtaken message comes back once its fallen events have their place in the
+order. Where that place never comes, as on a host with no network, a stop of
+the queues or the close of the store ends the wait. A stop answers each message
+that waits `Stopped`. At the close, the overtaken callers hear `Stopped`, and a
+later request fails with the words that the store is shut. No timeout ends it,
+for the reason below.
+
 A turn that writes nothing can rest on such a write too: a refusal, an answer
 such as "that is there already", a `read`, or news that asks for nothing. So
 each turn of an `OnSync` thing notes the thing's events that wait for the order
@@ -270,6 +291,11 @@ gets another number is given once. One that fell is never given. Events that one
 look finds together are given in the log's order. A reader takes the feed first
 and then reads the tables, so it misses nothing.
 
+- Not taken: hold the queue of a thing from each commit until the order. The
+  next decision would wait for the network each time, and not only after a fall.
+- Not taken: put an overtaken message back as soon as the tables pass over it.
+  Its fallen events still wait for their place, and a later order could apply
+  them, so the message could be decided twice and both could stand.
 - Not taken: the queues give their own events to the feed as they answer. An
   event that the host wrote before a restart, or for a caller of the served
   store, would be missing.
@@ -382,6 +408,12 @@ with no stop, then each case on another fresh one:
 The helper shuts the store and opens it again from its folder. Each case ends
 once the queues are idle, with the same compared state as the first run and no
 effect done twice.
+
+The any-order `proptest` draws no event of another writer. The kit's store has
+no backend, so its events stand at once and none can be overtaken, and the kit's
+fake cloud needs a real clock, while the draw's acts take up to 100 seconds of
+the paused one. `a_later_request_as_another_writers_event_arrives` meets that
+order in its place, with 60 things overtaken in each run.
 
 - Not taken: the cases in the kit. Several crates' tests take them, so they
   are a crate that only tests take. The kit itself stays the feature that its

@@ -31,7 +31,7 @@ impl<D: Decide> Turned<D> {
     /// it, and each one that the tables must have applied. A turn that wrote
     /// asks for its own events alone, as each names the write that it was
     /// decided on.
-    fn rests_on(&self) -> Option<(Known, Vec<D::Event>)> {
+    pub(super) fn rests_on(&self) -> Option<(Known, Vec<D::Event>)> {
         if !self.on_sync {
             return None;
         }
@@ -117,21 +117,24 @@ impl<D: Decide> Engine<D> {
                 }
             };
             failures = 0;
-            let first = {
-                let mut state = self.state();
-                let turns = state.unconfirmed.get_mut(&thing);
-                turns.and_then(|turns| turns.pop_front())
+            let mut state = self.state();
+            let turns = state.unconfirmed.get_mut(&thing);
+            let Some(mut turned) = turns.and_then(|turns| turns.pop_front()) else {
+                return;
             };
-            let Some(mut turned) = first else { return };
             turned.waits.clear();
             if stands {
+                state.moved(&thing);
+                drop(state);
                 self.conclude(&thing, turned);
-            } else {
-                if let Ok(decision) = &turned.answer {
-                    self.release(&thing, decision);
-                }
-                self.enqueue(&thing, turned.queued);
+                continue;
             }
+            if let Ok(decision) = &turned.answer {
+                state.release(&thing, decision);
+            }
+            // Under the same lock, so the thing's queue finds the message
+            // among the turns that wait or in its inbox, and never in neither.
+            self.enqueue_in(state, &thing, turned.queued);
         }
     }
 
@@ -175,7 +178,11 @@ impl<D: Decide> Engine<D> {
     /// Drops each turn of `thing` that waits, whose callers then hear that
     /// the queues stop.
     fn leaves(&self, thing: &D::Thing) {
-        let left = self.state().unconfirmed.remove(thing);
+        let left = {
+            let mut state = self.state();
+            state.moved(thing);
+            state.unconfirmed.remove(thing)
+        };
         drop(left);
     }
 }

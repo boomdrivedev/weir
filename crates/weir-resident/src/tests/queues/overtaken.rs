@@ -1,6 +1,35 @@
 //! A decision that another writer overtook is made again (resident-queues).
 
 use super::*;
+use crate::queues::Unanswered;
+
+/// How many pushes [`a_later_request_as_another_writers_event_arrives`] holds
+/// and lets go, one after another, each some seconds at most.
+const PUSHES: usize = 3;
+
+/// How many things another host's event overtakes at each of them.
+const THINGS: usize = 20;
+
+/// Has two requests of `thing` decided on a store whose pushes `object`
+/// holds, and then another host's event, `theirs`, in the tables before both.
+async fn overtakes(
+    object: &Cloud,
+    tool: &Tool,
+    thing: &str,
+    theirs: &str,
+) -> [JoinHandle<crate::queues::Answer<Steps>>; 2] {
+    let first = tool.answers(thing, Ask::Count);
+    let second = tool.answers(thing, Ask::Claim);
+    until(|| tool.steps(thing).len() == 2, "both decisions").await;
+    another(object, thing, theirs, "", "counted");
+    until(|| passed_over(tool, thing), "the other host's event").await;
+    [first, second]
+}
+
+/// Whether the tables of `tool` hold the other host's event of `thing` alone.
+fn passed_over(tool: &Tool, thing: &str) -> bool {
+    tool.steps(thing) == [step("counted", "theirs")]
+}
 
 #[test]
 fn another_writers_event_comes_first() {
@@ -16,11 +45,16 @@ fn another_writers_event_comes_first() {
         assert_eq!(answered(second).await.unwrap().len(), 1);
         tool.run().await.done("pushed");
         tool.queues.idle().await;
-        let mut seen = tool.steps.seen();
-        seen.retain(|words| !words.contains("stored") && !words.contains("ended"));
         assert_eq!(
-            seen,
-            ["a: count", "a: begin push-1", "a: count", "a: begin push-1"]
+            tool.steps.seen(),
+            [
+                "a: count",
+                "a: begin push-1",
+                "a: count",
+                "a: begin push-1",
+                "a: stored theirs-1, held true",
+                "a: push-1 ended: pushed",
+            ]
         );
         assert!(tool.no_run(), "the act ran twice");
         assert_eq!(
@@ -52,5 +86,133 @@ fn another_writers_event_where_events_stand_on_commit() {
         tool.queues.idle().await;
         assert!(tool.no_run(), "the act ran twice");
         assert_eq!(tool.steps.count("here: begin push-1"), 1);
+    });
+}
+
+/// The later request of each thing comes as the push goes and the other
+/// host's event arrives, so each thing meets another moment of its fall.
+#[test]
+fn a_later_request_as_another_writers_event_arrives() {
+    with_object(|object, store, tasks| async move {
+        let tool = Tool::on(&store, &tasks).await;
+        for push in 0..PUSHES {
+            let things: Vec<String> = (0..THINGS).map(|at| format!("a-{push}-{at}")).collect();
+            object.hold_pushes_of(TOKEN);
+            let mut answers = Vec::new();
+            for thing in &things {
+                answers.push(tool.answers(thing, Ask::Count));
+                answers.push(tool.answers(thing, Ask::Claim));
+            }
+            let decided = || things.iter().all(|thing| tool.steps(thing).len() == 2);
+            until(decided, "both decisions of each").await;
+            for thing in &things {
+                another(&object, thing, &format!("theirs-{thing}"), "", "counted");
+            }
+            object.let_pushes_go(TOKEN);
+            let mut left = things.clone();
+            let arrive = async {
+                while !left.is_empty() {
+                    left.retain(|thing| {
+                        let steps = tool.steps(thing);
+                        let arrived = steps.contains(&step("counted", "theirs"));
+                        if arrived {
+                            answers.push(tool.answers(thing, Ask::Withdraw));
+                        }
+                        !arrived
+                    });
+                    tokio::task::yield_now().await;
+                }
+            };
+            tokio::time::timeout(STEP, arrive)
+                .await
+                .expect("the other host's events");
+            for answer in answers {
+                assert_eq!(answered(answer).await.unwrap().len(), 1);
+            }
+        }
+        tool.queues.idle().await;
+        let seen = tool.steps.seen();
+        let mut wrong = Vec::new();
+        for thing in (0..PUSHES).flat_map(|push| (0..THINGS).map(move |at| format!("{push}-{at}")))
+        {
+            let of_thing = format!("a-{thing}: ");
+            let seen: Vec<&str> = (seen.iter())
+                .filter_map(|words| words.strip_prefix(&of_thing))
+                .collect();
+            let stored = format!("stored theirs-a-{thing}, held true");
+            // The request and the event come at one moment, in either order.
+            let orders = [[&*stored, "withdraw"], ["withdraw", &*stored]]
+                .map(|last| [["count", "claim"], ["count", "claim"], last].concat());
+            if !orders.contains(&seen) {
+                wrong.push(seen);
+            }
+        }
+        let all = PUSHES * THINGS;
+        assert!(wrong.is_empty(), "{} of {all}: {wrong:#?}", wrong.len());
+    });
+}
+
+#[test]
+fn later_messages_while_the_overtaken_ones_wait() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let tool = Tool::on(&store, &tasks).await;
+        let [first, second] = overtakes(&object, &tool, "a", "theirs-1").await;
+        let third = tool.answers("a", Ask::Withdraw);
+        tool.queues.news("a".to_string());
+        // The queue of another thing goes on.
+        let other = tool.answers("b", Ask::Count);
+        until(|| tool.steps("b").len() == 1, "the other decision").await;
+        tool.ask("here", Ask::Count).await.unwrap();
+        tokio::time::sleep(HELD).await;
+        assert_eq!(
+            tool.steps.seen(),
+            ["a: count", "a: claim", "b: count", "here: count"]
+        );
+        object.let_pushes_go(TOKEN);
+        for answer in [first, second, third, other] {
+            assert_eq!(answered(answer).await.unwrap().len(), 1);
+        }
+        tool.queues.idle().await;
+        let mut seen = tool.steps.seen().split_off(4);
+        assert_eq!(seen[..2], ["a: count", "a: claim"]);
+        seen[2..].sort();
+        assert_eq!(
+            seen[2..],
+            ["a: news", "a: stored theirs-1, held true", "a: withdraw"]
+        );
+    });
+}
+
+#[test]
+fn a_stop_while_the_overtaken_ones_wait() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let tool = Tool::on(&store, &tasks).await;
+        let [first, second] = overtakes(&object, &tool, "a", "theirs-1").await;
+        let third = tool.answers("a", Ask::Withdraw);
+        tokio::time::sleep(HELD).await;
+        tool.stop().await;
+        for answer in [first, second, third] {
+            assert_eq!(answered(answer).await, Err(Unanswered::Stopped));
+        }
+        assert_eq!(tool.steps.seen(), ["a: count", "a: claim"]);
+    });
+}
+
+#[test]
+fn a_shut_store_while_the_overtaken_ones_wait() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let tool = Tool::on(&store, &tasks).await;
+        let [first, second] = overtakes(&object, &tool, "a", "theirs-1").await;
+        let third = tool.answers("a", Ask::Withdraw);
+        tokio::time::sleep(HELD).await;
+        store.shut().await.unwrap();
+        for answer in [first, second] {
+            assert_eq!(answered(answer).await, Err(Unanswered::Stopped));
+        }
+        assert!(answered(third).await.is_err(), "nobody hears a yes");
+        assert_eq!(tool.steps.seen(), ["a: count", "a: claim"]);
     });
 }

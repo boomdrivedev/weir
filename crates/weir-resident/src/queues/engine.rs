@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use livestore_schema::EventInput;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{mpsc, oneshot, watch, Notify};
 
 use super::confirm::Turned;
 use super::follow::Follower;
@@ -36,7 +36,7 @@ pub(super) fn again_after(failures: u32) -> Duration {
 
 /// The place of a message among its thing's: the order in which messages
 /// came, and among the unfinished acts that one look found, theirs.
-type At = (u64, u32);
+pub(super) type At = (u64, u32);
 
 /// An act of a thing.
 pub(super) type Key<D> = (<D as Decide>::Thing, String);
@@ -77,6 +77,36 @@ pub(super) struct State<D: Decide> {
     feeds: Option<Vec<mpsc::UnboundedSender<Stood<D>>>>,
 }
 
+impl<D: Decide> State<D> {
+    /// What each turn of `thing` rests on that came before `at` and waits for
+    /// the order.
+    fn unconfirmed_before(&self, thing: &D::Thing, at: At) -> Vec<Vec<D::Event>> {
+        let turns = self.unconfirmed.get(thing).into_iter().flatten();
+        turns
+            .filter(|turned| turned.queued.at < at)
+            .filter_map(|turned| turned.rests_on().map(|(_, events)| events))
+            .collect()
+    }
+
+    /// Gives up the places of the acts that `decision` begins, as none of
+    /// its events is known to stand.
+    pub(super) fn release(&mut self, thing: &D::Thing, decision: &Decision<D>) {
+        for step in decision.steps() {
+            if let Step::Begin(_, act) = step {
+                self.acts.remove(&(thing.clone(), act.id().to_string()));
+            }
+        }
+    }
+
+    /// Wakes the queue of `thing`, as a turn of it waits for the order no
+    /// more.
+    pub(super) fn moved(&self, thing: &D::Thing) {
+        if let Some(inbox) = self.inboxes.get(thing) {
+            inbox.moved.notify_one();
+        }
+    }
+}
+
 /// An act that is under way.
 pub(super) enum Slot<D: Decide> {
     /// An act that changes something, until its end is recorded.
@@ -89,12 +119,15 @@ struct Inbox<D: Decide> {
     sender: mpsc::UnboundedSender<Queued<D>>,
     /// Whether news waits in it.
     news: bool,
+    /// Wakes its task, where that waits for an overtaken message, as a
+    /// message comes or a turn waits for the order no more.
+    moved: Arc<Notify>,
 }
 
 /// A message in its queue, or on its way back to it. Its drop leaves its
 /// caller without an answer, which says that the queues stop.
 pub(super) struct Queued<D: Decide> {
-    at: At,
+    pub(super) at: At,
     pub(super) what: What<D>,
     reply: Option<oneshot::Sender<Answer<D>>>,
     /// Whether it is the end of a read.
@@ -171,6 +204,9 @@ pub(super) struct Looked<D: Decide, T> {
 
 /// What a turn found on the state.
 enum Found<D: Decide> {
+    /// The order passed over an earlier turn of the thing, whose message is
+    /// not back in the queue yet.
+    Overtaken,
     /// The acts with no recorded end.
     Unfinished(Vec<Act<D::Job>>),
     /// There is nothing to decide: an unfinished act that has an end since,
@@ -345,8 +381,17 @@ impl<D: Decide> Engine<D> {
     /// Puts `queued` into its thing's queue, at its own place, and starts the
     /// queue's task where none runs. Where the queues stop, it is dropped.
     pub(super) fn enqueue(self: &Arc<Self>, thing: &D::Thing, queued: Queued<D>) {
+        self.enqueue_in(self.state(), thing, queued);
+    }
+
+    /// [`Engine::enqueue`] under a lock that the caller holds already.
+    pub(super) fn enqueue_in(
+        self: &Arc<Self>,
+        mut state: MutexGuard<'_, State<D>>,
+        thing: &D::Thing,
+        queued: Queued<D>,
+    ) {
         let is_news = queued.is_news();
-        let mut state = self.state();
         if self.stops() {
             return;
         }
@@ -357,31 +402,39 @@ impl<D: Decide> Engine<D> {
             inbox.news |= is_news;
             // Its task takes the inbox away under this lock before it ends.
             let _ = inbox.sender.send(queued);
+            inbox.moved.notify_one();
             return;
         }
         let (sender, inbox) = mpsc::unbounded_channel();
+        let moved = Arc::new(Notify::new());
         let _ = sender.send(queued);
         state.inboxes.insert(
             thing.clone(),
             Inbox {
                 sender,
                 news: is_news,
+                moved: moved.clone(),
             },
         );
         drop(state);
-        self.spawn(self.clone().queue(thing.clone(), inbox));
+        self.spawn(self.clone().queue(thing.clone(), inbox, moved));
     }
 
     /// The task of one thing's queue: one turn after another, until no
     /// message is left or the queues stop.
+    ///
+    /// A message that comes after one that the order passed over is not
+    /// decided until that one is back. It keeps its place meanwhile, and the
+    /// task waits for the next message or for the end of a turn's wait.
     async fn queue(
         self: Arc<Self>,
         thing: D::Thing,
         mut inbox: mpsc::UnboundedReceiver<Queued<D>>,
+        moved: Arc<Notify>,
     ) {
         let mut waiting: BTreeMap<At, Queued<D>> = BTreeMap::new();
         loop {
-            let next = {
+            let (next, earlier) = {
                 let mut state = self.state();
                 while let Ok(queued) = inbox.try_recv() {
                     waiting.insert(queued.at, queued);
@@ -393,7 +446,10 @@ impl<D: Decide> Engine<D> {
                                 inbox.news = false;
                             }
                         }
-                        queued
+                        // Under the lock that emptied the inbox, so each
+                        // overtaken message is here or among the messages.
+                        let earlier = state.unconfirmed_before(&thing, queued.at);
+                        (queued, earlier)
                     }
                     _ => {
                         state.inboxes.remove(&thing);
@@ -401,13 +457,37 @@ impl<D: Decide> Engine<D> {
                     }
                 }
             };
-            self.turn(&thing, next).await;
+            let Some(overtaken) = self.turn(&thing, next, earlier).await else {
+                continue;
+            };
+            if !overtaken.is_news() || self.keeps_news(&thing) {
+                waiting.insert(overtaken.at, overtaken);
+            }
+            tokio::select! {
+                biased;
+                () = self.tasks.token().cancelled() => {}
+                () = moved.notified() => {}
+            }
         }
     }
 
+    /// Marks that news of `thing` waits again, or answers no where later news
+    /// waits already and stands for it.
+    fn keeps_news(&self, thing: &D::Thing) -> bool {
+        let mut state = self.state();
+        let inbox = state.inboxes.get_mut(thing);
+        inbox.is_some_and(|inbox| !std::mem::replace(&mut inbox.news, true))
+    }
+
     /// One turn: the message `queued` decided on the thing's state, and its
-    /// events written.
-    async fn turn(self: &Arc<Self>, thing: &D::Thing, queued: Queued<D>) {
+    /// events written. Gives the message back undecided where the order passed
+    /// over one of the turns that rest on `earlier`.
+    async fn turn(
+        self: &Arc<Self>,
+        thing: &D::Thing,
+        queued: Queued<D>,
+        earlier: Vec<Vec<D::Event>>,
+    ) -> Option<Queued<D>> {
         if queued.is_news() {
             self.probe.at(StopPoint::BeforeNews).await;
         }
@@ -416,19 +496,22 @@ impl<D: Decide> Engine<D> {
             .as_ref()
             .is_some_and(|late| late.load(Ordering::Relaxed))
         {
-            return;
+            return None;
         }
         if let What::Message(message) = &queued.what {
             if let Message::Unfinished(act) = &**message {
                 let key = (thing.clone(), act.id().to_string());
                 if self.state().acts.contains_key(&key) {
-                    return;
+                    return None;
                 }
             }
         }
-        let looked = match self.found(thing, &queued).await {
+        let looked = match self.found(thing, &queued, earlier).await {
             Ok(looked) => looked,
-            Err(words) => return self.failed(thing, queued, words),
+            Err(words) => {
+                self.failed(thing, queued, words);
+                return None;
+            }
         };
         let mut turned = Turned {
             answer: Ok(Decision::new()),
@@ -440,6 +523,7 @@ impl<D: Decide> Engine<D> {
             queued,
         };
         let (answer, unfinished) = match looked.found {
+            Found::Overtaken => return Some(turned.queued),
             Found::Unfinished(acts) => {
                 for (place, act) in (1..).zip(acts) {
                     let mut unfinished =
@@ -447,26 +531,28 @@ impl<D: Decide> Engine<D> {
                     unfinished.at = (turned.queued.at.0, place);
                     self.enqueue(thing, unfinished);
                 }
-                return;
+                return None;
             }
             Found::Nothing => {
                 // An end that an earlier try wrote is recorded once it stands.
                 if turned.queued.is_end() {
                     self.confirm(thing, turned);
                 }
-                return;
+                return None;
             }
             Found::Decided { answer, unfinished } => (answer, unfinished),
         };
         match answer {
             // An end is a fact, so a refusal of it is a turn that failed.
             Err(refusal) if turned.queued.is_end() => {
-                return self.failed(thing, turned.queued, refusal.to_string());
+                self.failed(thing, turned.queued, refusal.to_string());
+                return None;
             }
             Err(refusal) => turned.answer = Err(refusal),
             Ok(written) => {
                 if let Err(words) = self.reserve(thing, &written.decision, &unfinished) {
-                    return self.failed(thing, turned.queued, words);
+                    self.failed(thing, turned.queued, words);
+                    return None;
                 }
                 turned.last = written
                     .own
@@ -484,19 +570,21 @@ impl<D: Decide> Engine<D> {
                 if let Err((words, unheld)) =
                     self.write(&turned.queued, written.host, written.own).await
                 {
-                    self.release(thing, &written.decision);
+                    self.state().release(thing, &written.decision);
                     if unheld {
                         // The events may be written, and then the acts that
                         // they begin have no recorded end.
                         turned.queued.unheld = Some(turned.events);
                         self.recover(thing.clone());
                     }
-                    return self.failed(thing, turned.queued, words);
+                    self.failed(thing, turned.queued, words);
+                    return None;
                 }
                 turned.answer = Ok(written.decision);
             }
         }
         self.confirm(thing, turned);
+        None
     }
 
     /// Writes a decision's events, those for the host's store first. Gives
@@ -540,12 +628,20 @@ impl<D: Decide> Engine<D> {
         self: &Arc<Self>,
         thing: &D::Thing,
         queued: &Queued<D>,
+        earlier: Vec<Vec<D::Event>>,
     ) -> Result<Looked<D, Found<D>>, String> {
         let what = queued.what.clone();
         let of_read = queued.of_read;
         let unheld = queued.unheld.clone();
         let of = thing.clone();
         self.look(thing, move |engine, tables, state| {
+            // The state was read before this, so where each earlier turn
+            // still stands here, it stood in the state too.
+            for events in &earlier {
+                if !engine.records.applied(tables, &of, events)? {
+                    return Ok(Found::Overtaken);
+                }
+            }
             engine.finds(&of, tables, state, &what, of_read, unheld.as_deref())
         })
         .await
@@ -758,17 +854,6 @@ impl<D: Decide> Engine<D> {
         let slots = begins.into_iter().map(|key| (key, Slot::Begun));
         state.acts.extend(slots);
         Ok(())
-    }
-
-    /// Gives up the places of the acts that `decision` begins, as none of
-    /// its events is known to stand.
-    pub(super) fn release(&self, thing: &D::Thing, decision: &Decision<D>) {
-        let mut state = self.state();
-        for step in decision.steps() {
-            if let Step::Begin(_, act) = step {
-                state.acts.remove(&(thing.clone(), act.id().to_string()));
-            }
-        }
     }
 
     /// The end that `queued` is has been recorded, so its act runs no more.

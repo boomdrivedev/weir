@@ -210,6 +210,26 @@ Where a thing's events stand on sync and another writer's event came first, so t
 - **WHEN** a thing's events stand on commit, an act has begun, and the object orders another host's event before the act's
 - **THEN** the act runs once, and the next decision reads a state that holds the other host's event
 
+### Requirement: No later message goes before an overtaken one
+
+From the moment that the tables passed over a decision of a thing until its message is back in its place, weir SHALL decide no later message of that thing, of any kind, the other writer's own event among them. The queue of another thing SHALL NOT wait for it. Where the order never comes, a stop of the queues or the shut of the store SHALL end the wait, and no caller that waits SHALL get a yes.
+
+#### Scenario: A later request as another writer's event arrives
+- **WHEN** two requests of a thing are decided and written, the object orders another host's event before both, and a third request comes as that event reaches the tables
+- **THEN** the function gets the first two requests again in their order, before it gets the third request or the other host's event
+
+#### Scenario: Later messages while the overtaken ones wait
+- **WHEN** the tables have passed over two decisions of a thing whose events still wait for the order, and a request and news of that thing and a request of another thing come
+- **THEN** the other thing's request is decided at once, and the function gets the later request, the news and the other host's event only after it got both overtaken requests again
+
+#### Scenario: A stop while the overtaken ones wait
+- **WHEN** the queues stop while two overtaken requests of a thing wait for the order and a third request waits behind them
+- **THEN** the stop ends, and each of the three callers hears that the queues stopped
+
+#### Scenario: A shut store while the overtaken ones wait
+- **WHEN** the store shuts while two overtaken requests of a thing wait for the order and a third request waits behind them
+- **THEN** no caller gets a yes, and the function gets none of the three requests again
+
 ### Requirement: A decision with no event waits for the events that it rests on
 
 Where a thing's events stand on sync and a decision writes nothing, weir SHALL look whether the state that it was decided on holds an event of the thing that the cloud has not ordered. Where it does, the answer, the refusal and each read of the decision SHALL wait until that event is ordered. Where that event fell, weir SHALL hand the message to the function again, on the state that the order left. Where the state holds none, weir SHALL wait for nothing.
