@@ -30,10 +30,10 @@
 
 See proposal.md for why. The design rests on these claims:
 
-- `weir-resident-gives-each-tool-its-queues-and-runs-its-acts@b5a1fe513521`
+- `weir-resident-gives-each-tool-its-queues-and-runs-its-acts@3b29720a7352`
 - `a-call-that-can-wait-never-holds-a-queue@86cf773b3995`
 - `an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated@a7a4a351f5bc`
-- `the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it@5215e8e4ac61`
+- `the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it@b9d4bdbf4131`
 - `news-from-outside-wakes-a-tool-and-decides-nothing@7655cc680ce2`
 - `a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate@1e0c7dab7153`
 - `each-repositorys-queues-move-apart@d56c6f0e737b`

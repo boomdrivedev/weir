@@ -7,7 +7,7 @@ acts on the world for each. weir-resident gives its tasks, its stop and its
 bounded calls, but no queue for a thing and no way to run an act beside it.
 Two tools wrote both for themselves, in two ways, and in both a slow call
 held the queue that started it.
-`weir-resident-gives-each-tool-its-queues-and-runs-its-acts@b5a1fe513521`
+`weir-resident-gives-each-tool-its-queues-and-runs-its-acts@3b29720a7352`
 puts them in weir-resident, once for each tool.
 
 ## What Changes
