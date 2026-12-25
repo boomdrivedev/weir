@@ -1,0 +1,111 @@
+# Spec Delta
+
+## Purpose
+
+What weir looks for in each event beside what the cloud checks: a path of the computer, a secret, and what the event's tool adds. It also holds that no event reaches a store by a way that passes the check by.
+
+## ADDED Requirements
+
+### Requirement: An event that holds a secret is refused
+
+weir SHALL refuse an event where any text of its arguments, at any depth, or any key of an object in them holds a secret, as `clean-words` finds one. The refusal SHALL name the event and the field and SHALL say that it holds a secret.
+
+#### Scenario: A secret in a field
+- **WHEN** a tool commits `v1.NoteWritten` whose `text` holds a token after an issuer's prefix
+- **THEN** weir refuses it, naming `v1.NoteWritten`, the field `/text` and that it holds a secret, and the store holds no event of the commit
+
+#### Scenario: A secret inside a list
+- **WHEN** the second item of a list `lines` in an event's arguments holds a token
+- **THEN** weir refuses the event, naming the field `/lines/1`
+
+#### Scenario: A secret as a key
+- **WHEN** a map `labels` in an event's arguments has a token as a key
+- **THEN** weir refuses the event, naming the field `/labels`, and the refusal does not hold the key
+
+### Requirement: An event that holds a path of the computer is refused
+
+weir SHALL refuse an event where any text of its arguments, at any depth, or any key of an object in them holds a path of the computer, as `clean-words` finds one, but in a field that its tool names for a path. The refusal SHALL name the event and the field and SHALL say that it holds a path.
+
+#### Scenario: A path in a field
+- **WHEN** a tool commits `v1.NoteWritten` whose `text` holds an absolute path
+- **THEN** weir refuses it, naming `v1.NoteWritten`, the field `/text` and that it holds a path of the computer
+
+#### Scenario: Cleaned words
+- **WHEN** a tool cleans words that hold an absolute path and a token, and commits `v1.NoteWritten` with them as its `text`
+- **THEN** the store holds the note
+
+### Requirement: A tool names the fields that may hold a path
+
+A tool SHALL be able to name, at the opening of a store, the fields of its events that may hold a path of the computer, each by its event and its place, with `*` for each item of a list or each value of a map. weir SHALL still refuse a secret there.
+
+#### Scenario: A named field
+- **WHEN** a tool opens a store that never syncs, names `/folder` of `v1.PlaceMade` for a path, and commits that event with a path in `/folder`
+- **THEN** the store holds the event
+
+#### Scenario: A path beside a named field
+- **WHEN** the same tool commits the event with a path in `/title`
+- **THEN** weir refuses it, naming the field `/title`
+
+#### Scenario: A secret in a named field
+- **WHEN** the same tool commits the event with a token in `/folder`
+- **THEN** weir refuses it, naming the field `/folder` and that it holds a secret
+
+### Requirement: Only a store that never syncs may hold a path
+
+weir SHALL refuse an opening that names a field for a path and also gives a way to sync, through `host.toml` or of the tool's own, whether or not the store syncs now. The refusal SHALL name the store, and nothing SHALL be opened.
+
+#### Scenario: A store that can sync
+- **WHEN** a tool opens a store with a path to `host.toml` and names a field for a path
+- **THEN** the opening is refused, naming the store, and the store's folder is not made
+
+### Requirement: A tool names the fields that hold an identifier
+
+A tool SHALL be able to name the fields that hold an identifier, such as a key, a digest or a signature. In those weir SHALL refuse every form of secret but the mixed run, which such a value can look like. weir SHALL name the roots of its own loss entry so itself.
+
+#### Scenario: A revision, an id and a fingerprint
+- **WHEN** a tool that names no field commits an event that holds a revision, a UUID and a labelled SHA-256 fingerprint
+- **THEN** the store holds the event
+
+#### Scenario: A digest in a named field
+- **WHEN** a tool names `/root` of an event for an identifier, and commits the event with a digest in base64 there
+- **THEN** the store holds the event
+
+#### Scenario: A token in a named field
+- **WHEN** the same tool commits the event with a token after an issuer's prefix in `/root`
+- **THEN** weir refuses it, naming the field `/root`
+
+#### Scenario: A loss entry of weir's
+- **WHEN** a tool that names no field opens a restored history that lost events
+- **THEN** the store holds the loss entry with both its roots
+
+### Requirement: A tool adds its own checks
+
+A tool SHALL be able to give a check of its own at a store's opening. weir SHALL ask it of each event that passed every check of weir's, before the store takes any event of the commit. Where it refuses an event, weir SHALL refuse the commit, naming the event and the check's field and reason. The field and the reason SHALL be words that the tool's program fixes, so neither can hold a value.
+
+#### Scenario: A tool's own bound
+- **WHEN** a tool gives a check that refuses more than two items in `/lines`, and commits an event with three
+- **THEN** weir refuses it, naming the event, the field `/lines` and the tool's reason, and the store holds no event of the commit
+
+#### Scenario: An event that weir refuses
+- **WHEN** the same tool commits an event with three items in `/lines` and a token in `/text`
+- **THEN** weir refuses it for the secret, and the tool's check is not asked
+
+### Requirement: No event reaches a store unchecked
+
+Every write of an event through weir SHALL pass the one check: a decision's events, an event of no thing that a tool commits, a caller's commit on the socket, and weir's own loss entry. weir SHALL give a tool no call that hands out LiveStore's own store or leader, since each of them can write.
+
+#### Scenario: A caller's commit on the socket
+- **WHEN** a caller commits an event whose `text` holds a token on the resident's socket
+- **THEN** it is refused with the code `unfit`, the event's place, its name and the field `/text`, and the store holds no new event
+
+#### Scenario: A program outside weir
+- **WHEN** a program built against weir as a tool is asks an open store for LiveStore's store or its leader, names weir's checked events, or hands weir a query of a type of its own
+- **THEN** the program does not build for each of the four, and the same program without that line builds
+
+### Requirement: No refusal holds a value
+
+The text and the debug form of each refusal of an event SHALL hold the event's name, the field and the reason, and no part of any argument's value or of a key that is refused.
+
+#### Scenario: Any refused event
+- **WHEN** a property test puts a token or a path at any place of an event's arguments, as a text or as a key, and commits it
+- **THEN** weir refuses it, and neither the refusal's text nor its debug form holds the token or the path
