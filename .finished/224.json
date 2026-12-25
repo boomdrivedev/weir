@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 224,
+  "branch": "bolt/weir-checks-each-event-before-a-store-takes-it",
+  "head": "7212749a59b80cb8688063e2a2bfe153f1a5c1d3",
+  "from": {
+    "agent": "change/only-a-checked-event-reaches-a-store",
+    "worktree": "change/only-a-checked-event-reaches-a-store",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--only-a-checked-event-reaches-a-store",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-25T23:36:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "c3b0ece4021a485d4f919ac1047687480296727e",
+    "on": "a4e18ab84b5519b263ffb596808d9444bb1cdd3f",
+    "submissions": [
+      224
+    ]
+  },
+  "result": "passed",
+  "landed_as": "79eace2b7968e134b33f854340535620514f5eb1",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 489000,
+  "span": "00-8c3682323ff03bb2d38fc353d081577f-92dd21f37af343af-01"
+}
