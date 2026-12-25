@@ -12,6 +12,10 @@ use tokio_util::sync::CancellationToken;
 
 /// One of the four points at which a test kills a tool's queues.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::enum_variant_names,
+    reason = "each point is named by what it comes before, as the restart cases name them"
+)]
 pub enum StopPoint {
     /// The function answered a message that is no act's end, and none of
     /// its events is committed.
