@@ -1,0 +1,7 @@
+# 23:00 and 23:30 on Thursday 2026-10-29 come twice in Cairo, whose clock
+# falls back at midnight, and are named at their first pass alone.
+satisfies = [59]
+schedule = "0,30 23 * * THU"
+last_run = "2026-10-29T23:30:00+03:00"
+now = "2026-10-29T23:59:00+02:00[Africa/Cairo]"
+due = false

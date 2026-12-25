@@ -1,0 +1,7 @@
+# A schedule of every hour goes on at the next time it names: 03:00, after
+# the skip of 2026-03-08 in New York.
+satisfies = [59]
+schedule = "*/30 * * * *"
+last_run = "2026-03-08T01:30:00-05:00"
+now = "2026-03-08T03:00:00-04:00[America/New_York]"
+due = true
