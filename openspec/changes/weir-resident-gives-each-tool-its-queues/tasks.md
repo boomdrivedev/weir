@@ -19,7 +19,7 @@ their tests building. Each commit is made with `PREK_ALLOW_NO_CONFIG=1` set.
 
 ## 2. Settled events
 
-- [ ] 2.1 `OpenStore::settled` waits as design decision 3 says. `crates/weir-resident/src/tests/settled.rs` holds the five scenarios of `store-sync-health`. Those with an object use the kit's fake cloud, its `hold_pushes_of` and `let_pushes_go`, on a runtime with a real clock, as `src/tests/ahead.rs` does. True when `devenv shell -- sluice exec bolt/weir-gives-each-tool-its-queues -- moon run resident:test-files -- tests::settled` passes.
+- [x] 2.1 `OpenStore::settled` waits as design decision 3 says. `crates/weir-resident/src/tests/settled.rs` holds the five scenarios of `store-sync-health`. Those with an object use the kit's fake cloud, its `hold_pushes_of` and `let_pushes_go`, on a runtime with a real clock, as `src/tests/ahead.rs` does. True when `devenv shell -- sluice exec bolt/weir-gives-each-tool-its-queues -- moon run resident:test-files -- tests::settled` passes.
 
 ## 3. The queue of a thing
 

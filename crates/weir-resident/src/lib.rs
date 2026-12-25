@@ -33,6 +33,8 @@
 //!   needs the store's source waits for its copy to catch up, within the
 //!   bound that it names, and the opening waits for no pull
 //!   (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+//!   A tool waits too until its store's events have their place in its
+//!   object's order, whatever number each has by then.
 //!   A tool reads the
 //!   events of its store's log by name, in the log's order, whatever
 //!   tables its schema keeps. Each store holds the table `build`, with no
@@ -193,6 +195,7 @@ pub mod registry_statement;
 pub mod restored;
 pub mod run;
 pub mod serve;
+mod settled;
 pub mod store;
 pub mod sync;
 pub mod tasks;

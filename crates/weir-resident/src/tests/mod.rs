@@ -52,6 +52,8 @@ mod restored;
 mod run;
 #[cfg(feature = "kit")]
 mod serve;
+#[cfg(feature = "kit")]
+mod settled;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;

@@ -195,7 +195,7 @@ pub const COMMIT_ENDS_WITHIN: Duration = Duration::from_secs(5);
 /// How often a commit looks again at the store's session while the leader
 /// holds its events and the session, which follows the leader in the
 /// process with no event of its own, does not yet.
-const FOLLOWS_EVERY: Duration = Duration::from_millis(1);
+pub(crate) const FOLLOWS_EVERY: Duration = Duration::from_millis(1);
 
 /// How long shutdown waits for LiveStore to release the store's databases
 /// and its lock on the event log, and how long an opening waits for that
