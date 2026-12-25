@@ -1,0 +1,11 @@
+[package]
+name = "weir-decide"
+description = "The types that a tool's deciding function takes and answers, for each thing that the tool decides on: the thing's state and one message, a request, an act's end, an act with no recorded end, another writer's event or news, and the decision of it, the events to write and the acts to run, each act with its id, its timeout and the limit that it counts against; it needs no other package, so a tool's deciding crate takes no runtime, network client, git binding or database binding with it"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

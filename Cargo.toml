@@ -83,6 +83,10 @@
 #                          source-tree.sh, which gives the same id for a
 #                          flake's source inside a Nix build, with no
 #                          dependency
+#   crates/weir-decide     the types that a tool's deciding function takes
+#                          and answers: a message of a thing, and the
+#                          events to write and the acts to run, with no
+#                          dependency
 #   crates/weir-command    the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 #   crates/weir            the `weir` program, which hands the command line
@@ -113,6 +117,7 @@ members = [
   "crates/weir-tree",
   "crates/weir-duration",
   "crates/weir-git-tree",
+  "crates/weir-decide",
 ]
 
 [workspace.package]
