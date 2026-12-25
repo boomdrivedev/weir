@@ -120,8 +120,14 @@ fn words_that_hold_no_secret() {
         "eyJhbGciOiJIUzI1NiJ9".to_string(),
         "-----BEGIN CERTIFICATE-----".to_string(),
         "a-branch-with-a-name-of-more-than-32-characters".to_string(),
+        "sk-ecdsa-sha2-nistp256@openssh.com".to_string(),
+        "the key is sk-ssh-ed25519-cert-v01@openssh.com".to_string(),
     ] {
         assert_eq!(find(&words), None, "{words}");
+    }
+    // The name of a public key's form opens a token anywhere else.
+    for token in ["sk-ecdsa-sha2-nistp256", "sk-ssh-ed25519x@openssh.com"] {
+        assert_eq!(find(token), Some(Held::Secret), "{token}");
     }
     // A longer value after the label is no fingerprint.
     let longer = format!("SHA256:{fingerprint}{fingerprint}");

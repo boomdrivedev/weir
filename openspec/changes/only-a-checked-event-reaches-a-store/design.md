@@ -89,7 +89,8 @@ A **secret** is one of these. A run is letters, digits, `_` and `-`.
 | Mixed run | a run of 32 or more with upper case, lower case and a digit, but in a fingerprint |
 
 These pass, and a table of cases holds each: a revision in hexadecimal, a UUID,
-and a fingerprint, which is `SHA256:` or `sha256:` and at most 44 characters of
+OpenSSH's name of a security key's public key or its certificate, such as
+`sk-ecdsa-sha2-nistp256@openssh.com`, and a fingerprint, which is `SHA256:` or `sha256:` and at most 44 characters of
 base64. A longer value after that label is no fingerprint.
 
 A **path** opens a word: `/` and a name, `~/`, `~user/`, or `file:/` in any

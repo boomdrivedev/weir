@@ -29,6 +29,18 @@ const PREFIXES: [&str; 23] = [
     "rk_live_",
 ];
 
+/// OpenSSH's names of a security key's public key and of its certificate, each
+/// before [`OPENSSH`]. They open as an issuer's token does.
+const PUBLIC_KEYS: [&str; 4] = [
+    "sk-ecdsa-sha2-nistp256",
+    "sk-ecdsa-sha2-nistp256-cert-v01",
+    "sk-ssh-ed25519",
+    "sk-ssh-ed25519-cert-v01",
+];
+
+/// What ends each name of [`PUBLIC_KEYS`].
+const OPENSSH: &str = "@openssh.com";
+
 /// The fewest characters of a token after its prefix or after `bearer`.
 const TOKEN: usize = 16;
 
@@ -78,8 +90,12 @@ pub(crate) fn known_forms(words: &str) -> Vec<Range<usize>> {
     found
 }
 
-/// The token of an issuer that `run` opens.
+/// The token of an issuer that `run` opens. The name of a security key's
+/// public key is none.
 fn issuers_token(words: &str, run: &Range<usize>) -> Option<Range<usize>> {
+    if PUBLIC_KEYS.contains(&&words[run.clone()]) && words[run.end..].starts_with(OPENSSH) {
+        return None;
+    }
     PREFIXES.iter().find_map(|prefix| {
         words[run.start..].starts_with(prefix).then_some(())?;
         let from = run.start + prefix.len();
