@@ -15,8 +15,8 @@ Where a failure's place in the value has a key that holds a secret or a path of 
 The writer's check SHALL take the files, a name and a value as the check does. Where a closed object of the value, at any depth that the read walks, holds a property that the file does not name, it SHALL refuse the value with the JSON Pointer of each such property, in order. Where a property's name itself holds a secret or a path of the computer, it SHALL give the object's place instead. Otherwise it SHALL answer as the check does.
 
 #### Scenario: Properties at two depths
-- **WHEN** the writer's check holds a value with a property `colour` that the file lacks, and one `size` that the file lacks inside the second object of a list `lines`
-- **THEN** it refuses the value with the places `/colour` and `/lines/1/size`
+- **WHEN** the writer's check holds a value with a property `colour` that the file lacks, and one `size` that the file lacks inside the second object of a list `links`
+- **THEN** it refuses the value with the places `/colour` and `/links/1/size`
 
 #### Scenario: A name that is a secret
 - **WHEN** the value holds a property that the file lacks, whose name is a token

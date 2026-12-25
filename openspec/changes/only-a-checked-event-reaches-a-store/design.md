@@ -7,6 +7,8 @@
 | `weir-words` | The crate of the patterns and the cleaning; it has no dependency. |
 | `find` | The call that says what words hold: a path of the computer, a secret, or neither. |
 | `Held` | What `find` found: `Path`, `Secret`, or `MixedRun`, the one form of secret that an identifier can look like. |
+| `holds` | The call that says whether words hold one named form of `Held`, whatever else they hold. |
+| `opens_at_a_root` | The call that says whether a word opens with a folder of a computer's root, such as `/etc/`. |
 | `clean` | The call that puts a stand-in for each path and each secret. |
 | `Known` | What a caller tells `clean`: its folders, each with its `Folder`, and secrets of its own. |
 | `Folder` | The stand-in of a known folder: `Home`, `Place` or `Repository`. |
@@ -17,8 +19,10 @@
 | `OwnCheck` | The trait of a tool's own check of an event. |
 | `Fault` | What such a check answers: a field and a reason, both fixed words of the program. |
 | `CheckedEvents` | Events that passed the check for one store; only the check makes it. |
+| `Spoken` | A store as the cloud speaks it: its event names, its check of the arguments and the field that names each event's maker. |
 | `Log` | An open store's log and sync state, to read alone. |
 | `ReadQuery` | weir's closed trait of the LiveStore queries that a tool can hand it. |
+| `writer` | The LiveStore client that committed an event, as `Numbered` and `Position` of `weir-delivery` name it. |
 | `cause` | The tool's answer to which request an event is of, by the request's id. |
 | `answered` | The tool's read of the events that its tables applied under a request's id. |
 | `Event::write` | The generated way in for a writer, from a name and JSON. |
@@ -42,7 +46,7 @@ See proposal.md for why. The design rests on these claims:
 - `weirs-test-code-names-no-tool-either@eefaa714b65f`
 - `a-change-that-leaves-a-part-of-a-design-out-plans-that-part@202a00f68a45`
 
-What stands today:
+What the change starts from, at its base `a4e18ab84`:
 
 - `check.rs` checks size, name, arguments and maker. `OpenStore::commit` and
   the served `commit_at` call it. Nothing looks for a path or a secret.
@@ -74,7 +78,25 @@ a gate task that looks for these mistakes, which
 
 ### 1. The patterns are a crate with no dependency
 
-`crates/weir-words` holds `find` and `clean`. A tool's deciding crate cleans
+`crates/weir-words` holds the patterns and the cleaning:
+
+```rust
+pub enum Held { Secret, MixedRun, Path }
+pub fn find(words: &str) -> Option<Held>;
+pub fn holds(words: &str, held: Held) -> bool;
+pub fn holds_folder(words: &str, folder: &str) -> bool;
+pub fn opens_at_a_root(word: &str) -> bool;
+pub fn shown_place<'a, F: AsRef<str>>(at: &'a str, folders: &[F]) -> &'a str;
+pub fn clean(words: &str, known: &Known<'_>) -> Cleaned;
+
+pub struct Known<'a> {
+    pub folders: &'a [(&'a str, Folder)],
+    pub secrets: &'a [&'a str],
+}
+pub struct Cleaned { pub words: String, pub changed: bool }
+```
+
+`find` gives the first form that the words hold, in the order of `Held`. A tool's deciding crate cleans
 words before it makes an event, and it can take no runtime. `weir-instance` and
 `weir-resident` take the same crate. So the split keeps decision logic apart,
 the case that `a-crate-is-split-only-where-a-measured-edit-rebuilds-less`
@@ -125,7 +147,9 @@ check refuses an event that holds it. A folder of a single name, such as
 `/root`, is a part of ordinary names too, such as `fix/root-cause` and
 `https://host/root/repo`. So it counts only where a word can begin before it and
 its name ends behind it. A word can begin after any mark but `.`, `~`, a
-stand-in, and one slash behind a colon. `clean` also puts `<path>` for a longer
+stand-in, and one slash behind a colon. `holds_folder` holds to this rule: a
+folder of two or more names counts wherever it stands, and a `/` at the end of
+the folder's path does not matter. `clean` also puts `<path>` for a longer
 name in such a place, as `@/rootfs`, since a cut of it could leave the folder.
 
 `clean(words, &Known)` replaces the caller's secrets, longest first, then the
@@ -135,7 +159,8 @@ hold a folder's path. A longer name beside a known folder, such as `/Users/adam`
 beside `/Users/ada`, is another folder, and `<path>` stands for its whole path.
 It repeats until `find` finds nothing and the words hold nothing that the caller
 named, at most 4 times, and else gives `<secret>` for the whole. Each round
-searches the words for fingerprints once, however many paths they hold. It cuts nothing. A tool that cuts does so after the clean. No form can
+searches the words for fingerprints the same few times, however many paths they
+hold. It cuts nothing. A tool that cuts does so after the clean. No form can
 come to be when an end is cut off, and the property test holds that.
 
 The stand-ins are fixed. A free stand-in could itself be a path.
@@ -160,7 +185,21 @@ the two of the tools.
 
 ### 2. The check of one event
 
-`check.rs` checks in this order, and gives the first failure:
+```rust
+pub fn check(spoken: &Spoken, fields: &Fields, lost: Option<&str>,
+    client_id: &str, principal: Option<&str>, name: &str, args: &Value)
+    -> Result<(), Unfit>;
+
+pub struct Spoken {
+    pub names: &'static [&'static str],
+    pub check: fn(&str, &Value) -> Result<(), Refused>,
+    pub makers: &'static [(&'static str, &'static str)],
+}
+```
+
+`lost` is the name of the event that records a restored history's loss, where
+the tool names one. `check.rs` checks in this order, and gives the first
+failure:
 
 1. the size;
 2. the name, one that the cloud speaks for the store;
@@ -171,22 +210,24 @@ the two of the tools.
 6. the tool's own check.
 
 The search comes before the arguments, since a refusal of the arguments gives
-a place by its keys, and a key can hold a secret. The object's three checks keep
-their order.
+a place by its keys, and a key can hold a secret. The checks that the
+store's object makes keep the object's order.
 
 `Unfit` gains `Secret { field }`, `Path { field }`, `Own { field, why }` and
 `OtherStore { store }`. A field is a JSON Pointer. A key that is refused gives
 the pointer of its object. A pointer is shown up to the first key in which
 `find` finds anything or that holds a folder of `fields`, by
-`weir_words::shown_place`. The places that the store's check of the arguments
+`weir_words::shown_place(at, folders)`. The places that the store's check of the arguments
 gives are shown so too. `weir-instance` shows the places of its failures by the
-patterns alone, since it knows no folder. Each `Display` names the field and the reason
-alone.
+patterns alone, with no `folders`, since it knows none. Each `Display` names the
+field and the reason alone.
 
 ### 3. What a tool says at the opening
 
 `Opening` gains one public field, `fields: Fields`. `Opening::new` and
-`Opening::ledger` set it empty, so their callers do not change.
+`Opening::ledger` set it empty. `weir_ledger::opening` sets it to
+`weir_ledger::fields()`, which names each field of the ledger's events that holds
+a key, a credential id, a signature, a root, a checkpoint or a nonce.
 
 ```rust
 #[derive(Clone, Default)]
@@ -214,13 +255,16 @@ in its `OwnCheck`, which can keep state behind its `&self`. It looks there too
 for a folder that it learns of after the opening. `folders` holds those that it
 knows at the opening, such as its user's home, which holds most others.
 
-In a field of `identifiers`, a word of 43 or more characters of base64 is no
-path, though it can open with a slash. One that opens with a folder of a
-computer's root is a path. A long name with a digit, such as a test's, is a mixed
+In a field of `identifiers`, a word of 43 or more characters of base64, with a
+small letter, a capital and a digit, is no path, though it can open with a
+slash. Nor is a line of base64, however short, in an armored block, between
+`-----BEGIN ` and the next line that opens with `-----`. One that opens with a
+folder of a computer's root is a path in both. A folder of `folders` is refused
+there too. A long name with a digit, such as a test's, is a mixed
 run, so its field belongs there.
 
 An opening with `paths` that also has `attached` or `given` is refused with a
-new `OpenError`, before a folder is made. A store that does not sync today can
+new `OpenError::PathsSync { store }`, before a folder is made. A store that does not sync today can
 sync tomorrow, and it then sends what it holds. So the way to sync decides, not
 whether `host.toml` names the drive now.
 
@@ -234,33 +278,36 @@ as identifiers itself, since a root in base64 is a mixed run.
 
 ### 4. Only a checked event can be written
 
-`CheckedEvents` has private fields and lives in `check.rs`. It holds the inputs
-and the id of the store that they passed for. Its one maker takes the open store
-and the events. The two calls of `store.rs` that reach LiveStore take
-`CheckedEvents` and nothing else, and refuse one of another store.
+`CheckedEvents<'a, E>` is private to the crate and lives in `check.rs`. It holds
+the events and a borrow of the open store that they passed for. Its one maker,
+`CheckedEvents::of(store, events)`, checks each event in order and gives the
+first that fails. A tool's commit is `CheckedEvents::write`, which writes to the
+store that it holds, so events never go to a store that they were not checked
+for. `commit_at` numbers its batch from a `CheckedEvents` alone.
 
 - `OpenStore::commit(Vec<EventInput>)` keeps its form. It checks and then
   writes. It is the one writer for an event of no thing.
 - `commit_at`, the socket's commit, and the loss entry go the same way.
-- `store()` and `leader()` become private to the crate.
+- `store()` and `leader()` are private to the crate.
 
 **The compile-fail case.** The doc of the module `check` holds one short program
 that opens a store, commits and reads, and builds. Beside it stand four that are
-the same but for one line, each marked `compile_fail`: the store, the leader, the
+the same but for one thing, each marked `compile_fail`: the store, the leader, the
 name `CheckedEvents`, and a `Queryable` of the program's own handed to `watch`.
 `compile_fail` passes for any fault, so the first program is what shows that the
-one line is the fault. `weir-resident` turns `doctest` on for them. Its two
+one thing is the fault. `weir-resident` turns `doctest` on for them. Its two
 examples marked `ignore` stay so.
 
 A tool reads through two values:
 
 | Value | Reads |
 |---|---|
-| `Tables`, as today | rows by SQL and by a LiveStore query |
+| `Tables`, from `OpenStore::tables()` | rows by SQL and by a LiveStore query |
 | `Log`, from `OpenStore::log()` | `events(&EventQuery)`, LiveStore's own query by numbers and names; `rows(sql, binds)` over the log; `sync_state()`, LiveStore's watch of the heads and of what waits |
 
 `Log::rows` prepares the statement and refuses it unless SQLite says that it
-only reads. The tools' uses of the two calls, read at their `main`, are these
+only reads and it gives rows by its form. `OpenStore::log()` gives none once the
+store's shut has begun. The tools' uses of the two calls, read at their `main`, are these
 reads: rows of the tables, events between two numbers, counts over the log, the
 heads, and whether an event waits to go.
 
@@ -285,7 +332,7 @@ A turn does this, each step before the next:
 1. It looks for a repeat, and holds the rules of decision 6 to the events.
 2. It checks the host's events against the host's store and the thing's events
    against the thing's store. Both must pass.
-3. It takes the ids of the acts that the decision begins, as `reserve` does today.
+3. It takes the ids of the acts that the decision begins, by `reserve`.
 4. It writes the host's `CheckedEvents`, and then the thing's.
 5. It answers and starts the acts, once the events stand.
 
@@ -309,11 +356,11 @@ The two stores are two files, so the third row cannot be ruled out. An event for
 the host's store says only something about the computer, and must do no harm
 alone. A later ask with the same id is decided anew.
 
-**The words of `reserve`** become: "the act `X` had begun already, and its end did
+**The words of `reserve`** are: "the act `X` had begun already, and its end did
 not stand when this was decided, so it does not begin again". That is true where
 the act has no recorded end, and where its end waits for the order.
 
-The tool says each event's store by `write_on_host` or `write`, as today. Where
+The tool says each event's store by `write_on_host`, `write` or `begin`. Where
 the target store does not speak an event's name and the other one does, the
 refusal is `OtherStore`, which names the store that speaks it.
 
@@ -330,7 +377,8 @@ trait Records<D> {
     /// The id of the request that `event` is of, or none.
     fn cause(&self, event: &D::Event) -> Option<String>;
     /// The events that the tables applied under `id`, the host's first, each
-    /// store's in the order of their write; empty where they applied none.
+    /// store's in the order of their write; empty where the thing's own store
+    /// applied none.
     fn answered(&self, tables: &Tables, host: Option<&Tables>,
         thing: &D::Thing, id: &str) -> Result<Vec<D::Event>, String>;
 }
@@ -344,8 +392,11 @@ that two asks are one.
 read. Where that gives events, the turn ends there: the answer is those events,
 the function is not called, and the turn writes and starts nothing. Where the
 session still holds an event that the leader has not given back, the turn looks
-again, since a stop would lose events that only the session holds. Else the
-function decides. Then each event of the decision must give the id by `cause`.
+again, since a stop would lose events that only the session holds. It waits 1
+millisecond before the second look and twice as long before each later one, to
+at most 100 milliseconds, so a leader whose disk stalls has its state read
+seldom. The queues' stop ends the wait. Each look at a thing's state that finds
+the tables between two steps waits in the same way. Else the function decides. Then each event of the decision must give the id by `cause`.
 A decision with any step must hold a `write` or a `begin`, so that the thing's
 own store knows it. Otherwise the turn fails before the check.
 
@@ -368,8 +419,16 @@ held in time, its turn fails and starts nothing, though its events may stand. An
 act has its begin event, and the look for unfinished acts hands it over. A read
 has none, and a repeat would start none, so the turn queues news of the thing.
 
-**The restart cases** give the request an id, use the same one after the stop
-before a commit, and make the request a second time in the run with no stop.
+**The restart cases**, `restart_cases(new: impl Fn() -> S)` for a tool's
+`RestartScenario`, take the request as its thing, its id and what it asks:
+
+```rust
+fn request(&self) -> (Thing, String, Request);
+```
+
+They use the same id after the stop before a commit. In the run with no stop,
+once the act has ended, they make the request a second time. It must get as many
+events, and neither store may hold a new event nor the outside a new effect.
 
 - Not taken: a table of weir's own for the ids. weir writes no event of its own,
   and the tables are built from events alone.
@@ -386,7 +445,8 @@ before a commit, and make the request a second time in the run with no stop.
 schema as `read` does. It gathers each property that `read` would leave out.
 Where there is one, it answers `Refused::Lacking { name, fields }`. A name of a
 property in which `find` finds anything gives its object's pointer in place of
-its own. Else it answers as `check` does.
+its own, and so does such a key on the way to the property. Else it answers as
+`check` does.
 
 The generator writes `Event::write(name, args)` over it, beside `read`. `check`
 stays as it is, and names no property, since it also judges what a caller on
@@ -396,21 +456,49 @@ The name says what it is for, and it is the one that weir's list of open points
 gives. `Event::write` takes JSON and gives a typed event; it commits nothing.
 
 The generated files that the tree holds, the fixtures and `weir-ledger`'s
-events, are written again. The words of the crates' docs that send a writer to
-`check` first name `Event::write`.
+events, hold it too. The docs of `Event::read`, `Event::check` and
+`weir_instance::read` send a writer to `write`.
+
+### 8. One position for each writer
+
+```rust
+pub struct Numbered<E = Event> { pub number: Number, pub writer: String, pub event: E }
+pub struct Position { pub reader: Reader, pub writer: String, pub number: Number, pub key: Key, pub at: Time }
+```
+
+A store settles the events of one writer in the order they were written. An
+event of another writer can settle before them, and before a delivery that a
+reader confirmed. One position for each reader would take that delivery as
+confirmed, though nobody read it. So a position is kept for each pair of reader
+and writer, and a delivery is held against its own writer's. The stored forms
+and the arguments of the calls stay.
+
+A delivery's writer is that of the first event under its key. Where two writers
+recorded the key before the confirmation, nobody can say which of the two the
+reader read. The confirmation then takes that key alone and moves no position,
+else it would take the other writer's earlier deliveries too. `confirm` and
+`deliver` give such a confirmation as a `Position`, and `pending` lists none for
+it.
+
+Only what lies before the confirmation counts. A store keeps every event that
+the confirming client saw before its confirmation, so a second writer's event
+after it was not seen, and moves no position back.
+
+`read_after` keeps one number over all writers, since its caller gives a number
+that is settled. A log with one writer answers as it does with one position for
+each reader.
+
+- Not taken: the writer in the stored forms. The store's own event names it.
+- Not taken: a set of confirmed keys for each reader. A confirmation of the last
+  delivery would no longer take the earlier ones of its writer.
 
 ## Risks / Trade-offs
 
-- [Flume's `v4.Delivery` stays in a drive's store and holds a message's words byte
-  for byte, a path among them, and its writer passes over versions before 10] →
-  weir refuses such an event in a store that syncs. The ruling lets only the
-  host's store hold a path. So Flume needs a ruling on its earlier versions
-  before it takes this weir. The planner has the question. weir's tasks do not
-  depend on the answer, which is about what Flume writes.
-- [Another store that syncs whose events hold a path in their words, such as a design
-  text that names a file of the home folder, is refused] → The tool cleans those
-  words. No setting lets a synced store hold a path. A tool whose events must
-  keep such words whole needs a ruling before it takes this weir.
+- [A store that syncs whose events hold a path in their words, such as a design
+  text that names a file of the home folder, or a message kept byte for byte, is
+  refused] → The tool cleans those words. No setting lets a synced store hold a
+  path. A tool whose events must keep such words whole needs a ruling before it
+  takes this weir.
 - [An absolute route such as `/api/notes`, a JSON Pointer or a slash command
   opens a word as a path does] → Cleaning puts `<path>` for it. A store that
   never syncs can name the field.
@@ -425,7 +513,7 @@ events, are written again. The words of the crates' docs that send a writer to
   the host's store keeps, for each id, the events of the last write. The doc of
   `answered` says this.
 - [Three existing tests make a request that only retries or reads] → Their
-  tests' tool writes an event with the retry, and takes a read from news.
+  tests' tool writes an event with the retry and with the read.
 - [Each text of each event is scanned] → An event is at most 900,000 bytes, and
   the scan passes over it once for each form.
 
@@ -440,32 +528,19 @@ A tool then:
 3. names its `Fields`, and drops its own copy of the patterns and its own
    writer;
 4. makes its events from JSON by `Event::write`;
-5. cleans words from outside with `weir_words::clean`.
+5. cleans words from outside with `weir_words::clean`;
+6. gives each event that it hands to `weir-delivery` its writer, the `client_id`
+   of the store's event.
 
-A tool that has no queues yet needs 1, 3, 4 and 5 alone. Events that a store
+A tool that has no queues yet needs 1, 3, 4 and 5 alone, and only a tool that
+uses `weir-delivery` needs 6. Events that a store
 holds already are read as before, since only a write is checked. A tool goes
 back by its pin.
 
-**Flume removes**, read at its commit `c68060c5e0`:
-
-- `machine/writer.rs` whole, with its tests, and the calls to `writer::write`;
-- in `machine/words.rs`, the patterns, `without_secrets`, `without_paths` and
-  `clean`. It keeps its cut at 8,000 characters, after `weir_words::clean`;
-- in `own.rs`, the prefixes and the shapes of a token. It keeps its rule on a
-  key's name and on variables, for a person's settings, over `weir_words::find`;
-- `.config/ast-grep/rules/one-event-writer.yml`, its test, and its line in
-  `check-fence.sh`;
-- of its change's tasks, what 2.3 to 2.6 still have to build.
-
-Flume brings the secret of each live start in its `OwnCheck`, the fields of the
-type `host_path` of the host's store as `paths`, and its ids as `identifiers`.
-It keeps its look at a request's words before the queue, by `weir_words::find`.
-
-**Sluice brings** the bounds of its lists in its `OwnCheck`, and its keys, digests
-and signatures as `identifiers`. It gives each request the id of its cause. It
-drops the shapes of `scrub.rs` for `weir_words::clean`, and hands the values of
-its secret variables to `Known`.
-
-**The next pins.** A tool that makes an event for a write through `Event::read`
-moves to `Event::write` with its pin. Rollway does so in six places: answer,
-approval, policy, propose, run and draft. Timber and Flume call `read` too.
+A tool that has a check of its own for each event moves its bounds and its look
+for a live secret into its `OwnCheck`. It names its keys, digests, signatures
+and ids as `identifiers`, and hands the values of its secret variables to
+`Known`. A cut of long words comes after `weir_words::clean`. A tool that makes
+an event for a write through `Event::read` moves to `Event::write` with its pin.
+A tool that opens the ledger's copy with a schema of its own gives the opening
+`weir_ledger::fields()`.

@@ -117,6 +117,27 @@ mod store {
     }
 
     #[test]
+    fn an_event_that_a_sync_brings() {
+        // The store's own commit refuses a path in a field of words. What a
+        // sync brings has been taken by the cloud already, so it stands.
+        kit::run(Setup::default(), |kit| async move {
+            let store = kit.store_with(schema(), spoken(), Fields::default()).await;
+            let event = || vec![note("n1", "/Users/someone/notes").into()];
+            assert!(store.commit(event()).await.is_err());
+            kit::brought(&store, event()).unwrap();
+            let rows = store
+                .store()
+                .unwrap()
+                .query_raw(r#"select "text" from "notes" where "id" = 'n1'"#, &[])
+                .unwrap();
+            assert_eq!(rows[0]["text"], "/Users/someone/notes");
+            store.shut().await.unwrap();
+            let why = kit::brought(&store, event()).unwrap_err();
+            assert!(why.contains("is shut"), "{why}");
+        });
+    }
+
+    #[test]
     fn the_kits_store_lies_in_its_data_folder() {
         kit::run(Setup::default(), |kit| async move {
             let store = kit.store(test_store(), test_store_spoken()).await;

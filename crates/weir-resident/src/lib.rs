@@ -47,9 +47,16 @@
 //!   decides on, which takes one message at a time, hands the tool's one
 //!   deciding function the thing's state from the store, writes the events
 //!   that it answers before anything follows, and runs its acts beside the
-//!   queue, each to its timeout. An end is tried until it is recorded, an
-//!   act with none is handed back at the opening and checked before it is
-//!   repeated, and news wakes a queue and decides nothing. The function's
+//!   queue, each to its timeout. Every event of a decision, for the host's
+//!   own store and for the thing's, passes the check before either store
+//!   takes one. A request has the id of its cause, which each event of its
+//!   decision holds. One asked again by its id gets the events that the
+//!   store holds under it, also after a restart, and nothing is decided,
+//!   written or run twice; one that wrote nothing is decided anew. An end is
+//!   tried until it is recorded. An act with no recorded end is handed to
+//!   the function again at the opening, and where the function retries it,
+//!   weir first looks whether it happened, and runs it only where it did
+//!   not. News wakes a queue and decides nothing. The function's
 //!   types are `weir-decide`'s
 //!   (weir-resident-gives-each-tool-its-queues-and-runs-its-acts,
 //!   the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it,
@@ -103,11 +110,19 @@
 //!   each-store-writes-its-signed-head-into-the-ledger,
 //!   weir-alone-spells-a-restored-historys-loss-entry,
 //!   a-capability-is-built-once-in-the-context-responsible-for-it).
-//! - **The check** ([`check`]): each event of a commit checked against
-//!   the store as the cloud speaks it before LiveStore takes it, for its
-//!   size, its name, its arguments and its maker, so that a fault is
-//!   refused on the host and never waits on the copy as a refused push
-//!   (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,
+//! - **The check** ([`check`]): each event of a commit checked before
+//!   LiveStore takes any of them, so that a fault is refused on the host
+//!   and never waits on the copy as a refused push. It asks, in this order,
+//!   for the event's size; for its name, one that the cloud speaks for the
+//!   store; for a secret, and then a path of the computer or a folder that
+//!   the tool knows, in each text and each key of its arguments; for its
+//!   arguments against its version; for its maker; and last for the tool's
+//!   own check. A tool says at the opening which fields may hold a path and
+//!   which hold an identifier. A refusal names the event, the field and the
+//!   reason, and never a value. No write goes past the check
+//!   (a-pattern-lives-in-code-that-agents-call,
+//!   no-tool-repeats-a-secret-or-a-private-name,
+//!   weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,
 //!   a-refused-push-waits-on-its-copy-and-is-shown).
 //! - **The wait** ([`wait`]): a wait on a fact about one thing in the
 //!   store, woken by a commit that changes the thing's rows and once a

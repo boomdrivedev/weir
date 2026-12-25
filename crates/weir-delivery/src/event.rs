@@ -38,8 +38,10 @@ pub struct Handover {
 }
 
 /// `weir-confirmation/3`: a reader's confirmation of the last delivery it
-/// took, by its key. The reader's position is the number of the delivery it
-/// names, where that delivery lies before it and names the reader
+/// took, by its key. The reader's position among the deliveries of that
+/// delivery's writer is the number of the delivery it names, where that
+/// delivery lies before it and names the reader, and no two writers recorded
+/// the key before it
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Confirmation {
@@ -75,24 +77,42 @@ pub enum Event {
     Known(Known),
 }
 
-/// One event of a store with its number in the store's settled order, as
-/// the store gives it (a-reader-keeps-its-own-position). Every call takes
-/// the events so, in that order; `read_after` gives each delivery so.
+/// One event of a store with its number in the store's settled order and its
+/// writer, as the store gives both (a-reader-keeps-its-own-position). Every
+/// call takes the events so, in that order; `read_after` gives each delivery
+/// so.
+///
+/// A store settles the events of one writer in the order they were written.
+/// An event of another writer can settle later at a number before them, so a reader's position is of one writer's deliveries alone.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Numbered<E = Event> {
     /// Its number in the store's settled order.
     pub number: Number,
+    /// Its writer: the id of the LiveStore client that committed it, the
+    /// `client_id` of the store's own event, the same for each event of that
+    /// client.
+    pub writer: String,
     /// The event.
     pub event: E,
 }
 
-/// A reader's position: the number of the delivery its confirmation names,
-/// that delivery's key, and when the reader confirmed it
+/// A reader's position among the deliveries of one writer: the number of the
+/// delivery its confirmation names, that delivery's key, and when the reader
+/// confirmed it. A reader has one position for each writer, and a delivery is
+/// held against its own writer's alone
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+/// A delivery's writer is that of the first event under its key.
+///
+/// Where two writers recorded one key before the confirmation, the
+/// confirmation takes that key alone and moves no position. `confirm` and
+/// `deliver` then give the delivery confirmed in this same form, and
+/// `pending` lists no position for it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Position {
     /// The reader.
     pub reader: Reader,
+    /// The writer of the delivery confirmed.
+    pub writer: String,
     /// The number of the delivery confirmed.
     pub number: Number,
     /// That delivery's key.

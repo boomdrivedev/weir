@@ -76,7 +76,9 @@ impl Event {
         };
         written.unwrap_or(::serde_json::Value::Null)
     }
-    /// Holds the event's arguments to its version.
+    /// Holds the event's arguments to its version. A writer makes its
+    /// event from JSON with `write`, which refuses a property that the
+    /// version lacks and names its place.
     pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
         self::check(self.name(), &self.args())
     }

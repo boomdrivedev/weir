@@ -32,10 +32,18 @@
 //! shutdown does, within the same bound
 //! (a-stores-open-looks-at-livestores-lock-as-its-end-does).
 //!
-//! A commit checks each of its events against the store as the cloud
-//! speaks it before LiveStore takes any of them, so that a fault is
-//! refused on the host and never waits on the copy as a refused push
-//! (a-refused-push-waits-on-its-copy-and-is-shown).
+//! A commit checks each of its events before LiveStore takes any of them,
+//! so that a fault is refused on the host and never waits on the copy as a
+//! refused push: its size and its name, then each text and each key for a
+//! secret and for a path of the computer or a folder that the tool knows,
+//! then its arguments and its maker against the store as the cloud speaks
+//! it, and last the tool's own check ([`check`](crate::check),
+//! [`Opening::fields`])
+//! (a-refused-push-waits-on-its-copy-and-is-shown,
+//! no-tool-repeats-a-secret-or-a-private-name).
+//! [`OpenStore::commit`] is the one writer of a tool's event that is of no
+//! thing of its queues. An event of a thing is written by its queue
+//! ([`queues`](crate::queues)), with the same check.
 //!
 //! The tool's commits and those of its callers, which the resident serves
 //! ([`serve`](crate::serve)), take turns, each until the leader holds its

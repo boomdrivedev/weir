@@ -58,6 +58,7 @@ use std::time::Duration;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use futures::{SinkExt, StreamExt};
+use livestore_schema::EventInput;
 use livestore_sync_cf::transport::{
     ClientMessage, GlobalEvent, PullCursor, PullRequest, PushRequest, RequestId,
 };
@@ -73,6 +74,7 @@ use weir_attach::{write_attachment, Attachment, Origin, SyncToken};
 use weir_bounded::Halt;
 use weir_tree::{chain_of, Document, TreeHash};
 
+use crate::store::OpenStore;
 use crate::sync::{Attached, Tokens};
 
 /// The seed of the key that the object serves and signs its heads with,
@@ -261,6 +263,17 @@ impl Tokens for Token {
             TOKEN, store_id, ends,
         ))))
     }
+}
+
+/// Writes `events` into `store` as its sync writes what the cloud sends: with
+/// no check, since the cloud took each from its writer. A test without a
+/// [`Cloud`] stands in for one with it. Gives the words of why where the
+/// store is shut or refuses them.
+pub fn brought(store: &OpenStore, events: Vec<EventInput>) -> Result<(), String> {
+    let open = store
+        .store()
+        .ok_or_else(|| format!("the store {} is shut", store.id()))?;
+    open.commit(events).map_err(|error| error.to_string())
 }
 
 /// The token of an upgrade's `authorization: Bearer <token>`, or none.

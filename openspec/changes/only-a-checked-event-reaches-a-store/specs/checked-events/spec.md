@@ -72,7 +72,7 @@ weir SHALL refuse an opening that names a field for a path and also gives a way 
 
 ### Requirement: A tool names the fields that hold an identifier
 
-A tool SHALL be able to name the fields that hold an identifier, such as a key, a digest or a signature. In those weir SHALL refuse every form of secret but the mixed run, which such a value can look like. weir SHALL name the roots of its own loss entry so itself.
+A tool SHALL be able to name the fields that hold an identifier, such as a key, a digest or a signature. In those weir SHALL refuse every form of secret but the mixed run, which such a value can look like.
 
 #### Scenario: A revision, an id and a fingerprint
 - **WHEN** a tool that names no field commits an event that holds a revision, a UUID and a labelled SHA-256 fingerprint
@@ -82,10 +82,6 @@ A tool SHALL be able to name the fields that hold an identifier, such as a key, 
 - **WHEN** a tool names `/root` of an event for an identifier, and commits the event with a digest in base64 there
 - **THEN** the store holds the event
 
-#### Scenario: A path of base64's characters in a named field
-- **WHEN** the same tool commits the event with `/Users/someone/Code/notes2/target/debug/notes1` in `/root`
-- **THEN** weir refuses it, naming the field `/root` and that it holds a path of the computer
-
 #### Scenario: An OpenPGP private key in a named field
 - **WHEN** the same tool commits the event with the block of an OpenPGP private key in `/root`
 - **THEN** weir refuses it, naming the field `/root` and that it holds a secret
@@ -94,9 +90,29 @@ A tool SHALL be able to name the fields that hold an identifier, such as a key, 
 - **WHEN** the same tool commits the event with a token after an issuer's prefix in `/root`
 - **THEN** weir refuses it, naming the field `/root`
 
+### Requirement: Base64 in an identifier's field is no path
+
+In a field that is named for an identifier, a digest, a key or a signature in base64 SHALL be no path, though it opens with a slash, nor SHALL a line of base64 in an armored signature. Where it opens with a folder of a computer's root, it SHALL be a path.
+
+#### Scenario: A digest that opens with a slash
+- **WHEN** the same tool commits the event with a digest in base64 that opens with a slash in `/root`, alone and as a line of an armored signature, and then with a path beside the digest
+- **THEN** the store holds the first two, and weir refuses the third, naming the field `/root` and that it holds a path of the computer
+
+#### Scenario: A path of base64's characters in a named field
+- **WHEN** the same tool commits the event with `/Users/someone/Code/notes2/target/debug/notes1` in `/root`
+- **THEN** weir refuses it, naming the field `/root` and that it holds a path of the computer
+
+### Requirement: weir names the identifiers of its own events
+
+weir SHALL name the roots of its own loss entry as fields that hold an identifier. Its opening of a ledger's copy SHALL name so the fields of the ledger's events that hold a key, a digest or a signature.
+
 #### Scenario: A loss entry of weir's
 - **WHEN** a tool that names no field opens a restored history that lost events
 - **THEN** the store holds the loss entry with both its roots
+
+#### Scenario: Each published example is taken
+- **WHEN** a tool opens a ledger's copy through weir's opening, and commits each example of each event of the ledger's published schema
+- **THEN** the copy holds each of them
 
 ### Requirement: A tool adds its own checks
 
@@ -135,5 +151,5 @@ The text and the debug form of each refusal of an event SHALL hold the event's n
 - **THEN** each refusal names the field `/labels`
 
 #### Scenario: Any refused event
-- **WHEN** a property test puts a token or a path at any place of an event's arguments, as a text or as a key, and commits it
-- **THEN** weir refuses it, and neither the refusal's text nor its debug form holds the token or the path
+- **WHEN** a property test puts a token or a path at any place of an event's arguments, as a text or as a key, and holds the event to weir's check
+- **THEN** the check refuses it, and neither the refusal's text nor its debug form holds the token or the path

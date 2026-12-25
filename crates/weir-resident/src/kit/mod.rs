@@ -58,7 +58,7 @@ mod queues;
 mod scripted;
 pub(crate) mod watch;
 
-pub use cloud::Cloud;
+pub use cloud::{brought, Cloud};
 pub use queues::{Effect, FakeActs, KitQueues, Scripting};
 pub use scripted::{Answer, Called, Scripted};
 

@@ -83,7 +83,7 @@ Where the tool's tables applied events of a thing under a request's id, weir SHA
 - **THEN** it gets both events, the host's first, and neither store holds a new event
 
 #### Scenario: A request made again after a restart
-- **WHEN** a tool is killed after a request's commit and before its answer, its queues open again, and the caller makes the request again with the same id
+- **WHEN** a tool is stopped after a request's commit and before its answer, its queues open again, and the caller makes the request again with the same id
 - **THEN** it gets the events that the store holds, and the store holds no second write of them
 
 #### Scenario: Another id

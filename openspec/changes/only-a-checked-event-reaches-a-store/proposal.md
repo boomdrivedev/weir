@@ -26,8 +26,8 @@ on that way, once for each tool.
   computer or a secret. One set of patterns finds both, and the same set
   cleans words that come from outside, so cleaned words always pass.
 - **A tool's own part.** A tool names the fields of the computer's own store
-  that may hold a path, and the fields that hold an identifier shaped like a
-  token. It adds its own checks beside weir's.
+  that may hold a path, the fields that hold an identifier shaped like a token,
+  and the folders of the computer that it knows. It adds its own checks beside weir's.
 - **Refusals** name the event, the field and the reason, never the value.
 - **A request that comes twice.** **BREAKING**: a request carries the id of its
   cause. A second one with that id gets the first one's events, writes nothing
@@ -39,6 +39,10 @@ on that way, once for each tool.
   The read that leaves such a field out stays, for readers.
 - **A truer refusal.** The words for an act that begins twice are true also where
   its end is recorded and waits for the order.
+- **One position for each writer.** **BREAKING**: a delivery's event comes with
+  its writer, the LiveStore client that committed it, and a reader has one
+  position for each writer. So a delivery of one writer that settles before a
+  confirmed one of another stays pending.
 - **The restart cases** make their request a second time, so each tool proves
   its own part.
 
@@ -61,6 +65,8 @@ on that way, once for each tool.
 - `instance-check`: a check for a writer that names each field that the file
   lacks.
 - `resident-test-kit`: a kit opens a store with what a tool says of its fields.
+- `delivery-calls`: a reader's position is of one writer's deliveries, and a key
+  that two writers recorded is confirmed alone.
 - `tool-stores`: a tool reads the log and the sync's state with no way to write.
 
 ## Impact
@@ -72,5 +78,9 @@ on that way, once for each tool.
 - `crates/weir-instance` and `crates/weir-schema`: the writer's way in, and the
   generated Rust of the fixtures and of `weir-ledger`.
 - `crates/weir-testing`: the restart cases.
+- `crates/weir-ledger`: its opening names the fields of the ledger's events that
+  hold a key, a signature or a digest.
+- `crates/weir-delivery`: the writer of an event and of a position; the stores of
+  the tests of `crates/weir-pack` give one.
 - Every part of the brief is in this change. The move of each tool onto it is
   that tool's own work; design.md, "Migration Plan", says what a tool changes.
