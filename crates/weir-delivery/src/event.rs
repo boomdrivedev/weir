@@ -43,6 +43,8 @@ pub struct Handover {
 /// delivery lies before it and names the reader, and no two writers recorded
 /// the key before it
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+/// A confirmation takes the delivery that it names and the earlier ones of the
+/// same writer. A caller that hands over several confirms each of them.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Confirmation {
     /// The delivery's key.

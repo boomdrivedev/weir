@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: The kit writes what a store's sync brings
-The kit SHALL give a test `brought`, which writes events into an open store as the store's sync writes what the cloud sends: with no check, since the cloud took each event from its writer. It exists under the feature `kit` alone, so no tool's program holds it.
+The kit SHALL give a test `brought`, which writes events into an open store as the store's sync writes what the cloud sends: with no check, since the cloud took each event from its writer. It exists under the feature `kit` alone, so no tool's program holds it. The events SHALL have the store's own client. A test that needs another writer uses the fake cloud's `Cloud::write`.
 
 #### Scenario: An event that a sync brings
 - **WHEN** a test gives `brought` an event with a path in a field of words, which the store's commit refuses
-- **THEN** the store holds the event
+- **THEN** the store holds the event, with the store's own client as its writer
 
 #### Scenario: A store that is shut
 - **WHEN** a test gives `brought` an event for a store that is shut

@@ -62,6 +62,7 @@ mod store {
     use crate::store::STORES;
     use crate::sync::Backend;
     use crate::tests::{note, test_store, test_store_spoken, written};
+    use livestore_sqlite::EventQuery;
 
     #[test]
     fn opens_a_store_that_never_syncs() {
@@ -131,6 +132,14 @@ mod store {
                 .query_raw(r#"select "text" from "notes" where "id" = 'n1'"#, &[])
                 .unwrap();
             assert_eq!(rows[0]["text"], "/Users/someone/notes");
+            // The session has it at once, and the log once the leader wrote it.
+            while store.session_waits().unwrap() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            let events = store.log().unwrap().events(&EventQuery::default());
+            let events = events.unwrap();
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].client_id, store.client_id());
             store.shut().await.unwrap();
             let why = kit::brought(&store, event()).unwrap_err();
             assert!(why.contains("is shut"), "{why}");

@@ -30,11 +30,19 @@ Where two writers recorded a key before its confirmation, the confirmation SHALL
 - **WHEN** `planner` confirms a key that `local` alone recorded, and a delivery of `lead` under that key then settles after the confirmation
 - **THEN** `pending` gives what it gave before
 
+### Requirement: A second writer's record put before a confirmation leaves that key alone confirmed
+
+Where a second writer's record of a confirmed key settles before the confirmation, the key SHALL count as one that two writers recorded. An earlier delivery that was confirmed only through that key SHALL be pending again, and one with a confirmation of its own SHALL stay done.
+
+#### Scenario: A second writer put before the confirmed record
+- **WHEN** `local` recorded `own`, `early` and `both`, `planner` confirmed `own` and then `both`, and a delivery of `lead` under `both` then settles before them
+- **THEN** `pending` gives `planner` `early` again, lists `both` and `own` done, and gives the position at `own`
+
 ## MODIFIED Requirements
 
 ### Requirement: pending gives every delivery a reader has not confirmed
 
-`pending` SHALL take the events and a time, and SHALL give each reader every delivery naming it whose number lies after that reader's position among the deliveries of the same writer, in number order, each with its number and each handover of it to that reader. Every delivery of a writer for whom the reader has no position SHALL be pending for it. It SHALL leave out nothing after a position but a key confirmed alone (`a-reader-keeps-its-own-position`).
+`pending` SHALL take the events and a time, and SHALL give each reader every delivery naming it whose number lies after that reader's position among the deliveries of the same writer, in number order, each with its number, its writer and each handover of it to that reader. Every delivery of a writer for whom the reader has no position SHALL be pending for it. It SHALL leave out nothing after a position but a key confirmed alone (`a-reader-keeps-its-own-position`).
 
 #### Scenario: Deliveries in the order recorded
 - **WHEN** the events hold three deliveries for `planner`, recorded in the order `c`, `a`, `b` and so numbered 2, 5 and 9 by the store

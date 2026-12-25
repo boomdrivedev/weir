@@ -149,8 +149,9 @@ fn confirming(log: &Log, key: Key, reader: Reader, at: Time) -> Vec<Event> {
 /// where the delivery lies at or before that position, the position, adding
 /// nothing. Where two writers recorded the key, the confirmation takes that
 /// key alone and moves no position, and a second one adds nothing and gives
-/// the first. An expired delivery is confirmed as one not
-/// expired
+/// the first. A confirmation takes the delivery that it names and the earlier
+/// ones of the same writer. A caller that hands over several confirms each of
+/// them. An expired delivery is confirmed as one not expired
 /// (a-deliverys-expiry-is-fixed-when-recorded-and-an-expired-one-stays-shown).
 /// A call is refused at the first field out of its shape, `key`, `reader`
 /// or `at`; then naming `number` where the events' numbers do not rise;
@@ -193,6 +194,8 @@ pub enum Delivered {
 /// `at`, its `weir-handover/1` event, which moves no position; where
 /// `confirms`, the reader confirming on receipt, what `confirm` gives after
 /// it, in the same answer, so the reader confirms the delivery delivered.
+/// A confirmation takes the delivery that it names and the earlier ones of the
+/// same writer. A caller that hands over several confirms each of them.
 /// Where the reader has confirmed the delivery, by its position among the
 /// deliveries of that delivery's writer or alone, it gives what `confirm`
 /// gives then, adding nothing

@@ -332,7 +332,8 @@ writer. A test without the kit's fake cloud stands in for a sync with
 `kit::brought(&store, events)`, the one call that writes unchecked. It is in the
 kit's module, under the feature `kit`, which a tool turns on for its tests alone.
 It writes the events that it is given and hands out neither LiveStore's store nor
-its leader.
+its leader. The events have the store's own client, so a test that needs another
+writer uses `Cloud::write`.
 
 ### 5. A decision is checked whole
 
@@ -493,7 +494,11 @@ it.
 
 Only what lies before the confirmation counts. A store keeps every event that
 the confirming client saw before its confirmation, so a second writer's event
-after it was not seen, and moves no position back.
+after it was not seen, and moves no position back. A rebase can also put a second
+writer's record before the confirmation. The key is then one of two writers, so an
+earlier delivery that was confirmed through it alone is pending again, and is
+handed over a second time. A caller that hands over several confirms each of them,
+and then nothing comes back. `PendingDelivery` names the writer of each.
 
 `read_after` keeps one number over all writers, since its caller gives a number
 that is settled. A log with one writer answers as it does with one position for

@@ -53,6 +53,8 @@ pub struct PendingReader {
 pub struct PendingDelivery {
     /// Its number in the store's settled order.
     pub number: Number,
+    /// Its writer: that of the first event under its key.
+    pub writer: String,
     /// The delivery.
     pub delivery: Delivery,
     /// Whether the time asked at is at or after its `expires_at`
@@ -64,8 +66,8 @@ pub struct PendingDelivery {
 
 /// `pending`: every delivery naming each reader after that reader's position
 /// among the deliveries of the same writer, expired at `now` or not, in
-/// number order over all writers, each with its number and its handovers to
-/// that reader, and whether the reader's name is known; every delivery done;
+/// number order over all writers, each with its number, its writer and its
+/// handovers to that reader, and whether the reader's name is known; every delivery done;
 /// and each reader's position for each writer
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
 /// A delivery of a writer none of whose deliveries the reader confirmed is
@@ -98,6 +100,7 @@ pub fn pending(events: &[Numbered], now: &str) -> Result<Pending, Refusal> {
             every_reader_confirmed = false;
             let pending = PendingDelivery {
                 number: held.number,
+                writer: held.writer.to_string(),
                 delivery: delivery.clone(),
                 expired: now.instant() >= delivery.expires_at().instant(),
                 handovers: log

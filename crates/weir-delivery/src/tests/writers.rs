@@ -90,6 +90,7 @@ fn another_writers_delivery_before_a_confirmed_one() {
     );
     let before = asked(&events);
     assert_eq!(waiting(&before), [("outcome", 1)]);
+    assert_eq!(before.readers[0].deliveries[0].writer, "lead");
     assert_eq!(done(&before), ["mine"]);
     assert_eq!(positions(&before), [("local", 2, "mine")]);
 
@@ -148,6 +149,36 @@ fn a_second_writer_after_the_confirmation() {
     assert_eq!(done(&before), ["early", "both"]);
     events.push(by("lead", 9, delivery("both")));
     assert_eq!(asked(&events), before, "no position moves back");
+}
+
+/// A rebase can put the lead's record of a key before the local one that was
+/// confirmed. The log no longer says which of the two the reader read, so the
+/// confirmation takes that key alone.
+#[test]
+fn a_second_writer_put_before_the_confirmed_record() {
+    let mut local = vec![
+        by("local", 1, delivery("own")),
+        by("local", 2, delivery("early")),
+        by("local", 3, delivery("both")),
+    ];
+    for key in ["own", "both"] {
+        let add = confirming(&local, key);
+        commit(&mut local, add);
+    }
+    let before = asked(&local);
+    assert!(waiting(&before).is_empty(), "{before:?}");
+    assert_eq!(positions(&before), [("local", 3, "both")]);
+
+    let mut events = vec![by("lead", 1, delivery("both"))];
+    commit(
+        &mut events,
+        local.into_iter().map(|numbered| numbered.event).collect(),
+    );
+    let after = asked(&events);
+    assert_eq!(waiting(&after), [("early", 3)]);
+    assert_eq!(after.readers[0].deliveries[0].writer, "local");
+    assert_eq!(done(&after), ["both", "own"]);
+    assert_eq!(positions(&after), [("local", 2, "own")]);
 }
 
 #[test]

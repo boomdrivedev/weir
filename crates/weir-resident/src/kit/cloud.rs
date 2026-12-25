@@ -267,8 +267,10 @@ impl Tokens for Token {
 
 /// Writes `events` into `store` as its sync writes what the cloud sends: with
 /// no check, since the cloud took each from its writer. A test without a
-/// [`Cloud`] stands in for one with it. Gives the words of why where the
-/// store is shut or refuses them.
+/// [`Cloud`] stands in for one with it. The events have the store's own
+/// client, so they count as the host's own. A test that needs another writer
+/// uses [`Cloud::write`]. Gives the words of why where the store is shut or
+/// refuses them.
 pub fn brought(store: &OpenStore, events: Vec<EventInput>) -> Result<(), String> {
     let open = store
         .store()
