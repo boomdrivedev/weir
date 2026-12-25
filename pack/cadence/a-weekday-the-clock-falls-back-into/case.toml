@@ -1,0 +1,7 @@
+# 23:30 on Saturday 2026-10-24 comes twice in Nuuk, whose clock falls back
+# from Sunday 00:00 to 23:00, and is named at its first pass alone.
+satisfies = [59]
+schedule = "30 23 * * SAT"
+last_run = "2026-10-24T23:30:00-01:00"
+now = "2026-10-24T23:59:00-02:00[America/Nuuk]"
+due = false

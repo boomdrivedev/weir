@@ -1,0 +1,7 @@
+# 02:15 is skipped on 2026-03-08 in New York. A schedule of every hour goes
+# on at 03:15, the next time it names, and not at the jump.
+satisfies = [59]
+schedule = "15 * * * *"
+last_run = "2026-03-08T01:15:00-05:00"
+now = "2026-03-08T03:14:00-04:00[America/New_York]"
+due = false

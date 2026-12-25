@@ -1,0 +1,7 @@
+# 00:00 and 00:30 on Friday 2026-04-24 are skipped in Cairo, whose clock
+# jumps at midnight, and named at 01:00.
+satisfies = [59]
+schedule = "0,30 0 * * FRI"
+last_run = "2026-04-17T00:30:00+02:00"
+now = "2026-04-24T01:00:00+03:00[Africa/Cairo]"
+due = true
