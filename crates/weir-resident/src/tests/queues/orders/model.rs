@@ -26,8 +26,11 @@ pub(super) struct Run {
     pub(super) of: Of,
     /// The steps of the state that it was given.
     pub(super) state: Vec<String>,
-    /// The step that it gave.
+    /// The step that it gave, but for one that begins the act `begun`.
     pub(super) wrote: Option<String>,
+    /// The act that it asked to begin though its state holds that act begun
+    /// with no end. weir refuses that, so the run writes nothing.
+    pub(super) begun: Option<String>,
 }
 
 /// The message of a run. All but news name one message.
@@ -171,14 +174,19 @@ pub(super) fn faults(left: &Left) -> Vec<String> {
     faults
 }
 
-/// Whether the thing's order holds no begin of the act that `of` hands back,
-/// which then is dropped with no run.
-fn never_began(of: &Of, stands: &[String], log: &[Stepped]) -> bool {
-    let Of::Unfinished(act) = of else {
+/// Whether the thing's order holds no begin of the act that `run` was handed
+/// back, of those in its state. The act then is dropped with no run. A later
+/// request can begin it anew.
+fn never_began(run: &Run, stands: &[String], log: &[Stepped]) -> bool {
+    let Of::Unfinished(act) = &run.of else {
         return false;
     };
-    !log.iter()
-        .any(|step| step.kind == "began" && step.act == *act && stands.contains(&step.id))
+    !log.iter().any(|step| {
+        step.kind == "began"
+            && step.act == *act
+            && run.state.contains(&step.id)
+            && stands.contains(&step.id)
+    })
 }
 
 /// Each message is decided again only where what it rested on fell, and in the
@@ -201,7 +209,7 @@ fn decided_once(
         if again && !fell {
             faults.push(format!("{run:?} was decided again though it stood"));
         }
-        if !again && fell && last && !never_began(&run.of, stands, log) {
+        if !again && fell && last && !never_began(run, stands, log) {
             faults.push(format!("{run:?} fell and was not decided again"));
         }
     }
@@ -249,7 +257,7 @@ fn in_order(runs: &[(usize, &Run)], stands: &[String], log: &[Stepped], faults: 
             // Later news can stand for fallen news, which `news` holds.
             if earlier.of != Of::News
                 && places[before] < places[at]
-                && !never_began(&earlier.of, stands, log)
+                && !never_began(earlier, stands, log)
                 && fell(earlier, &later.state)
                 && !(runs[before + 1..at].iter()).any(|(_, run)| run.of == earlier.of)
             {
@@ -340,7 +348,9 @@ fn theirs<'a>(
     }
 }
 
-/// Each request is answered once, with what its last run gave and stands.
+/// Each request is answered once, with what its last run gave and stands. No
+/// caller hears a refusal, the function's or weir's own of an act that is begun
+/// already, that rests on a step that fell.
 fn answers<'a>(
     left: &Left,
     openings: &[Opening<'_>],
@@ -363,22 +373,28 @@ fn answers<'a>(
         let right = match (got, run) {
             (Got::Yes(steps), Some(run)) => {
                 let wrote: Vec<_> = run.wrote.iter().cloned().collect();
-                *steps == wrote
+                run.begun.is_none()
+                    && *steps == wrote
                     && rests_on(run)
                         .iter()
                         .all(|step| stands(&run.thing).contains(step))
             }
-            (Got::Refused, Some(run)) => {
-                run.wrote.is_none()
-                    && rests_on(run)
-                        .iter()
-                        .all(|step| stands(&run.thing).contains(step))
+            (Got::Refused, Some(run)) => run.wrote.is_none() && run.begun.is_none(),
+            (Got::Failed(words), Some(run)) => {
+                (run.begun.iter()).any(|act| words.contains(&format!("`{act}`")))
             }
             (Got::Stopped, _) => !last,
             _ => false,
         };
         if !right {
             faults.push(format!("{id} got {got:?}, and its last run was {run:?}"));
+        }
+        if let (Got::Refused | Got::Failed(_), Some(run)) = (got, run) {
+            if fell(run, stands(&run.thing)) {
+                faults.push(format!(
+                    "{id} got {got:?}, which rests on a step that fell: {run:?}"
+                ));
+            }
         }
     }
 }

@@ -151,11 +151,19 @@ Where the function asks for a retry of an act, weir SHALL first ask the tool whe
 
 ### Requirement: No act runs twice at one time
 
-A decision that begins an act whose id already runs, or is unfinished, SHALL be refused with that id, and nothing SHALL be written. A retry of an act that runs SHALL start nothing, and a retry of an act that timed out SHALL wait until its earlier run has wholly ended.
+A decision that begins an act whose id already runs, or is unfinished, SHALL be refused with that id, and nothing SHALL be written. Where the state holds an event of the thing that the cloud has not ordered, that refusal SHALL wait for it as a refusal of the function does. A retry of an act that runs SHALL start nothing, and a retry of an act that timed out SHALL wait until its earlier run has wholly ended.
 
 #### Scenario: A second begin of one act
 - **WHEN** the act `push-1` runs, and a decision begins an act `push-1`
 - **THEN** the caller gets a failure that names `push-1`, the store holds no new event, and there is one run
+
+#### Scenario: A second begin of an act whose begin stands
+- **WHEN** the object holds the push of the event that begins `push-1`, a second request begins `push-1`, and the object then takes the push
+- **THEN** the second caller gets the failure that names `push-1` once, only after the object has taken the push, and there is one run
+
+#### Scenario: A second begin of an act whose begin fell
+- **WHEN** a second request begins `push-1`, whose begin waits for the order, the object orders another host's event first, and the first request is then refused
+- **THEN** the function gets the second request again before every later message, its caller gets the event that begins `push-1` and no failure, and the act runs once
 
 #### Scenario: A retry while a part still runs
 - **WHEN** an act timed out while a part of its run went on, and the function retries it

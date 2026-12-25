@@ -621,10 +621,22 @@ impl<D: Decide> Engine<D> {
                 self.failed(thing, turned.queued, refusal.to_string());
                 return None;
             }
-            Err(refusal) => turned.answer = Err(refusal),
+            Err(refusal) => turned.answer = Err(Unanswered::Refused(refusal)),
             Ok(written) => {
-                if let Err(words) = self.reserve(thing, &written.decision, &unfinished) {
+                if let Err(words) = self.has_limits(&written.decision) {
                     self.failed(thing, turned.queued, words);
+                    return None;
+                }
+                if let Err(words) = self.reserve(thing, &written.decision, &unfinished) {
+                    // An end is tried again, as where the function refuses it.
+                    if turned.queued.is_end() {
+                        self.failed(thing, turned.queued, words);
+                        return None;
+                    }
+                    // The event that began the act can fall, so this refusal
+                    // waits as one of the function's does.
+                    turned.answer = Err(Unanswered::Failed(words));
+                    self.confirm(thing, turned);
                     return None;
                 }
                 turned.last = written
@@ -950,14 +962,9 @@ impl<D: Decide> Engine<D> {
             .collect()
     }
 
-    /// Keeps a place for each act that `decision` begins, so that nothing
-    /// begins it twice, or refuses the whole decision with the words of why.
-    fn reserve(
-        &self,
-        thing: &D::Thing,
-        decision: &Decision<D>,
-        unfinished: &HashSet<String>,
-    ) -> Result<(), String> {
+    /// Refuses `decision`, with the words of why, where an act of it names a
+    /// limit that the queues do not have. That rests on no event.
+    fn has_limits(&self, decision: &Decision<D>) -> Result<(), String> {
         for act in decision.acts() {
             if let Some(limit) = act.limit() {
                 if !self.limits.contains_key(limit) {
@@ -968,6 +975,17 @@ impl<D: Decide> Engine<D> {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Keeps a place for each act that `decision` begins, so that nothing
+    /// begins it twice, or refuses the whole decision with the words of why.
+    fn reserve(
+        &self,
+        thing: &D::Thing,
+        decision: &Decision<D>,
+        unfinished: &HashSet<String>,
+    ) -> Result<(), String> {
         let mut state = self.state();
         let mut begins = HashSet::new();
         for step in decision.steps() {
@@ -1003,7 +1021,7 @@ impl<D: Decide> Engine<D> {
     }
 
     /// Answers a turn whose events and whose state stand, and starts the acts
-    /// of its decision.
+    /// of its decision. One that begins an act which is begun already failed.
     pub(super) fn conclude(self: &Arc<Self>, thing: &D::Thing, turned: Turned<D>) {
         let Turned {
             mut queued,
@@ -1011,11 +1029,12 @@ impl<D: Decide> Engine<D> {
             on_sync,
             ..
         } = turned;
-        self.recorded(thing, &queued);
         let decision = match answer {
             Ok(decision) => decision,
-            Err(refusal) => return queued.answer(Err(Unanswered::Refused(refusal))),
+            Err(Unanswered::Failed(words)) => return self.failed(thing, queued, words),
+            Err(why) => return queued.answer(Err(why)),
         };
+        self.recorded(thing, &queued);
         queued.answer(Ok(decision.events().cloned().collect()));
         for step in decision.into_steps() {
             match step {

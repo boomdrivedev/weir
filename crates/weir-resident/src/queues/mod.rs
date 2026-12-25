@@ -28,8 +28,10 @@
 //! - **When an event stands** is the tool's word for each thing
 //!   ([`Confirm`]): at its commit, or once the cloud has ordered it. weir
 //!   answers and acts only on what stands, and decides a message again
-//!   where another writer's event came first. [`Queues::feed`] gives the
-//!   tool each event that stood, its own and other writers'.
+//!   where another writer's event came first. A refusal waits so too, the
+//!   function's and weir's own of an act that is begun already.
+//!   [`Queues::feed`] gives the tool each event that stood, its own and
+//!   other writers'.
 //! - **Tasks.** Each queue with a message and each act is a task of the
 //!   tool's [`Tasks`], and ends at their stop
 //!   (a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate).

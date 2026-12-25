@@ -6,14 +6,15 @@ use std::sync::Arc;
 
 use super::engine::{again_after, panicked, Engine, Queued};
 use super::waiting::{Waited, Why};
-use super::{Decide, Decision, Step};
+use super::{Decide, Decision, Step, Unanswered};
 use crate::settled::Known;
 
 /// A turn that is done but for its answer and its acts.
 pub(super) struct Turned<D: Decide> {
     pub(super) queued: Queued<D>,
-    /// The function's decision, or its refusal.
-    pub(super) answer: Result<Decision<D>, D::Refusal>,
+    /// The function's decision, its refusal, or the words of weir's own
+    /// refusal of a decision that begins an act which is begun already.
+    pub(super) answer: Result<Decision<D>, Unanswered<D::Refusal>>,
     /// Its events in the thing's store.
     pub(super) events: Vec<D::Event>,
     /// The last of them, as the store knows it.
