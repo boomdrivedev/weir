@@ -1,15 +1,17 @@
 # Verify
 
-Read at `c1d15a5c0`, against `bolt/weir-gives-each-tool-its-queues`.
+The work was read at `c1d15a5c0`, and `8b3f5bcb3` adds one test and its
+paragraph of the design. Both are against `bolt/weir-gives-each-tool-its-queues`.
 
 **Outcome: the work falls short of one requirement, so the change is not
 archived.** The checks and OpenSpec's own validation pass.
 
 ## The checks
 
-`sluice exec bolt/weir-gives-each-tool-its-queues`, run once with no command:
+At `c1d15a5c0`, `sluice exec bolt/weir-gives-each-tool-its-queues`, run once with no command:
 exit 0, `passed: 100 tasks (99 replayed)`, `recorded already under their keys
-for c1d15a5`.
+for c1d15a5`. The gate runs once more on the commit of this report, and its
+outcome is in the stage's words, since a line here would move the head.
 
 ## OpenSpec
 
@@ -60,6 +62,25 @@ message before it compares the order, and makes no later request.
 later message of that thing is decided until each overtaken one is back in its
 place. A test makes a later request as the other writer's event arrives, and
 compares the whole order, `stored` included.
+
+## A turn that meets an unconfirmed commit
+
+A turn of a thing whose events stand on sync looks again until the tables and
+the store's leader hold the same events (`Engine::looks`, `engine.rs`). No test
+forced this. `a_refusal_that_rests_on_an_unconfirmed_commit` in
+`crates/weir-resident/src/tests/queues/rests.rs` now does, with the helpers
+that the tests had, `hold_database` among them, and nothing new in the kit. It
+holds the leader's database while a claim is committed, so the tables hold the
+claim and the leader does not, and then asks for a second claim.
+
+- With the second look taken out once, that test alone failed, with
+  `the claim is missed`: the refusal came before the claim stood. The other
+  five tests of `rests` passed.
+- With it put back, all six pass, and `engine.rs` is as it was.
+
+The test holds the commit under way, and does not wait the 30 seconds after
+which it answers `Unheld`. The tables and the leader differ in the same way in
+both. Design decision 3 names the case.
 
 ## The other requirements
 
