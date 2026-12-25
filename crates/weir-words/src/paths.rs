@@ -15,14 +15,23 @@ pub(crate) struct Open {
     pub home: usize,
 }
 
-/// The first path of `words` that opens at `from` or after it.
-pub(crate) fn open_in(words: &str, from: usize) -> Option<Open> {
-    let public = secrets::fingerprints(words);
+/// The names in the root folder of a computer. After a mark that ordinary words
+/// put before a slash too, only one of these opens a path.
+const ROOTS: [&str; 10] = [
+    "Users", "home", "private", "tmp", "var", "opt", "etc", "Volumes", "nix", "root",
+];
+
+/// The first path of `words` that opens at `from` or after it, where `public`
+/// are the fingerprints of `words`.
+pub(crate) fn open_in(words: &str, from: usize, public: &[Range<usize>]) -> Option<Open> {
     words[from..].char_indices().find_map(|(at, first)| {
         let at = from + at;
         let home = opens(words, at, first)?;
-        (!public.iter().any(|held| held.contains(&at))).then(|| Open {
-            span: at..end(words, at),
+        // A hash can hold a slash, but no folder of a computer behind it.
+        let hash = public.iter().any(|held| held.contains(&at)) && !opens_at_a_root(&words[at..]);
+        (!hash).then(|| Open {
+            // A `file:` address holds a colon of its own.
+            span: at..end(words, at, if "/~".contains(first) { 1 } else { 6 }),
             home,
         })
     })
@@ -35,28 +44,35 @@ fn opens(words: &str, at: usize, first: char) -> Option<usize> {
         return None;
     }
     let before = &words[..at];
-    if before
-        .chars()
-        .next_back()
-        .is_some_and(|last| last.is_alphanumeric() || "_-.~/*%@$".contains(last))
-    {
+    let last = before.chars().next_back();
+    let is = |marks: &str| last.is_some_and(|last| marks.contains(last));
+    let marked = secrets::ends_a_mark(before);
+    if first == '/' && !marked && (is("*@_-%)}]\u{2026}+") || before.ends_with("//")) {
+        return opens_at_a_root(&words[at..]).then_some(0);
+    }
+    if !marked && (is("_-.~/*%@$") || last.is_some_and(char::is_alphanumeric)) {
         return None;
     }
     let after = &words[at + 1..];
     match first {
         '/' => {
-            let named = after.chars().next().is_some_and(opens_a_name);
             let rest = STAND_INS.iter().any(|held| before.ends_with(held));
+            // After `<` a name alone is a closing tag's, or one that a cut
+            // left without its end.
+            let named = if is("<") {
+                let name = after.trim_start_matches(opens_a_name);
+                name.len() < after.len() && name.starts_with('/')
+            } else {
+                after.starts_with(opens_a_name)
+            };
             (named && !rest).then_some(0)
         }
         '~' if after.starts_with('/') => Some(1),
         '~' => {
-            let user = after.split('/').next().unwrap_or_default();
-            let named = user.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-                && user
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c))
-                && user.len() < after.len();
+            let rest =
+                after.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || "_-.".contains(c));
+            let named = after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                && rest.starts_with('/');
             named.then_some(0)
         }
         _ => words
@@ -67,17 +83,30 @@ fn opens(words: &str, at: usize, first: char) -> Option<usize> {
     }
 }
 
+/// Whether `words` open with a `/`, a name of the root folder of a computer and
+/// a `/` behind it. Without the second slash the name could be the beginning
+/// of a longer one that a cut left.
+pub(crate) fn opens_at_a_root(words: &str) -> bool {
+    words.strip_prefix('/').is_some_and(|after| {
+        let mut roots = ROOTS.iter();
+        roots.any(|root| {
+            after
+                .strip_prefix(root)
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
+    })
+}
+
 /// Whether `first` can open the name of a file or a folder.
 fn opens_a_name(first: char) -> bool {
     first.is_alphanumeric() || "_.-~@$%+".contains(first)
 }
 
 /// Where the path that opens at `at` ends: at white space, a quote, a bracket
-/// or a mark that parts words, less the marks that end a sentence.
-fn end(words: &str, at: usize) -> usize {
+/// or a mark that parts words, less the marks that end a sentence. Its first
+/// `from` bytes are the path's whatever they hold.
+pub(crate) fn end(words: &str, at: usize, from: usize) -> usize {
     let whole = &words[at..];
-    // A `file:` address holds a colon of its own.
-    let from = if whole.starts_with(['/', '~']) { 1 } else { 6 };
     let long = whole[from..]
         .find(|c: char| c.is_whitespace() || c.is_control() || "\"'`<>|;,:()[]{}".contains(c))
         .map_or(whole.len(), |long| from + long);

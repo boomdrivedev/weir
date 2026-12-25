@@ -741,6 +741,12 @@ impl<D: Decide> Engine<D> {
                         // they begin have no recorded end.
                         turned.queued.unheld = Some(turned.events);
                         self.recover(thing.clone());
+                        // No event begins a read, so nothing hands it over,
+                        // and a repeat of a request starts none.
+                        let steps = written.decision.steps();
+                        if steps.iter().any(|step| matches!(step, Step::Read(_))) {
+                            self.news(thing.clone());
+                        }
                     }
                     self.failed(thing, turned.queued, words);
                     return None;
@@ -985,8 +991,10 @@ impl<D: Decide> Engine<D> {
         }
     }
 
-    /// One look at the state of `thing`, or none where it has to look again
-    /// ([`Engine::untorn`]). `read` gets a state that is whole, and once.
+    /// One look at the state of `thing`, or none where it has to look again:
+    /// where the tables were torn ([`Engine::untorn`]), and where they hold the
+    /// events of the request `asked` and the leader may not, since a stop
+    /// would still lose those. `read` gets a state that is whole, and once.
     fn looks<T>(
         &self,
         thing: &D::Thing,
@@ -1029,6 +1037,11 @@ impl<D: Decide> Engine<D> {
         let Some((state, applied, answered, rests)) = seen else {
             return Ok(None);
         };
+        // Asked after the events were read, so where none waits, the leader
+        // holds them.
+        if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
+            return Ok(None);
+        }
         Ok(Some(Looked {
             found: read(self, &state, &applied, answered)?,
             on_sync,

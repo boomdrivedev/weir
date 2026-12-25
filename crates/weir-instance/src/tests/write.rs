@@ -58,6 +58,24 @@ fn a_name_that_is_a_secret() {
     assert_eq!(refused, lacking(["/labels"]));
 }
 
+/// A key that holds a secret or a path of the computer is in no refusal,
+/// though what is wrong is the value beside it.
+#[test]
+fn a_value_beside_a_key_that_is_a_secret() {
+    for key in [token(), "/srv/notes/today".to_string()] {
+        for held in [json!(5), json!({ "shade": 5 })] {
+            let given = with(written(), "/labels", &key, held);
+            for refused in [
+                write(NOTES, "v1.NoteWritten", &given).unwrap_err(),
+                check(NOTES, "v1.NoteWritten", &given).unwrap_err(),
+                read(NOTES, "v1.NoteWritten", given.clone()).unwrap_err(),
+            ] {
+                assert_eq!(refused, failed("/labels", "type"));
+            }
+        }
+    }
+}
+
 #[test]
 fn a_value_past_a_limit() {
     let given = with(written(), "", "title", json!("a title too long to take"));

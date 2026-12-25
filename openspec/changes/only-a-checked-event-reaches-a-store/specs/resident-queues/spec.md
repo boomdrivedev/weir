@@ -62,6 +62,14 @@ Where a decision of a request runs an act, asks for a retry or a read, or writes
 - **WHEN** the function answers a request with no event and no act
 - **THEN** the caller gets an answer with no event
 
+### Requirement: A read whose write is not known to stand is asked for again
+
+Where a decision writes events and runs a read, and its commit is not known to stand in time, weir SHALL hand the thing's news to the function, since no event begins a read and a repeat of the request starts none.
+
+#### Scenario: A read whose write is unknown
+- **WHEN** a request's decision writes an event and runs a read, and the store does not say in time that it holds the event
+- **THEN** the caller gets a failure, and the function gets news of the thing
+
 ### Requirement: A request that comes again gets the first answer
 
 Where the tool's tables applied events of a thing under a request's id, weir SHALL answer a request of that thing with that id with those events, from both stores, in the order of the first answer. It SHALL NOT hand the request to the function, write an event or start an act. That SHALL hold after a restart too.
@@ -84,11 +92,15 @@ Where the tool's tables applied events of a thing under a request's id, weir SHA
 
 ### Requirement: A repeat takes its turn after the first
 
-A request that comes again while the first waits, or while the first's events wait for the order, SHALL take its own turn in the thing's queue. Its answer SHALL wait for what the first's answer waits for. Where the first's events fell, the first SHALL be decided again before the repeat.
+A request that comes again while the first waits, or while the first's events wait for the order, SHALL take its own turn in the thing's queue. Its answer SHALL wait for what the first's answer waits for, and until the leader holds the first's events. Where the first's events fell, the first SHALL be decided again before the repeat.
 
 #### Scenario: Two requests with one id at once
 - **WHEN** two callers make a request with the same id at one time
 - **THEN** both get the same events, and the store holds them once
+
+#### Scenario: A repeat before the leader holds the event
+- **WHEN** a request fails since the leader did not write its event in time, the request comes again with the same id, and the queues stop before the leader writes the event
+- **THEN** the repeat is told of the stop and not that the event stands, and one made after a restart, once the leader has written the event, gets it
 
 #### Scenario: A repeat while the order is open
 - **WHEN** the object holds the push of a request's event, and the request comes again with the same id

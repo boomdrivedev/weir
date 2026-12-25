@@ -1,8 +1,8 @@
 //! What the patterns find.
 
-use super::{mixed, private_key, token, web_token};
+use super::{mixed, pgp_key, private_key, token, web_token};
 use crate::secrets::known_forms;
-use crate::{find, holds, Held};
+use crate::{find, holds, holds_folder, shown_place, Held};
 
 /// What opens each issuer's token.
 const ISSUERS: [&str; 23] = [
@@ -49,6 +49,30 @@ fn words_that_hold_a_path() {
         "FILE:///Users/ada",
         "a line\n/private/tmp/x",
         "/été/notes",
+        // Behind a mark that is no part of the word.
+        "\u{1b}[36m/srv/x",
+        "\\u001b[1;36m/srv/x",
+        "\\x1b[K/srv/x",
+        "a\\n/srv/x",
+        "a\\r/srv/x",
+        "a\\t/srv/x",
+        // Behind a mark that ordinary words hold too, by a root's name.
+        "**/Users/ada/x**",
+        "@/Users/ada/n.md",
+        "_/home/ada/x_",
+        "-/private/tmp",
+        "%/var/log",
+        "unix:///Users/ada/s.sock",
+        "(a)/tmp/x",
+        "{a}/etc/hosts",
+        "[a]/opt/tool",
+        "\u{2026}/Volumes/disk",
+        "a+/nix/store",
+        "@/root/x",
+        "cat </etc/hosts",
+        "cat </srv/notes",
+        "2>/Users/ada/log",
+        "SHA256:/home/ada/notes",
     ] {
         assert_eq!(find(words), Some(Held::Path), "{words}");
     }
@@ -78,6 +102,20 @@ fn words_that_hold_no_path() {
         "<repository>/a",
         "profile: x",
         "SHA256:/bcDEFghiJKLmnoPQRstuVWXyz0123456789abcdefg",
+        "sha256-a+/bcDEFghiJKLmnoPQRstuVWXyz0123456789abcde=",
+        "<details><summary>a</summary></details>",
+        "a tag that a cut left: </summary",
+        "<br/>",
+        "${HOME}/notes",
+        "$(pwd)/target",
+        "[a]/b",
+        "\u{2026}/src/lib.rs",
+        "(a+b)/2",
+        "+/-3 ms",
+        "[3m/5m]",
+        // A longer name than a root's, and what a cut leaves of one.
+        "@/homework/notes",
+        "@/home",
     ] {
         assert_eq!(find(words), None, "{words}");
     }
@@ -90,12 +128,19 @@ fn words_that_hold_a_secret() {
         private_key("", true),
         private_key("OPENSSH ", true),
         private_key("RSA ", false),
+        pgp_key(),
         web_token(),
         format!("Authorization: Bearer {}", token("x")),
         format!("bearer\t{}", token("")),
     ]);
     for secret in cases {
         for words in [secret.clone(), format!("key={secret} and more")] {
+            assert_eq!(find(&words), Some(Held::Secret), "{words}");
+        }
+    }
+    for mark in ["\u{1b}[32m", "\\u001b[1;32m", "\\n", "\\r", "\\t"] {
+        for prefix in ISSUERS {
+            let words = format!("a{mark}{}", token(prefix));
             assert_eq!(find(&words), Some(Held::Secret), "{words}");
         }
     }
@@ -107,12 +152,16 @@ fn words_that_hold_a_secret() {
 fn words_that_hold_no_secret() {
     let fingerprint = "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4C";
     assert_eq!(fingerprint.len(), 43);
+    let long = fingerprint.repeat(2);
     for words in [
         "3f786850e387550fdab836ed7e6dc881de23001b".to_string(),
         "9B2F6C1E-3D4A-4F5B-8C6D-7E8F9A0B1C2D".to_string(),
         "9b2f6c1e-3d4a-4f5b-8c6d-7e8f9a0b1c2d".to_string(),
         format!("SHA256:{fingerprint}"),
         format!("sha256:{fingerprint}="),
+        format!("specified: sha256-{fingerprint}="),
+        format!("sha384-{}", &long[..64]),
+        format!("integrity=sha512-{long}=="),
         "a bearer of news".to_string(),
         "a bearer of-extraordinarily-long-news".to_string(),
         "sk- and ghp_ open a token".to_string(),
@@ -125,16 +174,43 @@ fn words_that_hold_no_secret() {
     ] {
         assert_eq!(find(&words), None, "{words}");
     }
-    // The name of a public key's form opens a token anywhere else.
-    for token in [
-        "sk-ecdsa-sha2-nistp256",
-        "sk-ecdsa-sha2-nistp256x@openssh.com",
-    ] {
-        assert_eq!(find(token), Some(Held::Secret), "{token}");
+    // Nor is what a cut leaves of the name of a public key's form.
+    let name = "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com";
+    for end in 0..name.len() {
+        assert_eq!(find(&name[..end]), None, "{}", &name[..end]);
     }
+    // A longer name than one of them opens a token.
+    let token = "sk-ecdsa-sha2-nistp256x@openssh.com";
+    assert_eq!(find(token), Some(Held::Secret));
     // A longer value after the label is no fingerprint.
-    let longer = format!("SHA256:{fingerprint}{fingerprint}");
-    assert_eq!(find(&longer), Some(Held::MixedRun));
+    for label in ["SHA256:", "sha256-"] {
+        assert_eq!(find(&format!("{label}{long}")), Some(Held::MixedRun));
+    }
+}
+
+#[test]
+fn a_folder_wherever_it_stands() {
+    for words in ["/srv/ada", "-I/srv/ada/inc", "x/srv/adam", "a//srv/ada."] {
+        assert!(holds_folder(words, "/srv/ada/"), "{words}");
+    }
+    assert!(!holds_folder("/srv/ad", "/srv/ada"));
+    assert!(!holds_folder("/srv/ada", "/"));
+    assert!(!holds_folder("/srv/ada", ""));
+}
+
+#[test]
+fn a_place_as_a_refusal_shows_it() {
+    let secret = token("ghp_");
+    for (at, shown) in [
+        (String::new(), ""),
+        ("/labels/list/0".to_string(), "/labels/list/0"),
+        ("/labels/a~1b~0c/x".to_string(), "/labels/a~1b~0c/x"),
+        (format!("/labels/{secret}/shade"), "/labels"),
+        ("/labels/~1etc~1hosts/shade".to_string(), "/labels"),
+        (format!("/{secret}"), ""),
+    ] {
+        assert_eq!(shown_place(&at), shown, "{at}");
+    }
 }
 
 #[test]

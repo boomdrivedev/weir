@@ -50,6 +50,37 @@ pub fn holds(words: &str, held: Held) -> bool {
     match held {
         Held::Secret => !secrets::known_forms(words).is_empty(),
         Held::MixedRun => !secrets::mixed_runs(words).is_empty(),
-        Held::Path => paths::open_in(words, 0).is_some(),
+        Held::Path => paths::open_in(words, 0, &secrets::fingerprints(words)).is_some(),
     }
+}
+
+/// Whether `words` hold `folder`, a folder's absolute path, wherever it stands
+/// in them and whatever stands before it. An empty path or `/` alone is in no
+/// words.
+#[must_use]
+pub fn holds_folder(words: &str, folder: &str) -> bool {
+    let folder = clean::bare(folder);
+    !folder.is_empty() && words.contains(folder)
+}
+
+/// Whether `word` opens with a folder of a computer's root, such as `/etc/`,
+/// so that it is a path though it could be base64 by its characters.
+#[must_use]
+pub fn opens_at_a_root(word: &str) -> bool {
+    paths::opens_at_a_root(word)
+}
+
+/// The JSON Pointer `at` as a refusal can show it: it ends before the first
+/// part in which [`find`] finds anything, so that the object that holds such a
+/// key stands for all within it.
+#[must_use]
+pub fn shown_place(at: &str) -> &str {
+    let mut end = 0;
+    for part in at.split('/').skip(1) {
+        if find(&part.replace("~1", "/").replace("~0", "~")).is_some() {
+            break;
+        }
+        end += 1 + part.len();
+    }
+    &at[..end]
 }

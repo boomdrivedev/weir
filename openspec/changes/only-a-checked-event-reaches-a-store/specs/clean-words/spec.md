@@ -8,7 +8,7 @@ The one set of patterns that finds a path of the computer and a secret in words,
 
 ### Requirement: One set of patterns finds a path of the computer
 
-weir SHALL find a path of the computer in words: an absolute path that opens a word, a path from `~/` or from `~` and a user's name, and a `file:` address. It SHALL find none in a web address, in a path relative to a repository, or in words that a `/` joins.
+weir SHALL find a path of the computer in words: an absolute path that opens a word, a path from `~/` or from `~` and a user's name, and a `file:` address. A line's end that is written as an escape and a terminal's code SHALL end a word. After a mark that ordinary words put before a slash, weir SHALL find an absolute path that opens with a folder of a computer's root. It SHALL find none in a closing tag, in a web address, in a path relative to a repository, or in words that a `/` joins.
 
 #### Scenario: Words that hold a path
 - **WHEN** a test reads a table of words with one case for each form of path
@@ -18,9 +18,17 @@ weir SHALL find a path of the computer in words: an absolute path that opens a w
 - **WHEN** a test reads `https://example.com/a/b`, `src/lib.rs`, `and/or` and `<home>/notes`
 - **THEN** weir finds no path in any of them
 
+#### Scenario: A path behind a mark
+- **WHEN** a test reads `**/Users/ada/x**`, `@/Users/ada/n.md`, `unix:///Users/ada/s.sock`, and `/srv/x` right after a colour's code and after a written `\n`
+- **THEN** weir finds a path in each
+
+#### Scenario: A slash behind a mark
+- **WHEN** a test reads `</summary>`, `${HOME}/notes`, `(a+b)/2` and `@/homework/notes`
+- **THEN** weir finds no path in any of them
+
 ### Requirement: One set of patterns finds a secret
 
-weir SHALL find a secret in words: a token after a known issuer's prefix, a private key's block, a JSON web token, a bearer token, and a mixed run: 32 or more letters, digits, `_` and `-` with upper case, lower case and digits. A SHA-256 fingerprint after its label SHALL be none. weir SHALL also say whether words hold a form other than the mixed run.
+weir SHALL find a secret in words: a token after a known issuer's prefix, a private key's block, OpenPGP's among them, a JSON web token, a bearer token, and a mixed run: 32 or more letters, digits, `_` and `-` with upper case, lower case and digits. A hash in base64 after its label, as OpenSSH, Nix and npm write one, SHALL be none, nor SHALL the name of a security key's public key, whole or cut. weir SHALL also say whether words hold a form other than the mixed run.
 
 #### Scenario: Words that hold a secret
 - **WHEN** a test reads a table of words with one case for each form of secret
@@ -36,11 +44,19 @@ weir SHALL find a secret in words: a token after a known issuer's prefix, a priv
 
 ### Requirement: Words from outside are cleaned by the same patterns
 
-weir SHALL clean words with the patterns that its check of events uses. It SHALL put `<secret>` for each secret, the stand-in for each known folder, with the rest of the path kept, `<home>` for `~`, and `<path>` for any other path. A caller SHALL be able to name the known folders, each with one of the stand-ins `<home>`, `<place>` and `<repository>`, and secrets of its own.
+weir SHALL clean words with the patterns that its check of events uses. It SHALL put `<secret>` for each secret, the stand-in for each known folder, wherever it stands in the words, with the rest of the path kept, `<home>` for `~`, and `<path>` for any other path. A caller SHALL be able to name the known folders, each with one of the stand-ins `<home>`, `<place>` and `<repository>`, and secrets of its own.
 
 #### Scenario: Known folders
 - **WHEN** a caller names its home folder and a place inside it, and cleans words that hold a file of each
 - **THEN** the words hold `<home>/` and `<place>/`, each with the rest of its path
+
+#### Scenario: A known folder behind a mark
+- **WHEN** a caller names its home folder, and cleans words that hold a file of it right after `-I`, after a letter or after `**`
+- **THEN** the words hold `<home>/` and the rest of the path in its place
+
+#### Scenario: Many paths in one text
+- **WHEN** a test cleans a text with 2 paths and one with 200
+- **THEN** weir searches each for fingerprints as often
 
 #### Scenario: A path and a secret that nobody named
 - **WHEN** a caller names nothing, and cleans words that hold an absolute path and a token
@@ -56,7 +72,7 @@ weir SHALL find no path and no secret in words that it cleaned, nor in any begin
 
 #### Scenario: Any words
 - **WHEN** a property test joins any pieces of words, paths, secrets and folders, cleans them and cuts them anywhere
-- **THEN** weir finds no path, no secret and none of the caller's secrets in what is left
+- **THEN** weir finds no path, no secret, none of the caller's secrets and none of its folders in what is left
 
 #### Scenario: Words with nothing to clean
 - **WHEN** weir cleans `Milk and bread, see src/lib.rs`

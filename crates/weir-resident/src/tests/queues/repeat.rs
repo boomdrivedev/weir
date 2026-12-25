@@ -119,8 +119,38 @@ mod answered {
 }
 
 mod open {
+    use super::super::super::commit::hold_database;
     use super::super::answered;
     use super::*;
+
+    /// The tables hold the first ask's event and the leader does not, so a stop
+    /// could still lose it. The thing's events stand at the commit, so the
+    /// repeat waits for nothing else.
+    #[test]
+    fn a_repeat_before_the_leader_holds_the_event() {
+        with_object(|_, store, tasks| async move {
+            let tool = Tool::on(&store, &tasks).await;
+            let release = hold_database(store.leader().unwrap());
+            *store.fault.lock().unwrap() = Some(crate::store::Fault::Unwritten);
+            let first = tool.answers_as("here-a", "press-1", Ask::Count);
+            let words = failed(answered(first).await);
+            assert!(words.contains("did not hold the commit"), "{words}");
+            *store.fault.lock().unwrap() = None;
+            assert_eq!(tool.steps("here-a"), [step("counted", "1")]);
+            let again = tool.answers_as("here-a", "press-1", Ask::Count);
+            tokio::time::sleep(HELD).await;
+            assert!(!again.is_finished(), "it is told that the event stands");
+            tool.stop().await;
+            assert_eq!(answered(again).await, Err(Unanswered::Stopped));
+            drop(release);
+            let tool = Tool::on(&store, &tasks).await;
+            let again = tool.answers_as("here-a", "press-1", Ask::Count);
+            let again = answered(again).await.unwrap();
+            assert_eq!(ids(&again), [first_step(&store, "here-a")]);
+            assert!(!store.session_waits().unwrap(), "the leader holds it");
+            assert_eq!(tool.steps.count("here-a: count"), 0);
+        });
+    }
 
     #[test]
     fn two_requests_with_one_id_at_once() {

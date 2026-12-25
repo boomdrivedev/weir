@@ -18,7 +18,7 @@ fn named() -> Fields {
     Fields {
         paths: &[("v1.Kept", "/folder")],
         identifiers: &[("v1.Kept", "/root")],
-        own: None,
+        ..Fields::default()
     }
 }
 
@@ -131,7 +131,7 @@ fn an_item_and_a_value_under_a_star() {
     let fields = Fields {
         paths: &[("v1.Kept", "/lines/*")],
         identifiers: &[("v1.Kept", "/labels/*")],
-        own: None,
+        ..Fields::default()
     };
     with(fields, |store| async move {
         let kept = Kept {
@@ -148,6 +148,85 @@ fn an_item_and_a_value_under_a_star() {
         // A star stands for a value, and a key counts as in its object.
         let kept = Kept {
             labels: BTreeMap::from([(DIGEST.to_string(), String::new())]),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/labels"));
+    });
+}
+
+/// A folder that the tool names is refused where no pattern finds a path.
+#[test]
+fn a_known_folder_behind_a_mark() {
+    let words = "cc -I/srv/someone/inc";
+    let root = || Kept {
+        root: words.to_string(),
+        ..Kept::default()
+    };
+    with(Fields::default(), |store| async move {
+        takes(&store, vec![text(words)]).await;
+    });
+    let fields = Fields {
+        folders: vec!["/srv/someone/".to_string()],
+        ..named()
+    };
+    with(fields, |store| async move {
+        assert_eq!(refuses(&store, vec![text(words)]).await.1, path("/text"));
+        assert_eq!(refuses(&store, vec![root()]).await.1, path("/root"));
+        let kept = Kept {
+            folder: words.to_string(),
+            ..Kept::default()
+        };
+        takes(&store, vec![kept]).await;
+        let known = [("/srv/someone", weir_words::Folder::Home)];
+        let known = Known {
+            folders: &known,
+            secrets: &[],
+        };
+        takes(&store, vec![text(&clean(words, &known).words)]).await;
+    });
+}
+
+/// By its characters alone it could be a digest.
+#[test]
+fn a_path_of_base64s_characters_in_a_named_field() {
+    let long = "/Users/someone/Code/notes2/target/debug/notes1";
+    assert!(long.len() >= 43);
+    let block = format!("-----BEGIN SSH SIGNATURE-----\n{long}\n-----END SSH SIGNATURE-----\n");
+    with(named(), |store| async move {
+        for root in [long.to_string(), block] {
+            let kept = Kept {
+                root,
+                ..Kept::default()
+            };
+            assert_eq!(refuses(&store, vec![kept]).await.1, path("/root"));
+        }
+    });
+}
+
+#[test]
+fn an_openpgp_private_key_in_a_named_field() {
+    let line = |of: &str| format!("-----{of} PGP PRIVATE KEY {}-----", "BLOCK");
+    let root = format!("{}\n\nlQdGBF8xAb1C\n{}\n", line("BEGIN"), line("END"));
+    with(named(), |store| async move {
+        let kept = Kept {
+            root,
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
+    });
+}
+
+/// A key may be a path where the tool names its map for one, and a refusal of
+/// the value beside it does not repeat the key.
+#[test]
+fn a_secret_beside_a_key_that_is_a_path() {
+    let fields = Fields {
+        paths: &[("v1.Kept", "/labels")],
+        ..Fields::default()
+    };
+    with(fields, |store| async move {
+        let kept = Kept {
+            labels: BTreeMap::from([(PATH.to_string(), token())]),
             ..Kept::default()
         };
         assert_eq!(refuses(&store, vec![kept]).await.1, secret("/labels"));

@@ -26,7 +26,9 @@ pub struct Version<'a> {
 /// there.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Failure {
-    /// The JSON Pointer of the place in the value.
+    /// The JSON Pointer of the place in the value. Where a key on the way
+    /// holds a secret or a path of the computer, it is the pointer of the
+    /// object that has the key.
     pub at: String,
     /// The keyword of the file that the value fails there.
     pub keyword: String,
@@ -148,7 +150,7 @@ impl Built {
             .validator
             .iter_errors(value)
             .map(|error| Failure {
-                at: error.instance_path().as_str().to_string(),
+                at: weir_words::shown_place(error.instance_path().as_str()).to_string(),
                 keyword: error.kind().keyword().to_string(),
             })
             .collect();

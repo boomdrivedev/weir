@@ -963,6 +963,9 @@ pub(crate) enum Fault {
     Busy,
     /// It writes its events and does not hear in time that they are held.
     Unheld,
+    /// It gives its events to the session and is told that they are not held,
+    /// with no wait for the leader.
+    Unwritten,
 }
 
 /// The one turn of a store: a commit holds it until the leader holds its
@@ -1724,6 +1727,13 @@ impl CheckedEvents<'_, EventInput> {
                 store: store_id(),
                 why: error.to_string(),
             })?;
+        #[cfg(test)]
+        if fault == Some(Fault::Unwritten) {
+            return Err(CommitError::Unheld {
+                store: store_id(),
+                within: HELD_WITHIN,
+            });
+        }
         // The session keeps an event as waiting until the leader gives it
         // back, at the number that the leader wrote it at, so a session with
         // none waiting has followed a leader that holds them all, though

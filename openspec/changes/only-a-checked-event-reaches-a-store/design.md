@@ -11,7 +11,9 @@
 | `Known` | What a caller tells `clean`: its folders, each with its `Folder`, and secrets of its own. |
 | `Folder` | The stand-in of a known folder: `Home`, `Place` or `Repository`. |
 | `Cleaned` | The cleaned words, and whether they differ from what was given. |
-| `Fields` | What a tool says of its events at an opening: `paths`, `identifiers` and `own`. |
+| `holds_folder` | The call that says whether words hold a folder, wherever it stands in them. |
+| `shown_place` | The call that cuts a JSON Pointer before the first key in which `find` finds anything. |
+| `Fields` | What a tool says of its events at an opening: `paths`, `identifiers`, `folders` and `own`. |
 | `OwnCheck` | The trait of a tool's own check of an event. |
 | `Fault` | What such a check answers: a field and a reason, both fixed words of the program. |
 | `CheckedEvents` | Events that passed the check for one store; only the check makes it. |
@@ -83,25 +85,49 @@ A **secret** is one of these. A run is letters, digits, `_` and `-`.
 | Form | Rule |
 |---|---|
 | Issuer's token | a prefix that opens a run, then 16 or more characters of a run: `sk-`, `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `glpat-`, `xoxa-`, `xoxb-`, `xoxp-`, `xoxr-`, `xoxs-`, `xapp-`, `AKIA`, `ASIA`, `AIza`, `ya29.`, `npm_`, `pypi-`, `hf_`, `sk_live_`, `rk_live_` |
-| Private key | from `-----BEGIN … PRIVATE KEY-----` to its end line, or to the end of the words |
+| Private key | from `-----BEGIN … PRIVATE KEY-----`, or OpenPGP's `… PRIVATE KEY BLOCK-----`, to its end line, or to the end of the words |
 | JSON web token | three runs joined by dots, the first opening `eyJ` |
 | Bearer token | `bearer` in any case, white space, then 16 or more of `A-Za-z0-9._~+/=-` with a digit among them |
 | Mixed run | a run of 32 or more with upper case, lower case and a digit, but in a fingerprint |
 
 These pass, and a table of cases holds each: a revision in hexadecimal, a UUID,
 OpenSSH's name of a security key's public key or its certificate, such as
-`sk-ecdsa-sha2-nistp256@openssh.com`, and a fingerprint, which is `SHA256:` or `sha256:` and at most 44 characters of
-base64. A longer value after that label is no fingerprint.
+`sk-ecdsa-sha2-nistp256@openssh.com`, with what a cut leaves of it, and a
+fingerprint. That is a label and at most as many characters of base64 as its
+hash has: 44 after `SHA256:`, `sha256:` or `sha256-`, 64 after `sha384-` and 88
+after `sha512-`. A longer value after a label is no fingerprint.
 
 A **path** opens a word: `/` and a name, `~/`, `~user/`, or `file:/` in any
 case. A character before it that is a letter, a digit or one of `_-.~/*%@$`
 means that it opens no word. The `//` after a scheme is a web address. A path
-right after a stand-in is the rest of a known folder and is none.
+right after a stand-in is the rest of a known folder and is none. Three rules
+go with this:
+
+- **A mark that ends in a letter** is no part of the word after it: a written
+  `\n`, `\r` or `\t`, and a terminal's code, such as `ESC[36m`, with its escape
+  character or with one written as `\u001b`, `\x1b`, `\033` or `\e`. A path and a
+  run each open right after one.
+- **After a mark that ordinary words put before a slash**, a path opens only at
+  a folder of a computer's root with a slash behind it: `Users`, `home`,
+  `private`, `tmp`, `var`, `opt`, `etc`, `Volumes`, `nix` or `root`. The marks are
+  `*@_-%`, `)}]…+` and a `//`. So `**/Users/ada/x**` holds a path, and
+  `${HOME}/notes` and `@/homework` hold none. The slash behind the name is what
+  holds a cut of `@/homework` to the same answer.
+- **After `<`** a path opens only where a slash follows its first name, so a
+  closing tag is none, whole or cut.
+
+The patterns can miss a path behind some other mark. So a folder that the caller
+knows is looked for as it is, wherever it stands: `clean` replaces it, and the
+check refuses an event that holds it.
 
 `clean(words, &Known)` replaces the caller's secrets, longest first, then the
-other secrets, then the paths, with the longest known folder first. It repeats
-until `find` finds nothing, at most 4 times, and else gives `<secret>` for the
-whole. It cuts nothing. A tool that cuts does so after the clean. No form can
+known folders, the longest at each place first, then the other secrets, and then
+the paths. The caller's secrets come before the folders, since one of them can
+hold a folder's path. A longer name beside a known folder, such as `/Users/adam`
+beside `/Users/ada`, is another folder, and `<path>` stands for its whole path.
+It repeats until `find` finds nothing and the words hold nothing that the caller
+named, at most 4 times, and else gives `<secret>` for the whole. Each round
+searches the words for fingerprints once, however many paths they hold. It cuts nothing. A tool that cuts does so after the clean. No form can
 come to be when an end is cut off, and the property test holds that.
 
 The stand-ins are fixed. A free stand-in could itself be a path.
@@ -131,7 +157,7 @@ the two of the tools.
 1. the size;
 2. the name, one that the cloud speaks for the store;
 3. each text and each object key of the arguments, in their order: a secret,
-   then a path;
+   then a path or a folder that the tool knows;
 4. the arguments against the version;
 5. the maker;
 6. the tool's own check.
@@ -142,7 +168,10 @@ their order.
 
 `Unfit` gains `Secret { field }`, `Path { field }`, `Own { field, why }` and
 `OtherStore { store }`. A field is a JSON Pointer. A key that is refused gives
-the pointer of its object. Each `Display` names the field and the reason alone.
+the pointer of its object. A pointer is shown up to the first key in which
+`find` finds anything, by `weir_words::shown_place`, and `weir-instance` shows
+the places of its failures so too. Each `Display` names the field and the reason
+alone.
 
 ### 3. What a tool says at the opening
 
@@ -156,6 +185,8 @@ pub struct Fields {
     pub paths: &'static [(&'static str, &'static str)],
     /// Fields that hold an identifier, in which a mixed run is no secret.
     pub identifiers: &'static [(&'static str, &'static str)],
+    /// Folders of the computer that no text may hold, wherever they stand.
+    pub folders: Vec<String>,
     pub own: Option<Arc<dyn OwnCheck>>,
 }
 
@@ -169,7 +200,14 @@ pub struct Fault { pub field: &'static str, pub why: &'static str }
 `*` in a pointer stands for one item of a list or one value of a map. `Fault`
 holds only words that the program fixes, so no value can get into a refusal. A
 tool that knows a live secret, such as one that it gave an agent, looks for it
-in its `OwnCheck`, which can keep state behind its `&self`.
+in its `OwnCheck`, which can keep state behind its `&self`. It looks there too
+for a folder that it learns of after the opening. `folders` holds those that it
+knows at the opening, such as its user's home, which holds most others.
+
+In a field of `identifiers`, a word of 43 or more characters of base64 is no
+path, though it can open with a slash. One that opens with a folder of a
+computer's root is a path. A long name with a digit, such as a test's, is a mixed
+run, so its field belongs there.
 
 An opening with `paths` that also has `attached` or `given` is refused with a
 new `OpenError`, before a folder is made. A store that does not sync today can
@@ -294,7 +332,9 @@ that two asks are one.
 
 **The turn of a request.** It reads `answered` with the state, in the same whole
 read. Where that gives events, the turn ends there: the answer is those events,
-the function is not called, and the turn writes and starts nothing. Else the
+the function is not called, and the turn writes and starts nothing. Where the
+session still holds an event that the leader has not given back, the turn looks
+again, since a stop would lose events that only the session holds. Else the
 function decides. Then each event of the decision must give the id by `cause`.
 A decision with any step must hold a `write` or a `begin`, so that the thing's
 own store knows it. Otherwise the turn fails before the check.
@@ -312,6 +352,11 @@ repeat.
 **What is not kept.** A refusal and a failure write nothing, so a later ask with
 that id is decided on the state of that time. weir keeps no copy of a refusal:
 it would be state in memory that a restart loses.
+
+**A read whose write is not known to stand.** Where a decision's commit is not
+held in time, its turn fails and starts nothing, though its events may stand. An
+act has its begin event, and the look for unfinished acts hands it over. A read
+has none, and a repeat would start none, so the turn queues news of the thing.
 
 **The restart cases** give the request an id, use the same one after the stop
 before a commit, and make the request a second time in the run with no stop.

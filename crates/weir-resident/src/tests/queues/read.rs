@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::kit::{self, Setup};
+use crate::queues::Unanswered;
+use crate::store::Fault;
 
 /// A tool whose function answers news with a read, on `store`.
 async fn reader(store: &Arc<OpenStore>, tasks: &Tasks) -> Tool {
@@ -42,6 +44,25 @@ fn a_change_during_a_read() {
         tool.queues.idle().await;
         assert!(tool.no_run(), "a third read ran");
         assert_eq!(tool.steps("a"), [step("fact", "4"), step("fact", "5")]);
+    });
+}
+
+/// No event begins a read, and a repeat of the request would start none, so
+/// the thing gets news.
+#[test]
+fn a_read_whose_write_is_unknown() {
+    kit::run(Setup::default(), |kit| async move {
+        let store = kits(&kit).await;
+        let mut tool = reader(&store, kit.tasks()).await;
+        *store.fault.lock().unwrap() = Some(Fault::Unheld);
+        let failed = tool.ask("a", Ask::Read(act("read"))).await;
+        *store.fault.lock().unwrap() = None;
+        assert!(matches!(failed, Err(Unanswered::Failed(_))), "{failed:?}");
+        let run = tokio::time::timeout(STEP, tool.run()).await;
+        run.expect("the read runs").done("4");
+        tool.queues.idle().await;
+        assert_eq!(tool.steps.count("a: news"), 1);
+        assert_eq!(tool.steps("a"), [step("asked", "read"), step("fact", "4")]);
     });
 }
 

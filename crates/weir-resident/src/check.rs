@@ -155,18 +155,25 @@ pub struct Spoken {
 /// into its arguments, in which `*` stands for one item of a list or one
 /// value of a map. A key of an object counts as in the object's own field.
 /// The default says nothing: no field may hold a path, each is held to every
-/// form of secret, and there is no check but weir's.
+/// form of secret, no folder is known, and there is no check but weir's.
 #[derive(Clone, Default)]
 pub struct Fields {
     /// The fields that may hold a path of the computer, for a store that
     /// never syncs: an opening that names one and gives a way to sync is
     /// refused.
     pub paths: &'static [(&'static str, &'static str)],
-    /// The fields that hold an identifier, such as a key, a digest or a
-    /// signature. A mixed run there is no secret, and a digest or a signature
-    /// in base64 is no path, though it can open with a slash. Every other form
-    /// of secret and every path is refused there too.
+    /// The fields that hold an identifier, such as a key, a digest, a
+    /// signature or a long name with a digit, as a test's can be. A mixed run
+    /// there is no secret, and a digest or a signature in base64 is no path,
+    /// though it can open with a slash. Every other form of secret and every
+    /// path is refused there too.
     pub identifiers: &'static [(&'static str, &'static str)],
+    /// The folders of the computer that the tool knows at the opening, such as
+    /// its user's home, by their absolute paths. An event that holds one is
+    /// refused wherever it stands in a text or a key, but in a field of
+    /// `paths`. A tool names the same folders to `weir_words::clean`, and
+    /// looks for one that it learns of later in its own check.
+    pub folders: Vec<String>,
     /// The tool's own check, or none.
     pub own: Option<Arc<dyn OwnCheck>>,
 }
@@ -200,11 +207,14 @@ fn holds_path_beside_base64(text: &str) -> bool {
     })
 }
 
-/// Whether `word` is of base64's characters alone.
+/// Whether `word` is of base64's characters alone, and opens with no folder of
+/// a computer's root.
 fn of_base64(word: &str) -> bool {
-    word.trim_end_matches('=')
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || b"+/".contains(&byte))
+    !weir_words::opens_at_a_root(word)
+        && word
+            .trim_end_matches('=')
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"+/".contains(&byte))
 }
 
 /// Whether `word` is a digest, a key or a signature in base64: long, of
@@ -245,7 +255,8 @@ const ROOTS: [&str; 2] = ["/restored/root", "/ledger/root"];
 /// and its debug form hold names, places, keywords, sizes and the field
 /// alone, never an argument's value, since a value may hold a token
 /// (no-record-of-weirs-holds-a-secret). A field is a JSON Pointer into the
-/// arguments, and a key that is refused gives its object's.
+/// arguments, and a key that is refused, or that holds a secret or a path of
+/// the computer on the way to the field, gives its object's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unfit {
     /// The one message of the sync that would carry the event alone is past
@@ -337,8 +348,8 @@ impl std::error::Error for Unfit {}
 /// 2. the name, which must be one of `spoken.names`;
 /// 3. each text and each key of the arguments, in their order, which must
 ///    hold no secret and then no path of the computer, by the patterns of
-///    [`weir_words::find`]. This comes before the arguments' own check, whose
-///    refusal gives a place by its keys;
+///    [`weir_words::find`] and by the folders of `fields`. This comes before
+///    the arguments' own check, whose refusal gives a place by its keys;
 /// 4. the arguments, which `spoken.check` must take;
 /// 5. where the store has a principal and `spoken.makers` names the
 ///    event, the field that names its maker, which must be text equal to
@@ -441,7 +452,7 @@ impl Search<'_> {
             || (weir_words::holds(text, Held::MixedRun) && !identifier);
         if secret {
             return Err(Unfit::Secret {
-                field: at.to_string(),
+                field: weir_words::shown_place(at).to_string(),
             });
         }
         let path = if identifier {
@@ -449,9 +460,11 @@ impl Search<'_> {
         } else {
             weir_words::holds(text, Held::Path)
         };
+        let mut folders = self.fields.folders.iter();
+        let path = path || folders.any(|folder| weir_words::holds_folder(text, folder));
         if path && !self.names(self.fields.paths, at) {
             return Err(Unfit::Path {
-                field: at.to_string(),
+                field: weir_words::shown_place(at).to_string(),
             });
         }
         Ok(())

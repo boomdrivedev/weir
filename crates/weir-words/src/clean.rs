@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::{find, paths, secrets};
+use crate::{find, holds_folder, paths, secrets};
 
 /// The stand-in of a secret.
 const SECRET: &str = "<secret>";
@@ -48,8 +48,9 @@ impl Folder {
 /// What a caller knows of the words that it cleans.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Known<'a> {
-    /// Folders by their absolute paths, each with its stand-in. The rest of a
-    /// path in one is kept.
+    /// Folders by their absolute paths, each with its stand-in. Each is
+    /// replaced wherever it stands, whatever stands before it, and the rest of
+    /// a path in it is kept.
     pub folders: &'a [(&'a str, Folder)],
     /// Secrets of the caller's own, whatever their form.
     pub secrets: &'a [&'a str],
@@ -67,8 +68,9 @@ pub struct Cleaned {
 
 /// `words` with a stand-in for each secret and each path of the computer:
 /// `<secret>`, the stand-in of each folder of `known` with the rest of its
-/// path, `<home>` for `~`, and `<path>`. Words that still hold one after 4
-/// rounds give way to `<secret>` whole.
+/// path, `<home>` for `~`, and `<path>`. What `known` names goes first,
+/// wherever it stands, and then what the patterns find. Words that still hold
+/// one after 4 rounds give way to `<secret>` whole.
 #[must_use]
 pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
     let mut own: Vec<&str> = known.secrets.to_vec();
@@ -77,14 +79,18 @@ pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
     let mut folders: Vec<(&str, Folder)> = known
         .folders
         .iter()
-        .map(|(folder, stands)| (folder.trim_end_matches('/'), *stands))
+        .map(|(folder, stands)| (bare(folder), *stands))
         .filter(|(folder, _)| !folder.is_empty())
         .collect();
     folders.sort_by_key(|(folder, _)| std::cmp::Reverse(folder.len()));
 
     let mut held = words.to_string();
     for _ in 0..=ROUNDS {
-        if find(&held).is_none() && !own.iter().any(|secret| held.contains(secret)) {
+        let named = own.iter().any(|secret| held.contains(secret))
+            || folders
+                .iter()
+                .any(|(folder, _)| holds_folder(&held, folder));
+        if !named && find(&held).is_none() {
             return Cleaned {
                 changed: held != words,
                 words: held,
@@ -93,8 +99,9 @@ pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
         for secret in &own {
             held = held.replace(secret, SECRET);
         }
+        held = without_folders(&held, &folders);
         held = without_secrets(&held);
-        held = without_paths(&held, &folders);
+        held = without_paths(&held);
     }
     Cleaned {
         words: SECRET.to_string(),
@@ -124,25 +131,59 @@ fn without_secrets(words: &str) -> String {
     cleaned
 }
 
-fn without_paths(words: &str, folders: &[(&str, Folder)]) -> String {
+/// `words` with the stand-in of each of `folders` in its place, which come
+/// longest first. A longer name beside a folder is another folder, which
+/// nobody named, so `<path>` stands for its whole path.
+fn without_folders(words: &str, folders: &[(&str, Folder)]) -> String {
+    let mut found: Vec<(usize, bool, &str, Folder)> = Vec::new();
+    for (folder, stands) in folders {
+        for (at, _) in words.match_indices(folder) {
+            let longer = !ends_a_name(&words[at + folder.len()..]);
+            found.push((at, longer, *folder, *stands));
+        }
+    }
+    // Of the folders at one place, the longest that ends its name there.
+    found.sort_by_key(|(at, longer, folder, _)| (*at, *longer, std::cmp::Reverse(folder.len())));
+    let mut cleaned = String::with_capacity(words.len());
+    let mut done = 0;
+    for (at, longer, folder, stands) in found {
+        if at < done {
+            continue;
+        }
+        cleaned.push_str(&words[done..at]);
+        if longer {
+            cleaned.push_str(PATH);
+            done = paths::end(words, at, folder.len());
+        } else {
+            cleaned.push_str(stands.stand_in());
+            done = at + folder.len();
+        }
+    }
+    cleaned.push_str(&words[done..]);
+    cleaned
+}
+
+fn without_paths(words: &str) -> String {
+    // Once for the words, since a log can hold many paths.
+    let public = secrets::fingerprints(words);
     let mut cleaned = String::with_capacity(words.len());
     let mut at = 0;
-    while let Some(open) = paths::open_in(words, at) {
+    while let Some(open) = paths::open_in(words, at, &public) {
         cleaned.push_str(&words[at..open.span.start]);
-        let path = &words[open.span.start..];
-        let folder = folders
-            .iter()
-            .find(|(folder, _)| path.strip_prefix(folder).is_some_and(ends_a_name));
-        let (stand_in, long) = match folder {
-            Some((folder, stands)) => (stands.stand_in(), folder.len()),
-            None if open.home > 0 => (Folder::Home.stand_in(), open.home),
-            None => (PATH, open.span.len()),
+        let (stand_in, end) = match open.home {
+            0 => (PATH, open.span.end),
+            home => (Folder::Home.stand_in(), open.span.start + home),
         };
         cleaned.push_str(stand_in);
-        at = open.span.start + long;
+        at = end;
     }
     cleaned.push_str(&words[at..]);
     cleaned
+}
+
+/// The path of `folder` without the `/` at its end.
+pub(crate) fn bare(folder: &str) -> &str {
+    folder.trim_end_matches('/')
 }
 
 /// Whether a folder's name ends before `rest`, so that a longer name beside

@@ -34,6 +34,14 @@ weir SHALL refuse an event where any text of its arguments, at any depth, or any
 - **WHEN** a tool cleans words that hold an absolute path and a token, and commits `v1.NoteWritten` with them as its `text`
 - **THEN** the store holds the note
 
+### Requirement: A tool names the folders that it knows
+
+A tool SHALL be able to name folders of the computer at the opening of a store. weir SHALL refuse an event that holds one of them, wherever it stands in a text or a key, but in a field that the tool names for a path.
+
+#### Scenario: A known folder behind a mark
+- **WHEN** a tool names the folder `/srv/someone`, and commits an event whose `text` holds `-I/srv/someone/inc`
+- **THEN** weir refuses it, naming the field `/text` and that it holds a path of the computer
+
 ### Requirement: A tool names the fields that may hold a path
 
 A tool SHALL be able to name, at the opening of a store, the fields of its events that may hold a path of the computer, each by its event and its place, with `*` for each item of a list or each value of a map. weir SHALL still refuse a secret there.
@@ -70,6 +78,14 @@ A tool SHALL be able to name the fields that hold an identifier, such as a key, 
 - **WHEN** a tool names `/root` of an event for an identifier, and commits the event with a digest in base64 there
 - **THEN** the store holds the event
 
+#### Scenario: A path of base64's characters in a named field
+- **WHEN** the same tool commits the event with `/Users/someone/Code/notes2/target/debug/notes1` in `/root`
+- **THEN** weir refuses it, naming the field `/root` and that it holds a path of the computer
+
+#### Scenario: An OpenPGP private key in a named field
+- **WHEN** the same tool commits the event with the block of an OpenPGP private key in `/root`
+- **THEN** weir refuses it, naming the field `/root` and that it holds a secret
+
 #### Scenario: A token in a named field
 - **WHEN** the same tool commits the event with a token after an issuer's prefix in `/root`
 - **THEN** weir refuses it, naming the field `/root`
@@ -104,7 +120,11 @@ Every write of an event through weir SHALL pass the one check: a decision's even
 
 ### Requirement: No refusal holds a value
 
-The text and the debug form of each refusal of an event SHALL hold the event's name, the field and the reason, and no part of any argument's value or of a key that is refused.
+The text and the debug form of each refusal of an event SHALL hold the event's name, the field and the reason, and no part of any argument's value or of a key that is refused. Where a key on the way to the field holds a secret or a path of the computer, the refusal SHALL give the place of the object that has the key.
+
+#### Scenario: A secret beside a key that is a path
+- **WHEN** a tool names the map `/labels` for a path, and commits an event whose `labels` has a path as a key with a token as its value
+- **THEN** weir refuses it, naming the field `/labels`
 
 #### Scenario: Any refused event
 - **WHEN** a property test puts a token or a path at any place of an event's arguments, as a text or as a key, and commits it

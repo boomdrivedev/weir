@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{mixed, private_key, token, web_token};
+use super::{mixed, pgp_key, private_key, token, web_token};
+use crate::secrets::SEARCHES;
 use crate::{clean, find, Folder, Known};
 
 /// The folders of a computer, one inside another.
@@ -38,6 +39,48 @@ fn known_folders() {
     }
 }
 
+/// A folder that the caller names goes whatever stands before it.
+#[test]
+fn a_known_folder_behind_a_mark() {
+    for before in [
+        "**",
+        "@",
+        "_",
+        "-I",
+        "x",
+        "$",
+        ".",
+        "`",
+        "unix://",
+        "//",
+        "\\n",
+        "\u{1b}[36m",
+        "</b>",
+    ] {
+        let given = format!("{before}/Users/ada/a.txt");
+        assert_eq!(cleaned(&given), format!("{before}<home>/a.txt"), "{given}");
+    }
+    // A longer name beside it is another folder, whose whole path goes.
+    assert_eq!(cleaned("x/Users/adam/a.txt, b"), "x<path>, b");
+    assert_eq!(
+        cleaned("-I/Users/ada/places/ones/a"),
+        "-I<home>/places/ones/a"
+    );
+}
+
+/// The words are searched for fingerprints as often with many paths as with
+/// few.
+#[test]
+fn many_paths_in_one_text() {
+    let searches = |paths: usize| {
+        let before = SEARCHES.get();
+        let cleaned = clean(&"see /opt/tool\n".repeat(paths), &Known::default());
+        assert_eq!(cleaned.words, "see <path>\n".repeat(paths));
+        SEARCHES.get() - before
+    };
+    assert_eq!(searches(2), searches(200));
+}
+
 #[test]
 fn a_path_and_a_secret_that_nobody_named() {
     let given = format!("run /opt/tool with {} (or ~eve/key).", token("ghp_"));
@@ -47,6 +90,8 @@ fn a_path_and_a_secret_that_nobody_named() {
     for (given, words) in [
         (private_key("", true), "<secret>"),
         (private_key("", false), "<secret>"),
+        (pgp_key(), "<secret>"),
+        ("**/Users/bo/x**".to_string(), "**<path>"),
         (web_token(), "<secret>"),
         (mixed(), "<secret>"),
         (format!("Bearer {}", token("")), "Bearer <secret>"),
@@ -104,6 +149,11 @@ fn piece() -> impl Strategy<Value = String> {
         "open sesame".to_string(),
         "SHA256:/Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4C".to_string(),
         "https://example.com/a".to_string(),
+        "sk-ecdsa-sha2-nistp256@openssh.com".to_string(),
+        "sha256-/Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4C=".to_string(),
+        pgp_key(),
+        "/Users/bo/x".to_string(),
+        "</summary>".to_string(),
     ]);
     let cut = (whole.clone(), any::<prop::sample::Index>()).prop_map(|(words, at)| {
         let at = at.index(words.len() + 1);
@@ -127,7 +177,21 @@ fn piece() -> impl Strategy<Value = String> {
         "<secret>",
         "bearer ",
         "SHA256:",
+        "sha512-",
         "-----BEGIN ",
+        "**",
+        "@",
+        "_",
+        "%",
+        "$",
+        ")",
+        "}",
+        "]",
+        "+",
+        "\u{2026}",
+        "\\n",
+        "\u{1b}[36m",
+        "\\u001b[36m",
     ])
     .prop_map(str::to_string);
     prop_oneof![whole, cut, mark, any::<String>()]
@@ -147,6 +211,9 @@ proptest! {
             let left = &cleaned.words[..end];
             prop_assert_eq!(find(left), None, "{:?} of {:?}", left, words);
             prop_assert!(!left.contains("open sesame"), "{:?}", left);
+            for (folder, _) in FOLDERS {
+                prop_assert!(!left.contains(folder), "{:?} of {:?}", left, words);
+            }
         }
         prop_assert_eq!(clean(&cleaned.words, &known).words, cleaned.words);
     }
