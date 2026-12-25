@@ -73,6 +73,16 @@ fn words_that_hold_a_path() {
         "cat </srv/notes",
         "2>/Users/ada/log",
         "SHA256:/home/ada/notes",
+        // A home behind such a mark.
+        "@~/Code/x",
+        "**~/notes/x**",
+        "**~bo/notes/x**",
+        "_~/x_",
+        "-~/x",
+        "%~bo/x",
+        // A second slash with no colon before the two.
+        "//Users/bo/x",
+        "a//tmp/x",
     ] {
         assert_eq!(find(words), Some(Held::Path), "{words}");
     }
@@ -116,6 +126,11 @@ fn words_that_hold_no_path() {
         // A longer name than a root's, and what a cut leaves of one.
         "@/homework/notes",
         "@/home",
+        "https://home/x",
+        "a//b/x",
+        "HEAD@~1/x",
+        "a~/x",
+        "**~~a~~**",
     ] {
         assert_eq!(find(words), None, "{words}");
     }
@@ -143,6 +158,11 @@ fn words_that_hold_a_secret() {
             let words = format!("a{mark}{}", token(prefix));
             assert_eq!(find(&words), Some(Held::Secret), "{words}");
         }
+    }
+    // A backslash alone, whose letter behind it is the token's own.
+    for prefix in ISSUERS {
+        let words = format!("a\\{}", token(prefix));
+        assert_eq!(find(&words), Some(Held::Secret), "{words}");
     }
     assert_eq!(find(&mixed()), Some(Held::MixedRun));
     assert_eq!(find(&format!("key={}.", mixed())), Some(Held::MixedRun));
@@ -198,6 +218,45 @@ fn a_folder_wherever_it_stands() {
     assert!(!holds_folder("/srv/ada", ""));
 }
 
+/// A folder right under the root counts as a whole, since a part of an ordinary
+/// name can look like it.
+#[test]
+fn a_folder_of_one_name() {
+    for words in [
+        "/work",
+        "/work/",
+        "in /work.",
+        "at:/work/x",
+        "\u{1b}[36m/work/x",
+        "a\\n/work/x",
+        "**/work**",
+        "@/work/x",
+        "_/work_",
+        "-/work",
+        "%/work",
+        "-I=/work/inc",
+        "(a)/work/x",
+        "unix:///work/s.sock",
+        "//work/x",
+    ] {
+        assert!(holds_folder(words, "/work/"), "{words}");
+    }
+    for words in [
+        "fix/work-cause",
+        "net/works",
+        "https://host/work/repo",
+        "https://work/repo",
+        "./work/x",
+        "../work",
+        "<home>/work/x",
+        "@/works",
+        "@/work-cause",
+        "@/work.old",
+    ] {
+        assert!(!holds_folder(words, "/work"), "{words}");
+    }
+}
+
 #[test]
 fn a_place_as_a_refusal_shows_it() {
     let secret = token("ghp_");
@@ -209,8 +268,12 @@ fn a_place_as_a_refusal_shows_it() {
         ("/labels/~1etc~1hosts/shade".to_string(), "/labels"),
         (format!("/{secret}"), ""),
     ] {
-        assert_eq!(shown_place(&at), shown, "{at}");
+        assert_eq!(shown_place::<&str>(&at, &[]), shown, "{at}");
     }
+    // A known folder in a key, where no pattern finds a path.
+    let at = "/labels/-I~1srv~1ada~1inc/x";
+    assert_eq!(shown_place::<&str>(at, &[]), at);
+    assert_eq!(shown_place(at, &["/work", "/srv/ada/"]), "/labels");
 }
 
 #[test]

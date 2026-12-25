@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::{find, holds_folder, paths, secrets};
+use crate::{find, paths, secrets};
 
 /// The stand-in of a secret.
 const SECRET: &str = "<secret>";
@@ -50,7 +50,9 @@ impl Folder {
 pub struct Known<'a> {
     /// Folders by their absolute paths, each with its stand-in. Each is
     /// replaced wherever it stands, whatever stands before it, and the rest of
-    /// a path in it is kept.
+    /// a path in it is kept. One of a single name, such as `/root`, is replaced
+    /// only where a word can begin before it, and a longer name that opens with
+    /// it goes there too, since a cut could leave the folder of it.
     pub folders: &'a [(&'a str, Folder)],
     /// Secrets of the caller's own, whatever their form.
     pub secrets: &'a [&'a str],
@@ -89,7 +91,7 @@ pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
         let named = own.iter().any(|secret| held.contains(secret))
             || folders
                 .iter()
-                .any(|(folder, _)| holds_folder(&held, folder));
+                .any(|(folder, _)| places(&held, folder).next().is_some());
         if !named && find(&held).is_none() {
             return Cleaned {
                 changed: held != words,
@@ -137,7 +139,7 @@ fn without_secrets(words: &str) -> String {
 fn without_folders(words: &str, folders: &[(&str, Folder)]) -> String {
     let mut found: Vec<(usize, bool, &str, Folder)> = Vec::new();
     for (folder, stands) in folders {
-        for (at, _) in words.match_indices(folder) {
+        for at in places(words, folder) {
             let longer = !ends_a_name(&words[at + folder.len()..]);
             found.push((at, longer, *folder, *stands));
         }
@@ -184,6 +186,29 @@ fn without_paths(words: &str) -> String {
 /// The path of `folder` without the `/` at its end.
 pub(crate) fn bare(folder: &str) -> &str {
     folder.trim_end_matches('/')
+}
+
+/// Where `folder`, the bare path of a known folder, stands in `words`: each
+/// place of one of two or more names, and of one of a single name each before
+/// which a word can begin.
+pub(crate) fn places<'a>(words: &'a str, folder: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let one = is_one_name(folder);
+    words
+        .match_indices(folder)
+        .map(|(at, _)| at)
+        .filter(move |at| !one || paths::begins_after(&words[..*at]))
+}
+
+/// Whether the bare path `folder` is of a single name, right under the root.
+pub(crate) fn is_one_name(folder: &str) -> bool {
+    folder.matches('/').count() == 1
+}
+
+/// Whether the name of a folder goes on in `rest`, so that it is a longer one.
+/// A mark behind which no letter or digit stands can be the sentence's.
+pub(crate) fn goes_on(rest: &str) -> bool {
+    rest.trim_start_matches(['_', '-', '.'])
+        .starts_with(char::is_alphanumeric)
 }
 
 /// Whether a folder's name ends before `rest`, so that a longer name beside

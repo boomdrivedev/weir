@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use super::{mixed, pgp_key, private_key, token, web_token};
 use crate::secrets::SEARCHES;
-use crate::{clean, find, Folder, Known};
+use crate::{clean, find, holds_folder, Folder, Known};
 
 /// The folders of a computer, one inside another.
 const FOLDERS: [(&str, Folder); 3] = [
@@ -68,6 +68,34 @@ fn a_known_folder_behind_a_mark() {
     );
 }
 
+/// The folders of a computer whose work is right under its root.
+const SHORT: [(&str, Folder); 2] = [("/root", Folder::Home), ("/work", Folder::Place)];
+
+#[test]
+fn a_known_folder_of_one_name() {
+    let known = Known {
+        folders: &SHORT,
+        secrets: &[],
+    };
+    for (given, words) in [
+        ("see /root/a and /work", "see <home>/a and <place>"),
+        ("**/work/a**", "**<place>/a**"),
+        ("\u{1b}[36m/work/a", "\u{1b}[36m<place>/a"),
+        ("a\\n/work/a", "a\\n<place>/a"),
+        ("//work/a", "/<place>/a"),
+        // A cut could leave the folder of a longer name.
+        ("@/works/a, b", "@<path>, b"),
+        ("~/work/a", "<home>/work/a"),
+        ("fix/root-cause", "fix/root-cause"),
+        ("chroot/rootfs", "chroot/rootfs"),
+        ("https://host/root/repo", "https://host/root/repo"),
+    ] {
+        let cleaned = clean(given, &known);
+        assert_eq!(cleaned.words, words, "{given}");
+        assert_eq!(cleaned.changed, given != words, "{given}");
+    }
+}
+
 /// The words are searched for fingerprints as often with many paths as with
 /// few.
 #[test]
@@ -92,6 +120,10 @@ fn a_path_and_a_secret_that_nobody_named() {
         (private_key("", false), "<secret>"),
         (pgp_key(), "<secret>"),
         ("**/Users/bo/x**".to_string(), "**<path>"),
+        ("@~/Code/x".to_string(), "@<home>/Code/x"),
+        ("**~bo/x".to_string(), "**<path>"),
+        ("//Users/bo/x".to_string(), "/<path>"),
+        (format!("\\{}", token("npm_")), "\\<secret>"),
         (web_token(), "<secret>"),
         (mixed(), "<secret>"),
         (format!("Bearer {}", token("")), "Bearer <secret>"),
@@ -154,6 +186,18 @@ fn piece() -> impl Strategy<Value = String> {
         pgp_key(),
         "/Users/bo/x".to_string(),
         "</summary>".to_string(),
+        "/root/x".to_string(),
+        "/work/x".to_string(),
+        "/work-cause".to_string(),
+        "fix/root-cause".to_string(),
+        "chroot/rootfs".to_string(),
+        "https://host/root/repo".to_string(),
+        "@~/Code/x".to_string(),
+        "**~/x".to_string(),
+        "**~bo/x".to_string(),
+        "//Users/bo/x".to_string(),
+        format!("\\{}", token("npm_")),
+        format!("\\{}", token("rk_live_")),
     ]);
     let cut = (whole.clone(), any::<prop::sample::Index>()).prop_map(|(words, at)| {
         let at = at.index(words.len() + 1);
@@ -190,6 +234,7 @@ fn piece() -> impl Strategy<Value = String> {
         "+",
         "\u{2026}",
         "\\n",
+        "\\",
         "\u{1b}[36m",
         "\\u001b[36m",
     ])
@@ -203,7 +248,8 @@ proptest! {
     #[test]
     fn any_words(pieces in prop::collection::vec(piece(), 0..8)) {
         let words = pieces.concat();
-        let known = Known { folders: &FOLDERS, secrets: &["open sesame"] };
+        let folders = [&FOLDERS[..], &SHORT[..]].concat();
+        let known = Known { folders: &folders, secrets: &["open sesame"] };
         let cleaned = clean(&words, &known);
         prop_assert_eq!(cleaned.changed, cleaned.words != words);
         let ends = cleaned.words.char_indices().map(|(at, _)| at);
@@ -214,7 +260,25 @@ proptest! {
             for (folder, _) in FOLDERS {
                 prop_assert!(!left.contains(folder), "{:?} of {:?}", left, words);
             }
+            for (folder, _) in SHORT {
+                prop_assert!(!holds_folder(left, folder), "{:?} of {:?}", left, words);
+            }
         }
         prop_assert_eq!(clean(&cleaned.words, &known).words, cleaned.words);
+    }
+
+    // A branch, a joined name or a web address in which `/root` is a part.
+    #[test]
+    fn any_name_that_holds_a_folder_of_one_name(
+        scheme in prop::sample::select(vec!["", "https://"]),
+        before in "[a-z0-9]{1,8}([.-][a-z0-9]{1,8})?",
+        after in "(-?[a-z0-9]{1,8})?(/[a-z0-9]{1,8}){0,2}",
+    ) {
+        let name = format!("{scheme}{before}/root{after}");
+        let known = Known { folders: &SHORT[..1], secrets: &[] };
+        prop_assert!(!holds_folder(&name, "/root"), "{}", name);
+        let cleaned = clean(&name, &known);
+        prop_assert!(!cleaned.changed, "{} for {}", cleaned.words, name);
+        prop_assert_eq!(cleaned.words, name);
     }
 }

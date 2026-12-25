@@ -92,7 +92,7 @@ Where the tool's tables applied events of a thing under a request's id, weir SHA
 
 ### Requirement: A repeat takes its turn after the first
 
-A request that comes again while the first waits, or while the first's events wait for the order, SHALL take its own turn in the thing's queue. Its answer SHALL wait for what the first's answer waits for, and until the leader holds the first's events. Where the first's events fell, the first SHALL be decided again before the repeat.
+A request that comes again while the first waits, or while the first's events wait for the order, SHALL take its own turn in the thing's queue. Its answer SHALL wait for what the first's answer waits for, and until the leader holds the first's events. While the leader does not hold them, weir SHALL wait longer before each look at the thing's state, up to 100 milliseconds. Where the first's events fell, the first SHALL be decided again before the repeat.
 
 #### Scenario: Two requests with one id at once
 - **WHEN** two callers make a request with the same id at one time
@@ -101,6 +101,10 @@ A request that comes again while the first waits, or while the first's events wa
 #### Scenario: A repeat before the leader holds the event
 - **WHEN** a request fails since the leader did not write its event in time, the request comes again with the same id, and the queues stop before the leader writes the event
 - **THEN** the repeat is told of the stop and not that the event stands, and one made after a restart, once the leader has written the event, gets it
+
+#### Scenario: A repeat while the leader stalls
+- **WHEN** the leader does not write a request's event for half a second, and the request comes again with the same id
+- **THEN** weir looks at the thing's state no more often than its waits allow, and answers with the event once the leader holds it
 
 #### Scenario: A repeat while the order is open
 - **WHEN** the object holds the push of a request's event, and the request comes again with the same id

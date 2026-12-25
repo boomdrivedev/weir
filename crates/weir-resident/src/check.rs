@@ -171,8 +171,10 @@ pub struct Fields {
     /// The folders of the computer that the tool knows at the opening, such as
     /// its user's home, by their absolute paths. An event that holds one is
     /// refused wherever it stands in a text or a key, but in a field of
-    /// `paths`. A tool names the same folders to `weir_words::clean`, and
-    /// looks for one that it learns of later in its own check.
+    /// `paths`. A folder of a single name, such as `/root`, counts only as a
+    /// whole, as `weir_words::holds_folder` says. A tool names the same folders
+    /// to `weir_words::clean`, and looks for one that it learns of later in its
+    /// own check.
     pub folders: Vec<String>,
     /// The tool's own check, or none.
     pub own: Option<Arc<dyn OwnCheck>>,
@@ -255,8 +257,9 @@ const ROOTS: [&str; 2] = ["/restored/root", "/ledger/root"];
 /// and its debug form hold names, places, keywords, sizes and the field
 /// alone, never an argument's value, since a value may hold a token
 /// (no-record-of-weirs-holds-a-secret). A field is a JSON Pointer into the
-/// arguments, and a key that is refused, or that holds a secret or a path of
-/// the computer on the way to the field, gives its object's.
+/// arguments, and a key that is refused, or that holds a secret, a path of the
+/// computer or a folder that the tool names on the way to the field, gives its
+/// object's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unfit {
     /// The one message of the sync that would carry the event alone is past
@@ -381,7 +384,7 @@ pub fn check(
         roots: if lost == Some(name) { &ROOTS } else { &[] },
     };
     search.value(args, &mut String::new())?;
-    (spoken.check)(name, args).map_err(Unfit::Schema)?;
+    (spoken.check)(name, args).map_err(|refused| Unfit::Schema(shown(refused, &fields.folders)))?;
     let maker = spoken
         .makers
         .iter()
@@ -399,6 +402,29 @@ pub fn check(
             .map_err(|Fault { field, why }| Unfit::Own { field, why })?;
     }
     Ok(())
+}
+
+/// `refused` with each of its places as a refusal can show it, where the tool
+/// knows `folders`.
+fn shown(refused: Refused, folders: &[String]) -> Refused {
+    let place = |at: &str| weir_words::shown_place(at, folders).to_string();
+    match refused {
+        Refused::Failed { name, mut failures } => {
+            for failure in &mut failures {
+                failure.at = place(&failure.at);
+            }
+            failures.sort();
+            failures.dedup();
+            Refused::Failed { name, failures }
+        }
+        Refused::Lacking { name, fields } => {
+            let mut fields: Vec<String> = fields.iter().map(|at| place(at)).collect();
+            fields.sort();
+            fields.dedup();
+            Refused::Lacking { name, fields }
+        }
+        other => other,
+    }
 }
 
 /// The search of one event for a secret and a path of the computer.
@@ -452,7 +478,7 @@ impl Search<'_> {
             || (weir_words::holds(text, Held::MixedRun) && !identifier);
         if secret {
             return Err(Unfit::Secret {
-                field: weir_words::shown_place(at).to_string(),
+                field: weir_words::shown_place(at, &self.fields.folders).to_string(),
             });
         }
         let path = if identifier {
@@ -464,7 +490,7 @@ impl Search<'_> {
         let path = path || folders.any(|folder| weir_words::holds_folder(text, folder));
         if path && !self.names(self.fields.paths, at) {
             return Err(Unfit::Path {
-                field: weir_words::shown_place(at).to_string(),
+                field: weir_words::shown_place(at, &self.fields.folders).to_string(),
             });
         }
         Ok(())

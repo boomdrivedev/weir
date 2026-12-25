@@ -152,6 +152,32 @@ mod open {
         });
     }
 
+    /// Each look at the state waits longer than the one before, so a disk that
+    /// stalls is not read over and over.
+    #[test]
+    fn a_repeat_while_the_leader_stalls() {
+        with_object(|_, store, tasks| async move {
+            let tool = Tool::on(&store, &tasks).await;
+            let release = hold_database(store.leader().unwrap());
+            *store.fault.lock().unwrap() = Some(crate::store::Fault::Unwritten);
+            let first = tool.answers_as("here-a", COUNTED, Ask::Count);
+            failed(answered(first).await);
+            *store.fault.lock().unwrap() = None;
+            let before = LOOKS.load(Ordering::Relaxed);
+            let began = std::time::Instant::now();
+            let again = tool.answers_as("here-a", COUNTED, Ask::Count);
+            tokio::time::sleep(HELD * 10).await;
+            let looks = u128::from(LOOKS.load(Ordering::Relaxed) - before);
+            // Seven waits of 1 to 64 milliseconds, and then one each 100.
+            let most = 8 + began.elapsed().as_millis() / 100;
+            assert!((2..=most).contains(&looks), "{looks} looks, at most {most}");
+            drop(release);
+            let again = answered(again).await.unwrap();
+            assert_eq!(ids(&again), [first_step(&store, "here-a")]);
+            assert_eq!(tool.steps.count("here-a: count"), 1);
+        });
+    }
+
     #[test]
     fn two_requests_with_one_id_at_once() {
         kit::run(Setup::default(), |kit| async move {

@@ -11,8 +11,8 @@
 | `Known` | What a caller tells `clean`: its folders, each with its `Folder`, and secrets of its own. |
 | `Folder` | The stand-in of a known folder: `Home`, `Place` or `Repository`. |
 | `Cleaned` | The cleaned words, and whether they differ from what was given. |
-| `holds_folder` | The call that says whether words hold a folder, wherever it stands in them. |
-| `shown_place` | The call that cuts a JSON Pointer before the first key in which `find` finds anything. |
+| `holds_folder` | The call that says whether words hold a folder, wherever it stands in them; one of a single name only as a whole. |
+| `shown_place` | The call that cuts a JSON Pointer before the first key in which `find` finds anything or that holds a folder that the caller names. |
 | `Fields` | What a tool says of its events at an opening: `paths`, `identifiers`, `folders` and `own`. |
 | `OwnCheck` | The trait of a tool's own check of an event. |
 | `Fault` | What such a check answers: a field and a reason, both fixed words of the program. |
@@ -106,11 +106,14 @@ go with this:
 - **A mark that ends in a letter** is no part of the word after it: a written
   `\n`, `\r` or `\t`, and a terminal's code, such as `ESC[36m`, with its escape
   character or with one written as `\u001b`, `\x1b`, `\033` or `\e`. A path and a
-  run each open right after one.
+  run each open right after one. An issuer's token is looked for from the mark's
+  letter too, since a backslash alone can stand before `npm_`.
 - **After a mark that ordinary words put before a slash**, a path opens only at
   a folder of a computer's root with a slash behind it: `Users`, `home`,
   `private`, `tmp`, `var`, `opt`, `etc`, `Volumes`, `nix` or `root`. The marks are
-  `*@_-%`, `)}]…+` and a `//`. So `**/Users/ada/x**` holds a path, and
+  `*@_-%`, `)}]…+` and a `/` with no colon before it, so `//Users/bo/x` holds a
+  path and `https://home/x` none. After one of `*@_-%`, `~/` and `~user/` open a
+  path as at the start of a word. So `**/Users/ada/x**` holds a path, and
   `${HOME}/notes` and `@/homework` hold none. The slash behind the name is what
   holds a cut of `@/homework` to the same answer.
 - **After `<`** a path opens only where a slash follows its first name, so a
@@ -118,7 +121,12 @@ go with this:
 
 The patterns can miss a path behind some other mark. So a folder that the caller
 knows is looked for as it is, wherever it stands: `clean` replaces it, and the
-check refuses an event that holds it.
+check refuses an event that holds it. A folder of a single name, such as
+`/root`, is a part of ordinary names too, such as `fix/root-cause` and
+`https://host/root/repo`. So it counts only where a word can begin before it and
+its name ends behind it. A word can begin after any mark but `.`, `~`, a
+stand-in, and one slash behind a colon. `clean` also puts `<path>` for a longer
+name in such a place, as `@/rootfs`, since a cut of it could leave the folder.
 
 `clean(words, &Known)` replaces the caller's secrets, longest first, then the
 known folders, the longest at each place first, then the other secrets, and then
@@ -169,8 +177,10 @@ their order.
 `Unfit` gains `Secret { field }`, `Path { field }`, `Own { field, why }` and
 `OtherStore { store }`. A field is a JSON Pointer. A key that is refused gives
 the pointer of its object. A pointer is shown up to the first key in which
-`find` finds anything, by `weir_words::shown_place`, and `weir-instance` shows
-the places of its failures so too. Each `Display` names the field and the reason
+`find` finds anything or that holds a folder of `fields`, by
+`weir_words::shown_place`. The places that the store's check of the arguments
+gives are shown so too. `weir-instance` shows the places of its failures by the
+patterns alone, since it knows no folder. Each `Display` names the field and the reason
 alone.
 
 ### 3. What a tool says at the opening

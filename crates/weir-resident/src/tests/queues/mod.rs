@@ -455,6 +455,12 @@ impl Decide for Steps {
 /// What reads the tests' steps.
 struct StepRecords;
 
+/// The id of the request whose looks at the tables one test counts.
+const COUNTED: &str = "press-counted";
+
+/// How often the tables were read for the events of the request [`COUNTED`].
+static LOOKS: AtomicU32 = AtomicU32::new(0);
+
 /// The steps of `rows`.
 fn steps_of(rows: Vec<livestore_sqlite::Row>) -> Vec<Stepped> {
     let text = |row: &livestore_sqlite::Row, name: &str| {
@@ -533,6 +539,9 @@ impl Records<Steps> for StepRecords {
         thing: &String,
         id: &str,
     ) -> Result<Vec<Stepped>, String> {
+        if id == COUNTED {
+            LOOKS.fetch_add(1, Ordering::Relaxed);
+        }
         let id = SqlValue::Text(id.to_string());
         let own = steps_of(tables.rows(
             r#"select * from "steps" where "thing" = ? and "request" = ? order by "place""#,

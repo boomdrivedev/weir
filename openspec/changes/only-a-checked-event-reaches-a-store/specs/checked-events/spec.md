@@ -36,7 +36,11 @@ weir SHALL refuse an event where any text of its arguments, at any depth, or any
 
 ### Requirement: A tool names the folders that it knows
 
-A tool SHALL be able to name folders of the computer at the opening of a store. weir SHALL refuse an event that holds one of them, wherever it stands in a text or a key, but in a field that the tool names for a path.
+A tool SHALL be able to name folders of the computer at the opening of a store. weir SHALL refuse an event that holds one of them, wherever it stands in a text or a key, but in a field that the tool names for a path. A folder of a single name SHALL count only as a whole: where a word can begin before it and its name ends behind it.
+
+#### Scenario: A known folder of one name
+- **WHEN** a tool names the folder `/root`, and commits an event whose `text` holds `fix/root-cause`, and one whose `text` holds `@/root`
+- **THEN** the store holds the first, and weir refuses the second, naming the field `/text`
 
 #### Scenario: A known folder behind a mark
 - **WHEN** a tool names the folder `/srv/someone`, and commits an event whose `text` holds `-I/srv/someone/inc`
@@ -120,11 +124,15 @@ Every write of an event through weir SHALL pass the one check: a decision's even
 
 ### Requirement: No refusal holds a value
 
-The text and the debug form of each refusal of an event SHALL hold the event's name, the field and the reason, and no part of any argument's value or of a key that is refused. Where a key on the way to the field holds a secret or a path of the computer, the refusal SHALL give the place of the object that has the key.
+The text and the debug form of each refusal of an event SHALL hold the event's name, the field and the reason, and no part of any argument's value or of a key that is refused. Where a key on the way to the field holds a secret, a path of the computer or a folder that the tool names, the refusal SHALL give the place of the object that has the key.
 
 #### Scenario: A secret beside a key that is a path
 - **WHEN** a tool names the map `/labels` for a path, and commits an event whose `labels` has a path as a key with a token as its value
 - **THEN** weir refuses it, naming the field `/labels`
+
+#### Scenario: A refusal beside a key that holds a known folder
+- **WHEN** a tool names the map `/labels` for a path and the folder `/srv/someone`, and an event's `labels` has the key `-I/srv/someone/inc` with a token as its value, or with one that the store's check refuses
+- **THEN** each refusal names the field `/labels`
 
 #### Scenario: Any refused event
 - **WHEN** a property test puts a token or a path at any place of an event's arguments, as a text or as a key, and commits it

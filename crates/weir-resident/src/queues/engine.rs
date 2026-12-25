@@ -29,6 +29,11 @@ const AGAIN_AFTER: Duration = Duration::from_secs(1);
 /// The longest wait between two tries of what fails.
 const AGAIN_AT_MOST: Duration = Duration::from_secs(60);
 
+/// The longest wait between two looks at a thing's state. The first is
+/// [`FOLLOWS_EVERY`] and each later one twice as long, so that a leader whose
+/// disk stalls has the state read seldom.
+const LOOKS_AT_MOST: Duration = Duration::from_millis(100);
+
 /// How long to wait before the try after `failures` failed ones.
 pub(super) fn again_after(failures: u32) -> Duration {
     let doubled = 2u32.saturating_pow(failures.saturating_sub(1));
@@ -973,6 +978,7 @@ impl<D: Decide> Engine<D> {
             + 'static,
     {
         let (asks, read) = (Arc::new(asks), Arc::new(read));
+        let mut wait = FOLLOWS_EVERY;
         loop {
             self.follows().await?;
             let (engine, thing) = (self.clone(), thing.clone());
@@ -985,9 +991,10 @@ impl<D: Decide> Engine<D> {
             if let Some(looked) = looked {
                 return Ok(looked);
             }
-            if !self.sleeps(FOLLOWS_EVERY).await {
+            if !self.sleeps(wait).await {
                 return Err(Unread::Stops);
             }
+            wait = wait.saturating_mul(2).min(LOOKS_AT_MOST);
         }
     }
 

@@ -27,8 +27,11 @@ pub struct Version<'a> {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Failure {
     /// The JSON Pointer of the place in the value. Where a key on the way
-    /// holds a secret or a path of the computer, it is the pointer of the
-    /// object that has the key.
+    /// holds a secret or a path of the computer, as `weir_words::find` finds
+    /// one, it is the pointer of the object that has the key. The check knows
+    /// no folder of the computer by name, so a key that holds one which no
+    /// pattern finds, such as `-I/srv/ada/inc`, stands in the pointer. A caller
+    /// that knows its folders cuts it with `weir_words::shown_place`.
     pub at: String,
     /// The keyword of the file that the value fails there.
     pub keyword: String,
@@ -150,7 +153,8 @@ impl Built {
             .validator
             .iter_errors(value)
             .map(|error| Failure {
-                at: weir_words::shown_place(error.instance_path().as_str()).to_string(),
+                at: weir_words::shown_place::<&str>(error.instance_path().as_str(), &[])
+                    .to_string(),
                 keyword: error.kind().keyword().to_string(),
             })
             .collect();

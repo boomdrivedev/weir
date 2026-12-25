@@ -116,7 +116,12 @@ pub(crate) fn known_forms(words: &str) -> Vec<Range<usize>> {
     let mut found = private_keys(words);
     found.extend(bearer_tokens(words));
     for run in runs(words) {
-        found.extend(issuers_token(words, &run));
+        // The letter that ends a mark can be the token's first, as where a
+        // backslash alone stands before `npm_`.
+        let letter = words[..run.start].ends_with(|last: char| last.is_ascii_alphabetic());
+        for start in run.start - usize::from(letter)..=run.start {
+            found.extend(issuers_token(words, &(start..run.end)));
+        }
         found.extend(web_token(words, &run));
     }
     found

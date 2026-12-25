@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 use weir_attach::{Origin, SyncToken};
+use weir_instance::{Failure, Refused};
 
 use super::*;
+use crate::check::check;
 use crate::children::Halt;
 use crate::store::{open, OpenError, Opening, STORES};
 use crate::sync::{Attached, Given, Tokens};
@@ -186,6 +188,37 @@ fn a_known_folder_behind_a_mark() {
     });
 }
 
+/// A folder right under the root is no part of a name that a tool can't clean.
+#[test]
+fn a_known_folder_of_one_name() {
+    let fields = Fields {
+        folders: vec!["/root".to_string(), "/work".to_string()],
+        ..Fields::default()
+    };
+    with(fields, |store| async move {
+        for name in [
+            "fix/root-cause",
+            "chroot/rootfs",
+            "https://host/root/repo",
+            "net/work",
+        ] {
+            takes(&store, vec![text(name)]).await;
+        }
+        let known = [
+            ("/root", weir_words::Folder::Home),
+            ("/work", weir_words::Folder::Place),
+        ];
+        let known = Known {
+            folders: &known,
+            secrets: &[],
+        };
+        for words in ["-/work", "**/work/a**", "a\\n/work/a", "@/root"] {
+            assert_eq!(refuses(&store, vec![text(words)]).await.1, path("/text"));
+            takes(&store, vec![text(&clean(words, &known).words)]).await;
+        }
+    });
+}
+
 /// By its characters alone it could be a digest.
 #[test]
 fn a_path_of_base64s_characters_in_a_named_field() {
@@ -231,6 +264,49 @@ fn a_secret_beside_a_key_that_is_a_path() {
         };
         assert_eq!(refuses(&store, vec![kept]).await.1, secret("/labels"));
     });
+}
+
+/// No pattern finds the path in the key, and the tool knows its folder. The
+/// store's own check gives a place by its keys too.
+#[test]
+fn a_refusal_beside_a_key_that_holds_a_known_folder() {
+    let fields = || Fields {
+        paths: &[("v1.Kept", "/labels")],
+        folders: vec!["/srv/someone".to_string()],
+        ..Fields::default()
+    };
+    let kept = |value: String| Kept {
+        labels: BTreeMap::from([("-I/srv/someone/inc".to_string(), value)]),
+        ..Kept::default()
+    };
+    with(fields(), |store| async move {
+        assert_eq!(
+            refuses(&store, vec![kept(token())]).await.1,
+            secret("/labels")
+        );
+    });
+    let failed = |at: &str| Refused::Failed {
+        name: "v1.Kept".to_string(),
+        failures: vec![Failure {
+            at: at.to_string(),
+            keyword: "maxLength".to_string(),
+        }],
+    };
+    let spoken = Spoken {
+        check: |name, _| {
+            Err(Refused::Failed {
+                name: name.to_string(),
+                failures: vec![Failure {
+                    at: "/labels/-I~1srv~1someone~1inc".to_string(),
+                    keyword: "maxLength".to_string(),
+                }],
+            })
+        },
+        ..spoken()
+    };
+    let args = serde_json::to_value(kept("milk".to_string())).unwrap();
+    let refused = check(&spoken, &fields(), None, "client", None, "v1.Kept", &args);
+    assert_eq!(refused, Err(Unfit::Schema(failed("/labels"))));
 }
 
 /// A source that no opening of these tests asks.

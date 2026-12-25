@@ -8,7 +8,7 @@ The one set of patterns that finds a path of the computer and a secret in words,
 
 ### Requirement: One set of patterns finds a path of the computer
 
-weir SHALL find a path of the computer in words: an absolute path that opens a word, a path from `~/` or from `~` and a user's name, and a `file:` address. A line's end that is written as an escape and a terminal's code SHALL end a word. After a mark that ordinary words put before a slash, weir SHALL find an absolute path that opens with a folder of a computer's root. It SHALL find none in a closing tag, in a web address, in a path relative to a repository, or in words that a `/` joins.
+weir SHALL find a path of the computer in words: an absolute path that opens a word, a path from `~/` or from `~` and a user's name, and a `file:` address. A line's end that is written as an escape and a terminal's code SHALL end a word. After a mark that ordinary words put before a slash, weir SHALL find an absolute path that opens with a folder of a computer's root, and so after a `//` with no colon before it. After one of the marks `*`, `@`, `_`, `-` and `%` it SHALL find a path from `~/` or from `~` and a user's name. It SHALL find none in a closing tag, in a web address, in a path relative to a repository, or in words that a `/` joins.
 
 #### Scenario: Words that hold a path
 - **WHEN** a test reads a table of words with one case for each form of path
@@ -19,7 +19,7 @@ weir SHALL find a path of the computer in words: an absolute path that opens a w
 - **THEN** weir finds no path in any of them
 
 #### Scenario: A path behind a mark
-- **WHEN** a test reads `**/Users/ada/x**`, `@/Users/ada/n.md`, `unix:///Users/ada/s.sock`, and `/srv/x` right after a colour's code and after a written `\n`
+- **WHEN** a test reads `**/Users/ada/x**`, `@/Users/ada/n.md`, `unix:///Users/ada/s.sock`, `@~/Code/x`, `**~bo/x`, `//Users/bo/x`, and `/srv/x` right after a colour's code and after a written `\n`
 - **THEN** weir finds a path in each
 
 #### Scenario: A slash behind a mark
@@ -28,7 +28,7 @@ weir SHALL find a path of the computer in words: an absolute path that opens a w
 
 ### Requirement: One set of patterns finds a secret
 
-weir SHALL find a secret in words: a token after a known issuer's prefix, a private key's block, OpenPGP's among them, a JSON web token, a bearer token, and a mixed run: 32 or more letters, digits, `_` and `-` with upper case, lower case and digits. A hash in base64 after its label, as OpenSSH, Nix and npm write one, SHALL be none, nor SHALL the name of a security key's public key, whole or cut. weir SHALL also say whether words hold a form other than the mixed run.
+weir SHALL find a secret in words: a token after a known issuer's prefix, a private key's block, OpenPGP's among them, a JSON web token, a bearer token, and a mixed run: 32 or more letters, digits, `_` and `-` with upper case, lower case and digits. A hash in base64 after its label, as OpenSSH, Nix and npm write one, SHALL be none, nor SHALL the name of a security key's public key, whole or cut. weir SHALL find a token right behind a backslash, whatever its first letter. weir SHALL also say whether words hold a form other than the mixed run.
 
 #### Scenario: Words that hold a secret
 - **WHEN** a test reads a table of words with one case for each form of secret
@@ -44,7 +44,7 @@ weir SHALL find a secret in words: a token after a known issuer's prefix, a priv
 
 ### Requirement: Words from outside are cleaned by the same patterns
 
-weir SHALL clean words with the patterns that its check of events uses. It SHALL put `<secret>` for each secret, the stand-in for each known folder, wherever it stands in the words, with the rest of the path kept, `<home>` for `~`, and `<path>` for any other path. A caller SHALL be able to name the known folders, each with one of the stand-ins `<home>`, `<place>` and `<repository>`, and secrets of its own.
+weir SHALL clean words with the patterns that its check of events uses. It SHALL put `<secret>` for each secret, the stand-in for each known folder, wherever it stands in the words, with the rest of the path kept, `<home>` for `~`, and `<path>` for any other path. A caller SHALL be able to name the known folders, each with one of the stand-ins `<home>`, `<place>` and `<repository>`, and secrets of its own. A known folder of a single name, such as `/root`, SHALL count only where a word can begin before it, so that it is no part of a branch's name or of a web address.
 
 #### Scenario: Known folders
 - **WHEN** a caller names its home folder and a place inside it, and cleans words that hold a file of each
@@ -53,6 +53,10 @@ weir SHALL clean words with the patterns that its check of events uses. It SHALL
 #### Scenario: A known folder behind a mark
 - **WHEN** a caller names its home folder, and cleans words that hold a file of it right after `-I`, after a letter or after `**`
 - **THEN** the words hold `<home>/` and the rest of the path in its place
+
+#### Scenario: A known folder of one name
+- **WHEN** a caller names its home folder `/root`, and cleans `fix/root-cause`, `chroot/rootfs`, `https://host/root/repo` and `**/root/x`
+- **THEN** the first three come back as they were, and the last holds `<home>/x`
 
 #### Scenario: Many paths in one text
 - **WHEN** a test cleans a text with 2 paths and one with 200

@@ -47,10 +47,15 @@ fn opens(words: &str, at: usize, first: char) -> Option<usize> {
     let last = before.chars().next_back();
     let is = |marks: &str| last.is_some_and(|last| marks.contains(last));
     let marked = secrets::ends_a_mark(before);
-    if first == '/' && !marked && (is("*@_-%)}]\u{2026}+") || before.ends_with("//")) {
+    // The `//` of a web address stands behind a colon, and its host after it.
+    let doubled = before
+        .strip_suffix('/')
+        .is_some_and(|before| !before.ends_with(':'));
+    if first == '/' && !marked && (is("*@_-%)}]\u{2026}+") || doubled) {
         return opens_at_a_root(&words[at..]).then_some(0);
     }
-    if !marked && (is("_-.~/*%@$") || last.is_some_and(char::is_alphanumeric)) {
+    let home = first == '~' && is("*@_-%");
+    if !marked && !home && (is("_-.~/*%@$") || last.is_some_and(char::is_alphanumeric)) {
         return None;
     }
     let after = &words[at + 1..];
@@ -81,6 +86,20 @@ fn opens(words: &str, at: usize, first: char) -> Option<usize> {
             .is_some_and(|held| held.eq_ignore_ascii_case(b"file:/"))
             .then_some(0),
     }
+}
+
+/// Whether a word can begin right after `before`, so that a known folder of a
+/// single name there is the folder and no part of a longer path or of a web
+/// address. Where that can't be told, as after a bracket, it can.
+pub(crate) fn begins_after(before: &str) -> bool {
+    if secrets::ends_a_mark(before) {
+        return true;
+    }
+    if let Some(before) = before.strip_suffix('/') {
+        return !before.ends_with(':');
+    }
+    !before.ends_with(|last: char| last.is_alphanumeric() || ".~".contains(last))
+        && !STAND_INS.iter().any(|held| before.ends_with(held))
 }
 
 /// Whether `words` open with a `/`, a name of the root folder of a computer and

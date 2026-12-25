@@ -54,13 +54,21 @@ pub fn holds(words: &str, held: Held) -> bool {
     }
 }
 
-/// Whether `words` hold `folder`, a folder's absolute path, wherever it stands
-/// in them and whatever stands before it. An empty path or `/` alone is in no
-/// words.
+/// Whether `words` hold `folder`, a folder's absolute path. One of two or more
+/// names counts wherever it stands in them and whatever stands before it. One
+/// of a single name, such as `/root`, counts only as a whole, since a part of
+/// an ordinary name can look like it: where a word can begin before it and its
+/// name ends behind it, so not in `fix/root-cause`. An empty path or `/` alone
+/// is in no words.
 #[must_use]
 pub fn holds_folder(words: &str, folder: &str) -> bool {
     let folder = clean::bare(folder);
-    !folder.is_empty() && words.contains(folder)
+    if folder.is_empty() {
+        return false;
+    }
+    let one = clean::is_one_name(folder);
+    let ends = |at: usize| !clean::goes_on(&words[at + folder.len()..]);
+    clean::places(words, folder).any(|at| !one || ends(at))
 }
 
 /// Whether `word` opens with a folder of a computer's root, such as `/etc/`,
@@ -71,13 +79,16 @@ pub fn opens_at_a_root(word: &str) -> bool {
 }
 
 /// The JSON Pointer `at` as a refusal can show it: it ends before the first
-/// part in which [`find`] finds anything, so that the object that holds such a
-/// key stands for all within it.
+/// part in which [`find`] finds anything or that holds one of `folders`, those
+/// that the caller knows ([`holds_folder`]), so that the object that holds such
+/// a key stands for all within it.
 #[must_use]
-pub fn shown_place(at: &str) -> &str {
+pub fn shown_place<'a, F: AsRef<str>>(at: &'a str, folders: &[F]) -> &'a str {
     let mut end = 0;
     for part in at.split('/').skip(1) {
-        if find(&part.replace("~1", "/").replace("~0", "~")).is_some() {
+        let key = part.replace("~1", "/").replace("~0", "~");
+        let mut folders = folders.iter();
+        if find(&key).is_some() || folders.any(|folder| holds_folder(&key, folder.as_ref())) {
             break;
         }
         end += 1 + part.len();
