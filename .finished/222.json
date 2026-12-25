@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 222,
+  "branch": "bolt/weirs-builds-write-less-debugging-data",
+  "head": "ac25d89d703dc4580daae798f4e2c7c34ddf08b8",
+  "from": {
+    "agent": "chore/weirs-debug-builds-keep-line-numbers-alone",
+    "worktree": "chore/weirs-debug-builds-keep-line-numbers-alone",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--weirs-debug-builds-keep-line-numbers-alone",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-25T20:24:27Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "de6dbdbe6090968cb554233deb1958b199a7f551",
+    "on": "a4e18ab84b5519b263ffb596808d9444bb1cdd3f",
+    "submissions": [
+      222
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ade9adcf8b78c65f6ca75e4ff0877c0722f5f64b",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 496000,
+  "span": "00-639ca956fe1f0a7137d05a2fe51d1ed3-c7d3f3bd5b668ff3-01"
+}

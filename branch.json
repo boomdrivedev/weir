@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-builds-write-less-debugging-data",
+  "log": "sluice/log@1",
+  "base": "ade9adcf8b78c65f6ca75e4ff0877c0722f5f64b",
+  "verified": true,
+  "covered_by": {
+    "at": "ade9adcf8b78c65f6ca75e4ff0877c0722f5f64b",
+    "result": "passed",
+    "ran": 82,
+    "replayed": 21
+  },
+  "window": 4,
+  "next_place": 6,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "ade9adcf8b78c65f6ca75e4ff0877c0722f5f64b",
+  "made_from": "main",
+  "kept": "2026-12-25T20:32:55Z",
+  "pool_starts": {
+    "forge": [
+      6,
+      3,
+      5
+    ]
+  }
+}
