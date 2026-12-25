@@ -1,298 +1,353 @@
 # Design
 
+## New names
+
+| Name | What it is |
+|---|---|
+| `weir-decide` | The crate of plain types that a tool's deciding crate takes; it has no dependency. |
+| `weir-testing` | The crate of test helpers that only tests take. |
+| `Decide` | The trait that a tool's deciding function implements. |
+| `Message` | One thing that a queue hands the function: a request, an act's end, an unfinished act, another writer's event, or news. |
+| `Decision` | What the function answers: events to write and acts to run. |
+| `Act` | One call to the outside, with an id, a timeout and the tool's own data. |
+| `End` | How an act ended: done, timed out, panicked, or unknown. |
+| `Records` | The trait that reads a thing's state from the store and turns the tool's event into the store's. |
+| `Acts` | The trait that runs an act, and checks whether an earlier one happened. |
+| `Checked` | What such a check found: the act happened, was not done, or is unknown. |
+| `Running` | What a run is given: its tasks, its halt and its permit. |
+| `Stores` | The store of a tool's things and, where the tool has one, its host's own store. |
+| `Queues` | The handle on the queues of a tool: it takes requests and news. |
+| `Limit` | How many acts of one sort may run at one time. |
+| `Permit` | One act's share of a limit. |
+| `StandsWhen` | Whether an event stands once it is written on the host or once the cloud has ordered it. |
+| `settled` | The call on an open store that waits until its events have their place in the cloud's order. |
+| `FakeActs` | The kit's stand-in for a tool's acts, whose replies a test scripts. |
+| `StopPoint` | One of the four points at which a test kills a tool. |
+| `RestartScenario` | What a tool gives for those tests: its function, its acts, a request and a change of the outside. |
+| `restart_cases` | The helper that runs the four restart cases on a tool. |
+
 ## Context
 
-See proposal.md for why. The claims that this design rests on:
+See proposal.md for why. The design rests on these claims:
 
-- `weir-resident-gives-each-tool-its-queues-and-runs-its-acts@b5a1fe513521`:
-  what weir does and what the tool gives.
-- `a-call-that-can-wait-never-holds-a-queue@86cf773b3995`: what a turn may do.
-- `the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it@5215e8e4ac61`:
-  one function takes the state and one message, and makes no call that waits.
-- `an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated@a7a4a351f5bc`:
-  a look before a repeat, and an end that is written until it is recorded.
-- `a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate@1e0c7dab7153`:
-  a task with an `mpsc` inbox, on the one tracker and tree of tokens.
-- `no-wait-on-another-tool-holds-a-resident-past-its-bounds@0e646af9467f`:
-  a stop ends each wait through weir-bounded's halt.
-- `weir-residents-kit-makes-a-unit-test-the-easy-test@370ebe06a494` and
-  `a-pattern-lives-in-code-that-agents-call@6a95e9f9f58a`: the kit.
+- `weir-resident-gives-each-tool-its-queues-and-runs-its-acts@b5a1fe513521`
+- `a-call-that-can-wait-never-holds-a-queue@86cf773b3995`
+- `an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated@a7a4a351f5bc`
+- `the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it@5215e8e4ac61`
+- `news-from-outside-wakes-a-tool-and-decides-nothing@7655cc680ce2`
+- `a-resident-tracks-its-tasks-with-tokio-util-and-uses-no-actor-crate@1e0c7dab7153`
+- `each-repositorys-queues-move-apart@d56c6f0e737b`
+- `no-crate-keeps-state-or-outlives-its-call@0d4a60ac6bb9`
+- `decision-logic-is-in-a-crate-with-no-runtime-network-git-or-database@d2f974ff6e6f`
+- `shared-test-helpers-are-a-crate-that-only-tests-take@c21c88df2a03`
+- `a-change-that-leaves-a-part-of-a-design-out-plans-that-part@202a00f68a45`
+- `a-residents-core-stays-synchronous-behind-a-tokio-edge@914dd32ed8dd`
+- `no-wait-on-another-tool-holds-a-resident-past-its-bounds@0e646af9467f`
+- `weir-residents-kit-makes-a-unit-test-the-easy-test@370ebe06a494`
 
-What shapes the approach:
+How the two first users run today, read at their `main`:
 
-- `Tasks` gives scopes, whose stop sets the halt of each of their core
-  calls and reaches no other scope. `Tasks::core` runs on a blocking pool
-  that has a bound.
-- `OpenStore::commit` writes events all or none, takes turns with each other
-  commit to the store, and returns once the leader holds them on disk and
-  the session's tables, which a tool reads, hold them. It can fail as
-  `Unheld`, where the events may be written all the same.
-- An event that waits for the cloud can get a later number, so a number does
-  not name it. The leader's sync state lists the events that wait, in order.
-- The two tools that have queues differ in one thing. One acts once its
-  event is on its host. The other acts, and answers, only once the store's
-  order holds the event.
+| | Flume | Sluice |
+|---|---|---|
+| Unit of work | one settle for each place, under one permit count | one worker thread for each repository, whose step takes the branch's lock, recovers, decides and performs |
+| A slow call | holds the settle of its place, and the permit | holds the round, so each branch of the repository |
+| State | a document for each place, moving to the drive's store and to the host's own store | documents beside the store, moving into the store as one event for each write |
+| When an event counts | once it is on the host | once the cloud has ordered it, and only where no other host's write came first |
+| News | file events, gathered for 2 seconds, and a minute's backstop | triggers that mark one reading due, with one more after a reading in flight |
+| Deciding code | `flume-core`, no runtime | `sluice-core`, no runtime |
+
+Three needs follow. The deciding types cannot live in weir-resident, which
+takes tokio and LiveStore. A decision can write to the drive's store and to
+the host's. And "the event stands" has two meanings, which the tool chooses.
 
 ## Goals / Non-Goals
 
-**Goals:**
+**Goals:** one form for both tools; a tool cannot write an act with no
+timeout or repeat an act with no check, since the types ask for both; weir
+keeps in memory only what runs now.
 
-- A tool writes a pure function and its calls. It cannot write an act with
-  no limit, a call in a turn's place, or a repeat with no look: the types ask
-  for each.
-- weir keeps nothing that the store does not give but what runs now. What
-  runs is lost with the process, and the store names it.
-
-**Non-Goals:**
-
-- The move of any tool onto the module, and the socket, which a tool's asks
-  come through.
-- The order in which acts get their places. A tool that ranks its work
-  decides in its function which act begins next, and uses a room as a bound.
-- A timer. A tool that wants to be asked later makes the ask later, or
-  begins an act that sleeps.
-- A subscription that brings another host's events to a queue. A tool
-  follows its rows with the wait that weir has, and asks its queue.
+**Non-Goals:** the move of either tool; the order in which acts get a permit
+(a tool that ranks its work begins the acts in its order); a timer or a file
+watcher (a tool sends news from its own, the minute's backstop among them).
+No claim above asks for these of weir.
 
 ## Decisions
 
-### 1. Two traits: one decides, one calls
+### 1. The deciding function and the act
 
-The public module `queues` holds:
+`weir-decide` holds plain types and a trait, and takes no package:
 
 ```rust
-pub trait Decides: Send + Sync + 'static {
+pub trait Decide: Send + Sync + 'static {
     type Thing: Clone + Eq + Hash + Display + Send + Sync + 'static;
-    type State;
-    type Ask: Send + 'static;
+    type State: Send + 'static;
+    type Request: Send + Sync + 'static;
     type Refusal: Display + Send + 'static;
-    type Call: Clone + Send + Sync + 'static;
+    type Event: Clone + Send + Sync + 'static;
+    type Job: Clone + Send + Sync + 'static;
     type Outcome: Clone + Send + Sync + 'static;
 
-    /// Each thing that has an act with no end.
-    fn things(&self, store: &Store) -> Result<Vec<Self::Thing>, String>;
-    fn state(&self, store: &Store, thing: &Self::Thing) -> Result<Self::State, String>;
-    /// Each act that the state holds as begun with no end.
-    fn unended(&self, state: &Self::State) -> Vec<Act<Self::Call>>;
-    fn decide(&self, state: &Self::State, message: &Message<Self>)
-        -> Result<Decision<Self::Call>, Self::Refusal>;
+    fn decide(&self, thing: &Self::Thing, state: &Self::State, message: &Message<Self>)
+        -> Result<Decision<Self>, Self::Refusal>;
+    /// Each act that the state holds as begun with no recorded end.
+    fn unfinished(&self, state: &Self::State) -> Vec<Act<Self::Job>>;
 }
 
-pub trait Calls<D: Decides>: Send + Sync + 'static {
-    fn call(&self, thing: &D::Thing, act: &Act<D::Call>, doing: Doing)
-        -> impl Future<Output = D::Outcome> + Send;
-    fn look(&self, thing: &D::Thing, act: &Act<D::Call>, doing: Doing)
-        -> impl Future<Output = Found<D::Outcome>> + Send;
+pub enum Message<D> {
+    Request(D::Request),
+    Ended { act: Act<D::Job>, end: End<D::Outcome> },
+    Unfinished(Act<D::Job>),
+    Stored(D::Event),                           // of another writer, in the state already
+    News,
 }
-
-pub enum Message<D> { Ask(D::Ask), Ended { act, end: End<D::Outcome> }, Left(act) }
 pub enum End<O> {
-    Done(O),
-    AtLimit { within: Duration, answered: Option<O>, runs_on: bool },
+    Done(O),                                    // a failure of the tool's too
+    TimedOut { after: Duration, late: Option<O>, still_running: bool },
     Panicked(String),
-    Unread(String),
-    NotBegun,
+    Unknown(String),                            // the check could not tell
 }
-pub enum Found<O> { Happened(O), NotDone, Unread(String) }
 ```
 
-`Queues::open(store: Arc<OpenStore>, decides, calls, tasks: &Tasks)` gives
-the queues of one open store. A tool with a store for each drive opens
-queues for each, so no drive waits for another. `Queues` is a handle that
-clones.
+`Act::new(id, timeout, job)` is an act. The tool gives the id, and the event
+that begins the act holds it. `Act::counted(name)` names a limit. A timeout
+is required. Work that must not be cut short names a long one, and one past
+the clock's end never comes.
 
-`state` reads the store at each turn, and weir keeps no copy. After a
-restart, and after the cloud brings another host's events, the next turn
-reads what the events give. `unended` is the one answer to "which acts have
-no end", used at the opening, before a begin and before a call.
+A `Decision` is built from these:
 
-The traits are two so that the kit can fake the calls and keep the tool's
-own function.
-
-- Not taken: weir folds events into a state in memory. The tables already
-  hold what the events give, and a second fold can differ from them.
-- Not taken: one trait. A test of the function would have to write calls.
-
-### 2. A decision ties each act to its event
-
-`Decision` is built by its methods:
-
-| method | what it asks |
+| Method | Meaning |
 |---|---|
-| `write(event)` | the event |
-| `begin(event, act)` | the event, and the act that it begins |
-| `again(act)` | a look at an act that has no end, then its call where it did not happen |
-| `read(act)` | an act that changes nothing, with no event |
+| `write(event)` | write the event |
+| `write_on_host(event)` | write the event to the host's own store |
+| `begin(event, act)` | write the event, then run the act |
+| `retry(act)` | check an unfinished or timed-out act, then run it only where it did not happen |
+| `read(act)` | run an act that changes nothing, with no event |
 
-`Act::new(id, limit, call)` takes the limit, a `Duration`, as a child call
-does. Long work names a long limit, and a limit past the clock's end never
-comes. `Act::in_room(&room)` and `Act::once_settled()` add the rest. The id
-is the tool's, and the act's event holds it.
+The runtime's side is in `weir_resident::queues`:
 
-The asker gets `Written`, the events of the decision. A number that the
-decision gave a submission is in its event, so weir has no type for a
-tool's answer.
+```rust
+pub trait Records<D: Decide>: Send + Sync + 'static {
+    fn things(&self, tables: &Tables) -> Result<Vec<D::Thing>, String>;
+    fn state(&self, tables: &Tables, thing: &D::Thing) -> Result<D::State, String>;
+    fn event(&self, event: &D::Event) -> Result<EventInput, String>;
+    /// The thing that another writer's event is of, and the event.
+    fn stored(&self, event: &Logged) -> Option<(D::Thing, D::Event)>;
+    fn stands_when(&self) -> StandsWhen;        // Written | Ordered
+    fn stood(&self, tables: &Tables, thing: &D::Thing, events: &[D::Event])
+        -> Result<bool, String>;
+}
+pub trait Acts<D: Decide>: Send + Sync + 'static {
+    fn run(&self, thing: &D::Thing, act: &Act<D::Job>, running: Running)
+        -> impl Future<Output = D::Outcome> + Send;
+    fn check(&self, thing: &D::Thing, act: &Act<D::Job>, running: Running)
+        -> impl Future<Output = Checked<D::Outcome>> + Send;
+}
+pub enum Checked<O> { Happened(O), NotDone, Unknown(String) }
+```
 
-- Not taken: acts read from the change of the state across a commit. Another
-  host's act that the sync brought in between would look like this one's.
+`Running` holds the act's own `Tasks`, whose core calls get a halt, the
+`Halt`, and the act's `Permit`.
 
-### 3. One task for each thing that has work
+`Queues::open(Stores { store, host }, decide, records, acts, limits, &tasks)`
+opens the queues. `request(thing, request)` queues at the call and gives a
+future of the answer; a caller that drops the future has still asked.
+`news(thing)` queues news. A tool opens one `Queues` for each drive's store
+or each repository, so a refusal or a slow call in one holds no other.
 
-A mutex holds a map from each thing to its `mpsc` sender and the acts that
-run for it. `Queues::ask` puts the message in the inbox as it is called, and
-gives `Asked`, a future of the answer: a caller that drops it has asked all
-the same. The first message starts the thing's task on a scope of the
-resident's tasks. The task ends once its inbox is empty and takes its entry
-out under the same mutex, so no message falls between. No turn holds the
-mutex. The inbox has no bound, since a bound would hold the asker.
+A turn reads the state, calls `decide`, writes, and starts what follows. The
+state is read from the tables each time, so weir holds no copy of it. Each
+thing with a message has one tokio task with an `mpsc` inbox, which ends once
+the inbox is empty. The read and the function run through
+`Tasks::core_caught`, as `a-residents-core-stays-synchronous-behind-a-tokio-edge`
+has it, so a panic fails one request with its words.
 
-A turn is: read the state, call `decide`, check its acts' ids, commit,
-answer, start the acts. The read and the function run in the queue's own
-task, under `catch_unwind`, not on the blocking pool. This is narrower than
-`a-residents-core-stays-synchronous-behind-a-tokio-edge@914dd32ed8dd`, whose
-core calls do git and file work: a decision does neither. On the pool, acts
-that fill its bound with long core calls would hold every queue, which is
-the fault that this change ends.
+- Not taken: `Decide` in weir-resident. Each tool's deciding crate would then
+  take a runtime and a database.
+- Not taken: weir folds events into a state in memory. The tables already
+  hold what the events give.
+- Not taken: an actor crate, as the claim on tokio-util rules.
 
-`AskError` says why an ask got no `Written`: `Refused`, `Unread`,
-`Panicked`, `Runs { act }`, `Unwritten(CommitError)` or `Stopped`.
+### 2. Who gives the events
 
-### 4. An act's task
+The queue commits no event of its own. A store's schema is its tool's, so
+weir has no event to put there. The function gives every event: the one that
+begins an act, the one that ends it, and the one that holds a fact read from
+outside. weir commits them unchanged and in order, as one commit, all or
+none. What weir decides is when: before the answer, before the act, and again
+where an end's write failed.
 
-The task runs in a scope of its own under the queues' scope, and in order:
+A LiveStore commit reaches one store. Where a decision also writes to the
+host's store, weir commits that part first and the thing's store last. The
+last commit counts: before it no caller is answered and no act runs. A stop
+between the two leaves only facts of the host about something that did not
+happen, and a second decision writes them again. A tool keys such a fact by
+the act's id, so the second write changes nothing.
 
-1. waits for its earlier call's scope to end, where it is a repeat;
-2. waits for `OpenStore::settled`, where the act asks for it (decision 7);
-3. waits for a place, where the act names a room;
-4. reads the state, and gives `End::NotBegun` where an event begins the act
-   and `unended` does not hold it;
-5. for a repeat, calls `look`, to the act's limit;
-6. calls `call`, to the act's limit;
-7. puts the end in the queue.
+- Not taken: an envelope event of weir's, such as `ActBegun`. It would be a
+  second record of what the tool's own event says, in every tool's schema.
 
-`Doing` gives a call its scope's `Tasks`, a `Halt` and its `Place`. At the
-limit weir cancels the scope, which sets the halt of the call and of each
-of its core calls, and polls the call for at most `RETURNS_WITHIN`, 7
-seconds: weir-bounded's `GRACE` and `KILLED_FOR`, the time that a child has
-to end. What the call answers then goes into the end, since a push can have
-moved its branch as the limit came
-(`a-landing-stands-once-the-branch-holds-its-work@8c157cedb936`). A panic is
-caught in the same poll.
+### 3. When an event stands
 
-Waits 1 to 3 have no limit of their own. Each has a holder that has one, or
-waits for the cloud, a stop ends each, and decision 6 shows each.
+`OpenStore::settled()` returns once each event that the store held at the
+call has its place in the cloud's order. It reads the leader's sync state,
+which lists the events that wait, in order. It keeps the last one's name and
+arguments, since its number can change, and returns once none that waits is
+equal. A store with no backend settles at once.
 
-- Not taken: a drop of the call at the limit, as `grouped` does. It kills a
-  child with no grace, and loses an answer that is on its way.
+`Written`: an event stands at its commit. weir answers and runs the acts at
+once. Another writer's event that the order later puts first changes the
+state that the next turn reads, and undoes nothing. This fits a thing that
+one host holds: its act must wait for no sync.
 
-### 5. Rooms
+`Ordered`: the queue goes on to its next message, and a task beside it
+waits for `settled`. It then asks `Records::stood`, which reads the tool's
+tables. Where the write stood, weir answers the caller and runs the acts.
+Where another writer's event came first and the tables passed over ours, weir
+puts the message back at its place before all later ones, and the function
+decides it again on the state that the order left. Nothing was answered and
+nothing ran, so nothing is undone. A later turn may have been decided on the
+write that fell. Its event names what it was decided on, its `stood` is false
+too, and it is decided again after. The tool's event must name that by the
+last write's id, since a count alone can match another writer's event.
 
-`Room::new(name, limit)` is a count and a `Notify`, shared by its clones, so
-one room can bound the acts of each drive's queues
-(`workers-within-their-tools-limit@205585d82c6b`). `Place` gives itself back
-as it drops. `Doing::keep_place` hands it to the call, for a worker that
-outlives the act. `Room::take` gives a place at once, past the limit too,
-for the workers that a tool finds as it starts.
+The wait for the order has no timeout. The write can still stand after any
+timeout, so an answer at the timeout would be wrong either way
+(`a-records-write-stands-once-the-stores-order-puts-it-first@ec2309000ca2`: a
+submission waits, and says why). It runs in a task of its own and holds no
+queue. `Queues::waiting()` shows it, a stop ends it, and a caller with a limit
+of its own drops its future.
 
-- Not taken: tokio's `Semaphore`. It cannot hold more than its limit, which
-  is so after a restart with a lower limit.
+In both cases weir follows the store's log from the opening. For each event of
+another writer that has its place in the order, once the tables hold it, weir
+asks `Records::stored` for its thing and queues `Message::Stored`. So a
+submission that another host wrote wakes this host's queue. One that came
+while the tool was down is in the state that the start's news is decided on.
 
-### 6. Ends, and acts with no end
+### 4. An act with no recorded end
 
-An end is a message. Where its turn fails, whether the state did not read,
-the function refused or panicked, or the commit failed, weir keeps it and
-puts it back in the inbox after 1 second, then twice as long each time, at
-most `wait::BACKSTOP`. The other messages go on. The act counts as running
-until its end is written, so nothing hands it back or repeats it. After
-`CommitError::Unheld`, weir reads the state first, and drops the message
-where `unended` no longer holds the act. An end that comes for the first
-time is always given, since what it says happened must be recorded.
+weir keeps no list. At `Queues::open` it reads each thing's state, asks
+`Decide::unfinished`, and queues `Message::Unfinished` for each act that this
+process does not run. It does so again for one thing at
+`Queues::recover(thing)`, for a host that takes over the thing, and after a
+commit whose answer was `Unheld`, which may have been written.
 
-`Message::Left` is an act that the state holds as begun with no end and that
-does not run here. weir puts one in for each at `Queues::open`, at
-`Queues::take_up(thing)`, for a host that takes over the lead of a thing,
-and after an ask's commit fails as `Unheld`. It is tried as an end is. The
-function answers it with an event that ends the act, or with `again`, on the
-state of now: an ask to stop may have come first. An act whose repeat
-changes nothing answers `NotDone` from `look`, with no read.
+The function answers on the state of now: it ends the act with an event, as
+where a stop was asked, or gives `retry`. On `retry` weir calls
+`Acts::check` before anything else:
 
-`again` always looks, so the same holds for an act that ended at its limit.
+| `check` answers | weir does |
+|---|---|
+| `Happened(outcome)` | queues the end `Done(outcome)` and does not run the act |
+| `NotDone` | runs the act |
+| `Unknown(why)`, or it times out | queues the end `Unknown`; the function reports it to a person |
 
-`Queues::waits()` gives each act that waits as `Waiting { thing, act, why }`,
-where `why` is `Room(name)`, `Settling`, `EarlierCall` or `Unrecorded(words)`.
+An act whose repeat changes nothing answers `NotDone` with no read. Where
+events stand `Ordered`, a retry first waits for `settled` and runs only where
+the state still holds the act as unfinished. A retry after a timeout first
+waits until the earlier run has wholly ended.
 
-- Not taken: weir looks at each act by itself as the queues open. The
-  function would not see that the act was left, and could not end it.
+An end is recorded by a turn like any other. Where that turn fails, weir
+queues the end again after 1 second, then twice as long each time, at most a
+minute, and `waiting()` gives the words of why. The act counts as running
+until then. After `Unheld`, weir first reads whether the state still holds the
+act as unfinished, so no end is written twice.
 
-### 7. Settled events
+At `Queues::open` weir also queues `News` for each of `Records::things`,
+after its unfinished acts. News that came before the stop is lost with the
+process, and this one stands for all of it. News has no content. Where a
+decision needs the fact, the function gives a `read`, and its outcome comes
+back and is written as an event. News that waits takes in later news. A `read`
+asked for while one of its id runs is run once more after it, so a change
+during a read is not missed.
 
-`OpenStore::settled()` reads the leader's sync state. It keeps the name and
-arguments of the last event that waits, and returns once none that waits is
-equal to it. The leader keeps the events that wait in order, through each
-new numbering, so those before it are settled too. An equal event that comes
-later holds the wait longer and never ends it early; an act's event holds
-the act's id, so none equals it. With no backend it returns at once. The
-word is that of `store-serving`'s settled number.
+### 5. What is limited
 
-An asker that answers its client only once its write stands awaits it after
-`Written`, and then reads its tables, since the order may have put another
-host's event first
-(`a-records-write-stands-once-the-stores-order-puts-it-first@ec2309000ca2`).
-Step 4 of decision 4 is the same read for an act.
+| Limited | By |
+|---|---|
+| Acts that name a limit | `Limit::new(name, count)`, shared by every queue of the tool that is given it |
+| Each run and each check of an act | its timeout, counted from its start |
+| Core calls | the bound of the blocking pool, which the tool gives today |
 
-- Not taken: an option of the ask. The wait is the asker's, never the turn's.
+| Not limited |
+|---|
+| how many things have a queue, and how many messages wait |
+| how many turns run side by side |
+| acts that name no limit |
 
-### 8. A stop
+An act names a limit only where it uses something scarce: an agent, a run of
+checks, or a service that rations its calls. A limit of one makes acts take
+turns, as those that change one clone must. While an act waits for its permit
+its queue goes on. A permit comes back at the act's end, or later where the run
+kept it for an agent that it started. `Limit::take` counts, at a start, a
+worker that outlived the last process, past the count too.
 
-The queues take a scope of the resident's tasks. At its token a queue's task
-ends its turn, answers each ask left as `Stopped`, and ends. An act's task
-sets the halt, polls the call for at most `RETURNS_WITHIN`, and puts in no
-end. The next opening hands the act back. The stop's bound is the tool's,
-as before.
+At a timeout weir sets the act's halt and gives the run 7 more seconds, the
+time that a child has to end (weir-bounded's `GRACE` and `KILLED_FOR`). What
+it answers then is `late`, since a push can have moved its branch as the
+timeout came.
 
-### 9. The kit
+- Not taken: tokio's `Semaphore`. It cannot count past its limit.
 
-`kit::queues`, under the feature `kit`:
+### 6. A stop
 
-- `Outside<D>` implements `Calls<D>`. `Outside::plan(id, Plan)` says how a
-  call goes: `Plan::answers(outcome)`, `Plan::panics(words)` or
-  `Plan::held()`, with `after(Duration)`, `at_once()`, for a call that takes
-  effect as it begins rather than as it answers, and `unreadable(words)`,
-  for its look. `Outside::begun(id)` waits for the call, `answer(id, outcome)`
-  lets a held one go, and `calls()` and `done()` give what was made and what
-  took effect. A call with no plan panics and fails the test through the
-  kit's watch.
-- `Kit::queues(store, || decides, &outside)` gives `Running<D>`, which
-  derefs to `Queues<D, Outside<D>>`. `Running::restart()` cancels a
-  crate-private token that drops each task of the queues where it is, with
-  no turn finished and no grace, makes the deciding function anew, and opens
-  the queues on the same open store. What the store took stays, as after a
-  kill, and its own opening has tests of its own.
+A stop of the resident, or of the scope that the queues were given:
 
-A planned time passes on the paused clock. The fake honors a halt only as
-its plan says, so a late call is one whose `after` is past the limit.
+1. The turn that has begun ends, with its commit. No other begins.
+2. Each request that waits is answered `Stopped`. The caller got no yes.
+3. Each act under way gets its halt and at most 7 seconds to return. Its end
+   is not written, so the next start finds it unfinished and checks it.
+4. An act that waits for its permit, or for its event to stand, does not run.
+5. What a run left alive on purpose, such as an agent, lives on.
 
-### 10. Where the code lies
+The stop's bound stays the tool's. A kill leaves the same as a stop, but for
+the turn, which can end before or after its commit.
 
-`src/queues/` holds `mod.rs` (the traits, `Queues`, `Asked`), `decision.rs`,
-`turn.rs` (a thing's task), `act.rs` and `room.rs`. The kit's part is
-`src/kit/queues.rs`. Tests lie in `src/tests/queues/`, a file for each part,
-under the feature `kit`, with a store of their own whose events begin and
-end acts. Fields for tests alone, as `OpenStore::after_try` is, turn a
-commit's answer into `Unheld` once it is written.
+### 7. The kit and the restart cases
+
+`FakeActs`, in the kit, scripts each act by its id: `reply(outcome)`,
+`.after(time)`, `panic(words)`, or `hold()` until the test lets it go, and
+whether the effect takes place at the start of the run or at its reply. It
+keeps the runs made and the effects done, and answers `check` from them. Slow
+is a time inside the timeout, late one past it or a held reply let go after
+another message. The queues are weir-resident's own, on the kit's tasks and
+clock. `Kit::queues` opens them so that a test can wait until they are idle,
+and kill them at a `StopPoint`: every task drops where it is.
+
+`weir-testing` depends on `weir-resident` with `kit`, and a tool takes it as a
+dev-dependency. A tool gives a `RestartScenario`: its `Decide`, `Records` and
+`Acts` over its own fakes of the outside, how its stores open, one request
+that begins an act, one change of the outside, the effects done so far, and
+what of its state to compare. `restart_cases(new)` first runs a fresh scenario
+with no stop, then each case on another fresh one:
+
+| `StopPoint` | Killed when | Checked at the kill | After the start |
+|---|---|---|---|
+| `BeforeCommit` | the function answered, nothing is committed | the caller has no yes, no event, no effect | the caller asks again |
+| `BeforeRun` | the begin event is committed | no effect | the act runs |
+| `BeforeEndCommit` | the act ran | one effect, no end in the store | `check` finds it, no second effect |
+| `BeforeNews` | news waits | no read | the start's news makes the read |
+
+The helper shuts the store and opens it again from its folder. Each case ends
+once the queues are idle, with the same compared state as the first run and no
+effect done twice.
+
+- Not taken: the cases in the kit. Several crates' tests take them, so they
+  are a crate that only tests take. The kit itself stays the feature that its
+  own accepted decision made it.
+- Not taken: a counter of runs in place of effects. A harmless repeat would
+  fail, though the claim allows it.
 
 ## Risks / Trade-offs
 
-- [A function that makes a call that waits holds its queue, and a thread of
-  the runtime] → `decide` is not async, gets no halt and no tasks, and its
-  doc names the rule. No check in the gate looks for it.
-- [A tool's `unended` that misses an act loses the act at a restart] →
-  weir makes no call for an act that its state does not hold, so a tool's
-  first test of the act fails with `NotBegun`.
-- [An act whose begin event is never settled waits for ever while the cloud
-  is out of reach] → `waits` shows it, and a stop ends it. The act asked for
-  that order.
-- [A `Left` that the function answers with neither an end nor `again` stays
-  open] → the doc of `Message::Left` says so. The next opening hands it back.
-- [An end that the function always refuses is tried once a minute] → `waits`
-  gives its words, and no outcome is lost.
+- [Core calls that fill the blocking pool hold every turn] → the pool's bound
+  is the tool's, 512 and 256 today, and a call that waits belongs in async
+  code or in a child. To run turns off the pool would depart from the claim on
+  the synchronous core, so this design does not.
+- [A function that blocks holds its thing's queue] → it is not async and gets
+  no halt, no tasks and no store.
+- [`unfinished` misses an act, so a restart loses it] → the case `BeforeRun`
+  fails for that tool.
+- [`stood` that always says yes hides another writer's event] → each tool that
+  chooses `Ordered` tests one such event; weir's own test holds the queue's part.
+- [An equal event written later holds `settled` longer] → never shorter, and an
+  event with an id has no equal.

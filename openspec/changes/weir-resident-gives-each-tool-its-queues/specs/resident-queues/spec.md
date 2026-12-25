@@ -2,230 +2,270 @@
 
 ## Purpose
 
-The queue that a resident has for each thing that it decides on, such as a place or a branch, and the acts, the calls to the outside, that run beside it. A tool gives the function that decides and the calls. weir takes the messages, writes the events, runs each act to its limit, brings each end back, and hands back after a restart each act that has none.
+The queue that a resident has for each thing that it decides on, such as a place or a branch, and the acts, the calls to the outside, that run beside it. A tool gives one function that decides and the acts. weir takes the messages, writes the events, runs each act to its timeout, and recovers each act that has no recorded end.
 
 ## ADDED Requirements
 
+### Requirement: A deciding function needs no runtime and no database
+
+weir SHALL give the types that a deciding function takes and answers in a crate with no dependency, so that a tool's deciding crate and its tests build with no async runtime, network client, git binding or database binding.
+
+#### Scenario: A decision tested alone
+- **WHEN** a test hands a deciding function a state and a request, with the types' crate alone
+- **THEN** it reads the events and the acts of the decision, with no runtime
+
+#### Scenario: No package
+- **WHEN** a test reads the manifest of the types' crate
+- **THEN** it finds no dependency
+
 ### Requirement: Each thing has one queue that takes one message at a time
 
-weir SHALL decide the messages of one thing one at a time, in the order that they came. Each decision SHALL read the thing's state from the store, with every event that the decisions before it wrote. weir SHALL run the queues of different things side by side, with no limit on their number.
+weir SHALL decide the messages of one thing one at a time, in the order that they came, each on the state that the store gives with every earlier decision's events. Queues of different things SHALL run side by side, with no limit on their number.
 
-#### Scenario: Many asks of one thing at once
-- **WHEN** four tasks each make 5 asks of the thing `a`, and each ask's decision writes one more than the count in the state
-- **THEN** the count in the store is 20, and no two decisions of `a` ran at one time
+#### Scenario: Many requests of one thing at once
+- **WHEN** four tasks each make 5 requests of one thing, and each decision writes one more than the count in the state
+- **THEN** the count in the store is 20
 
 #### Scenario: Two things side by side
 - **WHEN** the decision of the thing `a` ends only once the decision of the thing `b` has run
-- **THEN** both asks are answered
+- **THEN** both requests are answered
 
-### Requirement: A turn writes its events before it answers
+### Requirement: A decision's events are written before anything follows
 
-weir SHALL write the events that a decision gives as one commit, all or none, and only then answer the asker, with those events. Where the tool refuses an ask, weir SHALL write nothing and give the asker the refusal. Where the commit fails, weir SHALL start none of the decision's acts and give the asker the store's words.
+weir SHALL write the events of a decision as one commit, unchanged and in order, before it answers the caller or runs an act. weir SHALL write no event of its own. Where the function refuses, or the commit fails, weir SHALL give the caller the words of why, write nothing and run no act.
 
-#### Scenario: An ask that is answered
+#### Scenario: A request that is answered
 - **WHEN** a decision gives two events
-- **THEN** the asker gets the two events, and the store holds both when it gets them
+- **THEN** the caller gets the two events, and the store holds those two and no other
 
-#### Scenario: An ask that the tool refuses
-- **WHEN** the tool's function refuses an ask
-- **THEN** the asker gets the refusal, and the store holds no new event
+#### Scenario: A request that is refused
+- **WHEN** the function refuses a request
+- **THEN** the caller gets the refusal, and the store holds no new event
 
 #### Scenario: A commit that fails
-- **WHEN** a decision gives an act and an event that does not fit the store
-- **THEN** the asker gets the store's words, the store holds no new event, and the act's call is not made
+- **WHEN** a decision begins an act with an event that does not fit the store
+- **THEN** the caller gets the store's words, the store holds no new event, and the act does not run
 
-### Requirement: No ask ends its thing's queue
+### Requirement: Events for the host's own store are written first
 
-A panic of the tool's function, or a state that does not read, SHALL fail that ask alone, with the panic's words or the store's, and the queue SHALL take its next message. An ask whose asker leaves SHALL be decided all the same.
+Where a decision also gives events for the host's own store, weir SHALL write those first and the thing's own store last. Only the last commit SHALL make the decision count: where it fails, weir SHALL give the caller the store's words and run no act.
+
+#### Scenario: A decision for both stores
+- **WHEN** a decision gives an event for the host's store and one that begins an act
+- **THEN** both stores hold their event when the act runs
+
+#### Scenario: The thing's own store refuses
+- **WHEN** the host's store takes its event and the thing's own store refuses its own
+- **THEN** the caller gets the store's words, and the act does not run
+
+### Requirement: No request ends its thing's queue
+
+A panic of the function, or a state that does not read, SHALL fail that request alone, with its words, and the queue SHALL take its next message. A request whose caller leaves SHALL be decided all the same.
 
 #### Scenario: A decision that panics
-- **WHEN** a decision panics with the words `no such door`, and another ask of the thing follows
-- **THEN** the first asker gets `no such door`, and the second ask is decided
+- **WHEN** a decision panics with the words `no such door`, and another request follows
+- **THEN** the first caller gets `no such door`, and the second request is decided
 
-#### Scenario: A state that does not read
-- **WHEN** the tool cannot read a thing's state for one ask, and another ask follows
-- **THEN** the first asker gets the words of why, and the second ask is decided
-
-#### Scenario: An asker that leaves
-- **WHEN** an asker drops its ask before the ask's turn comes
-- **THEN** the ask is decided, and its events are in the store
+#### Scenario: A caller that leaves
+- **WHEN** a caller drops its request before the request's turn
+- **THEN** the request is decided, and its events are in the store
 
 ### Requirement: An act runs beside its queue
 
-weir SHALL run each act of a decision in a task of its own, and SHALL start it only once the event that begins it is in the store. The queue SHALL take its next message while the act runs.
+weir SHALL run each act in a task of its own, after the event that begins it is written. The queue SHALL take its next message while the act runs.
 
-#### Scenario: A slow act
-- **WHEN** an act of the thing `a` takes a minute, and an ask of `a` comes after a second
-- **THEN** the ask is answered with none of the rest of the minute passed
+#### Scenario: A request during a slow act
+- **WHEN** an act takes 20 seconds and a request of the same thing comes after one second
+- **THEN** the request is answered before the act ends
 
-#### Scenario: An act and its event
-- **WHEN** an act's call begins
-- **THEN** the store's log holds the event that begins the act
+### Requirement: Each act ends at its timeout
 
-### Requirement: An act that changes nothing needs no event
+Each act SHALL have a timeout, counted on tokio's clock from the start of its run. At the timeout weir SHALL set the act's halt and give the run at most 7 seconds to return. The act's end SHALL then say that it timed out and after how long, hold what the run answered in those seconds, and say whether a part of the run still goes on.
 
-A decision SHALL be able to start an act that only reads, with no event that begins it. Its end SHALL come back as any act's does. weir SHALL NOT hand it back after a restart.
+#### Scenario: An answer that comes as the timeout passes
+- **WHEN** an act has a timeout of 30 seconds and its run answers after 32
+- **THEN** its end comes at 32 seconds, says that it timed out after `30s`, and holds the answer
 
-#### Scenario: A read
-- **WHEN** a decision starts a read with no event, and the read answers
-- **THEN** its outcome comes to the queue, and the store holds no event of its start
-
-#### Scenario: A restart during a read
-- **WHEN** a tool restarts while a read runs
-- **THEN** nothing of the read is handed back
-
-### Requirement: Each act ends at its limit
-
-Each act SHALL carry a limit, on tokio's clock, that counts from the start of its call. At the limit weir SHALL set the act's halt, wait at most 7 seconds more for the call to return, and then give the act's end. That end SHALL say that the limit was reached and name it, SHALL hold what the call answered in those seconds, where it answered, and SHALL say whether a part of the call still runs.
-
-#### Scenario: A call that heeds its halt
-- **WHEN** an act with a limit of 30 seconds waits on its halt, and answers `stopped` once it is set
-- **THEN** its end comes at 30 seconds, names `30s`, and holds `stopped`
-
-#### Scenario: A call that took effect as its limit came
-- **WHEN** an act reaches its limit, and its call answers 2 seconds later that the change was made
-- **THEN** its end says that the limit was reached, and holds the answer that the change was made
-
-#### Scenario: A call that ignores its halt
-- **WHEN** a core call of an act with a limit of 30 seconds never reads its halt
-- **THEN** the act's end comes at 37 seconds, holds no answer, and says that a part of the call still runs
+#### Scenario: A run that ignores its halt
+- **WHEN** a core call of an act with a timeout of 30 seconds never reads its halt
+- **THEN** the act's end comes at 37 seconds, holds no answer, and says that a part still runs
 
 ### Requirement: Each end of an act comes back to its queue
 
-weir SHALL bring the end of each act to its thing's queue as a message: the tool's outcome, a failure included, the limit reached, or the words of a panic. The tool's function SHALL decide it on the thing's state as it is when the end's turn comes. weir SHALL give each end to the function whatever was decided since the act began.
+weir SHALL hand the function each act's end as a message: the tool's outcome, a failure among them, a timeout or a panic's words. The function SHALL decide it on the state as it is then. weir SHALL hand over each end whatever was decided since the act began.
 
-#### Scenario: A call that fails
-- **WHEN** an act's call answers the tool's outcome `refused`
-- **THEN** the function gets the act's end with `refused`
+#### Scenario: A run that fails
+- **WHEN** an act's run answers the tool's outcome `refused`, and another's panics with the words `no route`
+- **THEN** the function gets `refused` as the end of the first and `no route` as the end of the second
 
-#### Scenario: A call that panics
-- **WHEN** an act's call panics with the words `no route`
-- **THEN** the function gets the act's end with `no route`, and the next ask of the thing is decided
-
-#### Scenario: A withdrawal that comes before the end
-- **WHEN** a push runs for a submission, an ask to withdraw the submission is decided, and the push then answers that the branch moved
-- **THEN** the function gets that end with a state that holds the withdrawal, and the event that it gives for the landing is in the store
+#### Scenario: A withdrawal before the end
+- **WHEN** a push runs, a request to withdraw its submission is decided, and the push then answers that the branch moved
+- **THEN** the function gets that end on a state that holds the withdrawal, and the event that it gives for the landing is in the store
 
 ### Requirement: An end is tried until it is recorded
 
-Where an end's decision fails or its commit fails, weir SHALL decide the end again on the state of that time, after 1 second at first, then twice as long each time, at most 60 seconds, until its events are written or the resident stops. The queue SHALL take other messages in between. Where the store took the events though the commit failed, weir SHALL NOT decide the end again.
+Where the turn of an act's end fails, weir SHALL try it again on the state of that time, after 1 second at first, then twice as long each time, at most 60 seconds, until its events are written or the resident stops. Other messages SHALL be decided in between. Where the store holds the end though its commit failed, weir SHALL NOT write it again.
 
 #### Scenario: A store that is busy as an act ends
 - **WHEN** an act ends while the store refuses each commit, and the store takes commits again after a minute
-- **THEN** the end's event is written once, with no act of the tool and no second call
+- **THEN** the end is written once, and the act ran once
 
 #### Scenario: A write that stood though it failed
-- **WHEN** the commit of an end fails as not held in time, and the store then holds the end's event
-- **THEN** the function does not get the end again, and the store holds one such event
+- **WHEN** the commit of an end fails as not held in time, and the store holds the end
+- **THEN** the store holds one such event after the next try
 
-### Requirement: Queues hand back each act that has no end
+### Requirement: An act with no recorded end is handed back
 
-When a tool's queues open, weir SHALL give the tool's function each act that the store says began and has no end, one message for each, in its thing's queue, and SHALL NOT make its call. It SHALL do the same for one thing when the tool asks, and where a commit that begins an act fails with its write unknown. An act that runs in this process SHALL NOT be handed back.
+When queues open, weir SHALL hand the function each act that the state holds as begun with no recorded end, and SHALL NOT run it unasked. It SHALL do so for one thing where the tool asks, and after a commit whose write is unknown. It SHALL NOT hand back an act that runs in this process.
 
-#### Scenario: A restart during an act
-- **WHEN** a tool ends while an act of `a` and an act of `b` run, and its queues open again
-- **THEN** the function gets both acts as left with no end, each in its thing's queue, and neither call is made before the function asks for it
+#### Scenario: Acts of two things after a restart
+- **WHEN** a tool is killed while an act of `a` and an act of `b` run, and its queues open again
+- **THEN** the function gets each act as unfinished in its own thing's queue, and neither runs before the function asks
 
-#### Scenario: A tool takes up one thing
-- **WHEN** the store gets an event of another host that begins an act of `a`, an act of this process runs on `a`, and the tool takes up `a`
+#### Scenario: A thing that a host takes over
+- **WHEN** the store holds another host's unfinished act of `a`, an act of this process runs on `a`, and the tool recovers `a`
 - **THEN** the function gets the other host's act alone
 
 #### Scenario: A commit whose write is unknown
-- **WHEN** the commit that begins an act fails as not held in time, and the store then holds its event
-- **THEN** the asker gets the store's words, no call is made, and the function gets the act as left with no end
+- **WHEN** the commit that begins an act fails as not held in time, and the store holds its event
+- **THEN** the caller gets the store's words, and the function gets the act as unfinished
 
-### Requirement: A repeat of an act looks first
+### Requirement: A retry checks first whether the act happened
 
-Where the function asks for an act again, weir SHALL first ask the tool whether the act happened, within the act's limit. Where it happened, weir SHALL give its outcome as the act's end and make no call. Where it did not, weir SHALL make the call. Where the tool cannot tell, or the limit comes first, the act's end SHALL say so with the words of why, and weir SHALL make no call.
+Where the function asks for a retry of an act, weir SHALL first ask the tool whether the act happened, within the act's timeout. Where it happened, its outcome SHALL be the act's end and weir SHALL NOT run it. Where it did not, weir SHALL run it. Where the tool cannot tell or the check times out, the end SHALL be unknown, with the words of why, and weir SHALL NOT run it.
 
 #### Scenario: An act that happened
-- **WHEN** a push moved its branch, the tool restarted before the push's end was written, and the function asks for the push again
-- **THEN** no second push is made, and the function gets the push's outcome as its end
+- **WHEN** the function retries an act and the check answers its outcome
+- **THEN** the act does not run, and the function gets that outcome as its end
 
 #### Scenario: An act that did not happen
-- **WHEN** a tool restarted before its push reached the remote, and the function asks for the push again
-- **THEN** the push is made once
+- **WHEN** the function retries an act and the check answers that it was not done
+- **THEN** the act runs once
 
-#### Scenario: An act that cannot be read
-- **WHEN** the function asks for an act again, and the tool's look answers that the service does not say
-- **THEN** no call is made, and the function gets an end that holds those words
+#### Scenario: An act that cannot be checked
+- **WHEN** the function retries two acts, the check of the first answers that the service does not say, and the check of the second never answers
+- **THEN** neither act runs, and the function gets an unknown end for each, with its words
 
 ### Requirement: No act runs twice at one time
 
-Each act SHALL have an id, by which its event names it. A decision that begins an act whose id runs, or has begun with no end, SHALL be refused, with nothing written and the id named. A repeat of an act SHALL wait until no part of the act's earlier call runs, and a repeat of an act that runs SHALL start nothing.
+A decision that begins an act whose id already runs, or is unfinished, SHALL be refused with that id, and nothing SHALL be written. A retry of an act that runs SHALL start nothing, and a retry of an act that timed out SHALL wait until its earlier run has wholly ended.
 
 #### Scenario: A second begin of one act
 - **WHEN** the act `push-1` runs, and a decision begins an act `push-1`
-- **THEN** the asker gets a failure that names `push-1`, the store holds no new event, and one call is made
+- **THEN** the caller gets a failure that names `push-1`, the store holds no new event, and there is one run
 
-#### Scenario: A repeat after a call that ignored its halt
-- **WHEN** an act ended at its limit while a part of its call still ran, and the function asks for the act again
-- **THEN** weir looks only once that part has ended
+#### Scenario: A retry while a part still runs
+- **WHEN** an act timed out while a part of its run went on, and the function retries it
+- **THEN** the check begins only once that part has ended
 
-### Requirement: An act counts against a limit only where it names a room
+### Requirement: News wakes a queue and carries no fact
 
-A tool SHALL make a room with a name and a limit, and an act that names the room SHALL wait until fewer than the limit hold a place in it. The act's limit SHALL count only from then. An act that names no room SHALL wait for none. The queue SHALL go on while an act waits.
+News of an outside change SHALL reach the function as a message with no content. News that waits in a queue SHALL take in all later news. When queues open, weir SHALL hand the function news once for each of the tool's things, after that thing's unfinished acts.
 
-#### Scenario: A room of two
-- **WHEN** three acts of one thing name a room of 2, and an ask comes while the third waits
-- **THEN** two calls run, the ask is answered, and the third call begins as one of the two ends
+#### Scenario: Ten pieces of news
+- **WHEN** ten pieces of news of one thing come while its queue decides a request
+- **THEN** the function gets news once
 
-#### Scenario: Acts with no room
-- **WHEN** 200 acts that name no room begin
-- **THEN** all 200 calls run at one time
+#### Scenario: News at a start
+- **WHEN** queues open on a store that holds the things `a` and `b`, and `a` has an unfinished act
+- **THEN** the function gets news once for each, and for `a` after its unfinished act
 
-### Requirement: A place in a room can outlast its act
+### Requirement: A read changes nothing and needs no event
 
-An act SHALL give its place back as it ends, unless its call kept the place, as for an agent that the call started. A kept place SHALL count until the tool drops it. A tool SHALL be able to take a place, with no wait and past the limit, for what already runs when the tool starts.
+A decision SHALL be able to run an act that only reads, with no event that begins it. Its end SHALL come back as any act's does. A read whose id already runs SHALL be run once more after it ends, however often it was asked for. A restart SHALL NOT hand a read back.
 
-#### Scenario: A place kept for an agent
-- **WHEN** an act in a room of 1 keeps its place and ends, and another act that names the room begins
-- **THEN** the second call begins only once the tool drops the kept place
+#### Scenario: A fact read from outside
+- **WHEN** news comes, the function gives a read, and the read's outcome gives an event
+- **THEN** the store holds that event and none of the read's start
+
+#### Scenario: A change during a read
+- **WHEN** three pieces of news come one after the other while a read runs, and the function gives the same read for each
+- **THEN** the read runs once more after it ends, and not a third time
+
+### Requirement: A tool says when its events stand
+
+A tool SHALL choose whether its events stand once they are written on the host or once the cloud has ordered them. In the first case weir SHALL answer and act with no wait for the cloud. In the second it SHALL answer and act only once the events are ordered and the tool's tables hold them as standing, and the queue SHALL go on meanwhile. On a store with no backend both SHALL be the same.
+
+#### Scenario: Events that stand once written
+- **WHEN** the object does not answer a push, and a tool whose events stand once written begins an act
+- **THEN** the caller is answered and the act runs
+
+#### Scenario: Events that stand once ordered
+- **WHEN** the object holds the push of a tool whose events stand once ordered, another request of the thing comes, and the object then takes the push
+- **THEN** both requests are decided before the object takes the push, and only after it are the callers answered and the act run
+
+### Requirement: A decision that another writer overtook is made again
+
+Where events stand once ordered and another writer's event came first, so that the tool's tables passed over a decision's events, weir SHALL answer nobody and run no act for that decision. It SHALL hand its message to the function again, before every later message, on the state that the order left.
+
+#### Scenario: Another writer's event comes first
+- **WHEN** two requests are decided and written, and the object orders another host's event before both, so that the tables pass over both
+- **THEN** the function gets both requests again in their first order on a state that holds the other host's event, each caller is answered once, with the events that stood, and each act runs once
+
+#### Scenario: Another writer's event where events stand once written
+- **WHEN** a tool's events stand once written, an act has begun, and the object orders another host's event before the act's
+- **THEN** the act runs once, and the next decision reads a state that holds the other host's event
+
+### Requirement: Another writer's event wakes its thing's queue
+
+weir SHALL hand the function each event that another writer's store sent after the queues opened, as a message of the thing that the tool names for it, once the event has its place in the cloud's order and the state holds it. It SHALL hand each such event over once, and none of its own host's events.
+
+#### Scenario: A submission from another host
+- **WHEN** the object gives the store another host's event of the thing `a`
+- **THEN** the function gets that event once, in the queue of `a`, on a state that holds it
+
+#### Scenario: An event of this host
+- **WHEN** a decision's event gets its place in the cloud's order
+- **THEN** the function gets no message for it
+
+### Requirement: An act counts only against a limit that it names
+
+An act that names a limit SHALL run only once fewer acts than the limit hold a permit of it, whichever queues they come from. Its timeout SHALL count from its run. Its queue SHALL go on while it waits. An act that names no limit SHALL wait for none, and weir SHALL limit neither queues nor turns.
+
+#### Scenario: A limit of two
+- **WHEN** three acts of two queues name a limit of 2, and a request comes while the third waits
+- **THEN** two acts run, the request is answered, and the third runs once one of the two ends
+
+#### Scenario: Acts that name no limit
+- **WHEN** 200 acts that name no limit begin
+- **THEN** all 200 run at one time
+
+### Requirement: A permit can outlast its act
+
+A permit SHALL come back at its act's end, unless the run kept it, as for an agent that the run started. A kept permit SHALL count until the tool drops it. A tool SHALL be able to take a permit at once, past the limit too, for what already runs as the tool starts.
+
+#### Scenario: A permit kept for an agent
+- **WHEN** an act under a limit of 1 keeps its permit and ends, and another act under the limit begins
+- **THEN** the second act runs only once the tool drops the permit
 
 #### Scenario: Agents that outlived a restart
-- **WHEN** a tool takes 2 places in a room of 1 as it starts, and an act that names the room begins
-- **THEN** the act's call begins only once both places are dropped
-
-### Requirement: An act starts only where its beginning stands
-
-Before the call of an act that an event begins, weir SHALL read whether the thing's state holds the act as begun with no end. An act that asks for it SHALL first wait until the event is settled. Where the state does not hold the act, weir SHALL make no call and SHALL give the function an end that says that the act did not begin.
-
-#### Scenario: An act that waits for the cloud's order
-- **WHEN** an act that waits for its event to settle begins on a store whose object does not answer the push, and the object then takes the push
-- **THEN** no call is made before the object takes the push, the queue answers an ask in the meantime, and the call is made after
-
-#### Scenario: Another host's event comes first
-- **WHEN** the object orders another host's event before the event that begins an act, and with it the tool's tables pass over the act's event
-- **THEN** no call is made, and the function gets an end that says that the act did not begin
-
-#### Scenario: A store with no backend
-- **WHEN** an act that waits for its event to settle begins on a store with no backend
-- **THEN** its call is made with no wait
+- **WHEN** a tool takes 2 permits of a limit of 1 as it starts, and an act under the limit begins
+- **THEN** the act runs only once both permits are dropped
 
 ### Requirement: Queues say what waits and why
 
-Queues SHALL give, when the tool asks, each act that waits, with its thing, its id and why it waits: a place in the room that is named, its event to settle, its earlier call to end, or an end or a handed-back act whose write failed, with the words of the last failure.
+Queues SHALL give, where the tool asks, each act and each message that waits outside its turn, with its thing and why: the limit that it waits for, its events to be ordered, its earlier run to end, or a write that failed, with the words of the last failure.
 
-#### Scenario: What waits
-- **WHEN** one act waits for a place in the room `agents`, and the end of another cannot be written
-- **THEN** the tool is given both, the first with `agents` and the second with the store's words, and neither once the place is free and the store takes the end
+#### Scenario: An act and an end that wait
+- **WHEN** one act waits for the limit `agents`, and the end of another cannot be written
+- **THEN** the tool gets both, with `agents` and with the store's words, and neither once the permit is free and the end is written
 
-### Requirement: A stop ends the queues and leaves each act to be looked at
+### Requirement: A stop leaves every act to be checked
 
-A stop of the resident SHALL let each turn that has begun finish, begin no other, and fail each ask that waits, saying that the resident stops. It SHALL set the halt of each act and wait for its call to return, within the stop's bound. An act that a stop ends SHALL get no end, so that the queues hand it back when they next open.
+At a stop weir SHALL let the turn that has begun finish and begin no other. It SHALL answer each request that waits that the resident stops, set the halt of each act that runs, and wait for its run to return, for at most 7 seconds. It SHALL write no end for an act that it stopped, and SHALL run no act that waits.
 
-#### Scenario: A stop with an act and an ask
-- **WHEN** a resident stops while an act runs and an ask waits for its turn
-- **THEN** the ask fails with the words of a stop, the act's halt is set, the stop returns once the call has returned, and the store holds no end of the act
+#### Scenario: A stop with an act and a request
+- **WHEN** a resident stops while one act runs, one waits for a limit, and a request waits for its turn
+- **THEN** the caller is told of the stop, the run gets its halt, the stop returns once the run has returned, the second act never runs, and the store holds no end of either
 
-#### Scenario: A turn that has begun
-- **WHEN** a resident stops while a turn writes its events
-- **THEN** the turn's asker gets its events, and none of the turn's acts is called
+#### Scenario: A stop during a turn
+- **WHEN** a resident stops while a turn writes the event that begins an act
+- **THEN** the event is in the store, and the act does not run
 
-### Requirement: Any restart leaves each act with one end
+### Requirement: Any order of restarts leaves each act with one end
 
-Whatever the order of asks, slow, failed and late calls and restarts, each act that began SHALL come to have one end in the store, and SHALL take effect at most once.
+Whatever the order of requests, slow, failed and late acts, and kills, each act that began SHALL come to have one end in the store, and its effect SHALL take place at most once.
 
-#### Scenario: Any order of calls and restarts
-- **WHEN** a property test draws the asks, how each call goes and where the tool restarts, and then lets every call end
-- **THEN** the store holds one end for each act that began, and the fake of the outside holds each act as done at most once
+#### Scenario: Any order of acts and kills
+- **WHEN** a property test draws the requests, how each act goes and where the queues are killed, and then lets every act end
+- **THEN** the store holds one end for each act that began, and the fake holds no effect twice
