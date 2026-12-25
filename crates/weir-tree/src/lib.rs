@@ -9,6 +9,11 @@
 //! consistency proof to a head that holds, and each event held alone tied
 //! by an inclusion proof to a head that holds.
 //!
+//! A tool that keeps a store's log grows the store's tree from the same
+//! edge, one event at a time: [`RightEdge`] takes the size and the hashes
+//! that the tool kept and the next event's leaf, and gives the hashes to
+//! keep and the root.
+//!
 //! The domain of each head's origin is its caller's: the crate names no
 //! tool of the family (weirs-code-names-no-tool-of-the-family-and-no-source).
 //! It reads no file, clock, network or random source, so it builds for

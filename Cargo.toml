@@ -68,11 +68,13 @@
 #                          from the copy's log for every tool that counts
 #                          approvals
 #   crates/weir-tree       the one tree of a store's log: each event's
-#                          leaf, the tree's root at each size, a store's
-#                          chain of events, each signed head read as a
-#                          checkpoint under a head key, and each
-#                          consistency and inclusion proof, with no file,
-#                          clock, network or random source
+#                          leaf, the tree's root at each size, the edge
+#                          from which a tool grows a store's tree one
+#                          event at a time, a store's chain of events,
+#                          each signed head read as a checkpoint under a
+#                          head key, and each consistency and inclusion
+#                          proof, with no file, clock, network or random
+#                          source
 #   crates/weir-duration   the one reader of a length of time in a
 #                          settings file or a command: a whole number and
 #                          one unit, a key's least and greatest time, and
