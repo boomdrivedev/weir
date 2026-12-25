@@ -35,6 +35,7 @@ projects:
   schema-effect: 'packages/schema-effect'
   sign: 'crates/weir-sign'
   signals: 'crates/weir-signals'
+  testing: 'crates/weir-testing'
   tree: 'crates/weir-tree'
   weir: 'crates/weir'
   root: '.'

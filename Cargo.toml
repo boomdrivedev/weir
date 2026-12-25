@@ -60,7 +60,8 @@
 #                          keeps state: a tool's store for a drive in its
 #                          own folder, led by one process, and its sync
 #                          with the store's object while host.toml names
-#                          its drive
+#                          its drive; and the queue of each thing that a
+#                          tool decides on, with the acts beside it
 #   crates/weir-ledger     the reader of the host's copy of an account's
 #                          ledger: the ledger's events from the published
 #                          schema, the copy's opening, and each team of
@@ -87,6 +88,9 @@
 #                          and answers: a message of a thing, and the
 #                          events to write and the acts to run, with no
 #                          dependency
+#   crates/weir-testing    the test helpers that only tests take: the four
+#                          restart cases, run on a tool's own deciding
+#                          function and acts
 #   crates/weir-command    the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 #   crates/weir            the `weir` program, which hands the command line
@@ -118,6 +122,7 @@ members = [
   "crates/weir-duration",
   "crates/weir-git-tree",
   "crates/weir-decide",
+  "crates/weir-testing",
 ]
 
 [workspace.package]
