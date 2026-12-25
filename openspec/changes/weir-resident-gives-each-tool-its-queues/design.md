@@ -226,18 +226,21 @@ write that fell. Its event names what it was decided on, its `applied` is false
 too, and it is decided again after. The tool's event must name that by the
 last write's id, since a count alone can match another writer's event.
 
-The tables pass over a turn before the task beside the queue has asked
-`applied` and put its message back. Until each overtaken message is back, the
-queue of that one thing decides no later one: no request, no news, no act's
-end, and not the other writer's own event, which weir queues at that same
-moment. A turn takes from the thing's turns that wait for the order what each
-earlier one rests on. Once it has read the state, and before the function, it
-asks `applied` of them on the same tables. Where one fell, the message goes
-back to its own place undecided, and the queue sleeps until a message comes or
-a turn waits for the order no more. The task beside it takes an overtaken turn
-off that list and queues its message under one lock, so the queue finds it in
-one of the two. An earlier message is decided meanwhile, another thing's queue
-never waits, and no act holds the queue
+The tables pass over a turn before the task beside the queue has asked `applied`
+and put its message back. Until each overtaken message is back, the queue of
+that one thing decides no later one: no request, no news, no act's end, and not
+the other writer's own event, which weir queues at that same moment. A turn
+takes from the thing's turns that wait for the order what each earlier one rests
+on. Once it has read the state, and before the function, it asks `applied` of
+them on the same tables. Where one fell, the message goes back to its own place
+undecided, and the queue sleeps until a message comes or a turn waits for the
+order no more. The task beside it takes an overtaken turn off that list and
+queues its message under one lock, so the queue finds it in one of the two. A
+turn leaves the list through `State::takes_off` alone, which wakes the queue,
+whatever the turn's message is and whether it stands, fell or is given up at a
+stop or a shut. So the queue also wakes where overtaken news is dropped, as
+later news stands for it. An earlier message is decided meanwhile, another
+thing's queue never waits, and no act holds the queue
 (`a-call-that-can-wait-never-holds-a-queue`).
 
 An overtaken message comes back once its fallen events have their place in the
@@ -262,6 +265,17 @@ leader's list of what waits does not name it, so a turn that read it would miss
 that it rests on it. So a turn of an `OnSync` thing looks again, each
 millisecond, until the tables and the leader hold the same events, and only then
 asks the function. `a_refusal_that_rests_on_an_unconfirmed_commit` holds this.
+A stop ends that wait, since a leader that is gone never holds them, and the
+message, on which nothing was decided, is then answered `Stopped`.
+
+As another writer's event comes first, LiveStore takes back the events that wait
+and applies them again after it, one statement at a time. A read on another
+thread can meet the tables in between, where they lack events that never fell.
+So each read of a state, and the opening's read of the things, compares the
+leader's order before and after. Where another writer's event got its place in
+between while events waited, the read is made again. That holds for a thing with
+`Confirm::OnCommit` too, whose events wait for their place as well. The function
+gets only a state that is whole.
 
 The wait for the order has no timeout. The write can still stand after any
 timeout, so an answer at the timeout would be wrong either way
@@ -307,6 +321,11 @@ weir keeps no list. At `Queues::open` it reads each thing's state, asks
 process does not run. It does so again for one thing at
 `Queues::recover(thing)`, for a host that takes over the thing, and after a
 commit whose answer was `Unheld`, which may have been written.
+
+The state that this look reads can hold an act's end that waits for the order, as
+one written before a restart. So the look waits for what it rests on, as any turn
+with no event does. Where that end fell, the look is made again at its own place,
+before every later message, and hands over each act that it had not handed over.
 
 The function answers on the state of now: it ends the act with an event, as
 where a stop was asked, or gives `retry`. On `retry` weir calls
@@ -409,11 +428,15 @@ The helper shuts the store and opens it again from its folder. Each case ends
 once the queues are idle, with the same compared state as the first run and no
 effect done twice.
 
-The any-order `proptest` draws no event of another writer. The kit's store has
-no backend, so its events stand at once and none can be overtaken, and the kit's
-fake cloud needs a real clock, while the draw's acts take up to 100 seconds of
-the paused one. `a_later_request_as_another_writers_event_arrives` meets that
-order in its place, with 60 things overtaken in each run.
+Two property tests draw the order. `any_order_of_acts_and_kills` runs on the kit's
+store, which has no backend, and draws slow, failed and late acts and kills.
+`any_order_of_events_pushes_and_restarts` draws, from a seed, requests, news,
+another host's events, pushes that the object takes late, loses or leaves with no
+answer, and restarts. Its object is a sync backend in the test's own process, so it
+needs no socket and runs on the paused clock. A plain model, with no task and no
+clock, reads what was noted and says what must hold. A failure gives its seed.
+`a_later_request_as_another_writers_event_arrives` holds the same on two threads
+and a real clock.
 
 - Not taken: the cases in the kit. Several crates' tests take them, so they
   are a crate that only tests take. The kit itself stays the feature that its

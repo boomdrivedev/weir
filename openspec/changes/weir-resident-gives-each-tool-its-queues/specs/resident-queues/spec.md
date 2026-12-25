@@ -116,7 +116,7 @@ Where the turn of an act's end fails, weir SHALL try it again on the state of th
 
 ### Requirement: An act with no recorded end is handed back
 
-When queues open, weir SHALL hand the function each act that the state holds as begun with no recorded end, and SHALL NOT run it unasked. It SHALL do so for one thing where the tool asks, and after a commit whose write is unknown. It SHALL NOT hand back an act that runs in this process.
+When queues open, weir SHALL hand the function each act that the state holds as begun with no recorded end, and SHALL NOT run it unasked. It SHALL do so for one thing where the tool asks, and after a commit whose write is unknown. It SHALL NOT hand back an act that runs in this process. Where the state held an act's end that waited for the order and that fell, weir SHALL hand that act back too, before every later message.
 
 #### Scenario: Acts of two things after a restart
 - **WHEN** a tool is killed while an act of `a` and an act of `b` run, and its queues open again
@@ -129,6 +129,10 @@ When queues open, weir SHALL hand the function each act that the state holds as 
 #### Scenario: A commit whose write is unknown
 - **WHEN** the commit that begins an act fails as not held in time, and the store holds its event
 - **THEN** the caller gets the store's words, and the function gets the act as unfinished
+
+#### Scenario: An end that falls after a restart
+- **WHEN** queues open on a store whose end of an act waits for the order, and the object orders another host's event before that end
+- **THEN** the function gets the act as unfinished, once, and the act comes to have one end
 
 ### Requirement: A retry checks first whether the act happened
 
@@ -254,6 +258,26 @@ Where a thing's events stand on sync and a decision writes nothing, weir SHALL l
 - **WHEN** the object answers no push, and a request of a thing with no waiting event is refused
 - **THEN** the caller gets the refusal at once
 
+### Requirement: Each turn that waits no more wakes its queue
+
+Each turn that waits for the order no more SHALL wake its thing's queue, whatever its message was and however its wait ended: it stands, it fell, or it is given up. That SHALL hold also where later news stands for its news.
+
+#### Scenario: Overtaken news with later news behind it
+- **WHEN** the news of a start gives a read that rests on an event that waits for the order, the object orders another host's event before it, later news of the thing comes, and the object then takes the push
+- **THEN** the function gets the later news and the other host's event, the read runs, and nothing waits
+
+### Requirement: A state is read whole
+
+As another writer's event comes first, LiveStore takes back the events that wait for the order and applies them again after it. weir SHALL hand the function no state that was read in between, whether the thing's events stand on commit or on sync. It SHALL read the state again, and hand the message to the function once.
+
+#### Scenario: A state read as events are taken back
+- **WHEN** the read of a state begins, another host's event is ordered before an event of the thing that waits, and the read gives a state that lacks the waiting event
+- **THEN** the function gets the message once, on a state that holds the event
+
+#### Scenario: A state that stands on commit read as events are taken back
+- **WHEN** the same happens to a thing whose events stand on commit
+- **THEN** the function gets the message once, on a state that holds the event
+
 ### Requirement: A tool has one feed of the events that stood
 
 weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. The tool SHALL need no poll.
@@ -316,7 +340,7 @@ Queues SHALL give, where the tool asks, each act and each message that waits out
 
 ### Requirement: A stop leaves every act to be checked
 
-At a stop weir SHALL let the turn that has begun finish and begin no other. It SHALL answer each request that waits that the resident stops, set the halt of each act that runs, and wait for its run to return, for at most 7 seconds. It SHALL write no end for an act that it stopped, and SHALL run no act that waits.
+At a stop weir SHALL let the turn that has begun finish and begin no other. It SHALL answer each request that waits that the resident stops, set the halt of each act that runs, and wait for its run to return, for at most 7 seconds. It SHALL write no end for an act that it stopped, and SHALL run no act that waits. A turn that waits for the store to hold a commit, and has decided nothing, has not begun.
 
 #### Scenario: A stop with an act and a request
 - **WHEN** a resident stops while one act runs, one waits for a limit, and a request waits for its turn
@@ -325,6 +349,18 @@ At a stop weir SHALL let the turn that has begun finish and begin no other. It S
 #### Scenario: A stop during a turn
 - **WHEN** a resident stops while a turn writes the event that begins an act
 - **THEN** the event is in the store, and the act does not run
+
+#### Scenario: A stop while a commit is unconfirmed
+- **WHEN** the tables hold an event whose commit the leader does not confirm, a request of its thing waits for that, and the queues stop
+- **THEN** the stop ends, the caller is told of the stop, and the function never gets the request
+
+### Requirement: Any order of events, pushes and restarts comes to rest
+
+Whatever the order of requests, news, other writers' events, late, lost and unanswered pushes, and restarts, every queue SHALL come to rest with nothing that waits. Each request SHALL be answered once, after each piece of news the function SHALL get news on a state with every event that stood before it, each event of another writer SHALL be handed over, and each act whose begin stood SHALL have one end.
+
+#### Scenario: Any order of events, pushes and restarts
+- **WHEN** a property test draws all of these from a seed, runs them on the paused clock, and compares what is left with a plain model
+- **THEN** each of these holds for each seed, no message is decided while an earlier overtaken one is not back, and a failure gives its seed
 
 ### Requirement: Any order of restarts leaves each act with one end
 
