@@ -26,6 +26,11 @@ signed_note.workspace = true
 # consistency and inclusion proof's check.
 tlog_tiles.workspace = true
 
+# Generates the inputs of the crate's property tests
+# (a-rule-over-every-input-is-one-property-test).
+[dev-dependencies]
+proptest.workspace = true
+
 [lib]
 doctest = false
 
