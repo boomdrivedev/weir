@@ -97,6 +97,18 @@ fn a_digest_that_opens_with_a_slash() {
         takes(&store, vec![kept(&digest)]).await;
         let line = format!("a note\n{digest}");
         takes(&store, vec![kept(&line)]).await;
+        let block = |line: &str| {
+            format!(
+                "-----BEGIN SSH SIGNATURE-----\n{digest}\n{line}\n-----END SSH SIGNATURE-----\n"
+            )
+        };
+        takes(&store, vec![kept(&block("/o/Hhm0osg4BAAAACA=="))]).await;
+        assert_eq!(
+            refuses(&store, vec![kept(&block(PATH))]).await.1,
+            path("/root")
+        );
+        let after = format!("{}/notes/today", block(""));
+        assert_eq!(refuses(&store, vec![kept(&after)]).await.1, path("/root"));
         assert_eq!(refuses(&store, vec![kept(PATH)]).await.1, path("/root"));
         let beside = format!("{digest} {PATH}");
         assert_eq!(refuses(&store, vec![kept(&beside)]).await.1, path("/root"));

@@ -184,17 +184,37 @@ impl fmt::Debug for Fields {
 /// left out: those of a SHA-256.
 const DIGEST: usize = 43;
 
+/// Whether `text`, of a field that holds an identifier, holds a path beside
+/// its base64: a digest's, a key's or a signature's own word, and each line of
+/// an armored block, whose last line is short.
+fn holds_path_beside_base64(text: &str) -> bool {
+    let mut armored = false;
+    text.lines().any(|line| {
+        if line.starts_with("-----") {
+            armored = line.starts_with("-----BEGIN ");
+        } else if armored && of_base64(line) {
+            return false;
+        }
+        line.split_whitespace()
+            .any(|word| !is_base64(word) && weir_words::holds(word, Held::Path))
+    })
+}
+
+/// Whether `word` is of base64's characters alone.
+fn of_base64(word: &str) -> bool {
+    word.trim_end_matches('=')
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || b"+/".contains(&byte))
+}
+
 /// Whether `word` is a digest, a key or a signature in base64: long, of
 /// base64's characters alone, with a small letter, a capital and a digit.
 fn is_base64(word: &str) -> bool {
-    let word = word.trim_end_matches('=').as_bytes();
-    word.len() >= DIGEST
-        && word
-            .iter()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"+/".contains(byte))
-        && word.iter().any(u8::is_ascii_uppercase)
-        && word.iter().any(u8::is_ascii_lowercase)
-        && word.iter().any(u8::is_ascii_digit)
+    word.trim_end_matches('=').len() >= DIGEST
+        && of_base64(word)
+        && word.bytes().any(|byte| byte.is_ascii_uppercase())
+        && word.bytes().any(|byte| byte.is_ascii_lowercase())
+        && word.bytes().any(|byte| byte.is_ascii_digit())
 }
 
 /// A tool's own check of an event, which weir asks of each event that passed
@@ -425,8 +445,7 @@ impl Search<'_> {
             });
         }
         let path = if identifier {
-            text.split_whitespace()
-                .any(|word| !is_base64(word) && weir_words::holds(word, Held::Path))
+            holds_path_beside_base64(text)
         } else {
             weir_words::holds(text, Held::Path)
         };
