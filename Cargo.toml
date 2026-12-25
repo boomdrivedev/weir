@@ -129,6 +129,16 @@ members = [
 edition = "2021"
 license = "MIT OR Apache-2.0"
 
+# Line tables for weir's own crates, so a backtrace names each frame's file
+# and line, and no debug info for the others, which makes a clean build
+# faster and its target folder smaller. For a debugger's variables, build
+# with CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
