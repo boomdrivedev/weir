@@ -163,8 +163,9 @@ pub struct Fields {
     /// refused.
     pub paths: &'static [(&'static str, &'static str)],
     /// The fields that hold an identifier, such as a key, a digest or a
-    /// signature, in which a mixed run is no secret. Every other form of
-    /// secret is refused there too.
+    /// signature. A mixed run there is no secret, and a digest or a signature
+    /// in base64 is no path, though it can open with a slash. Every other form
+    /// of secret and every path is refused there too.
     pub identifiers: &'static [(&'static str, &'static str)],
     /// The tool's own check, or none.
     pub own: Option<Arc<dyn OwnCheck>>,
@@ -177,6 +178,23 @@ impl fmt::Debug for Fields {
             .field("identifiers", &self.identifiers)
             .finish_non_exhaustive()
     }
+}
+
+/// The fewest characters of a digest or a signature in base64, its padding
+/// left out: those of a SHA-256.
+const DIGEST: usize = 43;
+
+/// Whether `word` is a digest, a key or a signature in base64: long, of
+/// base64's characters alone, with a small letter, a capital and a digit.
+fn is_base64(word: &str) -> bool {
+    let word = word.trim_end_matches('=').as_bytes();
+    word.len() >= DIGEST
+        && word
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"+/".contains(byte))
+        && word.iter().any(u8::is_ascii_uppercase)
+        && word.iter().any(u8::is_ascii_lowercase)
+        && word.iter().any(u8::is_ascii_digit)
 }
 
 /// A tool's own check of an event, which weir asks of each event that passed
@@ -398,16 +416,21 @@ impl Search<'_> {
 
     /// Looks at one text or one key of the field `at`.
     fn text(&self, text: &str, at: &str) -> Result<(), Unfit> {
+        let identifier = self.roots.contains(&at) || self.names(self.fields.identifiers, at);
         let secret = weir_words::holds(text, Held::Secret)
-            || (weir_words::holds(text, Held::MixedRun)
-                && !self.roots.contains(&at)
-                && !self.names(self.fields.identifiers, at));
+            || (weir_words::holds(text, Held::MixedRun) && !identifier);
         if secret {
             return Err(Unfit::Secret {
                 field: at.to_string(),
             });
         }
-        if weir_words::holds(text, Held::Path) && !self.names(self.fields.paths, at) {
+        let path = if identifier {
+            text.split_whitespace()
+                .any(|word| !is_base64(word) && weir_words::holds(word, Held::Path))
+        } else {
+            weir_words::holds(text, Held::Path)
+        };
+        if path && !self.names(self.fields.paths, at) {
             return Err(Unfit::Path {
                 field: at.to_string(),
             });

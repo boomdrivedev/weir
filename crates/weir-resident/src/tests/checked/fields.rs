@@ -85,6 +85,24 @@ fn a_digest_in_a_named_field() {
     });
 }
 
+/// Base64 has a slash, so one digest in 64 opens as a path does.
+#[test]
+fn a_digest_that_opens_with_a_slash() {
+    let kept = |root: &str| Kept {
+        root: root.to_string(),
+        ..Kept::default()
+    };
+    let digest = format!("/a1/{}=", &DIGEST[4..43]);
+    with(named(), |store| async move {
+        takes(&store, vec![kept(&digest)]).await;
+        let line = format!("a note\n{digest}");
+        takes(&store, vec![kept(&line)]).await;
+        assert_eq!(refuses(&store, vec![kept(PATH)]).await.1, path("/root"));
+        let beside = format!("{digest} {PATH}");
+        assert_eq!(refuses(&store, vec![kept(&beside)]).await.1, path("/root"));
+    });
+}
+
 #[test]
 fn a_token_in_a_named_field() {
     with(named(), |store| async move {

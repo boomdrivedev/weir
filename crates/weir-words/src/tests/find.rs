@@ -126,7 +126,7 @@ fn words_that_hold_no_secret() {
         assert_eq!(find(&words), None, "{words}");
     }
     // The name of a public key's form opens a token anywhere else.
-    for token in ["sk-ecdsa-sha2-nistp256", "sk-ssh-ed25519x@openssh.com"] {
+    for token in ["sk-ecdsa-sha2-nistp256", "sk-ecdsa-sha2-nistp256x@openssh.com"] {
         assert_eq!(find(token), Some(Held::Secret), "{token}");
     }
     // A longer value after the label is no fingerprint.
