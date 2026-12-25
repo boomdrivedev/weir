@@ -19,7 +19,13 @@
 | `Queues` | The handle on the queues of a tool: it takes requests and news. |
 | `Limit` | How many acts of one sort may run at one time. |
 | `Permit` | One act's share of a limit. |
-| `StandsWhen` | Whether an event stands once it is written on the host or once the cloud has ordered it. |
+| `Confirm` | When the events of one thing stand: `OnCommit`, once they are written on the host, or `OnSync`, once the cloud has ordered them. |
+| `applied` | The tool's answer to whether its tables applied some events, or passed over them. |
+| `Feed` | What the tool's readers follow: each event that stood, in the order that they stood. |
+| `Stood` | One event of the feed, with its thing. |
+| `Tables` | The store's tables, to read alone. |
+| `Unanswered` | Why a request got no events: refused, failed or stopped. |
+| `Waiting` | One act or message that waits outside its turn, with its thing and why. |
 | `settled` | The call on an open store that waits until its events have their place in the cloud's order. |
 | `FakeActs` | The kit's stand-in for a tool's acts, whose replies a test scripts. |
 | `StopPoint` | One of the four points at which a test kills a tool. |
@@ -58,15 +64,17 @@ How the two first users run today, read at their `main`:
 
 Three needs follow. The deciding types cannot live in weir-resident, which
 takes tokio and LiveStore. A decision can write to the drive's store and to
-the host's. And "the event stands" has two meanings, which the tool chooses.
+the host's. And "the event stands" has two meanings, which the tool chooses for
+each thing.
 
 ## Goals / Non-Goals
 
-**Goals:** one form for both tools; a tool cannot write an act with no
+**Goals:** one form for every tool; a tool cannot write an act with no
 timeout or repeat an act with no check, since the types ask for both; weir
 keeps in memory only what runs now.
 
-**Non-Goals:** the move of either tool; the order in which acts get a permit
+**Non-Goals:** the move of a tool onto the queues, which is planned for every
+tool of the family as that tool's own work; the order in which acts get a permit
 (a tool that ranks its work begins the acts in its order); a timer or a file
 watcher (a tool sends news from its own, the minute's backstop among them).
 No claim above asks for these of weir.
@@ -130,10 +138,11 @@ pub trait Records<D: Decide>: Send + Sync + 'static {
     fn things(&self, tables: &Tables) -> Result<Vec<D::Thing>, String>;
     fn state(&self, tables: &Tables, thing: &D::Thing) -> Result<D::State, String>;
     fn event(&self, event: &D::Event) -> Result<EventInput, String>;
-    /// The thing that another writer's event is of, and the event.
+    /// The thing that an event of the store's log is of, and the event.
     fn stored(&self, event: &Logged) -> Option<(D::Thing, D::Event)>;
-    fn stands_when(&self) -> StandsWhen;        // Written | Ordered
-    fn stood(&self, tables: &Tables, thing: &D::Thing, events: &[D::Event])
+    fn confirm(&self, thing: &D::Thing) -> Confirm;     // OnCommit | OnSync
+    /// Whether the tables applied these events, whatever came after them.
+    fn applied(&self, tables: &Tables, thing: &D::Thing, events: &[D::Event])
         -> Result<bool, String>;
 }
 pub trait Acts<D: Decide>: Send + Sync + 'static {
@@ -151,7 +160,8 @@ pub enum Checked<O> { Happened(O), NotDone, Unknown(String) }
 `Queues::open(Stores { store, host }, decide, records, acts, limits, &tasks)`
 opens the queues. `request(thing, request)` queues at the call and gives a
 future of the answer; a caller that drops the future has still asked.
-`news(thing)` queues news. A tool opens one `Queues` for each drive's store
+`news(thing)` queues news, and `feed()` gives the events that stand from then
+on. A tool opens one `Queues` for each drive's store
 or each repository, so a refusal or a slow call in one holds no other.
 
 A turn reads the state, calls `decide`, writes, and starts what follows. The
@@ -192,23 +202,38 @@ the act's id, so the second write changes nothing.
 call has its place in the cloud's order. It reads the leader's sync state,
 which lists the events that wait, in order. It keeps the last one's name and
 arguments, since its number can change, and returns once none that waits is
-equal. A store with no backend settles at once.
+equal and the tables that the tool reads have followed. A store with no backend
+settles at once.
 
-`Written`: an event stands at its commit. weir answers and runs the acts at
+weir asks `Records::confirm` for each thing, not once for the tool, since one
+synced store can hold two sorts of thing: one that stands once the cloud has
+ordered it, and one that this computer alone serves, which stands at its commit
+and needs no network.
+
+`OnCommit`: an event stands at its commit. weir answers and runs the acts at
 once. Another writer's event that the order later puts first changes the
 state that the next turn reads, and undoes nothing. This fits a thing that
 one host holds: its act must wait for no sync.
 
-`Ordered`: the queue goes on to its next message, and a task beside it
-waits for `settled`. It then asks `Records::stood`, which reads the tool's
+`OnSync`: the queue goes on to its next message, and a task beside it
+waits for `settled`. It then asks `Records::applied`, which reads the tool's
 tables. Where the write stood, weir answers the caller and runs the acts.
 Where another writer's event came first and the tables passed over ours, weir
 puts the message back at its place before all later ones, and the function
 decides it again on the state that the order left. Nothing was answered and
 nothing ran, so nothing is undone. A later turn may have been decided on the
-write that fell. Its event names what it was decided on, its `stood` is false
+write that fell. Its event names what it was decided on, its `applied` is false
 too, and it is decided again after. The tool's event must name that by the
 last write's id, since a count alone can match another writer's event.
+
+A turn that writes nothing can rest on such a write too: a refusal, an answer
+such as "that is there already", a `read`, or news that asks for nothing. So
+each turn of an `OnSync` thing notes the thing's events that wait for the order
+and that the tables had applied as it read the state. Where the decision has no
+event and there is such a one, its answer, its refusal and its acts wait for
+`settled`. weir then asks `applied` of the noted events. Where one fell, the
+message is decided again, as above. With none, weir answers at once. A decision
+with events asks `applied` of its own alone, since each names its last write.
 
 The wait for the order has no timeout. The write can still stand after any
 timeout, so an answer at the timeout would be wrong either way
@@ -217,11 +242,30 @@ submission waits, and says why). It runs in a task of its own and holds no
 queue. `Queues::waiting()` shows it, a stop ends it, and a caller with a limit
 of its own drops its future.
 
-In both cases weir follows the store's log from the opening. For each event of
-another writer that has its place in the order, once the tables hold it, weir
+In both cases one task follows the store's log from the opening. For each event
+of another writer that has its place in the order, once the tables hold it, weir
 asks `Records::stored` for its thing and queues `Message::Stored`. So a
 submission that another host wrote wakes this host's queue. One that came
 while the tool was down is in the state that the start's news is decided on.
+
+The same task gives the feed. A tool tells its own readers of a change only once
+it stands, so `Queues::feed()` gives each `Stood` event, the host's own and other
+writers', in the order that they stood:
+
+| An event | Is given |
+|---|---|
+| of this host, of an `OnCommit` thing | once it is in the log |
+| of this host, of an `OnSync` thing | once it has its place in the order, where `applied` says yes |
+| of another writer | once it has its place in the order, where `applied` says yes |
+
+The follower wakes on the leader's own state, so no tool polls. An event that
+gets another number is given once. One that fell is never given. Events that one
+look finds together are given in the log's order. A reader takes the feed first
+and then reads the tables, so it misses nothing.
+
+- Not taken: the queues give their own events to the feed as they answer. An
+  event that the host wrote before a restart, or for a caller of the served
+  store, would be missing.
 
 ### 4. An act with no recorded end
 
@@ -242,7 +286,7 @@ where a stop was asked, or gives `retry`. On `retry` weir calls
 | `Unknown(why)`, or it times out | queues the end `Unknown`; the function reports it to a person |
 
 An act whose repeat changes nothing answers `NotDone` with no read. Where
-events stand `Ordered`, a retry first waits for `settled` and runs only where
+events stand `OnSync`, a retry first waits for `settled` and runs only where
 the state still holds the act as unfinished. A retry after a timeout first
 waits until the earlier run has wholly ended.
 
@@ -276,7 +320,8 @@ during a read is not missed.
 
 An act names a limit only where it uses something scarce: an agent, a run of
 checks, or a service that rations its calls. A limit of one makes acts take
-turns, as those that change one clone must. While an act waits for its permit
+turns, as those that change one clone must. A check takes no permit, since the
+agent that it looks for can hold the last one. While an act waits for its permit
 its queue goes on. A permit comes back at the act's end, or later where the run
 kept it for an agent that it started. `Limit::take` counts, at a start, a
 worker that outlived the last process, past the count too.
@@ -347,7 +392,9 @@ effect done twice.
   no halt, no tasks and no store.
 - [`unfinished` misses an act, so a restart loses it] → the case `BeforeRun`
   fails for that tool.
-- [`stood` that always says yes hides another writer's event] → each tool that
-  chooses `Ordered` tests one such event; weir's own test holds the queue's part.
+- [`applied` that always says yes hides another writer's event] → each tool that
+  chooses `OnSync` tests one such event; weir's own test holds the queue's part.
+- [An `applied` that reads only the last write says no once a later one came] →
+  its doc asks for an answer that a later event does not change.
 - [An equal event written later holds `settled` longer] → never shorter, and an
   event with an id has no equal.

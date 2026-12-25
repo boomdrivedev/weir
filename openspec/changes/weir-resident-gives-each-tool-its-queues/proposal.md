@@ -27,10 +27,13 @@ puts them in weir-resident, once for each tool.
   function as a message of its thing's queue.
 - **News.** News of an outside change wakes a thing's queue and carries no
   fact. Many pieces of news that wait are one message.
-- **Stores that sync.** A tool says whether its events stand once written on
-  the host or once the cloud has ordered them. In the second case weir
-  answers and acts only then, and decides a message again where another
-  writer's event came first.
+- **Stores that sync.** A tool says for each thing whether its events stand
+  once written on the host or once the cloud has ordered them. In the second
+  case weir answers, refuses and acts only then, also where a decision wrote
+  nothing but rests on an event that has not stood. It decides a message again
+  where another writer's event came first.
+- **One feed.** A tool gets each event that stood, its own and other writers',
+  in the order that they stood, to tell its own readers.
 - **Limits.** Only an act that names a limit counts against one.
 - **The test kit** runs the same queues on the paused clock, with acts that
   a test makes slow, failed or late.
@@ -63,4 +66,4 @@ Nothing that a tool calls today changes.
   kit's part.
 - `crates/weir-testing`, new: the restart cases, which only tests take.
 - Every part of the claims named in the design is in this change. The move of
-  each tool onto the queues is that tool's own work.
+  each tool onto the queues is planned, as that tool's own work.

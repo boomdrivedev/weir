@@ -182,29 +182,73 @@ A decision SHALL be able to run an act that only reads, with no event that begin
 - **WHEN** three pieces of news come one after the other while a read runs, and the function gives the same read for each
 - **THEN** the read runs once more after it ends, and not a third time
 
-### Requirement: A tool says when its events stand
+### Requirement: A tool says for each thing when its events stand
 
-A tool SHALL choose whether its events stand once they are written on the host or once the cloud has ordered them. In the first case weir SHALL answer and act with no wait for the cloud. In the second it SHALL answer and act only once the events are ordered and the tool's tables hold them as standing, and the queue SHALL go on meanwhile. On a store with no backend both SHALL be the same.
+A tool SHALL say for each thing whether its events stand on commit, once written on the host, or on sync, once the cloud has ordered them. On commit weir SHALL answer and act with no wait for the cloud. On sync it SHALL answer and act only once the events are ordered and the tool says that its tables applied them, and the queue SHALL go on meanwhile. On a store with no backend both SHALL be the same.
 
-#### Scenario: Events that stand once written
-- **WHEN** the object does not answer a push, and a tool whose events stand once written begins an act
+#### Scenario: Events that stand on commit
+- **WHEN** the object does not answer a push, and a request begins an act of a thing whose events stand on commit
 - **THEN** the caller is answered and the act runs
 
-#### Scenario: Events that stand once ordered
-- **WHEN** the object holds the push of a tool whose events stand once ordered, another request of the thing comes, and the object then takes the push
+#### Scenario: Events that stand on sync
+- **WHEN** the object holds the push of a thing whose events stand on sync, another request of the thing comes, and the object then takes the push
 - **THEN** both requests are decided before the object takes the push, and only after it are the callers answered and the act run
+
+#### Scenario: Two sorts of thing in one store
+- **WHEN** one store holds a thing whose events stand on sync and one whose events stand on commit, the object holds each push, and a request of each begins an act
+- **THEN** the second thing's caller is answered and its act runs, while the first thing's caller waits and its act does not run until the object takes the push
 
 ### Requirement: A decision that another writer overtook is made again
 
-Where events stand once ordered and another writer's event came first, so that the tool's tables passed over a decision's events, weir SHALL answer nobody and run no act for that decision. It SHALL hand its message to the function again, before every later message, on the state that the order left.
+Where a thing's events stand on sync and another writer's event came first, so that the tool's tables passed over a decision's events, weir SHALL answer nobody and run no act for that decision. It SHALL hand its message to the function again, before every later message, on the state that the order left.
 
 #### Scenario: Another writer's event comes first
 - **WHEN** two requests are decided and written, and the object orders another host's event before both, so that the tables pass over both
 - **THEN** the function gets both requests again in their first order on a state that holds the other host's event, each caller is answered once, with the events that stood, and each act runs once
 
-#### Scenario: Another writer's event where events stand once written
-- **WHEN** a tool's events stand once written, an act has begun, and the object orders another host's event before the act's
+#### Scenario: Another writer's event where events stand on commit
+- **WHEN** a thing's events stand on commit, an act has begun, and the object orders another host's event before the act's
 - **THEN** the act runs once, and the next decision reads a state that holds the other host's event
+
+### Requirement: A decision with no event waits for the events that it rests on
+
+Where a thing's events stand on sync and a decision writes nothing, weir SHALL look whether the state that it was decided on holds an event of the thing that the cloud has not ordered. Where it does, the answer, the refusal and each read of the decision SHALL wait until that event is ordered. Where that event fell, weir SHALL hand the message to the function again, on the state that the order left. Where the state holds none, weir SHALL wait for nothing.
+
+#### Scenario: A refusal that rests on an event that stands
+- **WHEN** the object holds the push of a request's event, a second request is refused because of that event, and the object then takes the push
+- **THEN** the second caller gets the refusal only after the object has taken the push, and the function decided it once
+
+#### Scenario: A refusal that rests on an event that fell
+- **WHEN** a second request is refused because of an event that waits for the order, and the object orders another host's event first, so that the tables pass over the waiting one
+- **THEN** the function gets the second request again, and its caller gets only the answer that the order's state gives
+
+#### Scenario: An answer with no event
+- **WHEN** a request is answered with no event because of an event that waits for the order, and that event falls
+- **THEN** the caller gets no such answer, and the function gets the request again
+
+#### Scenario: A read that rests on an event that waits
+- **WHEN** the function gives a read on a state that holds an event that waits for the order
+- **THEN** the read runs only once the object has taken that event
+
+#### Scenario: A state with no event that waits
+- **WHEN** the object answers no push, and a request of a thing with no waiting event is refused
+- **THEN** the caller gets the refusal at once
+
+### Requirement: A tool has one feed of the events that stood
+
+weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. The tool SHALL need no poll.
+
+#### Scenario: Events of two writers
+- **WHEN** the object takes this host's event of a thing whose events stand on sync, and then gives another host's
+- **THEN** the feed gives this host's event and then the other host's, each once
+
+#### Scenario: An event that has not stood
+- **WHEN** the object holds the push of an event of a thing whose events stand on sync, and orders another host's event before it, so that the tables pass over the first
+- **THEN** the feed gives the other host's event and the event of the message decided again, and never the first
+
+#### Scenario: An event that stands on commit
+- **WHEN** the object answers no push, an event of a thing whose events stand on commit is written, and the object later orders it after another host's event
+- **THEN** the feed gives the event before the object takes the push, and does not give it again
 
 ### Requirement: Another writer's event wakes its thing's queue
 
