@@ -1,10 +1,13 @@
 //! The right edge of a store's tree: the hashes to keep, and the tree
 //! grown from them (each-stores-log-is-proved-by-a-hash-tree).
 
-use proptest::prelude::*;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use super::{mth, run};
-use crate::{leaf, RightEdge, TreeHash};
+use proptest::prelude::*;
+use serde_json::Value;
+
+use super::{document, event, mth, run};
+use crate::{chain_of, leaf, Answer, RightEdge, TreeHash};
 
 #[test]
 fn edge_keeps_the_largest_subtree_first() {
@@ -30,6 +33,34 @@ fn refused_with_its_words() {
             Err(words.to_string())
         );
     }
+}
+
+#[test]
+fn full_tree_takes_no_leaf() {
+    let hash = TreeHash([1; 32]);
+    let mut edge = RightEdge::of(u64::MAX, &[hash; 64]).unwrap();
+    let before = edge.clone();
+    let pushed = catch_unwind(AssertUnwindSafe(|| edge.push(hash)));
+    assert!(pushed.is_err());
+    assert_eq!(edge, before);
+}
+
+/// A document whose events go on past the last number fails at the event
+/// after it, and never pushes onto a full tree.
+#[test]
+fn chain_to_a_full_tree_takes_no_leaf() {
+    let last = event(u64::MAX, Value::Null);
+    let mut wrapped = event(1, Value::Null);
+    wrapped.number = 0;
+    wrapped.parent = u64::MAX;
+    let before = vec![TreeHash([1; 32]); 63];
+    let chained = chain_of(&document(vec![last, wrapped], before));
+    assert_eq!(chained.chain.last, u64::MAX);
+    assert_eq!(chained.chain.at, Some(0));
+    assert_eq!(
+        chained.chain.answer,
+        Answer::Fails("event 0 follows event 18446744073709551615".into())
+    );
 }
 
 /// The number of perfect subtrees that RFC 9162 splits `size` into, the

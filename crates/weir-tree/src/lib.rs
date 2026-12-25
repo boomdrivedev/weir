@@ -317,7 +317,7 @@ pub fn chain_of(document: &Document) -> Chained {
     roots.insert(before, edge.root());
     let mut last = before;
     for event in &document.events {
-        if event.number != last + 1 {
+        if last.checked_add(1) != Some(event.number) {
             let why = format!("event {} follows event {last}", event.number);
             let chain = fails(before, last, event.number, why);
             return Chained { chain, roots };
@@ -381,7 +381,17 @@ impl RightEdge {
 
     /// Adds `leaf`, the next event's, joining it to each subtree of its
     /// size.
+    ///
+    /// # Panics
+    ///
+    /// Where the tree holds `u64::MAX` leaves already, the most that a size
+    /// can count. The edge is then as it was.
     pub fn push(&mut self, leaf: TreeHash) {
+        assert!(
+            self.size < u64::MAX,
+            "a tree of {} leaves takes no other",
+            self.size
+        );
         let mut hash = leaf;
         let mut size = self.size;
         while size & 1 == 1 {
