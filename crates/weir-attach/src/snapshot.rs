@@ -129,7 +129,13 @@ pub(crate) async fn snapshot_within(
     let path = format!("/sync/snapshot?storeId={query}");
     let authorization = format!("Bearer {}", token.token());
     let fetch = Fetch::new(Call::Snapshot, origin, &path, Some(&authorization), limit)?;
-    fetched(fetch, |answered| snapshot_of(answered, store), halt, policy).await
+    fetched(
+        fetch,
+        |answered| snapshot_of(answered, store),
+        halt,
+        Some(policy),
+    )
+    .await
 }
 
 /// The snapshot in a try's answer to the ask for the store `asked`: a 200

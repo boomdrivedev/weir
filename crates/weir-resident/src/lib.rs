@@ -52,12 +52,12 @@
 //!   takes one. A request has the id of its cause, which each event of its
 //!   decision holds. One asked again by its id gets the events that the
 //!   store holds under it, also after a restart, and nothing is decided,
-//!   written or run twice; one that wrote nothing is decided anew. An end is
-//!   tried until it is recorded. An act with no recorded end is handed to
-//!   the function again at the opening, and where the function retries it,
-//!   weir first looks whether it happened, and runs it only where it did
-//!   not. News wakes a queue and decides nothing. The function's
-//!   types are `weir-decide`'s
+//!   written or run twice; one that wrote nothing, or to the host's own
+//!   store alone, is decided anew. An end is tried until it is recorded. An
+//!   act with no recorded end is handed to the function again at the
+//!   opening, and where the function retries it, weir first looks whether it
+//!   happened, and runs it only where it did not. News wakes a queue
+//!   and decides nothing. The function's types are `weir-decide`'s
 //!   (weir-resident-gives-each-tool-its-queues-and-runs-its-acts,
 //!   the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it,
 //!   a-call-that-can-wait-never-holds-a-queue,
@@ -94,6 +94,11 @@
 //!   no-wait-on-another-tool-holds-a-resident-past-its-bounds). The socket
 //!   on which a tool gives the registry to its own clients stays the
 //!   tool's.
+//! - **What a host says of itself** ([`hosts`]): a tool may give its host's
+//!   facts at a store's opening and change them later. Each connect of the
+//!   store carries them, and a call gives the cloud each change between two
+//!   connects. The open store says which connection stands, and asks the
+//!   cloud who is connected when its tool asks.
 //! - **The restored history** ([`restored`]): an open store gives its
 //!   head, the size and the root of the tree over its history, which its
 //!   tool writes into the ledger after each write; at each opening the
@@ -172,6 +177,18 @@
 //!   task (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
+//! - **The end of a hang** (`hang`): a thread outside the runtime ends the
+//!   process, with one line that names what stood still, where the runtime
+//!   or one turn of a queue stands still for 60 seconds. No tool calls or
+//!   sets it: the runtime that the skeleton builds is watched, and that of
+//!   a resident that builds its own from its first store
+//!   (a-resident-writes-why-it-ends,
+//!   the-service-manager-starts-each-resident).
+//! - **A store that closed by itself** ([`closed`]): where LiveStore shuts a
+//!   store, as where a materializer fails, weir shuts it too, writes one line
+//!   with the cause, and ends that store's turns and requests with it. The
+//!   resident goes on for its other stores
+//!   (a-resident-writes-why-it-ends).
 //!
 //! - **The serving** ([`serve`]): a resident serves its open stores to the
 //!   other programs of its user on its host, on its own Unix socket, one
@@ -215,7 +232,10 @@
 
 pub mod check;
 pub mod children;
+pub mod closed;
+mod hang;
 pub mod health;
+pub mod hosts;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;

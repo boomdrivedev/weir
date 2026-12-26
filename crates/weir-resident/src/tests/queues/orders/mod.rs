@@ -241,6 +241,7 @@ impl Decide for Notes {
                 let read = Act::new("read", TIMEOUT, self.reads);
                 (Of::News, Ok(decision.read(read)))
             }
+            Message::EventsConfirmed => (Of::Confirmed, Ok(decision)),
         };
         let wrote = answer
             .as_ref()
@@ -253,6 +254,7 @@ impl Decide for Notes {
             state: state.steps.iter().map(|step| step.id.clone()).collect(),
             wrote: wrote.map(|step: &Stepped| step.id.clone()),
             begun: begun.map(|step| step.act.clone()),
+            waiting: state.waiting.clone(),
         }));
         answer
     }
@@ -261,6 +263,10 @@ impl Decide for Notes {
         let open = state.open();
         open.map(|step| Act::new(step.act.clone(), TIMEOUT, 0))
             .collect()
+    }
+
+    fn still_wait(&self, state: &mut State, waiting: Vec<Stepped>) {
+        state.waiting = waiting.into_iter().map(|step| step.id).collect();
     }
 }
 

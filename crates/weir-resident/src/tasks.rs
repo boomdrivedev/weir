@@ -24,6 +24,7 @@ use std::fmt;
 use std::future::Future;
 use std::io;
 use std::ops::Deref;
+use std::sync::Arc;
 use std::time::Duration;
 
 use time::OffsetDateTime;
@@ -33,6 +34,8 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::task_tracker::TaskTrackerToken;
 use tokio_util::task::TaskTracker;
 use weir_bounded::{span, Halt};
+
+use crate::hang::{self, Watched};
 
 /// The most that the drop of a [`ResidentRuntime`] waits for the runtime's
 /// threads: time for each to drop its task, and so for a child's guard to
@@ -312,13 +315,19 @@ impl std::error::Error for StillRunning {}
 
 /// A resident's single runtime, built in its `main`: multi-threaded, with
 /// every driver enabled and at most `blocking` threads in the blocking
-/// pool.
+/// pool. A thread beside it ends the process where the runtime, or a turn
+/// of a queue on it, stands still for 60 seconds, with one line in the
+/// resident's log that names what stood still.
 pub fn runtime(blocking: usize) -> io::Result<ResidentRuntime> {
-    tokio::runtime::Builder::new_multi_thread()
+    let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .max_blocking_threads(blocking)
-        .build()
-        .map(|runtime| ResidentRuntime(Some(runtime)))
+        .build()?;
+    let watched = hang::watch(runtime.handle())?;
+    Ok(ResidentRuntime {
+        runtime: Some(runtime),
+        watched,
+    })
 }
 
 /// A resident's runtime, which is tokio's [`Runtime`] but for its drop:
@@ -326,13 +335,16 @@ pub fn runtime(blocking: usize) -> io::Result<ResidentRuntime> {
 /// each task that is left and waits at most [`DROPS_WITHIN`] for the
 /// runtime's threads, so that `main` returns though a call is blocked.
 #[derive(Debug)]
-pub struct ResidentRuntime(Option<Runtime>);
+pub struct ResidentRuntime {
+    runtime: Option<Runtime>,
+    watched: Arc<Watched>,
+}
 
 impl Deref for ResidentRuntime {
     type Target = Runtime;
 
     fn deref(&self) -> &Runtime {
-        self.0
+        self.runtime
             .as_ref()
             .expect("the runtime is there until its drop")
     }
@@ -340,7 +352,9 @@ impl Deref for ResidentRuntime {
 
 impl Drop for ResidentRuntime {
     fn drop(&mut self) {
-        if let Some(runtime) = self.0.take() {
+        // Before the threads end, as a blocked one can outlive this.
+        self.watched.ends();
+        if let Some(runtime) = self.runtime.take() {
             runtime.shutdown_timeout(DROPS_WITHIN);
         }
     }

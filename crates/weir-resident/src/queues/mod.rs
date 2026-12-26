@@ -24,7 +24,10 @@
 //!   holds ([`Records::cause`]). One that comes again gets the events that
 //!   the store holds under the id ([`Records::answered`]), and nothing is
 //!   decided, written or run twice, also after a restart. So a decision of a
-//!   request that starts anything writes an event of the thing with it.
+//!   request that starts anything writes an event of the thing with it. One
+//!   that writes to the host's own store alone starts nothing, and a repeat
+//!   of it is decided again, on a state that holds the first write where
+//!   the tool reads that store too ([`Records::state`]).
 //! - **An act** runs in a task of its own, once the event that begins it is
 //!   written, to its timeout, and its end comes back to the queue as a
 //!   message (a-call-that-can-wait-never-holds-a-queue). An end whose turn
@@ -35,6 +38,12 @@
 //!   (an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated).
 //! - **News** wakes a queue and holds no fact
 //!   (news-from-outside-wakes-a-tool-and-decides-nothing).
+//! - **What the cloud ordered.** The function's state is told which events of
+//!   its thing still wait for their place ([`Decide::still_wait`]). Once some
+//!   of this host's have it, the thing gets [`Message::EventsConfirmed`].
+//! - **A thing whose events do not read** waits alone, with its later events
+//!   behind the one that failed, and [`Queues::waiting`] names it. The log
+//!   goes on for every other thing.
 //! - **When an event stands** is the tool's word for each thing
 //!   ([`Confirm`]): at its commit, or once the cloud has ordered it. weir
 //!   answers and acts only on what stands, and decides a message again
@@ -198,6 +207,16 @@ pub trait Records<D: Decide>: Send + Sync + 'static {
 
     /// The state of `thing`, as the thing's events give it. A thing with no
     /// event has a state too.
+    ///
+    /// `tables` are those of the thing's own store alone. A tool that writes
+    /// to the host's own store with [`Decision::write_on_host`] reads that
+    /// store here itself, since only then does the state hold what an earlier
+    /// decision wrote there, and a repeat change nothing. Of that store it
+    /// reads only what decisions on `thing` wrote: a request waits until the
+    /// store's leader holds those events, and not those of other things, so a
+    /// stop could still lose another thing's fact that the state held. Once
+    /// LiveStore has shut that store by itself, no such state reads until the
+    /// resident starts again, and each request gets the store's words.
     fn state(&self, tables: &Tables, thing: &D::Thing) -> Result<D::State, String>;
 
     /// The store's input of `event`.
@@ -414,9 +433,9 @@ impl<D: Decide> Queues<D> {
     /// button or one call of a command, and is the same however often the
     /// caller asks. A request whose id has events of the thing already is
     /// answered with those, and nothing is decided, written or run again,
-    /// also after a restart. One that was refused, failed or wrote nothing is
-    /// decided anew. weir makes no id, since only the caller knows that two
-    /// asks are one.
+    /// also after a restart. One that was refused, failed, wrote nothing or
+    /// wrote to the host's own store alone is decided anew. weir makes no id,
+    /// since only the caller knows that two asks are one.
     pub fn request(
         &self,
         thing: D::Thing,
@@ -442,9 +461,14 @@ impl<D: Decide> Queues<D> {
     }
 
     /// Each event that stands from this call on, the host's own and other
-    /// writers', in the order that they stand, each once and once the tables
-    /// hold it. It gives no event that can still fall. A tool that takes the
-    /// feed first and then reads the tables misses nothing.
+    /// writers', in the order that they stand within each thing and store, but
+    /// for an event that named no thing at first, each once and once the tables
+    /// hold it. An event of one store and one of the other come in any order,
+    /// and where an event of a thing does not read, that thing's come later
+    /// than those of others. It gives no event that can still fall. Of the
+    /// host's own store it gives the events of each request that wrote there
+    /// alone. A tool that takes the feed first and then reads the tables misses
+    /// none of these.
     pub fn feed(&self) -> Feed<D> {
         Feed(self.0.feed())
     }
@@ -466,6 +490,12 @@ impl<D: Decide> Queues<D> {
     /// Has the queues killed at `point`.
     pub(crate) fn arm(&self, point: StopPoint) {
         self.0.probe.arm(point);
+    }
+
+    /// What the queues' turns tell of themselves.
+    #[cfg(test)]
+    pub(crate) fn watched(&self) -> Arc<crate::hang::Watched> {
+        self.0.watched.clone()
     }
 
     /// Kills the queues now.

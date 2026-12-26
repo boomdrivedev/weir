@@ -7,7 +7,7 @@ What an open store of a tool answers of its sync with the cloud when its tool as
 
 ### Requirement: An open store answers its sync health
 
-An open store with the cloud as its backend SHALL answer its sync health whenever its tool asks, at once and with no call to the network: whether it is connected, the count of its events that wait to go, its sync's last error with when it happened, the refusal that stopped its token asks, and the cloud's refusal of its push. Each part SHALL be the one at the moment of the ask.
+An open store with the cloud as its backend SHALL answer its sync health whenever its tool asks, at once and with no call to the network: whether it is connected, the count of its events that wait to go, its sync's last error with when it happened, the refusal that stopped its token asks, the cloud's refusal of its push, and the cloud's refusal of what its host says of itself. Each part SHALL be the one at the moment of the ask.
 
 #### Scenario: A store whose backend takes each event
 - **WHEN** a store syncs with a backend that is connected and takes each push, and its tool commits a note and asks for the health once the backend holds the note
@@ -65,6 +65,14 @@ Where the cloud refused the ask for a store's sync token, and the store's sync k
 - **WHEN** the token source refuses the first ask for the token of `notes_<drive>` 401 with `key` and gives a token for each later ask, and the sync opens a connection at the refusal, a second an hour less a second after it, and a third an hour after it
 - **THEN** the health names the refusal after the first two connections; after the third it has no token refusal, and its last error still names `key`
 
+### Requirement: A store's health names the cloud's refusal of its host's facts
+
+A store's health SHALL name the cloud's refusal of what the host says of itself, at a connect or by a change: the check that refused it, the cloud's own words, and when the cloud first refused so. A connect or a call that the cloud takes, or a change of the facts, SHALL drop it. It SHALL NOT be a token refusal.
+
+#### Scenario: Facts that name another host
+- **WHEN** the cloud refuses each connect of a store with `host` and its words
+- **THEN** the health names `host` with the same words and no token refusal, and once the tool gives facts that the cloud takes, it names no refusal
+
 ### Requirement: No part of a token is in a store's health
 
 No part of a sync token, a statement or a key SHALL be in a store's health: not in its last error, its token refusal, nor its debug form.
@@ -92,6 +100,14 @@ After a store's shut, its health SHALL say that it is not connected. Its count o
 #### Scenario: A store shut while its push is refused
 - **WHEN** a store's backend refuses each push as the cloud's object does, with the words `v1.NoteWritten needs notes.write, which the caller does not hold`, its tool commits a note, and then the tool shuts the store and asks for its health
 - **THEN** the health says not connected, counts 1 event that waits, and its push refusal still names `v1.NoteWritten` with those words
+
+### Requirement: The health of a store that closed by itself says why
+
+Where LiveStore shut a store by itself, the store SHALL answer its cause and when weir learned of it, whatever its backend, and the health of a store that syncs SHALL give the same words as its last error, in place of the one before.
+
+#### Scenario: A synced store whose materializer fails
+- **WHEN** a materializer of a store that syncs fails, and its tool asks for its health
+- **THEN** the health says not connected, and its last error names the store, the cause and that it stays closed until the resident starts again
 
 ### Requirement: A store's health names the cloud's refusal of its push
 

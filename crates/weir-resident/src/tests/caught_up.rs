@@ -251,6 +251,7 @@ fn the_words_of_a_copy_that_no_pull_has_reached() {
         }),
         token_refusal: None,
         push_refusal: None,
+        facts_refusal: None,
         last_answer: None,
         head_refusal: None,
         proof: None,

@@ -258,6 +258,7 @@ fn a_registrys_ask_that_the_cloud_refuses() {
         let connects = headers_from(
             STORE,
             parts.source.clone(),
+            None,
             &parts.halt,
             parts.memory.clone(),
         );

@@ -36,7 +36,8 @@ fn events_that_stand_on_sync() {
         assert_eq!(answered(second).await.unwrap()[0].words, "1");
         assert_eq!(tool.run().await.act, "push-1");
         assert_eq!(object.log().len(), 2);
-        assert_eq!(tool.queues.waiting(), []);
+        // The word that the first has its place can wait for the second's.
+        until(|| tool.queues.waiting().is_empty(), "the rest").await;
     });
 }
 

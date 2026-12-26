@@ -85,6 +85,70 @@ Before each connection of a store's sync, the first and each reconnection, weir 
 - **WHEN** the server closes a store's socket with 4401, and the token source then gives a new token
 - **THEN** weir asks again, giving the token it held, and the next upgrade carries the new token
 
+### Requirement: Each upgrade carries what the host says of itself
+
+A tool MAY give its host's facts when it opens a store that syncs through `host.toml`, and MAY change them at any time while the store is open. Each upgrade of that store, a reconnect's too, SHALL carry the facts as they stand when it is written.
+
+#### Scenario: A change between two connections
+- **WHEN** a store opened with facts loses its connection, its tool changes the facts, and the store connects again
+- **THEN** the first upgrade carried the first facts and the second the changed ones, and no call was made
+
+### Requirement: A store without its host's facts says nothing of the host
+
+A store that is opened with no facts, that syncs as its tool gives, or that has no backend, SHALL send no header of a host's facts and make no call about hosts by itself. It SHALL answer its tool that it takes no facts.
+
+#### Scenario: A store opened with no facts
+- **WHEN** a tool opens a store with no facts and gives some later
+- **THEN** the store answers that it takes none, its upgrade carries no such header, and neither call is made
+
+### Requirement: A change of a host's facts goes by the call
+
+While a store is connected and the cloud does not hold its host's facts as they stand, weir SHALL give them by the call: one call at a time, always the newest. Facts equal to those that the cloud holds SHALL make no call. A call that fails SHALL be tried again on a backoff, until one goes through or a new connect has carried the facts. A change made while a connect is on its way SHALL go by the call once the connection stands.
+
+#### Scenario: Equal facts
+- **WHEN** a tool gives a connected store the facts that it gave before
+- **THEN** no call reaches the cloud
+
+#### Scenario: A change during a connect
+- **WHEN** a tool changes the facts after an upgrade was written and before the cloud answers it
+- **THEN** the changed facts reach the cloud by one call once the connection stands
+
+#### Scenario: A call that fails
+- **WHEN** the cloud answers a change 503, and the tool changes the facts again before the next try
+- **THEN** the next try carries the newest facts, and no third call is made
+
+#### Scenario: A new connect during the tries
+- **WHEN** the cloud fails each change, and the store loses its connection and connects again
+- **THEN** the new upgrade carries the changed facts, and no further call is made
+
+### Requirement: A connect refused for its facts waits longer each time
+
+Where the cloud answers an upgrade that carried facts 400, weir SHALL give the same facts by the call to have the cloud's words, since the socket's client keeps no body of the answer. Where the call is refused, the same facts SHALL go again only after a wait that grows from a second to ten minutes, and facts that change SHALL connect at once. The refusal SHALL stop no ask for a sync token.
+
+#### Scenario: Facts that the cloud refuses until they change
+- **WHEN** the cloud refuses a store's facts at each connect, and later the tool changes them to ones that the cloud takes
+- **THEN** each wait between two connects is longer than the one before, and the store connects at the change, before that wait has ended
+
+### Requirement: An open store says who is connected
+
+An open store SHALL give its tool, when it asks, the hosts connected to the store as the cloud lists them, with the moment at which weir asked, on a clock that never jumps. weir SHALL make no such ask by itself. The ask SHALL end at the tool's bound and at the store's shut. Where LiveStore shut the store by itself (resident-ends), the ask SHALL fail with the words of the closed store.
+
+#### Scenario: Who is connected
+- **WHEN** a tool asks who is connected to its store, and the cloud lists `deneb`
+- **THEN** the answer holds `deneb` with its facts, at a moment between the tool's ask and the answer, and one ask reached the cloud
+
+#### Scenario: A store that closes by itself during the ask
+- **WHEN** a tool asks who is connected, the cloud does not answer, and a materializer of the store fails
+- **THEN** that ask and each later one fail with the store, the cause and that it stays closed until the resident starts again
+
+### Requirement: An open store says which connection stands
+
+An open store SHALL give, with no call to the cloud, the connection that stands, its number and since when, or none, and a watch of its change. No two connections of one opening SHALL have the same number.
+
+#### Scenario: A connection that breaks and comes back
+- **WHEN** a store's connection closes and another stands
+- **THEN** the watch gives none and then a connection with a higher number, and after the store's shut it gives none
+
 ### Requirement: A store whose token cannot be had stays on the host
 
 Where a sync token cannot be had, the connection SHALL fail as one that cannot open, the store SHALL stay open on the host, and its commits SHALL still be held on disk. The failure SHALL name the call that failed and hold no part of a token, a statement or a key.

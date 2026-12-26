@@ -145,6 +145,22 @@ The kit SHALL serve a fake cloud for a test on 127.0.0.1. It speaks LiveStore's 
 - **WHEN** a test's fake cloud writes two events of its own, and a ledger copy that the kit attaches to it takes its head
 - **THEN** the copy's log holds the two events, each with the fake cloud's client and session, and the copy takes the head at size 2
 
+### Requirement: A kit's fake cloud takes what a host says of itself
+
+The kit's fake cloud SHALL take a host's facts in the header of an upgrade and by the call, and answer who is connected. It SHALL record, by each client's token, the facts of each upgrade and each change, and count the asks. A test SHALL be able to have a client's facts refused with a refusal of its own and to fail a number of a client's changes. The fake SHALL refuse facts that do not read, and facts of more than 2,048 bytes, as the cloud does.
+
+#### Scenario: A test that refuses a host's facts
+- **WHEN** a test has the fake cloud refuse a client's facts with `host` and words of its own
+- **THEN** the client's upgrade and its change are each answered 400 with that refusal, and the fake keeps the facts of both
+
+### Requirement: A kit's fake cloud lets a test move a store's connection
+
+A test SHALL be able to have the fake cloud's attachment for a drive's store, to say which hosts the fake answers as connected, to close a client's sockets, and to act while a client's upgrade is on its way.
+
+#### Scenario: A test that closes a socket
+- **WHEN** a test closes the sockets of a connected store
+- **THEN** the store connects again, and the fake records a second upgrade
+
 ### Requirement: A kit runs a tool's queues with fake acts
 
 A kit SHALL open the same queues that a resident opens, on the kit's tasks and paused clock, with acts whose replies the test scripts by the act's id: an outcome, a failure among them, after a time, a panic, or a reply that is held until the test lets it go. The fake SHALL start no process and SHALL keep each run and each effect. A run that the test did not script SHALL fail the test, naming the act.
