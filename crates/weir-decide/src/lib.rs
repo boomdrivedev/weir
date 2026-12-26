@@ -80,7 +80,7 @@
 //!                     },
 //!                 })
 //!             }
-//!             Message::Stored(_) | Message::News => decision,
+//!             Message::Stored(_) | Message::News | Message::EventsConfirmed => decision,
 //!         })
 //!     }
 //!
@@ -139,9 +139,13 @@ pub trait Decide: Sized + Send + Sync + 'static {
     ///
     /// Without this, a state says nothing of them. A tool whose function may
     /// act only on what the cloud ordered keeps them in the state here, and
-    /// has the function hold off while one that matters waits. Once one of
-    /// them has its place, the thing gets [`Message::News`], with a state that
-    /// is told of it no more. On a store with no backend none ever waits.
+    /// has the function hold off while one that matters waits. Once some of
+    /// them have their place, the thing gets [`Message::EventsConfirmed`], with
+    /// a state that is told of those no more. On a store with no backend none
+    /// ever waits.
+    ///
+    /// It cannot name an event on which the tool's own reading panics and that
+    /// was written before the queues opened, as nobody knows its thing.
     fn still_wait(&self, state: &mut Self::State, waiting: Vec<Self::Event>) {
         let _ = (state, waiting);
     }
@@ -173,14 +177,17 @@ pub enum Message<D: Decide> {
     /// Another writer, such as another host, wrote this event, and the state
     /// holds what it changed.
     Stored(D::Event),
-    /// Something outside may have changed, or an event of the thing that this
-    /// host wrote got its place in the cloud's order
-    /// ([`Decide::still_wait`]). News holds no fact: where a decision needs
-    /// one, the function asks for a [`Decision::read`]
-    /// (news-from-outside-wakes-a-tool-and-decides-nothing). As an event of
-    /// the function's own brings news too, one that answers each piece of news
-    /// with an event, also where nothing changed, never comes to rest.
+    /// Something outside may have changed. News holds no fact: where a
+    /// decision needs one, the function asks for a [`Decision::read`]
+    /// (news-from-outside-wakes-a-tool-and-decides-nothing).
     News,
+    /// Events of the thing that this host wrote got their place in the cloud's
+    /// order, one or more at once. The state holds what they changed and is
+    /// told which still wait ([`Decide::still_wait`]), so this names none. A
+    /// function that holds off for no event answers it with nothing. One that
+    /// answers it with an event gets it again once that event has its place,
+    /// so it writes only where something is left to do.
+    EventsConfirmed,
 }
 
 /// How an act ended.

@@ -46,7 +46,7 @@ fn another_writers_event_comes_first() {
         tool.run().await.done("pushed");
         tool.queues.idle().await;
         assert_eq!(
-            tool.steps.seen_but_news(),
+            tool.steps.seen_but_confirmed(),
             [
                 "a: count",
                 "a: begin push-1",
@@ -131,7 +131,7 @@ fn a_later_request_as_another_writers_event_arrives() {
             }
         }
         tool.queues.idle().await;
-        let seen = tool.steps.seen_but_news();
+        let seen = tool.steps.seen_but_confirmed();
         let mut wrong = Vec::new();
         for thing in (0..PUSHES).flat_map(|push| (0..THINGS).map(move |at| format!("{push}-{at}")))
         {
@@ -174,12 +174,13 @@ fn later_messages_while_the_overtaken_ones_wait() {
             assert_eq!(answered(answer).await.unwrap().len(), 1);
         }
         tool.queues.idle().await;
-        assert!(tool.steps.count("a: news") > 0, "the news is lost");
-        let mut seen = tool.steps.seen_but_news().split_off(4);
+        let mut seen = tool.steps.seen_but_confirmed().split_off(4);
         assert_eq!(seen[..2], ["a: count", "a: claim"]);
-        let mut seen = seen.split_off(2);
-        seen.sort();
-        assert_eq!(seen, ["a: stored theirs-1, held true", "a: withdraw"]);
+        seen[2..].sort();
+        assert_eq!(
+            seen[2..],
+            ["a: news", "a: stored theirs-1, held true", "a: withdraw"]
+        );
     });
 }
 
@@ -247,29 +248,25 @@ fn overtaken_news_with_later_news_behind_it() {
         assert!(tool.no_run(), "the read rests on an event that fell");
         assert_eq!(tool.steps.seen(), ["a: news"]);
         object.let_pushes_go(TOKEN);
-        // Each own event that gets its place is news too, which reads again.
-        let rests = async {
-            loop {
-                tokio::select! {
-                    run = tool.run() => run.done("seen"),
-                    () = tokio::time::sleep(HELD) => {
-                        let ordered = ordered(&object).len() == 3;
-                        if ordered && tool.queues.waiting().is_empty() {
-                            return;
-                        }
-                    }
-                }
-            }
-        };
-        (tokio::time::timeout(STEP, rests).await).expect("the later news is decided");
+        let read = tokio::time::timeout(STEP, tool.run()).await;
+        read.expect("the later news is decided").done("seen");
+        until(
+            || tool.steps.count("a: read ended: seen") == 1,
+            "the read's end",
+        )
+        .await;
         tool.queues.idle().await;
         assert_eq!(tool.queues.waiting(), []);
-        let seen = tool.steps.seen().split_off(1);
-        let count = |words: &str| seen.iter().filter(|seen| *seen == words).count();
-        assert!(count("a: news") > 0, "{seen:?}");
-        assert!(count("a: read ended: seen") > 0, "{seen:?}");
-        assert_eq!(count("a: stored theirs-1, held true"), 1, "{seen:?}");
-        let facts = tool.steps("a");
-        assert_eq!(facts, [step("counted", "theirs"), step("fact", "seen")]);
+        let mut seen = tool.steps.seen_but_confirmed().split_off(1);
+        // The event and the news come at one moment, in either order.
+        seen[..2].sort();
+        assert_eq!(
+            seen,
+            [
+                "a: news",
+                "a: stored theirs-1, held true",
+                "a: read ended: seen"
+            ]
+        );
     });
 }

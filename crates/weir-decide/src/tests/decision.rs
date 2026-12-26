@@ -68,7 +68,7 @@ impl Decide for Counts {
                 end: End::Done(true),
             } => decision.write(Event::Sent(act.id().to_string())),
             Message::Ended { act, .. } | Message::Unfinished(act) => decision.retry(act.clone()),
-            Message::Stored(_) | Message::News => decision,
+            Message::Stored(_) | Message::News | Message::EventsConfirmed => decision,
         })
     }
 

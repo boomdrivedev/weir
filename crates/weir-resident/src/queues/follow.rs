@@ -7,8 +7,8 @@
 //! that wait for their place keep their order, so the follower counts them:
 //! the event with the count of the last one that it saw is that event,
 //! whatever its number is by now. So it gives an event that stood at its
-//! commit once, there, and not again as the cloud orders it. The thing of an
-//! own event that gets its place gets news.
+//! commit once, there, and not again as the cloud orders it. Each thing whose
+//! own events got their place in one look is told so once.
 //!
 //! Where the tool's words on an event fail, the follower keeps the event's
 //! thing aside, with its later events behind that one, tries it again on its
@@ -92,6 +92,8 @@ pub(super) struct Follower<D: Decide> {
     /// How many events it met, one that it met before its place and with it
     /// counted twice.
     met: u64,
+    /// The things whose own events got their place in this look, each once.
+    confirmed: Vec<D::Thing>,
     /// What it keeps aside, each thing once.
     aside: Vec<Aside<D>>,
 }
@@ -109,6 +111,7 @@ impl<D: Decide> Follower<D> {
             own_placed: 0,
             own_seen: now.pending.len(),
             met: 0,
+            confirmed: Vec::new(),
             aside: Vec::new(),
         })
     }
@@ -127,6 +130,10 @@ impl<D: Decide> Follower<D> {
                 () = ending.cancelled() => return,
                 looked = self.look(&engine) => looked,
             };
+            // Also of a look that failed, which goes on after these.
+            for thing in self.confirmed.drain(..) {
+                engine.message(&thing, Message::EventsConfirmed);
+            }
             if let Err(words) = looked {
                 failures += 1;
                 let _waits = engine.waits.add(None, None, Why::Failed(words));
@@ -178,9 +185,13 @@ impl<D: Decide> Follower<D> {
                     placed: true,
                     new: count > self.own_seen || unread.is_some(),
                 };
+                let known = own.then(|| (met.event.name.clone(), met.event.args.clone()));
                 self.takes(engine, met).await?;
                 if let Some(unread) = unread {
                     self.aside.remove(unread);
+                }
+                if let Some(known) = known {
+                    engine.state().waits_no_more(&known);
                 }
                 self.own_placed = count;
                 self.own_seen = self.own_seen.max(count);
@@ -228,7 +239,7 @@ impl<D: Decide> Follower<D> {
             return Ok(());
         }
         match known {
-            Ok(known) => hands(engine, &met, known),
+            Ok(known) => self.hands(engine, &met, known),
             Err(Unknown { thing, words }) => self.aside.push(Aside {
                 waits: engine
                     .waits
@@ -252,8 +263,10 @@ impl<D: Decide> Follower<D> {
     }
 
     /// Tries the events at the place `due` of what is aside again, in their
-    /// order, until none is left or one fails.
-    async fn tries(&mut self, engine: &Arc<Engine<D>>, due: usize) -> Result<(), String> {
+    /// order, until none is left or one fails. Before it hands one on, it tries
+    /// each earlier event that names no thing yet, so that of two events that
+    /// read by now the first goes first.
+    async fn tries(&mut self, engine: &Arc<Engine<D>>, mut due: usize) -> Result<(), String> {
         while let Some(met) = self.aside[due].events.front() {
             let known = known(engine, met).await?;
             let thing = match &known {
@@ -272,13 +285,18 @@ impl<D: Decide> Follower<D> {
                     break;
                 }
             }
+            if let Ok(Some(Known { thing, .. })) = &known {
+                if self.brings_earlier(engine, &mut due, thing).await? {
+                    continue;
+                }
+            }
             let aside = &mut self.aside[due];
             match known {
                 Ok(known) => {
-                    if let Some(met) = aside.events.pop_front() {
-                        hands(engine, &met, known);
-                    }
                     aside.failures = 0;
+                    if let Some(met) = aside.events.pop_front() {
+                        self.hands(engine, &met, known);
+                    }
                 }
                 Err(Unknown { thing, words }) => {
                     aside.failures += 1;
@@ -295,6 +313,78 @@ impl<D: Decide> Follower<D> {
         }
         self.aside.remove(due);
         Ok(())
+    }
+
+    /// Tries each event that is aside with no thing and that came before the
+    /// first of those at `due`, which is of `thing`, and puts each that names
+    /// `thing` among those. Says whether there was one. Any other stays as it
+    /// is, until its own next try.
+    async fn brings_earlier(
+        &mut self,
+        engine: &Arc<Engine<D>>,
+        due: &mut usize,
+        thing: &D::Thing,
+    ) -> Result<bool, String> {
+        let first = self.aside[*due].events.front().map(|met| met.at);
+        let (mut brought, mut at) = (VecDeque::new(), 0);
+        while let Some(aside) = self.aside.get(at) {
+            let earlier = (aside.events.front())
+                .filter(|met| at != *due && aside.thing.is_none() && Some(met.at) < first);
+            let names = match earlier {
+                None => false,
+                Some(met) => match known(engine, met).await? {
+                    Ok(known) => known.is_some_and(|known| known.thing == *thing),
+                    Err(unknown) => unknown.thing.as_ref() == Some(thing),
+                },
+            };
+            if !names {
+                at += 1;
+                continue;
+            }
+            brought.extend(self.aside.remove(at).events);
+            if at < *due {
+                *due -= 1;
+            }
+        }
+        if brought.is_empty() {
+            return Ok(false);
+        }
+        let aside = &mut self.aside[*due];
+        if aside.thing.is_none() {
+            let words = "an earlier event of it is read first".to_string();
+            aside.waits = (engine.waits).add(Some(thing), None, Why::Failed(words));
+            aside.thing = Some(thing.clone());
+        }
+        aside.events.extend(brought);
+        (aside.events.make_contiguous()).sort_by_key(|met| met.at);
+        Ok(true)
+    }
+
+    /// Hands on `met`, of which the tool said `known`: to the feeds where it
+    /// stood, and another writer's to its thing's queue. The thing of one of
+    /// the host's own that has its place is told so as the look ends. An event
+    /// of no thing is nobody's.
+    fn hands(&mut self, engine: &Arc<Engine<D>>, met: &Met, known: Option<Known<D>>) {
+        let Some(Known {
+            thing,
+            event,
+            stood,
+        }) = known
+        else {
+            return;
+        };
+        if stood {
+            engine.feeds(&thing, &event);
+        }
+        if !met.placed {
+            return;
+        }
+        if met.own.is_none() {
+            engine.message(&thing, Message::Stored(event));
+        // With no backend no event ever waited.
+        } else if engine.store.syncs() && !self.confirmed.contains(&thing) {
+            self.confirmed.push(thing);
+        }
     }
 }
 
@@ -322,30 +412,6 @@ fn why(known: bool, met: &Met, words: String) -> Why {
             met.event.number
         )
     })
-}
-
-/// Hands on `met`, of which the tool said `known`: to the feeds where it
-/// stood, and, once it has its place, to its thing's queue, another writer's
-/// as a message and the host's own as news. An event of no thing is nobody's.
-fn hands<D: Decide>(engine: &Arc<Engine<D>>, met: &Met, known: Option<Known<D>>) {
-    let Some(Known {
-        thing,
-        event,
-        stood,
-    }) = known
-    else {
-        return;
-    };
-    if stood {
-        engine.feeds(&thing, &event);
-    }
-    match met.own {
-        _ if !met.placed => {}
-        None => engine.message(&thing, Message::Stored(event)),
-        // With no backend no event ever waited.
-        Some(_) if engine.store.syncs() => engine.news(thing),
-        Some(_) => {}
-    }
 }
 
 /// The tool's words on `met`, none for an event of no thing, or why they

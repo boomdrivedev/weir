@@ -35,7 +35,7 @@ pub(super) struct Run {
     pub(super) waiting: Vec<String>,
 }
 
-/// The message of a run. All but news name one message.
+/// The message of a run. All but the last two name one message.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Of {
     Request(String),
@@ -43,6 +43,15 @@ pub(super) enum Of {
     Unfinished(String),
     Stored(String),
     News,
+    /// Events of this host got their place.
+    Confirmed,
+}
+
+impl Of {
+    /// Whether it only wakes its queue, so that a later one stands for it.
+    fn wakes(&self) -> bool {
+        matches!(self, Of::News | Of::Confirmed)
+    }
 }
 
 /// What the caller of a request got.
@@ -210,7 +219,7 @@ fn decided_once(
     faults: &mut Vec<String>,
 ) {
     for (place, (_, run)) in runs.iter().enumerate() {
-        if run.of == Of::News {
+        if run.of.wakes() {
             continue;
         }
         let again = runs[place + 1..]
@@ -237,12 +246,14 @@ fn fell(run: &Run, state: &[String]) -> bool {
 /// was not decided again, or else of new news. An act is handed back at the
 /// start's place, before all else, whenever it is found.
 fn places(runs: &[(usize, &Run)]) -> Vec<usize> {
-    // The first and the last run of each piece of news.
+    // The first and the last run of each message that only wakes.
     let mut news: Vec<(usize, usize)> = Vec::new();
     let place = |(at, (_, run)): (usize, &(usize, &Run))| match run.of {
         Of::Unfinished(_) => 0,
-        Of::News => {
-            let fallen = |(_, last): &&mut (usize, usize)| fell(runs[*last].1, &run.state);
+        Of::News | Of::Confirmed => {
+            let fallen = |(_, last): &&mut (usize, usize)| {
+                runs[*last].1.of == run.of && fell(runs[*last].1, &run.state)
+            };
             if let Some((first, last)) = news.iter_mut().find(fallen) {
                 *last = at;
                 *first + 1
@@ -266,7 +277,7 @@ fn in_order(runs: &[(usize, &Run)], stands: &[String], log: &[Stepped], faults: 
     for (at, (_, later)) in runs.iter().enumerate() {
         for (before, (_, earlier)) in runs[..at].iter().enumerate() {
             // Later news can stand for fallen news, which `news` holds.
-            if earlier.of != Of::News
+            if !earlier.of.wakes()
                 && places[before] < places[at]
                 && !never_began(earlier, stands, log)
                 && fell(earlier, &later.state)

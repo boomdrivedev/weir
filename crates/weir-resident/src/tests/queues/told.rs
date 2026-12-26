@@ -1,6 +1,5 @@
-//! The function is told which events of its thing wait for the order, and an
-//! event of the thing's own host that gets its place is news
-//! (resident-queues).
+//! The function is told which events of its thing wait for the order, and
+//! that events of the thing's own host got their place (resident-queues).
 
 use super::*;
 use crate::kit::{self, Setup};
@@ -35,14 +34,17 @@ fn is_told_of(thing: &'static str) {
         for answer in [other, first, second] {
             answered(answer).await.unwrap();
         }
-        let news = format!("{thing}: news");
+        let confirmed = format!("{thing}: confirmed");
         let last = || {
             let told = told(&tool);
-            let last = told.iter().rfind(|(words, _)| *words == news);
+            let last = told.iter().rfind(|(words, _)| *words == confirmed);
             last.is_some_and(|(_, waiting)| waiting.is_empty())
         };
-        until(last, "news with no event that waits").await;
-        assert!(tool.steps.count(&news) <= 2, "one for each event at most");
+        until(last, "the word with no event that waits").await;
+        assert!(
+            tool.steps.count(&confirmed) <= 2,
+            "one for each event at most"
+        );
     });
 }
 
@@ -57,31 +59,31 @@ fn events_that_wait_of_a_thing_on_commit() {
 }
 
 /// One event of `thing` gets its place.
-fn is_news_of(thing: &'static str) {
+fn is_confirmed_of(thing: &'static str) {
     with_object(|object, store, tasks| async move {
         object.hold_pushes_of(TOKEN);
         let tool = Tool::on(&store, &tasks).await;
         let asked = tool.answers(thing, Ask::Count);
         until(|| tool.steps(thing).len() == 1, "the decision").await;
         tokio::time::sleep(HELD).await;
-        let (count, news) = (format!("{thing}: count"), format!("{thing}: news"));
+        let (count, confirmed) = (format!("{thing}: count"), format!("{thing}: confirmed"));
         assert_eq!(told(&tool), [(count.clone(), vec![])], "it has no place");
         object.let_pushes_go(TOKEN);
         answered(asked).await.unwrap();
-        until(|| tool.steps.count(&news) == 1, "the news").await;
+        until(|| tool.steps.count(&confirmed) == 1, "the word").await;
         tokio::time::sleep(HELD).await;
-        assert_eq!(told(&tool), [(count, vec![]), (news, vec![])]);
+        assert_eq!(told(&tool), [(count, vec![]), (confirmed, vec![])]);
     });
 }
 
 #[test]
 fn an_own_event_that_gets_its_place_of_a_thing_on_sync() {
-    is_news_of("a");
+    is_confirmed_of("a");
 }
 
 #[test]
 fn an_own_event_that_gets_its_place_of_a_thing_on_commit() {
-    is_news_of("here");
+    is_confirmed_of("here");
 }
 
 #[test]
@@ -99,6 +101,39 @@ fn an_event_on_a_store_with_no_backend() {
         assert_eq!(tool.steps.seen(), seen, "no event waited");
         assert!(told(&tool).iter().all(|(_, waiting)| waiting.is_empty()));
     });
+}
+
+/// Three events of one commit get their place together, and news from outside
+/// comes beside them.
+fn a_batch_of(thing: &'static str) {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let tool = Tool::on(&store, &tasks).await;
+        let words = ["one", "two", "three"].map(str::to_string);
+        let asked = tool.answers(thing, Ask::Say(words.to_vec()));
+        until(|| tool.steps(thing).len() == 3, "the decision").await;
+        tool.queues.news(thing.to_string());
+        let (news, confirmed) = (format!("{thing}: news"), format!("{thing}: confirmed"));
+        until(|| tool.steps.count(&news) == 1, "the news").await;
+        assert_eq!(told(&tool)[1].1.len(), 3, "each still waits");
+        assert_eq!(tool.steps.count(&confirmed), 0);
+        object.let_pushes_go(TOKEN);
+        assert_eq!(answered(asked).await.unwrap().len(), 3);
+        until(|| tool.steps.count(&confirmed) > 0, "the word").await;
+        tokio::time::sleep(HELD).await;
+        assert_eq!(told(&tool)[2..], [(confirmed, vec![])]);
+        assert_eq!(tool.steps.count(&news), 1, "news is of the outside alone");
+    });
+}
+
+#[test]
+fn a_batch_of_a_thing_on_sync() {
+    a_batch_of("a");
+}
+
+#[test]
+fn a_batch_of_a_thing_on_commit() {
+    a_batch_of("here");
 }
 
 /// News that decided nothing waits for the event that its state held. Later
@@ -122,7 +157,9 @@ fn news_that_waits_already() {
         another(&object, "a", "theirs-1", "", "counted");
         object.let_pushes_go(TOKEN);
         assert_eq!(answered(asked).await.unwrap()[0].words, "2");
-        until(|| tool.steps.count("a: news") > 3, "the news again").await;
+        // Nothing else is news here: the host's own events are confirmed.
+        until(|| tool.steps.count("a: news") == 4, "the kept news again").await;
         until(|| tool.queues.waiting().is_empty(), "the rest").await;
+        assert_eq!(tool.steps.count("a: news"), 4, "the others are not kept");
     });
 }

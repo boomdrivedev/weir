@@ -229,16 +229,7 @@ impl Decide for Notes {
             Message::Ended { act, end } => {
                 let words = words_of(end);
                 let kind = if act.id() == "read" { "fact" } else { "ended" };
-                // A fact that is as the last one is not written, or the news of
-                // its own event would have it read and write for ever.
-                let value = |words: &str| words.split_once(':').map(|(_, value)| value.to_string());
-                let mut facts = state.steps.iter().filter(|step| step.kind == "fact");
-                let last = facts.next_back().and_then(|fact| value(&fact.words));
-                let answer = if kind == "fact" && last.is_some() && last == value(&words) {
-                    decision
-                } else {
-                    decision.write(step(kind, act.id(), &words))
-                };
+                let answer = decision.write(step(kind, act.id(), &words));
                 (Of::Ended(format!("{} {words}", act.id())), Ok(answer))
             }
             Message::Unfinished(act) => (
@@ -250,6 +241,7 @@ impl Decide for Notes {
                 let read = Act::new("read", TIMEOUT, self.reads);
                 (Of::News, Ok(decision.read(read)))
             }
+            Message::EventsConfirmed => (Of::Confirmed, Ok(decision)),
         };
         let wrote = answer
             .as_ref()

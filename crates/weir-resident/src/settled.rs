@@ -36,6 +36,11 @@ pub(crate) struct Ahead {
 }
 
 impl Ahead {
+    /// Whether the event `known` waits for its place.
+    pub(crate) fn waits(&self, known: &Known) -> bool {
+        self.pending.iter().any(|event| is(event, known))
+    }
+
     /// Whether an event of another writer can have got its place between this
     /// moment and `later`. LiveStore then takes back each event that waited and
     /// applies it again after that one, so tables read between the two can lack

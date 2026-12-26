@@ -16,7 +16,7 @@ struct Broken(Arc<Mutex<Breaks>>);
 struct Breaks {
     /// The things whose events do not read.
     unread: BTreeSet<String>,
-    /// The things whose events panic before they give their thing.
+    /// The things and the ids whose events panic before they give their thing.
     unknown: BTreeSet<String>,
     /// When each event of a thing that does not read was tried.
     tried: Vec<(String, Instant)>,
@@ -63,8 +63,10 @@ impl Records<Steps> for Broken {
 
     fn stored(&self, event: &Logged) -> Option<(String, Stepped)> {
         let stored = StepRecords.stored(event);
-        let of = stored.as_ref().map(|(thing, _)| thing.clone());
-        let unknown = of.is_some_and(|thing| self.0.lock().unwrap().unknown.contains(&thing));
+        let unknown = stored.as_ref().is_some_and(|(thing, step)| {
+            let unknown = &self.0.lock().unwrap().unknown;
+            unknown.contains(thing) || unknown.contains(&step.id)
+        });
         assert!(!unknown, "no such form");
         stored
     }
@@ -107,7 +109,11 @@ struct Opened {
 }
 
 async fn opened(store: &Arc<OpenStore>, tasks: &Tasks) -> Opened {
-    let (steps, broken) = (Steps::default(), Broken::default());
+    opened_with(store, Broken::default(), tasks).await
+}
+
+async fn opened_with(store: &Arc<OpenStore>, broken: Broken, tasks: &Tasks) -> Opened {
+    let steps = Steps::default();
     let hands = Hands {
         runs: mpsc::unbounded_channel().0,
         checks: mpsc::unbounded_channel().0,
@@ -226,8 +232,8 @@ fn own_events_behind_one_that_does_not_read() {
         for id in ["x-1", &waits, &placed] {
             assert_eq!(tool.next().await, id);
         }
-        let news = || tool.steps.count("here-x: news");
-        until(|| news() > 0, "the news of its own events").await;
+        let confirmed = || tool.steps.count("here-x: confirmed");
+        until(|| confirmed() > 0, "the word of its own events").await;
         let last = tool.counts("here-x").await;
         assert_eq!(tool.next().await, last);
         assert!(tool.is_still().await, "an event came twice");
@@ -258,7 +264,11 @@ fn an_event_whose_thing_is_not_known() {
         until(|| waits(&tool, 2), "one wait, with the event's place").await;
         tool.broken.mends("here-x");
         assert_eq!(tool.next().await, first);
-        until(|| tool.steps.count("here-x: news") == 1, "the news").await;
+        until(
+            || tool.steps.count("here-x: confirmed") == 1,
+            "the word of its place",
+        )
+        .await;
         let last = tool.counts("here-x").await;
         assert_eq!(tool.next().await, last);
         assert!(tool.is_still().await, "an event came twice");
@@ -330,5 +340,124 @@ fn a_store_that_shuts_while_a_thing_is_aside() {
         tool.queues.idle().await;
         assert_eq!(tool.queues.waiting(), []);
         tasks.stop(STEP).await.expect("the queues end");
+    });
+}
+
+/// A step of `thing` that no queue writes.
+fn alone(thing: &str, id: &str, after: &str, kind: &str) -> Stepped {
+    Stepped {
+        id: id.to_string(),
+        thing: thing.to_string(),
+        after: after.to_string(),
+        kind: kind.to_string(),
+        act: String::new(),
+        words: String::new(),
+        request: String::new(),
+    }
+}
+
+/// The first event names no thing and is tried at 7 and 15 seconds. The second
+/// fails at 8, by `breaks`, and is tried at 9, when both read.
+fn goes_in_order(breaks: fn(&Broken)) {
+    kit::run(Setup::default(), |kit| async move {
+        let store = kits(&kit).await;
+        let mut tool = opened(&store, kit.tasks()).await;
+        let began = Instant::now();
+        tool.broken.unknown("x-1");
+        let first = alone("x", "x-1", "", "counted");
+        store.commit(vec![first.into()]).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        breaks(&tool.broken);
+        let second = alone("x", "x-2", "x-1", "counted");
+        store.commit(vec![second.into()]).await.unwrap();
+        until(|| tool.failed().len() == 2, "both waits").await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        for name in ["x", "x-1", "x-2"] {
+            tool.broken.mends(name);
+        }
+        assert_eq!(tool.next().await, "x-1");
+        assert_eq!(tool.next().await, "x-2");
+        assert_eq!(began.elapsed().as_secs(), 9);
+        tool.queues.idle().await;
+        assert_eq!(tool.queues.waiting(), []);
+        assert!(tool.is_still().await, "an event came twice");
+    });
+}
+
+#[test]
+fn an_event_with_no_thing_before_one_that_does_not_read() {
+    goes_in_order(|broken| broken.unread("x"));
+}
+
+#[test]
+fn two_events_of_one_thing_that_name_none() {
+    goes_in_order(|broken| broken.unknown("x-2"));
+}
+
+/// A second claim is refused for the first one's event, which waits, falls and
+/// names no thing.
+#[test]
+fn a_refusal_that_rests_on_an_own_event_that_names_no_thing() {
+    with_object(|object, store, tasks| async move {
+        let tool = opened(&store, &tasks).await;
+        let ask = |thing: &str| {
+            let asked = tool.queues.request(thing.to_string(), new_id(), Ask::Claim);
+            tokio::spawn(asked)
+        };
+        answered(ask("b")).await.unwrap();
+        object.hold_pushes_of(TOKEN);
+        tool.broken.unknown("x");
+        let first = ask("x");
+        until(|| steps(&store, "x").len() == 1, "the first decision").await;
+        let fell = first_step(&store, "x");
+        let second = ask("x");
+        until(|| tool.steps.count("x: claim") == 2, "the second decision").await;
+        assert_eq!(tool.steps.told.lock().unwrap().last(), Some(&vec![fell]));
+        assert!(answered(ask("b")).await.is_err(), "another thing's refusal");
+        tokio::time::sleep(HELD).await;
+        assert!(!second.is_finished(), "the claim can still fall");
+        another(&object, "x", "theirs-1", "", "counted");
+        object.let_pushes_go(TOKEN);
+        let claim = answered(first).await.unwrap().remove(0);
+        let why = format!("x is claimed by {}", claim.id);
+        let refused = Err(crate::queues::Unanswered::Refused(why));
+        assert_eq!(answered(second).await, refused);
+        assert_eq!(tool.steps.count("x: claim"), 4);
+    });
+}
+
+/// An answer with no event rests on a claim from before the queues opened,
+/// which falls, and nobody can tell its thing.
+#[test]
+fn an_answer_that_rests_on_an_earlier_event_that_names_no_thing() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let claimed = alone("x", "ours-1", "", "claimed");
+        store.commit(vec![claimed.into()]).await.unwrap();
+        let broken = Broken::default();
+        broken.unknown("ours-1");
+        let tool = opened_with(&store, broken, &tasks).await;
+        let ask = |thing: &str, ask: Ask| {
+            tokio::spawn(tool.queues.request(thing.to_string(), new_id(), ask))
+        };
+        let first = ask("x", Ask::Claimed);
+        until(|| tool.steps.count("x: claim") == 1, "the decision").await;
+        tokio::time::sleep(HELD).await;
+        assert!(!first.is_finished(), "the claim can still fall");
+        another(&object, "x", "theirs-1", "", "counted");
+        object.let_pushes_go(TOKEN);
+        let wrote = answered(first).await.unwrap();
+        assert_eq!(wrote.len(), 1, "the claim fell, so it claims");
+        assert_eq!(tool.steps.count("x: claim"), 2);
+        answered(ask("x", Ask::Count)).await.unwrap();
+        until(|| tool.queues.waiting().len() <= 1, "the rest").await;
+        assert_eq!(
+            steps(&store, "x"),
+            [
+                step("counted", "theirs"),
+                step("claimed", ""),
+                step("counted", "2")
+            ]
+        );
     });
 }

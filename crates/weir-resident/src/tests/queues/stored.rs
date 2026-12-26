@@ -29,16 +29,16 @@ fn an_event_of_this_host() {
         until(last, "the other host's event").await;
         tool.queues.idle().await;
         let mut seen = tool.steps.seen();
-        // The news of a thing comes beside the messages of the others.
+        // The word of one thing comes beside the messages of the others.
         seen.sort();
         assert_eq!(
             seen,
             [
+                "a: confirmed",
                 "a: count",
-                "a: news",
                 "b: stored theirs-1, held true",
-                "here: count",
-                "here: news"
+                "here: confirmed",
+                "here: count"
             ]
         );
     });
