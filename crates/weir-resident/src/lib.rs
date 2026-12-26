@@ -94,6 +94,11 @@
 //!   no-wait-on-another-tool-holds-a-resident-past-its-bounds). The socket
 //!   on which a tool gives the registry to its own clients stays the
 //!   tool's.
+//! - **What a host says of itself** ([`hosts`]): a tool may give its host's
+//!   facts at a store's opening and change them later. Each connect of the
+//!   store carries them, and a call gives the cloud each change between two
+//!   connects. The open store says which connection stands, and asks the
+//!   cloud who is connected when its tool asks.
 //! - **The restored history** ([`restored`]): an open store gives its
 //!   head, the size and the root of the tree over its history, which its
 //!   tool writes into the ledger after each write; at each opening the
@@ -230,6 +235,7 @@ pub mod children;
 pub mod closed;
 mod hang;
 pub mod health;
+pub mod hosts;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;

@@ -42,6 +42,8 @@ mod fixtures;
 mod folder;
 mod hang;
 mod health;
+#[cfg(feature = "kit")]
+mod hosts;
 mod ids;
 #[cfg(feature = "kit")]
 mod kit;

@@ -147,7 +147,7 @@ use tokio::sync::watch;
 use tokio::time::{timeout, timeout_at, Instant};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{DriveRegistry, Origin};
+use weir_attach::{DriveRegistry, HostFacts, Origin};
 use weir_bounded::Halt;
 use weir_instance::Refused;
 use weir_tree::TreeHash;
@@ -155,6 +155,7 @@ use weir_tree::TreeHash;
 use crate::check::{check, CheckedEvents, Fields, Misfit, Spoken, Unfit};
 use crate::closed::{ByItself, Closed};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncFailure, SyncHealth};
+use crate::hosts::{self, ConnectedHosts, Connection, HostsError, OpeningFacts, Telling};
 use crate::ledger_head::{HeadAt, HeadError, HeadTake};
 use crate::registry::{self, RegistryError};
 use crate::restored::{self, Loss, RestoreRefusal};
@@ -805,6 +806,11 @@ pub struct Opening {
     /// that gives both this and `attached` is refused
     /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
     pub given: Option<Given>,
+    /// What the host says of itself on the store's connection, where the
+    /// store syncs through `host.toml`, or none for a tool that says nothing,
+    /// whose connects are as they were. A store with no backend, or with a
+    /// sync of the tool's own, leaves them out.
+    pub facts: Option<OpeningFacts>,
     /// The tool's build, whose name the table [`BUILD_TABLE`] gives as its
     /// column's default, so that the store's tables file names the build
     /// that fills it
@@ -892,6 +898,7 @@ impl Opening {
             fields: Fields::default(),
             attached: None,
             given: None,
+            facts: None,
             build,
             ledger_head: None,
             lost: None,
@@ -946,6 +953,10 @@ pub struct OpenStore {
     /// gives. None with no backend.
     principal: Option<String>,
     health: Option<HealthSources>,
+    /// What its sync tells the cloud of the host, where it takes facts.
+    telling: Option<Arc<Telling>>,
+    /// The connection of its sync that stands.
+    connection: watch::Receiver<Option<Connection>>,
     parts: Parts,
     /// It changes after each change of the session's sync state.
     moves: watch::Receiver<()>,
@@ -1167,7 +1178,7 @@ pub(crate) async fn open_with(
         .attached
         .map(|attached| attached.tokens)
         .or(opening.given.map(|given| given.tokens));
-    let (sync, synced) = leader_sync(&backend, &id, tokens, &halt, make)?;
+    let (sync, synced) = leader_sync(&backend, &id, tokens, opening.facts, &halt, make)?;
     let folder = folder_of(&opening.folders, &id, &backend)?;
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
@@ -1251,6 +1262,11 @@ pub(crate) async fn open_with(
         )));
     }
 
+    let telling = synced.as_ref().and_then(|synced| synced.telling.clone());
+    let (stands, connection) = watch::channel(None);
+    if synced.is_some() {
+        tasks.spawn(hosts::follow(leader.is_connected(), stands, halt.clone()));
+    }
     let health = synced.map(|synced| HealthSources {
         memory: synced.memory,
         connected: leader.is_connected(),
@@ -1292,6 +1308,8 @@ pub(crate) async fn open_with(
         lost: opening.lost.as_ref().map(|lost| lost.name.clone()),
         principal,
         health,
+        telling,
+        connection,
         parts,
         moves,
         shut,
@@ -1629,6 +1647,67 @@ impl OpenStore {
             within,
         )
         .await
+    }
+
+    /// Changes what the host says of itself on the store's connection. It
+    /// returns at once: the next connect carries the facts, and while one
+    /// stands a call gives them to the cloud, always the newest and one call
+    /// at a time. The same facts change nothing. The cloud's refusal is in
+    /// the store's health ([`CloudSync::facts_refusal`]).
+    ///
+    /// Answers whether the store takes facts: one that syncs through
+    /// `host.toml` and was opened with some ([`Opening::facts`]). Any other
+    /// leaves them out and answers false.
+    pub fn change_facts(&self, facts: HostFacts) -> bool {
+        match &self.telling {
+            Some(telling) => {
+                telling.change(facts);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The hosts connected to the store now, asked of the cloud, with the
+    /// moment at which weir asked. Each ask wakes the store's object, so weir
+    /// makes none by itself, and the tool asks only when it needs the answer.
+    ///
+    /// The ask waits at most `within`, and ends at the store's shut
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds). A failure
+    /// leaves the store open.
+    pub async fn connected_hosts(&self, within: Duration) -> Result<ConnectedHosts, HostsError> {
+        let (sources, origin) = match (&self.health, &self.backend) {
+            (Some(sources), Backend::Cloud { origin, .. } | Backend::Given { origin, .. }) => {
+                (sources, origin)
+            }
+            _ => {
+                return Err(HostsError::NoBackend {
+                    store: self.id.clone(),
+                })
+            }
+        };
+        if self.shut.is_cancelled() {
+            return Err(HostsError::Shut {
+                store: self.id.clone(),
+            });
+        }
+        hosts::ask(
+            &self.id,
+            origin,
+            &sources.source,
+            &sources.memory,
+            &self.halt,
+            within,
+        )
+        .await
+    }
+
+    /// The connection of the store's sync that stands now, or none, on a
+    /// watch that changes with it, with no call to the cloud. Another number
+    /// is another connection, though no moment without one was seen. A store
+    /// with no backend has none.
+    pub fn connection(&self) -> watch::Receiver<Option<Connection>> {
+        self.connection.clone()
     }
 
     /// LiveStore's store, until shutdown, which commits what it is given
