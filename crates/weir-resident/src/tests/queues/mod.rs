@@ -35,7 +35,7 @@ use crate::queues::{
     Act, Acts, Checked, Confirm, Decide, Decision, End, Limit, Message, Permit, Queues, Records,
     Running, Stores, Tables, Waiting,
 };
-use crate::store::{open, Logged, OpenStore, Opening};
+use crate::store::{open, Logged, OpenStore, Opening, HELD_WITHIN};
 use crate::sync::{Given, Tokens};
 use crate::tasks::Tasks;
 
@@ -99,12 +99,15 @@ struct Stepped {
 /// order. A step written again under its own id takes the place of the first,
 /// as a store of a host keeps the last write of a request.
 fn schema() -> SchemaBuilder {
-    schema_failing_from(usize::MAX)
+    schema_whose_leader(Ok)
 }
 
-/// [`schema`], whose materializer fails from its call `last` on, counted from
-/// 0. The session makes the first call for an event, and the leader the second.
-fn schema_failing_from(last: usize) -> SchemaBuilder {
+/// [`schema`], whose tables get what `leader` makes of a step where the leader
+/// applies it. The session makes the first call for an event, and the leader
+/// the second.
+fn schema_whose_leader(
+    leader: impl Fn(Stepped) -> Result<Stepped, MaterializeError> + Send + Sync + 'static,
+) -> SchemaBuilder {
     let text = |text: String| SqlValue::Text(text);
     let calls = AtomicUsize::new(0);
     Schema::builder()
@@ -119,10 +122,8 @@ fn schema_failing_from(last: usize) -> SchemaBuilder {
                 .column(Column::integer("place")),
         )
         .materialize::<Stepped, _>(move |step, _| {
-            if calls.fetch_add(1, Ordering::Relaxed) >= last {
-                let words = "the leader's materializer fails".to_string();
-                return Err(MaterializeError::Other(words));
-            }
+            let of_leader = calls.fetch_add(1, Ordering::Relaxed) > 0;
+            let step = if of_leader { leader(step)? } else { step };
             let of_here = here(&step.thing);
             Ok(SqlStatement::new(
                 r#"insert or replace into "steps"
@@ -144,6 +145,16 @@ fn schema_failing_from(last: usize) -> SchemaBuilder {
                 ],
             ))
         })
+}
+
+/// [`schema`], whose leader makes other rows of the first event than the
+/// session did. LiveStore then shuts the session, which keeps the event as
+/// waiting, and ends the leader with no cause.
+fn schema_that_shuts_its_session() -> SchemaBuilder {
+    schema_whose_leader(|step| {
+        let words = "other words".to_string();
+        Ok(Stepped { words, ..step })
+    })
 }
 
 /// Whether the events of `thing` stand on commit.

@@ -487,7 +487,7 @@ Where the tables of the thing's own store applied events under a request's id, w
 
 ### Requirement: A repeat takes its turn after the first
 
-A request that comes again while the first waits, or while the first's events wait for the order, SHALL take its own turn in the thing's queue. Its answer SHALL wait for what the first's answer waits for, and until the leader holds the first's events. While the leader does not hold them, weir SHALL wait longer before each look at the thing's state, up to 100 milliseconds. Where the first's events fell, the first SHALL be decided again before the repeat.
+A request that comes again while the first waits, or while the first's events wait for the order, SHALL take its own turn in the thing's queue. Its answer SHALL wait for what the first's answer waits for, and until the leader holds the first's events. While it does not, weir SHALL wait longer before each look at the state, up to 100 milliseconds, and after 30 seconds the repeat SHALL fail with words that say so. Where the first's events fell, the first SHALL be decided again before the repeat.
 
 #### Scenario: Two requests with one id at once
 - **WHEN** two callers make a request with the same id at one time
@@ -500,6 +500,10 @@ A request that comes again while the first waits, or while the first's events wa
 #### Scenario: A repeat while the leader stalls
 - **WHEN** the leader does not write a request's event for half a second, and the request comes again with the same id
 - **THEN** weir looks at the thing's state no more often than its waits allow, and answers with the event once the leader holds it
+
+#### Scenario: A leader that never holds the event
+- **WHEN** the leader never writes a request's event, the request comes again, and another message of the thing follows
+- **THEN** after 30 seconds the repeat fails and says that the leader did not hold the commit, and the other message has its turn
 
 #### Scenario: A repeat while the order is open
 - **WHEN** the object holds the push of a request's event, and the request comes again with the same id
@@ -523,7 +527,7 @@ Where a request was refused, failed, or was answered with no event, the thing's 
 
 ### Requirement: A request waits for the host's leader only for its own thing
 
-Where a request's id has no event in the thing's own store, and the leader of the host's own store may lack an event that the queues wrote there for that thing, or one that waited there as the queues opened, weir SHALL decide the request only once the leader holds that event. Where that leader has stopped, the request SHALL fail with the words of the stop. No request SHALL wait for an event that these queues wrote there for another thing.
+Where a request's id has no event in the thing's own store, and the leader of the host's own store may lack an event that the queues wrote there for that thing, or one that waited there as the queues opened, weir SHALL decide the request only once the leader holds that event. Where that leader has stopped, or still may lack the event after 30 seconds, the request SHALL fail with words that say so. No request SHALL wait for an event that these queues wrote there for another thing.
 
 #### Scenario: A repeat before the host's leader holds the event
 - **WHEN** a request that writes to the host's own store alone fails since the host's leader did not write its event in time, and comes again with the same id
@@ -536,6 +540,10 @@ Where a request's id has no event in the thing's own store, and the leader of th
 #### Scenario: A repeat after the host's leader stopped
 - **WHEN** the host's leader stops while it lacks such an event, the request comes again, and the end of an act of the thing comes after it
 - **THEN** the caller gets a failure with the words of the stop, and the end is recorded
+
+#### Scenario: A repeat after the host's store ended with no cause
+- **WHEN** LiveStore shuts the session of the host's store while such an event waits, and names no cause, and the request comes again before the end of an act of the thing
+- **THEN** after 30 seconds the caller gets a failure that says that the leader did not hold the commit in that time, and the end is recorded
 
 #### Scenario: An event of another thing waits
 - **WHEN** the host's leader lacks an event of the thing `a`, and a request of the thing `b` comes

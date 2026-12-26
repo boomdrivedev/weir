@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use livestore_schema::EventInput;
 use tokio::sync::{mpsc, oneshot, watch, Notify};
+use tokio::time::Instant;
 
 use super::confirm::Turned;
 use super::follow::Follower;
@@ -293,6 +294,14 @@ pub(super) struct Looked<D: Decide, T> {
     /// The thing's events that the state held and that waited for their
     /// place in the cloud's order, in order.
     pub(super) rests: Vec<(Known, D::Event)>,
+}
+
+/// Why a look at a thing has to come again.
+enum Again {
+    /// The tables were torn.
+    Torn,
+    /// The leader of this store may lack an event that a request rests on.
+    Unheld(Arc<OpenStore>),
 }
 
 /// Why a look at a thing gave nothing.
@@ -1117,8 +1126,13 @@ impl<D: Decide> Engine<D> {
     /// the tables applied each group of events in `asks`, and says which of the
     /// thing's events the state held that wait for their place in the cloud's
     /// order. Where `asked` is a request's id, `read` gets the events that the
-    /// tables applied under it too, read with the state. Gives the words of why the state did not read, or of a panic. A
-    /// stop ends its waits for the tables, but no read that began.
+    /// tables applied under it too, read with the state. Gives the words of why
+    /// the state did not read, or of a panic. A stop ends its waits for the
+    /// tables, but no read that began.
+    ///
+    /// A request's wait for a store's leader to hold an event ends after
+    /// [`OpenStore::answered_within`] with the words of a commit that was not
+    /// held in time, since a store can end with no cause named, and then never holds it.
     pub(super) async fn look<T, F>(
         self: &Arc<Self>,
         thing: &D::Thing,
@@ -1135,6 +1149,7 @@ impl<D: Decide> Engine<D> {
     {
         let (asks, read) = (Arc::new(asks), Arc::new(read));
         let mut wait = LOOKS_AGAIN_AFTER;
+        let mut unheld_since = None;
         loop {
             self.follows().await?;
             let (engine, thing) = (self.clone(), thing.clone());
@@ -1144,8 +1159,15 @@ impl<D: Decide> Engine<D> {
                 .core_caught(move |_| engine.looks(&thing, &asks, asked.as_deref(), &*read))
                 .await
                 .map_err(|panic| panicked(&panic))??;
-            if let Some(looked) = looked {
-                return Ok(looked);
+            match looked {
+                Ok(looked) => return Ok(looked),
+                Err(Again::Torn) => unheld_since = None,
+                Err(Again::Unheld(store)) => {
+                    let since = unheld_since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= store.answered_within() {
+                        return Err(Unread::Failed(store.unheld().to_string()));
+                    }
+                }
             }
             if !self.sleeps(wait).await {
                 return Err(Unread::Stops);
@@ -1154,22 +1176,22 @@ impl<D: Decide> Engine<D> {
         }
     }
 
-    /// One look at the state of `thing`, or none where it has to look again:
+    /// One look at the state of `thing`, or why it has to look again:
     /// where the tables were torn ([`Engine::untorn`]), and where they hold the
     /// events of the request `asked` and the leader may not, since a stop
     /// would still lose those. The state of a request that has no such events
     /// can hold what an earlier ask of it wrote to the host's own store, so
     /// there it looks again too while that store's leader may lack an event of
     /// `thing`, or one that waited as the queues opened. It waits for no other
-    /// thing's, on which the request does not rest, and fails where that leader
-    /// has stopped. `read` gets a state that is whole, and once.
+    /// thing's, on which the request does not rest where the tool keeps to what
+    /// [`Records::state`] says, and fails where that leader has stopped. `read` gets a state that is whole, and once.
     fn looks<T>(
         &self,
         thing: &D::Thing,
         asks: &[Vec<D::Event>],
         asked: Option<&str>,
         read: &Reads<D, T>,
-    ) -> Result<Option<Looked<D, T>>, String> {
+    ) -> Result<Result<Looked<D, T>, Again>, String> {
         let on_sync = self.store.syncs() && self.records.confirm(thing) == Confirm::OnSync;
         let seen = self.untorn(on_sync, |tables, before| {
             let applied = || {
@@ -1203,21 +1225,21 @@ impl<D: Decide> Engine<D> {
             Ok((state, applied, answered, rests.collect()))
         })?;
         let Some((state, applied, answered, rests)) = seen else {
-            return Ok(None);
+            return Ok(Err(Again::Torn));
         };
         // Asked after the events were read, so where none waits, the leader
         // holds them.
         if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
-            return Ok(None);
+            return Ok(Err(Again::Unheld(self.store.clone())));
         }
         if asked.is_some() && answered.is_empty() {
             if let Some(host) = &self.host {
                 if self.lacks(host, thing)? {
-                    return Ok(None);
+                    return Ok(Err(Again::Unheld(host.clone())));
                 }
             }
         }
-        Ok(Some(Looked {
+        Ok(Ok(Looked {
             found: read(self, &state, &applied, answered)?,
             on_sync,
             rests,

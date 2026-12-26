@@ -205,7 +205,10 @@ pub trait Records<D: Decide>: Send + Sync + 'static {
     /// `tables` are those of the thing's own store alone. A tool that writes
     /// to the host's own store with [`Decision::write_on_host`] reads that
     /// store here itself, since only then does the state hold what an earlier
-    /// decision wrote there, and a repeat change nothing.
+    /// decision wrote there, and a repeat change nothing. Of that store it
+    /// reads only what decisions on `thing` wrote: a request waits until the
+    /// store's leader holds those events, and not those of other things, so a
+    /// stop could still lose another thing's fact that the state held.
     fn state(&self, tables: &Tables, thing: &D::Thing) -> Result<D::State, String>;
 
     /// The store's input of `event`.

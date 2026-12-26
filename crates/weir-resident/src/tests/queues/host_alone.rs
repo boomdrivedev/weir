@@ -2,7 +2,7 @@
 //! this computer and starts nothing (resident-queues).
 
 use super::super::commit::hold_database;
-use super::both_stores::{hosts, with_host};
+use super::both_stores::{hosts, hosts_of, with_host};
 use super::*;
 use crate::kit::{self, Setup};
 use crate::queues::Unanswered;
@@ -250,23 +250,56 @@ async fn notes_unheld(tool: &Tool, host: &OpenStore, thing: &str, id: &str) {
 /// The session keeps the event for ever, as no leader takes it any more.
 #[test]
 fn a_repeat_after_the_hosts_leader_stopped() {
-    with_stores_of(schema_failing_from(1), |store, host, tasks| async move {
-        let mut tool = reads_both(&store, &host, &tasks).await;
-        let begin = tool.answers("here-a", Ask::Begin(act("push-1")));
-        answered(begin).await.unwrap();
+    let fails = |_| {
+        let words = "the leader's materializer fails".to_string();
+        Err(MaterializeError::Other(words))
+    };
+    with_stores_of(
+        schema_whose_leader(fails),
+        |store, host, tasks| async move {
+            let mut tool = reads_both(&store, &host, &tasks).await;
+            let begin = tool.answers("here-a", Ask::Begin(act("push-1")));
+            answered(begin).await.unwrap();
+            let run = tool.run().await;
+            let first = answered(tool.answers_as("here-a", "look-1", exited())).await;
+            let cause = "the leader's materializer fails";
+            assert!(failed(first).contains(cause));
+            assert!(host.session_waits().unwrap(), "the event waits");
+            let again = tool.answers_as("here-a", "look-1", exited());
+            run.done("pushed");
+            let words = failed(answered(again).await);
+            assert!(words.contains(cause), "{words}");
+            let ended = || tool.steps("here-a").contains(&step("ended", "pushed"));
+            until(ended, "the end of the act").await;
+            let other = answered(tool.answers("here-b", Ask::Count)).await;
+            assert_eq!(other.unwrap().len(), 1);
+        },
+    );
+}
+
+/// No cause is named, so only the bound ends the wait.
+#[test]
+fn a_repeat_after_the_hosts_session_shut_itself() {
+    kit::run(Setup::default(), |kit| async move {
+        let host = hosts_of(&kit, schema_that_shuts_its_session()).await;
+        let mut tool = reads_both(&kits(&kit).await, &host, kit.tasks()).await;
+        // The bound passes on the act's clock too.
+        let push = Act::new("push-1", HELD_WITHIN * 10, Job::Answer);
+        tool.ask("here-a", Ask::Begin(push)).await.unwrap();
         let run = tool.run().await;
-        let first = answered(tool.answers_as("here-a", "look-1", exited())).await;
-        let cause = "the leader's materializer fails";
-        assert!(failed(first).contains(cause));
+        failed(tool.ask_as("here-a", "look-1", exited()).await);
         assert!(host.session_waits().unwrap(), "the event waits");
+        assert!(host.stopped().is_none(), "a cause is named");
+        let began = tokio::time::Instant::now();
         let again = tool.answers_as("here-a", "look-1", exited());
         run.done("pushed");
-        let words = failed(answered(again).await);
-        assert!(words.contains(cause), "{words}");
-        let ended = || tool.steps("here-a").contains(&step("ended", "pushed"));
-        until(ended, "the end of the act").await;
-        let other = answered(tool.answers("here-b", Ask::Count)).await;
-        assert_eq!(other.unwrap().len(), 1);
+        let words = failed(again.await.unwrap());
+        assert_eq!(words, host.unheld().to_string());
+        assert!(began.elapsed() >= HELD_WITHIN);
+        tool.queues.idle().await;
+        assert!(tool.steps("here-a").contains(&step("ended", "pushed")));
+        let third = tool.ask_as("here-a", "look-1", exited()).await;
+        assert_eq!(failed(third), words, "the event is noted no more");
     });
 }
 
