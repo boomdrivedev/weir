@@ -124,8 +124,11 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use futures::stream::BoxStream;
 use futures::StreamExt;
 use livestore::adapter::InMemoryAdapter;
+#[cfg(test)]
+use livestore::session::PullFn;
 use livestore::{create_store, ClientSession, PullItem, Store, StoreOptions};
 use livestore_core::{Event, Payload, SeqNum, SyncState};
 use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
@@ -199,11 +202,6 @@ pub const HELD_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long shutdown waits for a commit that is being written to end.
 pub const COMMIT_ENDS_WITHIN: Duration = Duration::from_secs(5);
-
-/// How often a commit looks again at the store's session while the leader
-/// holds its events and the session, which follows the leader in the
-/// process with no event of its own, does not yet.
-pub(crate) const FOLLOWS_EVERY: Duration = Duration::from_millis(1);
 
 /// How long shutdown waits for LiveStore to release the store's databases
 /// and its lock on the event log, and how long an opening waits for that
@@ -833,6 +831,10 @@ pub struct Opening {
     /// the leader takes an event between the two.
     #[cfg(test)]
     pub(crate) between: Option<Between>,
+    /// While it holds true, a test has the store's session take nothing
+    /// from its leader, so that the session stays behind.
+    #[cfg(test)]
+    pub(crate) behind: Option<watch::Receiver<bool>>,
 }
 
 /// The event of a tool's store that records the events that a restored
@@ -893,6 +895,8 @@ impl Opening {
             lost: None,
             #[cfg(test)]
             between: None,
+            #[cfg(test)]
+            behind: None,
         }
     }
 
@@ -941,6 +945,8 @@ pub struct OpenStore {
     principal: Option<String>,
     health: Option<HealthSources>,
     parts: Parts,
+    /// It changes after each change of the session's sync state.
+    moves: watch::Receiver<()>,
     shut: CancellationToken,
     ended: watch::Receiver<Ended>,
     /// The store's halt, set at its shut, which ends each of its calls.
@@ -1029,32 +1035,23 @@ pub(crate) struct LedgerSide<'a> {
     pub(crate) shut: &'a CancellationToken,
 }
 
-/// How often a wait for the store's copy looks again at its session while
-/// the leader holds the object's head and the session, which follows the
-/// leader in the process with no event of its own, does not yet.
-const SESSION_FOLLOWS_EVERY: Duration = Duration::from_millis(10);
-
 impl HealthSources {
-    /// The number of the last of the object's events that the copy holds,
-    /// and that the leader holds. While the store is open, the copy's is the
-    /// one that its session holds in the tables that the tool reads, which
-    /// follows the leader's, and never past it; after its shut, it is the
-    /// leader's last.
-    fn copy_heads(&self, held: &Parts) -> (i64, i64) {
+    /// The number of the last of the object's events that the copy holds.
+    /// While the store is open, it is the one that its session holds in the
+    /// tables that the tool reads, which follows the leader's, and never
+    /// past it; after its shut, it is the leader's last.
+    fn copy_head(&self, held: &Parts) -> i64 {
         let leader = self.states.borrow().upstream_head.global;
         let session = parts(held)
             .as_ref()
             .map(|(store, _)| store.sync_processor().sync_state().upstream_head.global);
-        (
-            session.map_or(leader, |session| session.min(leader)),
-            leader,
-        )
+        session.map_or(leader, |session| session.min(leader))
     }
 
     /// The health now, `connected` where the store's shut has not begun.
     fn cloud(&self, connected: bool, held: &Parts) -> CloudSync {
         let waiting = self.states.borrow().pending.len();
-        let (copy, _) = self.copy_heads(held);
+        let copy = self.copy_head(held);
         self.memory
             .cloud(connected && *self.connected.borrow(), waiting, copy)
     }
@@ -1214,7 +1211,11 @@ pub(crate) async fn open_with(
             let hold = synced.as_ref().map(|synced| synced.holding.hold.clone());
             head_read_after(between, booted.clone(), hold)
         }),
-        client_session: Some(Arc::new(at_its_tables(unread.clone()))),
+        client_session: Some(Arc::new(at_its_tables(
+            unread.clone(),
+            #[cfg(test)]
+            opening.behind,
+        ))),
         ..InMemoryAdapter::default()
     }
     .build();
@@ -1245,10 +1246,13 @@ pub(crate) async fn open_with(
         source: synced.source,
         holding: synced.holding,
     });
+    let changes = store.sync_processor().sync_state_changes();
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
     let turn = Turn::default();
     let (ended_tx, ended) = watch::channel(None);
+    let (moves_tx, moves) = watch::channel(());
+    tasks.spawn(tell_moves(changes, moves_tx, ended.clone()));
     tasks.spawn(end(
         parts.clone(),
         turn.clone(),
@@ -1271,6 +1275,7 @@ pub(crate) async fn open_with(
         principal,
         health,
         parts,
+        moves,
         shut,
         ended,
         halt,
@@ -1307,6 +1312,7 @@ pub(crate) async fn open_with(
 /// read, `unread` keeps why, and the opening is refused.
 fn at_its_tables(
     unread: Arc<Mutex<Option<String>>>,
+    #[cfg(test)] behind: Option<watch::Receiver<bool>>,
 ) -> impl Fn(ClientSession) -> ClientSession + Send + Sync {
     move |mut session| {
         match session.sqlite_db.with_conn(state::head) {
@@ -1314,6 +1320,8 @@ fn at_its_tables(
             Err(error) => *unread.lock().expect("the head's slot") = Some(error.to_string()),
         }
         let pull = session.leader_thread.pull.clone();
+        #[cfg(test)]
+        let pull = held_while(behind.clone(), pull);
         session.leader_thread.pull = Arc::new(move |cursor| {
             pull(cursor)
                 .map(move |item| item.map(|item| after(cursor, item)))
@@ -1321,6 +1329,26 @@ fn at_its_tables(
         });
         session
     }
+}
+
+/// `pull`, each of whose items waits while `behind` holds true.
+#[cfg(test)]
+fn held_while(behind: Option<watch::Receiver<bool>>, pull: PullFn) -> PullFn {
+    let Some(behind) = behind else {
+        return pull;
+    };
+    Arc::new(move |cursor| {
+        let behind = behind.clone();
+        pull(cursor)
+            .then(move |item| {
+                let mut behind = behind.clone();
+                async move {
+                    let _ = behind.wait_for(|behind| !behind).await;
+                    item
+                }
+            })
+            .boxed()
+    })
 }
 
 /// `item`, where it advances the session, without the events at `cursor`
@@ -1460,11 +1488,13 @@ impl OpenStore {
         };
         let mut object = sources.memory.object_head();
         let mut states = sources.states.clone();
+        let mut moves = self.moves();
         let reached = async {
             loop {
                 let object_head = *object.borrow_and_update();
                 states.borrow_and_update();
-                let (copy, leader) = sources.copy_heads(&self.parts);
+                moves.borrow_and_update();
+                let copy = sources.copy_head(&self.parts);
                 let heads = Heads {
                     object: object_head,
                     copy,
@@ -1472,7 +1502,6 @@ impl OpenStore {
                 if heads.caught_up() {
                     return;
                 }
-                let follows = object_head.is_some_and(|head| leader >= head);
                 // The memory and the leader's state outlive the wait; where
                 // the leader is gone, the copy moves no more, and the shut
                 // that took it ends the wait.
@@ -1483,7 +1512,7 @@ impl OpenStore {
                         self.shut.cancelled().await;
                         return;
                     },
-                    () = tokio::time::sleep(SESSION_FOLLOWS_EVERY), if follows => {}
+                    () = moved(&mut moves) => {}
                 }
             }
         };
@@ -1571,6 +1600,13 @@ impl OpenStore {
     /// store open, or none once the store's shut has begun.
     pub(crate) fn states(&self) -> Option<watch::Receiver<SyncState>> {
         self.led().map(|(_, leader)| leader.sync_state())
+    }
+
+    /// A receiver that changes after each change of the session's sync state,
+    /// for [`moved`]. A wait marks it as seen before it reads the state, so
+    /// that it misses no change. It holds no part of the store open.
+    pub(crate) fn moves(&self) -> watch::Receiver<()> {
+        self.moves.clone()
     }
 
     /// Why the leader stopped, once it has, which holds no part of the
@@ -1729,6 +1765,7 @@ impl CheckedEvents<'_, EventInput> {
             return Err(stopped(cause.to_string()));
         }
         let mut states = leader.sync_state();
+        let mut moves = of.moves();
         store
             .commit(self.into_events())
             .map_err(|error| CommitError::Refused {
@@ -1748,19 +1785,18 @@ impl CheckedEvents<'_, EventInput> {
         // the cloud's events came in between and moved their numbers.
         let held = timeout(HELD_WITHIN, async {
             loop {
-                let leads = states.borrow_and_update().local_head;
-                let session = store.sync_processor().sync_state();
-                if session.pending.is_empty() {
+                states.borrow_and_update();
+                moves.borrow_and_update();
+                if store.sync_processor().sync_state().pending.is_empty() {
                     return Ok(());
                 }
                 if let Some(cause) = causes.borrow_and_update().as_ref() {
                     return Err(cause.to_string());
                 }
-                let follows = leads.is_greater_than_or_equal(&session.local_head);
                 let gone = tokio::select! {
                     changed = states.changed() => changed.is_err(),
                     changed = causes.changed() => changed.is_err(),
-                    () = tokio::time::sleep(FOLLOWS_EVERY), if follows => false,
+                    () = moved(&mut moves) => false,
                 };
                 if gone {
                     return Err("its leader is gone".to_string());
@@ -1891,12 +1927,17 @@ impl OpenStore {
         // The events are written, so their numbers are the answer though
         // the session does not follow in time.
         if let Some(end) = pushed.last() {
+            let mut moves = self.moves();
             let _ = timeout_at(deadline, async {
-                while !self.shut.is_cancelled()
-                    && !store.is_shutdown()
-                    && end.is_greater_than(&store.sync_processor().sync_state().local_head)
-                {
-                    tokio::time::sleep(FOLLOWS_EVERY).await;
+                loop {
+                    moves.borrow_and_update();
+                    if !end.is_greater_than(&store.sync_processor().sync_state().local_head) {
+                        return;
+                    }
+                    tokio::select! {
+                        () = self.shut.cancelled() => return,
+                        () = moved(&mut moves) => {}
+                    }
                 }
             })
             .await;
@@ -2278,6 +2319,38 @@ async fn moves_from(
     })
     .await
     .map_err(|_| CommitAtError::Busy)
+}
+
+/// Marks `moves` as changed after each of `changes`, the session's sync
+/// states, until the store's shutdown has `ended`. LiveStore gives them in
+/// one queue, each to one reader, so this task is its only reader and each
+/// wait on the session has a receiver of its own. It lasts through the
+/// shutdown, since a commit that is being written then still waits for the
+/// session.
+async fn tell_moves(
+    mut changes: BoxStream<'static, SyncState>,
+    moves: watch::Sender<()>,
+    mut ended: watch::Receiver<Ended>,
+) {
+    loop {
+        tokio::select! {
+            _ = ended.wait_for(Option::is_some) => return,
+            change = changes.next() => match change {
+                Some(_) => moves.send_replace(()),
+                None => return,
+            },
+        }
+    }
+}
+
+/// Returns once the session's sync state has changed since `moves` was last
+/// marked as seen. Where the store's shutdown has ended, the session moves
+/// no more and this never returns: the store's shut, or its leader's end,
+/// ends the caller's wait.
+pub(crate) async fn moved(moves: &mut watch::Receiver<()>) {
+    if moves.changed().await.is_err() {
+        std::future::pending::<()>().await;
+    }
 }
 
 /// The task that owns the shutdown of the store led in `folder`. It waits

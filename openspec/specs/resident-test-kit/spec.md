@@ -41,6 +41,10 @@ A kit SHALL open a store of the schema that the test gives, with the store as th
 - **WHEN** a kit's test opens a store
 - **THEN** the store's tables hold `build` with no row, whose column `name` has the default `revision kit, built by the kit`
 
+#### Scenario: A commit from inside a core call
+- **WHEN** a core call of a kit's test commits an event to a store, and the store's leader holds the event before the store's session follows
+- **THEN** the commit returns once the session has followed, though the paused clock stands still until the core call ends
+
 ### Requirement: A kit fakes the child call with a script
 
 A kit SHALL give a fake of the child call that answers each call by the program, the arguments and the answer that the test scripts. The fake SHALL start no process, and SHALL keep each call for the test to read. A call that the test did not script SHALL fail, naming the program and its arguments.

@@ -21,6 +21,8 @@ use crate::store::{Build, Folders};
 #[cfg(feature = "kit")]
 mod ahead;
 mod backend;
+#[cfg(feature = "kit")]
+mod behind;
 mod build;
 #[cfg(feature = "kit")]
 mod caught_up;

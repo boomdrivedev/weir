@@ -12,7 +12,7 @@
 use livestore_core::{Event, SeqNum, SyncState};
 use serde_json::Value;
 
-use crate::store::{OpenStore, FOLLOWS_EVERY};
+use crate::store::{moved, OpenStore};
 use crate::wait::Ended;
 
 /// An event as the wait knows it: its name and its arguments.
@@ -132,13 +132,17 @@ impl OpenStore {
     pub(crate) async fn follows(&self) -> Result<(), Ended> {
         let head = self.states().ok_or(Ended::Shut)?.borrow().local_head;
         let ending = self.ending();
-        while !self.at(head)? {
+        let mut moves = self.moves();
+        loop {
+            moves.borrow_and_update();
+            if self.at(head)? {
+                return Ok(());
+            }
             tokio::select! {
                 () = ending.cancelled() => return Err(Ended::Shut),
-                () = tokio::time::sleep(FOLLOWS_EVERY) => {}
+                () = moved(&mut moves) => {}
             }
         }
-        Ok(())
     }
 
     /// Whether the session holds events that the leader does not hold yet, as
