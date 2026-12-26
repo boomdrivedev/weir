@@ -1673,8 +1673,9 @@ impl OpenStore {
     /// makes none by itself, and the tool asks only when it needs the answer.
     ///
     /// The ask waits at most `within`, and ends at the store's shut
-    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds). A failure
-    /// leaves the store open.
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds), with the
+    /// cause where LiveStore shut it by itself ([`HostsError::Closed`]). A
+    /// failure leaves the store open.
     pub async fn connected_hosts(&self, within: Duration) -> Result<ConnectedHosts, HostsError> {
         let (sources, origin) = match (&self.health, &self.backend) {
             (Some(sources), Backend::Cloud { origin, .. } | Backend::Given { origin, .. }) => {
@@ -1686,20 +1687,27 @@ impl OpenStore {
                 })
             }
         };
-        if self.shut.is_cancelled() {
-            return Err(HostsError::Shut {
+        let shut = || match self.closed() {
+            Some(closed) => HostsError::Closed(closed.clone()),
+            None => HostsError::Shut {
                 store: self.id.clone(),
-            });
+            },
+        };
+        if self.shut.is_cancelled() {
+            return Err(shut());
         }
-        hosts::ask(
+        let asked = hosts::ask(
             &self.id,
             origin,
             &sources.source,
             &sources.memory,
             &self.halt,
             within,
-        )
-        .await
+        );
+        asked.await.map_err(|error| match error {
+            HostsError::Shut { .. } => shut(),
+            error => error,
+        })
     }
 
     /// The connection of the store's sync that stands now, or none, on a

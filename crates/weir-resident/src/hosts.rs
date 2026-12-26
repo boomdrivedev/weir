@@ -46,6 +46,7 @@ use weir_attach::{
 };
 use weir_bounded::{grouped, Halt, Stopped};
 
+use crate::closed::Closed;
 use crate::health::Memory;
 use crate::sync::{token_of, Hold, TokenSource};
 
@@ -122,6 +123,8 @@ pub enum HostsError {
         /// The store's id.
         store: String,
     },
+    /// LiveStore shut the store by itself, before the ask or while it waited.
+    Closed(Closed),
 }
 
 impl fmt::Display for HostsError {
@@ -143,6 +146,7 @@ impl fmt::Display for HostsError {
                 f,
                 "the store {store} is shut, so it does not say who is connected to it"
             ),
+            HostsError::Closed(closed) => closed.fmt(f),
         }
     }
 }
