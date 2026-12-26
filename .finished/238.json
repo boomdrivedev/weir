@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 238,
+  "branch": "bolt/weirs-tree-grows-one-event-at-a-time",
+  "head": "1c2f2fa9de59948c9e9e41bb1587490874bd1f5e",
+  "from": {
+    "agent": "change/weir-gives-the-edge-that-a-stores-tree-grows-from",
+    "worktree": "change/weir-gives-the-edge-that-a-stores-tree-grows-from",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/change--weir-gives-the-edge-that-a-stores-tree-grows-from",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-26T18:10:23Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "86390e47791bf0d07a928ff69d20b41bed423d95",
+    "on": "b3a12ed09e39a29def2a326c390894f74bc5ea65",
+    "submissions": [
+      238
+    ]
+  },
+  "result": "passed",
+  "landed_as": "9e99f78655ac6f0a7a76c9d9b0b4e6ace193ebcf",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 534000,
+  "span": "00-33478f2ef525df8bd899e93c502ee0e8-6bb8cd6b6712cb51-01"
+}

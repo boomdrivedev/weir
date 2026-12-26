@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/weirs-tree-grows-one-event-at-a-time",
+  "log": "sluice/log@1",
+  "base": "9e99f78655ac6f0a7a76c9d9b0b4e6ace193ebcf",
+  "verified": true,
+  "covered_by": {
+    "at": "9e99f78655ac6f0a7a76c9d9b0b4e6ace193ebcf",
+    "result": "passed",
+    "ran": 4,
+    "replayed": 99
+  },
+  "window": 4,
+  "next_place": 5,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "9e99f78655ac6f0a7a76c9d9b0b4e6ace193ebcf",
+  "made_from": "main",
+  "kept": "2026-12-26T18:19:28Z",
+  "pool_starts": {
+    "forge": [
+      6,
+      4,
+      4
+    ]
+  }
+}
