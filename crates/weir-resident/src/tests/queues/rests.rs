@@ -91,7 +91,7 @@ fn a_second_begin_of_an_act_whose_begin_fell() {
         tool.queues.idle().await;
         assert!(tool.no_run(), "the act ran twice");
         assert_eq!(
-            tool.steps.seen(),
+            tool.steps.seen_but_news(),
             [
                 "a: begin push-1",
                 "a: begin push-1",
@@ -276,7 +276,10 @@ impl Records<Steps> for Cut {
                 .steps
                 .is_empty()
             {
-                return Ok(State { steps: Vec::new() });
+                return Ok(State {
+                    steps: Vec::new(),
+                    waiting: Vec::new(),
+                });
             }
             std::thread::sleep(Duration::from_millis(1));
         }

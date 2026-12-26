@@ -34,7 +34,13 @@
 //!   happened
 //!   (an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated).
 //! - **News** wakes a queue and holds no fact
-//!   (news-from-outside-wakes-a-tool-and-decides-nothing).
+//!   (news-from-outside-wakes-a-tool-and-decides-nothing). An event of this
+//!   host's that gets its place in the cloud's order is news of its thing, and
+//!   the function's state is told which of them still wait
+//!   ([`Decide::still_wait`]).
+//! - **A thing whose events do not read** waits alone, with its later events
+//!   behind the one that failed, and [`Queues::waiting`] names it. The log
+//!   goes on for every other thing.
 //! - **When an event stands** is the tool's word for each thing
 //!   ([`Confirm`]): at its commit, or once the cloud has ordered it. weir
 //!   answers and acts only on what stands, and decides a message again

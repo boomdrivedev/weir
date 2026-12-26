@@ -72,6 +72,26 @@ impl OpenStore {
         })
     }
 
+    /// Each event that the store's tables hold and that waits for its place at
+    /// this call, those that the leader does not hold yet among them, or none
+    /// once the store's shut has begun. A store with no backend has none.
+    pub(crate) fn waiting(&self) -> Option<Vec<Event>> {
+        if !self.syncs() {
+            return Some(Vec::new());
+        }
+        // The session first, as an event goes from there to the leader.
+        let session = self.store()?.sync_processor().sync_state().pending;
+        let mut waiting = self.ahead()?.pending;
+        let held = waiting.len();
+        for event in session {
+            let known = (event.name.clone(), event.args.clone());
+            if !waiting[..held].iter().any(|other| is(other, &known)) {
+                waiting.push(event);
+            }
+        }
+        Some(waiting)
+    }
+
     /// Returns once each event that the store holds at this call has its
     /// place in the order of the store's object, whatever its number is by
     /// then, and the tables that the tool reads have followed. On a store

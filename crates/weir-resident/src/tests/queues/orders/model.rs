@@ -31,6 +31,8 @@ pub(super) struct Run {
     /// The act that it asked to begin though its state holds that act begun
     /// with no end. weir refuses that, so the run writes nothing.
     pub(super) begun: Option<String>,
+    /// The steps that it was told still wait for the order.
+    pub(super) waiting: Vec<String>,
 }
 
 /// The message of a run. All but news name one message.
@@ -165,6 +167,15 @@ pub(super) fn faults(left: &Left) -> Vec<String> {
             let runs: Vec<_> = opening.runs(thing).collect();
             decided_once(&runs, of(thing), &left.log, last, &mut faults);
             in_order(&runs, of(thing), &left.log, &mut faults);
+        }
+    }
+    if let Some(last) = openings.last() {
+        for thing in &things {
+            if let Some((_, run)) = last.runs(thing).last() {
+                if !run.waiting.is_empty() {
+                    faults.push(format!("nothing came after the order: {run:?}"));
+                }
+            }
         }
     }
     news(&openings, &of, &mut faults);

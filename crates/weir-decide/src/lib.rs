@@ -131,6 +131,20 @@ pub trait Decide: Sized + Send + Sync + 'static {
     /// that this leaves out is lost where the tool stops while it runs
     /// (an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated).
     fn unfinished(&self, state: &Self::State) -> Vec<Act<Self::Job>>;
+
+    /// Tells `state` which events of its thing still wait for their place in
+    /// the cloud's order, in order, just before weir hands the state to
+    /// [`Decide::decide`] or [`Decide::unfinished`]. Another writer's event can
+    /// still come before each of them.
+    ///
+    /// Without this, a state says nothing of them. A tool whose function may
+    /// act only on what the cloud ordered keeps them in the state here, and
+    /// has the function hold off while one that matters waits. Once one of
+    /// them has its place, the thing gets [`Message::News`], with a state that
+    /// is told of it no more. On a store with no backend none ever waits.
+    fn still_wait(&self, state: &mut Self::State, waiting: Vec<Self::Event>) {
+        let _ = (state, waiting);
+    }
 }
 
 /// One thing that a queue hands the function.
@@ -159,9 +173,13 @@ pub enum Message<D: Decide> {
     /// Another writer, such as another host, wrote this event, and the state
     /// holds what it changed.
     Stored(D::Event),
-    /// Something outside may have changed. News holds no fact: where a
-    /// decision needs one, the function asks for a [`Decision::read`]
-    /// (news-from-outside-wakes-a-tool-and-decides-nothing).
+    /// Something outside may have changed, or an event of the thing that this
+    /// host wrote got its place in the cloud's order
+    /// ([`Decide::still_wait`]). News holds no fact: where a decision needs
+    /// one, the function asks for a [`Decision::read`]
+    /// (news-from-outside-wakes-a-tool-and-decides-nothing). As an event of
+    /// the function's own brings news too, one that answers each piece of news
+    /// with an event, also where nothing changed, never comes to rest.
     News,
 }
 

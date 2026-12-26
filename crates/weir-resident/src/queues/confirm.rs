@@ -54,6 +54,9 @@ impl<D: Decide> Engine<D> {
         if turned.rests_on().is_none() {
             return self.conclude(thing, turned);
         }
+        if self.state().holds_news(thing, &turned) {
+            return;
+        }
         let act = turned.queued.act().map(|act| act.id());
         let mut waits = vec![self.waits.add(Some(thing), act, Why::Order)];
         if let Ok(decision) = &turned.answer {
@@ -139,7 +142,7 @@ impl<D: Decide> Engine<D> {
     }
 
     /// Whether the tables applied `events` of `thing`, as the tool says.
-    pub(super) async fn asks_applied(
+    async fn asks_applied(
         self: &Arc<Self>,
         thing: &D::Thing,
         events: Vec<D::Event>,

@@ -311,7 +311,63 @@ weir SHALL hand the function each event that another writer's store sent after t
 
 #### Scenario: An event of this host
 - **WHEN** a decision's event gets its place in the cloud's order
-- **THEN** the function gets no message for it
+- **THEN** the function gets no message that holds it, and news of its thing
+
+### Requirement: One thing that does not read holds back no other
+
+Where the tool's words on an event of a thing fail, weir SHALL keep that thing aside with that event and its later ones, SHALL say that it waits and why, and SHALL go on with every other thing. It SHALL try the event again after 1 second, then twice as long each time, at most 60 seconds, for each such thing on its own. Once the event reads, weir SHALL hand on the thing's events in their order, each once. The stop of the queues or the shut of the store SHALL end it.
+
+#### Scenario: Another thing goes on
+- **WHEN** an event of `x` does not read, and later events of `x` and `y` get their place
+- **THEN** the feed and the function get those of `y`, the queues say that `x` waits with the words of why, and once `x` reads its events come in their order, each once
+
+#### Scenario: Two things aside at once
+- **WHEN** an event of `a` does not read, and half a second later one of `b` does not
+- **THEN** each is tried again 1, 3 and 7 seconds after its own first failure, and the one that reads first goes on alone
+
+#### Scenario: A store that shuts while a thing is aside
+- **WHEN** the store shuts while a thing is aside
+- **THEN** the feed ends, and nothing waits
+
+### Requirement: An event that names no thing waits alone
+
+Where the tool's words on an event panic before they give its thing, weir SHALL keep that event alone aside, SHALL say its number in the log and no thing, and SHALL hold back no thing for it, not even its own. Once it reads, weir SHALL hand it on once: before the later events of its thing that are aside, and after those that were handed on.
+
+#### Scenario: An own event that panics before and after its place
+- **WHEN** the words on this host's event panic while it waits for the order and once it has its place, and then read
+- **THEN** the queues say one wait, with the event's number and no thing, events of other things go on, and the feed gives the event once
+
+#### Scenario: An event of a thing that is aside
+- **WHEN** the words on an event panic, a later event of the same thing does not read, and then both read
+- **THEN** the first is handed on before the later one
+
+### Requirement: The function is told which events still wait
+
+Before each decision weir SHALL tell the state which events of the thing still wait for the cloud's order, in their order, whether the thing's events stand on commit or on sync. It SHALL name none that has its place, and none on a store with no backend. A tool that has no use for this SHALL need no code for it.
+
+#### Scenario: A decision while an event waits
+- **WHEN** the object holds the push of a thing's event, and another request of the thing comes
+- **THEN** the function gets the request with a state that is told of that event, and of no event of another thing
+
+#### Scenario: A store with no backend
+- **WHEN** a request of a thing follows another on a store with no backend
+- **THEN** the state is told of no event that waits
+
+### Requirement: An own event that gets its place is news
+
+Once an event that this host wrote after the queues opened, or that waited then, has its place in the cloud's order, weir SHALL hand its thing news, whether the thing's events stand on commit or on sync, with a state that is not told of that event. The news SHALL hold no fact. News that waits SHALL take it in. On a store with no backend, where no event waits, weir SHALL hand over no such news.
+
+#### Scenario: The place of one event
+- **WHEN** the object takes the push of a thing's one event, on commit or on sync
+- **THEN** the function gets news of the thing once, with a state that is told of no event that waits
+
+### Requirement: News that waits already is not added again
+
+Where news decided nothing and rests on events that wait for the order, and earlier news of the thing waits for each of them, weir SHALL keep the earlier news alone. Where one of the events fell, weir SHALL hand that news to the function again.
+
+#### Scenario: Three pieces of news on one event that waits
+- **WHEN** the function gets three pieces of news that decide nothing while a request's event waits for the order
+- **THEN** the queues say two waits, the request's and one of news
 
 ### Requirement: An act counts only against a limit that it names
 

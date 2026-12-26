@@ -2,6 +2,7 @@
 //! turn, which reads the state, asks the function and writes its events.
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -123,6 +124,21 @@ impl<D: Decide> State<D> {
     /// The first turn of `thing` that waits for the order.
     pub(super) fn first_on(&self, thing: &D::Thing) -> Option<&Turned<D>> {
         self.unconfirmed.get(thing)?.front()
+    }
+
+    /// Whether `turned` is news that decided nothing, and earlier news of
+    /// `thing` waits for each event that it rests on. That news is decided
+    /// again where one of them falls, so it stands for this one too.
+    pub(super) fn holds_news(&self, thing: &D::Thing, turned: &Turned<D>) -> bool {
+        let nothing = (turned.answer.as_ref()).is_ok_and(|decision| decision.steps().is_empty());
+        let takes_in = |earlier: &Turned<D>| {
+            let mut rests = turned.rests.iter();
+            earlier.queued.is_news()
+                && earlier.last.is_none()
+                && rests.all(|(known, _)| earlier.rests.iter().any(|(other, _)| other == known))
+        };
+        let mut turns = self.unconfirmed.get(thing).into_iter().flatten();
+        turned.queued.is_news() && nothing && turns.any(takes_in)
     }
 
     /// Takes the first `count` turns of `thing` off those that wait for the
@@ -964,9 +980,11 @@ impl<D: Decide> Engine<D> {
     /// Runs `read` on the state of `thing` on the blocking pool, with whether
     /// the tables applied each group of events in `asks`, and says which of the
     /// thing's events the state held that wait for their place in the cloud's
-    /// order. Where `asked` is a request's id, `read` gets the events that the
-    /// tables applied under it too, read with the state. Gives the words of why the state did not read, or of a panic. A
-    /// stop ends its waits for the tables, but no read that began.
+    /// order, which the state is told of ([`Decide::still_wait`]). Where `asked`
+    /// is a request's id, `read` gets the events that the tables applied under
+    /// it too, read with the state. Gives the words of why the state did not
+    /// read, or of a panic. A stop ends its waits for the tables, but no read
+    /// that began.
     pub(super) async fn look<T, F>(
         self: &Arc<Self>,
         thing: &D::Thing,
@@ -1023,7 +1041,10 @@ impl<D: Decide> Engine<D> {
             let answered = || self.answered(tables, thing, asked);
             if !on_sync {
                 let state = self.records.state(tables, thing)?;
-                return Ok((state, applied()?, answered()?, Vec::new()));
+                let (applied, answered) = (applied()?, answered()?);
+                let waiting = self.of_thing(thing, &self.store.waiting().ok_or_else(shut)?);
+                let waiting = waiting.into_iter().map(|(_, event)| event).collect();
+                return Ok((state, applied, answered, Vec::new(), waiting));
             }
             // An event that the state holds waits before the read of the state
             // or after it, as one can get its place, or come, between the two.
@@ -1042,10 +1063,13 @@ impl<D: Decide> Engine<D> {
                 *held |= after;
             }
             let rests = waiting.into_iter().zip(held);
-            let rests = rests.filter_map(|(waits, held)| held.then_some(waits));
-            Ok((state, applied, answered, rests.collect()))
+            let rests: Vec<_> = rests
+                .filter_map(|(waits, held)| held.then_some(waits))
+                .collect();
+            let waiting = rests.iter().map(|(_, event)| event.clone()).collect();
+            Ok((state, applied, answered, rests, waiting))
         })?;
-        let Some((state, applied, answered, rests)) = seen else {
+        let Some((mut state, applied, answered, rests, waiting)) = seen else {
             return Ok(None);
         };
         // Asked after the events were read, so where none waits, the leader
@@ -1053,6 +1077,7 @@ impl<D: Decide> Engine<D> {
         if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
             return Ok(None);
         }
+        self.decide.still_wait(&mut state, waiting);
         Ok(Some(Looked {
             found: read(self, &state, &applied, answered)?,
             on_sync,
@@ -1123,7 +1148,9 @@ impl<D: Decide> Engine<D> {
             .collect()
     }
 
-    /// Those of `events` that are of `thing`.
+    /// Those of `events` that are of `thing`. One on which the tool's words
+    /// panic names no thing, so it holds back none
+    /// ([`Follower`] says that it waits).
     fn of_thing(
         &self,
         thing: &D::Thing,
@@ -1137,7 +1164,9 @@ impl<D: Decide> Engine<D> {
                     name: event.name.clone(),
                     args: event.args.clone(),
                 };
-                let (of, own) = self.records.stored(&logged)?;
+                let (of, own) = catch_unwind(AssertUnwindSafe(|| self.records.stored(&logged)))
+                    .ok()
+                    .flatten()?;
                 (of == *thing).then_some(((logged.name, logged.args), own))
             })
             .collect()

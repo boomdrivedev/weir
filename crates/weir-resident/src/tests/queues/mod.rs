@@ -41,6 +41,7 @@ use crate::tasks::Tasks;
 
 mod act;
 mod any;
+mod aside;
 mod both_stores;
 mod cause;
 mod feed;
@@ -60,6 +61,7 @@ mod retry;
 mod stop;
 mod stored;
 mod timeout;
+mod told;
 mod turn;
 mod unfinished;
 mod whole;
@@ -216,6 +218,9 @@ fn act(id: &str) -> Act<Job> {
 #[derive(Clone, Default)]
 struct Steps {
     seen: Arc<Mutex<Vec<String>>>,
+    /// The ids of the steps that the state said wait for the order, for each
+    /// of those messages.
+    told: Arc<Mutex<Vec<Vec<String>>>>,
     /// Whether it asks for a retry of an unfinished act, and of one that
     /// timed out.
     retries: bool,
@@ -229,6 +234,8 @@ struct Steps {
 /// What a thing's steps give.
 struct State {
     steps: Vec<Stepped>,
+    /// The ids of those that weir says still wait for the order.
+    waiting: Vec<String>,
 }
 
 impl State {
@@ -290,6 +297,14 @@ impl Steps {
         self.seen.lock().unwrap().clone()
     }
 
+    /// [`Steps::seen`], but for news, which each of the host's own events
+    /// brings at a moment of the order's.
+    fn seen_but_news(&self) -> Vec<String> {
+        let mut seen = self.seen();
+        seen.retain(|words| !words.ends_with(": news"));
+        seen
+    }
+
     /// How many messages it got whose words are `words`.
     fn count(&self, words: &str) -> usize {
         self.seen().iter().filter(|seen| *seen == words).count()
@@ -337,6 +352,7 @@ impl Decide for Steps {
             Message::News => "news".to_string(),
         };
         let words = format!("{thing}: {words}");
+        self.told.lock().unwrap().push(state.waiting.clone());
         self.seen.lock().unwrap().push(words.clone());
         let again = self.count(&words) > 1;
         let request = match message {
@@ -439,6 +455,12 @@ impl Decide for Steps {
                 } else {
                     words
                 };
+                // It writes only what changed, or its own event's news would
+                // have it read and write for ever.
+                let mut facts = state.steps.iter().filter(|step| step.kind == "fact");
+                if kind == "fact" && facts.next_back().is_some_and(|fact| fact.words == words) {
+                    return Ok(decision);
+                }
                 decision.write(step(kind, act.id(), &words))
             }
             Message::Unfinished(act) if self.retries => decision.retry(act.clone()),
@@ -449,6 +471,10 @@ impl Decide for Steps {
 
     fn unfinished(&self, state: &State) -> Vec<Act<Job>> {
         state.open().map(|step| act(&step.act)).collect()
+    }
+
+    fn still_wait(&self, state: &mut State, waiting: Vec<Stepped>) {
+        state.waiting = waiting.into_iter().map(|step| step.id).collect();
     }
 }
 
@@ -495,6 +521,7 @@ impl Records<Steps> for StepRecords {
         )?;
         Ok(State {
             steps: steps_of(rows),
+            waiting: Vec::new(),
         })
     }
 
