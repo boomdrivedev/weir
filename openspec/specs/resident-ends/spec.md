@@ -111,7 +111,7 @@ weir SHALL count the 60 seconds on a clock that stands still while the computer 
 
 ### Requirement: A turn that goes from one bounded step to the next is no hang
 
-Each commit of a turn has a bound of its own. weir SHALL begin the 60 seconds of a turn again when a commit of that turn gets its store's turn and when the commit ends, held in time or not.
+Each commit of a turn has a bound of its own. weir SHALL begin the 60 seconds of a turn again when a commit of that turn begins, when it gets its store's turn and when the commit ends, held in time or not.
 
 #### Scenario: Commits that together take 90 seconds
 - **WHEN** a turn writes to the host's own store and to its thing's, and each commit waits 22 seconds for its store and 23 seconds for the leader to hold it
@@ -135,7 +135,7 @@ Where LiveStore shuts an open store by itself, as where a materializer of it fai
 
 ### Requirement: A closed store ends its turns and its requests at once
 
-Once weir has shut such a store, each request of its queues that waits, and each new one, SHALL fail at once with words that name the store, LiveStore's cause and that the store stays closed until the resident starts again. weir SHALL try no message of it again. A turn that has to write to a closed store of the host SHALL end so too, and a turn that does not need that store SHALL go on.
+Once weir has shut such a store, each request of its queues that waits, and each new one, SHALL fail at once with words that name the store, LiveStore's cause and that the store stays closed until the resident starts again. weir SHALL try no message of it again. A turn that has to write to a closed store of the host SHALL end so too, as SHALL a repeat of a request that was answered before. A turn that does not need that store SHALL go on.
 
 #### Scenario: Requests to the closed store
 - **WHEN** a request waits for its event's place in the cloud's order, the store closes by itself, and a second request comes
@@ -143,7 +143,7 @@ Once weir has shut such a store, each request of its queues that waits, and each
 
 #### Scenario: A closed store of the host
 - **WHEN** the host's own store closes by itself while an act of a thing runs, and the act ends
-- **THEN** the end is recorded in the thing's store, and a request that writes to the host's store fails with the words of that store
+- **THEN** the end is recorded in the thing's store, a request that writes to the thing's store alone gets its events, and one that writes to the host's store fails with the words of that store
 
 ### Requirement: A closed store has one line in the log
 

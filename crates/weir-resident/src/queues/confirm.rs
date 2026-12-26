@@ -176,13 +176,16 @@ impl<D: Decide> Engine<D> {
         events: Vec<D::Event>,
     ) -> Result<bool, String> {
         let (engine, thing) = (self.clone(), thing.clone());
-        self.tasks
-            .core_caught(move |_| {
-                let tables = engine.store.tables().ok_or_else(|| engine.shut())?;
-                engine.records.applied(&tables, &thing, &events)
-            })
-            .await
-            .map_err(|panic| panicked(&panic))?
+        let applied = self.tasks.core_caught(move |_| {
+            let tables = engine.store.tables().ok_or_else(|| engine.shut())?;
+            engine.records.applied(&tables, &thing, &events)
+        });
+        tokio::select! {
+            biased;
+            applied = applied => applied.map_err(|panic| panicked(&panic))?,
+            // Acts can hold each thread for long.
+            () = self.store.closes() => Err(self.shut()),
+        }
     }
 
     /// Says of the first turn of `thing` that waits that it is asked again,

@@ -40,6 +40,10 @@ const LOOKS_AGAIN_AFTER: Duration = Duration::from_millis(1);
 /// disk stalls has the state read seldom.
 const LOOKS_AT_MOST: Duration = Duration::from_millis(100);
 
+/// The most that a failed commit's answer waits for LiveStore to shut the
+/// store of a leader that stopped, which takes it about a second.
+const CLOSES_WITHIN: Duration = Duration::from_secs(5);
+
 /// How long to wait before the try after `failures` failed ones.
 pub(super) fn again_after(failures: u32) -> Duration {
     let doubled = 2u32.saturating_pow(failures.saturating_sub(1));
@@ -417,6 +421,20 @@ enum Unwritten {
     Unheld,
 }
 
+/// The words of a commit to `store` that failed with `error`: why the store is
+/// closed, where that is what stopped it.
+async fn why_unwritten(store: &OpenStore, error: &CommitError) -> String {
+    if matches!(error, CommitError::Stopped { .. }) {
+        // The leader says so first, and LiveStore then shuts the store.
+        let ending = store.ending();
+        let _ = tokio::time::timeout(CLOSES_WITHIN, ending.cancelled()).await;
+        if let Some(closed) = store.closed() {
+            return closed.to_string();
+        }
+    }
+    error.to_string()
+}
+
 /// `events` checked for `store`, or the words of the refusal, which names
 /// `other`, the other store of the queues, where that one speaks the event
 /// and `store` does not.
@@ -510,7 +528,7 @@ impl<D: Decide> Engine<D> {
             match things {
                 Some(things) => break things,
                 None if engine.sleeps(LOOKS_AGAIN_AFTER).await => {}
-                None => return Err(Unread::Stops.words()),
+                None => return Err(engine.cut_short().words()),
             }
         };
         for thing in things {
@@ -541,11 +559,14 @@ impl<D: Decide> Engine<D> {
         self.tasks.token().is_cancelled()
     }
 
-    /// Waits for `time`, or answers that the queues stop.
+    /// Waits for `time`, or answers no as the queues stop or the things' store
+    /// is shut, after which no try helps.
     pub(super) async fn sleeps(&self, time: Duration) -> bool {
+        let ending = self.store.ending();
         tokio::select! {
             biased;
             () = self.tasks.token().cancelled() => false,
+            () = ending.cancelled() => false,
             () = tokio::time::sleep(time) => true,
         }
     }
@@ -557,6 +578,14 @@ impl<D: Decide> Engine<D> {
             biased;
             follows = self.store.follows() => follows.map_err(|_| Unread::Failed(self.shut())),
             () = self.tasks.token().cancelled() => Err(Unread::Stops),
+        }
+    }
+
+    /// Why a wait ended that [`Engine::sleeps`] cut short.
+    fn cut_short(&self) -> Unread {
+        match self.stops() {
+            true => Unread::Stops,
+            false => Unread::Failed(self.shut()),
         }
     }
 
@@ -957,19 +986,28 @@ impl<D: Decide> Engine<D> {
             self.probe.at(StopPoint::BeforeCommit).await;
         }
         if let Some(host) = host {
+            let store = host.store();
+            runs.steps();
             let written = host.write(&steps).await;
             runs.steps();
-            written.map_err(|error| (error.to_string(), Unwritten::Host))?;
+            if let Err(error) = written {
+                return Err((why_unwritten(store, &error).await, Unwritten::Host));
+            }
         }
         let Some(own) = own else {
             return Ok(());
         };
+        runs.steps();
         let written = own.write(&steps).await;
         runs.steps();
-        written.map_err(|error| match error {
-            CommitError::Unheld { .. } => (error.to_string(), Unwritten::Unheld),
-            _ => (error.to_string(), Unwritten::Own),
-        })
+        let Err(error) = written else {
+            return Ok(());
+        };
+        let not = match error {
+            CommitError::Unheld { .. } => Unwritten::Unheld,
+            _ => Unwritten::Own,
+        };
+        Err((why_unwritten(&self.store, &error).await, not))
     }
 
     /// Reads the thing's state and asks what `queued` is for.
@@ -1147,7 +1185,7 @@ impl<D: Decide> Engine<D> {
                 return Ok(looked);
             }
             if !self.sleeps(wait).await {
-                return Err(Unread::Stops);
+                return Err(self.cut_short());
             }
             wait = wait.saturating_mul(2).min(LOOKS_AT_MOST);
         }
@@ -1231,7 +1269,9 @@ impl<D: Decide> Engine<D> {
     }
 
     /// The events of `thing` that the tables applied under the request
-    /// `asked`, or none where it is no request.
+    /// `asked`, or none where it is no request. A closed store of the host
+    /// keeps no new request from its turn, but a repeat fails, as nobody can
+    /// tell whether the host's store holds an event of it too.
     fn answered(
         &self,
         tables: &Tables,
@@ -1242,6 +1282,12 @@ impl<D: Decide> Engine<D> {
             return Ok(Vec::new());
         };
         let host = match &self.host {
+            Some(host) if host.closed().is_some() => {
+                return match self.records.answered(tables, None, thing, id)?.is_empty() {
+                    true => Ok(Vec::new()),
+                    false => Err(host.shut_words()),
+                };
+            }
             Some(host) => Some(host.tables().ok_or_else(|| host.shut_words())?),
             None => None,
         };

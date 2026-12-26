@@ -92,7 +92,8 @@ fn the_hosts_store_closes_by_itself() {
         host.closes().await;
         let words = failed(tool.ask("a", Ask::BeginOnHost(act("push-2"))).await);
         assert!(says(&words, host.id()), "{words}");
-        // The end of an act needs the thing's own store alone.
+        // What needs the thing's own store alone goes on.
+        assert_eq!(tool.ask("b", Ask::Count).await.unwrap().len(), 1);
         run.done("pushed");
         tool.queues.idle().await;
         assert_eq!(tool.steps("here").last(), Some(&step("ended", "pushed")));
