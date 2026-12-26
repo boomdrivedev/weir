@@ -44,6 +44,7 @@ mod any;
 mod aside;
 mod both_stores;
 mod cause;
+mod closed;
 mod feed;
 mod hang;
 mod kit;
@@ -88,7 +89,8 @@ struct Stepped {
     /// events stand on sync.
     after: String,
     /// `counted`, `began`, `ended`, `fact`, `claimed` or `withdrew`, or
-    /// `unfit`, which the store's check refuses.
+    /// `unfit`, which the store's check refuses, or `breaks`, whose
+    /// materializer fails.
     kind: String,
     /// The act that it begins or ends, or an empty text.
     act: String,
@@ -115,6 +117,9 @@ fn schema() -> SchemaBuilder {
         )
         .materialize::<Stepped, _>(move |step, _| {
             let of_here = here(&step.thing);
+            if step.kind == "breaks" {
+                return Err(MaterializeError::Other("the step breaks".to_string()));
+            }
             Ok::<_, MaterializeError>(SqlStatement::new(
                 r#"insert or replace into "steps"
                        ("id", "thing", "kind", "act", "words", "request", "place")
@@ -194,6 +199,9 @@ enum Ask {
     Forget,
     /// To withdraw, whatever runs.
     Withdraw,
+    /// To write an event whose materializer fails, for which LiveStore shuts
+    /// the store.
+    Break,
     /// To run this in the decision, and then to count.
     Run(Box<dyn Fn() + Send + Sync>),
     /// To run this in the decision, and then to begin the act.
@@ -343,6 +351,7 @@ impl Decide for Steps {
                 Ask::Read(act) | Ask::ReadAlone(act) => format!("read {}", act.id()),
                 Ask::Say(_) => "say".to_string(),
                 Ask::Withdraw => "withdraw".to_string(),
+                Ask::Break => "break".to_string(),
             },
             Message::Ended { act, end } => format!("{} ended: {}", act.id(), words_of(end)),
             Message::Unfinished(act) => format!("{} unfinished", act.id()),
@@ -440,6 +449,7 @@ impl Decide for Steps {
                     ..step("counted", "", "")
                 }),
                 Ask::Withdraw => decision.write(step("withdrew", "", "")),
+                Ask::Break => decision.write(step("breaks", "", "")),
             },
             Message::Ended {
                 act,

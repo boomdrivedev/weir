@@ -1,6 +1,7 @@
 //! A turn tells that it runs, for the end of a resident that stands still,
 //! and an act beside it never does (resident-ends).
 
+use super::both_stores::with_host;
 use super::*;
 use crate::hang::{Looks, Still};
 use crate::kit::{self, Setup};
@@ -84,5 +85,40 @@ fn an_act_of_20_minutes_beside_its_queue() {
         run.done("built");
         tool.queues.idle().await;
         assert_eq!(tool.steps("a").last(), Some(&step("ended", "built")));
+    });
+}
+
+#[test]
+fn a_turn_whose_commits_together_take_90_seconds() {
+    kit::run(Setup::default(), |kit| async move {
+        let (mut tool, host) = with_host(&kit).await;
+        // Each commit waits for its store's turn, and then for its disk.
+        let (waits, late) = (Duration::from_secs(22), Duration::from_secs(23));
+        let mut held = Vec::new();
+        for store in [&host, &tool.store] {
+            *store.fault.lock().unwrap() = Some(crate::store::Fault::Late(late));
+            held.push(store.turn.clone().lock_owned().await);
+        }
+        let own = held.pop();
+        let start = tokio::time::Instant::now();
+        let answer = tool.answers("a", Ask::BeginOnHost(act("push-1")));
+        tokio::spawn(async move {
+            tokio::time::sleep(waits).await;
+            drop(held);
+            tokio::time::sleep(late + waits).await;
+            drop(own);
+        });
+        let watched = tool.queues.watched();
+        let mut looks = Looks::new(HANGS, start);
+        while !answer.is_finished() {
+            tokio::time::sleep(looks.every()).await;
+            let now = tokio::time::Instant::now();
+            let mut seen = watched.seen();
+            seen.marked = now;
+            assert_eq!(looks.look(now, &seen), None);
+        }
+        assert_eq!(answer.await.unwrap().unwrap().len(), 2);
+        assert!(start.elapsed() >= Duration::from_secs(90));
+        tool.run().await.done("pushed");
     });
 }

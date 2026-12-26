@@ -14,6 +14,9 @@
 //! builds. A resident that builds its own is watched from the first store
 //! that it opens while its [`Run`](crate::run::Run) goes on.
 //!
+//! Calls that hang and hold every thread of the blocking pool are not found:
+//! the turns that wait for one do not count.
+//!
 //! What is no hang:
 //!
 //! - **A sleep of the computer.** [`Instant`] stands still in it on macOS
@@ -23,6 +26,9 @@
 //! - **An act**, however long it runs, and a turn that waits because acts
 //!   hold every thread of the blocking pool: its time stands still until it
 //!   has one.
+//! - **A turn that goes from one bounded step to the next.** Each commit has
+//!   a bound of its own, and the turn's count starts again as one ends, held
+//!   in time or not, so no slow disk ends the process.
 //! - **Nothing to do.** The runtime marks itself all the same.
 
 use std::collections::BTreeMap;
@@ -101,7 +107,8 @@ impl fmt::Display for Still {
 pub(crate) struct Runs {
     thing: String,
     kind: &'static str,
-    /// Its start, moved on by each wait for a thread that has ended.
+    /// Its start, or the end of its last step with a bound of its own, moved
+    /// on by each wait for a thread that has ended.
     start: Instant,
     /// Since when it waits for a thread of the blocking pool.
     waits: Option<Instant>,
@@ -152,6 +159,14 @@ impl Seen {
             if let Some(waits) = runs.waits.take() {
                 runs.start += now.saturating_duration_since(waits);
             }
+        }
+    }
+
+    /// A step of the turn that has a bound of its own ended at `now`, or gave
+    /// way to the next one.
+    pub(crate) fn steps(&mut self, turn: u64, now: Instant) {
+        if let Some(runs) = self.turns.get_mut(&turn) {
+            runs.start = now;
         }
     }
 
@@ -258,6 +273,11 @@ impl Turn {
     /// The turn waits for a thread of the blocking pool.
     pub(crate) fn waits(&self) {
         self.watched.seen().waits(self.number, Instant::now());
+    }
+
+    /// A step of the turn that has a bound of its own ended.
+    pub(crate) fn steps(&self) {
+        self.watched.seen().steps(self.number, Instant::now());
     }
 
     /// The turn has its thread.

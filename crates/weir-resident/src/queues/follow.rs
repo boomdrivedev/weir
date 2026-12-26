@@ -166,9 +166,9 @@ impl<D: Decide> Follower<D> {
     async fn look(&mut self, engine: &Arc<Engine<D>>) -> Result<(), String> {
         let Ahead {
             placed, pending, ..
-        } = engine.store.ahead().ok_or_else(shut)?;
+        } = engine.store.ahead().ok_or_else(|| engine.shut())?;
         // Once the tables hold what the leader holds now, they hold these.
-        engine.store.follows().await.map_err(|_| shut())?;
+        engine.store.follows().await.map_err(|_| engine.shut())?;
         while self.placed < placed {
             for Written { event, own } in page(engine, self.placed, placed).await? {
                 let number = event.number;
@@ -414,11 +414,6 @@ impl<D: Decide> Follower<D> {
     }
 }
 
-/// The words of a look at a store that is shut.
-fn shut() -> String {
-    "the store is shut".to_string()
-}
-
 /// Returns at `again`, or never where there is none.
 async fn comes(again: Option<Instant>) {
     match again {
@@ -451,7 +446,7 @@ async fn known<D: Decide>(
     let known = engine
         .tasks
         .core_caught(move |_| {
-            let tables = asked.store.tables().ok_or_else(shut)?;
+            let tables = asked.store.tables().ok_or_else(|| asked.shut())?;
             let records = &asked.records;
             let Some((thing, event)) = records.stored(&logged) else {
                 return Ok(Ok(None));
@@ -509,7 +504,7 @@ async fn page<D: Decide>(
         })
         .await
         .map_err(|panic| panicked(&panic))?
-        .ok_or_else(shut)?
+        .ok_or_else(|| engine.shut())?
         .map_err(|error| error.to_string())?;
     if read.is_empty() {
         return Err(format!(

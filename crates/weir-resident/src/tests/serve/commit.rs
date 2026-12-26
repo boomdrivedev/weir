@@ -225,8 +225,10 @@ fn a_stopped_leader() {
             assert_eq!(refusal["refused"]["store"], "notes_local");
             assert!(!refusal.to_string().contains("materializer"), "{refusal}");
         }
+        // Also once weir has shut the store for it.
+        store.closes().await;
         store.shut().await.unwrap();
-        assert_eq!(code_of(&caller.ask(commit_of("n3")).await), "unserved");
+        assert_eq!(code_of(&caller.ask(commit_of("n3")).await), "stopped");
         resident.end().await;
     });
 }

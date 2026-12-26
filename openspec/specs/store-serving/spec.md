@@ -265,6 +265,14 @@ weir SHALL answer each `commit` within 30 seconds, its wait for its turn counted
 - **WHEN** a store's leader has stopped, and a caller commits an event
 - **THEN** it is refused with the code `stopped`, naming the store
 
+### Requirement: A store that closed by itself serves no ask
+
+Once LiveStore has shut a served store by itself (resident-ends), weir SHALL refuse each ask for it, a read among them, with the code `stopped`, naming the store. It SHALL refuse the rest of a subscription to it so too.
+
+#### Scenario: A read of a closed store
+- **WHEN** a caller subscribes to `notes_local`, the store closes by itself, and the caller then asks for its events after 0
+- **THEN** the subscription and the ask are both refused with the code `stopped`, and the connection stays open
+
 ### Requirement: A store that cannot answer says so
 
 A `commit` to a store whose restored history was refused (restored-histories) SHALL be refused with the code `restore`, and write nothing, while its events stay readable. An ask whose store's log cannot be read SHALL be refused with the code `unreadable`. A connection SHALL take its next ask after either.

@@ -163,6 +163,7 @@ impl<D: Decide> Engine<D> {
                     }
                 },
                 Err(Unread::Stops) => return false,
+                Err(Unread::Failed(_)) if self.store.ending().is_cancelled() => return false,
                 Err(Unread::Failed(words)) => {
                     failures += 1;
                     waits.now_for(Why::Failed(words));

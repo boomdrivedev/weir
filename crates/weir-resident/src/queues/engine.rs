@@ -406,6 +406,17 @@ struct Checks<'a> {
     own: Option<CheckedEvents<'a, EventInput>>,
 }
 
+/// Which store did not say that it holds a decision's events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unwritten {
+    /// The host's own, so the thing's got none.
+    Host,
+    /// The thing's own, which holds none.
+    Own,
+    /// The thing's own, which may hold them all the same.
+    Unheld,
+}
+
 /// `events` checked for `store`, or the words of the refusal, which names
 /// `other`, the other store of the queues, where that one speaks the event
 /// and `store` does not.
@@ -424,11 +435,6 @@ fn checked<'a>(
         }
         store.unfit(misfit).to_string()
     })
-}
-
-/// The words of a read on a store that is shut.
-fn shut() -> String {
-    "the store is shut".to_string()
 }
 
 /// The events of `decision`, those for the host's own store first, as they
@@ -492,7 +498,7 @@ impl<D: Decide> Engine<D> {
         });
         // The follower begins before the things are read, so an event that
         // comes between the two is a message and never missed.
-        let follower = Follower::start(&engine.store).ok_or("the store is shut")?;
+        let follower = Follower::start(&engine.store).ok_or_else(|| engine.store.shut_words())?;
         let things = loop {
             engine.follows().await.map_err(Unread::words)?;
             let reads = engine.clone();
@@ -549,9 +555,15 @@ impl<D: Decide> Engine<D> {
     async fn follows(&self) -> Result<(), Unread> {
         tokio::select! {
             biased;
-            follows = self.store.follows() => follows.map_err(|_| Unread::Failed(shut())),
+            follows = self.store.follows() => follows.map_err(|_| Unread::Failed(self.shut())),
             () = self.tasks.token().cancelled() => Err(Unread::Stops),
         }
+    }
+
+    /// The words of an answer that the thing's store does not give, as it is
+    /// shut.
+    pub(super) fn shut(&self) -> String {
+        self.store.shut_words()
     }
 
     pub(super) fn request(
@@ -840,7 +852,8 @@ impl<D: Decide> Engine<D> {
                     let written = events.map(|(known, event)| (known, thing.clone(), event));
                     self.state().written.extend(written);
                 }
-                if let Err((words, unheld)) = self.write(&turned.queued, checked).await {
+                if let Err((words, not)) = self.write(&turned.queued, checked, &runs).await {
+                    let unheld = not == Unwritten::Unheld;
                     {
                         let mut state = self.state();
                         state.release(thing, &written.decision);
@@ -859,6 +872,15 @@ impl<D: Decide> Engine<D> {
                         if steps.iter().any(|step| matches!(step, Step::Read(_))) {
                             self.news(thing.clone());
                         }
+                    }
+                    let closed = self
+                        .host
+                        .as_ref()
+                        .is_some_and(|host| host.closed().is_some());
+                    if not == Unwritten::Host && closed {
+                        // The host's store takes nothing until the next start.
+                        turned.queued.answer(Err(Unanswered::Failed(words)));
+                        return None;
                     }
                     self.failed(thing, turned.queued, words);
                     return None;
@@ -916,10 +938,15 @@ impl<D: Decide> Engine<D> {
         Ok(Checks { host, own })
     }
 
-    /// Writes a decision's events, those for the host's store first. Gives
-    /// the words of why it failed, and whether the thing's store may hold
-    /// them all the same.
-    async fn write(&self, queued: &Queued<D>, checked: Checks<'_>) -> Result<(), (String, bool)> {
+    /// Writes a decision's events, those for the host's store first, as steps
+    /// of the turn `runs`. Gives the words of why it failed, and where.
+    async fn write(
+        &self,
+        queued: &Queued<D>,
+        checked: Checks<'_>,
+        runs: &Arc<Turn>,
+    ) -> Result<(), (String, Unwritten)> {
+        let steps = || runs.steps();
         let Checks { host, own } = checked;
         if host.is_none() && own.is_none() {
             return Ok(());
@@ -930,16 +957,18 @@ impl<D: Decide> Engine<D> {
             self.probe.at(StopPoint::BeforeCommit).await;
         }
         if let Some(host) = host {
-            host.write()
-                .await
-                .map_err(|error| (error.to_string(), false))?;
+            let written = host.write(&steps).await;
+            runs.steps();
+            written.map_err(|error| (error.to_string(), Unwritten::Host))?;
         }
         let Some(own) = own else {
             return Ok(());
         };
-        own.write().await.map_err(|error| {
-            let unheld = matches!(error, CommitError::Unheld { .. });
-            (error.to_string(), unheld)
+        let written = own.write(&steps).await;
+        runs.steps();
+        written.map_err(|error| match error {
+            CommitError::Unheld { .. } => (error.to_string(), Unwritten::Unheld),
+            _ => (error.to_string(), Unwritten::Own),
         })
     }
 
@@ -1102,16 +1131,18 @@ impl<D: Decide> Engine<D> {
             if let Some(turn) = &turn {
                 turn.waits();
             }
-            let looked = self
-                .tasks
-                .core_caught(move |_| {
-                    if let Some(turn) = &turn {
-                        turn.goes_on();
-                    }
-                    engine.looks(&thing, &asks, asked.as_deref(), &*read)
-                })
-                .await
-                .map_err(|panic| panicked(&panic))??;
+            let looks = self.tasks.core_caught(move |_| {
+                if let Some(turn) = &turn {
+                    turn.goes_on();
+                }
+                engine.looks(&thing, &asks, asked.as_deref(), &*read)
+            });
+            let looked = tokio::select! {
+                biased;
+                looked = looks => looked.map_err(|panic| panicked(&panic))??,
+                // Acts can hold each thread for long.
+                () = self.store.closes() => return Err(Unread::Failed(self.shut())),
+            };
             if let Some(looked) = looked {
                 return Ok(looked);
             }
@@ -1141,7 +1172,7 @@ impl<D: Decide> Engine<D> {
                     // One that has its place may have fallen, and nobody can
                     // tell.
                     let waits = untold.is_empty() || {
-                        let ahead = self.store.ahead().ok_or_else(shut)?;
+                        let ahead = self.store.ahead().ok_or_else(|| self.shut())?;
                         untold.iter().all(|known| ahead.waits(known))
                     };
                     Ok(waits && self.records.applied(tables, thing, events)?)
@@ -1152,7 +1183,8 @@ impl<D: Decide> Engine<D> {
             if !on_sync {
                 let state = self.records.state(tables, thing)?;
                 let (applied, answered) = (applied()?, answered()?);
-                let waiting = self.of_thing(thing, &self.store.waiting().ok_or_else(shut)?);
+                let waiting =
+                    self.of_thing(thing, &self.store.waiting().ok_or_else(|| self.shut())?);
                 let waiting = waiting.into_iter().filter_map(|(_, event)| event).collect();
                 return Ok((state, applied, answered, Vec::new(), waiting));
             }
@@ -1162,7 +1194,7 @@ impl<D: Decide> Engine<D> {
             let mut held = self.held(tables, thing, &waiting)?;
             let state = self.records.state(tables, thing)?;
             let (applied, answered) = (applied()?, answered()?);
-            let after = self.store.ahead().ok_or_else(shut)?;
+            let after = self.store.ahead().ok_or_else(|| self.shut())?;
             for (known, event) in self.of_thing(thing, &after.pending) {
                 if !waiting.iter().any(|(other, _)| *other == known) {
                     waiting.push((known, event));
@@ -1187,7 +1219,7 @@ impl<D: Decide> Engine<D> {
         };
         // Asked after the events were read, so where none waits, the leader
         // holds them.
-        if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
+        if !answered.is_empty() && self.store.session_waits().map_err(|_| self.shut())? {
             return Ok(None);
         }
         self.decide.still_wait(&mut state, waiting);
@@ -1210,7 +1242,7 @@ impl<D: Decide> Engine<D> {
             return Ok(Vec::new());
         };
         let host = match &self.host {
-            Some(host) => Some(host.tables().ok_or_else(shut)?),
+            Some(host) => Some(host.tables().ok_or_else(|| host.shut_words())?),
             None => None,
         };
         self.records.answered(tables, host.as_ref(), thing, id)
@@ -1227,17 +1259,17 @@ impl<D: Decide> Engine<D> {
         even: bool,
         read: impl FnOnce(&Tables, &Ahead) -> Result<T, String>,
     ) -> Result<Option<T>, String> {
-        let tables = self.store.tables().ok_or_else(shut)?;
-        let before = self.store.ahead().ok_or_else(shut)?;
+        let tables = self.store.tables().ok_or_else(|| self.shut())?;
+        let before = self.store.ahead().ok_or_else(|| self.shut())?;
         // The session says so only between two steps of its own.
-        let waits = self.store.session_waits().map_err(|_| shut())?;
-        if (even && waits) || !self.store.at(before.head).map_err(|_| shut())? {
+        let waits = self.store.session_waits().map_err(|_| self.shut())?;
+        if (even && waits) || !self.store.at(before.head).map_err(|_| self.shut())? {
             return Ok(None);
         }
         let given = read(&tables, &before);
         // The leader moves before the session, so a step that began during the
         // read shows here.
-        let after = self.store.ahead().ok_or_else(shut)?;
+        let after = self.store.ahead().ok_or_else(|| self.shut())?;
         let taken_back = waits || !before.pending.is_empty();
         if taken_back && before.overtaken_by(&after) {
             return Ok(None);
@@ -1375,13 +1407,17 @@ impl<D: Decide> Engine<D> {
 
     /// Ends a turn that failed with `words`: a request with those words, and
     /// any other message with a new try after a while, at its own place, as
-    /// nobody else would send it again.
+    /// nobody else would send it again. On a store that is shut no try helps,
+    /// and the next start finds what the message was of.
     fn failed(self: &Arc<Self>, thing: &D::Thing, mut queued: Queued<D>, words: String) {
         if queued.reply.is_some() {
             return queued.answer(Err(Unanswered::Failed(words)));
         }
         if matches!(&queued.what, What::Message(message) if matches!(**message, Message::Request { .. }))
         {
+            return;
+        }
+        if self.store.ending().is_cancelled() {
             return;
         }
         queued.failures += 1;

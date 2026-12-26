@@ -128,7 +128,7 @@ impl<D: Decide> Engine<D> {
                     self.leaves(&thing);
                     return;
                 }
-                // The queues stop, or the store is shut: nobody is answered.
+                // The queues stop, or the store is shut.
                 None => {
                     self.leaves(&thing);
                     return;
@@ -178,7 +178,7 @@ impl<D: Decide> Engine<D> {
         let (engine, thing) = (self.clone(), thing.clone());
         self.tasks
             .core_caught(move |_| {
-                let tables = engine.store.tables().ok_or("the store is shut")?;
+                let tables = engine.store.tables().ok_or_else(|| engine.shut())?;
                 engine.records.applied(&tables, &thing, &events)
             })
             .await
@@ -199,10 +199,15 @@ impl<D: Decide> Engine<D> {
     }
 
     /// Drops each turn of `thing` that waits, whose callers then hear that
-    /// the queues stop.
+    /// the queues stop, or why the store is closed where LiveStore shut it by
+    /// itself.
     fn leaves(&self, thing: &D::Thing) {
         // Dropped once the lock is free.
         let left = self.state().takes_all_off(thing);
-        drop(left);
+        if self.store.closed().is_some() && !self.stops() {
+            for mut turned in left {
+                (turned.queued).answer(Err(Unanswered::Failed(self.shut())));
+            }
+        }
     }
 }

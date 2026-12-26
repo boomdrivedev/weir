@@ -179,6 +179,11 @@
 //!   a resident that builds its own from its first store
 //!   (a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
+//! - **A store that closed by itself** ([`closed`]): where LiveStore shuts a
+//!   store, as where a materializer fails, weir shuts it too, writes one line
+//!   with the cause, and ends that store's turns and requests with it. The
+//!   resident goes on for its other stores
+//!   (a-resident-writes-why-it-ends).
 //!
 //! - **The serving** ([`serve`]): a resident serves its open stores to the
 //!   other programs of its user on its host, on its own Unix socket, one
@@ -222,6 +227,7 @@
 
 pub mod check;
 pub mod children;
+pub mod closed;
 mod hang;
 pub mod health;
 #[cfg(feature = "kit")]

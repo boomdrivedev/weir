@@ -69,6 +69,11 @@ static RUN: Mutex<Weak<Last>> = Mutex::new(Weak::new());
 
 /// The run that goes on in this process.
 fn current() -> Option<Arc<Last>> {
+    // The unit tests are many residents in one process, and no line of one
+    // goes to another's log.
+    if cfg!(test) {
+        return None;
+    }
     RUN.lock().unwrap_or_else(PoisonError::into_inner).upgrade()
 }
 
@@ -84,22 +89,28 @@ pub(crate) fn goes_on() -> bool {
 /// may not see the log.
 pub(crate) fn end_at_once(words: String) {
     let why = Why::Error(words);
-    if let Some(last) = current() {
-        let refused = matches!(last.end(&why), Err(EndError::Log(_)));
-        if !refused && !io::stderr().is_terminal() {
-            return;
-        }
+    let taken = current().is_some_and(|last| !matches!(last.end(&why), Err(EndError::Log(_))));
+    tells_stderr(taken, &format!("ends: {why}"));
+}
+
+/// Writes the line `words` to the log of the run that goes on, and to the
+/// standard error as [`end_at_once`] does.
+pub(crate) fn tells(words: &str) {
+    let taken = current().is_some_and(|last| last.line(words).is_ok());
+    tells_stderr(taken, words);
+}
+
+/// Writes the line `words` to the standard error, where the log has not
+/// `taken` it or a person may read it there.
+fn tells_stderr(taken: bool, words: &str) {
+    if taken && !io::stderr().is_terminal() {
+        return;
     }
     let program = std::env::current_exe().ok();
     let name = program.as_deref().and_then(Path::file_name);
     let name = name.map_or("resident".into(), |name| name.to_string_lossy());
     // Nothing is left that could take the line.
-    let _ = write_line(
-        &mut io::stderr(),
-        Clock::system(),
-        &name,
-        &format!("ends: {why}"),
-    );
+    let _ = write_line(&mut io::stderr(), Clock::system(), &name, words);
 }
 
 impl fmt::Debug for Run {
@@ -266,13 +277,15 @@ impl Run {
 }
 
 impl Last {
+    /// Writes the line `words` to the log.
+    fn line(&self, words: &str) -> io::Result<()> {
+        let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+        write_line(&mut *log, self.clock, &self.name, words)
+    }
+
     /// Writes the line of `why` to the log, then removes the run's mark.
     fn end(&self, why: &Why) -> Result<(), EndError> {
-        {
-            let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
-            write_line(&mut *log, self.clock, &self.name, &format!("ends: {why}"))
-                .map_err(EndError::Log)?;
-        }
+        self.line(&format!("ends: {why}")).map_err(EndError::Log)?;
         let mark = self.state.join(version::FOLDER).join(FILE);
         match std::fs::remove_file(&mark) {
             Ok(()) => Ok(()),
