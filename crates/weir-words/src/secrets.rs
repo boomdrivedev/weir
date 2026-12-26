@@ -34,6 +34,10 @@ const WORDS_TOO: [&str; 4] = ["npm_", "hf_", "sk-", "pypi-"];
 /// The fewest characters of a token after its prefix or after `bearer`.
 const TOKEN: usize = 16;
 
+/// The fewest letters of a piece with no digit that is a token. The words of
+/// a name are seldom as long.
+const LETTERS: usize = 30;
+
 /// The fewest characters of a mixed run.
 const MIXED: usize = 32;
 
@@ -167,11 +171,13 @@ fn issuers_token(words: &str, start: usize) -> Option<Range<usize>> {
     has_a_piece(&words[token.clone()]).then_some(start..token.end)
 }
 
-/// Whether a piece of `run` between its `-` and `_` is as long as a token and
-/// has a digit, which the words of a name have not.
+/// Whether a piece of `run` between its `-` and `_` is as long as a token: one
+/// with a digit, which the words of a name have not, or a longer one without.
 fn has_a_piece(run: &str) -> bool {
-    run.split(['-', '_'])
-        .any(|piece| piece.len() >= TOKEN && piece.bytes().any(|byte| byte.is_ascii_digit()))
+    run.split(['-', '_']).any(|piece| {
+        let digit = piece.bytes().any(|byte| byte.is_ascii_digit());
+        piece.len() >= if digit { TOKEN } else { LETTERS }
+    })
 }
 
 /// The JSON web token that `run` opens: three runs joined by dots.

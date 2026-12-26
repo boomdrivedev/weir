@@ -248,6 +248,7 @@ fn a_prefix_that_opens_ordinary_words() {
         "sk-learn-upgrade-the-parser",
         "pypi-publish-the-package",
         "hf_download_the_model_files",
+        "hf_internationalization",
         "one-npm_install_dependencies_2",
     ] {
         assert!(!holds(words, Held::Secret), "{words}");
@@ -257,6 +258,11 @@ fn a_prefix_that_opens_ordinary_words() {
     }
     let npm = format!("{}{}", "npm_", "a1B2c3D4e5F6".repeat(3));
     assert_eq!(npm.len(), 4 + 36);
+    // A token can have no digit.
+    let letters = format!("{}{}", "npm_", "aBcDeFgHiJkL".repeat(3));
+    assert_eq!(letters.len(), 4 + 36);
+    let hugging = format!("{}{}", "hf_", "aBcDeFgHiJkLmNoPq".repeat(2));
+    assert_eq!(hugging.len(), 3 + 34);
     // No piece of it is as long as a token.
     let gitlab = format!("{}{}", "glpat-", "a1B2c3D4e5-F6g7H8i9J");
     assert_eq!(gitlab.len(), 6 + 20);
@@ -271,6 +277,9 @@ fn a_prefix_that_opens_ordinary_words() {
     for (token, before) in [
         (&npm, ""),
         (&npm, "one-"),
+        (&letters, ""),
+        (&hugging, ""),
+        (&hugging, "one-"),
         (&gitlab, ""),
         (&gitlab, "x-"),
         (&claude, ""),

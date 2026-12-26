@@ -83,14 +83,15 @@ In names and in words alike, weir SHALL find an issuer's token at the start of a
 
 ### Requirement: A prefix that opens ordinary words asks for a piece
 
-The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHALL find a token behind one of them only where a piece of 16 or more letters and digits, with a digit among them and no `-` or `_`, stands behind it in the run.
+The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHALL find a token behind one of them only where a piece with no `-` or `_` stands behind it in the run: 16 or more letters and digits with a digit among them, or 30 or more letters with no digit.
 
 #### Scenario: A prefix among ordinary words
-- **WHEN** a test reads `npm_install_dependencies`, `sk-learn-upgrade-the-parser`, `pypi-publish-the-package`, `hf_download_the_model_files` and `fix--PROJ-1234-sk-learn-upgrade-the-parser`
+- **WHEN** a test reads `npm_install_dependencies`, `sk-learn-upgrade-the-parser`, `pypi-publish-the-package`, `hf_download_the_model_files`, `hf_internationalization` and `fix--PROJ-1234-sk-learn-upgrade-the-parser`
 - **THEN** weir finds no secret in any of them
 
 #### Scenario: A token behind such a prefix
 - **WHEN** a test reads `npm_` with 36 letters and digits, alone and behind `one-`, and `sk-ant-api03-` with 93 characters
+- **AND** it reads `hf_` with 34 letters and no digit, alone and behind `one-`, and `npm_` with 36 letters and no digit
 - **THEN** weir finds a secret in each
 
 ### Requirement: A labelled hash and a public key's name are no secret
