@@ -1252,7 +1252,8 @@ impl<D: Decide> Engine<D> {
                 .map_err(|panic| panicked(&panic))??;
             match looked {
                 Ok(looked) => return Ok(looked),
-                Err(Again::Torn) => unheld_since = None,
+                // It says nothing of the host's store, whose bound goes on.
+                Err(Again::Torn) => {}
                 Err(Again::Unheld(store)) => {
                     let since = unheld_since.get_or_insert_with(Instant::now);
                     if since.elapsed() >= store.answered_within() {

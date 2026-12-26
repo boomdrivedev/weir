@@ -350,22 +350,23 @@ fn a_repeat_of_an_answered_request_while_an_event_waits() {
     });
 }
 
-/// Other commits go to the session one after another, so an event of theirs
-/// waits at nearly each moment.
-#[test]
-fn an_event_that_is_held_among_steady_commits() {
-    with_stores(|store, host, tasks| async move {
-        let tool = reads_both(&store, &host, &tasks).await;
-        let mut feed = tool.queues.feed();
-        let release = hold_database(host.leader().unwrap());
-        notes_unheld(&tool, &host, "here-a", "look-1").await;
-        let stop = CancellationToken::new();
-        // A failed assertion ends the commits too.
+/// Commits of the thing `here-b` that go to a store's session one after
+/// another, past the store's turn, until they are ended or dropped.
+struct Commits {
+    task: JoinHandle<()>,
+    stops: tokio_util::sync::DropGuard,
+}
+
+impl Commits {
+    /// Commits to `store` for a tenth of a second at a time, with `pause`
+    /// between.
+    fn to(store: &OpenStore, pause: Duration) -> Commits {
+        let (session, stop) = (store.store().unwrap(), CancellationToken::new());
         let stops = stop.clone().drop_guard();
-        let commits = tokio::task::spawn_blocking({
-            let session = host.store().unwrap();
-            move || {
-                while !stop.is_cancelled() {
+        let task = tokio::task::spawn_blocking(move || {
+            while !stop.is_cancelled() {
+                let began = std::time::Instant::now();
+                while began.elapsed() < HELD * 2 && !stop.is_cancelled() {
                     let other = Stepped {
                         id: new_id(),
                         thing: "here-b".to_string(),
@@ -378,16 +379,64 @@ fn an_event_that_is_held_among_steady_commits() {
                     session.commit(vec![EventInput::from(other)]).unwrap();
                     std::thread::sleep(Duration::from_micros(200));
                 }
+                std::thread::sleep(pause);
             }
         });
+        Commits { task, stops }
+    }
+
+    /// Ends them.
+    async fn end(self) {
+        drop(self.stops);
+        self.task.await.unwrap();
+    }
+}
+
+/// Other commits go to the session one after another, so an event of theirs
+/// waits at nearly each moment.
+#[test]
+fn an_event_that_is_held_among_steady_commits() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        let mut feed = tool.queues.feed();
+        let release = hold_database(host.leader().unwrap());
+        notes_unheld(&tool, &host, "here-a", "look-1").await;
+        let commits = Commits::to(&host, Duration::ZERO);
         drop(release);
         let stood = tokio::time::timeout(STEP, feed.next()).await;
         let stood = stood.expect("the feed gives it").expect("the queues run");
         assert_eq!(stood.event.id, first_step(&host, "here-a"));
         let again = answered(tool.answers_as("here-a", "look-1", exited())).await;
         assert_eq!(again, Ok(vec![]));
-        drop(stops);
-        commits.await.unwrap();
+        commits.end().await;
+    });
+}
+
+/// A look at a thing on sync finds the tables torn while the leader of the
+/// thing's own store lacks an event of any thing. That does not put off the
+/// bound of the host's store.
+#[test]
+fn the_bound_holds_among_steady_commits_to_the_things_store() {
+    let root = tempfile::tempdir().unwrap();
+    with_object(|_, store, tasks| async move {
+        let folders = folders(root.path());
+        let opening = Opening::new(&folders, "host", "local", schema(), spoken(), build());
+        let host = open(opening, &TaskTracker::new(), CancellationToken::new()).await;
+        let mut host = host.unwrap();
+        host.answered_within = HELD * 20;
+        let host = Arc::new(host);
+        let tool = reads_both(&store, &host, &tasks).await;
+        let release = hold_database(host.leader().unwrap());
+        notes_unheld(&tool, &host, "a", "look-1").await;
+        // Each burst lasts as long as the longest wait between two looks, and
+        // each pause twice as long.
+        let commits = Commits::to(&store, HELD * 4);
+        let again = answered(tool.answers_as("a", "look-1", exited())).await;
+        assert_eq!(failed(again), host.unheld().to_string());
+        commits.end().await;
+        drop(release);
+        tool.stop().await;
+        host.shut().await.unwrap();
     });
 }
 
