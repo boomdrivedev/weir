@@ -35,7 +35,7 @@ weir SHALL refuse an event where any text of its arguments, at any depth, or any
 
 ### Requirement: A tool names the folders that it knows
 
-A tool SHALL be able to name folders of the computer at the opening of a store. weir SHALL refuse an event that holds one of them, wherever it stands in a text or a key, but in a field that the tool names for a path. A folder of a single name SHALL count only as a whole: where a word can begin before it and its name ends behind it.
+A tool SHALL be able to name folders of the computer at the opening of a store. weir SHALL refuse an event that holds one of them, wherever it stands in a text or a key, but in a field that the tool names for a path. One of a single name SHALL count only as a whole: where a word can begin before it, as `clean-words` says for the field, and its name ends behind it.
 
 #### Scenario: A known folder of one name
 - **WHEN** a tool names the folder `/root`, and commits an event whose `text` holds `fix/root-cause`, and one whose `text` holds `@/root`

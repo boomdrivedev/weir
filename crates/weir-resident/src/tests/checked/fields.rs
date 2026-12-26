@@ -120,11 +120,13 @@ fn a_digest_that_opens_with_a_slash() {
 #[test]
 fn a_token_in_a_named_field() {
     with(named(), |store| async move {
-        let kept = Kept {
-            root: token(),
-            ..Kept::default()
-        };
-        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
+        for root in [token(), format!("one-{}", token())] {
+            let kept = Kept {
+                root,
+                ..Kept::default()
+            };
+            assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
+        }
     });
 }
 
@@ -133,7 +135,7 @@ fn a_token_in_a_named_field() {
 fn a_name_out_of_a_repository() {
     let fields = || Fields {
         repository_names: &[("v1.Kept", "/text")],
-        folders: vec!["/srv/someone".to_string()],
+        folders: vec!["/srv/someone".to_string(), "/root".to_string()],
         ..Fields::default()
     };
     let names = [
@@ -142,10 +144,12 @@ fn a_name_out_of_a_repository() {
         "rootfs/{base}/etc/passwd",
         "fixtures/@/etc/hosts",
         "GET /api/users returns 200",
+        "@my-repo//home/web:test",
+        "//root/x:test",
         DIGEST,
     ];
     with(Fields::default(), move |store| async move {
-        for name in &names[..5] {
+        for name in &names[..7] {
             assert_eq!(refuses(&store, vec![text(name)]).await.1, path("/text"));
         }
     });
@@ -161,10 +165,9 @@ fn a_name_out_of_a_repository() {
             ..Kept::default()
         };
         assert_eq!(refuses(&store, vec![beside]).await.1, path("/folder"));
-        assert_eq!(
-            refuses(&store, vec![text(&token())]).await.1,
-            secret("/text")
-        );
+        for name in [token(), format!("test_login[ann-{}]", token())] {
+            assert_eq!(refuses(&store, vec![text(&name)]).await.1, secret("/text"));
+        }
         let known = [("/srv/someone", weir_words::Folder::Home)];
         let known = Known {
             folders: &known,

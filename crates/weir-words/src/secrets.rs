@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 /// What opens an issuer's token, each before 16 or more characters of a run.
+/// Inside a run more is asked ([`has_a_piece`]).
 const PREFIXES: [&str; 23] = [
     "sk-",
     "ghp_",
@@ -123,8 +124,47 @@ pub(crate) fn known_forms(words: &str) -> Vec<Range<usize>> {
             found.extend(issuers_token(words, &(start..run.end)));
         }
         found.extend(web_token(words, &run));
+        found.extend(tokens_inside(words, &run));
     }
     found
+}
+
+/// The tokens that open inside `run`, behind a `-` or a `_`, as in a test's
+/// name that ends in one: an issuer's, where [`has_a_piece`] holds behind its
+/// prefix, and a JSON web token.
+fn tokens_inside(words: &str, run: &Range<usize>) -> Vec<Range<usize>> {
+    let starts = || {
+        let marks = words[run.clone()].match_indices(['-', '_']);
+        marks.map(|(at, _)| run.start + at + 1)
+    };
+    let issuers = |start: usize| {
+        let mut prefixes = PREFIXES.iter();
+        let prefix = prefixes.find(|prefix| words[start..].starts_with(**prefix))?;
+        Some(start + prefix.len())
+    };
+    // Each token reaches to the end of the run, so the first prefix has behind
+    // it what any later one has, and the run is read once. Only `ya29.` reaches
+    // past the run, and it can stand at the last place alone.
+    let first = starts().find(|start| issuers(*start).is_some());
+    let mut found: Vec<Range<usize>> = [first, starts().next_back()]
+        .into_iter()
+        .flatten()
+        .filter_map(|start| {
+            let from = issuers(start)?;
+            let end = from + length(words, from, in_run);
+            has_a_piece(&words[from..end]).then_some(start..end)
+        })
+        .collect();
+    let web = starts().find(|start| words[*start..run.end].starts_with("eyJ"));
+    found.extend(web.and_then(|start| web_token(words, &(start..run.end))));
+    found
+}
+
+/// Whether a piece of `run` between its `-` and `_` is as long as a token and
+/// has a digit, which the words of a name have not.
+fn has_a_piece(run: &str) -> bool {
+    run.split(['-', '_'])
+        .any(|piece| piece.len() >= TOKEN && piece.bytes().any(|byte| byte.is_ascii_digit()))
 }
 
 /// The token of an issuer that `run` opens. The name of a security key's

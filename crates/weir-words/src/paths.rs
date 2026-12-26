@@ -19,20 +19,24 @@ pub(crate) struct Open {
 
 /// The folders in the root folder of a computer. After a mark that ordinary
 /// words put before a slash too, only one of these opens a path. Beside each
-/// stands the folder in it that names a person or their computer, which alone
-/// opens a path in a name out of a repository.
-const ROOTS: [(&str, Option<&str>); 10] = [
-    ("/Users/", Some("/Users/")),
-    ("/home/", Some("/home/")),
-    ("/private/", Some("/private/")),
-    ("/tmp/", Some("/tmp/")),
-    ("/var/", Some("/var/folders/")),
-    ("/opt/", None),
-    ("/etc/", None),
-    ("/Volumes/", Some("/Volumes/")),
-    ("/nix/", None),
-    ("/root/", Some("/root/")),
+/// stand the folders in it that name a person or their computer, which alone
+/// open a path in a name out of a repository.
+const ROOTS: [(&str, &[&str]); 10] = [
+    ("/Users/", &["/Users/"]),
+    ("/home/", &["/home/"]),
+    ("/private/", &["/private/"]),
+    ("/tmp/", &["/tmp/"]),
+    ("/var/", &["/var/folders/", "/var/home/"]),
+    ("/opt/", &[]),
+    ("/etc/", &[]),
+    ("/Volumes/", &["/Volumes/"]),
+    ("/nix/", &[]),
+    ("/root/", &["/root/"]),
 ];
+
+/// The marks after which a word begins in a name out of a repository, and
+/// after which a `//` there is the root of a label.
+const BEFORE_A_LABEL: &str = "\"'`\u{201c}\u{2018}([{<=,";
 
 /// The first path that opens at `from` or after it in `name`, a name out of a
 /// repository: one that opens a word with a folder of [`ROOTS`] that names a
@@ -46,25 +50,48 @@ pub(crate) fn open_in_name(name: &str, from: usize) -> Option<Open> {
             '~' => home(&whole[1..]),
             _ => is_file_address(whole).then_some(0),
         }?;
-        opens_a_word(&name[..at]).then(|| Open {
+        opens_in_name(&name[..at]).then(|| Open {
             span: at..end(name, at, if "/~".contains(first) { 1 } else { 6 }),
             home,
         })
     })
 }
 
-/// Whether a word of a name out of a repository opens right after `before`.
-fn opens_a_word(before: &str) -> bool {
-    before
-        .chars()
-        .next_back()
-        .is_none_or(|last| last.is_whitespace() || "\"'`\u{201c}\u{2018}([{<=:,".contains(last))
+/// Whether a path can open right after `before` in a name out of a repository:
+/// where a word opens, or at the last slash of two or more that are neither the
+/// root of a label nor the `//` of an address.
+pub(crate) fn opens_in_name(before: &str) -> bool {
+    if let Some(before) = before.strip_suffix('/') {
+        // Behind two slashes, as in `:///`, the third is a path's own.
+        return before.ends_with('/') || !(before.ends_with(':') || ends_before_a_label(before));
+    }
+    // What follows a stand-in is the rest of a known folder's path.
+    if STAND_INS.iter().any(|held| before.ends_with(held)) {
+        return false;
+    }
+    begins_a_label(before)
+        || before.ends_with(|last: char| last.is_control() || ":;|&>-_".contains(last))
+}
+
+/// Whether a `//` right after `before` is the root of a label: where one
+/// begins, or behind the name of a repository, as in `@my-repo//home/web:test`,
+/// that stands there.
+fn ends_before_a_label(before: &str) -> bool {
+    let other =
+        before.trim_end_matches(|c: char| c.is_ascii_alphanumeric() || "@-_.~+".contains(c));
+    begins_a_label(before) || (before[other.len()..].starts_with('@') && begins_a_label(other))
+}
+
+/// Whether a label can begin right after `before`.
+fn begins_a_label(before: &str) -> bool {
+    let last = before.chars().next_back();
+    last.is_none_or(|last| last.is_whitespace() || BEFORE_A_LABEL.contains(last))
         || secrets::ends_a_mark(before)
 }
 
 /// Whether `words` open with a folder that names a person or their computer.
 fn names_a_computer(words: &str) -> bool {
-    let mut own = ROOTS.iter().filter_map(|(_, own)| *own);
+    let mut own = ROOTS.iter().flat_map(|(_, own)| *own);
     own.any(|own| words.starts_with(own))
 }
 
@@ -142,9 +169,9 @@ fn is_file_address(words: &str) -> bool {
     held.is_some_and(|held| held.eq_ignore_ascii_case(b"file:/"))
 }
 
-/// Whether a word can begin right after `before`, so that a known folder of a
-/// single name there is the folder and no part of a longer path or of a web
-/// address. Where that can't be told, as after a bracket, it can.
+/// Whether a word can begin right after `before` in ordinary words, so that a
+/// known folder of a single name there is the folder and no part of a longer
+/// path or of a web address. Where that can't be told, as after a bracket, it can.
 pub(crate) fn begins_after(before: &str) -> bool {
     if secrets::ends_a_mark(before) {
         return true;

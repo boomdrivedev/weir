@@ -19,6 +19,8 @@ mod clean;
 mod paths;
 mod secrets;
 
+use clean::Form;
+
 pub use clean::{clean, clean_name, Cleaned, Folder, Known};
 
 #[cfg(test)]
@@ -28,7 +30,8 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Held {
     /// A secret by its form: an issuer's token, a private key, a JSON web
-    /// token or a bearer token.
+    /// token or a bearer token. An issuer's token and a JSON web token count
+    /// inside a name too, behind a `-` or a `_`.
     Secret,
     /// 32 or more letters, digits, `_` and `-` with upper case, lower case and
     /// a digit among them. It is the one form of secret that an identifier,
@@ -65,24 +68,45 @@ pub fn holds(words: &str, held: Held) -> bool {
 /// is in no words.
 #[must_use]
 pub fn holds_folder(words: &str, folder: &str) -> bool {
+    folder_in(words, folder, Form::Words)
+}
+
+/// Whether `name`, a name out of a repository, holds `folder`, as
+/// [`holds_folder`] says of words. But one of a single name counts only where
+/// [`name_holds_path`] lets a path open, so `/root` not in `//root/x:test`.
+#[must_use]
+pub fn name_holds_folder(name: &str, folder: &str) -> bool {
+    folder_in(name, folder, Form::Name)
+}
+
+fn folder_in(words: &str, folder: &str, form: Form) -> bool {
     let folder = clean::bare(folder);
     if folder.is_empty() {
         return false;
     }
     let one = clean::is_one_name(folder);
     let ends = |at: usize| !clean::goes_on(&words[at + folder.len()..]);
-    clean::places(words, folder).any(|at| !one || ends(at))
+    clean::places(words, folder, form).any(|at| !one || ends(at))
 }
 
 /// Whether `name`, a name out of a repository, holds a path of the computer.
 /// Such a name, as of a check, a task, a step, a test, a branch or a file in
 /// the repository, comes from a tree that every computer shares, so a slash in
 /// it is mostly no path: `//home/web:test`, `rootfs/etc/passwd`,
-/// `GET /api/users`. A path counts here only where it opens a word, at the
-/// start or after white space, a quote, an opening bracket, `=`, `:` or `,`,
-/// and begins with `/Users/`, `/home/`, `/root/`, `/private/`, `/var/folders/`,
-/// `/tmp/`, `/Volumes/`, `~/`, `~` and a user's name, or `file:/`. A caller
-/// looks for a folder that it knows with [`holds_folder`].
+/// `GET /api/users`. A path counts here only where it opens a word and begins
+/// with `/Users/`, `/home/`, `/var/home/`, `/root/`, `/private/`,
+/// `/var/folders/`, `/tmp/`, `/Volumes/`, `~/`, `~` and a user's name, or
+/// `file:/`. A word opens at the start and after white space, a control
+/// character, a quote, an opening bracket, `=`, `:`, `,`, `;`, `|`, `&`, `>`,
+/// `-`, `_`, a line's end or a tab as an escape writes it (`\n`, `\r`, `\t`)
+/// and a terminal's code, such as one for a colour.
+///
+/// A `//` is the root of a label, and no path, at the start, after white space,
+/// a quote, an opening bracket, `=`, `,`, such an escape or such a code, and
+/// behind the name of a repository that stands there and begins with `@`.
+/// Behind any other word, and in `:///`, a path opens at the last slash, and
+/// in `://` none does. A caller looks for a folder that it knows with
+/// [`name_holds_folder`].
 #[must_use]
 pub fn name_holds_path(name: &str) -> bool {
     paths::open_in_name(name, 0).is_some()

@@ -2,11 +2,16 @@
 
 use proptest::prelude::*;
 
-use super::{mixed, token};
-use crate::{clean, clean_name, holds, holds_folder, name_holds_path, Folder, Held, Known};
+use super::{mixed, token, web_token};
+use crate::{
+    clean, clean_name, find, holds, name_holds_folder, name_holds_path, Folder, Held, Known,
+};
 
 /// The home that a caller knows.
 const HOME: [(&str, Folder); 1] = [("/Users/ann", Folder::Home)];
+
+/// A folder of a single name that a caller knows.
+const WORK: &[(&str, Folder)] = &[("/work", Folder::Place)];
 
 /// `name` cleaned by a caller that knows nothing.
 fn cleaned(name: &str) -> String {
@@ -39,7 +44,7 @@ fn the_ten_cases() {
     let name = "-I/Users/ann/include";
     assert!(!name_holds_path(name));
     assert_eq!(cleaned(name), name);
-    assert!(holds_folder(name, HOME[0].0));
+    assert!(name_holds_folder(name, HOME[0].0));
     let known = Known {
         folders: &HOME,
         secrets: &[],
@@ -67,10 +72,18 @@ fn a_path_opens_a_word_of_a_name() {
         "a,",
         "a\\n",
         "\u{1b}[36m",
+        "a;",
+        "a|",
+        "a&",
+        "a>",
+        "a-",
+        "a_",
+        "a\u{7}",
     ] {
         for path in [
             "/Users/bo/x",
             "/home/bo/x",
+            "/var/home/bo/x",
             "/root/x",
             "/private/x",
             "/var/folders/x",
@@ -95,7 +108,13 @@ fn a_name_that_holds_no_path() {
         "//Users/a:test",
         "//tmp/a:test",
         "https://home/tmp/x",
-        "unix:///tmp/s.sock",
+        "@//tmp/a:test",
+        "@@rules_x~1.2//tmp/a:test",
+        "--at=@my_repo//tmp/a:test",
+        "(//tmp/a:test,//home/b:test)",
+        "a\\n//tmp/a:test",
+        "\u{1b}[36m//tmp/a:test",
+        "/var/homes/a",
         "a/home/b",
         "a@/tmp/b",
         "**/home/**",
@@ -110,6 +129,111 @@ fn a_name_that_holds_no_path() {
         "<home>/tmp/a",
     ] {
         assert!(!name_holds_path(name), "{name}");
+        assert_eq!(cleaned(name), name);
+    }
+}
+
+/// A `//` that is no label's root, and what stays of a label beside a path.
+#[test]
+fn a_path_behind_two_slashes() {
+    for (name, words) in [
+        ("test_read[True-/Users/bo/x.csv]", "test_read[True-<path>]"),
+        ("TestRead/open_/tmp/x", "TestRead/open_<path>"),
+        ("TestRead//Users/bo/x", "TestRead/<path>"),
+        ("sqlite:///Users/bo/x.db", "sqlite://<path>"),
+        ("sqlite:////Users/bo/x.db", "sqlite:///<path>"),
+        ("a@b//tmp/x", "a@b/<path>"),
+        ("a-@b//tmp/x", "a-@b/<path>"),
+        ("a;//tmp/x", "a;/<path>"),
+        ("//home/web:test /tmp/x", "//home/web:test <path>"),
+    ] {
+        assert!(name_holds_path(name), "{name}");
+        assert_eq!(cleaned(name), words, "{name}");
+    }
+    for name in [
+        "//home/web:test",
+        "@repo//home/web:test",
+        "@my-repo//home/web:test",
+        "@my_repo//home/web:test",
+        "bazel test //tmp/x:y",
+        "fix--PROJ-1234-sk-learn-upgrade-the-parser",
+    ] {
+        assert!(!name_holds_path(name), "{name}");
+        assert_eq!(cleaned(name), name);
+    }
+}
+
+/// A known folder right under the root counts only where a word opens.
+#[test]
+fn a_known_folder_of_one_name_in_a_name() {
+    let folders = [("/root", Folder::Home), ("/work", Folder::Place)];
+    let known = Known {
+        folders: &folders,
+        secrets: &[],
+    };
+    let holds = |name: &str| {
+        folders
+            .iter()
+            .any(|(held, _)| name_holds_folder(name, held))
+    };
+    for name in [
+        "//root/x:test",
+        "@my-repo//work/x:test",
+        "fix/root-cause",
+        "a@/work/x",
+        "**/work/**",
+        "https://work/x",
+    ] {
+        assert!(!holds(name), "{name}");
+        assert_eq!(clean_name(name, &known).words, name);
+    }
+    for (name, words) in [
+        ("/root/x", "<home>/x"),
+        ("reads[a-/work/x]", "reads[a-<place>/x]"),
+        ("a//work/x", "a/<place>/x"),
+        ("see /work", "see <place>"),
+    ] {
+        assert!(holds(name), "{name}");
+        assert_eq!(clean_name(name, &known).words, words, "{name}");
+    }
+}
+
+/// A token behind a `-` or a `_` is a secret in every kind of text, and the
+/// words of a name behind a prefix are none.
+#[test]
+fn a_token_inside_a_run() {
+    let token = format!("{}{}", "ghp_", "a1B2c3D4e5F6".repeat(3));
+    assert_eq!(token.len(), 40);
+    let web = web_token();
+    for (name, words) in [
+        (
+            format!("test_login[ann-{token}]"),
+            "test_login[ann-<secret>]",
+        ),
+        (format!("one-{token}"), "one-<secret>"),
+        (format!("one_{token}"), "one_<secret>"),
+        (
+            format!("a-sk-learn-b-{}", super::token("ya29.")),
+            "a-sk-learn-b-<secret>",
+        ),
+        (format!("a-{}", super::token("sk-proj-")), "a-<secret>"),
+        (format!("one-{web}"), "one-<secret>"),
+        (format!("one_two_{web}"), "one_two_<secret>"),
+    ] {
+        assert!(holds(&name, Held::Secret), "{name}");
+        assert_eq!(cleaned(&name), words, "{name}");
+        // In ordinary words the whole run can go, as a mixed run.
+        assert_eq!(find(&name), Some(Held::Secret), "{name}");
+        assert_eq!(find(&clean(&name, &Known::default()).words), None, "{name}");
+    }
+    for name in [
+        "fix--PROJ-1234-sk-learn-upgrade-the-parser",
+        "a-sk-internationalization-1",
+        "a-sk-ssh-ed25519-cert-v01",
+        "a-npm_a1b2c3d4e5f6g7h",
+        "a-eyJhbGciOiJIUzI1NiJ9",
+    ] {
+        assert!(!holds(name, Held::Secret), "{name}");
         assert_eq!(cleaned(name), name);
     }
 }
@@ -165,6 +289,16 @@ fn piece() -> impl Strategy<Value = String> {
         "-I",
         "file:",
         "bearer ",
+        "-",
+        "_",
+        ";",
+        "|",
+        "&",
+        "@",
+        "//",
+        "@my-repo",
+        "/work",
+        "\u{7}",
     ])
     .prop_map(str::to_string);
     prop_oneof![whole, cut, mark, any::<String>()]
@@ -176,21 +310,23 @@ proptest! {
     #[test]
     fn any_name(pieces in prop::collection::vec(piece(), 0..8)) {
         let name = pieces.concat();
-        for folders in [&[][..], &HOME[..]] {
+        for folders in [&[][..], &HOME[..], WORK] {
             let known = Known { folders, secrets: &[] };
             let cleaned = clean_name(&name, &known);
             prop_assert_eq!(cleaned.changed, cleaned.words != name);
             let found = holds(&name, Held::Secret)
                 || name_holds_path(&name)
-                || folders.iter().any(|(folder, _)| holds_folder(&name, folder));
-            prop_assert_eq!(cleaned.changed, found, "{:?}", name);
+                || folders.iter().any(|(folder, _)| name_holds_folder(&name, folder));
+            // The cleaning takes a longer name than `/work` too.
+            prop_assert!(!found || cleaned.changed, "{:?}", name);
+            prop_assert!(found || !cleaned.changed || folders == WORK, "{:?}", name);
             let ends = cleaned.words.char_indices().map(|(at, _)| at);
             for end in ends.chain([cleaned.words.len()]) {
                 let left = &cleaned.words[..end];
                 prop_assert!(!name_holds_path(left), "{:?} of {:?}", left, name);
                 prop_assert!(!holds(left, Held::Secret), "{:?} of {:?}", left, name);
                 for (folder, _) in folders {
-                    prop_assert!(!holds_folder(left, folder), "{:?} of {:?}", left, name);
+                    prop_assert!(!name_holds_folder(left, folder), "{:?} of {:?}", left, name);
                 }
             }
             prop_assert_eq!(clean_name(&cleaned.words, &known).words, cleaned.words);

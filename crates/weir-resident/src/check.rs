@@ -171,7 +171,7 @@ pub struct Fields {
     /// The fields that hold a name out of a repository: a check, a task, a
     /// step, a test, a branch or a file in it. A path there is only what
     /// `weir_words::name_holds_path` finds, so `//home/web:test` is none, and
-    /// one of `folders` counts wherever it stands. A mixed run is no secret, as
+    /// one of `folders` counts as `weir_words::name_holds_folder` says. A mixed run is no secret, as
     /// in an identifier, and every other form of secret is refused. A field that
     /// `identifiers` names too is read as one of these. A tool cleans such a
     /// name with `weir_words::clean_name`.
@@ -499,8 +499,13 @@ impl Search<'_> {
         } else {
             weir_words::holds(text, Held::Path)
         };
+        let holds_folder = if repository_name {
+            weir_words::name_holds_folder
+        } else {
+            weir_words::holds_folder
+        };
         let mut folders = self.fields.folders.iter();
-        let path = path || folders.any(|folder| weir_words::holds_folder(text, folder));
+        let path = path || folders.any(|folder| holds_folder(text, folder));
         if path && !self.names(self.fields.paths, at) {
             return Err(Unfit::Path {
                 field: weir_words::shown_place(at, &self.fields.folders).to_string(),

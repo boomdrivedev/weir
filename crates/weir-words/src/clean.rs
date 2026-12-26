@@ -68,9 +68,9 @@ pub struct Cleaned {
     pub changed: bool,
 }
 
-/// What the cleaned words are, which says what counts in them.
+/// What words are, which says what counts in them.
 #[derive(Clone, Copy)]
-enum Form {
+pub(crate) enum Form {
     /// Ordinary words, in which [`find`] finds nothing once they are clean.
     Words,
     /// A name out of a repository, in which a path is narrower and a mixed run
@@ -101,7 +101,8 @@ pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
 /// `name`, a name out of a repository, cleaned as [`clean`] cleans words, but
 /// of those paths alone that [`name_holds_path`] finds, and with each mixed run
 /// left as it is, since a long name can look like one. What `known` names goes
-/// wherever it stands.
+/// wherever it stands, but a folder of a single name only where a word opens,
+/// as [`name_holds_folder`](crate::name_holds_folder) says.
 #[must_use]
 pub fn clean_name(name: &str, known: &Known<'_>) -> Cleaned {
     cleaned(name, known, Form::Name)
@@ -124,7 +125,7 @@ fn cleaned(words: &str, known: &Known<'_>, form: Form) -> Cleaned {
         let named = own.iter().any(|secret| held.contains(secret))
             || folders
                 .iter()
-                .any(|(folder, _)| places(&held, folder).next().is_some());
+                .any(|(folder, _)| places(&held, folder, form).next().is_some());
         if !named && !form.finds(&held) {
             return Cleaned {
                 changed: held != words,
@@ -134,7 +135,7 @@ fn cleaned(words: &str, known: &Known<'_>, form: Form) -> Cleaned {
         for secret in &own {
             held = held.replace(secret, SECRET);
         }
-        held = without_folders(&held, &folders);
+        held = without_folders(&held, &folders, form);
         held = without_secrets(&held, form);
         held = without_paths(&held, form);
     }
@@ -171,10 +172,10 @@ fn without_secrets(words: &str, form: Form) -> String {
 /// `words` with the stand-in of each of `folders` in its place, which come
 /// longest first. A longer name beside a folder is another folder, which
 /// nobody named, so `<path>` stands for its whole path.
-fn without_folders(words: &str, folders: &[(&str, Folder)]) -> String {
+fn without_folders(words: &str, folders: &[(&str, Folder)], form: Form) -> String {
     let mut found: Vec<(usize, bool, &str, Folder)> = Vec::new();
     for (folder, stands) in folders {
-        for at in places(words, folder) {
+        for at in places(words, folder, form) {
             let longer = !ends_a_name(&words[at + folder.len()..]);
             found.push((at, longer, *folder, *stands));
         }
@@ -232,13 +233,21 @@ pub(crate) fn bare(folder: &str) -> &str {
 
 /// Where `folder`, the bare path of a known folder, stands in `words`: each
 /// place of one of two or more names, and of one of a single name each before
-/// which a word can begin.
-pub(crate) fn places<'a>(words: &'a str, folder: &'a str) -> impl Iterator<Item = usize> + 'a {
+/// which a word can begin in words of `form`.
+pub(crate) fn places<'a>(
+    words: &'a str,
+    folder: &'a str,
+    form: Form,
+) -> impl Iterator<Item = usize> + 'a {
     let one = is_one_name(folder);
+    let begins = match form {
+        Form::Words => paths::begins_after,
+        Form::Name => paths::opens_in_name,
+    };
     words
         .match_indices(folder)
         .map(|(at, _)| at)
-        .filter(move |at| !one || paths::begins_after(&words[..*at]))
+        .filter(move |at| !one || begins(&words[..*at]))
 }
 
 /// Whether the bare path `folder` is of a single name, right under the root.
