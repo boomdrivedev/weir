@@ -35,6 +35,12 @@
 //!   (an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated).
 //! - **News** wakes a queue and holds no fact
 //!   (news-from-outside-wakes-a-tool-and-decides-nothing).
+//! - **What the cloud ordered.** The function's state is told which events of
+//!   its thing still wait for their place ([`Decide::still_wait`]). Once some
+//!   of this host's have it, the thing gets [`Message::EventsConfirmed`].
+//! - **A thing whose events do not read** waits alone, with its later events
+//!   behind the one that failed, and [`Queues::waiting`] names it. The log
+//!   goes on for every other thing.
 //! - **When an event stands** is the tool's word for each thing
 //!   ([`Confirm`]): at its commit, or once the cloud has ordered it. weir
 //!   answers and acts only on what stands, and decides a message again
@@ -442,8 +448,10 @@ impl<D: Decide> Queues<D> {
     }
 
     /// Each event that stands from this call on, the host's own and other
-    /// writers', in the order that they stand, each once and once the tables
-    /// hold it. It gives no event that can still fall. A tool that takes the
+    /// writers', in the order that they stand within each thing and store, but
+    /// for an event that named no thing at first, each once and once the tables
+    /// hold it. Where an event of a thing does not read, that thing's come
+    /// later than those of others. It gives no event that can still fall. A tool that takes the
     /// feed first and then reads the tables misses nothing.
     pub fn feed(&self) -> Feed<D> {
         Feed(self.0.feed())

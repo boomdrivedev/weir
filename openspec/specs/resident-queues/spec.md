@@ -243,7 +243,7 @@ From the moment that the tables passed over a decision of a thing until its mess
 
 ### Requirement: A decision with no event waits for the events that it rests on
 
-Where a thing's events stand on sync and a decision writes nothing, weir SHALL look whether the state that it was decided on holds an event of the thing that the cloud has not ordered. Where it does, the answer, the refusal and each read of the decision SHALL wait until that event is ordered. Where that event fell, weir SHALL hand the message to the function again, on the state that the order left. Where the state holds none, weir SHALL wait for nothing.
+Where a thing's events stand on sync and a decision writes nothing, weir SHALL look whether the state that it was decided on holds an event of the thing that the cloud has not ordered. Where it does, the answer, the refusal and each read of the decision SHALL wait until that event is ordered. Where that event fell, weir SHALL hand the message to the function again, on the state that the order left. Where the state holds none, and no event that names no thing waits, weir SHALL wait for nothing.
 
 #### Scenario: A refusal that rests on an event that stands
 - **WHEN** the object holds the push of a request's event, a second request is refused because of that event, and the object then takes the push
@@ -287,7 +287,7 @@ As another writer's event comes first, LiveStore takes back the events that wait
 
 ### Requirement: A tool has one feed of the events that stood
 
-weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. The tool SHALL need no poll.
+weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood within each thing and store, but for an event that named no thing at first. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. The tool SHALL need no poll.
 
 #### Scenario: Events of two writers
 - **WHEN** the object takes this host's event of a thing whose events stand on sync, and then gives another host's
@@ -311,7 +311,99 @@ weir SHALL hand the function each event that another writer's store sent after t
 
 #### Scenario: An event of this host
 - **WHEN** a decision's event gets its place in the cloud's order
-- **THEN** the function gets no message for it
+- **THEN** the function gets no message that holds it, and is told once that events of its thing got their place
+
+### Requirement: One thing that does not read holds back no other
+
+Where the tool's words on an event of a thing fail, weir SHALL keep that thing aside with that event and its later ones, SHALL say that it waits and why, and SHALL go on with every other thing. It SHALL try the event again after 1 second, then twice as long each time, at most 60 seconds, for each such thing on its own. Once the event reads, weir SHALL hand on the thing's events in their order, each once. The stop of the queues or the shut of the store SHALL end it.
+
+#### Scenario: Another thing goes on
+- **WHEN** an event of `x` does not read, and later events of `x` and `y` get their place
+- **THEN** the feed and the function get those of `y`, the queues say that `x` waits with the words of why, and once `x` reads its events come in their order, each once
+
+#### Scenario: Two things aside at once
+- **WHEN** an event of `a` does not read, and half a second later one of `b` does not
+- **THEN** each is tried again 1, 3 and 7 seconds after its own first failure, and the one that reads first goes on alone
+
+#### Scenario: A store that shuts while a thing is aside
+- **WHEN** the store shuts while a thing is aside
+- **THEN** the feed ends, and nothing waits
+
+### Requirement: An event that names no thing waits alone
+
+Where the tool's words on an event panic before they give its thing, weir SHALL keep that event alone aside, SHALL say its number in the log, and SHALL hold back no thing for it, but for the decisions with no event that wait for its place. Once it reads, weir SHALL hand it on once, before the later events of its thing that are aside. Before weir hands on an event that was aside, it SHALL try each earlier one that names no thing yet.
+
+#### Scenario: An own event that panics before and after its place
+- **WHEN** the words on this host's event panic while it waits for the order and once it has its place, and then read
+- **THEN** the queues say one wait, with the event's number and no thing, events of other things go on, and the feed gives the event once
+
+#### Scenario: An event of a thing that is aside
+- **WHEN** the words on an event panic, a later event of the same thing does not read, and then both read
+- **THEN** the first is handed on before the later one, whichever was to be tried first
+
+#### Scenario: Two events of one thing that both panic
+- **WHEN** the words on two events of one thing panic, the later one is to be tried first, and then both read
+- **THEN** they are handed on in their order
+
+#### Scenario: A first event that names no thing past its place
+- **WHEN** a thing is aside, the words on its next own event panic before and after its place, a second own event follows, and then all read
+- **THEN** the feed gives the three in their order, each once
+
+### Requirement: The later events of a thing that is aside are kept in memory
+
+weir SHALL keep each later event of a thing that is aside in memory until the thing reads, with no bound on their number. A restart SHALL give them up as it does every event that no queue got, and the start's news SHALL stand for them.
+
+#### Scenario: A thing that never reads
+- **WHEN** an event of a thing never reads, later events of it get their place, and the queues stop and open again
+- **THEN** the start's news of the thing stands for all of them
+
+### Requirement: A waiting event that names no thing is waited for
+
+Where the tool's words on an event that waits for the order panic, weir SHALL take it as one of the thing whose decision wrote it since the queues opened. Where no such decision wrote it, each decision with no event, of each thing whose events stand on sync, SHALL wait until that event has its place, and weir SHALL then hand its message to the function again, before every later message, as nobody can tell whether the event fell.
+
+#### Scenario: An event that a decision wrote
+- **WHEN** the words on a claim's event of `x` panic while it waits, a second claim of `x` is refused for it, and another host's event overtakes it
+- **THEN** the state is told of the event, the second caller gets no answer before the order, the function gets the claim again, and a refusal of another thing is answered at once
+
+#### Scenario: An event from before the opening
+- **WHEN** an event from before the queues opened waits, the words on it panic, a request is answered with no event because of it, and another host's event overtakes it
+- **THEN** the caller gets no answer before the order, and the function gets the request again, and then the caller gets the event that it wrote
+
+### Requirement: The function is told which events still wait
+
+Before each decision weir SHALL tell the state which events of the thing still wait for the cloud's order, in their order, whether the thing's events stand on commit or on sync. It SHALL name none that has its place, and none on a store with no backend. A tool that has no use for this SHALL need no code for it.
+
+#### Scenario: A decision while an event waits
+- **WHEN** the object holds the push of a thing's event, and another request of the thing comes
+- **THEN** the function gets the request with a state that is told of that event, and of no event of another thing
+
+#### Scenario: A store with no backend
+- **WHEN** a request of a thing follows another on a store with no backend
+- **THEN** the state is told of no event that waits
+
+### Requirement: The function is told that its host's events got their place
+
+Once events of a thing that this host wrote have their place in the cloud's order, weir SHALL hand the function a message of its own for it, which is not news and holds no event, with a state that is not told of them. It SHALL do so on commit and on sync alike, once for all that got their place together, also where one does not read or its thing is aside, and SHALL add none where one waits. On a store with no backend there SHALL be none.
+
+#### Scenario: The place of one event
+- **WHEN** the object takes the push of a thing's one event, on commit or on sync
+- **THEN** the function gets that message of the thing once, with a state that is told of no event that waits
+
+#### Scenario: An event that names no thing
+- **WHEN** the words on an event that a decision wrote panic before and after its place
+- **THEN** the function gets that message of its thing once, though the event does not read
+
+#### Scenario: Three events at once
+- **WHEN** three events of a thing get their place together, and news of the thing came before
+- **THEN** the function gets that message once, and news once
+
+### Requirement: News that waits already is not added again
+
+Where news decided nothing and rests on events that wait for the order, and earlier news of the thing waits for each of them, weir SHALL keep the earlier news alone. Where one of the events fell, weir SHALL hand that news to the function again. The same SHALL hold of the message that the host's events got their place.
+
+#### Scenario: Three pieces of news on one event that waits
+- **WHEN** the function gets three pieces of news that decide nothing while a request's event waits for the order
+- **THEN** the queues say two waits, the request's and one of news
 
 ### Requirement: An act counts only against a limit that it names
 

@@ -28,9 +28,18 @@ fn an_event_of_this_host() {
         let last = || tool.steps.count("b: stored theirs-1, held true") == 1;
         until(last, "the other host's event").await;
         tool.queues.idle().await;
+        let mut seen = tool.steps.seen();
+        // The word of one thing comes beside the messages of the others.
+        seen.sort();
         assert_eq!(
-            tool.steps.seen(),
-            ["a: count", "here: count", "b: stored theirs-1, held true"]
+            seen,
+            [
+                "a: confirmed",
+                "a: count",
+                "b: stored theirs-1, held true",
+                "here: confirmed",
+                "here: count"
+            ]
         );
     });
 }

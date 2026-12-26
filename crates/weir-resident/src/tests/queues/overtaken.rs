@@ -46,7 +46,7 @@ fn another_writers_event_comes_first() {
         tool.run().await.done("pushed");
         tool.queues.idle().await;
         assert_eq!(
-            tool.steps.seen(),
+            tool.steps.seen_but_confirmed(),
             [
                 "a: count",
                 "a: begin push-1",
@@ -131,7 +131,7 @@ fn a_later_request_as_another_writers_event_arrives() {
             }
         }
         tool.queues.idle().await;
-        let seen = tool.steps.seen();
+        let seen = tool.steps.seen_but_confirmed();
         let mut wrong = Vec::new();
         for thing in (0..PUSHES).flat_map(|push| (0..THINGS).map(move |at| format!("{push}-{at}")))
         {
@@ -174,7 +174,7 @@ fn later_messages_while_the_overtaken_ones_wait() {
             assert_eq!(answered(answer).await.unwrap().len(), 1);
         }
         tool.queues.idle().await;
-        let mut seen = tool.steps.seen().split_off(4);
+        let mut seen = tool.steps.seen_but_confirmed().split_off(4);
         assert_eq!(seen[..2], ["a: count", "a: claim"]);
         seen[2..].sort();
         assert_eq!(
@@ -257,7 +257,7 @@ fn overtaken_news_with_later_news_behind_it() {
         .await;
         tool.queues.idle().await;
         assert_eq!(tool.queues.waiting(), []);
-        let mut seen = tool.steps.seen().split_off(1);
+        let mut seen = tool.steps.seen_but_confirmed().split_off(1);
         // The event and the news come at one moment, in either order.
         seen[..2].sort();
         assert_eq!(
