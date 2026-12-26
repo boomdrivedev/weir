@@ -1,25 +1,31 @@
 //! What a host says of itself goes with each connect of a store's sync and
 //! by a call at each change, one at a time and always the newest; a refusal
-//! is shown and waits longer each time; and a store without facts says
-//! nothing (store-sync, store-sync-health).
+//! is shown and waits longer each time; a store without facts says nothing;
+//! and a tool that asks who is connected gets the cloud's list, or words
+//! within its bound (store-sync, store-sync-health).
 //!
 //! Each store syncs with the kit's fake cloud on 127.0.0.1, on the clock of
 //! the system, as a paused clock would jump past a connect's limit while its
 //! answer is on the way.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use time::OffsetDateTime;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::TcpListener;
 use tokio::time::{sleep, Instant};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{CallLabels, FactsRefusal, HostFacts};
+use weir_attach::{write_attachment, CallLabels, ConnectedHost, FactsRefusal, HostFacts};
 
+use super::backend::attachment;
 use super::health::{cloud as sync_of, once};
 use super::sync::within;
 use super::{build, folders, runtime, schema, spoken, HOST};
-use crate::hosts::{refused_wait, CloudSide, OpeningFacts, REFUSED_AT_MOST};
+use crate::hosts::{refused_wait, CloudSide, HostsError, OpeningFacts, REFUSED_AT_MOST};
 use crate::kit::Cloud;
 use crate::store::{open, OpenStore, Opening};
 
@@ -261,6 +267,92 @@ fn a_store_without_facts_says_nothing() {
         assert_eq!(cloud.facts_carried_by(TOKEN), [None]);
         assert_eq!(cloud.changes_of(TOKEN), []);
         assert_eq!(cloud.asks_who_is_connected(TOKEN), 0);
+        store.shut().await.unwrap();
+    });
+}
+
+#[test]
+fn who_is_connected_with_the_moment_of_the_ask() {
+    with_cloud(|cloud, root, tasks| async move {
+        let store = opened(&root, &cloud, Some(facts(1)), &tasks).await;
+        connection_after(&store, 0).await;
+        let seen = |facts, at| ConnectedHost {
+            facts,
+            last_seen_at: OffsetDateTime::from_unix_timestamp(at).unwrap(),
+        };
+        let mut vega = facts(8);
+        vega.host = "vega".to_string();
+        let hosts = vec![seen(facts(1), 1_798_278_005), seen(vega, 1_798_278_009)];
+        cloud.say_connected(hosts.clone());
+        let before = Instant::now();
+        let list = store.connected_hosts(Duration::from_secs(5)).await.unwrap();
+        assert_eq!(list.hosts, hosts);
+        assert!(before <= list.asked && list.asked <= Instant::now());
+        assert_eq!(cloud.asks_who_is_connected(TOKEN), 1);
+        store.shut().await.unwrap();
+    });
+}
+
+/// Serves on 127.0.0.1 a cloud that answers each request 503. Gives its
+/// origin and the count of the asks who is connected.
+async fn failing_cloud() -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let asks: Arc<AtomicUsize> = Arc::default();
+    let counted = asks.clone();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let counted = counted.clone();
+            tokio::spawn(async move {
+                let mut stream = BufReader::new(stream);
+                let mut line = String::new();
+                while matches!(stream.read_line(&mut line).await, Ok(1..)) && line != "\r\n" {
+                    if line.starts_with("GET /sync/hosts?") {
+                        counted.fetch_add(1, Ordering::SeqCst);
+                    }
+                    line.clear();
+                }
+                let answer =
+                    "HTTP/1.1 503 Failed\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+                let _ = stream.write_all(answer.as_bytes()).await;
+            });
+        }
+    });
+    (origin, asks)
+}
+
+#[test]
+fn an_ask_to_a_cloud_that_fails_ends_in_words_within_the_bound() {
+    with_cloud(|cloud, root, tasks| async move {
+        let (origin, asks) = failing_cloud().await;
+        let attached = cloud.attached_drive(&root, HOST, DRIVE, &["notes"], TOKEN);
+        write_attachment(&attached.host_toml, &attachment(&origin, &[DRIVE])).unwrap();
+        let mut opening =
+            Opening::new(&folders(&root), "notes", DRIVE, schema(), spoken(), build());
+        opening.attached = Some(attached);
+        let store = open(opening, &tasks, CancellationToken::new())
+            .await
+            .unwrap();
+        // The call waits a second or more after a 503 before it tries again.
+        let limit = Duration::from_millis(700);
+        let began = Instant::now();
+        let failed = store.connected_hosts(limit).await.unwrap_err();
+        assert!(began.elapsed() < limit * 3, "{:?}", began.elapsed());
+        assert_eq!(asks.load(Ordering::SeqCst), 1);
+        let id = store.id().to_string();
+        assert_eq!(
+            failed,
+            HostsError::AtLimit {
+                store: id.clone(),
+                limit
+            }
+        );
+        let words = failed.to_string();
+        assert!(
+            words.contains(&id) && words.contains("was stopped"),
+            "{words}"
+        );
+        assert!(!words.contains(TOKEN), "{words}");
         store.shut().await.unwrap();
     });
 }
