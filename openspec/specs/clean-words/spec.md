@@ -81,9 +81,9 @@ In names and in words alike, weir SHALL find an issuer's token at the start of a
 - **WHEN** a test reads `glpat-` with 20 characters behind it, one of them a `-`, alone and behind `x-`
 - **THEN** weir finds a secret in each
 
-### Requirement: A prefix that opens ordinary words asks for a piece
+### Requirement: A prefix that opens ordinary words asks for more behind it
 
-The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHALL find a token behind one of them only where a piece with no `-` or `_` stands behind it in the run: 16 or more letters and digits with a digit among them, or 30 or more letters with no digit.
+The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHALL find a token behind one of them only where the rest of the run holds a UUID, or a piece with no `-` or `_`: 16 or more letters and digits with a digit among them, or 30 or more letters with no digit. Behind `sk-`, a rest of 16 or more characters with upper case, lower case and a digit SHALL count too.
 
 #### Scenario: A prefix among ordinary words
 - **WHEN** a test reads `npm_install_dependencies`, `sk-learn-upgrade-the-parser`, `pypi-publish-the-package`, `hf_download_the_model_files`, `hf_internationalization` and `fix--PROJ-1234-sk-learn-upgrade-the-parser`
@@ -92,6 +92,10 @@ The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHAL
 #### Scenario: A token behind such a prefix
 - **WHEN** a test reads `npm_` with 36 letters and digits, alone and behind `one-`, and `sk-ant-api03-` with 93 characters
 - **AND** it reads `hf_` with 34 letters and no digit, alone and behind `one-`, and `npm_` with 36 letters and no digit
+- **THEN** weir finds a secret in each
+
+#### Scenario: A key that marks part
+- **WHEN** a test reads each of the four prefixes with a UUID behind it, and with `lf-` and a UUID, and `sk-` with 22 characters of URL-safe base64, one of them a `-` or a `_`
 - **THEN** weir finds a secret in each
 
 ### Requirement: A labelled hash and a public key's name are no secret
