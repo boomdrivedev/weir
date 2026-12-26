@@ -27,6 +27,12 @@
 //! snapshot ask with a head that a test seed signs over its log, and gives
 //! the attachment that syncs an opening with it. It reaches no other
 //! network (no-credential-in-the-repository).
+//!
+//! [`FakeActs`] stands in for a tool's acts: a test scripts each act by its
+//! id, and the fake keeps the runs and the effects. [`Kit::queues`] opens the
+//! queues that a resident opens ([`crate::queues`]) on the kit's tasks and
+//! clock, as [`KitQueues`], which a test can wait on until they are idle, and
+//! kill at a point that it names, as a kill of the process would.
 
 use std::future::Future;
 use std::io;
@@ -41,17 +47,19 @@ use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, OnceCell};
 use weir_bounded::span;
 
-use crate::check::Spoken;
+use crate::check::{Fields, Spoken};
 use crate::children::{Call, Child, Children, Halt, Watcher};
 use crate::store::{open, Build, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
 
 pub mod cloud;
 pub(crate) mod live;
+mod queues;
 mod scripted;
 pub(crate) mod watch;
 
-pub use cloud::Cloud;
+pub use cloud::{brought, Cloud};
+pub use queues::{Effect, FakeActs, KitQueues, Scripting};
 pub use scripted::{Answer, Called, Scripted};
 
 use live::{Listed, Live};
@@ -203,6 +211,13 @@ where
     answer
 }
 
+/// Has a resident that this process runs end once its runtime, or one turn
+/// of a queue, stands still for `limit` in place of 60 seconds. The first
+/// call holds, and it comes before the resident's runtime is built.
+pub fn hangs_after(limit: Duration) {
+    let _ = crate::hang::OF_TEST.set(limit);
+}
+
 impl Kit {
     /// The kit's scratch state folder, which goes at the kit's end.
     pub fn state(&self) -> &Path {
@@ -240,19 +255,27 @@ impl Kit {
     /// test that opens a store with two builds opens it through
     /// [`open`](crate::store::open).
     pub async fn store(&self, schema: SchemaBuilder, spoken: Spoken) -> OpenStore {
+        self.store_with(schema, spoken, Fields::default()).await
+    }
+
+    /// [`Kit::store`] with `fields`, what a tool says of its events' fields
+    /// at its own opening: those that may hold a path of the computer, those
+    /// that hold an identifier, and its own check.
+    pub async fn store_with(
+        &self,
+        schema: SchemaBuilder,
+        spoken: Spoken,
+        fields: Fields,
+    ) -> OpenStore {
         let folders = Folders {
             data: self.data().to_path_buf(),
             state: self.state().to_path_buf(),
         };
+        let build = Build::new("kit", "the kit");
+        let mut opening = Opening::new(&folders, STORE, DRIVE, schema, spoken, build);
+        opening.fields = fields;
         open(
-            Opening::new(
-                &folders,
-                STORE,
-                DRIVE,
-                schema,
-                spoken,
-                Build::new("kit", "the kit"),
-            ),
+            opening,
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )

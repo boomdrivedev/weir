@@ -18,6 +18,7 @@ projects:
   cadence: 'crates/weir-cadence'
   capture: 'crates/weir-capture'
   command: 'crates/weir-command'
+  decide: 'crates/weir-decide'
   delivery: 'crates/weir-delivery'
   drive-id: 'crates/weir-drive-id'
   duration: 'crates/weir-duration'
@@ -34,8 +35,10 @@ projects:
   schema-effect: 'packages/schema-effect'
   sign: 'crates/weir-sign'
   signals: 'crates/weir-signals'
+  testing: 'crates/weir-testing'
   tree: 'crates/weir-tree'
   weir: 'crates/weir'
+  words: 'crates/weir-words'
   root: '.'
 
 vcs:

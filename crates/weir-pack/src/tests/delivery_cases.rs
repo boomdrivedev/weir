@@ -508,6 +508,9 @@ mod stores {
 
     use weir_delivery::{json, rec, Event, Number, Numbered, Refusal, Store, Time};
 
+    /// The writer of every event of a test's store.
+    const WRITER: &str = "local";
+
     /// `events` numbered by their place, from 1.
     fn by_place(events: Vec<Event>) -> Vec<Numbered> {
         events
@@ -515,6 +518,7 @@ mod stores {
             .enumerate()
             .map(|(place, event)| Numbered {
                 number: Number::new(place as u64 + 1).unwrap(),
+                writer: WRITER.to_string(),
                 event,
             })
             .collect()
@@ -612,6 +616,7 @@ mod stores {
                 let last = self.events.last().map_or(0, |last| last.number.get());
                 self.events.push(Numbered {
                     number: Number::new(last + 10).unwrap(),
+                    writer: WRITER.to_string(),
                     event: event.clone(),
                 });
             }

@@ -16,8 +16,9 @@ use crate::policy::LONGEST_WAIT;
 /// A call to the cloud: a version 7 call to its Worker, posted to
 /// `/host/v7/<call>`, of the newest version alone
 /// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format),
-/// or a `GET` at one of the cloud's other doors: the read of its tree-head
-/// key and a store's snapshot ask.
+/// or a call at one of the cloud's other doors: the read of its tree-head
+/// key, a store's snapshot ask, the change of a host's facts and the read of
+/// a store's connected hosts.
 /// Its statement keeps the form `<word>.v1 <name>` at every version of the
 /// calls, and the socket's upgrade keeps `/host/v1/connect`. Each call but
 /// the two file calls and the two sign-in calls carries a statement that
@@ -55,6 +56,12 @@ pub enum Call {
     /// `GET /sync/snapshot?storeId=<id>`, a store's snapshot ask, made on
     /// the store's sync token with no statement.
     Snapshot,
+    /// `POST /sync/hosts?storeId=<id>`, the change of what the host says of
+    /// itself to a store, made on the store's sync token with no statement.
+    HostFacts,
+    /// `GET /sync/hosts?storeId=<id>`, the read of the hosts connected to a
+    /// store, made on the store's sync token with no statement.
+    ConnectedHosts,
 }
 
 impl Call {
@@ -71,10 +78,12 @@ impl Call {
             Call::AttachCode => "the attach code call",
             Call::TreeHeadKey => "the read of the tree-head key",
             Call::Snapshot => "the snapshot ask",
+            Call::HostFacts => "the change of the host's facts",
+            Call::ConnectedHosts => "the read of the connected hosts",
         }
     }
 
-    /// The call's path under `<origin>/host/v7/`, or none for the two
+    /// The call's path under `<origin>/host/v7/`, or none for the
     /// calls at the cloud's other doors, which each form their own.
     pub(crate) fn path(self) -> Option<&'static str> {
         match self {
@@ -86,7 +95,7 @@ impl Call {
             Call::FollowReleases => Some("follow-releases"),
             Call::SignInCode => Some("sign-in-code"),
             Call::AttachCode => Some("attach-code"),
-            Call::TreeHeadKey | Call::Snapshot => None,
+            Call::TreeHeadKey | Call::Snapshot | Call::HostFacts | Call::ConnectedHosts => None,
         }
     }
 
@@ -106,7 +115,9 @@ impl Call {
             | Call::SignInCode
             | Call::AttachCode
             | Call::TreeHeadKey
-            | Call::Snapshot => None,
+            | Call::Snapshot
+            | Call::HostFacts
+            | Call::ConnectedHosts => None,
         }
     }
 }

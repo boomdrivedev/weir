@@ -15,15 +15,18 @@
 //! A run is marked in `resident/run` while it runs. A run that ends with
 //! no line, as one that the service manager kills does, leaves its mark,
 //! and the next start writes that the last run ended with no line
-//! (the-service-manager-starts-each-resident).
+//! (the-service-manager-starts-each-resident). A resident whose work stands
+//! still ends at once, with the line of an error that names what stood
+//! still, and needs no call of the tool's.
 //!
 //! The tool gives its resident's name, its state folder, its version as
 //! text, its clock and its log, and calls these parts from its own socket
 //! code, which stays the tool's.
 
 use std::fmt;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use nix::sys::signal::Signal;
@@ -43,22 +46,78 @@ pub const FORMAT: &str = "weir-run/1";
 /// name, its version, the newer of its version and the record that its
 /// start read, its clock and its log.
 pub struct Run {
-    state: PathBuf,
-    name: String,
+    last: Arc<Last>,
     version: Option<Version>,
     /// The newer of the run's version and the record's at its start,
     /// against which the run answers a client's ask: none only for a run
     /// of no version, which starts only where no record is there.
     newest: Option<Version>,
+}
+
+/// What the end of a run takes: its state folder, its name, its clock and
+/// its log. The end of a resident that stands still takes it too, beside
+/// the tool, which holds the run.
+struct Last {
+    state: PathBuf,
+    name: String,
     clock: Clock,
-    log: Box<dyn Write + Send>,
+    log: Mutex<Box<dyn Write + Send>>,
+}
+
+/// The run of this process, while the tool holds it.
+static RUN: Mutex<Weak<Last>> = Mutex::new(Weak::new());
+
+/// The run that goes on in this process.
+fn current() -> Option<Arc<Last>> {
+    // The unit tests are many residents in one process, and no line of one
+    // goes to another's log.
+    if cfg!(test) {
+        return None;
+    }
+    RUN.lock().unwrap_or_else(PoisonError::into_inner).upgrade()
+}
+
+/// Whether a run goes on in this process.
+pub(crate) fn goes_on() -> bool {
+    current().is_some()
+}
+
+/// Writes the line of an end on the error `words`, as the process ends at
+/// once: to the log of its run, whose mark goes as at each end. The line goes
+/// to its standard error, under its program's name, where it has no run or the
+/// log refuses the line, and where that is a terminal, since the person there
+/// may not see the log.
+pub(crate) fn end_at_once(words: String) {
+    let why = Why::Error(words);
+    let taken = current().is_some_and(|last| !matches!(last.end(&why), Err(EndError::Log(_))));
+    tells_stderr(taken, &format!("ends: {why}"));
+}
+
+/// Writes the line `words` to the log of the run that goes on, and to the
+/// standard error as [`end_at_once`] does.
+pub(crate) fn tells(words: &str) {
+    let taken = current().is_some_and(|last| last.line(words).is_ok());
+    tells_stderr(taken, words);
+}
+
+/// Writes the line `words` to the standard error, where the log has not
+/// `taken` it or a person may read it there.
+fn tells_stderr(taken: bool, words: &str) {
+    if taken && !io::stderr().is_terminal() {
+        return;
+    }
+    let program = std::env::current_exe().ok();
+    let name = program.as_deref().and_then(Path::file_name);
+    let name = name.map_or("resident".into(), |name| name.to_string_lossy());
+    // Nothing is left that could take the line.
+    let _ = write_line(&mut io::stderr(), Clock::system(), &name, words);
 }
 
 impl fmt::Debug for Run {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Run")
-            .field("state", &self.state)
-            .field("name", &self.name)
+            .field("state", &self.last.state)
+            .field("name", &self.last.name)
             .field("version", &self.version)
             .field("newest", &self.newest)
             .finish_non_exhaustive()
@@ -133,13 +192,17 @@ impl Run {
         version::folder(state)
             .and_then(|_| write_whole(&mark, marked.bytes().as_bytes()))
             .map_err(|(path, error)| StartError::Io { path, error })?;
-        Ok(Run {
+        let last = Arc::new(Last {
             state: state.to_path_buf(),
             name: name.to_string(),
+            clock,
+            log: Mutex::new(log),
+        });
+        *RUN.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(&last);
+        Ok(Run {
+            last,
             newest: recorded.map(|newest| newest.version).max(own.clone()),
             version: own,
-            clock,
-            log,
         })
     }
 
@@ -208,14 +271,21 @@ impl Run {
     /// that this run ended with no line. A restart in place ends its run
     /// so, with [`Why::TakeOver`], before its exec, since it stops no task;
     /// a resident's stop goes through [`Run::stop`].
-    pub fn end(mut self, why: Why) -> Result<(), EndError> {
-        write_line(
-            &mut self.log,
-            self.clock,
-            &self.name,
-            &format!("ends: {why}"),
-        )
-        .map_err(EndError::Log)?;
+    pub fn end(self, why: Why) -> Result<(), EndError> {
+        self.last.end(&why)
+    }
+}
+
+impl Last {
+    /// Writes the line `words` to the log.
+    fn line(&self, words: &str) -> io::Result<()> {
+        let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+        write_line(&mut *log, self.clock, &self.name, words)
+    }
+
+    /// Writes the line of `why` to the log, then removes the run's mark.
+    fn end(&self, why: &Why) -> Result<(), EndError> {
+        self.line(&format!("ends: {why}")).map_err(EndError::Log)?;
         let mark = self.state.join(version::FOLDER).join(FILE);
         match std::fs::remove_file(&mark) {
             Ok(()) => Ok(()),

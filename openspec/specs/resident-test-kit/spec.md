@@ -41,6 +41,10 @@ A kit SHALL open a store of the schema that the test gives, with the store as th
 - **WHEN** a kit's test opens a store
 - **THEN** the store's tables hold `build` with no row, whose column `name` has the default `revision kit, built by the kit`
 
+#### Scenario: A commit from inside a core call
+- **WHEN** a core call of a kit's test commits an event to a store, and the store's leader holds the event before the store's session follows
+- **THEN** the commit returns once the session has followed, though the paused clock stands still until the core call ends
+
 ### Requirement: A kit fakes the child call with a script
 
 A kit SHALL give a fake of the child call that answers each call by the program, the arguments and the answer that the test scripts. The fake SHALL start no process, and SHALL keep each call for the test to read. A call that the test did not script SHALL fail, naming the program and its arguments.
@@ -140,3 +144,66 @@ The kit SHALL serve a fake cloud for a test on 127.0.0.1. It speaks LiveStore's 
 #### Scenario: A copy of a fake cloud's own events
 - **WHEN** a test's fake cloud writes two events of its own, and a ledger copy that the kit attaches to it takes its head
 - **THEN** the copy's log holds the two events, each with the fake cloud's client and session, and the copy takes the head at size 2
+
+### Requirement: A kit's fake cloud takes what a host says of itself
+
+The kit's fake cloud SHALL take a host's facts in the header of an upgrade and by the call, and answer who is connected. It SHALL record, by each client's token, the facts of each upgrade and each change, and count the asks. A test SHALL be able to have a client's facts refused with a refusal of its own and to fail a number of a client's changes. The fake SHALL refuse facts that do not read, and facts of more than 2,048 bytes, as the cloud does.
+
+#### Scenario: A test that refuses a host's facts
+- **WHEN** a test has the fake cloud refuse a client's facts with `host` and words of its own
+- **THEN** the client's upgrade and its change are each answered 400 with that refusal, and the fake keeps the facts of both
+
+### Requirement: A kit's fake cloud lets a test move a store's connection
+
+A test SHALL be able to have the fake cloud's attachment for a drive's store, to say which hosts the fake answers as connected, to close a client's sockets, and to act while a client's upgrade is on its way.
+
+#### Scenario: A test that closes a socket
+- **WHEN** a test closes the sockets of a connected store
+- **THEN** the store connects again, and the fake records a second upgrade
+
+### Requirement: A kit runs a tool's queues with fake acts
+
+A kit SHALL open the same queues that a resident opens, on the kit's tasks and paused clock, with acts whose replies the test scripts by the act's id: an outcome, a failure among them, after a time, a panic, or a reply that is held until the test lets it go. The fake SHALL start no process and SHALL keep each run and each effect. A run that the test did not script SHALL fail the test, naming the act.
+
+#### Scenario: A slow act
+- **WHEN** a test scripts a reply after 20 seconds for an act with a timeout of 30
+- **THEN** the act's end comes once the clock has moved 20 seconds, with no real wait
+
+#### Scenario: A late act
+- **WHEN** a test holds an act's reply, waits until the run has begun, makes another request, and lets the reply go
+- **THEN** the function gets the request first and the act's end after it
+
+#### Scenario: An act the test did not script
+- **WHEN** the code under test begins the act `push-3`, which the test did not script
+- **THEN** the test fails, naming `push-3`
+
+### Requirement: A kit kills a tool's queues at a point
+
+A kit SHALL kill a tool's queues at the point that the test names: before a decision's commit, before an act's run, before the commit of an act's end, or before news is read. A kill SHALL drop each task where it is, with no grace and no answer. The fake's effects and the store's events SHALL stay for the queues that open next. A kit SHALL let a test wait until its queues have no message and no act left.
+
+#### Scenario: A kill before an act runs
+- **WHEN** a test kills the queues before an act's run, and opens them again
+- **THEN** the store holds the event that begins the act, the fake holds no run from before the kill, and the function gets the act as unfinished
+
+#### Scenario: Queues that are idle
+- **WHEN** a test waits until its queues are idle while an act with a reply after 20 seconds runs
+- **THEN** the wait returns only once the act's end is in the store
+
+### Requirement: The kit writes what a store's sync brings
+The kit SHALL give a test `brought`, which writes events into an open store as the store's sync writes what the cloud sends: with no check, since the cloud took each event from its writer. It exists under the feature `kit` alone, so no tool's program holds it. The events SHALL have the store's own client. A test that needs another writer uses the fake cloud's `Cloud::write`.
+
+#### Scenario: An event that a sync brings
+- **WHEN** a test gives `brought` an event with a path in a field of words, which the store's commit refuses
+- **THEN** the store holds the event, with the store's own client as its writer
+
+#### Scenario: A store that is shut
+- **WHEN** a test gives `brought` an event for a store that is shut
+- **THEN** it gives the words that say so, and writes nothing
+
+### Requirement: A kit opens a store with what a tool says of its fields
+
+A kit SHALL let a test open its store with the same words that a tool gives at its own opening: the fields that may hold a path, the fields that hold an identifier, the folders that it knows, and the tool's own check. A store that a test opens without them SHALL have none.
+
+#### Scenario: A tool's fields in the kit
+- **WHEN** a kit's test opens a store with a field named for a path, and commits an event with a path in that field and then one with a path in another
+- **THEN** the store takes the first and refuses the second, naming its field

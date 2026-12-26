@@ -32,10 +32,18 @@
 //! shutdown does, within the same bound
 //! (a-stores-open-looks-at-livestores-lock-as-its-end-does).
 //!
-//! A commit checks each of its events against the store as the cloud
-//! speaks it before LiveStore takes any of them, so that a fault is
-//! refused on the host and never waits on the copy as a refused push
-//! (a-refused-push-waits-on-its-copy-and-is-shown).
+//! A commit checks each of its events before LiveStore takes any of them,
+//! so that a fault is refused on the host and never waits on the copy as a
+//! refused push: its size and its name, then each text and each key for a
+//! secret and for a path of the computer or a folder that the tool knows,
+//! then its arguments and its maker against the store as the cloud speaks
+//! it, and last the tool's own check ([`check`](crate::check),
+//! [`Opening::fields`])
+//! (a-refused-push-waits-on-its-copy-and-is-shown,
+//! no-tool-repeats-a-secret-or-a-private-name).
+//! [`OpenStore::commit`] is the one writer of a tool's event that is of no
+//! thing of its queues. An event of a thing is written by its queue
+//! ([`queues`](crate::queues)), with the same check.
 //!
 //! The tool's commits and those of its callers, which the resident serves
 //! ([`serve`](crate::serve)), take turns, each until the leader holds its
@@ -116,8 +124,12 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use futures::stream::BoxStream;
 use futures::StreamExt;
 use livestore::adapter::InMemoryAdapter;
+#[cfg(test)]
+use livestore::session::PullFn;
+use livestore::store::make_shutdown_deferred;
 use livestore::{create_store, ClientSession, PullItem, Store, StoreOptions};
 use livestore_core::{Event, Payload, SeqNum, SyncState};
 use livestore_schema::{Column, EventInput, SchemaBuilder, Table};
@@ -135,13 +147,15 @@ use tokio::sync::watch;
 use tokio::time::{timeout, timeout_at, Instant};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use weir_attach::{DriveRegistry, Origin};
+use weir_attach::{DriveRegistry, HostFacts, Origin};
 use weir_bounded::Halt;
 use weir_instance::Refused;
 use weir_tree::TreeHash;
 
-use crate::check::{check, Spoken, Unfit};
-use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncHealth};
+use crate::check::{check, CheckedEvents, Fields, Misfit, Spoken, Unfit};
+use crate::closed::{ByItself, Closed};
+use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncFailure, SyncHealth};
+use crate::hosts::{self, ConnectedHosts, Connection, HostsError, OpeningFacts, Telling};
 use crate::ledger_head::{HeadAt, HeadError, HeadTake};
 use crate::registry::{self, RegistryError};
 use crate::restored::{self, Loss, RestoreRefusal};
@@ -191,11 +205,6 @@ pub const HELD_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long shutdown waits for a commit that is being written to end.
 pub const COMMIT_ENDS_WITHIN: Duration = Duration::from_secs(5);
-
-/// How often a commit looks again at the store's session while the leader
-/// holds its events and the session, which follows the leader in the
-/// process with no event of its own, does not yet.
-const FOLLOWS_EVERY: Duration = Duration::from_millis(1);
 
 /// How long shutdown waits for LiveStore to release the store's databases
 /// and its lock on the event log, and how long an opening waits for that
@@ -321,6 +330,13 @@ pub enum OpenError {
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     /// Nothing was made and no lock was taken.
     BuildTable,
+    /// The tool names a field that may hold a path of the computer and gives
+    /// a way to sync, whether or not the store syncs now. Nothing was made
+    /// and no lock was taken.
+    PathsSync {
+        /// The store's id.
+        store: String,
+    },
     /// A `host.toml` exists at the path the tool gave but cannot be read.
     /// The error names the file and each problem.
     Attachment(weir_attach::AttachmentError),
@@ -449,6 +465,10 @@ impl fmt::Display for OpenError {
             OpenError::BuildTable => write!(
                 f,
                 "the store's schema holds a table `{BUILD_TABLE}` of its own, and weir adds the table `{BUILD_TABLE}` to every store, with the name of its tool's build"
+            ),
+            OpenError::PathsSync { store } => write!(
+                f,
+                "the store {store} did not open, as its tool names a field that may hold a path of the computer and gives a way to sync, and a store that can sync sends what it holds"
             ),
             OpenError::Attachment(error) => {
                 write!(f, "the store did not open, as host.toml does not read:\n{error}")
@@ -611,18 +631,6 @@ impl fmt::Display for CommitError {
 
 impl std::error::Error for CommitError {}
 
-/// The first event of a commit that does not fit the store as the cloud
-/// speaks it.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Misfit {
-    /// The event's place in the commit, counted from 1.
-    pub(crate) at: usize,
-    /// The event's name.
-    pub(crate) event: String,
-    /// Why the event does not fit.
-    pub(crate) why: Unfit,
-}
-
 /// Why [`OpenStore::commit_at`] wrote none of a commit's events, but for
 /// [`CommitAtError::Unheld`], whose events may still be written. It holds
 /// no argument's value and no words of LiveStore's or of a materializer's,
@@ -784,6 +792,11 @@ pub struct Opening {
     /// names its maker
     /// (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
     pub spoken: Spoken,
+    /// What the tool says of its events' fields: those that may hold a path
+    /// of the computer, those that hold an identifier, and its own check. An
+    /// opening that names a field for a path and gives `attached` or `given`
+    /// too is refused, since a store that can sync sends what it holds.
+    pub fields: Fields,
     /// The path of `host.toml` and where the store's sync tokens come
     /// from, or `None` for a tool that never syncs through `host.toml`.
     pub attached: Option<Attached>,
@@ -793,6 +806,11 @@ pub struct Opening {
     /// that gives both this and `attached` is refused
     /// (a-ci-job-reaches-its-drives-timber-store-by-its-forge-identity).
     pub given: Option<Given>,
+    /// What the host says of itself on the store's connection, where the
+    /// store syncs through `host.toml`, or none for a tool that says nothing,
+    /// whose connects are as they were. A store with no backend, or with a
+    /// sync of the tool's own, leaves them out.
+    pub facts: Option<OpeningFacts>,
     /// The tool's build, whose name the table [`BUILD_TABLE`] gives as its
     /// column's default, so that the store's tables file names the build
     /// that fills it
@@ -821,6 +839,10 @@ pub struct Opening {
     /// the leader takes an event between the two.
     #[cfg(test)]
     pub(crate) between: Option<Between>,
+    /// While it holds true, a test has the store's session take nothing
+    /// from its leader, so that the session stays behind.
+    #[cfg(test)]
+    pub(crate) behind: Option<watch::Receiver<bool>>,
 }
 
 /// The event of a tool's store that records the events that a restored
@@ -855,8 +877,8 @@ impl Opening {
     /// An opening of the store `name` for the drive `drive`, with the
     /// tool's data folder and state folder `folders`, the schema `schema`,
     /// the store as the cloud speaks it `spoken`, the tool's build `build`,
-    /// no `host.toml`, no sync of the tool's own, no ledger head and no
-    /// event of a loss. weir adds the table [`BUILD_TABLE`] to the schema,
+    /// nothing said of its fields, no `host.toml`, no sync of the tool's own,
+    /// no ledger head and no event of a loss. weir adds the table [`BUILD_TABLE`] to the schema,
     /// whose one column's default is the build's name
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub fn new(
@@ -873,13 +895,17 @@ impl Opening {
             drive: drive.to_string(),
             schema,
             spoken,
+            fields: Fields::default(),
             attached: None,
             given: None,
+            facts: None,
             build,
             ledger_head: None,
             lost: None,
             #[cfg(test)]
             between: None,
+            #[cfg(test)]
+            behind: None,
         }
     }
 
@@ -918,13 +944,25 @@ pub struct OpenStore {
     client_id: String,
     backend: Backend,
     spoken: Spoken,
+    fields: Fields,
+    /// The name of the event that records a restored history's loss, where
+    /// the tool names one.
+    lost: Option<String>,
     /// The principal as which it syncs with its backend in the cloud: the
     /// host that `host.toml` attaches, or the principal that its tool
     /// gives. None with no backend.
     principal: Option<String>,
     health: Option<HealthSources>,
+    /// What its sync tells the cloud of the host, where it takes facts.
+    telling: Option<Arc<Telling>>,
+    /// The connection of its sync that stands.
+    connection: watch::Receiver<Option<Connection>>,
     parts: Parts,
+    /// It changes after each change of the session's sync state.
+    moves: watch::Receiver<()>,
     shut: CancellationToken,
+    /// Its end by LiveStore alone, where that came first.
+    by_itself: Arc<ByItself>,
     ended: watch::Receiver<Ended>,
     /// The store's halt, set at its shut, which ends each of its calls.
     halt: Halt,
@@ -938,9 +976,27 @@ pub struct OpenStore {
     /// events and before their push to the leader.
     #[cfg(test)]
     pub(crate) after_try: Option<AfterTry>,
+    /// How a test has each commit of the tool's fail, while it has one.
+    #[cfg(test)]
+    pub(crate) fault: Mutex<Option<Fault>>,
     /// The time in which a test has a caller's commit answered.
     #[cfg(test)]
     pub(crate) answered_within: Duration,
+}
+
+/// How a test has a commit of the tool's fail.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fault {
+    /// It writes nothing, as where another commit is still being written.
+    Busy,
+    /// It writes its events and does not hear in time that they are held.
+    Unheld,
+    /// It gives its events to the session and is told that they are not held,
+    /// with no wait for the leader.
+    Unwritten,
+    /// It writes its events, and hears that they are held this much later.
+    Late(Duration),
 }
 
 /// The one turn of a store: a commit holds it until the leader holds its
@@ -996,32 +1052,23 @@ pub(crate) struct LedgerSide<'a> {
     pub(crate) shut: &'a CancellationToken,
 }
 
-/// How often a wait for the store's copy looks again at its session while
-/// the leader holds the object's head and the session, which follows the
-/// leader in the process with no event of its own, does not yet.
-const SESSION_FOLLOWS_EVERY: Duration = Duration::from_millis(10);
-
 impl HealthSources {
-    /// The number of the last of the object's events that the copy holds,
-    /// and that the leader holds. While the store is open, the copy's is the
-    /// one that its session holds in the tables that the tool reads, which
-    /// follows the leader's, and never past it; after its shut, it is the
-    /// leader's last.
-    fn copy_heads(&self, held: &Parts) -> (i64, i64) {
+    /// The number of the last of the object's events that the copy holds.
+    /// While the store is open, it is the one that its session holds in the
+    /// tables that the tool reads, which follows the leader's, and never
+    /// past it; after its shut, it is the leader's last.
+    fn copy_head(&self, held: &Parts) -> i64 {
         let leader = self.states.borrow().upstream_head.global;
         let session = parts(held)
             .as_ref()
             .map(|(store, _)| store.sync_processor().sync_state().upstream_head.global);
-        (
-            session.map_or(leader, |session| session.min(leader)),
-            leader,
-        )
+        session.map_or(leader, |session| session.min(leader))
     }
 
     /// The health now, `connected` where the store's shut has not begun.
     fn cloud(&self, connected: bool, held: &Parts) -> CloudSync {
         let waiting = self.states.borrow().pending.len();
-        let (copy, _) = self.copy_heads(held);
+        let copy = self.copy_head(held);
         self.memory
             .cloud(connected && *self.connected.borrow(), waiting, copy)
     }
@@ -1097,6 +1144,7 @@ pub(crate) async fn open_with(
     stop: CancellationToken,
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
 ) -> Result<OpenStore, OpenError> {
+    crate::hang::watch_current();
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
     opening.build.fits()?;
@@ -1110,6 +1158,10 @@ pub(crate) async fn open_with(
         return Err(OpenError::BuildTable);
     }
     let id = store_id(&name, &drive);
+    let can_sync = opening.attached.is_some() || opening.given.is_some();
+    if can_sync && !opening.fields.paths.is_empty() {
+        return Err(OpenError::PathsSync { store: id });
+    }
     let backend = backend_of(
         &name,
         &drive,
@@ -1126,7 +1178,7 @@ pub(crate) async fn open_with(
         .attached
         .map(|attached| attached.tokens)
         .or(opening.given.map(|given| given.tokens));
-    let (sync, synced) = leader_sync(&backend, &id, tokens, &halt, make)?;
+    let (sync, synced) = leader_sync(&backend, &id, tokens, opening.facts, &halt, make)?;
     let folder = folder_of(&opening.folders, &id, &backend)?;
     let at = |why: String| OpenError::Folder {
         folder: folder.clone(),
@@ -1177,7 +1229,11 @@ pub(crate) async fn open_with(
             let hold = synced.as_ref().map(|synced| synced.holding.hold.clone());
             head_read_after(between, booted.clone(), hold)
         }),
-        client_session: Some(Arc::new(at_its_tables(unread.clone()))),
+        client_session: Some(Arc::new(at_its_tables(
+            unread.clone(),
+            #[cfg(test)]
+            opening.behind,
+        ))),
         ..InMemoryAdapter::default()
     }
     .build();
@@ -1185,7 +1241,12 @@ pub(crate) async fn open_with(
         folder: folder.clone(),
         why,
     };
-    let store = create_store(StoreOptions::new(schema, adapter, &id))
+    let ended_livestore = make_shutdown_deferred();
+    let options = StoreOptions {
+        shutdown_deferred: Some(ended_livestore.clone()),
+        ..StoreOptions::new(schema, adapter, &id)
+    };
+    let store = create_store(options)
         .await
         .map_err(|error| livestore(error.to_string()))?;
     let leader = booted.lock().expect("the leader's slot").take();
@@ -1201,6 +1262,11 @@ pub(crate) async fn open_with(
         )));
     }
 
+    let telling = synced.as_ref().and_then(|synced| synced.telling.clone());
+    let (stands, connection) = watch::channel(None);
+    if synced.is_some() {
+        tasks.spawn(hosts::follow(leader.is_connected(), stands, halt.clone()));
+    }
     let health = synced.map(|synced| HealthSources {
         memory: synced.memory,
         connected: leader.is_connected(),
@@ -1208,10 +1274,19 @@ pub(crate) async fn open_with(
         source: synced.source,
         holding: synced.holding,
     });
+    let changes = store.sync_processor().sync_state_changes();
     let parts: Parts = Arc::new(Mutex::new(Some((store, leader))));
     let shut = CancellationToken::new();
     let turn = Turn::default();
     let (ended_tx, ended) = watch::channel(None);
+    let (moves_tx, moves) = watch::channel(());
+    tasks.spawn(tell_moves(changes, moves_tx, ended.clone()));
+    let by_itself = Arc::new(ByItself::default());
+    tasks.spawn(
+        by_itself
+            .clone()
+            .follow(id.clone(), ended_livestore, shut.clone(), tasks.clone()),
+    );
     tasks.spawn(end(
         parts.clone(),
         turn.clone(),
@@ -1229,10 +1304,16 @@ pub(crate) async fn open_with(
         client_id,
         backend,
         spoken: opening.spoken,
+        fields: opening.fields,
+        lost: opening.lost.as_ref().map(|lost| lost.name.clone()),
         principal,
         health,
+        telling,
+        connection,
         parts,
+        moves,
         shut,
+        by_itself,
         ended,
         halt,
         loss: None,
@@ -1240,6 +1321,8 @@ pub(crate) async fn open_with(
         tasks: tasks.clone(),
         #[cfg(test)]
         after_try: None,
+        #[cfg(test)]
+        fault: Mutex::default(),
         #[cfg(test)]
         answered_within: HELD_WITHIN,
     };
@@ -1266,6 +1349,7 @@ pub(crate) async fn open_with(
 /// read, `unread` keeps why, and the opening is refused.
 fn at_its_tables(
     unread: Arc<Mutex<Option<String>>>,
+    #[cfg(test)] behind: Option<watch::Receiver<bool>>,
 ) -> impl Fn(ClientSession) -> ClientSession + Send + Sync {
     move |mut session| {
         match session.sqlite_db.with_conn(state::head) {
@@ -1273,6 +1357,8 @@ fn at_its_tables(
             Err(error) => *unread.lock().expect("the head's slot") = Some(error.to_string()),
         }
         let pull = session.leader_thread.pull.clone();
+        #[cfg(test)]
+        let pull = held_while(behind.clone(), pull);
         session.leader_thread.pull = Arc::new(move |cursor| {
             pull(cursor)
                 .map(move |item| item.map(|item| after(cursor, item)))
@@ -1280,6 +1366,26 @@ fn at_its_tables(
         });
         session
     }
+}
+
+/// `pull`, each of whose items waits while `behind` holds true.
+#[cfg(test)]
+fn held_while(behind: Option<watch::Receiver<bool>>, pull: PullFn) -> PullFn {
+    let Some(behind) = behind else {
+        return pull;
+    };
+    Arc::new(move |cursor| {
+        let behind = behind.clone();
+        pull(cursor)
+            .then(move |item| {
+                let mut behind = behind.clone();
+                async move {
+                    let _ = behind.wait_for(|behind| !behind).await;
+                    item
+                }
+            })
+            .boxed()
+    })
 }
 
 /// `item`, where it advances the session, without the events at `cursor`
@@ -1396,9 +1502,52 @@ impl OpenStore {
     pub fn health(&self) -> SyncHealth {
         match &self.health {
             None => SyncHealth::NoBackend,
-            Some(sources) => {
-                SyncHealth::Cloud(sources.cloud(!self.shut.is_cancelled(), &self.parts))
-            }
+            Some(sources) => SyncHealth::Cloud(self.cloud(sources)),
+        }
+    }
+
+    /// The health of the store's sync now. Where LiveStore shut the store by
+    /// itself, that is its last error.
+    fn cloud(&self, sources: &HealthSources) -> CloudSync {
+        let mut sync = sources.cloud(!self.shut.is_cancelled(), &self.parts);
+        if let Some(closed) = self.by_itself.closed() {
+            sync.last_error = Some(SyncFailure {
+                words: closed.to_string(),
+                at: closed.at,
+            });
+        }
+        sync
+    }
+
+    /// Why the store is closed, where LiveStore shut it by itself, as where
+    /// its leader's materializer fails, and none otherwise. weir has shut the
+    /// store then, and it stays closed until the resident starts again, which
+    /// reads what its log holds. The resident goes on for its other stores.
+    /// The health of a store that syncs says the same as its last error, and
+    /// one with no backend says it here alone.
+    pub fn closed(&self) -> Option<&Closed> {
+        self.by_itself.closed()
+    }
+
+    /// Returns once LiveStore has shut the store by itself, and never where
+    /// it does not.
+    pub(crate) async fn closes(&self) {
+        self.by_itself.token.cancelled().await;
+    }
+
+    /// The words of an answer that the store does not give, as it is shut.
+    pub(crate) fn shut_words(&self) -> String {
+        match self.closed() {
+            Some(closed) => closed.to_string(),
+            None => "the store is shut".to_string(),
+        }
+    }
+
+    /// The refusal of a caller's commit to the store once it is shut.
+    pub(crate) fn gone(&self) -> CommitAtError {
+        match self.closed() {
+            Some(_) => CommitAtError::Stopped,
+            None => CommitAtError::Shut,
         }
     }
 
@@ -1419,11 +1568,13 @@ impl OpenStore {
         };
         let mut object = sources.memory.object_head();
         let mut states = sources.states.clone();
+        let mut moves = self.moves();
         let reached = async {
             loop {
                 let object_head = *object.borrow_and_update();
                 states.borrow_and_update();
-                let (copy, leader) = sources.copy_heads(&self.parts);
+                moves.borrow_and_update();
+                let copy = sources.copy_head(&self.parts);
                 let heads = Heads {
                     object: object_head,
                     copy,
@@ -1431,7 +1582,6 @@ impl OpenStore {
                 if heads.caught_up() {
                     return;
                 }
-                let follows = object_head.is_some_and(|head| leader >= head);
                 // The memory and the leader's state outlive the wait; where
                 // the leader is gone, the copy moves no more, and the shut
                 // that took it ends the wait.
@@ -1442,14 +1592,14 @@ impl OpenStore {
                         self.shut.cancelled().await;
                         return;
                     },
-                    () = tokio::time::sleep(SESSION_FOLLOWS_EVERY), if follows => {}
+                    () = moved(&mut moves) => {}
                 }
             }
         };
         // Whether the wait reached its end or its bound, the health now
         // says which.
         let _ = tokio::time::timeout(within, reached).await;
-        let sync = sources.cloud(!self.shut.is_cancelled(), &self.parts);
+        let sync = self.cloud(sources);
         if sync.caught_up {
             return Ok(CaughtUp::At(sync.heads));
         }
@@ -1499,9 +1649,79 @@ impl OpenStore {
         .await
     }
 
-    /// LiveStore's store, for the tool's reads, until shutdown. A clone
-    /// that the tool keeps after shutdown keeps the store's databases open.
-    pub fn store(&self) -> Option<Store> {
+    /// Changes what the host says of itself on the store's connection. It
+    /// returns at once: the next connect carries the facts, and while one
+    /// stands a call gives them to the cloud, always the newest and one call
+    /// at a time. The same facts change nothing. The cloud's refusal is in
+    /// the store's health ([`CloudSync::facts_refusal`]).
+    ///
+    /// Answers whether the store takes facts: one that syncs through
+    /// `host.toml` and was opened with some ([`Opening::facts`]). Any other
+    /// leaves them out and answers false.
+    pub fn change_facts(&self, facts: HostFacts) -> bool {
+        match &self.telling {
+            Some(telling) => {
+                telling.change(facts);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The hosts connected to the store now, asked of the cloud, with the
+    /// moment at which weir asked. Each ask wakes the store's object, so weir
+    /// makes none by itself, and the tool asks only when it needs the answer.
+    ///
+    /// The ask waits at most `within`, and ends at the store's shut
+    /// (no-wait-on-another-tool-holds-a-resident-past-its-bounds), with the
+    /// cause where LiveStore shut it by itself ([`HostsError::Closed`]). A
+    /// failure leaves the store open.
+    pub async fn connected_hosts(&self, within: Duration) -> Result<ConnectedHosts, HostsError> {
+        let (sources, origin) = match (&self.health, &self.backend) {
+            (Some(sources), Backend::Cloud { origin, .. } | Backend::Given { origin, .. }) => {
+                (sources, origin)
+            }
+            _ => {
+                return Err(HostsError::NoBackend {
+                    store: self.id.clone(),
+                })
+            }
+        };
+        let shut = || match self.closed() {
+            Some(closed) => HostsError::Closed(closed.clone()),
+            None => HostsError::Shut {
+                store: self.id.clone(),
+            },
+        };
+        if self.shut.is_cancelled() {
+            return Err(shut());
+        }
+        let asked = hosts::ask(
+            &self.id,
+            origin,
+            &sources.source,
+            &sources.memory,
+            &self.halt,
+            within,
+        );
+        asked.await.map_err(|error| match error {
+            HostsError::Shut { .. } => shut(),
+            error => error,
+        })
+    }
+
+    /// The connection of the store's sync that stands now, or none, on a
+    /// watch that changes with it, with no call to the cloud. Another number
+    /// is another connection, though no moment without one was seen. A store
+    /// with no backend has none.
+    pub fn connection(&self) -> watch::Receiver<Option<Connection>> {
+        self.connection.clone()
+    }
+
+    /// LiveStore's store, until shutdown, which commits what it is given
+    /// unchecked. A tool reads through [`OpenStore::tables`]. A clone that is
+    /// kept after shutdown keeps the store's databases open.
+    pub(crate) fn store(&self) -> Option<Store> {
         parts(&self.parts).as_ref().map(|(store, _)| store.clone())
     }
 
@@ -1517,8 +1737,9 @@ impl OpenStore {
         self.shut.clone()
     }
 
-    /// LiveStore's leader for the store, until shutdown.
-    pub fn leader(&self) -> Option<Leader> {
+    /// LiveStore's leader for the store, until shutdown, which takes a push
+    /// unchecked. A tool reads through [`OpenStore::log`].
+    pub(crate) fn leader(&self) -> Option<Leader> {
         parts(&self.parts)
             .as_ref()
             .map(|(_, leader)| leader.clone())
@@ -1530,10 +1751,36 @@ impl OpenStore {
         self.led().map(|(_, leader)| leader.sync_state())
     }
 
+    /// A receiver that changes after each change of the session's sync state,
+    /// for [`moved`]. A wait marks it as seen before it reads the state, so
+    /// that it misses no change. It holds no part of the store open.
+    pub(crate) fn moves(&self) -> watch::Receiver<()> {
+        self.moves.clone()
+    }
+
     /// Why the leader stopped, once it has, which holds no part of the
     /// store open, or none once the store's shut has begun.
     pub(crate) fn causes(&self) -> Option<watch::Receiver<Option<ShutdownCause>>> {
         self.led().map(|(_, leader)| leader.shutdown_cause())
+    }
+
+    /// The words of a wait for the leader that lasted [`HELD_WITHIN`].
+    pub(crate) fn unheld(&self) -> CommitError {
+        CommitError::Unheld {
+            store: self.id.clone(),
+            within: self.answered_within(),
+        }
+    }
+
+    /// The refusal of a commit to the store once its leader has stopped, or
+    /// none while it leads and once the store's shut has begun.
+    pub(crate) fn stopped(&self) -> Option<CommitError> {
+        let causes = self.causes()?;
+        let cause = causes.borrow().as_ref()?.to_string();
+        Some(CommitError::Stopped {
+            store: self.id.clone(),
+            cause,
+        })
     }
 
     /// Runs `read` on the leader's databases under their lock, told whether
@@ -1567,25 +1814,61 @@ impl OpenStore {
             .and_then(|sources| sources.memory.restore_refusal())
     }
 
-    /// Checks each of `events`, its name and its arguments, in order
-    /// against the store as the cloud speaks it, and gives the first that
-    /// fails.
-    fn fits<'a>(&self, events: impl Iterator<Item = (&'a str, &'a Value)>) -> Result<(), Misfit> {
-        for (at, (name, args)) in events.enumerate() {
-            check(
-                &self.spoken,
-                &self.client_id,
-                self.principal.as_deref(),
-                name,
-                args,
-            )
-            .map_err(|why| Misfit {
-                at: at + 1,
-                event: name.to_string(),
-                why,
-            })?;
+    /// Checks the event `name` with `args` against the store as the cloud
+    /// speaks it and what its tool says of its fields.
+    pub(crate) fn fits(&self, name: &str, args: &Value) -> Result<(), Unfit> {
+        check(
+            &self.spoken,
+            &self.fields,
+            self.lost.as_deref(),
+            &self.client_id,
+            self.principal.as_deref(),
+            name,
+            args,
+        )
+    }
+
+    /// Whether the cloud speaks the event `name` for the store.
+    pub(crate) fn speaks(&self, name: &str) -> bool {
+        self.spoken.names.contains(&name)
+    }
+
+    /// The refusal of a commit whose event `misfit` does not pass the check.
+    pub(crate) fn unfit(&self, misfit: Misfit) -> CommitError {
+        CommitError::Unfit {
+            store: self.id.clone(),
+            at: misfit.at,
+            event: misfit.event,
+            why: misfit.why,
         }
-        Ok(())
+    }
+
+    /// Refuses a commit where the store is shut or its restore was refused.
+    fn open_to_commits(&self) -> Result<(), CommitError> {
+        if self.led().is_none() {
+            return Err(self.shut_to_commits());
+        }
+        match self.restore_refusal() {
+            Some(refusal) => Err(CommitError::Restore {
+                store: self.id.clone(),
+                refusal: Box::new(refusal),
+            }),
+            None => Ok(()),
+        }
+    }
+
+    /// The refusal of a commit to the store once it is shut.
+    fn shut_to_commits(&self) -> CommitError {
+        match self.closed() {
+            Some(closed) => CommitError::Stopped {
+                store: self.id.clone(),
+                cause: closed.cause.clone(),
+            },
+            None => CommitError::Refused {
+                store: self.id.clone(),
+                why: self.shut_words(),
+            },
+        }
     }
 
     /// Commits `events` as one batch, all or none, and returns once the
@@ -1594,10 +1877,11 @@ impl OpenStore {
     /// naming the store and the reason, after [`HELD_WITHIN`], or when
     /// LiveStore refuses the commit or the leader stops.
     ///
-    /// Before LiveStore takes any event, and after a shut store's refusal,
-    /// it checks each event in order against the store as the cloud speaks
-    /// it, with the store's client id and principal
-    /// ([`check`](crate::check::check)). At the first event that fails, it
+    /// This is the one writer of an event that is of no thing of the tool's
+    /// queues. Before LiveStore takes any event, and after a shut store's
+    /// refusal, it checks each event in order against the store as the cloud
+    /// speaks it and what the tool says of its fields, with the store's
+    /// client id and principal ([`check`](crate::check::check)). At the first event that fails, it
     /// refuses the whole commit with [`CommitError::Unfit`], naming the
     /// event's place, its name and why, and LiveStore takes none of them
     /// (a-refused-push-waits-on-its-copy-and-is-shown).
@@ -1613,35 +1897,51 @@ impl OpenStore {
     /// none of its events. One whose turn comes once the store's shut has
     /// begun is refused as on a shut store.
     pub async fn commit(&self, events: Vec<EventInput>) -> Result<(), CommitError> {
-        let store_id = || self.id.clone();
-        let shut = || CommitError::Refused {
-            store: store_id(),
-            why: "the store is shut".to_string(),
-        };
-        if self.led().is_none() {
-            return Err(shut());
-        }
-        if let Some(refusal) = self.restore_refusal() {
-            return Err(CommitError::Restore {
+        self.open_to_commits()?;
+        CheckedEvents::of(self, events)
+            .map_err(|misfit| self.unfit(misfit))?
+            .write(&|| {})
+            .await
+    }
+}
+
+impl CheckedEvents<'_, EventInput> {
+    /// Writes the events to their store as one batch, as
+    /// [`OpenStore::commit`] says of it. Calls `begins` once it has its turn,
+    /// as the time that it is given begins again there.
+    pub(crate) async fn write(self, begins: &(dyn Fn() + Sync)) -> Result<(), CommitError> {
+        self.write_and(begins, || {}).await
+    }
+
+    /// [`CheckedEvents::write`], which calls `taken` once the session has
+    /// taken the events and before the leader holds them. No other commit of
+    /// the tool's comes between, so the calls come in the commits' order.
+    pub(crate) async fn write_and(
+        self,
+        begins: &(dyn Fn() + Sync),
+        taken: impl FnOnce(),
+    ) -> Result<(), CommitError> {
+        let of = self.store();
+        let store_id = || of.id.clone();
+        #[cfg(test)]
+        let fault = *of.fault.lock().unwrap_or_else(PoisonError::into_inner);
+        #[cfg(test)]
+        if fault == Some(Fault::Busy) {
+            return Err(CommitError::Busy {
                 store: store_id(),
-                refusal: Box::new(refusal),
+                within: HELD_WITHIN,
             });
         }
-        self.fits(events.iter().map(|event| (event.name(), event.args())))
-            .map_err(|Misfit { at, event, why }| CommitError::Unfit {
-                store: store_id(),
-                at,
-                event,
-                why,
-            })?;
-        let Ok(_turn) = timeout(HELD_WITHIN, self.turn.lock()).await else {
+        of.open_to_commits()?;
+        let Ok(_turn) = timeout(HELD_WITHIN, of.turn.lock()).await else {
             return Err(CommitError::Busy {
                 store: store_id(),
                 within: HELD_WITHIN,
             });
         };
-        let Some((store, leader)) = self.led() else {
-            return Err(shut());
+        begins();
+        let Some((store, leader)) = of.led() else {
+            return Err(of.shut_to_commits());
         };
         let stopped = |cause: String| CommitError::Stopped {
             store: store_id(),
@@ -1652,29 +1952,42 @@ impl OpenStore {
             return Err(stopped(cause.to_string()));
         }
         let mut states = leader.sync_state();
-        store.commit(events).map_err(|error| CommitError::Refused {
-            store: store_id(),
-            why: error.to_string(),
-        })?;
+        let mut moves = of.moves();
+        store
+            .commit(self.into_events())
+            .map_err(|error| CommitError::Refused {
+                store: store_id(),
+                why: error.to_string(),
+            })?;
+        taken();
+        #[cfg(test)]
+        if fault == Some(Fault::Unwritten) {
+            return Err(CommitError::Unheld {
+                store: store_id(),
+                within: HELD_WITHIN,
+            });
+        }
         // The session keeps an event as waiting until the leader gives it
         // back, at the number that the leader wrote it at, so a session with
         // none waiting has followed a leader that holds them all, though
         // the cloud's events came in between and moved their numbers.
         let held = timeout(HELD_WITHIN, async {
             loop {
-                let leads = states.borrow_and_update().local_head;
-                let session = store.sync_processor().sync_state();
-                if session.pending.is_empty() {
+                states.borrow_and_update();
+                moves.borrow_and_update();
+                if store.sync_processor().sync_state().pending.is_empty() {
                     return Ok(());
                 }
                 if let Some(cause) = causes.borrow_and_update().as_ref() {
                     return Err(cause.to_string());
                 }
-                let follows = leads.is_greater_than_or_equal(&session.local_head);
                 let gone = tokio::select! {
                     changed = states.changed() => changed.is_err(),
                     changed = causes.changed() => changed.is_err(),
-                    () = tokio::time::sleep(FOLLOWS_EVERY), if follows => false,
+                    () = moved(&mut moves) => false,
+                    () = of.closes() => {
+                        return Err(of.closed().map_or_else(String::new, |closed| closed.cause.clone()));
+                    }
                 };
                 if gone {
                     return Err("its leader is gone".to_string());
@@ -1682,6 +1995,17 @@ impl OpenStore {
             }
         })
         .await;
+        #[cfg(test)]
+        if let Some(Fault::Late(time)) = fault {
+            tokio::time::sleep(time).await;
+        }
+        #[cfg(test)]
+        if fault == Some(Fault::Unheld) {
+            return Err(CommitError::Unheld {
+                store: store_id(),
+                within: HELD_WITHIN,
+            });
+        }
         match held {
             Ok(Ok(())) => Ok(()),
             Ok(Err(cause)) => Err(stopped(cause)),
@@ -1691,7 +2015,9 @@ impl OpenStore {
             }),
         }
     }
+}
 
+impl OpenStore {
     /// Commits a caller's `events`, each its name and its arguments, as
     /// one, and gives their numbers in their order once the leader holds
     /// them on disk and the session, whose tables the tool reads, has
@@ -1720,17 +2046,16 @@ impl OpenStore {
     ) -> Result<Vec<i64>, CommitAtError> {
         let deadline = Instant::now() + self.answered_within();
         if self.led().is_none() {
-            return Err(CommitAtError::Shut);
+            return Err(self.gone());
         }
         if self.restore_refusal().is_some() {
             return Err(CommitAtError::Restore);
         }
-        self.fits(events.iter().map(|(name, args)| (name.as_str(), args)))
-            .map_err(CommitAtError::Unfit)?;
+        let events = CheckedEvents::of(self, events).map_err(CommitAtError::Unfit)?;
         let _turn = timeout_at(deadline, self.turn.lock())
             .await
             .map_err(|_| CommitAtError::Busy)?;
-        let (store, leader) = self.led().ok_or(CommitAtError::Shut)?;
+        let (store, leader) = self.led().ok_or_else(|| self.gone())?;
         let mut states = leader.sync_state();
         let mut causes = leader.shutdown_cause();
         let pushed = loop {
@@ -1744,7 +2069,7 @@ impl OpenStore {
             let batch = self.numbered(&events, head);
             let untaken = |at: usize| CommitAtError::Untaken {
                 at,
-                event: events[at - 1].0.clone(),
+                event: events.events()[at - 1].0.clone(),
             };
             let tried = {
                 let (leader, batch) = (leader.clone(), batch.clone());
@@ -1773,7 +2098,7 @@ impl OpenStore {
                 Err(_) => return Err(CommitAtError::Unheld),
                 Ok(Err(LeaderPushError::Interrupted)) => {
                     return Err(if self.shut.is_cancelled() {
-                        CommitAtError::Shut
+                        self.gone()
                     } else {
                         CommitAtError::Stopped
                     });
@@ -1797,12 +2122,17 @@ impl OpenStore {
         // The events are written, so their numbers are the answer though
         // the session does not follow in time.
         if let Some(end) = pushed.last() {
+            let mut moves = self.moves();
             let _ = timeout_at(deadline, async {
-                while !self.shut.is_cancelled()
-                    && !store.is_shutdown()
-                    && end.is_greater_than(&store.sync_processor().sync_state().local_head)
-                {
-                    tokio::time::sleep(FOLLOWS_EVERY).await;
+                loop {
+                    moves.borrow_and_update();
+                    if !end.is_greater_than(&store.sync_processor().sync_state().local_head) {
+                        return;
+                    }
+                    tokio::select! {
+                        () = self.shut.cancelled() => return,
+                        () = moved(&mut moves) => {}
+                    }
                 }
             })
             .await;
@@ -1810,8 +2140,9 @@ impl OpenStore {
         Ok(pushed.into_iter().map(|number| number.global).collect())
     }
 
-    /// The time in which a caller's commit is answered: [`HELD_WITHIN`].
-    fn answered_within(&self) -> Duration {
+    /// The time in which a caller's commit is answered, and the bound of a wait
+    /// of the queues for the leader, where that has one: [`HELD_WITHIN`].
+    pub(crate) fn answered_within(&self) -> Duration {
         #[cfg(test)]
         return self.answered_within;
         #[cfg(not(test))]
@@ -1820,9 +2151,10 @@ impl OpenStore {
 
     /// `events` as this store's client writes them, numbered one after
     /// another after `head`, in its generation.
-    fn numbered(&self, events: &[(String, Value)], head: SeqNum) -> Vec<Event> {
+    fn numbered(&self, events: &CheckedEvents<'_, (String, Value)>, head: SeqNum) -> Vec<Event> {
         let mut before = head;
         events
+            .events()
             .iter()
             .map(|(name, args)| {
                 let (seq_num, parent_seq_num) = before.next_pair(false, None);
@@ -2183,6 +2515,38 @@ async fn moves_from(
     })
     .await
     .map_err(|_| CommitAtError::Busy)
+}
+
+/// Marks `moves` as changed after each of `changes`, the session's sync
+/// states, until the store's shutdown has `ended`. LiveStore gives them in
+/// one queue, each to one reader, so this task is its only reader and each
+/// wait on the session has a receiver of its own. It lasts through the
+/// shutdown, since a commit that is being written then still waits for the
+/// session.
+async fn tell_moves(
+    mut changes: BoxStream<'static, SyncState>,
+    moves: watch::Sender<()>,
+    mut ended: watch::Receiver<Ended>,
+) {
+    loop {
+        tokio::select! {
+            _ = ended.wait_for(Option::is_some) => return,
+            change = changes.next() => match change {
+                Some(_) => moves.send_replace(()),
+                None => return,
+            },
+        }
+    }
+}
+
+/// Returns once the session's sync state has changed since `moves` was last
+/// marked as seen. Where the store's shutdown has ended, the session moves
+/// no more and this never returns: the store's shut, or its leader's end,
+/// ends the caller's wait.
+pub(crate) async fn moved(moves: &mut watch::Receiver<()>) {
+    if moves.changed().await.is_err() {
+        std::future::pending::<()>().await;
+    }
 }
 
 /// The task that owns the shutdown of the store led in `folder`. It waits

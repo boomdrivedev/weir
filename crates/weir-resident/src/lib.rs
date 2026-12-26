@@ -33,6 +33,8 @@
 //!   needs the store's source waits for its copy to catch up, within the
 //!   bound that it names, and the opening waits for no pull
 //!   (a-stores-copy-is-read-from-its-source-only-once-it-has-caught-up).
+//!   A tool waits too until its store's events have their place in its
+//!   object's order, whatever number each has by then.
 //!   A tool reads the
 //!   events of its store's log by name, in the log's order, whatever
 //!   tables its schema keeps. Each store holds the table `build`, with no
@@ -41,6 +43,27 @@
 //!   build's tables from the store's own log
 //!   (every-copy-of-a-stores-tables-names-the-build-that-filled-them,
 //!   a-copy-names-its-build-by-the-default-of-an-empty-build-table).
+//! - **The queues** ([`queues`]): one queue for each thing that a tool
+//!   decides on, which takes one message at a time, hands the tool's one
+//!   deciding function the thing's state from the store, writes the events
+//!   that it answers before anything follows, and runs its acts beside the
+//!   queue, each to its timeout. Every event of a decision, for the host's
+//!   own store and for the thing's, passes the check before either store
+//!   takes one. A request has the id of its cause, which each event of its
+//!   decision holds. One asked again by its id gets the events that the
+//!   store holds under it, also after a restart, and nothing is decided,
+//!   written or run twice; one that wrote nothing, or to the host's own
+//!   store alone, is decided anew. An end is tried until it is recorded. An
+//!   act with no recorded end is handed to the function again at the
+//!   opening, and where the function retries it, weir first looks whether it
+//!   happened, and runs it only where it did not. News wakes a queue
+//!   and decides nothing. The function's types are `weir-decide`'s
+//!   (weir-resident-gives-each-tool-its-queues-and-runs-its-acts,
+//!   the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it,
+//!   a-call-that-can-wait-never-holds-a-queue,
+//!   an-act-with-no-recorded-end-is-looked-at-before-it-is-repeated,
+//!   news-from-outside-wakes-a-tool-and-decides-nothing,
+//!   decision-logic-is-in-a-crate-with-no-runtime-network-git-or-database).
 //! - **The ledger's head** ([`ledger_head`]): an account's ledger copy
 //!   takes its ledger's signed head, which the snapshot ask cuts, only
 //!   where the head's signature checks under the cloud's key, its origin
@@ -71,6 +94,11 @@
 //!   no-wait-on-another-tool-holds-a-resident-past-its-bounds). The socket
 //!   on which a tool gives the registry to its own clients stays the
 //!   tool's.
+//! - **What a host says of itself** ([`hosts`]): a tool may give its host's
+//!   facts at a store's opening and change them later. Each connect of the
+//!   store carries them, and a call gives the cloud each change between two
+//!   connects. The open store says which connection stands, and asks the
+//!   cloud who is connected when its tool asks.
 //! - **The restored history** ([`restored`]): an open store gives its
 //!   head, the size and the root of the tree over its history, which its
 //!   tool writes into the ledger after each write; at each opening the
@@ -87,11 +115,19 @@
 //!   each-store-writes-its-signed-head-into-the-ledger,
 //!   weir-alone-spells-a-restored-historys-loss-entry,
 //!   a-capability-is-built-once-in-the-context-responsible-for-it).
-//! - **The check** ([`check`]): each event of a commit checked against
-//!   the store as the cloud speaks it before LiveStore takes it, for its
-//!   size, its name, its arguments and its maker, so that a fault is
-//!   refused on the host and never waits on the copy as a refused push
-//!   (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,
+//! - **The check** ([`check`]): each event of a commit checked before
+//!   LiveStore takes any of them, so that a fault is refused on the host
+//!   and never waits on the copy as a refused push. It asks, in this order,
+//!   for the event's size; for its name, one that the cloud speaks for the
+//!   store; for a secret, and then a path of the computer or a folder that
+//!   the tool knows, in each text and each key of its arguments; for its
+//!   arguments against its version; for its maker; and last for the tool's
+//!   own check. A tool says at the opening which fields may hold a path and
+//!   which hold an identifier. A refusal names the event, the field and the
+//!   reason, and never a value. No write goes past the check
+//!   (a-pattern-lives-in-code-that-agents-call,
+//!   no-tool-repeats-a-secret-or-a-private-name,
+//!   weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,
 //!   a-refused-push-waits-on-its-copy-and-is-shown).
 //! - **The wait** ([`wait`]): a wait on a fact about one thing in the
 //!   store, woken by a commit that changes the thing's rows and once a
@@ -141,6 +177,18 @@
 //!   task (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
+//! - **The end of a hang** (`hang`): a thread outside the runtime ends the
+//!   process, with one line that names what stood still, where the runtime
+//!   or one turn of a queue stands still for 60 seconds. No tool calls or
+//!   sets it: the runtime that the skeleton builds is watched, and that of
+//!   a resident that builds its own from its first store
+//!   (a-resident-writes-why-it-ends,
+//!   the-service-manager-starts-each-resident).
+//! - **A store that closed by itself** ([`closed`]): where LiveStore shuts a
+//!   store, as where a materializer fails, weir shuts it too, writes one line
+//!   with the cause, and ends that store's turns and requests with it. The
+//!   resident goes on for its other stores
+//!   (a-resident-writes-why-it-ends).
 //!
 //! - **The serving** ([`serve`]): a resident serves its open stores to the
 //!   other programs of its user on its host, on its own Unix socket, one
@@ -184,15 +232,21 @@
 
 pub mod check;
 pub mod children;
+pub mod closed;
+mod hang;
 pub mod health;
+pub mod hosts;
 #[cfg(feature = "kit")]
 pub mod kit;
 pub mod ledger_head;
+pub mod log;
+pub mod queues;
 pub mod registry;
 pub mod registry_statement;
 pub mod restored;
 pub mod run;
 pub mod serve;
+mod settled;
 pub mod store;
 pub mod sync;
 pub mod tasks;

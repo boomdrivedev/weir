@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use weir_instance::{Failure, Refused};
 
 use super::{spoken, spoken_with_maker, test_store_spoken, ANOTHER, HOST};
-use crate::check::{check, size, Spoken, Unfit};
+use crate::check::{check, size, Fields, Spoken, Unfit};
 use crate::store::CommitError;
 
 /// A store's client id, 32 lowercase hex digits, as a store keeps one.
@@ -131,7 +131,15 @@ fn the_events_refused() {
     ];
     for (scenario, spoken, principal, name, args, expected) in cases {
         assert_eq!(
-            check(&spoken, CLIENT, principal, name, &args),
+            check(
+                &spoken,
+                &Fields::default(),
+                None,
+                CLIENT,
+                principal,
+                name,
+                &args
+            ),
             Err(expected),
             "{scenario}"
         );
@@ -143,6 +151,30 @@ fn the_events_refused() {
 }
 
 #[test]
+fn a_secret_in_a_property_that_the_version_lacks() {
+    let mut args = json!({"id": "note-0a1b2c3d", "text": "Milk."});
+    let name = ["ghp_", "0a1B2c3D4e5F6g7H8i9J0k1L"].concat();
+    args[&name] = json!("calm");
+    let refused = check(
+        &test_store_spoken(),
+        &Fields::default(),
+        None,
+        CLIENT,
+        None,
+        "v1.NoteWritten",
+        &args,
+    )
+    .unwrap_err();
+    assert_eq!(
+        refused,
+        Unfit::Secret {
+            field: String::new()
+        }
+    );
+    assert!(!refused.to_string().contains(&name), "{refused}");
+}
+
+#[test]
 fn an_event_at_the_cap() {
     let short = size(CLIENT, "v1.NoteWritten", &letters(1));
     let at_the_cap = 1 + CAP - short;
@@ -150,6 +182,8 @@ fn an_event_at_the_cap() {
     assert_eq!(
         check(
             &spoken(),
+            &Fields::default(),
+            None,
             CLIENT,
             None,
             "v1.NoteWritten",
@@ -160,6 +194,8 @@ fn an_event_at_the_cap() {
     assert_eq!(
         check(
             &spoken(),
+            &Fields::default(),
+            None,
             CLIENT,
             None,
             "v1.NoteWritten",
@@ -179,6 +215,8 @@ fn one_event_checked_twice() {
         .map(|_| {
             check(
                 &spoken_with_maker(),
+                &Fields::default(),
+                None,
                 CLIENT,
                 Some(HOST),
                 "v1.NoteWritten",
@@ -202,7 +240,16 @@ fn the_value_kept_out() {
         (spoken(), None, past_the_cap),
     ]
     .map(|(spoken, principal, args)| {
-        check(&spoken, CLIENT, principal, "v1.NoteWritten", &args).unwrap_err()
+        check(
+            &spoken,
+            &Fields::default(),
+            None,
+            CLIENT,
+            principal,
+            "v1.NoteWritten",
+            &args,
+        )
+        .unwrap_err()
     });
     assert!(
         matches!(&refused, [Unfit::Maker { .. }, Unfit::Oversize { .. }]),

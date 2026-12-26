@@ -21,11 +21,15 @@ use crate::store::{Build, Folders};
 #[cfg(feature = "kit")]
 mod ahead;
 mod backend;
+#[cfg(feature = "kit")]
+mod behind;
 mod build;
 #[cfg(feature = "kit")]
 mod caught_up;
 #[cfg(feature = "kit")]
 mod check;
+#[cfg(feature = "kit")]
+mod checked;
 mod children;
 mod commit;
 #[cfg(feature = "kit")]
@@ -36,15 +40,22 @@ mod end;
 mod events;
 mod fixtures;
 mod folder;
+mod hang;
 mod health;
+#[cfg(feature = "kit")]
+mod hosts;
 mod ids;
 #[cfg(feature = "kit")]
 mod kit;
 #[cfg(feature = "kit")]
 mod ledger_head;
+#[cfg(feature = "kit")]
+mod log;
 mod names;
 #[cfg(feature = "kit")]
 mod new_set;
+#[cfg(feature = "kit")]
+mod queues;
 mod registry;
 mod registry_statement;
 #[cfg(feature = "kit")]
@@ -52,6 +63,8 @@ mod restored;
 mod run;
 #[cfg(feature = "kit")]
 mod serve;
+#[cfg(feature = "kit")]
+mod settled;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;

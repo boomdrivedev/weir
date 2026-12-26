@@ -1,7 +1,7 @@
 # resident-ends Specification
 
 ## Purpose
-The one line that weir-resident writes to a resident's log before the resident ends, naming why it ends, the form of each line that it writes there, and the line that a start writes for a last run that ended with no line.
+The one line that weir-resident writes to a resident's log before the resident ends, naming why it ends, the form of each line that it writes there, the line that a start writes for a last run that ended with no line, the end of a resident whose work stands still, and the end of one store of a resident that LiveStore shut by itself.
 
 ## Requirements
 
@@ -68,3 +68,99 @@ Where a tool stops its resident through the resident's run, weir SHALL write the
 #### Scenario: A log that does not take the line
 - **WHEN** a run stops, and its log fails each write
 - **THEN** the resident's tasks are stopped, and the stop answers that the log did not take the line and that nothing still runs
+
+### Requirement: A resident whose work stands still ends itself
+
+weir SHALL watch a resident from a thread outside the resident's runtime, which marks itself every 5 seconds. Where the runtime made no mark for 60 seconds, or one turn of a queue ran for 60 seconds since its start or since its last step with a bound of its own, weir SHALL write the line of an end on an error, remove the run's mark, and end the process with the exit code 1. The process SHALL wait for nothing but that line, and for the line at most 5 seconds.
+
+#### Scenario: A real process that hangs
+- **WHEN** a process runs as the resident `tool host` with a limit of 3 seconds, and each thread of its runtime blocks
+- **THEN** the process ends with the exit code 1, its log's one line ends with `tool host: ends: error: the runtime stood still for 3s`, and the state folder holds no mark of a run
+
+### Requirement: The line of a hang names what stood still
+
+The line SHALL name the runtime, or the queue by its thing and the kind of the message whose turn it was. It SHALL show no thing whose name holds a secret. The line SHALL go to the resident's standard error, under the name of its program, where the resident has no run or its log refuses the line, and also where the standard error is a terminal.
+
+#### Scenario: A turn that blocks
+- **WHEN** the runtime marks itself, and the decision of a request of the thing `b` runs for 60 seconds
+- **THEN** the line ends with ``ends: error: the queue of `b` stood still: its turn of a request ran for 60s``
+
+#### Scenario: A thing whose name holds a secret
+- **WHEN** a turn of a thing whose name is an issuer's token stands still
+- **THEN** the line names the kind of its message, and does not hold the token
+
+### Requirement: Each resident is watched with no call of its tool
+
+weir SHALL watch the runtime that it builds for a resident, and the runtime of several threads that a resident built itself from the first store that it opens on it while its run goes on. No setting SHALL change the 60 seconds. A test MAY give another limit through the kit.
+
+#### Scenario: A resident that calls nothing of the watch
+- **WHEN** a resident starts its run, builds its runtime through weir and calls nothing else, and each thread of the runtime blocks
+- **THEN** the resident ends itself
+
+### Requirement: What only takes long is no hang
+
+weir SHALL count the 60 seconds on a clock that stands still while the computer sleeps. Where the watching thread itself wakes more than 5 seconds late, weir SHALL end nothing at that look and SHALL begin the count again. The time of a turn SHALL stand still while it waits for a thread of the blocking pool, as long acts can hold them all. weir SHALL NOT end a resident for an act beside a queue, however long it runs, nor for having nothing to do.
+
+#### Scenario: A sleep and a busy computer
+- **WHEN** 55 seconds pass with no mark, and the thread's next look comes 11 seconds later, or an hour later
+- **THEN** nothing ends at that look, and the resident ends only once 60 more seconds pass with no mark
+
+#### Scenario: An act of 20 minutes
+- **WHEN** an act runs for 20 minutes beside its queue, and for the last 10 of them holds the one thread of the blocking pool while a request of the same thing waits
+- **THEN** the resident does not end, and the request is answered once the act lets the thread go
+
+### Requirement: A turn that goes from one bounded step to the next is no hang
+
+Each commit of a turn has a bound of its own, and so has each wait for the store's tables (resident-queues). weir SHALL begin the 60 seconds of a turn again at each look at the thing's state, when a commit of that turn begins, when it gets its store's turn and when the commit ends, held in time or not.
+
+#### Scenario: Commits that together take two minutes
+- **WHEN** a turn writes to the host's own store and to its thing's, and each commit waits 28 seconds for its store and ends 35 seconds after that
+- **THEN** the resident does not end, and the request gets its events
+
+### Requirement: Calls that hold the whole blocking pool are not found
+
+As the time of a turn stands still while it waits for a thread of the blocking pool, weir does not find calls that hang and hold every thread of the pool while the runtime goes on. weir SHALL NOT end a resident for them.
+
+#### Scenario: Every thread of the pool is held
+- **WHEN** an act holds the one thread of the blocking pool, and a turn waits for it for 10 minutes
+- **THEN** the resident does not end
+
+### Requirement: A store that LiveStore shut by itself ends alone
+
+Where LiveStore shuts an open store by itself, as where a materializer of it fails, weir SHALL shut that store, SHALL keep it closed until the resident starts again, and SHALL NOT end the resident for it. The resident's other stores SHALL go on. What the store's log holds SHALL be read at the next start.
+
+#### Scenario: One of two stores closes
+- **WHEN** a resident holds two stores, each with its queues, and a materializer of the first fails
+- **THEN** a request to the second gets its events, and the first, opened again by the next start, holds each event that its log held
+
+### Requirement: A closed store ends its turns and its requests at once
+
+Once weir has shut such a store, each request of its queues that waits, and each new one, SHALL fail at once with words that name the store, LiveStore's cause and that the store stays closed until the resident starts again. weir SHALL try no message of it again.
+
+#### Scenario: Requests to the closed store
+- **WHEN** a request waits for its event's place in the cloud's order, the store closes by itself, and a second request comes
+- **THEN** both fail with the store, the cause and that it stays closed, and an act of the store that ends then leaves nothing that waits
+
+### Requirement: A closed store of the host ends only what needs it
+
+A turn that has to write to a closed store of the host SHALL fail with the words of that store, as SHALL a repeat of a request that was answered before. A request SHALL end with them, and any other message, the end of an act among them, SHALL stay on the list of what waits with those words. A turn that does not need that store SHALL go on. Where the tool reads the host's store for a thing's state, each turn of the thing needs it.
+
+#### Scenario: A closed store of the host
+- **WHEN** the host's own store closes by itself while an act of a thing runs, and the act ends
+- **THEN** the end is recorded in the thing's store, a request that writes to the thing's store alone gets its events, and one that writes to the host's store fails with the words of that store
+
+#### Scenario: An act's end in a tool that reads the closed store
+- **WHEN** a tool reads the host's store for a thing's state, that store closes by itself while an act of the thing runs, and the act ends
+- **THEN** the end is not recorded, and the queues say that the act waits, with the words of that store
+
+#### Scenario: A repeat of an answer from both stores
+- **WHEN** a request got an event of each store, the host's own store closes by itself, and the request comes again with the same id
+- **THEN** it fails with the words of that store, and does not get the thing's event alone
+
+### Requirement: A closed store has one line in the log
+
+weir SHALL write one line to the resident's log for each store that LiveStore shut by itself, which names the store, the cause and that the store stays closed until the resident starts again. The line SHALL hold no secret and no path of the computer. It SHALL go to the standard error where the line of a hang goes there.
+
+#### Scenario: The line of a real process
+- **WHEN** a materializer of the store `kit_local` of the resident `tool host` fails with `the event breaks`
+- **THEN** the log holds one line that starts, after its time, with `tool host: the store kit_local is closed, as LiveStore shut it by itself:` and ends with `the event breaks; it stays closed until the resident starts again`, and the process goes on
