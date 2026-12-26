@@ -260,6 +260,11 @@ fn a_prefix_that_opens_ordinary_words() {
         "sk-ssh-ed25519@openssh.com",
         "npm_config_registry",
         "hf_hub_download",
+        // Long names of steps and tests.
+        "npm_run_build_and_check",
+        "sk-learn-regression-of-the-model-v2",
+        "hf_hub_download_large_files",
+        "pypi-publish-of-each-package",
         // Under 16 characters, and a UUID that lacks its last digit.
         "sk-learn-Fix-2-a-b",
         &format!("sk-lf-{}", &uuid()[..35]),
