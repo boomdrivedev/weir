@@ -18,6 +18,7 @@ use super::{
     Tables, Unanswered,
 };
 use crate::check::{CheckedEvents, Unfit};
+use crate::hang::{self, Turn, Watched};
 use crate::settled::{Ahead, Known};
 use crate::store::{CommitError, Logged, OpenStore};
 use crate::tasks::{Panicked, Tasks};
@@ -64,6 +65,8 @@ pub(super) struct Engine<D: Decide> {
     pub(super) waits: Waits<D::Thing>,
     pub(super) busy: Busy,
     pub(super) probe: Probe,
+    /// Where each turn tells that it runs.
+    pub(super) watched: Arc<Watched>,
 }
 
 /// What runs now, and nothing that the store holds.
@@ -221,6 +224,21 @@ impl<D: Decide> Queued<D> {
     /// Whether it is the end of an act that changes something.
     fn ends_an_act(&self) -> bool {
         !self.of_read && self.is_end()
+    }
+
+    /// Its kind, as the line of a turn that stood still names it.
+    fn kind(&self) -> &'static str {
+        match &self.what {
+            What::Message(message) => match &**message {
+                Message::Request { .. } => "a request",
+                Message::Ended { .. } if self.of_read => "the end of a read",
+                Message::Ended { .. } => "the end of an act",
+                Message::Unfinished(_) => "an unfinished act",
+                Message::Stored(_) => "a stored event",
+                Message::News => "news",
+            },
+            What::Recover(_) => "the look for unfinished acts",
+        }
     }
 
     fn is_end(&self) -> bool {
@@ -404,6 +422,7 @@ impl<D: Decide> Engine<D> {
             waits: Waits::default(),
             busy: Busy::default(),
             probe: Probe::default(),
+            watched: hang::of_current(),
         });
         // The follower begins before the things are read, so an event that
         // comes between the two is a message and never missed.
@@ -639,6 +658,7 @@ impl<D: Decide> Engine<D> {
         queued: Queued<D>,
         earlier: Vec<Vec<D::Event>>,
     ) -> Option<Queued<D>> {
+        let runs = self.watched.turn(thing.to_string(), queued.kind());
         if queued.is_news() {
             self.probe.at(StopPoint::BeforeNews).await;
         }
@@ -657,7 +677,7 @@ impl<D: Decide> Engine<D> {
                 }
             }
         }
-        let looked = match self.found(thing, &queued, earlier).await {
+        let looked = match self.found(thing, &queued, earlier, &runs).await {
             Ok(looked) => looked,
             // Nothing was decided, and the drop tells the caller of the stop.
             Err(Unread::Stops) => return None,
@@ -846,6 +866,7 @@ impl<D: Decide> Engine<D> {
         thing: &D::Thing,
         queued: &Queued<D>,
         earlier: Vec<Vec<D::Event>>,
+        runs: &Arc<Turn>,
     ) -> Result<Looked<D, Found<D>>, Unread> {
         let what = queued.what.clone();
         let of_read = queued.of_read;
@@ -862,6 +883,7 @@ impl<D: Decide> Engine<D> {
         }
         self.look(
             thing,
+            Some(runs),
             asks,
             asked,
             move |engine, state, applied, answered| {
@@ -966,10 +988,13 @@ impl<D: Decide> Engine<D> {
     /// thing's events the state held that wait for their place in the cloud's
     /// order. Where `asked` is a request's id, `read` gets the events that the
     /// tables applied under it too, read with the state. Gives the words of why the state did not read, or of a panic. A
-    /// stop ends its waits for the tables, but no read that began.
+    /// stop ends its waits for the tables, but no read that began. The time of
+    /// `turn`, whose look it is, stands still until the pool has a thread for
+    /// it, as long acts can hold them all.
     pub(super) async fn look<T, F>(
         self: &Arc<Self>,
         thing: &D::Thing,
+        turn: Option<&Arc<Turn>>,
         asks: Vec<Vec<D::Event>>,
         asked: Option<String>,
         read: F,
@@ -987,9 +1012,18 @@ impl<D: Decide> Engine<D> {
             self.follows().await?;
             let (engine, thing) = (self.clone(), thing.clone());
             let (asks, asked, read) = (asks.clone(), asked.clone(), read.clone());
+            let turn = turn.cloned();
+            if let Some(turn) = &turn {
+                turn.waits();
+            }
             let looked = self
                 .tasks
-                .core_caught(move |_| engine.looks(&thing, &asks, asked.as_deref(), &*read))
+                .core_caught(move |_| {
+                    if let Some(turn) = &turn {
+                        turn.goes_on();
+                    }
+                    engine.looks(&thing, &asks, asked.as_deref(), &*read)
+                })
                 .await
                 .map_err(|panic| panicked(&panic))??;
             if let Some(looked) = looked {

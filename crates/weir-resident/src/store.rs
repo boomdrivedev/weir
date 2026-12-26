@@ -1127,6 +1127,7 @@ pub(crate) async fn open_with(
     stop: CancellationToken,
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
 ) -> Result<OpenStore, OpenError> {
+    crate::hang::watch_current();
     let name = StoreName::new(&opening.name)?;
     let drive = DriveId::new(&opening.drive)?;
     opening.build.fits()?;

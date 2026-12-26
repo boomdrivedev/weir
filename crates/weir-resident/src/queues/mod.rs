@@ -468,6 +468,12 @@ impl<D: Decide> Queues<D> {
         self.0.probe.arm(point);
     }
 
+    /// What the queues' turns tell of themselves.
+    #[cfg(test)]
+    pub(crate) fn watched(&self) -> Arc<crate::hang::Watched> {
+        self.0.watched.clone()
+    }
+
     /// Kills the queues now.
     pub(crate) fn kill(&self) {
         self.0.probe.kill();

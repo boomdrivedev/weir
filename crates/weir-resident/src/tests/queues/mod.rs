@@ -44,6 +44,7 @@ mod any;
 mod both_stores;
 mod cause;
 mod feed;
+mod hang;
 mod kit;
 mod limit;
 mod news;

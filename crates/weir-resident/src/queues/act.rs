@@ -143,7 +143,7 @@ impl<D: Decide> Engine<D> {
         while !self.stops() {
             let id = act.id().to_string();
             let looked = self
-                .look(thing, Vec::new(), None, move |engine, state, _, _| {
+                .look(thing, None, Vec::new(), None, move |engine, state, _, _| {
                     let unfinished = engine.decide.unfinished(state);
                     Ok(unfinished.iter().any(|act| act.id() == id))
                 })

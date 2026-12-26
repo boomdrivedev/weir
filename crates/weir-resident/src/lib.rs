@@ -172,6 +172,13 @@
 //!   task (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
+//! - **The end of a hang** (`hang`): a thread outside the runtime ends the
+//!   process, with one line that names what stood still, where the runtime
+//!   or one turn of a queue stands still for 60 seconds. No tool calls or
+//!   sets it: the runtime that the skeleton builds is watched, and that of
+//!   a resident that builds its own from its first store
+//!   (a-resident-writes-why-it-ends,
+//!   the-service-manager-starts-each-resident).
 //!
 //! - **The serving** ([`serve`]): a resident serves its open stores to the
 //!   other programs of its user on its host, on its own Unix socket, one
@@ -215,6 +222,7 @@
 
 pub mod check;
 pub mod children;
+mod hang;
 pub mod health;
 #[cfg(feature = "kit")]
 pub mod kit;
