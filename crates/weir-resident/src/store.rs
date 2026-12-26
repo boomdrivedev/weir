@@ -1615,6 +1615,25 @@ impl OpenStore {
         self.led().map(|(_, leader)| leader.shutdown_cause())
     }
 
+    /// The words of a wait for the leader that lasted [`HELD_WITHIN`].
+    pub(crate) fn unheld(&self) -> CommitError {
+        CommitError::Unheld {
+            store: self.id.clone(),
+            within: self.answered_within(),
+        }
+    }
+
+    /// The refusal of a commit to the store once its leader has stopped, or
+    /// none while it leads and once the store's shut has begun.
+    pub(crate) fn stopped(&self) -> Option<CommitError> {
+        let causes = self.causes()?;
+        let cause = causes.borrow().as_ref()?.to_string();
+        Some(CommitError::Stopped {
+            store: self.id.clone(),
+            cause,
+        })
+    }
+
     /// Runs `read` on the leader's databases under their lock, told whether
     /// the store has a backend, or gives none once the store's shut has
     /// begun. The leader writes nothing meanwhile.
@@ -1735,6 +1754,13 @@ impl CheckedEvents<'_, EventInput> {
     /// Writes the events to their store as one batch, as
     /// [`OpenStore::commit`] says of it.
     pub(crate) async fn write(self) -> Result<(), CommitError> {
+        self.write_and(|| {}).await
+    }
+
+    /// [`CheckedEvents::write`], which calls `taken` once the session has
+    /// taken the events and before the leader holds them. No other commit of
+    /// the tool's comes between, so the calls come in the commits' order.
+    pub(crate) async fn write_and(self, taken: impl FnOnce()) -> Result<(), CommitError> {
         let of = self.store();
         let store_id = || of.id.clone();
         #[cfg(test)]
@@ -1772,6 +1798,7 @@ impl CheckedEvents<'_, EventInput> {
                 store: store_id(),
                 why: error.to_string(),
             })?;
+        taken();
         #[cfg(test)]
         if fault == Some(Fault::Unwritten) {
             return Err(CommitError::Unheld {
@@ -1945,8 +1972,9 @@ impl OpenStore {
         Ok(pushed.into_iter().map(|number| number.global).collect())
     }
 
-    /// The time in which a caller's commit is answered: [`HELD_WITHIN`].
-    fn answered_within(&self) -> Duration {
+    /// The time in which a caller's commit is answered, and the bound of a wait
+    /// of the queues for the leader, where that has one: [`HELD_WITHIN`].
+    pub(crate) fn answered_within(&self) -> Duration {
         #[cfg(test)]
         return self.answered_within;
         #[cfg(not(test))]

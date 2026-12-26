@@ -52,12 +52,12 @@
 //!   takes one. A request has the id of its cause, which each event of its
 //!   decision holds. One asked again by its id gets the events that the
 //!   store holds under it, also after a restart, and nothing is decided,
-//!   written or run twice; one that wrote nothing is decided anew. An end is
-//!   tried until it is recorded. An act with no recorded end is handed to
-//!   the function again at the opening, and where the function retries it,
-//!   weir first looks whether it happened, and runs it only where it did
-//!   not. News wakes a queue and decides nothing. The function's
-//!   types are `weir-decide`'s
+//!   written or run twice; one that wrote nothing, or to the host's own
+//!   store alone, is decided anew. An end is tried until it is recorded. An
+//!   act with no recorded end is handed to the function again at the
+//!   opening, and where the function retries it, weir first looks whether it
+//!   happened, and runs it only where it did not. News wakes a queue
+//!   and decides nothing. The function's types are `weir-decide`'s
 //!   (weir-resident-gives-each-tool-its-queues-and-runs-its-acts,
 //!   the-state-of-each-thing-comes-from-its-events-and-one-function-decides-it,
 //!   a-call-that-can-wait-never-holds-a-queue,

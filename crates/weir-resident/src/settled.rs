@@ -19,7 +19,7 @@ use crate::wait::Ended;
 pub(crate) type Known = (String, Value);
 
 /// Whether `event` is the one that `known` names.
-fn is(event: &Event, known: &Known) -> bool {
+pub(crate) fn is(event: &Event, known: &Known) -> bool {
     event.name == known.0 && event.args == known.1
 }
 
@@ -173,8 +173,14 @@ impl OpenStore {
     /// Whether the session holds events that the leader does not hold yet, as
     /// while a commit is under way or after one that was not held in time.
     pub(crate) fn session_waits(&self) -> Result<bool, Ended> {
+        Ok(!self.session_ahead()?.is_empty())
+    }
+
+    /// The events that the session holds and the leader may not hold yet, in
+    /// order. The leader takes them in this order.
+    pub(crate) fn session_ahead(&self) -> Result<Vec<Event>, Ended> {
         let store = self.store().ok_or(Ended::Shut)?;
-        Ok(!store.sync_processor().sync_state().pending.is_empty())
+        Ok(store.sync_processor().sync_state().pending)
     }
 
     /// Whether the session holds the leader's events up to `head`.

@@ -287,7 +287,7 @@ As another writer's event comes first, LiveStore takes back the events that wait
 
 ### Requirement: A tool has one feed of the events that stood
 
-weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood within each thing and store, but for an event that named no thing at first. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. The tool SHALL need no poll.
+weir SHALL give a tool one feed of each event that stood since the tool took it, with its thing, this host's and other writers' alike, in the order they stood within each thing and store, but for an event that named no thing at first. It SHALL give each once, only once the tables hold it, and never one that waits for the order of a thing on sync or that the tables passed over. Of the host's own store, it SHALL give the events of each request that wrote there alone. The tool SHALL need no poll.
 
 #### Scenario: Events of two writers
 - **WHEN** the object takes this host's event of a thing whose events stand on sync, and then gives another host's
@@ -300,6 +300,14 @@ weir SHALL give a tool one feed of each event that stood from the time that the 
 #### Scenario: An event that stands on commit
 - **WHEN** the object answers no push, an event of a thing whose events stand on commit is written, and the object later orders it after another host's event
 - **THEN** the feed gives the event before the object takes the push, and does not give it again
+
+#### Scenario: An event of the host's store alone
+- **WHEN** a request's decision writes to the host's own store alone
+- **THEN** the feed gives the event once
+
+#### Scenario: An event that the host's leader holds late
+- **WHEN** such a request fails since the host's leader did not write its event in time, and the leader writes it later
+- **THEN** the feed gives the event once, after the leader holds it and before each later event of that store, also while other commits to that store wait
 
 ### Requirement: Another writer's event wakes its thing's queue
 
@@ -392,6 +400,10 @@ Once events of a thing that this host wrote have their place in the cloud's orde
 #### Scenario: An event that names no thing
 - **WHEN** the words on an event that a decision wrote panic before and after its place
 - **THEN** the function gets that message of its thing once, though the event does not read
+
+#### Scenario: An event of the host's own store
+- **WHEN** a request writes to the host's own store alone, and a later one of the thing to the thing's own store
+- **THEN** the function gets that message once, for the second alone, as the host's own store waits for no order
 
 #### Scenario: Three events at once
 - **WHEN** three events of a thing get their place together, and news of the thing came before
@@ -519,11 +531,23 @@ A caller SHALL give each request an id, which stands for its cause and stays the
 
 ### Requirement: What a request starts is known by an event
 
-Where a decision of a request runs an act, asks for a retry or a read, or writes to the host's own store, it SHALL also write an event to the thing's own store. Where it does not, the turn SHALL fail with nothing written and nothing started, since a repeat of the request could not be known.
+Where a decision of a request runs an act or asks for a retry or a read, it SHALL also write an event to the thing's own store. Where it does not, the turn SHALL fail with nothing written and nothing started, since a repeat could not be known. A decision MAY write to the host's own store alone. The function SHALL decide a repeat of that request again, on the state, in which the tool reads that write, so it keys the write by what makes a second change nothing.
 
 #### Scenario: A read with no event
 - **WHEN** the function answers a request with a read alone
 - **THEN** the caller gets a failure, and the read does not run
+
+#### Scenario: A read with an event of the host's store alone
+- **WHEN** the function answers a request with a read, or a retry, and an event for the host's own store alone
+- **THEN** the caller gets a failure, neither store holds a new event, and nothing runs
+
+#### Scenario: A request that writes to the host's store alone
+- **WHEN** the function answers a request with an event for the host's own store and nothing else
+- **THEN** the caller gets the event, which holds the request's id, the host's store holds it, and the thing's next turn reads it
+
+#### Scenario: A repeat of a request that wrote to the host's store alone
+- **WHEN** that request comes again with the same id, and the function writes nothing where the state holds the fact
+- **THEN** the caller gets an answer with no event, and the host's store holds no new event
 
 #### Scenario: A decision with nothing in it
 - **WHEN** the function answers a request with no event and no act
@@ -539,7 +563,7 @@ Where a decision writes events and runs a read, and its commit is not known to s
 
 ### Requirement: A request that comes again gets the first answer
 
-Where the tool's tables applied events of a thing under a request's id, weir SHALL answer a request of that thing with that id with those events, from both stores, in the order of the first answer. It SHALL NOT hand the request to the function, write an event or start an act. That SHALL hold after a restart too.
+Where the tables of the thing's own store applied events under a request's id, weir SHALL answer a request of that thing with that id with those events, from both stores, in the order of the first answer. It SHALL NOT hand the request to the function, write an event or start an act. That SHALL hold after a restart too.
 
 #### Scenario: A request made twice
 - **WHEN** a request begins an act, and a caller makes it again with the same id once the act has ended
@@ -573,6 +597,10 @@ A request that comes again while the first waits, or while the first's events wa
 - **WHEN** the leader does not write a request's event for half a second, and the request comes again with the same id
 - **THEN** weir looks at the thing's state no more often than its waits allow, and answers with the event once the leader holds it
 
+#### Scenario: A leader that never holds the event
+- **WHEN** the leader never writes a request's event of a thing whose events stand at their commit, the store's session lives, the request comes again, and another message of the thing follows
+- **THEN** after 30 seconds the repeat fails and says that the leader did not hold the commit, and the other message has its turn
+
 #### Scenario: A repeat while the order is open
 - **WHEN** the object holds the push of a request's event, and the request comes again with the same id
 - **THEN** both callers are answered only after the object takes the push, with the same events
@@ -592,6 +620,30 @@ Where a request was refused, failed, or was answered with no event, the thing's 
 #### Scenario: A request that the second store did not take
 - **WHEN** the host's store takes a request's event, the thing's own store is busy, so that the caller gets its words, and the request comes again with the same id once the store is free
 - **THEN** the function gets it again, the thing's store holds its event once, and a third ask gets the events of the last write
+
+### Requirement: A request waits for the host's leader only for its own thing
+
+Where a request's id has no event in the thing's own store, and the leader of the host's own store may lack an event that the queues wrote there for that thing, or one that waited there as the queues opened, weir SHALL decide the request only once the leader holds that event. Where that leader has stopped, or still may lack the event after 30 seconds, the request SHALL fail with words that say so. No request SHALL wait for an event that these queues wrote there for another thing.
+
+#### Scenario: A repeat before the host's leader holds the event
+- **WHEN** a request that writes to the host's own store alone fails since the host's leader did not write its event in time, and comes again with the same id
+- **THEN** the repeat is answered only once the leader holds the event, and is told of the stop where the queues stop first
+
+#### Scenario: Queues that open while an event waits
+- **WHEN** queues stop while the host's leader lacks such an event, others open on the same open stores, and the request comes to them with the same id
+- **THEN** it is answered only once the leader holds the event
+
+#### Scenario: A repeat after the host's leader stopped
+- **WHEN** the host's leader stops while it lacks such an event, the request comes again, and the end of an act of the thing comes after it
+- **THEN** the caller gets a failure with the words of the stop, and the end is recorded
+
+#### Scenario: A repeat after the host's store ended with no cause
+- **WHEN** LiveStore shuts the session of the host's store while such an event waits, and names no cause, and the request comes again before the end of an act of the thing
+- **THEN** after 30 seconds the caller gets a failure that says that the leader did not hold the commit in that time, and the end is recorded
+
+#### Scenario: An event of another thing waits
+- **WHEN** the host's leader lacks an event of the thing `a`, and a request of the thing `b` comes
+- **THEN** the request of `b` is answered while the event of `a` still waits
 
 ### Requirement: The refusal of a second begin is true of the act
 
