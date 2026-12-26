@@ -34,8 +34,8 @@ pub enum Held {
     /// inside a run too, behind a `-` or a `_`, in names and in words alike.
     Secret,
     /// 32 or more letters, digits, `_` and `-` with upper case, lower case and
-    /// a digit among them. It is the one form of secret that an identifier,
-    /// such as a digest in base64, can look like.
+    /// a digit among them. An identifier, such as a digest in base64, can look
+    /// like one.
     MixedRun,
     /// A path of the computer.
     Path,

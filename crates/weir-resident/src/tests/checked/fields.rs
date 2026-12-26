@@ -130,6 +130,50 @@ fn a_token_in_a_named_field() {
     });
 }
 
+/// Base64 of 64 characters can hold an issuer's prefix right behind a slash or
+/// a plus, with a token's length of letters and digits behind it.
+#[test]
+fn a_prefix_inside_long_base64_in_a_named_field() {
+    const LEAD: &str = "q1W2e3R4t5Y6u7I8o9P0a";
+    // Joined here so that no scanner reads one as a real key.
+    let key = |of: [&str; 2]| [of[0], of[1], "ABCDEFGHIJKLMNOP"].concat();
+    let kept = |root: &str| Kept {
+        root: root.to_string(),
+        ..Kept::default()
+    };
+    let both = Fields {
+        repository_names: &[("v1.Kept", "/root")],
+        ..named()
+    };
+    let payload = format!("{LEAD}/{}/{LEAD}", key(["AK", "IA"]));
+    let of_both = kept(&payload);
+    with(both, |store| async move {
+        assert_eq!(refuses(&store, vec![of_both]).await.1, secret("/root"));
+    });
+    with(named(), |store| async move {
+        for of in [["AK", "IA"], ["AS", "IA"], ["AI", "za"]] {
+            let key = key(of);
+            for mark in ['/', '+'] {
+                let payload = format!("{LEAD}{mark}{key}/{LEAD}");
+                takes(&store, vec![kept(&payload)]).await;
+                takes(&store, vec![kept(&format!("{payload}ab=="))]).await;
+                assert_eq!(
+                    refuses(&store, vec![text(&payload)]).await.1,
+                    secret("/text")
+                );
+            }
+            let short = format!("{LEAD}/{key}");
+            assert_eq!(short.len(), 42);
+            takes(&store, vec![kept(&format!("{short}1"))]).await;
+            let beside = format!("{DIGEST} {key}");
+            let within = format!("a {payload}");
+            for root in [&key, &short, &beside, &within] {
+                assert_eq!(refuses(&store, vec![kept(root)]).await.1, secret("/root"));
+            }
+        }
+    });
+}
+
 /// A check out of a repository is written and read back as it is.
 #[test]
 fn a_name_out_of_a_repository() {

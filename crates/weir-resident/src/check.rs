@@ -165,8 +165,12 @@ pub struct Fields {
     /// The fields that hold an identifier, such as a key, a digest, a
     /// signature or a long name with a digit, as a test's can be. A mixed run
     /// there is no secret, and a digest or a signature in base64 is no path,
-    /// though it can open with a slash. Every other form of secret and every
-    /// path is refused there too.
+    /// though it can open with a slash. A value that is as a whole such base64,
+    /// of 43 characters or more, holds no issuer's token either: by chance
+    /// `AKIA`, `ASIA` or `AIza` can stand behind a slash or a plus in it. A real
+    /// key that opens so is shorter, and every other issuer's prefix has a
+    /// character that standard base64 has not. Every other form of secret and
+    /// every path is refused there too.
     pub identifiers: &'static [(&'static str, &'static str)],
     /// The fields that hold a name out of a repository: a check, a task, a
     /// step, a test, a branch or a file in it. A path there is only what
@@ -485,7 +489,8 @@ impl Search<'_> {
     fn text(&self, text: &str, at: &str) -> Result<(), Unfit> {
         let identifier = self.roots.contains(&at) || self.names(self.fields.identifiers, at);
         let repository_name = self.names(self.fields.repository_names, at);
-        let secret = weir_words::holds(text, Held::Secret)
+        let long_base64 = identifier && !repository_name && is_base64(text);
+        let secret = (weir_words::holds(text, Held::Secret) && !long_base64)
             || (weir_words::holds(text, Held::MixedRun) && !identifier && !repository_name);
         if secret {
             return Err(Unfit::Secret {
