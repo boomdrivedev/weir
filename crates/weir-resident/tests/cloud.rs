@@ -285,9 +285,9 @@ async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore 
 /// The notes that `store`'s table holds, `(id, text)`.
 fn notes(store: &OpenStore) -> Vec<(String, String)> {
     store
-        .store()
+        .tables()
         .unwrap()
-        .query_raw(r#"select "id", "text" from "notes" order by "id""#, &[])
+        .rows(r#"select "id", "text" from "notes" order by "id""#, &[])
         .unwrap()
         .into_iter()
         .map(|row| {

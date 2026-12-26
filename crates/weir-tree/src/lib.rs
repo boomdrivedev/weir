@@ -9,6 +9,11 @@
 //! consistency proof to a head that holds, and each event held alone tied
 //! by an inclusion proof to a head that holds.
 //!
+//! A tool that keeps a store's log grows the store's tree from the same
+//! edge, one event at a time: [`RightEdge`] takes the size and the hashes
+//! that the tool kept and the next event's leaf, and gives the hashes to
+//! keep and the root.
+//!
 //! The domain of each head's origin is its caller's: the crate names no
 //! tool of the family (weirs-code-names-no-tool-of-the-family-and-no-source).
 //! It reads no file, clock, network or random source, so it builds for
@@ -281,7 +286,7 @@ pub fn chain_of(document: &Document) -> Chained {
     let mut roots = BTreeMap::new();
     let Some(first) = document.events.first() else {
         let answer = if document.before.is_empty() {
-            roots.insert(0, Edge::default().root());
+            roots.insert(0, RightEdge::default().root());
             Answer::Holds
         } else {
             Answer::Fails("it holds subtrees before its events, and no event".into())
@@ -304,7 +309,7 @@ pub fn chain_of(document: &Document) -> Chained {
         let chain = fails(0, 0, 0, "event 0 is numbered before event 1".into());
         return Chained { chain, roots };
     };
-    let Some(mut edge) = Edge::of(before, &document.before) else {
+    let Ok(mut edge) = RightEdge::of(before, &document.before) else {
         let why = format!(
             "it holds {} subtrees before event {}, and the {before} events before it split into {}",
             document.before.len(),
@@ -317,7 +322,7 @@ pub fn chain_of(document: &Document) -> Chained {
     roots.insert(before, edge.root());
     let mut last = before;
     for event in &document.events {
-        if event.number != last + 1 {
+        if last.checked_add(1) != Some(event.number) {
             let why = format!("event {} follows event {last}", event.number);
             let chain = fails(before, last, event.number, why);
             return Chained { chain, roots };
@@ -343,27 +348,55 @@ pub fn chain_of(document: &Document) -> Chained {
     Chained { chain, roots }
 }
 
-/// The right edge of a store's tree: the root of each perfect subtree of
-/// its leaves, the largest first, as RFC 9162 splits its size. A leaf
-/// pushed joins each subtree of its size, and the tree's root is the
-/// edge folded from the right.
-#[derive(Clone, Debug, Default)]
-struct Edge {
+/// The right edge of a store's tree, the few hashes from which it grows:
+/// the root of each perfect subtree of its leaves, the largest first, as
+/// RFC 9162 splits its size, with that size. A tool that keeps the size
+/// and the hashes between two writes goes on from them with
+/// [`RightEdge::of`]. The default is the tree of no event.
+///
+/// The edge knows no event: its caller pushes each event's [`leaf`] in
+/// the log's order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RightEdge {
     size: u64,
     subtrees: Vec<TreeHash>,
 }
 
-impl Edge {
-    /// The edge of a tree of `size` leaves whose perfect subtrees are
-    /// `subtrees`, or none where their number does not fit that size.
-    fn of(size: u64, subtrees: &[TreeHash]) -> Option<Edge> {
-        (subtrees.len() == size.count_ones() as usize).then(|| Edge {
+impl RightEdge {
+    /// The edge of a tree of `size` leaves whose perfect subtrees have the
+    /// roots `subtrees`, the largest first, or the words why their number
+    /// does not fit that size: one hash for each bit set in it.
+    ///
+    /// It cannot tell a wrong hash, or hashes in a wrong order. They give
+    /// a wrong root, which only a signed head of the store shows.
+    pub fn of(size: u64, subtrees: &[TreeHash]) -> Result<RightEdge, String> {
+        let needed = size.count_ones() as usize;
+        if subtrees.len() != needed {
+            let hashes = if needed == 1 { "hash" } else { "hashes" };
+            return Err(format!(
+                "a tree of {size} leaves is kept as {needed} {hashes}, not {}",
+                subtrees.len()
+            ));
+        }
+        Ok(RightEdge {
             size,
             subtrees: subtrees.to_vec(),
         })
     }
 
-    fn push(&mut self, leaf: TreeHash) {
+    /// Adds `leaf`, the next event's, joining it to each subtree of its
+    /// size.
+    ///
+    /// # Panics
+    ///
+    /// Where the tree holds `u64::MAX` leaves already, the most that a size
+    /// can count. The edge is then as it was.
+    pub fn push(&mut self, leaf: TreeHash) {
+        assert!(
+            self.size < u64::MAX,
+            "a tree of {} leaves takes no other",
+            self.size
+        );
         let mut hash = leaf;
         let mut size = self.size;
         while size & 1 == 1 {
@@ -378,7 +411,20 @@ impl Edge {
         self.size += 1;
     }
 
-    fn root(&self) -> TreeHash {
+    /// The number of the tree's leaves.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+
+    /// The hashes to keep with the size: the root of each perfect subtree,
+    /// the largest first, as [`RightEdge::of`] takes them.
+    pub fn subtrees(&self) -> &[TreeHash] {
+        &self.subtrees
+    }
+
+    /// The tree's root, the edge folded from the right; for a tree of no
+    /// event, RFC 9162's root of no leaf.
+    pub fn root(&self) -> TreeHash {
         match self.subtrees.split_last() {
             None => tlog_tiles::EMPTY_HASH.into(),
             Some((last, rest)) => rest.iter().rev().fold(*last, |right, left| {

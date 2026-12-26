@@ -60,19 +60,26 @@
 #                          keeps state: a tool's store for a drive in its
 #                          own folder, led by one process, and its sync
 #                          with the store's object while host.toml names
-#                          its drive
+#                          its drive; and the queue of each thing that a
+#                          tool decides on, with the acts beside it
 #   crates/weir-ledger     the reader of the host's copy of an account's
 #                          ledger: the ledger's events from the published
 #                          schema, the copy's opening, and each team of
 #                          the account with its members at a moment, read
 #                          from the copy's log for every tool that counts
 #                          approvals
+#   crates/weir-words      the one set of patterns that finds a path of the
+#                          computer and a secret in words, and the cleaning
+#                          of words from outside by the same set, with no
+#                          dependency
 #   crates/weir-tree       the one tree of a store's log: each event's
-#                          leaf, the tree's root at each size, a store's
-#                          chain of events, each signed head read as a
-#                          checkpoint under a head key, and each
-#                          consistency and inclusion proof, with no file,
-#                          clock, network or random source
+#                          leaf, the tree's root at each size, the edge
+#                          from which a tool grows a store's tree one
+#                          event at a time, a store's chain of events,
+#                          each signed head read as a checkpoint under a
+#                          head key, and each consistency and inclusion
+#                          proof, with no file, clock, network or random
+#                          source
 #   crates/weir-duration   the one reader of a length of time in a
 #                          settings file or a command: a whole number and
 #                          one unit, a key's least and greatest time, and
@@ -83,6 +90,13 @@
 #                          source-tree.sh, which gives the same id for a
 #                          flake's source inside a Nix build, with no
 #                          dependency
+#   crates/weir-decide     the types that a tool's deciding function takes
+#                          and answers: a message of a thing, and the
+#                          events to write and the acts to run, with no
+#                          dependency
+#   crates/weir-testing    the test helpers that only tests take: the four
+#                          restart cases, run on a tool's own deciding
+#                          function and acts
 #   crates/weir-command    the `weir` command line, a caller of the
 #                          crates: landed, with `check`, `capture` and `import`
 #   crates/weir            the `weir` program, which hands the command line
@@ -105,6 +119,7 @@ members = [
   "crates/weir-engine",
   "crates/weir-schema",
   "crates/weir-instance",
+  "crates/weir-words",
   "crates/weir-attach",
   "crates/weir-resident",
   "crates/weir-sign",
@@ -113,11 +128,23 @@ members = [
   "crates/weir-tree",
   "crates/weir-duration",
   "crates/weir-git-tree",
+  "crates/weir-decide",
+  "crates/weir-testing",
 ]
 
 [workspace.package]
 edition = "2021"
 license = "MIT OR Apache-2.0"
+
+# Line tables for weir's own crates, so a backtrace names each frame's file
+# and line, and no debug info for the others, which makes a clean build
+# faster and its target folder smaller. For a debugger's variables, build
+# with CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -206,6 +233,9 @@ webpki-roots = "1"
 # The WHATWG parse of the cloud's address, as the Worker's own `URL` makes
 # it, so both sides write one origin alike.
 url = "2"
+# A host's facts in the header of a connect, each byte of their JSON but a
+# letter and a digit as `%` and its two digits, at the version url takes.
+percent-encoding = "2"
 # Wipes the text of a host's key read from the credential store.
 zeroize = "1"
 # LiveStore's Rust client and its sync backend, livestore-sync-cf, from

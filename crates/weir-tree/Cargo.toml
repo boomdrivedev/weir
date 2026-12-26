@@ -1,6 +1,6 @@
 [package]
 name = "weir-tree"
-description = "The one tree of a store's log: each event's leaf, the SHA-256 of the byte 0 and the RFC 8785 JSON of its six members, the RFC 9162 tree's root at each size, a store's chain of events read from its document, each signed head read as a C2SP checkpoint in a C2SP signed note under the origin that its caller's domain, the store's class and its id give, checked against a head key, each head tied to the events or by a consistency proof to a head that holds, and each event held alone tied by an inclusion proof; it reads no file, clock, network or random source, so it builds for wasm32-unknown-unknown"
+description = "The one tree of a store's log: each event's leaf, the SHA-256 of the byte 0 and the RFC 8785 JSON of its six members, the RFC 9162 tree's root at each size, the right edge from which a tool grows a store's tree one event at a time, a store's chain of events read from its document, each signed head read as a C2SP checkpoint in a C2SP signed note under the origin that its caller's domain, the store's class and its id give, checked against a head key, each head tied to the events or by a consistency proof to a head that holds, and each event held alone tied by an inclusion proof; it reads no file, clock, network or random source, so it builds for wasm32-unknown-unknown"
 edition.workspace = true
 license.workspace = true
 
@@ -25,6 +25,11 @@ signed_note.workspace = true
 # The RFC 9162 tree's hashes, each head's C2SP checkpoint, and each
 # consistency and inclusion proof's check.
 tlog_tiles.workspace = true
+
+# Generates the inputs of the crate's property tests
+# (a-rule-over-every-input-is-one-property-test).
+[dev-dependencies]
+proptest.workspace = true
 
 [lib]
 doctest = false

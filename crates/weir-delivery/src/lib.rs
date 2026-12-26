@@ -1,7 +1,7 @@
 //! Deliveries: one message a deliverer records for one or more readers,
 //! once under its key as an event of the deliverer's own store, and pending
 //! for each reader it names while its number in the store's settled order
-//! lies after that reader's position
+//! lies after that reader's position among the deliveries of its writer
 //! (a-delivery-is-recorded-once-per-key-and-never-changes,
 //! a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position,
 //! a-reader-keeps-its-own-position). Its calls, answers and fields take the
@@ -24,11 +24,13 @@
 //! store seam a deliverer implements over its own store.
 //!
 //! Every call takes the events its caller reads from its store, each with
-//! its number in the store's settled order, and counts a delivery at that
-//! number. It makes no number, keeps no log of its own, and returns the
-//! events to commit, or names the deliveries to drop, without writing them.
-//! The crate reads no clock, holds no store, delivers nothing and reads no
-//! message's words
+//! its number in the store's settled order and its writer, the LiveStore
+//! client that committed it, and counts a delivery at that number. A reader
+//! has one position for each writer, so a delivery of one writer that settles
+//! before a confirmed one of another stays pending. A call makes no number,
+//! keeps no log of its own, and returns the events to commit, or names the
+//! deliveries to drop, without writing them. The crate reads no clock, holds
+//! no store, delivers nothing and reads no message's words
 //! (no-crate-keeps-state-or-outlives-its-call,
 //! weir-judges-no-capture-and-starts-no-agent,
 //! the-delivery-calls-are-functions-over-records-and-times).

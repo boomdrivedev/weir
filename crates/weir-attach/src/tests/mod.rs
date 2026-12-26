@@ -25,6 +25,7 @@ mod drives;
 mod folder;
 mod follows;
 mod head_key;
+mod host_facts;
 mod id_key;
 #[cfg(unix)]
 mod joins;

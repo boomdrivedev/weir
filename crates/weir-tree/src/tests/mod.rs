@@ -17,6 +17,7 @@ use crate::{leaf, Consistency, Document, Event, HeadKey, TreeHash};
 
 mod chain;
 mod document;
+mod edge;
 mod heads;
 mod leaf;
 mod names;

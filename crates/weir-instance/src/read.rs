@@ -1,6 +1,6 @@
-//! The read of a value past the properties that its file lacks: the walk
-//! of the value beside the file's schema that leaves them out, and the
-//! check of the rest.
+//! The walk of a value beside its file's schema that finds each property
+//! that the file lacks, for a reader, which leaves them out, and for a
+//! writer, which is refused for them.
 
 use serde_json::{Map, Value};
 
@@ -13,22 +13,83 @@ use crate::check::{build, Refused, Version};
 /// the rest, as the check refuses it
 /// (a-reader-ignores-properties-its-pinned-set-lacks).
 ///
-/// The check stays closed: it refuses a value that holds such a property.
-/// So a reader of what a store gave calls this, and a writer calls the
-/// check, which loses nothing that the writer meant.
+/// A reader of what a store gave calls this. A writer calls [`write`], which
+/// loses nothing that the writer meant.
 pub fn read(versions: &[Version<'_>], name: &str, mut value: Value) -> Result<Value, Refused> {
     let built = build(versions, name)?;
-    leave_out(&built.schema, built.shared.as_ref(), &mut value);
+    leave_out(
+        &built.schema,
+        built.shared.as_ref(),
+        &mut value,
+        &mut Lacking::default(),
+    );
     built.hold(name, &value)?;
     Ok(value)
 }
 
+/// Holds what a writer means to write to the file that `name`,
+/// `v<N>.<Name>`, names among `versions`. It refuses a value that holds a
+/// property that the file's closed object of that place does not name, at any
+/// depth, with the place of each ([`Refused::Lacking`]), and then what
+/// [`check`](crate::check) refuses, as the check refuses it. It writes
+/// nothing.
+pub fn write(versions: &[Version<'_>], name: &str, value: &Value) -> Result<(), Refused> {
+    let built = build(versions, name)?;
+    let mut lacking = Lacking::default();
+    leave_out(
+        &built.schema,
+        built.shared.as_ref(),
+        &mut value.clone(),
+        &mut lacking,
+    );
+    let mut fields = lacking.found;
+    if fields.is_empty() {
+        return built.hold(name, value);
+    }
+    fields.sort();
+    fields.dedup();
+    Err(Refused::Lacking {
+        name: name.to_string(),
+        fields,
+    })
+}
+
+/// The properties that a walk left out, each by its JSON Pointer.
+#[derive(Default)]
+struct Lacking {
+    /// Where the walk stands.
+    at: String,
+    /// Whether it stands inside a name that no refusal repeats, so that the
+    /// object that holds the name stands for all within it.
+    hidden: bool,
+    /// The pointer of each property that it left out.
+    found: Vec<String>,
+}
+
+impl Lacking {
+    /// Walks on at `name`, a property or a place of a list. A name that holds
+    /// a secret or a path of the computer stays out of the pointer, and so
+    /// does all that is within it.
+    fn within(&mut self, name: &str, walk: impl FnOnce(&mut Lacking)) {
+        let (back, hidden) = (self.at.len(), self.hidden);
+        self.hidden |= weir_words::find(name).is_some();
+        if !self.hidden {
+            self.at.push('/');
+            self.at
+                .push_str(&name.replace('~', "~0").replace('/', "~1"));
+        }
+        walk(self);
+        self.at.truncate(back);
+        self.hidden = hidden;
+    }
+}
+
 /// Leaves out of `value` each property that `schema` lacks, over the forms
-/// that a store's schema may use. A place of another form, or a value of
-/// another kind than its schema's, stays as it is, for the check to judge.
-/// The walk ends, since weir's generator refuses a shared definition that
-/// refers to itself.
-fn leave_out(schema: &Value, shared: Option<&Value>, value: &mut Value) {
+/// that a store's schema may use, and gives the place of each to `lacking`. A
+/// place of another form, or a value of another kind than its schema's, stays
+/// as it is, for the check to judge. The walk ends, since weir's generator
+/// refuses a shared definition that refers to itself.
+fn leave_out(schema: &Value, shared: Option<&Value>, value: &mut Value, lacking: &mut Lacking) {
     let Value::Object(keywords) = schema else {
         return;
     };
@@ -36,20 +97,22 @@ fn leave_out(schema: &Value, shared: Option<&Value>, value: &mut Value) {
         .get("$ref")
         .and_then(|reference| defined(reference, shared))
     {
-        leave_out(definition, shared, value);
+        leave_out(definition, shared, value, lacking);
     }
     if let Some(member) = keywords
         .get("oneOf")
         .and_then(|members| member_of(members, value))
     {
-        leave_out(member, shared, value);
+        leave_out(member, shared, value, lacking);
     }
     match value {
-        Value::Object(members) => members_left(keywords, shared, members),
+        Value::Object(members) => members_left(keywords, shared, members, lacking),
         Value::Array(items) => {
             if let Some(schema) = keywords.get("items") {
-                for item in items {
-                    leave_out(schema, shared, item);
+                for (at, item) in items.iter_mut().enumerate() {
+                    lacking.within(&at.to_string(), |lacking| {
+                        leave_out(schema, shared, item, lacking);
+                    });
                 }
             }
         }
@@ -63,20 +126,27 @@ fn members_left(
     keywords: &Map<String, Value>,
     shared: Option<&Value>,
     members: &mut Map<String, Value>,
+    lacking: &mut Lacking,
 ) {
     let properties = keywords.get("properties").and_then(Value::as_object);
     match (properties, keywords.get("additionalProperties")) {
         (properties, Some(Value::Bool(false))) => {
-            members.retain(|name, _| properties.is_some_and(|named| named.contains_key(name)));
+            members.retain(|name, _| {
+                let named = properties.is_some_and(|named| named.contains_key(name));
+                if !named {
+                    lacking.within(name, |lacking| lacking.found.push(lacking.at.clone()));
+                }
+                named
+            });
             for (name, schema) in properties.into_iter().flatten() {
                 if let Some(member) = members.get_mut(name) {
-                    leave_out(schema, shared, member);
+                    lacking.within(name, |lacking| leave_out(schema, shared, member, lacking));
                 }
             }
         }
         (None, Some(schema)) => {
-            for member in members.values_mut() {
-                leave_out(schema, shared, member);
+            for (name, member) in members.iter_mut() {
+                lacking.within(name, |lacking| leave_out(schema, shared, member, lacking));
             }
         }
         _ => {}

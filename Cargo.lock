@@ -3583,6 +3583,7 @@ dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",
  "jsonschema 0.60.1",
+ "percent-encoding",
  "proptest",
  "reqwest",
  "rustls",
@@ -3673,6 +3674,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-decide"
+version = "0.0.0"
+
+[[package]]
 name = "weir-delivery"
 version = "0.0.0"
 dependencies = [
@@ -3726,6 +3731,7 @@ dependencies = [
  "jsonschema 0.60.1",
  "proptest",
  "serde_json",
+ "weir-words",
 ]
 
 [[package]]
@@ -3811,6 +3817,7 @@ dependencies = [
  "livestore-sync",
  "livestore-sync-cf",
  "nix 0.31.4",
+ "percent-encoding",
  "process-wrap",
  "proptest",
  "reqwest",
@@ -3831,10 +3838,12 @@ dependencies = [
  "uuid",
  "weir-attach",
  "weir-bounded",
+ "weir-decide",
  "weir-drive-id",
  "weir-instance",
  "weir-schema",
  "weir-tree",
+ "weir-words",
  "zeroize",
 ]
 
@@ -3887,17 +3896,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "weir-testing"
+version = "0.0.0"
+dependencies = [
+ "livestore-schema",
+ "serde",
+ "serde_json",
+ "tokio",
+ "weir-resident",
+]
+
+[[package]]
 name = "weir-tree"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
+ "proptest",
  "serde",
  "serde_json",
  "serde_json_canonicalizer",
  "sha2 0.11.1",
  "signed_note",
  "tlog_tiles",
+]
+
+[[package]]
+name = "weir-words"
+version = "0.0.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]

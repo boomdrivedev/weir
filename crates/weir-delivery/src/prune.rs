@@ -26,10 +26,15 @@ pub struct Pruned {
 /// in number order, once each: those its deliverer's tables drop
 /// (a-prune-keeps-each-readers-position-and-the-logs-last-number). It drops
 /// no event, and the deliverer's next call reads the store's log as before.
+/// A delivery is done once each of its readers confirmed it: the reader's
+/// position among the deliveries of that delivery's writer lies at or after
+/// it, or the reader confirmed that key alone, since two writers recorded it.
+/// No other writer's delivery, pending or confirmed, changes that.
+///
 /// It is refused naming `keys`, and the key, where a key is out of its
 /// shape, no delivery is under it, or its delivery is not done, naming then
-/// a reader whose position lies before it; and naming `number` where the
-/// events' numbers do not rise.
+/// a reader whose position among that writer's deliveries lies before it;
+/// and naming `number` where the events' numbers do not rise.
 pub fn prune(events: &[Numbered], keys: &[&str]) -> Result<Vec<Pruned>, Refusal> {
     let keys = keys
         .iter()
@@ -44,16 +49,17 @@ pub fn prune(events: &[Numbered], keys: &[&str]) -> Result<Vec<Pruned>, Refusal>
         .collect::<Result<Vec<_>, _>>()?;
     let log = Log::read(events)?;
     for key in &keys {
-        let (number, delivery) = log.delivery(key).ok_or_else(|| {
+        let held = log.delivery(key).ok_or_else(|| {
             Refusal::new("keys", format!("no delivery is recorded under `{key}`"))
         })?;
-        let before = delivery
+        let before = held
+            .delivery
             .readers()
             .iter()
-            .find(|reader| log.confirmed(number, reader).is_none());
+            .find(|reader| log.confirmed(&held, reader).is_none());
         if let Some(reader) = before {
             let at = log
-                .position(reader)
+                .position(reader, held.writer)
                 .map_or(0, |position| position.number.get());
             return Err(Refusal::new(
                 "keys",
@@ -64,10 +70,10 @@ pub fn prune(events: &[Numbered], keys: &[&str]) -> Result<Vec<Pruned>, Refusal>
     let gone: HashSet<&Key> = keys.iter().collect();
     Ok(log
         .deliveries()
-        .filter(|(_, delivery)| gone.contains(delivery.key()))
-        .map(|(number, delivery)| Pruned {
-            key: delivery.key().clone(),
-            number,
+        .filter(|held| gone.contains(held.delivery.key()))
+        .map(|held| Pruned {
+            key: held.delivery.key().clone(),
+            number: held.number,
         })
         .collect())
 }
