@@ -1,0 +1,31 @@
+{
+  "schema": "sluice/branch@1",
+  "branch": "bolt/a-host-that-hangs-ends-itself",
+  "log": "sluice/log@1",
+  "base": "45515af06a738114e5256831d063b0314210681c",
+  "verified": true,
+  "covered_by": {
+    "at": "45515af06a738114e5256831d063b0314210681c",
+    "result": "passed",
+    "ran": 26,
+    "replayed": 82
+  },
+  "window": 4,
+  "next_place": 6,
+  "next_candidate": 2,
+  "candidates": [],
+  "landing": null,
+  "release": [],
+  "outbox": [],
+  "lead": "deneb",
+  "landed": "45515af06a738114e5256831d063b0314210681c",
+  "made_from": "main",
+  "kept": "2026-12-26T12:51:03Z",
+  "pool_starts": {
+    "forge": [
+      6,
+      3,
+      6
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 235,
+  "branch": "bolt/a-host-that-hangs-ends-itself",
+  "head": "d748e5f8ca98c09038c9e1fe00b82a99fb7781c9",
+  "from": {
+    "agent": "chore/a-resident-that-hangs-ends-itself",
+    "worktree": "chore/a-resident-that-hangs-ends-itself",
+    "path": "/Users/chuck/.local/share/flume/places/2274b896deda/chore--a-resident-that-hangs-ends-itself",
+    "host": "deneb"
+  },
+  "submitted": "2026-12-26T12:44:08Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "a3ba70254447fb6a9a17d29093e6d692ed302b0f",
+    "on": "85d7b27a94fb42eaef5723bfd3771470fd79e1f8",
+    "submissions": [
+      235
+    ]
+  },
+  "result": "passed",
+  "landed_as": "45515af06a738114e5256831d063b0314210681c",
+  "drive": "32eaa027-ca86-8bc8-aaa8-f77481c0a7c1",
+  "under_test_ms": 404000,
+  "span": "00-ac56a5322253da2799e8d0cb939c2edb-052623944f0a70aa-01"
+}
