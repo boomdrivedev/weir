@@ -68,6 +68,18 @@ repository, as much as a passing gate.
   its input that is too wide.
 - Run a build in the background and go on working.
 
+When to run tests:
+
+- Not after each edit. Finish a piece that can work, then test it once.
+- Before you commit the piece: `sluice exec main -- moon run
+  :test :lint --affected`. It runs only what your uncommitted edits
+  touch. After a commit it finds nothing, so then add
+  `--base origin/main`.
+- After a failure, run the failed test alone until it passes.
+- Then submit. The merge runs what is left; don't run it yourself first.
+- Start tests through Moon, not `cargo test`: a run past Moon reuses
+  nothing and saves nothing. One test while you debug is the exception.
+
 ## Checks
 
 Every tool runs through the shell, one command at a time:
