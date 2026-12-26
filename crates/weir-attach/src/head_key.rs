@@ -120,7 +120,7 @@ pub(crate) async fn tree_head_key_within(
     policy: &Policy,
 ) -> Result<HeadKey, CallError> {
     let fetch = Fetch::new(Call::TreeHeadKey, origin, &words.key_path(), None, limit)?;
-    fetched(fetch, key_of_answer, halt, policy).await
+    fetched(fetch, key_of_answer, halt, Some(policy)).await
 }
 
 /// The key in a try's answer: a 200 of type `text/plain` whose body is one

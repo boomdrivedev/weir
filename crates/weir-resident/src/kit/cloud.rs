@@ -42,6 +42,16 @@
 //! no body. It records each `GET`. Its
 //! seeds sign no real head (no-credential-in-the-repository).
 //!
+//! It takes what a host says of itself as the cloud does: in the header of
+//! an upgrade whose name ends in `-host-facts`, and by
+//! `POST /sync/hosts?storeId=<id>`, which it answers 204. It records both,
+//! by the token of each. It refuses facts that do not read, and those past
+//! 2,048 bytes, 400 with the cloud's kind of refusal, and any facts of a
+//! client where the test has it do so, in the test's words. It can fail a
+//! number of a client's changes with a status. It answers
+//! `GET /sync/hosts?storeId=<id>` with the hosts that the test says are
+//! connected, none at first, and counts the asks.
+//!
 //! It writes events of its own, which no client pushed, after its head,
 //! and sends each to every live pull, as the cloud's object writes the
 //! events of its methods
@@ -62,15 +72,19 @@ use livestore_schema::EventInput;
 use livestore_sync_cf::transport::{
     ClientMessage, GlobalEvent, PullCursor, PullRequest, PushRequest, RequestId,
 };
+use percent_encoding::percent_decode_str;
 use serde_json::{json, Value};
 use time::OffsetDateTime;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::Message;
-use weir_attach::{write_attachment, Attachment, Origin, SyncToken};
+use weir_attach::{
+    write_attachment, Attachment, ConnectedHost, ConnectedHostsAnswer, Drive, FactsRefusal,
+    HostFacts, Origin, SyncToken, HOST_FACTS_BYTES,
+};
 use weir_bounded::Halt;
 use weir_tree::{chain_of, Document, TreeHash};
 
@@ -182,6 +196,21 @@ struct State {
     heads: Heads,
     /// Each plain `GET`: its path and query, and its `Authorization`.
     gets: Vec<(String, Option<String>)>,
+    /// What each upgrade said of its host, by the token on it: none where it
+    /// carried no facts that read.
+    carried: Vec<(String, Option<HostFacts>)>,
+    /// The facts of each change that read, by its token, whatever its answer.
+    changes: Vec<(String, HostFacts)>,
+    /// The tokens whose facts the object refuses, and how.
+    refusing_facts: HashMap<String, FactsRefusal>,
+    /// The tokens whose next changes of facts the object fails: how many
+    /// more, and the status of each.
+    failing_changes: HashMap<String, (usize, u16)>,
+    /// The hosts that the object answers as connected.
+    connected: Vec<ConnectedHost>,
+    /// The tokens whose next upgrade runs a call of the test's, once the
+    /// object has read it and before it answers.
+    at_upgrade: HashMap<String, Box<dyn FnOnce() + Send>>,
 }
 
 /// A pull or a push that the object took.
@@ -243,9 +272,9 @@ impl Default for Heads {
     }
 }
 
-/// The source of [`Cloud::attached`]: [`TOKEN`] at each ask, valid for
-/// fifteen minutes on the system's clock.
-struct Token;
+/// The source of an attachment that the fake cloud gives: its one token at
+/// each ask, valid for fifteen minutes on the system's clock.
+struct Token(String);
 
 impl Tokens for Token {
     fn token<'a>(
@@ -260,7 +289,7 @@ impl Tokens for Token {
     > {
         let ends = OffsetDateTime::now_utc() + time::Duration::minutes(15);
         Box::pin(std::future::ready(Ok(SyncToken::new(
-            TOKEN, store_id, ends,
+            &self.0, store_id, ends,
         ))))
     }
 }
@@ -348,8 +377,108 @@ impl Cloud {
         write_attachment(&host_toml, &attachment).expect("the fake cloud's host.toml");
         Attached {
             host_toml,
-            tokens: Arc::new(Token),
+            tokens: Arc::new(Token(TOKEN.to_string())),
         }
+    }
+
+    /// Writes `host.toml` in `folder`, which attaches `host` at the fake
+    /// cloud's origin and lists `stores` as the stores of `drive`, and gives
+    /// the attachment that opens each of them with it, on the token `token`,
+    /// by which the test names this client.
+    pub fn attached_drive(
+        &self,
+        folder: &Path,
+        host: &str,
+        drive: &str,
+        stores: &[&str],
+        token: &str,
+    ) -> Attached {
+        let host_toml = folder.join("host.toml");
+        let attachment = Attachment {
+            host_id: host.to_string(),
+            account_id: "acct-1".to_string(),
+            cloud_origin: Origin::of_address(&self.origin).expect("the fake cloud's origin"),
+            drives: vec![Drive {
+                id: drive.to_string(),
+                name: None,
+                stores: stores.iter().map(ToString::to_string).collect(),
+            }],
+            tools: Default::default(),
+        };
+        write_attachment(&host_toml, &attachment).expect("the fake cloud's host.toml");
+        Attached {
+            host_toml,
+            tokens: Arc::new(Token(token.to_string())),
+        }
+    }
+
+    /// Says that `hosts` are connected, in place of those said before.
+    pub fn say_connected(&self, hosts: Vec<ConnectedHost>) {
+        self.state().connected = hosts;
+    }
+
+    /// Refuses the facts of the client of `token`, at a connect and at a
+    /// change, with `refusal`, or takes them again where none.
+    pub fn refuse_facts_of(&self, token: &str, refusal: Option<FactsRefusal>) {
+        let mut state = self.state();
+        match refusal {
+            Some(refusal) => state.refusing_facts.insert(token.to_string(), refusal),
+            None => state.refusing_facts.remove(token),
+        };
+    }
+
+    /// Fails the next `count` changes of the facts of the client of `token`
+    /// with `status` and no body, and takes each after them.
+    pub fn fail_changes_of(&self, token: &str, count: usize, status: u16) {
+        self.state()
+            .failing_changes
+            .insert(token.to_string(), (count, status));
+    }
+
+    /// Runs `call` at the next upgrade of the client of `token`, once its
+    /// headers are read and before it is answered, so that what `call` does
+    /// happens while a connect is on its way.
+    pub fn at_next_upgrade_of(&self, token: &str, call: impl FnOnce() + Send + 'static) {
+        self.state()
+            .at_upgrade
+            .insert(token.to_string(), Box::new(call));
+    }
+
+    /// Closes each open socket of the client of `token`.
+    pub fn close_sockets_of(&self, token: &str) {
+        for (of, socket) in &self.state().sockets {
+            if of == token {
+                let _ = socket.send(String::new());
+            }
+        }
+    }
+
+    /// What each upgrade of the client of `token` said of its host, in their
+    /// order, refused or taken: none where it carried no facts.
+    pub fn facts_carried_by(&self, token: &str) -> Vec<Option<HostFacts>> {
+        let state = self.state();
+        let theirs = state.carried.iter().filter(|(of, _)| of == token);
+        theirs.map(|(_, facts)| facts.clone()).collect()
+    }
+
+    /// The facts of each change of the client of `token`, in their order,
+    /// whatever the object answered.
+    pub fn changes_of(&self, token: &str) -> Vec<HostFacts> {
+        let state = self.state();
+        let theirs = state.changes.iter().filter(|(of, _)| of == token);
+        theirs.map(|(_, facts)| facts.clone()).collect()
+    }
+
+    /// How many times the client of `token` asked who is connected.
+    pub fn asks_who_is_connected(&self, token: &str) -> usize {
+        let bearer = format!("Bearer {token}");
+        self.state()
+            .gets
+            .iter()
+            .filter(|(path, by)| {
+                path.starts_with("/sync/hosts") && by.as_deref() == Some(bearer.as_str())
+            })
+            .count()
     }
 
     /// Leaves the first live pull of the client of `token` off the list.
@@ -671,21 +800,79 @@ async fn first_line(stream: &TcpStream) -> Option<String> {
     None
 }
 
-/// Answers one plain `GET` on `stream`, at the key's address or the
-/// snapshot ask, and records it. A snapshot ask that the test has the
+/// The facts in `json`, or how the cloud refuses them.
+fn facts_of(json: &str) -> Result<HostFacts, FactsRefusal> {
+    let refusal = |refused: &str, words: String| FactsRefusal {
+        refused: refused.to_string(),
+        words,
+    };
+    if json.len() > HOST_FACTS_BYTES {
+        let words = format!(
+            "a host's facts are at most {HOST_FACTS_BYTES} bytes of JSON, and these are {}",
+            json.len()
+        );
+        return Err(refusal("size", words));
+    }
+    serde_json::from_str(json).map_err(|error| refusal("facts", error.to_string()))
+}
+
+/// The refusal of what an upgrade of the client of `token` says of its host,
+/// which the object records, or none where it says nothing or is taken.
+fn refused_facts(state: &mut State, token: &str, request: &Request) -> Option<FactsRefusal> {
+    let header = request
+        .headers()
+        .iter()
+        .find(|(name, _)| name.as_str().ends_with("-host-facts"));
+    let read = header.map(|(_, value)| {
+        let json = percent_decode_str(value.to_str().unwrap_or_default()).decode_utf8_lossy();
+        facts_of(&json)
+    });
+    let facts = read.as_ref().and_then(|read| read.as_ref().ok()).cloned();
+    state.carried.push((token.to_string(), facts));
+    match read? {
+        Ok(_) => state.refusing_facts.get(token).cloned(),
+        Err(refusal) => Some(refusal),
+    }
+}
+
+/// The status and the body of the object's answer to a change of the facts
+/// of the client of `token` to those in `body`, which it records.
+fn change_answered(state: &mut State, token: &str, body: &str) -> (u16, String) {
+    let read = facts_of(body);
+    if let Ok(facts) = &read {
+        state.changes.push((token.to_string(), facts.clone()));
+    }
+    if let Some((left, status)) = state.failing_changes.get_mut(token) {
+        if *left > 0 {
+            *left -= 1;
+            return (*status, String::new());
+        }
+    }
+    let refusal = match read {
+        Ok(_) => state.refusing_facts.get(token).cloned(),
+        Err(refusal) => Some(refusal),
+    };
+    match refusal {
+        Some(refusal) => (400, json!(refusal).to_string()),
+        None => (204, String::new()),
+    }
+}
+
+/// Answers one plain call on `stream`: a `GET` at the key's address, of a
+/// snapshot or of the connected hosts, which it records, or a change of a
+/// host's facts. A snapshot ask that the test has the
 /// object hold waits here until its client leaves.
-async fn answer_get(state: &Mutex<State>, stream: TcpStream) {
+async fn answer_plain(state: &Mutex<State>, stream: TcpStream) {
     let (read, mut write) = stream.into_split();
     let mut lines = BufReader::new(read).lines();
     let Ok(Some(line)) = lines.next_line().await else {
         return;
     };
-    let path = line
-        .split_whitespace()
-        .nth(1)
-        .unwrap_or_default()
-        .to_string();
+    let mut words = line.split_whitespace().map(str::to_string);
+    let posts = words.next().as_deref() == Some("POST");
+    let path = words.next().unwrap_or_default();
     let mut authorization = None;
+    let mut length = 0;
     while let Ok(Some(header)) = lines.next_line().await {
         if header.is_empty() {
             break;
@@ -694,9 +881,22 @@ async fn answer_get(state: &Mutex<State>, stream: TcpStream) {
             if name.trim().eq_ignore_ascii_case("authorization") {
                 authorization = Some(value.trim().to_string());
             }
+            if name.trim().eq_ignore_ascii_case("content-length") {
+                length = value.trim().parse().unwrap_or(0);
+            }
         }
     }
-    let answer = {
+    let mut body = vec![0; length];
+    if lines.get_mut().read_exact(&mut body).await.is_err() {
+        return;
+    }
+    let answer = if posts {
+        let token = authorization.as_deref().unwrap_or_default();
+        let token = token.strip_prefix("Bearer ").unwrap_or_default();
+        let body = String::from_utf8_lossy(&body);
+        let (status, body) = change_answered(&mut state.lock().unwrap(), token, &body);
+        Some((status, "application/json", body))
+    } else {
         let mut state = state.lock().unwrap();
         state.gets.push((path.clone(), authorization));
         let held = state.heads.held && path.starts_with("/sync/snapshot");
@@ -729,6 +929,13 @@ fn answered(state: &State, path: &str) -> (u16, &'static str, String) {
             ),
         };
     }
+    if let Some(store) = path.strip_prefix("/sync/hosts?storeId=") {
+        let answer = ConnectedHostsAnswer {
+            store: store.to_string(),
+            hosts: state.connected.clone(),
+        };
+        return (200, "application/json", json!(answer).to_string());
+    }
     let Some(store) = path.strip_prefix("/sync/snapshot?storeId=") else {
         return none(404);
     };
@@ -755,14 +962,15 @@ fn answered(state: &State, path: &str) -> (u16, &'static str, String) {
     (200, "application/json", answer.to_string())
 }
 
-/// Serves one connection: a plain `GET` at the key's address or of a
-/// snapshot, or a socket, whose upgrade it takes, keeping its token, and
+/// Serves one connection: a plain call at the key's address, of a snapshot
+/// or of the connected hosts, or a socket, whose upgrade it takes, keeping its token, and
 /// each of whose frames it answers.
 async fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
     let line = first_line(&stream).await.unwrap_or_default();
     let path = line.split_whitespace().nth(1).unwrap_or_default();
-    if path.starts_with("/.well-known/") || path.starts_with("/sync/snapshot") {
-        answer_get(&state, stream).await;
+    let plain = ["/.well-known/", "/sync/snapshot", "/sync/hosts"];
+    if plain.iter().any(|start| path.starts_with(start)) {
+        answer_plain(&state, stream).await;
         return;
     }
     let token: Arc<Mutex<String>> = Arc::default();
@@ -776,6 +984,17 @@ async fn serve(state: Arc<Mutex<State>>, stream: TcpStream) {
         *kept.lock().unwrap() = token.clone();
         let mut state = directed.lock().unwrap();
         state.upgrades.push(token.clone());
+        let refusal = refused_facts(&mut state, &token, request);
+        if let Some(call) = state.at_upgrade.remove(&token) {
+            drop(state);
+            call();
+            state = directed.lock().unwrap();
+        }
+        if let Some(refusal) = refusal {
+            let mut answer = ErrorResponse::new(Some(json!(refusal).to_string()));
+            *answer.status_mut() = StatusCode::BAD_REQUEST;
+            return Err(answer);
+        }
         if let Some((left, status)) = state.refusing.get_mut(&token) {
             if *left > 0 {
                 *left -= 1;

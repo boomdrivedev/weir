@@ -234,6 +234,7 @@ fn a_store_whose_backend_takes_each_event() {
                 last_error: None,
                 token_refusal: None,
                 push_refusal: None,
+                facts_refusal: None,
                 last_answer: Some(answer),
                 head_refusal: None,
                 proof: None,
@@ -302,6 +303,7 @@ fn the_words_of_what_waits() {
         last_error: None,
         token_refusal: None,
         push_refusal: None,
+        facts_refusal: None,
         last_answer: Some(PushAnswer {
             words: "the object is ahead of the push (ServerAheadError: minimum expected 2, provided 1), \
                     so the sync pulls again from the store's head"
@@ -344,6 +346,7 @@ fn the_words_of_a_store_that_is_not_connected() {
         }),
         token_refusal: None,
         push_refusal: None,
+        facts_refusal: None,
         last_answer: None,
         head_refusal: None,
         proof: None,

@@ -231,6 +231,9 @@ webpki-roots = "1"
 # The WHATWG parse of the cloud's address, as the Worker's own `URL` makes
 # it, so both sides write one origin alike.
 url = "2"
+# A host's facts in the header of a connect, each byte of their JSON but a
+# letter and a digit as `%` and its two digits, at the version url takes.
+percent-encoding = "2"
 # Wipes the text of a host's key read from the credential store.
 zeroize = "1"
 # LiveStore's Rust client and its sync backend, livestore-sync-cf, from
