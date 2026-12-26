@@ -238,8 +238,13 @@ fn a_token_inside_a_run() {
     }
 }
 
-/// Four prefixes open ordinary words too, and count only before a piece with
-/// no mark in it. A token of any other issuer can hold a mark itself.
+/// A UUID, whose pieces are each shorter than a token.
+fn uuid() -> String {
+    ["9b2f6c1e", "3d4a", "4f5b", "8c6d", "7e8f9a0b1c2d"].join("-")
+}
+
+/// Four prefixes open ordinary words too, and count only before what no name
+/// holds. A token of any other issuer can hold a mark itself.
 #[test]
 fn a_prefix_that_opens_ordinary_words() {
     let known = Known::default();
@@ -250,6 +255,16 @@ fn a_prefix_that_opens_ordinary_words() {
         "hf_download_the_model_files",
         "hf_internationalization",
         "one-npm_install_dependencies_2",
+        "sk-learn-regression-of-the-model",
+        "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",
+        "sk-ssh-ed25519@openssh.com",
+        "npm_config_registry",
+        "hf_hub_download",
+        // Under 16 characters, and a UUID that lacks its last digit.
+        "sk-learn-Fix-2-a-b",
+        &format!("sk-lf-{}", &uuid()[..35]),
+        // Three kinds of character count behind `sk-` alone.
+        "npm_config_Registry_of_2",
     ] {
         assert!(!holds(words, Held::Secret), "{words}");
         assert_eq!(cleaned(words), words);
@@ -274,23 +289,68 @@ fn a_prefix_that_opens_ordinary_words() {
         "k1L2m3N4o5P"
     );
     assert_eq!(claude.len(), 13 + 93);
-    for (token, before) in [
-        (&npm, ""),
-        (&npm, "one-"),
-        (&letters, ""),
-        (&hugging, ""),
-        (&hugging, "one-"),
-        (&gitlab, ""),
-        (&gitlab, "x-"),
-        (&claude, ""),
-        (&claude, "one_"),
-    ] {
-        let words = format!("{before}{token}");
-        assert!(holds(&words, Held::Secret), "{words}");
-        assert_eq!(cleaned(&words), format!("{before}<secret>"), "{words}");
-        assert_eq!(find(&words), Some(Held::Secret), "{words}");
-        assert_eq!(find(&clean(&words, &known).words), None, "{words}");
+    let mut tokens = vec![npm, letters, hugging, gitlab, claude];
+    for prefix in ["npm_", "hf_", "sk-", "pypi-"] {
+        tokens.extend([
+            format!("{prefix}{}", uuid()),
+            format!("{prefix}{}", uuid().to_ascii_uppercase()),
+            format!("{prefix}lf-{}", uuid()),
+            format!("{prefix}lf_{}-a", uuid()),
+        ]);
     }
+    // 22 characters of URL-safe base64, and the fewest that count.
+    for parts in [
+        ["a1B2c3D4e5", "F6g7H8i9J0k"],
+        ["a1B2c3D4e5F", "6g7H8i9J0k"],
+        ["a1B2c3D", "4e5F6g7H"],
+    ] {
+        tokens.extend(["-", "_"].map(|mark| format!("sk-{}", parts.join(mark))));
+    }
+    for token in &tokens {
+        for (before, after) in [
+            ("", ""),
+            ("one-", ""),
+            ("one_", ""),
+            ("test_login[ann-", "]"),
+            ("the key is ", ", and more"),
+            ("key=", " and more"),
+            ("a\u{1b}[32m", ""),
+            ("a\\n", ""),
+        ] {
+            let words = format!("{before}{token}{after}");
+            let held = format!("{before}<secret>{after}");
+            assert!(holds(&words, Held::Secret), "{words}");
+            assert_eq!(cleaned(&words), held, "{words}");
+            assert_eq!(find(&words), Some(Held::Secret), "{words}");
+            assert_eq!(find(&clean(&words, &known).words), None, "{words}");
+        }
+    }
+    // Behind another such prefix, whose own words hold no token.
+    let words = format!("npm_config_sk-{}", "a1B2c3D4e5-F6g7H8i9J0k");
+    assert_eq!(cleaned(&words), "npm_config_<secret>");
+}
+
+/// A key with no digit by chance can pass, so the count is not all of them.
+#[test]
+fn random_keys_of_url_safe_base64() {
+    const KEYS: usize = 10_000;
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    // SplitMix64, by a fixed seed.
+    let mut state: u64 = 1;
+    let mut character = || {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut mixed = state;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        mixed ^= mixed >> 31;
+        char::from(ALPHABET[usize::try_from(mixed % 64).unwrap()])
+    };
+    let held = (0..KEYS)
+        .map(|_| (0..22).map(|_| character()).collect::<String>())
+        .filter(|key| holds(&format!("sk-{key}"), Held::Secret))
+        .count();
+    println!("{held} of {KEYS} keys are held for a secret");
+    assert!(held * 100 >= KEYS * 95, "{held} of {KEYS}");
 }
 
 #[test]

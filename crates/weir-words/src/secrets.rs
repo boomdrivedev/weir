@@ -28,8 +28,16 @@ const PREFIXES: [&str; 19] = [
 
 /// What opens an issuer's token and ordinary words too, such as the name of a
 /// branch or of a security key's public key. Each counts only where
-/// [`has_a_piece`] holds behind it.
-const WORDS_TOO: [&str; 4] = ["npm_", "hf_", "sk-", "pypi-"];
+/// [`has_a_piece`] or [`has_a_uuid`] holds behind it, and [`SK`] also where
+/// [`is_mixed`] does.
+const WORDS_TOO: [&str; 4] = ["npm_", "hf_", SK, "pypi-"];
+
+/// The one of [`WORDS_TOO`] whose keys can be short URL-safe base64, in which
+/// a `-` or a `_` stands by chance.
+const SK: &str = "sk-";
+
+/// The hexadecimal digits of each part of a UUID.
+const UUID: [usize; 5] = [8, 4, 4, 4, 12];
 
 /// The fewest characters of a token after its prefix or after `bearer`.
 const TOKEN: usize = 16;
@@ -140,17 +148,24 @@ fn issuers_tokens(words: &str, run: &Range<usize>) -> Vec<Range<usize>> {
     let letter = letter.then(|| run.start - 1);
     // Each token reaches to the end of the run, so the first prefix of a list
     // has behind it what any later one has, and the run is read once for each.
+    // `sk-` is looked for alone too, since it counts where the others do not.
     // Only `ya29.` reaches past the run, and it can stand at the last place
     // alone.
     let first = |prefixes: &[&str]| {
         starts(words, run).find(|start| after_prefix(words, *start, prefixes).is_some())
     };
     let last = starts(words, run).next_back();
-    [letter, first(&PREFIXES), first(&WORDS_TOO), last]
-        .into_iter()
-        .flatten()
-        .filter_map(|start| issuers_token(words, start))
-        .collect()
+    [
+        letter,
+        first(&PREFIXES),
+        first(&WORDS_TOO),
+        first(&[SK]),
+        last,
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(|start| issuers_token(words, start))
+    .collect()
 }
 
 /// Where the first of `prefixes` that stands at `start` ends.
@@ -168,7 +183,40 @@ fn issuers_token(words: &str, start: usize) -> Option<Range<usize>> {
         return (token.len() >= TOKEN).then_some(start..token.end);
     }
     let token = to_end(after_prefix(words, start, &WORDS_TOO)?);
-    has_a_piece(&words[token.clone()]).then_some(start..token.end)
+    let rest = &words[token.clone()];
+    let short_key = words[start..].starts_with(SK) && rest.len() >= TOKEN && is_mixed(rest);
+    (short_key || has_a_piece(rest) || has_a_uuid(rest)).then_some(start..token.end)
+}
+
+/// Whether `run` holds an upper case letter, a lower case letter and a digit.
+fn is_mixed(run: &str) -> bool {
+    let run = run.as_bytes();
+    run.iter().any(u8::is_ascii_uppercase)
+        && run.iter().any(u8::is_ascii_lowercase)
+        && run.iter().any(u8::is_ascii_digit)
+}
+
+/// Whether a UUID stands anywhere in `run`, whatever stands beside it.
+fn has_a_uuid(run: &str) -> bool {
+    let pieces: Vec<&str> = run.split('-').collect();
+    pieces.windows(UUID.len()).any(|pieces| {
+        let last = UUID.len() - 1;
+        pieces
+            .iter()
+            .zip(UUID)
+            .enumerate()
+            .all(|(at, (piece, long))| {
+                let piece = piece.as_bytes();
+                // Other characters can stand before the first part and behind the
+                // last.
+                let part = match at {
+                    0 => piece.len().checked_sub(long).map(|from| &piece[from..]),
+                    at if at == last => piece.get(..long),
+                    _ => (piece.len() == long).then_some(piece),
+                };
+                part.is_some_and(|part| part.iter().all(u8::is_ascii_hexdigit))
+            })
+    })
 }
 
 /// Whether a piece of `run` between its `-` and `_` is as long as a token: one
@@ -252,11 +300,8 @@ pub(crate) fn mixed_runs(words: &str) -> Vec<Range<usize>> {
     runs(words)
         .into_iter()
         .filter(|run| {
-            let run = words[run.clone()].as_bytes();
-            run.len() >= MIXED
-                && run.iter().any(u8::is_ascii_uppercase)
-                && run.iter().any(u8::is_ascii_lowercase)
-                && run.iter().any(u8::is_ascii_digit)
+            let run = &words[run.clone()];
+            run.len() >= MIXED && is_mixed(run)
         })
         .filter(|run| {
             !public
