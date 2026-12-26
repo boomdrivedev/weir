@@ -29,12 +29,69 @@ After a mark that ordinary words put before a slash, weir SHALL find an absolute
 - **WHEN** a test reads `</summary>`, `${HOME}/notes`, `(a+b)/2` and `@/homework/notes`
 - **THEN** weir finds no path in any of them
 
+### Requirement: A name out of a repository has a narrower form of path
+
+In a name out of a repository, such as a check, a test, a branch or a file, weir SHALL find a path only where it opens a word and begins with `/Users/`, `/home/`, `/var/home/`, `/root/`, `/private/`, `/var/folders/`, `/tmp/`, `/Volumes/`, `~/`, `~` and a user's name, or `file:/`.
+
+#### Scenario: Names with a slash
+- **WHEN** a test reads the names `//home/web:test`, `//opt/tools:test`, `rootfs/{base}/etc/passwd`, `fixtures/@/etc/hosts` and `GET /api/users returns 200`
+- **THEN** weir finds no path in any of them
+
+#### Scenario: Names that hold a path
+- **WHEN** a test reads the names `reads[/Users/ann/x.csv]`, `see /home/ann/x`, `~ann/x` and `file:///Users/ann/x`
+- **THEN** weir finds a path in each
+
+### Requirement: A word of a name opens behind a mark
+
+In a name out of a repository a word SHALL open at the start, and after white space, a control character, a quote, an opening bracket, `=`, `:`, `,`, `;`, `|`, `&`, `>`, `-`, `_`, a line's end or a tab as an escape writes it, or a terminal's code. None SHALL open right after a stand-in.
+
+#### Scenario: A path behind a mark in a name
+- **WHEN** a test reads the names `test_read[True-/Users/bo/x.csv]` and `TestRead/open_/tmp/x`
+- **THEN** weir finds a path in each
+
+### Requirement: Two slashes in a name are the root of a label
+
+In a name out of a repository `//` SHALL open no path at the start, after white space, a quote, an opening bracket, `=`, `,`, a written line's end or tab, or a terminal's code, nor behind a repository's name that stands there and begins with `@`. Behind any other word, and in `:///`, a path SHALL open at the last slash. In `://` none SHALL.
+
+#### Scenario: Labels
+- **WHEN** a test reads the names `//home/web:test`, `@repo//home/web:test`, `@my-repo//home/web:test` and `bazel test //tmp/x:y`
+- **THEN** weir finds no path in any of them
+
+#### Scenario: Two slashes that are no label's
+- **WHEN** a test reads the names `TestRead//Users/bo/x` and `sqlite:///Users/bo/x.db`
+- **THEN** weir finds a path in each
+
 ### Requirement: One set of patterns finds a secret
 
 weir SHALL find a secret in words: a token after a known issuer's prefix, a private key's block, OpenPGP's among them, a JSON web token, a bearer token, and a mixed run: 32 or more letters, digits, `_` and `-` with upper case, lower case and digits. It SHALL find a token right behind a backslash, whatever its first letter.
 
 #### Scenario: Words that hold a secret
 - **WHEN** a test reads a table of words with one case for each form of secret
+- **THEN** weir finds a secret in each
+
+### Requirement: A token inside a run is a secret
+
+In names and in words alike, weir SHALL find an issuer's token at the start of a run of letters, digits, `-` and `_`, and behind a `-` or a `_` in it, where 16 or more characters of the run follow the prefix. It SHALL find a JSON web token in the same two places.
+
+#### Scenario: A token at the end of a name
+- **WHEN** a test reads `test_login[ann-` and `one-`, each with `ghp_` and 36 letters and digits right behind it
+- **THEN** weir finds a secret in each, and cleans each to `<secret>` behind the `-`
+
+#### Scenario: A token that holds a mark
+- **WHEN** a test reads `glpat-` with 20 characters behind it, one of them a `-`, alone and behind `x-`
+- **THEN** weir finds a secret in each
+
+### Requirement: A prefix that opens ordinary words asks for a piece
+
+The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHALL find a token behind one of them only where a piece with no `-` or `_` stands behind it in the run: 16 or more letters and digits with a digit among them, or 30 or more letters with no digit.
+
+#### Scenario: A prefix among ordinary words
+- **WHEN** a test reads `npm_install_dependencies`, `sk-learn-upgrade-the-parser`, `pypi-publish-the-package`, `hf_download_the_model_files`, `hf_internationalization` and `fix--PROJ-1234-sk-learn-upgrade-the-parser`
+- **THEN** weir finds no secret in any of them
+
+#### Scenario: A token behind such a prefix
+- **WHEN** a test reads `npm_` with 36 letters and digits, alone and behind `one-`, and `sk-ant-api03-` with 93 characters
+- **AND** it reads `hf_` with 34 letters and no digit, alone and behind `one-`, and `npm_` with 36 letters and no digit
 - **THEN** weir finds a secret in each
 
 ### Requirement: A labelled hash and a public key's name are no secret
@@ -64,6 +121,22 @@ weir SHALL clean words with the patterns that its check of events uses. It SHALL
 #### Scenario: Many paths in one text
 - **WHEN** a test cleans a text with 2 paths and one with 200
 - **THEN** weir searches each for fingerprints as often
+
+### Requirement: A name out of a repository is cleaned by its own form
+
+weir SHALL clean a name out of a repository of the paths that the narrower form finds, of each form of secret but the mixed run, and of what the caller names, wherever that stands. But a known folder of a single name SHALL count only where the narrower form lets a path open. A name that holds none of these, as one that weir cleaned, SHALL come back unchanged.
+
+#### Scenario: A name that holds a path
+- **WHEN** a caller cleans the names `reads[/Users/ann/x.csv]` and `//home/web:test`
+- **THEN** the first comes back as `reads[<path>]`, and the second as it was
+
+#### Scenario: A known home in a name
+- **WHEN** a caller cleans the name `-I/Users/ann/include`, once naming its home folder `/Users/ann` and once naming nothing
+- **THEN** the first comes back as `-I<home>/include`, and the second as it was
+
+#### Scenario: A known home of one name in a label
+- **WHEN** a caller names its home folder `/root`, and cleans the name `//root/x:test`
+- **THEN** it comes back as it was
 
 ### Requirement: A caller names its folders and its secrets for the cleaning
 

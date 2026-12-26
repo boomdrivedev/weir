@@ -199,9 +199,6 @@ fn words_that_hold_no_secret() {
     for end in 0..name.len() {
         assert_eq!(find(&name[..end]), None, "{}", &name[..end]);
     }
-    // A longer name than one of them opens a token.
-    let token = "sk-ecdsa-sha2-nistp256x@openssh.com";
-    assert_eq!(find(token), Some(Held::Secret));
     // A longer value after the label is no fingerprint.
     for label in ["SHA256:", "sha256-"] {
         assert_eq!(find(&format!("{label}{long}")), Some(Held::MixedRun));
