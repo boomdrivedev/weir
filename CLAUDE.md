@@ -71,12 +71,12 @@ repository, as much as a passing gate.
 When to run tests:
 
 - Not after each edit. Finish a piece that can work, then test it once.
-- Before you commit the piece: `sluice exec main -- moon run
-  :test :lint --affected`. It runs only what your uncommitted edits
-  touch. After a commit it finds nothing, so then add
-  `--base origin/main`.
+- Commit the piece, then run `sluice exec <branch>`, the branch your
+  work lands on, and change nothing until it ends. It asks Moon for what
+  your change affects, saves each pass, and the merge reuses it. A
+  `moon run` by hand saves nothing, and the merge runs it again.
 - After a failure, run the failed test alone until it passes.
-- Then submit. The merge runs what is left; don't run it yourself first.
+- Then submit.
 - Start tests through Moon, not `cargo test`: a run past Moon reuses
   nothing and saves nothing. One test while you debug is the exception.
 
