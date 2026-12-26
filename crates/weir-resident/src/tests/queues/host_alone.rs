@@ -79,10 +79,20 @@ fn with_stores<F>(test: impl FnOnce(Arc<OpenStore>, Arc<OpenStore>, Tasks) -> F)
 where
     F: std::future::Future<Output = ()>,
 {
+    with_stores_of(schema(), test);
+}
+
+/// [`with_stores`], with a host's store of the schema `hosts`.
+fn with_stores_of<F>(
+    hosts: SchemaBuilder,
+    test: impl FnOnce(Arc<OpenStore>, Arc<OpenStore>, Tasks) -> F,
+) where
+    F: std::future::Future<Output = ()>,
+{
     let root = tempfile::tempdir().unwrap();
     with_object(|_, store, tasks| async move {
         let folders = folders(root.path());
-        let opening = Opening::new(&folders, "host", "local", schema(), spoken(), build());
+        let opening = Opening::new(&folders, "host", "local", hosts, spoken(), build());
         let host = open(opening, &TaskTracker::new(), CancellationToken::new()).await;
         let host = Arc::new(host.unwrap());
         test(store, host.clone(), tasks).await;
@@ -191,9 +201,11 @@ fn a_repeat_before_the_hosts_leader_holds_the_event() {
         assert!(!again.is_finished(), "it is told that the event stands");
         tool.stop().await;
         assert_eq!(answered(again).await, Err(Unanswered::Stopped));
-        drop(release);
         let tool = reads_both(&store, &host, &tasks).await;
         let again = tool.answers_as("here-a", "look-1", exited());
+        tokio::time::sleep(HELD).await;
+        assert!(!again.is_finished(), "the new queues tell that it stands");
+        drop(release);
         assert_eq!(answered(again).await, Ok(vec![]));
         assert!(!host.session_waits().unwrap(), "the leader holds it");
         assert_eq!(host.head().unwrap().size, 1);
@@ -224,6 +236,121 @@ fn the_feed_gives_an_event_that_the_hosts_leader_holds_late() {
         }
         tool.stop().await;
         assert!(feed.next().await.is_none(), "an event came twice");
+    });
+}
+
+/// Has the queues write `exited` of `thing` to the session of `host` and hear
+/// that its leader does not hold it.
+async fn notes_unheld(tool: &Tool, host: &OpenStore, thing: &str, id: &str) {
+    *host.fault.lock().unwrap() = Some(Fault::Unwritten);
+    failed(answered(tool.answers_as(thing, id, exited())).await);
+    *host.fault.lock().unwrap() = None;
+}
+
+/// The session keeps the event for ever, as no leader takes it any more.
+#[test]
+fn a_repeat_after_the_hosts_leader_stopped() {
+    with_stores_of(schema_failing_from(1), |store, host, tasks| async move {
+        let mut tool = reads_both(&store, &host, &tasks).await;
+        let begin = tool.answers("here-a", Ask::Begin(act("push-1")));
+        answered(begin).await.unwrap();
+        let run = tool.run().await;
+        let first = answered(tool.answers_as("here-a", "look-1", exited())).await;
+        let cause = "the leader's materializer fails";
+        assert!(failed(first).contains(cause));
+        assert!(host.session_waits().unwrap(), "the event waits");
+        let again = tool.answers_as("here-a", "look-1", exited());
+        run.done("pushed");
+        let words = failed(answered(again).await);
+        assert!(words.contains(cause), "{words}");
+        let ended = || tool.steps("here-a").contains(&step("ended", "pushed"));
+        until(ended, "the end of the act").await;
+        let other = answered(tool.answers("here-b", Ask::Count)).await;
+        assert_eq!(other.unwrap().len(), 1);
+    });
+}
+
+#[test]
+fn a_request_while_another_things_event_waits() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        let release = hold_database(host.leader().unwrap());
+        notes_unheld(&tool, &host, "here-a", "look-1").await;
+        let other = answered(tool.answers("here-b", Ask::Count)).await;
+        assert_eq!(other.unwrap().len(), 1);
+        assert!(host.session_waits().unwrap(), "the event waits");
+        drop(release);
+    });
+}
+
+/// The thing's own store holds the first answer, so it rests on nothing that
+/// waits in the host's.
+#[test]
+fn a_repeat_of_an_answered_request_while_an_event_waits() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        let first = answered(tool.answers_as("here-a", "press-1", Ask::Count)).await;
+        let release = hold_database(host.leader().unwrap());
+        notes_unheld(&tool, &host, "here-a", "look-1").await;
+        let again = answered(tool.answers_as("here-a", "press-1", Ask::Count)).await;
+        assert_eq!(again, first);
+        drop(release);
+    });
+}
+
+/// Other commits go to the session one after another, so an event of theirs
+/// waits at nearly each moment.
+#[test]
+fn an_event_that_is_held_among_steady_commits() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        let mut feed = tool.queues.feed();
+        let release = hold_database(host.leader().unwrap());
+        notes_unheld(&tool, &host, "here-a", "look-1").await;
+        let stop = CancellationToken::new();
+        // A failed assertion ends the commits too.
+        let stops = stop.clone().drop_guard();
+        let commits = tokio::task::spawn_blocking({
+            let session = host.store().unwrap();
+            move || {
+                while !stop.is_cancelled() {
+                    let other = Stepped {
+                        id: new_id(),
+                        thing: "here-b".to_string(),
+                        after: String::new(),
+                        kind: "counted".to_string(),
+                        act: String::new(),
+                        words: String::new(),
+                        request: String::new(),
+                    };
+                    session.commit(vec![EventInput::from(other)]).unwrap();
+                    std::thread::sleep(Duration::from_micros(200));
+                }
+            }
+        });
+        drop(release);
+        let stood = tokio::time::timeout(STEP, feed.next()).await;
+        let stood = stood.expect("the feed gives it").expect("the queues run");
+        assert_eq!(stood.event.id, first_step(&host, "here-a"));
+        let again = answered(tool.answers_as("here-a", "look-1", exited())).await;
+        assert_eq!(again, Ok(vec![]));
+        drop(stops);
+        commits.await.unwrap();
+    });
+}
+
+#[test]
+fn one_task_waits_for_all_that_is_not_held() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        let idle = tool.tasks.running();
+        let release = hold_database(host.leader().unwrap());
+        for thing in ["here-a", "here-b", "here-c"] {
+            notes_unheld(&tool, &host, thing, "look-1").await;
+        }
+        until(|| tool.tasks.running() == idle + 1, "one task alone").await;
+        drop(release);
+        until(|| tool.tasks.running() == idle, "the task's end").await;
     });
 }
 

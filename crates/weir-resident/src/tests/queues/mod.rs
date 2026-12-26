@@ -10,7 +10,7 @@
 //! the tables pass over one whose last step is not the thing's last.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -99,7 +99,14 @@ struct Stepped {
 /// order. A step written again under its own id takes the place of the first,
 /// as a store of a host keeps the last write of a request.
 fn schema() -> SchemaBuilder {
+    schema_failing_from(usize::MAX)
+}
+
+/// [`schema`], whose materializer fails from its call `last` on, counted from
+/// 0. The session makes the first call for an event, and the leader the second.
+fn schema_failing_from(last: usize) -> SchemaBuilder {
     let text = |text: String| SqlValue::Text(text);
+    let calls = AtomicUsize::new(0);
     Schema::builder()
         .table(
             Table::new("steps")
@@ -112,8 +119,12 @@ fn schema() -> SchemaBuilder {
                 .column(Column::integer("place")),
         )
         .materialize::<Stepped, _>(move |step, _| {
+            if calls.fetch_add(1, Ordering::Relaxed) >= last {
+                let words = "the leader's materializer fails".to_string();
+                return Err(MaterializeError::Other(words));
+            }
             let of_here = here(&step.thing);
-            Ok::<_, MaterializeError>(SqlStatement::new(
+            Ok(SqlStatement::new(
                 r#"insert or replace into "steps"
                        ("id", "thing", "kind", "act", "words", "request", "place")
                    select ?1, ?2, ?3, ?4, ?5, ?8,

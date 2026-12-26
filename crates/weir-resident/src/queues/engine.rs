@@ -18,7 +18,7 @@ use super::{
     Tables, Unanswered,
 };
 use crate::check::{CheckedEvents, Unfit};
-use crate::settled::{Ahead, Known};
+use crate::settled::{is, Ahead, Known};
 use crate::store::{moved, CommitError, Logged, OpenStore};
 use crate::tasks::{Panicked, Tasks};
 
@@ -86,10 +86,24 @@ pub(super) struct State<D: Decide> {
     late_reads: HashMap<Key<D>, Arc<AtomicBool>>,
     /// The tool's feeds, or none once the follower of the log has ended.
     feeds: Option<Vec<mpsc::UnboundedSender<Stood<D>>>>,
-    /// The events of requests that wrote to the host's own store alone, in
-    /// the order of their commits, until its leader holds them and the feeds
-    /// get them.
-    noted: VecDeque<(D::Thing, D::Event)>,
+    /// The events that waited in the host's own store as the queues opened,
+    /// and those that the queues wrote there since, in the order of their
+    /// commits, until its leader holds them.
+    noted: VecDeque<Noted<D>>,
+    /// Whether a task waits until the leader holds each noted event.
+    watched: bool,
+}
+
+/// An event of the host's own store, whose leader may lack it.
+struct Noted<D: Decide> {
+    /// Its thing, or none for one that waited as the queues opened, which can
+    /// be of any thing.
+    thing: Option<D::Thing>,
+    /// The event as the store knows it.
+    known: Known,
+    /// What the feeds get once the leader holds it: the event, where a request
+    /// wrote to this store alone.
+    feeds: Option<D::Event>,
 }
 
 impl<D: Decide> State<D> {
@@ -398,6 +412,15 @@ impl<D: Decide> Engine<D> {
         limits: Vec<Limit>,
         tasks: &Tasks,
     ) -> Result<Arc<Engine<D>>, String> {
+        // Earlier queues on the same open store can have left events there.
+        let hosts = stores.host.as_ref();
+        let ahead = hosts.and_then(|host| host.session_ahead().ok());
+        let noted = ahead.into_iter().flatten().map(|event| Noted {
+            thing: None,
+            known: (event.name, event.args),
+            feeds: None,
+        });
+        let noted = noted.collect();
         let engine = Arc::new(Engine {
             store: stores.store,
             host: stores.host,
@@ -417,7 +440,8 @@ impl<D: Decide> Engine<D> {
                 left: HashMap::new(),
                 late_reads: HashMap::new(),
                 feeds: Some(Vec::new()),
-                noted: VecDeque::new(),
+                noted,
+                watched: false,
             }),
             waits: Waits::default(),
             busy: Busy::default(),
@@ -788,12 +812,12 @@ impl<D: Decide> Engine<D> {
         None
     }
 
-    /// Gives the feeds each event that is noted, at once where the leader of
-    /// `host` holds them all, and else once it does, also where their request
-    /// has failed by then. The follower reads the thing's own store, so
-    /// nothing else would give them.
-    fn feeds_noted(self: &Arc<Self>, host: &Arc<OpenStore>) {
-        if self.gives_noted(host) {
+    /// Starts the one task that takes off each noted event once the leader of
+    /// `host` holds it, where none runs. It is for the events of a write that
+    /// was not held in time, as each write that succeeds takes off its own
+    /// and every earlier one.
+    fn watches_noted(self: &Arc<Self>, host: &Arc<OpenStore>) {
+        if std::mem::replace(&mut self.state().watched, true) {
             return;
         }
         let (engine, host) = (self.clone(), host.clone());
@@ -802,8 +826,14 @@ impl<D: Decide> Engine<D> {
             let mut moves = host.moves();
             loop {
                 moves.borrow_and_update();
-                if engine.gives_noted(&host) {
-                    return;
+                match engine.unheld_on(&host) {
+                    Ok(mut state) if state.noted.is_empty() => {
+                        // Under the lock, so a later note finds no task.
+                        state.watched = false;
+                        return;
+                    }
+                    Ok(_) => {}
+                    Err(_) => return,
                 }
                 tokio::select! {
                     () = engine.tasks.token().cancelled() => return,
@@ -814,21 +844,46 @@ impl<D: Decide> Engine<D> {
         });
     }
 
-    /// Gives the feeds each event that is noted, or answers no where the
-    /// leader of `host` may not hold one yet. An event is noted once the
-    /// session has it, and this asks under the lock, so where none waits, the
-    /// leader holds each.
-    fn gives_noted(&self, host: &OpenStore) -> bool {
+    /// Takes off each noted event that the leader of `host` holds, and gives
+    /// it to the feeds where they get it. The follower reads the thing's own
+    /// store, so nothing else would give it. The state comes back under its
+    /// lock, with the noted events that the leader may lack.
+    ///
+    /// An event is noted once the session has it, and the leader takes the
+    /// session's events in their order, so it holds each one before the first
+    /// that waits, whatever was written since.
+    fn unheld_on(&self, host: &OpenStore) -> Result<MutexGuard<'_, State<D>>, String> {
         let mut state = self.state();
-        match host.session_waits() {
-            Ok(true) => return false,
-            Ok(false) => {}
-            Err(_) => return true,
+        if state.noted.is_empty() {
+            return Ok(state);
         }
-        while let Some((thing, event)) = state.noted.pop_front() {
-            state.gives(&thing, &event);
+        let ahead = host.session_ahead().map_err(|_| shut())?;
+        while let Some(noted) = state.noted.pop_front() {
+            if ahead.iter().any(|event| is(event, &noted.known)) {
+                state.noted.push_front(noted);
+                break;
+            }
+            if let (Some(thing), Some(event)) = (&noted.thing, &noted.feeds) {
+                state.gives(thing, event);
+            }
         }
-        true
+        Ok(state)
+    }
+
+    /// Whether the leader of `host` may lack an event that the queues wrote
+    /// there for `thing`, or one that waited as they opened. Gives the words of
+    /// the stop where it may and the leader has stopped, as it then never holds
+    /// the event.
+    fn lacks(&self, host: &OpenStore, thing: &D::Thing) -> Result<bool, String> {
+        let lacks = {
+            let state = self.unheld_on(host)?;
+            let mut of = state.noted.iter().map(|noted| noted.thing.as_ref());
+            of.any(|of| of.is_none_or(|of| of == thing))
+        };
+        match host.stopped().filter(|_| lacks) {
+            Some(stopped) => Err(stopped.to_string()),
+            None => Ok(lacks),
+        }
     }
 
     /// Queues each of `acts` that `recover` has not handed over yet, after it
@@ -897,17 +952,27 @@ impl<D: Decide> Engine<D> {
             self.probe.at(StopPoint::BeforeCommit).await;
         }
         if let Some(host) = host {
-            let noted = own.is_none() && queued.request().is_some();
-            let written = host.write_and(|| {
-                if noted {
-                    let events = decision.events().cloned();
-                    let noted = events.map(|event| (thing.clone(), event));
-                    self.state().noted.extend(noted);
-                }
+            let feeds = own.is_none() && queued.request().is_some();
+            let events = decision.steps().iter().filter_map(|step| match step {
+                Step::WriteOnHost(event) => Some(event.clone()),
+                _ => None,
             });
-            let written = written.await;
-            if let Some(host) = self.host.as_ref().filter(|_| noted) {
-                self.feeds_noted(host);
+            let noted: Vec<_> = events
+                .zip(host.events())
+                .map(|(event, input)| Noted {
+                    thing: Some(thing.clone()),
+                    known: (input.name().to_string(), input.args().clone()),
+                    feeds: feeds.then_some(event),
+                })
+                .collect();
+            let written = host.write_and(|| self.state().noted.extend(noted)).await;
+            if let Some(host) = &self.host {
+                match &written {
+                    Ok(()) => drop(self.unheld_on(host)),
+                    Err(CommitError::Unheld { .. }) => self.watches_noted(host),
+                    // It wrote nothing, or the leader holds nothing more.
+                    Err(_) => {}
+                }
             }
             written.map_err(|error| (error.to_string(), false))?;
         }
@@ -1092,10 +1157,12 @@ impl<D: Decide> Engine<D> {
     /// One look at the state of `thing`, or none where it has to look again:
     /// where the tables were torn ([`Engine::untorn`]), and where they hold the
     /// events of the request `asked` and the leader may not, since a stop
-    /// would still lose those. The state of a request can hold what an earlier
-    /// ask of it wrote to the host's own store alone, so there it looks again
-    /// too while that store's leader may lack an event. `read` gets a state
-    /// that is whole, and once.
+    /// would still lose those. The state of a request that has no such events
+    /// can hold what an earlier ask of it wrote to the host's own store, so
+    /// there it looks again too while that store's leader may lack an event of
+    /// `thing`, or one that waited as the queues opened. It waits for no other
+    /// thing's, on which the request does not rest, and fails where that leader
+    /// has stopped. `read` gets a state that is whole, and once.
     fn looks<T>(
         &self,
         thing: &D::Thing,
@@ -1143,9 +1210,11 @@ impl<D: Decide> Engine<D> {
         if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
             return Ok(None);
         }
-        if let Some(host) = self.host.as_ref().filter(|_| asked.is_some()) {
-            if host.session_waits().map_err(|_| shut())? {
-                return Ok(None);
+        if asked.is_some() && answered.is_empty() {
+            if let Some(host) = &self.host {
+                if self.lacks(host, thing)? {
+                    return Ok(None);
+                }
             }
         }
         Ok(Some(Looked {

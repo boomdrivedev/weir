@@ -307,7 +307,7 @@ weir SHALL give a tool one feed of each event that stood from the time that the 
 
 #### Scenario: An event that the host's leader holds late
 - **WHEN** such a request fails since the host's leader did not write its event in time, and the leader writes it later
-- **THEN** the feed gives the event once, after the leader holds it and before each later event of that store
+- **THEN** the feed gives the event once, after the leader holds it and before each later event of that store, also while other commits to that store wait
 
 ### Requirement: Another writer's event wakes its thing's queue
 
@@ -453,10 +453,6 @@ Where a decision of a request runs an act or asks for a retry or a read, it SHAL
 - **WHEN** that request comes again with the same id, and the function writes nothing where the state holds the fact
 - **THEN** the caller gets an answer with no event, and the host's store holds no new event
 
-#### Scenario: A repeat before the host's leader holds the event
-- **WHEN** that request fails since the host's leader did not write its event in time, and comes again with the same id
-- **THEN** the repeat is answered only once the leader holds the event, and is told of the stop where the queues stop first
-
 #### Scenario: A decision with nothing in it
 - **WHEN** the function answers a request with no event and no act
 - **THEN** the caller gets an answer with no event
@@ -524,6 +520,26 @@ Where a request was refused, failed, or was answered with no event, the thing's 
 #### Scenario: A request that the second store did not take
 - **WHEN** the host's store takes a request's event, the thing's own store is busy, so that the caller gets its words, and the request comes again with the same id once the store is free
 - **THEN** the function gets it again, the thing's store holds its event once, and a third ask gets the events of the last write
+
+### Requirement: A request waits for the host's leader only for its own thing
+
+Where a request's id has no event in the thing's own store, and the leader of the host's own store may lack an event that the queues wrote there for that thing, or one that waited there as the queues opened, weir SHALL decide the request only once the leader holds that event. Where that leader has stopped, the request SHALL fail with the words of the stop. No request SHALL wait for an event that these queues wrote there for another thing.
+
+#### Scenario: A repeat before the host's leader holds the event
+- **WHEN** a request that writes to the host's own store alone fails since the host's leader did not write its event in time, and comes again with the same id
+- **THEN** the repeat is answered only once the leader holds the event, and is told of the stop where the queues stop first
+
+#### Scenario: Queues that open while an event waits
+- **WHEN** queues stop while the host's leader lacks such an event, others open on the same open stores, and the request comes to them with the same id
+- **THEN** it is answered only once the leader holds the event
+
+#### Scenario: A repeat after the host's leader stopped
+- **WHEN** the host's leader stops while it lacks such an event, the request comes again, and the end of an act of the thing comes after it
+- **THEN** the caller gets a failure with the words of the stop, and the end is recorded
+
+#### Scenario: An event of another thing waits
+- **WHEN** the host's leader lacks an event of the thing `a`, and a request of the thing `b` comes
+- **THEN** the request of `b` is answered while the event of `a` still waits
 
 ### Requirement: The refusal of a second begin is true of the act
 

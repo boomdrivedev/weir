@@ -1615,6 +1615,17 @@ impl OpenStore {
         self.led().map(|(_, leader)| leader.shutdown_cause())
     }
 
+    /// The refusal of a commit to the store once its leader has stopped, or
+    /// none while it leads and once the store's shut has begun.
+    pub(crate) fn stopped(&self) -> Option<CommitError> {
+        let causes = self.causes()?;
+        let cause = causes.borrow().as_ref()?.to_string();
+        Some(CommitError::Stopped {
+            store: self.id.clone(),
+            cause,
+        })
+    }
+
     /// Runs `read` on the leader's databases under their lock, told whether
     /// the store has a backend, or gives none once the store's shut has
     /// begun. The leader writes nothing meanwhile.
