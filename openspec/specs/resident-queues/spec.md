@@ -642,7 +642,7 @@ Where a request's id has no event in the thing's own store, and the leader of th
 Where the leader for which a request waits so has stopped, LiveStore has shut that store by itself (resident-ends), or the leader still may lack the event after 30 seconds, the request SHALL fail with words that say so.
 
 #### Scenario: A repeat after the host's leader stopped
-- **WHEN** the host's leader stops while it lacks such an event, the request comes again, and the end of an act of the thing comes after it
+- **WHEN** the host's leader stops while it lacks such an event, the request comes again, and the end of an act of the thing comes after it, in a tool that does not read the host's store for a thing's state
 - **THEN** the caller gets a failure with the words of the stop, and the end is recorded
 
 #### Scenario: A repeat after LiveStore shut the host's store
@@ -652,6 +652,14 @@ Where the leader for which a request waits so has stopped, LiveStore has shut th
 #### Scenario: A leader of the host's store that never holds the event
 - **WHEN** the leader of the host's store never writes such an event, that store's session lives, and the request comes again
 - **THEN** after 30 seconds the caller gets a failure that says that the leader did not hold the commit in that time
+
+### Requirement: A wait for whole tables ends
+
+A turn waits until the tables follow the store's leader, and until they are not torn: LiveStore takes back no event that waits and, for a thing whose events stand on sync, the leader holds each event that the tables hold. Each of the two waits SHALL end after 30 seconds. A request SHALL then fail with words that say so, and weir SHALL try any other message again as it does a turn that failed.
+
+#### Scenario: A leader that takes no event for long
+- **WHEN** the leader takes no event of the host's, as while a long history comes from the cloud, the tables hold one of the thing `a`, whose events stand on sync, and a request of `a` comes
+- **THEN** after 30 seconds the request fails and says that the leader did not hold the commit in that time, the look for the unfinished acts of `a` says that it waits with the same words, and both have their turn once the leader holds the event
 
 ### Requirement: The refusal of a second begin is true of the act
 

@@ -5,7 +5,7 @@ use super::super::commit::hold_database;
 use super::both_stores::{hosts, hosts_of, with_host};
 use super::*;
 use crate::kit::{self, Setup};
-use crate::queues::Unanswered;
+use crate::queues::{Unanswered, Why};
 use crate::store::Fault;
 
 /// What reads a thing's steps from both stores, the host's first, as a tool
@@ -299,12 +299,16 @@ fn a_repeat_after_the_hosts_leader_stopped() {
 }
 
 /// The tool cannot read the host's store for the state any more, and the
-/// caller hears why, with no wait for the bound.
+/// caller hears why, with no wait for the bound. The end of an act waits for
+/// the next start, and says so.
 #[test]
 fn a_repeat_after_the_hosts_session_shut_itself() {
     kit::run(Setup::default(), |kit| async move {
         let host = hosts_of(&kit, schema_that_shuts_its_session()).await;
-        let tool = reads_both(&kits(&kit).await, &host, kit.tasks()).await;
+        let mut tool = reads_both(&kits(&kit).await, &host, kit.tasks()).await;
+        let begin = Ask::Begin(act("push-1"));
+        tool.ask("here-a", begin).await.unwrap();
+        let run = tool.run().await;
         failed(tool.ask_as("here-a", "look-1", exited()).await);
         host.closes().await;
         let closed = host.closed().expect("LiveStore shut it").to_string();
@@ -313,6 +317,15 @@ fn a_repeat_after_the_hosts_session_shut_itself() {
         let words = failed(again);
         assert!(words.contains(&closed), "{words}");
         assert!(began.elapsed() < HELD_WITHIN);
+        run.done("pushed");
+        let says = |why: &Why| matches!(why, Why::Failed(words) if words.contains(&closed));
+        let kept = || {
+            let waiting = tool.queues.waiting();
+            let mut waits = waiting.iter();
+            waits.any(|waits| waits.act.as_deref() == Some("push-1") && says(&waits.why))
+        };
+        until(kept, "the end that waits").await;
+        assert_eq!(tool.steps("here-a"), [step("began", "")]);
     });
 }
 

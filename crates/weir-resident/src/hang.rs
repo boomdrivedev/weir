@@ -26,9 +26,10 @@
 //! - **An act**, however long it runs, and a turn that waits because acts
 //!   hold every thread of the blocking pool: its time stands still until it
 //!   has one.
-//! - **A turn that goes from one bounded step to the next.** Each commit has
-//!   a bound of its own, and the turn's count starts again as one ends, held
-//!   in time or not, so no slow disk ends the process.
+//! - **A turn that goes from one bounded step to the next.** Each commit and
+//!   each wait for the store's tables has a bound of its own, and the turn's
+//!   count starts again at each, so no slow disk and no long history that
+//!   comes from the cloud ends the process.
 //! - **Nothing to do.** The runtime marks itself all the same.
 
 use std::collections::BTreeMap;

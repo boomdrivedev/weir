@@ -957,15 +957,6 @@ impl<D: Decide> Engine<D> {
                             self.news(thing.clone());
                         }
                     }
-                    let closed = self
-                        .host
-                        .as_ref()
-                        .is_some_and(|host| host.closed().is_some());
-                    if not == Unwritten::Host && closed {
-                        // The host's store takes nothing until the next start.
-                        turned.queued.answer(Err(Unanswered::Failed(words)));
-                        return None;
-                    }
                     self.failed(thing, turned.queued, words);
                     return None;
                 }
@@ -1312,13 +1303,15 @@ impl<D: Decide> Engine<D> {
     /// that began. The time of `turn`, whose look it is, stands still until the
     /// pool has a thread for it, as long acts can hold them all.
     ///
-    /// A request's wait for a leader to hold an event ends after
-    /// [`OpenStore::answered_within`] with the words of a commit that was not
-    /// held in time: the leader of the host's own store, and that of the
-    /// thing's own store where the thing's events stand at their commit. For a
-    /// thing on sync such an event leaves the tables torn, and that wait has no
-    /// bound. A store that LiveStore shut by itself ends each of these waits
-    /// at once with its cause.
+    /// Each wait here ends after [`OpenStore::answered_within`]: the one for
+    /// the tables to follow the leader, the one for tables that are not torn,
+    /// and a request's for a leader to hold an event. The last two end with the
+    /// words of a commit that was not held in time, as for a thing on sync an
+    /// event that the leader lacks leaves the tables torn. While a long history
+    /// comes from the cloud the leader takes no event of the host's, so each of
+    /// them can last longer on a resident that is sound. The turn's count
+    /// starts again at each look, and those bounds end the looks. A store that
+    /// LiveStore shut by itself ends each wait at once with its cause.
     pub(super) async fn look<T, F>(
         self: &Arc<Self>,
         thing: &D::Thing,
@@ -1336,9 +1329,22 @@ impl<D: Decide> Engine<D> {
     {
         let (asks, read) = (Arc::new(asks), Arc::new(read));
         let mut wait = LOOKS_AGAIN_AFTER;
-        let mut unheld_since = None;
+        let (mut torn_since, mut unheld_since) = (None, None);
+        let within = self.store.answered_within();
         loop {
-            self.follows().await?;
+            if let Some(turn) = turn {
+                turn.steps();
+            }
+            match tokio::time::timeout(within, self.follows()).await {
+                Ok(follows) => follows?,
+                Err(_) => {
+                    return Err(Unread::Failed(format!(
+                        "the tables of the store {} did not follow its leader within {} seconds",
+                        self.store.id(),
+                        within.as_secs()
+                    )));
+                }
+            }
             let (engine, thing) = (self.clone(), thing.clone());
             let (asks, asked, read) = (asks.clone(), asked.clone(), read.clone());
             let turn = turn.cloned();
@@ -1360,7 +1366,12 @@ impl<D: Decide> Engine<D> {
             match looked {
                 Ok(looked) => return Ok(looked),
                 // It says nothing of the host's store, whose bound goes on.
-                Err(Again::Torn) => {}
+                Err(Again::Torn) => {
+                    let since = torn_since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= within {
+                        return Err(Unread::Failed(self.store.unheld().to_string()));
+                    }
+                }
                 Err(Again::Unheld(store)) => {
                     let since = unheld_since.get_or_insert_with(Instant::now);
                     if since.elapsed() >= store.answered_within() {

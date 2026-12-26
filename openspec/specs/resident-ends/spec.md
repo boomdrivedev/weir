@@ -71,7 +71,7 @@ Where a tool stops its resident through the resident's run, weir SHALL write the
 
 ### Requirement: A resident whose work stands still ends itself
 
-weir SHALL watch a resident from a thread outside the resident's runtime, which marks itself every 5 seconds. Where the runtime made no mark for 60 seconds, or one turn of a queue ran for 60 seconds since its start or since its last commit ended, weir SHALL write the line of an end on an error, remove the run's mark, and end the process with the exit code 1. The process SHALL wait for nothing but that line, and for the line at most 5 seconds.
+weir SHALL watch a resident from a thread outside the resident's runtime, which marks itself every 5 seconds. Where the runtime made no mark for 60 seconds, or one turn of a queue ran for 60 seconds since its start or since its last step with a bound of its own, weir SHALL write the line of an end on an error, remove the run's mark, and end the process with the exit code 1. The process SHALL wait for nothing but that line, and for the line at most 5 seconds.
 
 #### Scenario: A real process that hangs
 - **WHEN** a process runs as the resident `tool host` with a limit of 3 seconds, and each thread of its runtime blocks
@@ -111,10 +111,10 @@ weir SHALL count the 60 seconds on a clock that stands still while the computer 
 
 ### Requirement: A turn that goes from one bounded step to the next is no hang
 
-Each commit of a turn has a bound of its own. weir SHALL begin the 60 seconds of a turn again when a commit of that turn begins, when it gets its store's turn and when the commit ends, held in time or not.
+Each commit of a turn has a bound of its own, and so has each wait for the store's tables (resident-queues). weir SHALL begin the 60 seconds of a turn again at each look at the thing's state, when a commit of that turn begins, when it gets its store's turn and when the commit ends, held in time or not.
 
-#### Scenario: Commits that together take 90 seconds
-- **WHEN** a turn writes to the host's own store and to its thing's, and each commit waits 22 seconds for its store and 23 seconds for the leader to hold it
+#### Scenario: Commits that together take two minutes
+- **WHEN** a turn writes to the host's own store and to its thing's, and each commit waits 28 seconds for its store and ends 35 seconds after that
 - **THEN** the resident does not end, and the request gets its events
 
 ### Requirement: Calls that hold the whole blocking pool are not found
@@ -143,11 +143,15 @@ Once weir has shut such a store, each request of its queues that waits, and each
 
 ### Requirement: A closed store of the host ends only what needs it
 
-A turn that has to write to a closed store of the host SHALL end with the words of that store, as SHALL a repeat of a request that was answered before. A turn that does not need that store SHALL go on. Where the tool reads the host's store for a thing's state, each turn of the thing needs it.
+A turn that has to write to a closed store of the host SHALL fail with the words of that store, as SHALL a repeat of a request that was answered before. A request SHALL end with them, and any other message, the end of an act among them, SHALL stay on the list of what waits with those words. A turn that does not need that store SHALL go on. Where the tool reads the host's store for a thing's state, each turn of the thing needs it.
 
 #### Scenario: A closed store of the host
 - **WHEN** the host's own store closes by itself while an act of a thing runs, and the act ends
 - **THEN** the end is recorded in the thing's store, a request that writes to the thing's store alone gets its events, and one that writes to the host's store fails with the words of that store
+
+#### Scenario: An act's end in a tool that reads the closed store
+- **WHEN** a tool reads the host's store for a thing's state, that store closes by itself while an act of the thing runs, and the act ends
+- **THEN** the end is not recorded, and the queues say that the act waits, with the words of that store
 
 #### Scenario: A repeat of an answer from both stores
 - **WHEN** a request got an event of each store, the host's own store closes by itself, and the request comes again with the same id
