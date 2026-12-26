@@ -1,0 +1,97 @@
+//! The one set of patterns that finds a path of the computer and a secret in
+//! words ([`find`]), and the cleaning of words that come from outside by the
+//! same set ([`clean`]), so that what a tool cleans always passes the check of
+//! its events (a-pattern-lives-in-code-that-agents-call,
+//! no-tool-repeats-a-secret-or-a-private-name,
+//! a-rule-two-tools-apply-has-one-owner).
+//!
+//! A tool's deciding function cleans words before it makes an event, so the
+//! crate has no dependency
+//! (decision-logic-is-in-a-crate-with-no-runtime-network-git-or-database). It
+//! reads no file and no variable, and keeps nothing: a caller that knows a
+//! folder or a secret hands it over in [`Known`].
+#![deny(missing_docs)]
+
+mod clean;
+mod paths;
+mod secrets;
+
+pub use clean::{clean, Cleaned, Folder, Known};
+
+#[cfg(test)]
+mod tests;
+
+/// What words hold that no event may repeat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held {
+    /// A secret by its form: an issuer's token, a private key, a JSON web
+    /// token or a bearer token.
+    Secret,
+    /// 32 or more letters, digits, `_` and `-` with upper case, lower case and
+    /// a digit among them. It is the one form of secret that an identifier,
+    /// such as a digest in base64, can look like.
+    MixedRun,
+    /// A path of the computer.
+    Path,
+}
+
+/// The first of [`Held`], in its order, that `words` hold, or none.
+#[must_use]
+pub fn find(words: &str) -> Option<Held> {
+    [Held::Secret, Held::MixedRun, Held::Path]
+        .into_iter()
+        .find(|held| holds(words, *held))
+}
+
+/// Whether `words` hold `held`, whatever else they hold, for a field in which
+/// a tool allows one of the others.
+#[must_use]
+pub fn holds(words: &str, held: Held) -> bool {
+    match held {
+        Held::Secret => !secrets::known_forms(words).is_empty(),
+        Held::MixedRun => !secrets::mixed_runs(words).is_empty(),
+        Held::Path => paths::open_in(words, 0, &secrets::fingerprints(words)).is_some(),
+    }
+}
+
+/// Whether `words` hold `folder`, a folder's absolute path. One of two or more
+/// names counts wherever it stands in them and whatever stands before it. One
+/// of a single name, such as `/root`, counts only as a whole, since a part of
+/// an ordinary name can look like it: where a word can begin before it and its
+/// name ends behind it, so not in `fix/root-cause`. An empty path or `/` alone
+/// is in no words.
+#[must_use]
+pub fn holds_folder(words: &str, folder: &str) -> bool {
+    let folder = clean::bare(folder);
+    if folder.is_empty() {
+        return false;
+    }
+    let one = clean::is_one_name(folder);
+    let ends = |at: usize| !clean::goes_on(&words[at + folder.len()..]);
+    clean::places(words, folder).any(|at| !one || ends(at))
+}
+
+/// Whether `word` opens with a folder of a computer's root, such as `/etc/`,
+/// so that it is a path though it could be base64 by its characters.
+#[must_use]
+pub fn opens_at_a_root(word: &str) -> bool {
+    paths::opens_at_a_root(word)
+}
+
+/// The JSON Pointer `at` as a refusal can show it: it ends before the first
+/// part in which [`find`] finds anything or that holds one of `folders`, those
+/// that the caller knows ([`holds_folder`]), so that the object that holds such
+/// a key stands for all within it.
+#[must_use]
+pub fn shown_place<'a, F: AsRef<str>>(at: &'a str, folders: &[F]) -> &'a str {
+    let mut end = 0;
+    for part in at.split('/').skip(1) {
+        let key = part.replace("~1", "/").replace("~0", "~");
+        let mut folders = folders.iter();
+        if find(&key).is_some() || folders.any(|folder| holds_folder(&key, folder.as_ref())) {
+            break;
+        }
+        end += 1 + part.len();
+    }
+    &at[..end]
+}

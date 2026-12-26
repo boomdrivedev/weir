@@ -1,6 +1,6 @@
 [package]
 name = "weir-testing"
-description = "The test helpers that only tests take: the four restart cases, which stop a tool's own deciding function and its own acts before a commit, before an act's run, before an end's commit and before news is read, start them again on the same stores, and hold that nothing is lost and no effect is done twice"
+description = "The test helpers that only tests take: the four restart cases, which stop a tool's own deciding function and its own acts before a commit, before an act's run, before an end's commit and before news is read, start them again on the same stores, make a request a second time, and hold that nothing is lost and no effect is done twice"
 edition.workspace = true
 license.workspace = true
 

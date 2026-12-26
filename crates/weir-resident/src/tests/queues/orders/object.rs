@@ -152,6 +152,7 @@ impl Object {
             kind: "counted".to_string(),
             act: String::new(),
             words: String::new(),
+            request: String::new(),
         };
         let mut held = self.held();
         let head = held.head();

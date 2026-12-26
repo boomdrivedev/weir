@@ -26,6 +26,8 @@ mod build;
 mod caught_up;
 #[cfg(feature = "kit")]
 mod check;
+#[cfg(feature = "kit")]
+mod checked;
 mod children;
 mod commit;
 #[cfg(feature = "kit")]
@@ -42,6 +44,8 @@ mod ids;
 mod kit;
 #[cfg(feature = "kit")]
 mod ledger_head;
+#[cfg(feature = "kit")]
+mod log;
 mod names;
 #[cfg(feature = "kit")]
 mod new_set;

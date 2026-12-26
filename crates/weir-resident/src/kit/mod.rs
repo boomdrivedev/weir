@@ -47,7 +47,7 @@ use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, OnceCell};
 use weir_bounded::span;
 
-use crate::check::Spoken;
+use crate::check::{Fields, Spoken};
 use crate::children::{Call, Child, Children, Halt, Watcher};
 use crate::store::{open, Build, Folders, OpenStore, Opening};
 use crate::tasks::{Clock, Tasks};
@@ -58,7 +58,7 @@ mod queues;
 mod scripted;
 pub(crate) mod watch;
 
-pub use cloud::Cloud;
+pub use cloud::{brought, Cloud};
 pub use queues::{Effect, FakeActs, KitQueues, Scripting};
 pub use scripted::{Answer, Called, Scripted};
 
@@ -248,19 +248,27 @@ impl Kit {
     /// test that opens a store with two builds opens it through
     /// [`open`](crate::store::open).
     pub async fn store(&self, schema: SchemaBuilder, spoken: Spoken) -> OpenStore {
+        self.store_with(schema, spoken, Fields::default()).await
+    }
+
+    /// [`Kit::store`] with `fields`, what a tool says of its events' fields
+    /// at its own opening: those that may hold a path of the computer, those
+    /// that hold an identifier, and its own check.
+    pub async fn store_with(
+        &self,
+        schema: SchemaBuilder,
+        spoken: Spoken,
+        fields: Fields,
+    ) -> OpenStore {
         let folders = Folders {
             data: self.data().to_path_buf(),
             state: self.state().to_path_buf(),
         };
+        let build = Build::new("kit", "the kit");
+        let mut opening = Opening::new(&folders, STORE, DRIVE, schema, spoken, build);
+        opening.fields = fields;
         open(
-            Opening::new(
-                &folders,
-                STORE,
-                DRIVE,
-                schema,
-                spoken,
-                Build::new("kit", "the kit"),
-            ),
+            opening,
             self.0.tasks.tracker(),
             self.0.tasks.token().child_token(),
         )

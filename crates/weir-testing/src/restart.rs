@@ -48,12 +48,14 @@ pub trait RestartScenario {
         Vec::new()
     }
 
-    /// One request, and its thing, that begins an act with one effect. On a
-    /// state that holds the act the function does not begin it again.
+    /// One request that begins an act with one effect: its thing, the id of
+    /// its cause, the same at each call, and what it asks. On a state that
+    /// holds the act the function does not begin it again.
     fn request(
         &self,
     ) -> (
         <Self::Decide as Decide>::Thing,
+        String,
         <Self::Decide as Decide>::Request,
     );
 
@@ -70,20 +72,23 @@ pub trait RestartScenario {
     fn compared(&self, tables: &Tables) -> Result<Self::Compared, String>;
 }
 
-/// Runs the scenario that `new` gives with no stop, and then once with a stop
+/// Runs the scenario that `new` gives with no stop, in which it makes the
+/// request a second time once its act has ended, and then once with a stop
 /// at each [`StopPoint`], each on a new one. After a stop it shuts the stores,
 /// opens them again and starts the tool. Fails the test, naming the case,
-/// where a run ends with another state than the one with no stop, where an
-/// effect was done twice, or where the case's own look at the stop fails.
+/// where a run ends with another state than the one with no stop, where the
+/// request made again is not answered as the first time or changes a store,
+/// where an effect was done twice, or where the case's own look at the stop fails.
 pub fn restart_cases<S: RestartScenario>(new: impl Fn() -> S) {
     let through = run(&new, "the run with no stop", |mut tool| async move {
-        tool.asks().await;
+        let answered = tool.asks().await;
         tool.rests().await;
         assert!(
             !tool.scenario.effects().is_empty(),
             "{}: the request's act had no effect",
             tool.case
         );
+        tool.asks_again(answered).await;
         tool.changes().await;
         tool.ends()
     });
@@ -124,11 +129,11 @@ async fn before_commit<S: RestartScenario>(mut tool: Tool<S>) -> S::Compared {
     let case = tool.case;
     let events = tool.events();
     tool.queues.kill_at(StopPoint::BeforeCommit);
-    let (thing, request) = tool.scenario.request();
-    let answer = tool.queues.request(thing, request);
+    let (thing, id, request) = tool.scenario.request();
+    let answer = tool.queues.request(thing, id, request);
     tool.stops().await;
     assert!(answer.await.is_err(), "{case}: the caller got a yes");
-    assert_eq!(tool.events(), events, "{case}: the store holds a new event");
+    assert_eq!(tool.events(), events, "{case}: a store holds a new event");
     let effects = tool.scenario.effects();
     assert!(effects.is_empty(), "{case}: these were done: {effects:?}");
     tool.starts().await;
@@ -143,8 +148,8 @@ async fn before_commit<S: RestartScenario>(mut tool: Tool<S>) -> S::Compared {
 async fn before_run<S: RestartScenario>(mut tool: Tool<S>) -> S::Compared {
     let case = tool.case;
     tool.queues.kill_at(StopPoint::BeforeRun);
-    let (thing, request) = tool.scenario.request();
-    let _answer = tool.queues.request(thing, request);
+    let (thing, id, request) = tool.scenario.request();
+    let _answer = tool.queues.request(thing, id, request);
     tool.stops().await;
     let effects = tool.scenario.effects();
     assert!(effects.is_empty(), "{case}: these were done: {effects:?}");
@@ -161,9 +166,9 @@ async fn before_run<S: RestartScenario>(mut tool: Tool<S>) -> S::Compared {
 /// The tool is stopped once the act has run, and its end is not committed.
 async fn before_end_commit<S: RestartScenario>(mut tool: Tool<S>) -> S::Compared {
     let case = tool.case;
-    let (thing, request) = tool.scenario.request();
+    let (thing, id, request) = tool.scenario.request();
     tool.queues.kill_at(StopPoint::BeforeEndCommit);
-    let _answer = tool.queues.request(thing.clone(), request);
+    let _answer = tool.queues.request(thing.clone(), id, request);
     tool.stops().await;
     let effects = tool.scenario.effects();
     assert_eq!(effects.len(), 1, "{case}: these were done: {effects:?}");
@@ -232,12 +237,27 @@ impl<S: RestartScenario> Tool<S> {
         }
     }
 
-    /// Makes the request, which must be answered with yes.
-    async fn asks(&mut self) {
-        let (thing, request) = self.scenario.request();
-        if let Err(why) = self.queues.request(thing, request).await {
-            panic!("{}: {why}", self.case);
+    /// Makes the request, which must be answered with yes, and gives how many
+    /// events it got.
+    async fn asks(&mut self) -> usize {
+        let (thing, id, request) = self.scenario.request();
+        match self.queues.request(thing, id, request).await {
+            Ok(events) => events.len(),
+            Err(why) => panic!("{}: {why}", self.case),
         }
+    }
+
+    /// Makes the request again with its id, once its act has ended. It must
+    /// get as many events as the first time, `answered`, and change nothing.
+    async fn asks_again(&mut self, answered: usize) {
+        let case = "the request made again";
+        let (held, effects) = (self.events(), self.scenario.effects());
+        let again = self.asks().await;
+        self.rests().await;
+        assert_eq!(again, answered, "{case}: the caller got other events");
+        assert_eq!(self.events(), held, "{case}: a store holds a new event");
+        let now = self.scenario.effects();
+        assert_eq!(now, effects, "{case}: an effect was done again");
     }
 
     /// Changes the outside, sends the news of it and lets the tool come to
@@ -290,12 +310,16 @@ impl<S: RestartScenario> Tool<S> {
         self.stores.store.tables().expect("the store is open")
     }
 
-    /// How many events the thing's store holds.
-    fn events(&self) -> u64 {
-        match self.stores.store.head() {
-            Ok(head) => head.size,
-            Err(error) => panic!("{}: the store's log did not read: {error}", self.case),
-        }
+    /// How many events each of the stores holds, the thing's first.
+    fn events(&self) -> Vec<u64> {
+        let host = self.stores.host.as_ref();
+        std::iter::once(&self.stores.store)
+            .chain(host)
+            .map(|store| match store.head() {
+                Ok(head) => head.size,
+                Err(error) => panic!("{}: a store's log did not read: {error}", self.case),
+            })
+            .collect()
     }
 
     /// The id of each act that the store holds as begun with no end.

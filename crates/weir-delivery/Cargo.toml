@@ -1,6 +1,6 @@
 [package]
 name = "weir-delivery"
-description = "A delivery, one message a deliverer records for its readers as an event of its own store, numbered by the store's settled order and pending for each reader while it lies after that reader's position: its four events spelled in JSON and recutils, the one definition of each as JSON Schema, and record, deliver, confirm, pending, read_after and prune as functions over a store's numbered events"
+description = "A delivery, one message a deliverer records for its readers as an event of its own store, numbered by the store's settled order and pending for each reader while it lies after that reader's position among the deliveries of its writer: its four events spelled in JSON and recutils, the one definition of each as JSON Schema, and record, deliver, confirm, pending, read_after and prune as functions over a store's numbered events"
 edition.workspace = true
 license.workspace = true
 

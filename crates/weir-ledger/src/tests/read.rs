@@ -43,13 +43,11 @@ fn committing() -> Spoken {
 /// Opens the copy of [`ACCOUNT`] in the folders of `root` with `schema`
 /// and [`committing`], with no `host.toml`, on `tasks`.
 async fn copy_with(root: &Path, schema: SchemaBuilder, tasks: &Tasks) -> OpenStore {
-    let copy = open(
-        Opening::ledger(&folders(root), ACCOUNT, schema, committing(), build()),
-        tasks.tracker(),
-        tasks.token().clone(),
-    )
-    .await
-    .expect("the copy opens");
+    let mut opening = Opening::ledger(&folders(root), ACCOUNT, schema, committing(), build());
+    opening.fields = crate::fields();
+    let copy = open(opening, tasks.tracker(), tasks.token().clone())
+        .await
+        .expect("the copy opens");
     assert_eq!(copy.id(), "ledger_acct-1");
     copy
 }
@@ -246,7 +244,9 @@ fn a_copy_opened_through_weirs_opening() {
 fn a_copy_opened_with_a_schema_of_the_tools_own() {
     runtime().block_on(async {
         let scene = Scene::with(|folders, account| {
-            Opening::ledger(folders, account, the_tools_own(), spoken(), build())
+            let mut opening = Opening::ledger(folders, account, the_tools_own(), spoken(), build());
+            opening.fields = crate::fields();
+            opening
         })
         .await;
         scene.write(release_with_m1());
@@ -254,9 +254,9 @@ fn a_copy_opened_with_a_schema_of_the_tools_own() {
         scene.tables_hold(2).await;
         let rows = scene
             .copy
-            .store()
+            .tables()
             .unwrap()
-            .query_raw(r#"select "name" from "logged" order by "number""#, &[])
+            .rows(r#"select "name" from "logged" order by "number""#, &[])
             .expect("the tool's table reads");
         let names: Vec<&str> = rows
             .iter()

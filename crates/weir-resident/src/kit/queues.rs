@@ -24,7 +24,7 @@ use crate::tasks::Tasks;
 /// let acts = FakeActs::of(&kit);
 /// acts.reply("push-1", Ok(())).after(Duration::from_secs(20));
 /// let queues = kit.queues(stores, Doors, DoorRecords, acts.clone(), vec![]).await;
-/// queues.request("front".into(), Request::Push).await?;
+/// queues.request("front".into(), "press-1", Request::Push).await?;
 /// queues.idle().await;
 /// assert_eq!(acts.effects(), ["push-1"]);
 /// ```

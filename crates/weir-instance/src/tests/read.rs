@@ -76,7 +76,7 @@ const NOTE_WRITTEN: &str = r#"{
 }"#;
 
 /// The test's schema: version 1 alone.
-const NOTES: &[Version<'static>] = &[Version {
+pub(super) const NOTES: &[Version<'static>] = &[Version {
     number: 1,
     shared: Some(SHARED),
     files: &[("NoteWritten", NOTE_WRITTEN)],
@@ -89,7 +89,7 @@ const NAMED: [&str; 13] = [
 ];
 
 /// A value that the file takes, with an object in its list and in its map.
-fn written() -> Value {
+pub(super) fn written() -> Value {
     json!({
         "title": "Groceries",
         "links": [{ "to": "shop" }],
@@ -100,13 +100,13 @@ fn written() -> Value {
 }
 
 /// `value` with the property `name` of the object at `at` set to `held`.
-fn with(mut value: Value, at: &str, name: &str, held: Value) -> Value {
+pub(super) fn with(mut value: Value, at: &str, name: &str, held: Value) -> Value {
     value.pointer_mut(at).expect("an object")[name] = held;
     value
 }
 
 /// A refusal by the file of `v1.NoteWritten` of the one place and keyword.
-fn failed(at: &str, keyword: &str) -> Refused {
+pub(super) fn failed(at: &str, keyword: &str) -> Refused {
     Refused::Failed {
         name: "v1.NoteWritten".to_string(),
         failures: vec![Failure {
@@ -174,7 +174,7 @@ fn a_read_of_a_name_of_no_file() {
 
 /// Any value that the file takes: a list of any length, a map of any keys
 /// and either object of the union.
-fn taken() -> impl Strategy<Value = Value> {
+pub(super) fn taken() -> impl Strategy<Value = Value> {
     let body = prop_oneof![
         any::<String>().prop_map(|text| json!({ "kind": "plain", "text": text })),
         any::<String>().prop_map(|url| json!({ "kind": "link", "url": url })),
@@ -199,7 +199,7 @@ fn taken() -> impl Strategy<Value = Value> {
 }
 
 /// Any JSON a property may hold, objects and lists among it.
-fn held() -> impl Strategy<Value = Value> {
+pub(super) fn held() -> impl Strategy<Value = Value> {
     let leaf = prop_oneof![
         Just(Value::Null),
         any::<bool>().prop_map(Value::from),
@@ -216,14 +216,14 @@ fn held() -> impl Strategy<Value = Value> {
 }
 
 /// Any name that the schema lacks.
-fn unnamed() -> impl Strategy<Value = String> {
+pub(super) fn unnamed() -> impl Strategy<Value = String> {
     prop_oneof![any::<String>(), "[a-z]{1,8}"].prop_filter("a name that the schema holds", |name| {
         !NAMED.contains(&name.as_str())
     })
 }
 
 /// The place of each closed object of `value`, which the file takes.
-fn closed(value: &Value) -> Vec<String> {
+pub(super) fn closed(value: &Value) -> Vec<String> {
     let links = value["links"].as_array().expect("a list").len();
     let labels = value["labels"].as_object().expect("a map").keys();
     ["", "/author", "/author/address", "/body"]

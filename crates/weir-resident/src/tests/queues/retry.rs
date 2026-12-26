@@ -121,7 +121,11 @@ fn a_retry_of_an_act_that_runs() {
         tool.queues.idle().await;
         assert_eq!(
             tool.steps("a"),
-            [step("began", ""), step("ended", "pushed")]
+            [
+                step("began", ""),
+                step("asked", "retry"),
+                step("ended", "pushed")
+            ]
         );
     });
 }

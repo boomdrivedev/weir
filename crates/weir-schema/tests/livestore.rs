@@ -357,3 +357,39 @@ fn a_written_form_with_a_third_field() {
     let read = serde_json::from_value::<notes::Event>(form);
     assert!(read.is_err(), "{read:?}");
 }
+
+/// `written` with a property `titel` that no version has.
+fn misspelt() -> Value {
+    let mut json = written();
+    json["titel"] = Value::from("Groceries");
+    json
+}
+
+#[test]
+fn a_misspelt_field() {
+    let refused = notes::Event::write("v1.NoteWritten", misspelt());
+    assert_eq!(
+        refused,
+        Err(weir_instance::Refused::Lacking {
+            name: "v1.NoteWritten".to_string(),
+            fields: vec!["/titel".to_string()],
+        })
+    );
+}
+
+#[test]
+fn an_example_made() {
+    for name in notes::NAMES {
+        let (version, event) = name.trim_start_matches('v').split_once('.').unwrap();
+        for example in examples(version.parse().unwrap(), event) {
+            let made = notes::Event::write(name, example.clone()).unwrap();
+            assert_eq!((made.name(), made.args()), (*name, example));
+        }
+    }
+}
+
+#[test]
+fn the_read_beside_it() {
+    let read = notes::Event::read("v1.NoteWritten", misspelt()).unwrap();
+    assert_eq!(read.args(), written());
+}

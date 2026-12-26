@@ -68,6 +68,10 @@
 #                          the account with its members at a moment, read
 #                          from the copy's log for every tool that counts
 #                          approvals
+#   crates/weir-words      the one set of patterns that finds a path of the
+#                          computer and a secret in words, and the cleaning
+#                          of words from outside by the same set, with no
+#                          dependency
 #   crates/weir-tree       the one tree of a store's log: each event's
 #                          leaf, the tree's root at each size, a store's
 #                          chain of events, each signed head read as a
@@ -113,6 +117,7 @@ members = [
   "crates/weir-engine",
   "crates/weir-schema",
   "crates/weir-instance",
+  "crates/weir-words",
   "crates/weir-attach",
   "crates/weir-resident",
   "crates/weir-sign",

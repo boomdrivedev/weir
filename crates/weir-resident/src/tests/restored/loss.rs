@@ -87,6 +87,31 @@ fn a_loss_recorded() {
     });
 }
 
+/// Each root is a digest in base64, which can look like a mixed run, and the
+/// tool names no field: weir knows them itself.
+#[test]
+fn a_loss_entry_of_weirs() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let mut held = 0;
+        let mixed = loop {
+            let folder = root.path().join(held.to_string());
+            let (_, restored, ledger) = restored_at(&folder, &tasks, held + 2, held + 1).await;
+            let store = local(&folder, &tasks, Some(ledger)).await.unwrap();
+            let entry = Entry { restored, ledger };
+            assert_eq!(entries(&store), [entry.args()]);
+            store.shut().await.unwrap();
+            let mixed = weir_words::holds(&entry.args().to_string(), weir_words::Held::MixedRun);
+            held += 1;
+            if mixed || held == 8 {
+                break mixed;
+            }
+        };
+        assert!(mixed, "no root of the eight looked like a mixed run");
+    });
+}
+
 #[test]
 fn a_loss_opened_again() {
     let root = tempfile::tempdir().unwrap();

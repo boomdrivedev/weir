@@ -26,7 +26,12 @@ pub struct Version<'a> {
 /// there.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Failure {
-    /// The JSON Pointer of the place in the value.
+    /// The JSON Pointer of the place in the value. Where a key on the way
+    /// holds a secret or a path of the computer, as `weir_words::find` finds
+    /// one, it is the pointer of the object that has the key. The check knows
+    /// no folder of the computer by name, so a key that holds one which no
+    /// pattern finds, such as `-I/srv/ada/inc`, stands in the pointer. A caller
+    /// that knows its folders cuts it with `weir_words::shown_place`.
     pub at: String,
     /// The keyword of the file that the value fails there.
     pub keyword: String,
@@ -49,6 +54,15 @@ pub enum Refused {
         /// Each place and keyword that fails, ordered by place and then
         /// keyword, each once.
         failures: Vec<Failure>,
+    },
+    /// A writer's value holds properties that the file of the name lacks.
+    Lacking {
+        /// The name `v<N>.<Name>` of the file.
+        name: String,
+        /// The JSON Pointer of each such property, ordered, each once. Where
+        /// the property's own name holds a secret or a path of the computer,
+        /// it is the pointer of its object.
+        fields: Vec<String>,
     },
     /// The file of the name, or its version's shared definitions, is not
     /// JSON or does not build as JSON Schema.
@@ -78,12 +92,17 @@ impl fmt::Display for Refused {
                     if at > 0 {
                         f.write_str(", ")?;
                     }
-                    let place = if failure.at.is_empty() {
-                        "its root"
-                    } else {
-                        failure.at.as_str()
-                    };
-                    write!(f, "{place} fails `{}`", failure.keyword)?;
+                    write!(f, "{} fails `{}`", place(&failure.at), failure.keyword)?;
+                }
+                Ok(())
+            }
+            Refused::Lacking { name, fields } => {
+                write!(f, "`{name}` has no such property: ")?;
+                for (at, field) in fields.iter().enumerate() {
+                    if at > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(place(field))?;
                 }
                 Ok(())
             }
@@ -100,6 +119,15 @@ impl fmt::Display for Refused {
 }
 
 impl std::error::Error for Refused {}
+
+/// How a refusal names the JSON Pointer `at`.
+fn place(at: &str) -> &str {
+    if at.is_empty() {
+        "its root"
+    } else {
+        at
+    }
+}
 
 /// Holds `value` to the file that `name`, `v<N>.<Name>`, names among
 /// `versions`: JSON Schema of draft 2020-12 with each format checked, and
@@ -125,7 +153,8 @@ impl Built {
             .validator
             .iter_errors(value)
             .map(|error| Failure {
-                at: error.instance_path().as_str().to_string(),
+                at: weir_words::shown_place::<&str>(error.instance_path().as_str(), &[])
+                    .to_string(),
                 keyword: error.kind().keyword().to_string(),
             })
             .collect();

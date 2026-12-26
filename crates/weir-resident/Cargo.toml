@@ -1,6 +1,6 @@
 [package]
 name = "weir-resident"
-description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, its tables named by its tool's build, the events of its log read by name in the log's order, an account's ledger copy's take of its ledger's signed head, checked under the cloud's key against the copy's own events and the last head taken, which its folder keeps, with a refused head named in its health and the take run as one group to one limit, the read of the last head taken and of the copy's events under it, held again to its root, the drive's registry that the cloud names, given from the sync token that the store's sync holds or its next, a store's head and its history judged at its opening against the ledger's head that its tool gives, a restored copy's sync held until its object's events prove it and the loss of a history kept on its host recorded once, each event of a commit checked against the store as the cloud speaks it before LiveStore takes it, the wait on one thing's rows, the one call that starts each child in a group of its own, to the call's limit and its caller's halt, and through which the host's key is read, the tasks under one tracker and one stop, which halts each core call and waits at most the tool's bound, a tool's versions compared by SemVer precedence, the newest that has run as the resident and a client's reach of it, the line of why a resident ends, written as its stop begins, the serving of its open stores to the programs of its user on its host, over JSON lines on its own Unix socket, by their events after a number, a subscription and a commit, the host's signed statement for the cloud's registry, given for each ask that a tool's own socket takes and kept for none, and the test kit on a paused clock, with a fake cloud of a store"
+description = "The resident's skeleton, the one weir crate that keeps state: a tool's store for a drive and its sync, its tables named by its tool's build, the events of its log read by name in the log's order, an account's ledger copy's take of its ledger's signed head, checked under the cloud's key against the copy's own events and the last head taken, which its folder keeps, with a refused head named in its health and the take run as one group to one limit, the read of the last head taken and of the copy's events under it, held again to its root, the drive's registry that the cloud names, given from the sync token that the store's sync holds or its next, a store's head and its history judged at its opening against the ledger's head that its tool gives, a restored copy's sync held until its object's events prove it and the loss of a history kept on its host recorded once, each event of a commit held to be free of secrets and, unless the tool names the field, of paths of the computer, to fit the store as the cloud speaks it and to pass the tool's own check, before LiveStore takes any of the commit, a request that comes again answered with the events of its first answer, the wait on one thing's rows, the one call that starts each child in a group of its own, to the call's limit and its caller's halt, and through which the host's key is read, the tasks under one tracker and one stop, which halts each core call and waits at most the tool's bound, a tool's versions compared by SemVer precedence, the newest that has run as the resident and a client's reach of it, the line of why a resident ends, written as its stop begins, the serving of its open stores to the programs of its user on its host, over JSON lines on its own Unix socket, by their events after a number, a subscription and a commit, the host's signed statement for the cloud's registry, given for each ask that a tool's own socket takes and kept for none, and the test kit on a paused clock, with a fake cloud of a store"
 edition.workspace = true
 license.workspace = true
 
@@ -52,6 +52,10 @@ tempfile.workspace = true
 # weir's one check of a value against its version, whose refusal the
 # check of each event of a commit gives whole.
 weir-instance = { path = "../weir-instance" }
+# The one set of patterns that finds a secret and a path of the computer, by
+# which the check looks at each text and key of an event
+# (a-pattern-lives-in-code-that-agents-call).
+weir-words = { path = "../weir-words" }
 # An event's arguments as the store's check takes them, and the one message
 # of the sync that would carry the event, whose size the check measures.
 serde_json.workspace = true
@@ -116,8 +120,10 @@ proptest.workspace = true
 # The tests' own root of a tree, apart from the tree's crate.
 sha2.workspace = true
 
+# The doc of the module `check` holds the programs that no way past the check
+# lets build, so this crate alone runs its doc tests.
 [lib]
-doctest = false
+doctest = true
 
 # The contract tests of the seams with a real program: each starts real
 # children through the kit.
