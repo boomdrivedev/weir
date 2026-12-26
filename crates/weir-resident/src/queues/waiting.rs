@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Waiting<T> {
     /// Its thing, or none for the read of the store's log, which is of every
-    /// thing.
+    /// thing, and for an event of the log on which the tool's words panic, so
+    /// that nobody knows its thing. Its reason then gives the event's number.
     pub thing: Option<T>,
     /// The act that waits, or whose end does, or none for another message.
     pub act: Option<String>,

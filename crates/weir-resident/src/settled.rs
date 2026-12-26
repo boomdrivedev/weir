@@ -36,6 +36,11 @@ pub(crate) struct Ahead {
 }
 
 impl Ahead {
+    /// Whether the event `known` waits for its place.
+    pub(crate) fn waits(&self, known: &Known) -> bool {
+        self.pending.iter().any(|event| is(event, known))
+    }
+
     /// Whether an event of another writer can have got its place between this
     /// moment and `later`. LiveStore then takes back each event that waited and
     /// applies it again after that one, so tables read between the two can lack
@@ -70,6 +75,26 @@ impl OpenStore {
                 pending: Vec::new(),
             }
         })
+    }
+
+    /// Each event that the store's tables hold and that waits for its place at
+    /// this call, those that the leader does not hold yet among them, or none
+    /// once the store's shut has begun. A store with no backend has none.
+    pub(crate) fn waiting(&self) -> Option<Vec<Event>> {
+        if !self.syncs() {
+            return Some(Vec::new());
+        }
+        // The session first, as an event goes from there to the leader.
+        let session = self.store()?.sync_processor().sync_state().pending;
+        let mut waiting = self.ahead()?.pending;
+        let held = waiting.len();
+        for event in session {
+            let known = (event.name.clone(), event.args.clone());
+            if !waiting[..held].iter().any(|other| is(other, &known)) {
+                waiting.push(event);
+            }
+        }
+        Some(waiting)
     }
 
     /// Returns once each event that the store holds at this call has its
