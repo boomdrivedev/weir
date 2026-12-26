@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 59,
+  "branch": "main",
+  "head": "f898ceee671d929ebbbbf6c22c0a81b822fa487e",
+  "from": {
+    "agent": "bolt/weir-keeps-a-tools-secret-in-the-hosts-credential-store",
+    "worktree": "pull/97",
+    "head": "bolt/weir-keeps-a-tools-secret-in-the-hosts-credential-store"
+  },
+  "submitted": "2026-12-14T20:29:33Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "bbbd233e6240d577085c093e2d303f47b1df3c94",
+    "on": "6139b4289924cf68cf09a95d6e5014556d31ba09",
+    "submissions": [
+      59
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4cb9ff6cb6afa8856610b3dec67106c61e313124",
+  "subject": "bolt/weir-keeps-a-tools-secret-in-the-hosts-credential-store",
+  "under_test_ms": 204000,
+  "span": "00-6a2947cd1ad2f2fffd99f309abfa26a5-797b481bd6e08b12-01"
+}

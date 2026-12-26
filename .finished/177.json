@@ -1,0 +1,50 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 177,
+  "branch": "main",
+  "head": "adbd3fa85fd6cd6dcdbf91ffc947e6880cf2292c",
+  "from": {
+    "agent": "bolt/weirs-kinds-name-their-change-reader",
+    "worktree": "pull/137",
+    "head": "bolt/weirs-kinds-name-their-change-reader"
+  },
+  "submitted": "2026-12-23T17:59:01Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-kinds/src/kinds.rs",
+      "crates/weir-kinds/src/statechart.rs",
+      "crates/weir-kinds/src/tests/pack.rs",
+      "openspec/specs/kinds/spec.md",
+      "openspec/specs/statechart-kinds/spec.md",
+      "pack/kinds/every-field-of-a-kind/case.toml"
+    ],
+    "with": [
+      {
+        "id": 175,
+        "from": {
+          "agent": "bolt/a-kind-of-work-says-who-ends-each-stage",
+          "worktree": "pull/135",
+          "head": "bolt/a-kind-of-work-says-who-ends-each-stage"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-23T19:56:49Z"
+  },
+  "subject": "bolt/weirs-kinds-name-their-change-reader",
+  "beside": {
+    "behind": 175,
+    "why": "conflict"
+  },
+  "span": "00-526d229c89a02808799db18d63f3e004-5069bfd51d975385-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-23T17:59:04Z"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 39,
+  "branch": "main",
+  "head": "3ddf16974253e5626f35420807b7851b74d5531f",
+  "from": {
+    "agent": "bolt/weir-is-released-by-timbers-publish",
+    "worktree": "pull/91",
+    "head": "bolt/weir-is-released-by-timbers-publish"
+  },
+  "submitted": "2026-12-13T19:30:53Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "b1d1a3e086f1690f10febdd04fa057f6854d0d51",
+    "on": "8904798324944e0867299a357b3f7e8370e53e3c",
+    "submissions": [
+      39
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3bdfd5d10f3c26c1ee686c5154b1356b10d94597",
+  "subject": "bolt/weir-is-released-by-timbers-publish",
+  "under_test_ms": 84000,
+  "span": "00-75e745caceba6e78c744792720c940a8-64321cc0ec8a80c4-01"
+}

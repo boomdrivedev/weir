@@ -1,0 +1,45 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 42,
+  "branch": "main",
+  "head": "ee0166492c33e35768e8569cad31e95094ae37ae",
+  "from": {
+    "agent": "bolt/weir-takes-every-kind-of-a-persons-key",
+    "worktree": "pull/94",
+    "head": "bolt/weir-takes-every-kind-of-a-persons-key"
+  },
+  "submitted": "2026-12-13T19:31:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-sign/Cargo.toml"
+    ],
+    "with": [
+      {
+        "id": 39,
+        "from": {
+          "agent": "bolt/weir-is-released-by-timbers-publish",
+          "worktree": "pull/91",
+          "head": "bolt/weir-is-released-by-timbers-publish"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-13T20:34:59Z"
+  },
+  "subject": "bolt/weir-takes-every-kind-of-a-persons-key",
+  "beside": {
+    "behind": 39,
+    "why": "conflict"
+  },
+  "span": "00-4292b7f06cc8cd650e34377e8252c180-63048d5b969cf5b1-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-13T19:31:20Z"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 211,
+  "branch": "main",
+  "head": "c1101165149beb8b201c0299c19dc6ad30f3ec5c",
+  "from": {
+    "agent": "fix/main--the-readme-names-the-mend-of-an-older-revision",
+    "worktree": "pull/143",
+    "head": "fix/main--the-readme-names-the-mend-of-an-older-revision"
+  },
+  "submitted": "2026-12-24T15:06:22Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "acc331db99ab3f50a19ada91ee24ae1476e482dd",
+    "on": "36a474cbd6cbcf46b3993d53e1991354dab8124c",
+    "submissions": [
+      211
+    ]
+  },
+  "result": "passed",
+  "landed_as": "8ecd6615d685d033cd986845bca21c3953f97fb0",
+  "subject": "fix/main--the-readme-names-the-mend-of-an-older-revision",
+  "under_test_ms": 696000,
+  "runs_with_no_outcome": 3,
+  "span": "00-2e380c9e266293e4934279edbad7b3c8-94bf10d23bef0dc6-01"
+}

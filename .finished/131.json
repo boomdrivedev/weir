@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 131,
+  "branch": "main",
+  "head": "5542be5aa57d0eb0f19c2c598c82ceab30dd857c",
+  "from": {
+    "agent": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+    "worktree": "pull/121",
+    "head": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last"
+  },
+  "submitted": "2026-12-21T12:19:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "6a5619edc0ff8e3d1eab8d63d34ca6bf204a55b1",
+    "on": "d9d6029e01f858e326396da167ea8517b31f0780",
+    "submissions": [
+      131
+    ]
+  },
+  "result": "passed",
+  "landed_as": "159023fb36eb37fbb8c958b6ee90cccbd66ab839",
+  "subject": "bolt/a-host-takes-only-a-ledger-head-that-extends-its-last",
+  "under_test_ms": 489000,
+  "span": "00-56f6d10644dcb58dbcd3114128388c1e-89ccceca820f1890-01"
+}

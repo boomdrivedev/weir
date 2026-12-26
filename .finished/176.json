@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 176,
+  "branch": "main",
+  "head": "2f91783467e77070c33d523f42556b41ecb1c110",
+  "from": {
+    "agent": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer",
+    "worktree": "pull/136",
+    "head": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer"
+  },
+  "submitted": "2026-12-23T17:58:52Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "e66d29bddfda76d20026408a118826b20d2afa66",
+    "on": "cda2b28d9241dea6833ce08324538d765e2a87f5",
+    "submissions": [
+      176
+    ]
+  },
+  "result": "passed",
+  "landed_as": "5c473ae39e6c0cdad1fe9b225517e2622091335a",
+  "subject": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer",
+  "under_test_ms": 4318000,
+  "span": "00-61f0e425a7b9ba3b1c753bbe9e1978e3-07b06f13a9deb1b5-01"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 208,
+  "branch": "main",
+  "head": "8a15bc9aefca183bc397f7f7b37e2baa64f3f132",
+  "from": {
+    "agent": "bolt/every-tool-reads-a-condition-and-a-time-in-one-form",
+    "worktree": "pull/142",
+    "head": "bolt/every-tool-reads-a-condition-and-a-time-in-one-form"
+  },
+  "submitted": "2026-12-24T12:11:56Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4ab50ed80ce121e3ed711a3785babfff147c4996",
+    "on": "3577fc4c32929a93a616813032f5a7821c195f85",
+    "submissions": [
+      208
+    ]
+  },
+  "result": "passed",
+  "landed_as": "36a474cbd6cbcf46b3993d53e1991354dab8124c",
+  "subject": "bolt/every-tool-reads-a-condition-and-a-time-in-one-form",
+  "under_test_ms": 1757000,
+  "span": "00-6aa6a99f3931992b6961fb70515b5ab2-2956a16b8a95d793-01"
+}

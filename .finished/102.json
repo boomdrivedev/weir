@@ -1,0 +1,60 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 102,
+  "branch": "main",
+  "head": "b1f162b07b2aea411e2c109df76321e9e65dd9a6",
+  "from": {
+    "agent": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up",
+    "worktree": "pull/113",
+    "head": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up"
+  },
+  "submitted": "2026-12-19T19:04:35Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "6669a7cc736ae0dbbdab3169f312c504068b7cf8",
+    "on": "cbf97491b23dd3e45b5c3a06446b90bb0ef4be8d",
+    "submissions": [
+      102
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "branch:test",
+      "hash": "05f3daccfe15d8fb43a991ec2cff7b63d7cd78dd058c3959302e5d3bd10389af",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c45/branch:test.log",
+      "flaky": {
+        "here": "pass",
+        "at": "2026-12-19T19:05:40Z",
+        "host": "deneb",
+        "other": {
+          "outcome": "fail",
+          "at": "2026-12-18T23:09:10Z",
+          "branch": "bolt/weir-holds-only-the-pool-and-timber-workflows",
+          "combination": "4d5d2b53e76b85fb10cc53fc0d1e99ec0aa598a0",
+          "host": "deneb",
+          "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/bolt/weir-holds-only-the-pool-and-timber-workflows/c3/branch:test.log"
+        }
+      }
+    }
+  ],
+  "run_logs": [
+    {
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c45/run.out"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-20T00:09:12Z"
+  },
+  "subject": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up",
+  "under_test_ms": 48000,
+  "span": "00-b83eaf2bc23b2836b47472bbcd686f7a-c8c2ad749fcd6f9d-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-19T19:05:40Z"
+  }
+}

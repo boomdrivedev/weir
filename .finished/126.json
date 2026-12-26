@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 126,
+  "branch": "main",
+  "head": "65b892b8d7170f16b4758917ff437bd376670fe7",
+  "from": {
+    "agent": "fix/main--an-optional-property-inside-an-events-object-is-growth",
+    "worktree": "pull/118",
+    "head": "fix/main--an-optional-property-inside-an-events-object-is-growth"
+  },
+  "submitted": "2026-12-20T15:49:47Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "68f5e782f5b161062c8a90765d0a87396e25499d",
+    "on": "454570be1d02ffa990ae4f0f563061713c8d11ba",
+    "submissions": [
+      126
+    ]
+  },
+  "result": "passed",
+  "landed_as": "31247605c966729917e71848d916daccf541073a",
+  "subject": "fix/main--an-optional-property-inside-an-events-object-is-growth",
+  "under_test_ms": 1143000,
+  "span": "00-318ded5e5056683606778d63c6b991a2-f2ce789e70855523-01"
+}

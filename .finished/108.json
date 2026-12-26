@@ -1,0 +1,47 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 108,
+  "branch": "main",
+  "head": "4f35523cdc6d77f6486ab2bcbf206c842f60a3e8",
+  "from": {
+    "agent": "bolt/weir-builds-its-command-line-for-the-familys-jobs",
+    "worktree": "pull/116",
+    "head": "bolt/weir-builds-its-command-line-for-the-familys-jobs"
+  },
+  "submitted": "2026-12-19T23:57:59Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "18fa0c92319d6669d702fb7ab4731f676ca6079e",
+    "on": "2ff550efc6d0582cc4f3f97157f6a1ed9b80500d",
+    "submissions": [
+      108
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "branch:test",
+      "hash": "622520b9a6b82c855d47d208b9b04a8e937f59f922a8d76f1ea3cd5a21650785",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c51/branch:test.log"
+    }
+  ],
+  "run_logs": [
+    {
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c51/run.out"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-20T00:15:44Z"
+  },
+  "subject": "bolt/weir-builds-its-command-line-for-the-familys-jobs",
+  "under_test_ms": 381000,
+  "span": "00-fb040e5bed0c51438376255a970a54f1-86c4bc470ebcf63c-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-20T00:04:17Z"
+  }
+}

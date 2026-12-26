@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 98,
+  "branch": "main",
+  "head": "4e1006eb44f07001fd82b9985fb025e048af9e3d",
+  "from": {
+    "agent": "bolt/weirs-ledger-names-events-from-its-generated-events",
+    "worktree": "pull/111",
+    "head": "bolt/weirs-ledger-names-events-from-its-generated-events"
+  },
+  "submitted": "2026-12-18T23:04:05Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "177b10da2fa6a20ceeb4238bf14b017d39636db8",
+    "on": "be46d1ee5fa751820f5a7c7a898d4830644239dd",
+    "submissions": [
+      98
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4c0aac17fc476088fca435263f0c89f47cdc4fe9",
+  "subject": "bolt/weirs-ledger-names-events-from-its-generated-events",
+  "under_test_ms": 22000,
+  "span": "00-6f1919ea935e5d9913ea9bddc1882129-5214f6b09e33ceae-01"
+}

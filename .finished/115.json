@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 115,
+  "branch": "main",
+  "head": "bfb06b17be26f2184d8a57665fff8154133c6561",
+  "from": {
+    "agent": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up",
+    "worktree": "pull/113",
+    "head": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up"
+  },
+  "submitted": "2026-12-20T01:25:15Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 3,
+  "state": "landed",
+  "tested": {
+    "combination": "2467a8e3aa49d435f64d592cb85a55945cc69a3e",
+    "on": "a0419ab149b06971ec27df6418e15a86eaa5ad7e",
+    "submissions": [
+      115
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ebe2035751ebdc9de8822d6acf0026041dcc35bb",
+  "subject": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up",
+  "under_test_ms": 264000,
+  "span": "00-f486caede8ceefee267a860ba1f2962d-20c93fc4d66779db-01"
+}

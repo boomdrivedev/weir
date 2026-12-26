@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 142,
+  "branch": "main",
+  "head": "25c9f87098f299ea9a5dd1b4341268dcddcf2aa9",
+  "from": {
+    "agent": "bolt/weirs-tree-holds-no-dead-tooling",
+    "worktree": "pull/126",
+    "head": "bolt/weirs-tree-holds-no-dead-tooling"
+  },
+  "submitted": "2026-12-22T09:52:19Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "5b065c1445bece8232b2501276ede1949ba96c8b",
+    "on": "ed597f2edcd9c3872ca13b4cfbe8d1d08c8f17a1",
+    "submissions": [
+      142
+    ]
+  },
+  "result": "passed",
+  "landed_as": "c0d18089f822987652bc9410e9d569abfe4fcb36",
+  "subject": "bolt/weirs-tree-holds-no-dead-tooling",
+  "under_test_ms": 425000,
+  "span": "00-05bab6e15f96b19b0d9e4f88956354e9-1aac0527bb54b801-01"
+}

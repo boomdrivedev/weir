@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 229,
+  "branch": "main",
+  "head": "db9ef02ade2613b011ca4402d9e40b2a883edd46",
+  "from": {
+    "agent": "boomdrive-ops",
+    "worktree": "pull/153",
+    "head": "chore/three-crates-name-weir-branch"
+  },
+  "submitted": "2026-12-26T02:08:55Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "586db6012e99c3cff0184a103d42b39330148bae",
+    "on": "df666d6c61d36d6a4e44d5e2dbedd257c61571c0",
+    "submissions": [
+      229
+    ]
+  },
+  "result": "passed",
+  "landed_as": "85d7b27a94fb42eaef5723bfd3771470fd79e1f8",
+  "subject": "chore/three-crates-name-weir-branch",
+  "under_test_ms": 501000,
+  "span": "00-ac9c259a7afd2fe1610a98875d8075f7-cd50c767f58bdace-01"
+}

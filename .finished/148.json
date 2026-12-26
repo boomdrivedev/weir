@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 148,
+  "branch": "main",
+  "head": "15065e08bbf5ae50dffed5ccbf671abb1292525e",
+  "from": {
+    "agent": "bolt/weir-reads-what-its-pinned-set-lacks",
+    "worktree": "pull/127",
+    "head": "bolt/weir-reads-what-its-pinned-set-lacks"
+  },
+  "submitted": "2026-12-22T14:12:13Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "b27da93acbcf3b9d7a8251b5ab0b53f838b8339f",
+    "on": "c0d18089f822987652bc9410e9d569abfe4fcb36",
+    "submissions": [
+      148
+    ]
+  },
+  "result": "passed",
+  "landed_as": "69cb5c1c5790d9baf6a5f2d7c9d524a2431997a5",
+  "subject": "bolt/weir-reads-what-its-pinned-set-lacks",
+  "under_test_ms": 363000,
+  "span": "00-2233fed421bf7368aab0f464b9cc718e-e3d76629ebb6e101-01"
+}

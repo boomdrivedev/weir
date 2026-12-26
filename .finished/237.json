@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 237,
+  "branch": "main",
+  "head": "4ef3bc44a6ba9bfdfef59f1de2de259005b3ae08",
+  "from": {
+    "agent": "fix/main--a-key-parted-by-hyphens-is-a-secret-too",
+    "worktree": "pull/160",
+    "head": "fix/main--a-key-parted-by-hyphens-is-a-secret-too"
+  },
+  "submitted": "2026-12-26T13:28:32Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "3afbe50de2780f4688b73bc5d5221e8f102bf9d0",
+    "on": "4c6aa235283ade540cea2b4215c54364433d68de",
+    "submissions": [
+      237
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f107dcc803e152a323a99ec2b5c2397ef47299c4",
+  "subject": "fix/main--a-key-parted-by-hyphens-is-a-secret-too",
+  "under_test_ms": 514000,
+  "span": "00-5e71a289fb9a3379aad75ba1184fc26b-27a33b4bcf3d617c-01"
+}

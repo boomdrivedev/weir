@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 217,
+  "branch": "main",
+  "head": "91e8b6007c762a86cfd053d8b0f210319d01fb8b",
+  "from": {
+    "agent": "bolt/weir-gives-every-build-its-tree",
+    "worktree": "pull/145",
+    "head": "bolt/weir-gives-every-build-its-tree"
+  },
+  "submitted": "2026-12-24T23:35:52Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "50b869064bc769f55519c8419bd9f8a8521aae45",
+    "on": "1356889d8a2e95f51b0fd2342c915f78c1a7e547",
+    "submissions": [
+      217
+    ]
+  },
+  "result": "passed",
+  "landed_as": "b3a12ed09e39a29def2a326c390894f74bc5ea65",
+  "subject": "bolt/weir-gives-every-build-its-tree",
+  "under_test_ms": 607000,
+  "span": "00-06a1e2522748e2a379211defdb8693af-62f80a199d563651-01"
+}

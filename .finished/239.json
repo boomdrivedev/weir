@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 239,
+  "branch": "main",
+  "head": "9e99f78655ac6f0a7a76c9d9b0b4e6ace193ebcf",
+  "from": {
+    "agent": "bolt/weirs-tree-grows-one-event-at-a-time",
+    "worktree": "pull/161",
+    "head": "bolt/weirs-tree-grows-one-event-at-a-time"
+  },
+  "submitted": "2026-12-26T18:23:45Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "159f952b486701660bacde69c1845e678ee4e2f7",
+    "on": "f107dcc803e152a323a99ec2b5c2397ef47299c4",
+    "submissions": [
+      239
+    ]
+  },
+  "result": "passed",
+  "landed_as": "6d8c5e7f017cd5167790ee6d8650c460fc05cb69",
+  "subject": "bolt/weirs-tree-grows-one-event-at-a-time",
+  "under_test_ms": 491000,
+  "span": "00-db35815bd488af48fa1bfbfdde910c3d-78007b3e17d2cfd9-01"
+}

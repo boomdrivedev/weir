@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 165,
+  "branch": "main",
+  "head": "db0ae3c411e3b255b62d01451573d90d3b520862",
+  "from": {
+    "agent": "bolt/weirs-checks-of-specs-and-format",
+    "worktree": "pull/133",
+    "head": "bolt/weirs-checks-of-specs-and-format"
+  },
+  "submitted": "2026-12-23T03:39:04Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "fededd8b275b65bec87446dd0130684d020ff1a5",
+    "on": "e4c0fadb1246ebf7870a134740af3416b491e161",
+    "submissions": [
+      165
+    ]
+  },
+  "result": "passed",
+  "landed_as": "ee513d0c2777129201321f6b4522384cb22af2ba",
+  "subject": "bolt/weirs-checks-of-specs-and-format",
+  "under_test_ms": 380000,
+  "span": "00-c12a2145a0e38633db163fc11530090f-a5ea55bf36b5e72c-01"
+}

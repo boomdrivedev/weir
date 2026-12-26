@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 133,
+  "branch": "main",
+  "head": "11c1ba969fbd1bdd372248e82019aaba494de73e",
+  "from": {
+    "agent": "fix/main--claude-settings-are-copies-not-store-links",
+    "worktree": "pull/123",
+    "head": "fix/main--claude-settings-are-copies-not-store-links"
+  },
+  "submitted": "2026-12-21T23:42:28Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "0cc2a6c3fb78ac004babe50c1451dfcd88d41f1f",
+    "on": "60b1e19cb70e77a2869bb15930ae9e682ae6ed34",
+    "submissions": [
+      133
+    ]
+  },
+  "result": "passed",
+  "landed_as": "026c594f832ed5af89ed894ea06718a38a751255",
+  "subject": "fix/main--claude-settings-are-copies-not-store-links",
+  "under_test_ms": 314000,
+  "span": "00-cf7b427d64c8c75071c00bf6f2f11803-8899b7c370ea320a-01"
+}

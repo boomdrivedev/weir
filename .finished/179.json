@@ -1,0 +1,46 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 179,
+  "branch": "main",
+  "head": "1d2d8070c3092a5a79141cd4f57416232dc64ad7",
+  "from": {
+    "agent": "bolt/weir-checks-its-types-once",
+    "worktree": "pull/138",
+    "head": "bolt/weir-checks-its-types-once"
+  },
+  "submitted": "2026-12-23T18:25:49Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-capture/moon.yml",
+      "crates/weir-signals/moon.yml"
+    ],
+    "with": [
+      {
+        "id": 176,
+        "from": {
+          "agent": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer",
+          "worktree": "pull/136",
+          "head": "bolt/a-tool-serves-its-store-to-other-programs-on-its-computer"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-23T21:15:29Z"
+  },
+  "subject": "bolt/weir-checks-its-types-once",
+  "beside": {
+    "behind": 176,
+    "why": "conflict"
+  },
+  "span": "00-241e1904e3c97f3daba2eca1825431aa-61c50edfa33e603f-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-23T18:25:53Z"
+  }
+}

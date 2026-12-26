@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 199,
+  "branch": "main",
+  "head": "1bf169bc682b2f5d6fc1433bcf25bcfa0ea708cd",
+  "from": {
+    "agent": "bolt/a-record-can-be-marked-safe-to-skip",
+    "worktree": "pull/140",
+    "head": "bolt/a-record-can-be-marked-safe-to-skip"
+  },
+  "submitted": "2026-12-24T00:50:46Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4a7c4fbabc4273a8c8a405a012246e49ff1182bc",
+    "on": "98e8beb7d041ec8541a1b4e5b7c1c643b967d451",
+    "submissions": [
+      199
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3907b073f1e2cd7fe52b1a5a6b0a511b19d90f18",
+  "subject": "bolt/a-record-can-be-marked-safe-to-skip",
+  "under_test_ms": 603000,
+  "span": "00-f707718d17e1f49a58ff784adf796d6d-07fda05eebd29dcc-01"
+}

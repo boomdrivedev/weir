@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 236,
+  "branch": "main",
+  "head": "45515af06a738114e5256831d063b0314210681c",
+  "from": {
+    "agent": "bolt/a-host-that-hangs-ends-itself",
+    "worktree": "pull/159",
+    "head": "bolt/a-host-that-hangs-ends-itself"
+  },
+  "submitted": "2026-12-26T12:52:29Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "51b5fcc0dbf225fddb8a23327f7891e7d257f976",
+    "on": "1cc2a9c5202fa964dcba52a06045e586260b917f",
+    "submissions": [
+      236
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4c6aa235283ade540cea2b4215c54364433d68de",
+  "subject": "bolt/a-host-that-hangs-ends-itself",
+  "under_test_ms": 493000,
+  "span": "00-b18d42620ebe45e82efefd633254b0ec-ce720ac11d15d6d6-01"
+}

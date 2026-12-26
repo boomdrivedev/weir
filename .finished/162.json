@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 162,
+  "branch": "main",
+  "head": "c810f02c39827e96ebd76bfc8edff3d1d9e7e155",
+  "from": {
+    "agent": "bolt/weir-proves-that-a-store-comes-back-to-the-cloud-whole",
+    "worktree": "pull/132",
+    "head": "bolt/weir-proves-that-a-store-comes-back-to-the-cloud-whole"
+  },
+  "submitted": "2026-12-23T02:27:49Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "9edeb279c29b93821ab2cf846186b19a7853a28c",
+    "on": "061eedd5b572c706b81ed6d8ae20d067d100f569",
+    "submissions": [
+      162
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e4c0fadb1246ebf7870a134740af3416b491e161",
+  "subject": "bolt/weir-proves-that-a-store-comes-back-to-the-cloud-whole",
+  "under_test_ms": 500000,
+  "span": "00-b9432402745bd405bbedd30484b91e39-72f5ca48e722f5fc-01"
+}

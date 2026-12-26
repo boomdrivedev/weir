@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 29,
+  "branch": "main",
+  "head": "e0a9e2f99aea66c61b78f5b6215160feaf47b9d9",
+  "from": {
+    "agent": "bolt/weir-builds-from-the-published-schemas",
+    "worktree": "pull/88",
+    "head": "bolt/weir-builds-from-the-published-schemas"
+  },
+  "submitted": "2026-12-12T00:18:13Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "72ab63e6b96f3e6ec17337c6db021d55ded046bc",
+    "on": "86909aa49389f25fa1438ba1ca1f2e6954c9fd28",
+    "submissions": [
+      29
+    ]
+  },
+  "result": "passed",
+  "landed_as": "966eb7f14525c12def9af3320b90912ef1aa7659",
+  "subject": "bolt/weir-builds-from-the-published-schemas",
+  "under_test_ms": 33000,
+  "span": "00-53596dbd78bbbb246ae50909251ac45d-731a78d693214d6d-01"
+}

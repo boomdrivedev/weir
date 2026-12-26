@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 28,
+  "branch": "main",
+  "head": "d5da36f4b510fbcf53affc390229ce25875069af",
+  "from": {
+    "agent": "bolt/weir-signs-and-checks-a-persons-act",
+    "worktree": "pull/87",
+    "head": "bolt/weir-signs-and-checks-a-persons-act"
+  },
+  "submitted": "2026-12-11T19:46:36Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "329e90fe6886005cf6e59445707797065ec5e5fd",
+    "on": "8bbaccff2b3c6ca5a5a0a570ebd45794c8fc8e86",
+    "submissions": [
+      28
+    ]
+  },
+  "result": "passed",
+  "landed_as": "86909aa49389f25fa1438ba1ca1f2e6954c9fd28",
+  "subject": "bolt/weir-signs-and-checks-a-persons-act",
+  "under_test_ms": 26000,
+  "span": "00-3ab6f67d56d9234492f37a49fda97fec-f87bb3962e2d661f-01"
+}

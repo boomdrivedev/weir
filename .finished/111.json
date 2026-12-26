@@ -1,0 +1,35 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 111,
+  "branch": "main",
+  "head": "2c9ca1b80046a68619afb812273993917859976b",
+  "from": {
+    "agent": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up",
+    "worktree": "pull/113",
+    "head": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up"
+  },
+  "submitted": "2026-12-20T00:09:12Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-bounded/tests/processes/halt.rs",
+      "crates/weir-branch/src/keeper.rs",
+      "crates/weir-branch/src/silent.rs",
+      "crates/weir-branch/src/write.rs"
+    ],
+    "with": []
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-20T01:25:15Z"
+  },
+  "subject": "fix/main--a-stores-sync-health-says-when-its-copy-has-caught-up",
+  "span": "00-26f8339a5cd1504f13c8962fa380e9b1-bdbe9e5b7a077e91-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-20T00:09:19Z"
+  }
+}

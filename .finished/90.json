@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 90,
+  "branch": "main",
+  "head": "9707940435598d952c8a028b353cfa28dd7f1c8b",
+  "from": {
+    "agent": "bolt/weir-counts-a-versionless-client-as-oldest",
+    "worktree": "pull/107",
+    "head": "bolt/weir-counts-a-versionless-client-as-oldest"
+  },
+  "submitted": "2026-12-16T22:46:28Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "53a74763cc4eb873d3aa3f88b51b459b374f6ed9",
+    "on": "6cd58455b2d538235c3a6880e76c1d0f12db1e55",
+    "submissions": [
+      90
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7f6a346758adae3d8d240290686a8fac5033e883",
+  "subject": "bolt/weir-counts-a-versionless-client-as-oldest",
+  "under_test_ms": 22000,
+  "span": "00-b5a97171e8b0ff446cb6195a6058ccc0-d3c326729a1bafcf-01"
+}

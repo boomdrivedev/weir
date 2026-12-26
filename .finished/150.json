@@ -1,0 +1,61 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 150,
+  "branch": "main",
+  "head": "494028e8a1bac487c6f736e3b0d09fba0ee6f934",
+  "from": {
+    "agent": "fix/main--a-start-time-that-does-not-read-ends-nothing",
+    "worktree": "pull/128",
+    "head": "fix/main--a-start-time-that-does-not-read-ends-nothing"
+  },
+  "submitted": "2026-12-22T16:13:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "398ebc83bce46df6e9d661a348214596afbc5b61",
+    "on": "69cb5c1c5790d9baf6a5f2d7c9d524a2431997a5",
+    "submissions": [
+      150
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "ledger:test",
+      "hash": "8d7cf22b23766f1b54ed5e5a04e81baa7db00b9e37a60808650cff112665f2e9",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c69-macos-arm64/ledger:test.log",
+      "flaky": {
+        "here": "pass",
+        "at": "2026-12-22T16:14:27Z",
+        "host": "deneb",
+        "other": {
+          "outcome": "fail",
+          "at": "2026-12-22T15:49:40Z",
+          "branch": "main",
+          "combination": "494028e8a1bac487c6f736e3b0d09fba0ee6f934",
+          "host": "deneb"
+        }
+      },
+      "system": "macos-arm64"
+    }
+  ],
+  "run_logs": [
+    {
+      "system": "macos-arm64",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c69-macos-arm64/run.out"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-22T16:19:13Z"
+  },
+  "subject": "fix/main--a-start-time-that-does-not-read-ends-nothing",
+  "under_test_ms": 50000,
+  "span": "00-0ae01eab29a541f53892e7b88637a1b2-18c87e53340ce372-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-22T16:14:27Z"
+  }
+}

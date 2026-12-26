@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 175,
+  "branch": "main",
+  "head": "86c204b3bed7b30d1963c71b547bf4020412ef64",
+  "from": {
+    "agent": "bolt/a-kind-of-work-says-who-ends-each-stage",
+    "worktree": "pull/135",
+    "head": "bolt/a-kind-of-work-says-who-ends-each-stage"
+  },
+  "submitted": "2026-12-23T17:58:44Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "d82b2fefc704b460385c21cc0aeaed9ff3ada595",
+    "on": "5ce3fef0c2dcb39dd049f144ee1cacd04fe0dcf3",
+    "submissions": [
+      175
+    ]
+  },
+  "result": "passed",
+  "landed_as": "cda2b28d9241dea6833ce08324538d765e2a87f5",
+  "subject": "bolt/a-kind-of-work-says-who-ends-each-stage",
+  "under_test_ms": 3327000,
+  "span": "00-d92b3a8ff06748ac0e4be8b243bc460f-50affdc14d54ed16-01"
+}

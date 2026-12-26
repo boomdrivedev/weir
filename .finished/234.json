@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 234,
+  "branch": "main",
+  "head": "df6b3c9d7fef959c5a404497eb97e13e37eb21d7",
+  "from": {
+    "agent": "fix/main--long-base64-in-an-identifier-is-no-token",
+    "worktree": "pull/158",
+    "head": "fix/main--long-base64-in-an-identifier-is-no-token"
+  },
+  "submitted": "2026-12-26T12:18:55Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "d2cc7114f3e623b869b0661a6832384346163c8d",
+    "on": "d2e5b8934c7cebcda8c92dcc5e355777f5d480ca",
+    "submissions": [
+      234
+    ]
+  },
+  "result": "passed",
+  "landed_as": "1cc2a9c5202fa964dcba52a06045e586260b917f",
+  "subject": "fix/main--long-base64-in-an-identifier-is-no-token",
+  "under_test_ms": 514000,
+  "span": "00-462975e52791f852a082bc04bee8c49a-10e0956fbd4477f0-01"
+}

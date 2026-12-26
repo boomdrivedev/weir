@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 221,
+  "branch": "main",
+  "head": "3a866f9c98ce3ce7db6eb21b71f48bb1d2115b0b",
+  "from": {
+    "agent": "fix/main--a-clock-change-skips-or-repeats-each-time-by-one-rule",
+    "worktree": "pull/147",
+    "head": "fix/main--a-clock-change-skips-or-repeats-each-time-by-one-rule"
+  },
+  "submitted": "2026-12-25T18:02:17Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "ba6e3d4d7da35aff992210f5bf6048dfc0f9864f",
+    "on": "eeae1896eec0f48ac36219f33c81589b6d458dbb",
+    "submissions": [
+      221
+    ]
+  },
+  "result": "passed",
+  "landed_as": "a4e18ab84b5519b263ffb596808d9444bb1cdd3f",
+  "subject": "fix/main--a-clock-change-skips-or-repeats-each-time-by-one-rule",
+  "under_test_ms": 419000,
+  "span": "00-5c172ee005a3a26a1ec2711402e0314a-48b629b39bfc85bc-01"
+}

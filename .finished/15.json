@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 15,
+  "branch": "main",
+  "head": "feb16addaff6d0962d524c81981f07d27b3fff23",
+  "from": {
+    "agent": "bolt/each-store-reports-its-sync-health-from-weir",
+    "worktree": "pull/78",
+    "head": "bolt/each-store-reports-its-sync-health-from-weir"
+  },
+  "submitted": "2026-12-07T14:03:53Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "23c7731eb29eef7b2410f954bf9dfba6660c281d",
+    "on": "5d17713630232d7aefcdd00932e30d07d336a4c1",
+    "submissions": [
+      15
+    ]
+  },
+  "result": "passed",
+  "landed_as": "2e92243f08b77c88f886091d227dcce06fda879c",
+  "subject": "bolt/each-store-reports-its-sync-health-from-weir",
+  "under_test_ms": 29000
+}

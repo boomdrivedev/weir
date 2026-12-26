@@ -1,0 +1,46 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 55,
+  "branch": "main",
+  "head": "d51d20f66cf7a48102c4dda3d7542fc233291fda",
+  "from": {
+    "agent": "bolt/weir-keeps-a-tools-secret-in-the-hosts-credential-store",
+    "worktree": "pull/97",
+    "head": "bolt/weir-keeps-a-tools-secret-in-the-hosts-credential-store"
+  },
+  "submitted": "2026-12-14T18:37:59Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      "crates/weir-attach/Cargo.toml",
+      "crates/weir-attach/src/lib.rs"
+    ],
+    "with": [
+      {
+        "id": 53,
+        "from": {
+          "agent": "bolt/each-tool-reads-the-hosts-drives-through-weir",
+          "worktree": "pull/95",
+          "head": "bolt/each-tool-reads-the-hosts-drives-through-weir"
+        }
+      }
+    ]
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-14T20:29:33Z"
+  },
+  "subject": "bolt/weir-keeps-a-tools-secret-in-the-hosts-credential-store",
+  "beside": {
+    "behind": 53,
+    "why": "conflict"
+  },
+  "span": "00-4a45707302aff5ca51f1ac06ffbe6b9d-759dc482b34bb96d-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-14T18:38:02Z"
+  }
+}

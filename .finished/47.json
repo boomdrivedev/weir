@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 47,
+  "branch": "main",
+  "head": "fbd974924067044e01c75114b1cc12d376b93d85",
+  "from": {
+    "agent": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends",
+    "worktree": "pull/93",
+    "head": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends"
+  },
+  "submitted": "2026-12-13T20:35:09Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "05d4902adc5e52e25b5958e0474abdefb1d18557",
+    "on": "2d402c0d827033026fd57cc8b12ee2f8a870b130",
+    "submissions": [
+      47
+    ]
+  },
+  "result": "passed",
+  "landed_as": "f0316d80c2d6d212079651b19b7f5340b6fb6663",
+  "subject": "bolt/weir-resident-keeps-the-newest-and-says-why-it-ends",
+  "under_test_ms": 207000,
+  "span": "00-eb70442bb7842c65b7cd30ef1046e508-52e8e6a4730ca367-01"
+}

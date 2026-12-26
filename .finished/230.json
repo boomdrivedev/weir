@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 230,
+  "branch": "main",
+  "head": "cd2c190994b0f2029b86f7c5a02f2a01d21a385c",
+  "from": {
+    "agent": "fix/main--one-thing-that-does-not-read-holds-back-no-other",
+    "worktree": "pull/154",
+    "head": "fix/main--one-thing-that-does-not-read-holds-back-no-other"
+  },
+  "submitted": "2026-12-26T04:19:55Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "f9d6b409c55a2eb60dfcbfe6fb8a56be490cbe7c",
+    "on": "85d7b27a94fb42eaef5723bfd3771470fd79e1f8",
+    "submissions": [
+      230
+    ]
+  },
+  "result": "passed",
+  "landed_as": "4256651c1ea5118de99ad6c109fc12019cca71e9",
+  "subject": "fix/main--one-thing-that-does-not-read-holds-back-no-other",
+  "under_test_ms": 532000,
+  "span": "00-1df0877816ed520ba0d3a1e543be6b10-0deecc5aee8b1306-01"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 220,
+  "branch": "main",
+  "head": "3c71765d276763bf370e768213daa31608ddb076",
+  "from": {
+    "agent": "bolt/weir-gives-each-tool-its-queues",
+    "worktree": "pull/146",
+    "head": "bolt/weir-gives-each-tool-its-queues"
+  },
+  "submitted": "2026-12-25T16:09:22Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "819b1b5b72c03401046af5169d9af77c1160658b",
+    "on": "b3a12ed09e39a29def2a326c390894f74bc5ea65",
+    "submissions": [
+      220
+    ]
+  },
+  "result": "passed",
+  "landed_as": "eeae1896eec0f48ac36219f33c81589b6d458dbb",
+  "subject": "bolt/weir-gives-each-tool-its-queues",
+  "under_test_ms": 538000,
+  "span": "00-7b7581c766c2c2591a8859fc12a97fd6-0bf8620fc8109ca8-01"
+}

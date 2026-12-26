@@ -1,0 +1,29 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 158,
+  "branch": "main",
+  "head": "48b50036a8beff0d1e1936639fbd720672823c78",
+  "from": {
+    "agent": "bolt/weirs-agents-build-and-test-in-turn",
+    "worktree": "pull/130",
+    "head": "bolt/weirs-agents-build-and-test-in-turn"
+  },
+  "submitted": "2026-12-23T00:00:43Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "c8e4dc6ec1822fa3e040930a4b903b3f9bbded7c",
+    "on": "4d320ef8a04c5b9f969ae81d539340168f149c63",
+    "submissions": [
+      158
+    ]
+  },
+  "result": "passed",
+  "landed_as": "bf72e85406939b9f36d6e29ff995d5e968638bf7",
+  "subject": "bolt/weirs-agents-build-and-test-in-turn",
+  "under_test_ms": 492000,
+  "runs_with_no_outcome": 2,
+  "span": "00-543bc753e862225f68aa2fc72f295271-ee25d597a333204d-01"
+}

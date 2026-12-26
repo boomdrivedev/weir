@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 225,
+  "branch": "main",
+  "head": "79eace2b7968e134b33f854340535620514f5eb1",
+  "from": {
+    "agent": "bolt/weir-checks-each-event-before-a-store-takes-it",
+    "worktree": "pull/149",
+    "head": "bolt/weir-checks-each-event-before-a-store-takes-it"
+  },
+  "submitted": "2026-12-25T23:55:14Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "1298e5fd49bc57ea6d5306df9841d51006a4e2bf",
+    "on": "94766f28e39449bb8262bdb3254c2702170f1b2d",
+    "submissions": [
+      225
+    ]
+  },
+  "result": "passed",
+  "landed_as": "e556526a82107ff2e9868cb89fe4c68701969c14",
+  "subject": "bolt/weir-checks-each-event-before-a-store-takes-it",
+  "under_test_ms": 561000,
+  "span": "00-e628f09791dcbfa1d14c175a5a12f4c8-1112cb6e8cffb17a-01"
+}

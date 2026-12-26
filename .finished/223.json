@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 223,
+  "branch": "main",
+  "head": "ade9adcf8b78c65f6ca75e4ff0877c0722f5f64b",
+  "from": {
+    "agent": "bolt/weirs-builds-write-less-debugging-data",
+    "worktree": "pull/148",
+    "head": "bolt/weirs-builds-write-less-debugging-data"
+  },
+  "submitted": "2026-12-25T20:43:44Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "4a10c792490338d3849285be09e8bf01e7ebfdc9",
+    "on": "a4e18ab84b5519b263ffb596808d9444bb1cdd3f",
+    "submissions": [
+      223
+    ]
+  },
+  "result": "passed",
+  "landed_as": "94766f28e39449bb8262bdb3254c2702170f1b2d",
+  "subject": "bolt/weirs-builds-write-less-debugging-data",
+  "under_test_ms": 498000,
+  "span": "00-d9603241e2b0cbd156c9719334175ac3-c7e66301c7689dc7-01"
+}

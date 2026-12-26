@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 190,
+  "branch": "main",
+  "head": "adb608598c22c9c1d41ee3257bc7996452de7f55",
+  "from": {
+    "agent": "bolt/weirs-kinds-name-their-change-reader",
+    "worktree": "pull/137",
+    "head": "bolt/weirs-kinds-name-their-change-reader"
+  },
+  "submitted": "2026-12-23T19:56:49Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "f59ced0ae2129619b2021f34ffd0fb8441fdf559",
+    "on": "15169662eeed3fdfb54bbbaa10f72636a1e6c4ba",
+    "submissions": [
+      190
+    ]
+  },
+  "result": "passed",
+  "landed_as": "8ef2208134ada35de00d0d7fd57814abbbb424db",
+  "subject": "bolt/weirs-kinds-name-their-change-reader",
+  "under_test_ms": 1893000,
+  "span": "00-78bbadcfc192e0864ef28c303af1ac81-4aee86d5201a1681-01"
+}

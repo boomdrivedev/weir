@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 196,
+  "branch": "main",
+  "head": "7dd0dbab32514e2fdd440ed0c6459bacd9fe8c89",
+  "from": {
+    "agent": "bolt/weir-checks-its-types-once",
+    "worktree": "pull/138",
+    "head": "bolt/weir-checks-its-types-once"
+  },
+  "submitted": "2026-12-23T21:15:29Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "landed",
+  "tested": {
+    "combination": "758ad1e68046c73d921fc61af8062fe76584f240",
+    "on": "8ef2208134ada35de00d0d7fd57814abbbb424db",
+    "submissions": [
+      196
+    ]
+  },
+  "result": "passed",
+  "landed_as": "98e8beb7d041ec8541a1b4e5b7c1c643b967d451",
+  "subject": "bolt/weir-checks-its-types-once",
+  "under_test_ms": 1321000,
+  "span": "00-a24c2b4bd135e3c621f1475c259b028b-b0fe24d691ea5edc-01"
+}

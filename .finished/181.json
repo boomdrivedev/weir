@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 181,
+  "branch": "main",
+  "head": "70398e5b59a526a0950bcd2ab444f00007d1020a",
+  "from": {
+    "agent": "bolt/weir-publishes-its-file-for-macs",
+    "worktree": "pull/139",
+    "head": "bolt/weir-publishes-its-file-for-macs"
+  },
+  "submitted": "2026-12-23T18:53:35Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "3eea13becc9f0612493b4605c99673c68f6b9ebc",
+    "on": "5c473ae39e6c0cdad1fe9b225517e2622091335a",
+    "submissions": [
+      181
+    ]
+  },
+  "result": "passed",
+  "landed_as": "15169662eeed3fdfb54bbbaa10f72636a1e6c4ba",
+  "subject": "bolt/weir-publishes-its-file-for-macs",
+  "under_test_ms": 4460000,
+  "span": "00-5c97131185018f5a4f6780778ed9aa21-2c1f9772e6a741c5-01"
+}

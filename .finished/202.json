@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 202,
+  "branch": "main",
+  "head": "9355895079521152efcf7fbf47f45ac11e742c88",
+  "from": {
+    "agent": "bolt/a-run-knows-its-news-and-says-what-it-left",
+    "worktree": "pull/141",
+    "head": "bolt/a-run-knows-its-news-and-says-what-it-left"
+  },
+  "submitted": "2026-12-24T02:10:40Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "8e0694dac79efce02809d6d4899eec72809bdd90",
+    "on": "3907b073f1e2cd7fe52b1a5a6b0a511b19d90f18",
+    "submissions": [
+      202
+    ]
+  },
+  "result": "passed",
+  "landed_as": "3577fc4c32929a93a616813032f5a7821c195f85",
+  "subject": "bolt/a-run-knows-its-news-and-says-what-it-left",
+  "under_test_ms": 463000,
+  "span": "00-6a0de602b0f768a1384c6d177bb82fba-0c24e0d1a19c1c7f-01"
+}

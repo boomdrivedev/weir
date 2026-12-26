@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 215,
+  "branch": "main",
+  "head": "75e90a7090a8a61dbade2aeb7c6582720ef34714",
+  "from": {
+    "agent": "bolt/weir-attach-is-every-tools-one-sign-in",
+    "worktree": "pull/144",
+    "head": "bolt/weir-attach-is-every-tools-one-sign-in"
+  },
+  "submitted": "2026-12-24T16:41:57Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "094f9982776811db434aad056adedac6f1eb5c53",
+    "on": "8ecd6615d685d033cd986845bca21c3953f97fb0",
+    "submissions": [
+      215
+    ]
+  },
+  "result": "passed",
+  "landed_as": "1356889d8a2e95f51b0fd2342c915f78c1a7e547",
+  "subject": "bolt/weir-attach-is-every-tools-one-sign-in",
+  "under_test_ms": 1126000,
+  "span": "00-39454d3516844cbf36388e2516f5f595-7c20eb5de07cc6f3-01"
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 103,
+  "branch": "main",
+  "head": "b0947b72bfe2fbe1a66673e0867bc9f8d1949705",
+  "from": {
+    "agent": "fix/main--mains-gate-trusts-the-github-pool",
+    "worktree": "pull/114",
+    "head": "fix/main--mains-gate-trusts-the-github-pool"
+  },
+  "submitted": "2026-12-19T19:04:46Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "withdrawn",
+  "tested": {
+    "combination": "43362583d2eb22ac31682d7fd270b76bf426311f",
+    "on": "cbf97491b23dd3e45b5c3a06446b90bb0ef4be8d",
+    "submissions": [
+      103
+    ]
+  },
+  "result": "failed",
+  "failed": [
+    {
+      "task": "branch:test",
+      "hash": "05f3daccfe15d8fb43a991ec2cff7b63d7cd78dd058c3959302e5d3bd10389af",
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c48/branch:test.log",
+      "flaky": {
+        "here": "pass",
+        "at": "2026-12-19T19:07:11Z",
+        "host": "deneb",
+        "other": {
+          "outcome": "fail",
+          "at": "2026-12-18T23:09:10Z",
+          "branch": "bolt/weir-holds-only-the-pool-and-timber-workflows",
+          "combination": "4d5d2b53e76b85fb10cc53fc0d1e99ec0aa598a0",
+          "host": "deneb",
+          "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/bolt/weir-holds-only-the-pool-and-timber-workflows/c3/branch:test.log"
+        }
+      }
+    }
+  ],
+  "run_logs": [
+    {
+      "log": "/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice-remote/origin/.logs/main/c48/run.out"
+    }
+  ],
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-20T00:10:36Z"
+  },
+  "subject": "fix/main--mains-gate-trusts-the-github-pool",
+  "under_test_ms": 135000,
+  "span": "00-fad31458efde98f49f2d7b6618be1995-3a2e180db16d3dd3-01",
+  "sent_back": {
+    "name": "blamed",
+    "at": "2026-12-19T19:07:11Z"
+  }
+}

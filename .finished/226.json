@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 226,
+  "branch": "main",
+  "head": "46497b3ccd455cac2f692b15650cdc52ece5d9a2",
+  "from": {
+    "agent": "boomdrive-ops",
+    "worktree": "pull/150",
+    "head": "docs/claude-md-says-an-edit-runs-its-own-checks-alone"
+  },
+  "submitted": "2026-12-26T00:42:12Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "7ac8b0c79941f7e882016839143e250f11263280",
+    "on": "e556526a82107ff2e9868cb89fe4c68701969c14",
+    "submissions": [
+      226
+    ]
+  },
+  "result": "passed",
+  "landed_as": "68ea78f006114d39b4c7191e357a0353c56c28a7",
+  "subject": "Two crates' checks name only the crates they read",
+  "under_test_ms": 833000,
+  "span": "00-8a23e4ddb87b7979bf598b9463ef3130-2bee653931f6b7e4-01"
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 71,
+  "branch": "main",
+  "head": "85152dbeab3c7af3b6807ecefd61ae8f74e20689",
+  "from": {
+    "agent": "bolt/a-rule-runs-in-each-repository-that-takes-the-release",
+    "worktree": "pull/102",
+    "head": "bolt/a-rule-runs-in-each-repository-that-takes-the-release"
+  },
+  "submitted": "2026-12-15T18:33:14Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "33e8b8f89335bcc93405603807836c545f6298ce",
+    "on": "915a6cf630ed0bf3ad948889ff1c1ce2ded36123",
+    "submissions": [
+      71
+    ]
+  },
+  "result": "passed",
+  "landed_as": "902164a6bab9728c3f46ea2279215d9510780cd6",
+  "subject": "bolt/a-rule-runs-in-each-repository-that-takes-the-release",
+  "under_test_ms": 124000,
+  "span": "00-28a14883541b20edb097f116a107248b-4a063f5816455cf8-01"
+}

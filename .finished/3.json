@@ -1,0 +1,27 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 3,
+  "branch": "main",
+  "head": "15c369260b9b9db47492c4b42829f7ba5f262912",
+  "from": {
+    "agent": "bolt/weirs-readers-keep-their-own-positions",
+    "worktree": "pull/69",
+    "head": "bolt/weirs-readers-keep-their-own-positions"
+  },
+  "submitted": "2026-12-06T00:13:10Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "75da2632308d8bd4e51bd142a2063550c4e0e904",
+    "on": "d6e409427050c76268624ef53e15f395e9ca3345",
+    "submissions": [
+      3
+    ]
+  },
+  "result": "passed",
+  "landed_as": "184d97470ed344751c96bcb5b7b54b1f0d5c95dd",
+  "subject": "bolt/weirs-readers-keep-their-own-positions",
+  "under_test_ms": 27000
+}

@@ -1,0 +1,28 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 227,
+  "branch": "main",
+  "head": "ddad4f415cc29c8fa8b53eff8e3e3985943ae0fc",
+  "from": {
+    "agent": "fix/main--a-commit-waits-for-its-session-and-not-for-the-clock",
+    "worktree": "pull/151",
+    "head": "fix/main--a-commit-waits-for-its-session-and-not-for-the-clock"
+  },
+  "submitted": "2026-12-26T00:58:55Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 1,
+  "state": "landed",
+  "tested": {
+    "combination": "96ca4c215ca2cd9d81ec390ad55aeee99015b472",
+    "on": "68ea78f006114d39b4c7191e357a0353c56c28a7",
+    "submissions": [
+      227
+    ]
+  },
+  "result": "passed",
+  "landed_as": "7df0de0ce4ddd54535615b5bda21eefe4e3a2f28",
+  "subject": "fix/main--a-commit-waits-for-its-session-and-not-for-the-clock",
+  "under_test_ms": 645000,
+  "span": "00-706e88f49edf56152f69176f71cea1de-fe42344c3796fe35-01"
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "sluice/submission@1",
+  "id": 114,
+  "branch": "main",
+  "head": "ef28c0aedd4ace47fb30cbc0bc1e5e92ddf0a72b",
+  "from": {
+    "agent": "bolt/weir-builds-its-command-line-for-the-familys-jobs",
+    "worktree": "pull/116",
+    "head": "bolt/weir-builds-its-command-line-for-the-familys-jobs"
+  },
+  "submitted": "2026-12-20T00:15:44Z",
+  "after": [],
+  "priority": 0,
+  "attempt": 2,
+  "state": "withdrawn",
+  "conflict": {
+    "paths": [
+      ".config/sluice.toml",
+      "CLAUDE.md"
+    ],
+    "with": []
+  },
+  "withdrawn": {
+    "by": "resubmission",
+    "at": "2026-12-20T03:20:59Z"
+  },
+  "subject": "bolt/weir-builds-its-command-line-for-the-familys-jobs",
+  "span": "00-b67a0838804bfea87a0c0bb0a9d1a9f8-6448a2560ddfef43-01",
+  "sent_back": {
+    "name": "conflicting",
+    "at": "2026-12-20T00:15:49Z"
+  }
+}
