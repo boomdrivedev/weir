@@ -23,7 +23,7 @@ weir SHALL refuse an event where any text of its arguments, at any depth, or any
 
 ### Requirement: An event that holds a path of the computer is refused
 
-weir SHALL refuse an event where any text of its arguments, at any depth, or any key of an object in them holds a path of the computer, as `clean-words` finds one, but in a field that its tool names for a path. The refusal SHALL name the event and the field and SHALL say that it holds a path.
+weir SHALL refuse an event where any text of its arguments, at any depth, or any key of an object in them holds a path of the computer, as `clean-words` finds one for the field, but in a field that its tool names for a path. The refusal SHALL name the event and the field and SHALL say that it holds a path.
 
 #### Scenario: A path in a field
 - **WHEN** a tool commits `v1.NoteWritten` whose `text` holds an absolute path
@@ -88,6 +88,18 @@ A tool SHALL be able to name the fields that hold an identifier, such as a key, 
 #### Scenario: A token in a named field
 - **WHEN** the same tool commits the event with a token after an issuer's prefix in `/root`
 - **THEN** weir refuses it, naming the field `/root`
+
+### Requirement: A tool names the fields that hold a name out of a repository
+
+A tool SHALL be able to name the fields that hold a name out of a repository. In those weir SHALL refuse a path only by the narrower form of `clean-words` or by a folder that the tool names, and every form of secret but the mixed run. A field that no list names SHALL be read as ordinary words.
+
+#### Scenario: A check with slashes
+- **WHEN** a tool names `/check` of an event so, and commits the event with `//home/web:test` there
+- **THEN** the store holds the event, and gives the name back as it was
+
+#### Scenario: A person's path in a check
+- **WHEN** the same tool commits the event with `reads[/Users/someone/x.csv]` in `/check`
+- **THEN** weir refuses it, naming the field `/check` and that it holds a path of the computer
 
 ### Requirement: Base64 in an identifier's field is no path
 

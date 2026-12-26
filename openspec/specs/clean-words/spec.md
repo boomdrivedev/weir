@@ -29,6 +29,18 @@ After a mark that ordinary words put before a slash, weir SHALL find an absolute
 - **WHEN** a test reads `</summary>`, `${HOME}/notes`, `(a+b)/2` and `@/homework/notes`
 - **THEN** weir finds no path in any of them
 
+### Requirement: A name out of a repository has a narrower form of path
+
+In a name out of a repository, such as a check, a test, a branch or a file, weir SHALL find a path only where it opens a word and begins with `/Users/`, `/home/`, `/root/`, `/private/`, `/var/folders/`, `/tmp/`, `/Volumes/`, `~/`, `~` and a user's name, or `file:/`. A word SHALL open at the start, and after white space, a quote, an opening bracket, `=`, `:`, `,`, a written line's end or a terminal's code.
+
+#### Scenario: Names with a slash
+- **WHEN** a test reads the names `//home/web:test`, `//opt/tools:test`, `rootfs/{base}/etc/passwd`, `fixtures/@/etc/hosts` and `GET /api/users returns 200`
+- **THEN** weir finds no path in any of them
+
+#### Scenario: Names that hold a path
+- **WHEN** a test reads the names `reads[/Users/ann/x.csv]`, `see /home/ann/x`, `~ann/x` and `file:///Users/ann/x`
+- **THEN** weir finds a path in each
+
 ### Requirement: One set of patterns finds a secret
 
 weir SHALL find a secret in words: a token after a known issuer's prefix, a private key's block, OpenPGP's among them, a JSON web token, a bearer token, and a mixed run: 32 or more letters, digits, `_` and `-` with upper case, lower case and digits. It SHALL find a token right behind a backslash, whatever its first letter.
@@ -64,6 +76,18 @@ weir SHALL clean words with the patterns that its check of events uses. It SHALL
 #### Scenario: Many paths in one text
 - **WHEN** a test cleans a text with 2 paths and one with 200
 - **THEN** weir searches each for fingerprints as often
+
+### Requirement: A name out of a repository is cleaned by its own form
+
+weir SHALL clean a name out of a repository of the paths that the narrower form finds, of each form of secret but the mixed run, and of what the caller names, wherever that stands. A name that holds none of these, as one that weir cleaned, SHALL come back unchanged.
+
+#### Scenario: A name that holds a path
+- **WHEN** a caller cleans the names `reads[/Users/ann/x.csv]` and `//home/web:test`
+- **THEN** the first comes back as `reads[<path>]`, and the second as it was
+
+#### Scenario: A known home in a name
+- **WHEN** a caller cleans the name `-I/Users/ann/include`, once naming its home folder `/Users/ann` and once naming nothing
+- **THEN** the first comes back as `-I<home>/include`, and the second as it was
 
 ### Requirement: A caller names its folders and its secrets for the cleaning
 

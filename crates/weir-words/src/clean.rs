@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::{find, paths, secrets};
+use crate::{find, holds, name_holds_path, paths, secrets, Held};
 
 /// The stand-in of a secret.
 const SECRET: &str = "<secret>";
@@ -58,14 +58,34 @@ pub struct Known<'a> {
     pub secrets: &'a [&'a str],
 }
 
-/// Words that hold no path of the computer and no secret, nor does any
-/// beginning of them, so a tool can cut them.
+/// Words that hold no path of the computer and no secret, by the check of their
+/// form, nor does any beginning of them, so a tool can cut them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cleaned {
     /// The words.
     pub words: String,
     /// Whether they differ from the words that were given.
     pub changed: bool,
+}
+
+/// What the cleaned words are, which says what counts in them.
+#[derive(Clone, Copy)]
+enum Form {
+    /// Ordinary words, in which [`find`] finds nothing once they are clean.
+    Words,
+    /// A name out of a repository, in which a path is narrower and a mixed run
+    /// is no secret.
+    Name,
+}
+
+impl Form {
+    /// Whether `words` hold a secret or a path of the computer.
+    fn finds(self, words: &str) -> bool {
+        match self {
+            Form::Words => find(words).is_some(),
+            Form::Name => holds(words, Held::Secret) || name_holds_path(words),
+        }
+    }
 }
 
 /// `words` with a stand-in for each secret and each path of the computer:
@@ -75,6 +95,19 @@ pub struct Cleaned {
 /// one after 4 rounds give way to `<secret>` whole.
 #[must_use]
 pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
+    cleaned(words, known, Form::Words)
+}
+
+/// `name`, a name out of a repository, cleaned as [`clean`] cleans words, but
+/// of those paths alone that [`name_holds_path`] finds, and with each mixed run
+/// left as it is, since a long name can look like one. What `known` names goes
+/// wherever it stands.
+#[must_use]
+pub fn clean_name(name: &str, known: &Known<'_>) -> Cleaned {
+    cleaned(name, known, Form::Name)
+}
+
+fn cleaned(words: &str, known: &Known<'_>, form: Form) -> Cleaned {
     let mut own: Vec<&str> = known.secrets.to_vec();
     own.retain(|secret| !secret.is_empty());
     own.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
@@ -92,7 +125,7 @@ pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
             || folders
                 .iter()
                 .any(|(folder, _)| places(&held, folder).next().is_some());
-        if !named && find(&held).is_none() {
+        if !named && !form.finds(&held) {
             return Cleaned {
                 changed: held != words,
                 words: held,
@@ -102,8 +135,8 @@ pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
             held = held.replace(secret, SECRET);
         }
         held = without_folders(&held, &folders);
-        held = without_secrets(&held);
-        held = without_paths(&held);
+        held = without_secrets(&held, form);
+        held = without_paths(&held, form);
     }
     Cleaned {
         words: SECRET.to_string(),
@@ -111,9 +144,11 @@ pub fn clean(words: &str, known: &Known<'_>) -> Cleaned {
     }
 }
 
-fn without_secrets(words: &str) -> String {
+fn without_secrets(words: &str, form: Form) -> String {
     let mut spans = secrets::known_forms(words);
-    spans.extend(secrets::mixed_runs(words));
+    if matches!(form, Form::Words) {
+        spans.extend(secrets::mixed_runs(words));
+    }
     spans.sort_by_key(|span| (span.start, span.end));
     let mut joined: Vec<Range<usize>> = Vec::new();
     for span in spans {
@@ -165,12 +200,19 @@ fn without_folders(words: &str, folders: &[(&str, Folder)]) -> String {
     cleaned
 }
 
-fn without_paths(words: &str) -> String {
+fn without_paths(words: &str, form: Form) -> String {
     // Once for the words, since a log can hold many paths.
-    let public = secrets::fingerprints(words);
+    let public = match form {
+        Form::Words => secrets::fingerprints(words),
+        Form::Name => Vec::new(),
+    };
+    let open_in = |at| match form {
+        Form::Words => paths::open_in(words, at, &public),
+        Form::Name => paths::open_in_name(words, at),
+    };
     let mut cleaned = String::with_capacity(words.len());
     let mut at = 0;
-    while let Some(open) = paths::open_in(words, at, &public) {
+    while let Some(open) = open_in(at) {
         cleaned.push_str(&words[at..open.span.start]);
         let (stand_in, end) = match open.home {
             0 => (PATH, open.span.end),

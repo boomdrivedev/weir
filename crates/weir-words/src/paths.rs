@@ -1,4 +1,6 @@
-//! The forms of a path of the computer: each opens a word.
+//! The forms of a path of the computer: each opens a word. The wide form is
+//! for ordinary words, and the narrow one for a name out of a repository, in
+//! which a slash is mostly no path of a computer.
 
 use std::ops::Range;
 
@@ -15,11 +17,56 @@ pub(crate) struct Open {
     pub home: usize,
 }
 
-/// The names in the root folder of a computer. After a mark that ordinary words
-/// put before a slash too, only one of these opens a path.
-const ROOTS: [&str; 10] = [
-    "Users", "home", "private", "tmp", "var", "opt", "etc", "Volumes", "nix", "root",
+/// The folders in the root folder of a computer. After a mark that ordinary
+/// words put before a slash too, only one of these opens a path. Beside each
+/// stands the folder in it that names a person or their computer, which alone
+/// opens a path in a name out of a repository.
+const ROOTS: [(&str, Option<&str>); 10] = [
+    ("/Users/", Some("/Users/")),
+    ("/home/", Some("/home/")),
+    ("/private/", Some("/private/")),
+    ("/tmp/", Some("/tmp/")),
+    ("/var/", Some("/var/folders/")),
+    ("/opt/", None),
+    ("/etc/", None),
+    ("/Volumes/", Some("/Volumes/")),
+    ("/nix/", None),
+    ("/root/", Some("/root/")),
 ];
+
+/// The first path that opens at `from` or after it in `name`, a name out of a
+/// repository: one that opens a word with a folder of [`ROOTS`] that names a
+/// person or their computer, with a home's `~`, or as a `file:` address.
+pub(crate) fn open_in_name(name: &str, from: usize) -> Option<Open> {
+    name[from..].char_indices().find_map(|(at, first)| {
+        let at = from + at;
+        let whole = &name[at..];
+        let home = match first {
+            '/' => names_a_computer(whole).then_some(0),
+            '~' => home(&whole[1..]),
+            _ => is_file_address(whole).then_some(0),
+        }?;
+        opens_a_word(&name[..at]).then(|| Open {
+            span: at..end(name, at, if "/~".contains(first) { 1 } else { 6 }),
+            home,
+        })
+    })
+}
+
+/// Whether a word of a name out of a repository opens right after `before`.
+fn opens_a_word(before: &str) -> bool {
+    before
+        .chars()
+        .next_back()
+        .is_none_or(|last| last.is_whitespace() || "\"'`\u{201c}\u{2018}([{<=:,".contains(last))
+        || secrets::ends_a_mark(before)
+}
+
+/// Whether `words` open with a folder that names a person or their computer.
+fn names_a_computer(words: &str) -> bool {
+    let mut own = ROOTS.iter().filter_map(|(_, own)| *own);
+    own.any(|own| words.starts_with(own))
+}
 
 /// The first path of `words` that opens at `from` or after it, where `public`
 /// are the fingerprints of `words`.
@@ -72,20 +119,27 @@ fn opens(words: &str, at: usize, first: char) -> Option<usize> {
             };
             (named && !rest).then_some(0)
         }
-        '~' if after.starts_with('/') => Some(1),
-        '~' => {
-            let rest =
-                after.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || "_-.".contains(c));
-            let named = after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-                && rest.starts_with('/');
-            named.then_some(0)
-        }
-        _ => words
-            .as_bytes()
-            .get(at..at + 6)
-            .is_some_and(|held| held.eq_ignore_ascii_case(b"file:/"))
-            .then_some(0),
+        '~' => self::home(after),
+        _ => is_file_address(&words[at..]).then_some(0),
     }
+}
+
+/// The length of the `~` before `after` where it is the reader's own home, 0
+/// where a user's name follows it, or none where it opens no path.
+fn home(after: &str) -> Option<usize> {
+    if after.starts_with('/') {
+        return Some(1);
+    }
+    let rest = after.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || "_-.".contains(c));
+    let named =
+        after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') && rest.starts_with('/');
+    named.then_some(0)
+}
+
+/// Whether `words` open with a `file:` address.
+fn is_file_address(words: &str) -> bool {
+    let held = words.as_bytes().get(..6);
+    held.is_some_and(|held| held.eq_ignore_ascii_case(b"file:/"))
 }
 
 /// Whether a word can begin right after `before`, so that a known folder of a
@@ -106,14 +160,7 @@ pub(crate) fn begins_after(before: &str) -> bool {
 /// a `/` behind it. Without the second slash the name could be the beginning
 /// of a longer one that a cut left.
 pub(crate) fn opens_at_a_root(words: &str) -> bool {
-    words.strip_prefix('/').is_some_and(|after| {
-        let mut roots = ROOTS.iter();
-        roots.any(|root| {
-            after
-                .strip_prefix(root)
-                .is_some_and(|rest| rest.starts_with('/'))
-        })
-    })
+    ROOTS.iter().any(|(root, _)| words.starts_with(root))
 }
 
 /// Whether `first` can open the name of a file or a folder.

@@ -10,13 +10,16 @@
 //! (decision-logic-is-in-a-crate-with-no-runtime-network-git-or-database). It
 //! reads no file and no variable, and keeps nothing: a caller that knows a
 //! folder or a secret hands it over in [`Known`].
+//!
+//! A name out of a repository, such as a check's or a file's, has a narrower
+//! form of path ([`name_holds_path`]) and a cleaning by it ([`clean_name`]).
 #![deny(missing_docs)]
 
 mod clean;
 mod paths;
 mod secrets;
 
-pub use clean::{clean, Cleaned, Folder, Known};
+pub use clean::{clean, clean_name, Cleaned, Folder, Known};
 
 #[cfg(test)]
 mod tests;
@@ -69,6 +72,20 @@ pub fn holds_folder(words: &str, folder: &str) -> bool {
     let one = clean::is_one_name(folder);
     let ends = |at: usize| !clean::goes_on(&words[at + folder.len()..]);
     clean::places(words, folder).any(|at| !one || ends(at))
+}
+
+/// Whether `name`, a name out of a repository, holds a path of the computer.
+/// Such a name, as of a check, a task, a step, a test, a branch or a file in
+/// the repository, comes from a tree that every computer shares, so a slash in
+/// it is mostly no path: `//home/web:test`, `rootfs/etc/passwd`,
+/// `GET /api/users`. A path counts here only where it opens a word, at the
+/// start or after white space, a quote, an opening bracket, `=`, `:` or `,`,
+/// and begins with `/Users/`, `/home/`, `/root/`, `/private/`, `/var/folders/`,
+/// `/tmp/`, `/Volumes/`, `~/`, `~` and a user's name, or `file:/`. A caller
+/// looks for a folder that it knows with [`holds_folder`].
+#[must_use]
+pub fn name_holds_path(name: &str) -> bool {
+    paths::open_in_name(name, 0).is_some()
 }
 
 /// Whether `word` opens with a folder of a computer's root, such as `/etc/`,

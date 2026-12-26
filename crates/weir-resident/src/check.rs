@@ -168,6 +168,14 @@ pub struct Fields {
     /// though it can open with a slash. Every other form of secret and every
     /// path is refused there too.
     pub identifiers: &'static [(&'static str, &'static str)],
+    /// The fields that hold a name out of a repository: a check, a task, a
+    /// step, a test, a branch or a file in it. A path there is only what
+    /// `weir_words::name_holds_path` finds, so `//home/web:test` is none, and
+    /// one of `folders` counts wherever it stands. A mixed run is no secret, as
+    /// in an identifier, and every other form of secret is refused. A field that
+    /// `identifiers` names too is read as one of these. A tool cleans such a
+    /// name with `weir_words::clean_name`.
+    pub repository_names: &'static [(&'static str, &'static str)],
     /// The folders of the computer that the tool knows at the opening, such as
     /// its user's home, by their absolute paths. An event that holds one is
     /// refused wherever it stands in a text or a key, but in a field of
@@ -185,6 +193,7 @@ impl fmt::Debug for Fields {
         f.debug_struct("Fields")
             .field("paths", &self.paths)
             .field("identifiers", &self.identifiers)
+            .field("repository_names", &self.repository_names)
             .finish_non_exhaustive()
     }
 }
@@ -351,8 +360,9 @@ impl std::error::Error for Unfit {}
 /// 2. the name, which must be one of `spoken.names`;
 /// 3. each text and each key of the arguments, in their order, which must
 ///    hold no secret and then no path of the computer, by the patterns of
-///    [`weir_words::find`] and by the folders of `fields`. This comes before
-///    the arguments' own check, whose refusal gives a place by its keys;
+///    [`weir_words::find`] or of the form that `fields` gives the field, and
+///    by the folders of `fields`. This comes before the arguments' own check,
+///    whose refusal gives a place by its keys;
 /// 4. the arguments, which `spoken.check` must take;
 /// 5. where the store has a principal and `spoken.makers` names the
 ///    event, the field that names its maker, which must be text equal to
@@ -474,14 +484,17 @@ impl Search<'_> {
     /// Looks at one text or one key of the field `at`.
     fn text(&self, text: &str, at: &str) -> Result<(), Unfit> {
         let identifier = self.roots.contains(&at) || self.names(self.fields.identifiers, at);
+        let repository_name = self.names(self.fields.repository_names, at);
         let secret = weir_words::holds(text, Held::Secret)
-            || (weir_words::holds(text, Held::MixedRun) && !identifier);
+            || (weir_words::holds(text, Held::MixedRun) && !identifier && !repository_name);
         if secret {
             return Err(Unfit::Secret {
                 field: weir_words::shown_place(at, &self.fields.folders).to_string(),
             });
         }
-        let path = if identifier {
+        let path = if repository_name {
+            weir_words::name_holds_path(text)
+        } else if identifier {
             holds_path_beside_base64(text)
         } else {
             weir_words::holds(text, Held::Path)

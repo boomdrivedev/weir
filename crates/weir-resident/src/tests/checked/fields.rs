@@ -1,6 +1,6 @@
 //! What a tool says of its events' fields: those that may hold a path, those
-//! that hold an identifier, and that a store with a path never syncs
-//! (checked-events).
+//! that hold an identifier or a name out of a repository, and that a store with
+//! a path never syncs (checked-events).
 
 use std::sync::Arc;
 
@@ -125,6 +125,56 @@ fn a_token_in_a_named_field() {
             ..Kept::default()
         };
         assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
+    });
+}
+
+/// A check out of a repository is written and read back as it is.
+#[test]
+fn a_name_out_of_a_repository() {
+    let fields = || Fields {
+        repository_names: &[("v1.Kept", "/text")],
+        folders: vec!["/srv/someone".to_string()],
+        ..Fields::default()
+    };
+    let names = [
+        "//home/web:test",
+        "//opt/tools:test",
+        "rootfs/{base}/etc/passwd",
+        "fixtures/@/etc/hosts",
+        "GET /api/users returns 200",
+        DIGEST,
+    ];
+    with(Fields::default(), move |store| async move {
+        for name in &names[..5] {
+            assert_eq!(refuses(&store, vec![text(name)]).await.1, path("/text"));
+        }
+    });
+    with(fields(), move |store| async move {
+        takes(&store, names.map(text).to_vec()).await;
+        let rows = store.tables().unwrap();
+        let rows = rows.rows(r#"select "text" from "kept""#, &[]).unwrap();
+        let held: Vec<&Value> = rows.iter().map(|row| &row["text"]).collect();
+        assert_eq!(held, names);
+        // The list is of this one field.
+        let beside = Kept {
+            folder: names[0].to_string(),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![beside]).await.1, path("/folder"));
+        assert_eq!(
+            refuses(&store, vec![text(&token())]).await.1,
+            secret("/text")
+        );
+        let known = [("/srv/someone", weir_words::Folder::Home)];
+        let known = Known {
+            folders: &known,
+            secrets: &[],
+        };
+        for name in [format!("reads[{PATH}]"), "-I/srv/someone/inc".to_string()] {
+            assert_eq!(refuses(&store, vec![text(&name)]).await.1, path("/text"));
+            let cleaned = weir_words::clean_name(&name, &known).words;
+            takes(&store, vec![text(&cleaned)]).await;
+        }
     });
 }
 
