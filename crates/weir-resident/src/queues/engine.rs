@@ -760,11 +760,24 @@ impl<D: Decide> Engine<D> {
                     self.failed(thing, turned.queued, words);
                     return None;
                 }
+                if turned.queued.request().is_some() && turned.last.is_none() {
+                    self.feeds_host(thing, &written.decision);
+                }
                 turned.answer = Ok(written.decision);
             }
         }
         self.confirm(thing, turned);
         None
+    }
+
+    /// Gives the feeds the events of `decision`, of a request that wrote to
+    /// the host's own store alone. They stand at that write, also where the
+    /// request is then decided again, and the follower reads the thing's own
+    /// store, so nothing else would give them.
+    fn feeds_host(&self, thing: &D::Thing, decision: &Decision<D>) {
+        for event in decision.events() {
+            self.feeds(thing, event);
+        }
     }
 
     /// Queues each of `acts` that `recover` has not handed over yet, after it
@@ -941,9 +954,14 @@ impl<D: Decide> Engine<D> {
 
     /// Refuses `decision` of the request `id`, with the words of why, where a
     /// repeat of the request could not be known by its events: where one does
-    /// not hold the id, or where it starts something and writes nothing to
-    /// the thing's own store. Both are faults of the tool's function, which
-    /// rest on no event.
+    /// not hold the id, or where it asks for a retry or a read and writes
+    /// nothing to the thing's own store. Both are faults of the tool's
+    /// function, which rest on no event.
+    ///
+    /// A decision that writes to the host's own store alone starts nothing, so
+    /// it passes. The function decides a repeat of it again, on a state that
+    /// holds the first write, so the second changes nothing, as
+    /// [`Decision::write_on_host`] asks of the tool.
     fn is_of(&self, decision: &Decision<D>, id: &str) -> Result<(), String> {
         let holds = |event| self.records.cause(event).as_deref() == Some(id);
         if !decision.events().all(holds) {
@@ -951,11 +969,13 @@ impl<D: Decide> Engine<D> {
                 "the function answered the request `{id}` with an event that does not hold the request's id"
             ));
         }
-        let mut steps = decision.steps().iter();
-        let kept = steps.any(|step| matches!(step, Step::Write(_) | Step::Begin(..)));
-        if !kept && !decision.steps().is_empty() {
+        let steps = decision.steps();
+        let mut own = steps.iter();
+        let kept = own.any(|step| matches!(step, Step::Write(_) | Step::Begin(..)));
+        let mut asks = steps.iter();
+        if !kept && asks.any(|step| matches!(step, Step::Retry(_) | Step::Read(_))) {
             return Err(format!(
-                "the function answered the request `{id}` with no event for the thing's own store, so a repeat of it could not be known"
+                "the function answered the request `{id}` with a retry or a read and no event for the thing's own store, so a repeat of it could not be known"
             ));
         }
         Ok(())

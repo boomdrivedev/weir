@@ -44,6 +44,7 @@ mod any;
 mod both_stores;
 mod cause;
 mod feed;
+mod host_alone;
 mod kit;
 mod limit;
 mod news;
@@ -187,6 +188,13 @@ enum Ask {
     /// To begin the act with these words, with a fact of the host's own
     /// store.
     SayOnHost(Act<Job>, String),
+    /// To have these words stand in the host's own store alone, which writes
+    /// nothing where the state holds them.
+    Note(String),
+    /// To run the read, with a fact of the host's own store alone.
+    NoteAndRead(Act<Job>),
+    /// To retry the act, with a fact of the host's own store alone.
+    NoteAndRetry(Act<Job>),
     /// To count, with an event that does not hold the request's id.
     Forget,
     /// To withdraw, whatever runs.
@@ -326,6 +334,7 @@ impl Decide for Steps {
                 Ask::Retry(act) => format!("retry {}", act.id()),
                 Ask::Read(act) | Ask::ReadAlone(act) => format!("read {}", act.id()),
                 Ask::Say(_) => "say".to_string(),
+                Ask::Note(_) | Ask::NoteAndRead(_) | Ask::NoteAndRetry(_) => "note".to_string(),
                 Ask::Withdraw => "withdraw".to_string(),
             },
             Message::Ended { act, end } => format!("{} ended: {}", act.id(), words_of(end)),
@@ -417,6 +426,14 @@ impl Decide for Steps {
                         ..step("fact", act.id(), "")
                     })
                     .begin(step("began", act.id(), words), act.clone()),
+                Ask::Note(words) if state.steps.iter().any(|step| step.words == *words) => decision,
+                Ask::Note(words) => decision.write_on_host(step("fact", "", words)),
+                Ask::NoteAndRead(act) => decision
+                    .write_on_host(step("fact", act.id(), ""))
+                    .read(act.clone()),
+                Ask::NoteAndRetry(act) => decision
+                    .write_on_host(step("fact", act.id(), ""))
+                    .retry(act.clone()),
                 Ask::Forget => decision.write(Stepped {
                     request: String::new(),
                     ..step("counted", "", "")
@@ -646,6 +663,17 @@ struct Tool {
 impl Tool {
     /// The queues of `steps` on `store`, on a scope of `tasks`.
     async fn open(stores: Stores, steps: Steps, limits: Vec<Limit>, tasks: &Tasks) -> Tool {
+        Tool::reading(stores, StepRecords, steps, limits, tasks).await
+    }
+
+    /// [`Tool::open`] with `records` to read the things.
+    async fn reading(
+        stores: Stores,
+        records: impl Records<Steps>,
+        steps: Steps,
+        limits: Vec<Limit>,
+        tasks: &Tasks,
+    ) -> Tool {
         let (runs_to, runs) = mpsc::unbounded_channel();
         let (checks_to, checks) = mpsc::unbounded_channel();
         let tasks = tasks.scope();
@@ -654,7 +682,7 @@ impl Tool {
             runs: runs_to,
             checks: checks_to,
         };
-        let queues = Queues::open(stores, steps.clone(), StepRecords, hands, limits, &tasks)
+        let queues = Queues::open(stores, steps.clone(), records, hands, limits, &tasks)
             .await
             .expect("the queues open");
         Tool {

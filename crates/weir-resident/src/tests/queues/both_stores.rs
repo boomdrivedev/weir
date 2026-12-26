@@ -6,8 +6,8 @@ use super::*;
 use crate::kit::{self, Setup};
 use crate::queues::Unanswered;
 
-/// A tool with a store of its host beside the kit's, and that store.
-pub(super) async fn with_host(kit: &Kit) -> (Tool, Arc<OpenStore>) {
+/// A store of the host beside the kit's.
+pub(super) async fn hosts(kit: &Kit) -> Arc<OpenStore> {
     let folders = crate::store::Folders {
         data: kit.data().to_path_buf(),
         state: kit.state().to_path_buf(),
@@ -15,7 +15,12 @@ pub(super) async fn with_host(kit: &Kit) -> (Tool, Arc<OpenStore>) {
     let opening = Opening::new(&folders, "host", "local", schema(), spoken(), build());
     let stop = kit.tasks().token().child_token();
     let host = open(opening, kit.tasks().tracker(), stop).await.unwrap();
-    let host = Arc::new(host);
+    Arc::new(host)
+}
+
+/// A tool with a store of its host beside the kit's, and that store.
+pub(super) async fn with_host(kit: &Kit) -> (Tool, Arc<OpenStore>) {
+    let host = hosts(kit).await;
     let stores = Stores {
         store: kits(kit).await,
         host: Some(host.clone()),

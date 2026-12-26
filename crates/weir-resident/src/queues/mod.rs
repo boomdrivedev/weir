@@ -24,7 +24,9 @@
 //!   holds ([`Records::cause`]). One that comes again gets the events that
 //!   the store holds under the id ([`Records::answered`]), and nothing is
 //!   decided, written or run twice, also after a restart. So a decision of a
-//!   request that starts anything writes an event of the thing with it.
+//!   request that starts anything writes an event of the thing with it. One
+//!   that writes to the host's own store alone starts nothing, and a repeat
+//!   of it is decided again, on a state that holds the first write.
 //! - **An act** runs in a task of its own, once the event that begins it is
 //!   written, to its timeout, and its end comes back to the queue as a
 //!   message (a-call-that-can-wait-never-holds-a-queue). An end whose turn
@@ -414,9 +416,9 @@ impl<D: Decide> Queues<D> {
     /// button or one call of a command, and is the same however often the
     /// caller asks. A request whose id has events of the thing already is
     /// answered with those, and nothing is decided, written or run again,
-    /// also after a restart. One that was refused, failed or wrote nothing is
-    /// decided anew. weir makes no id, since only the caller knows that two
-    /// asks are one.
+    /// also after a restart. One that was refused, failed, wrote nothing or
+    /// wrote to the host's own store alone is decided anew. weir makes no id,
+    /// since only the caller knows that two asks are one.
     pub fn request(
         &self,
         thing: D::Thing,
@@ -444,7 +446,8 @@ impl<D: Decide> Queues<D> {
     /// Each event that stands from this call on, the host's own and other
     /// writers', in the order that they stand, each once and once the tables
     /// hold it. It gives no event that can still fall. A tool that takes the
-    /// feed first and then reads the tables misses nothing.
+    /// feed first and then reads the tables misses nothing. Of the host's own
+    /// store it gives the events of each request that wrote there alone.
     pub fn feed(&self) -> Feed<D> {
         Feed(self.0.feed())
     }
