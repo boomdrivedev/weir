@@ -117,8 +117,14 @@
 //!   weir gives each move whole and checks none: the caller checks each
 //!   signed move before it reports a version. weir keeps nothing of the
 //!   answer past the call (no-crate-keeps-state-or-outlives-its-call).
-//! - The crate makes two calls at the cloud's other doors, each a `GET` at
-//!   the cloud's origin that the host syncs with, under the sync token
+//! - Of a store that the host syncs, the crate changes what the host says
+//!   of itself, [`change_host_facts`], in one try that its caller repeats,
+//!   and reads the hosts connected now, [`connected_hosts`], under the sync
+//!   token call's policy, both at `/sync/hosts` on the store's sync token.
+//!   [`HostFacts::header`] forms the header in which a connect carries the
+//!   same facts.
+//! - The crate makes two more calls at the cloud's other doors, each a `GET`
+//!   at the cloud's origin that the host syncs with, under the sync token
 //!   call's policy: [`tree_head_key`], the read of the cloud's tree-head
 //!   key at `/.well-known/<word>/tree-head-key`, with no credential, and
 //!   [`snapshot`], a store's snapshot ask at `/sync/snapshot`, on the
@@ -163,6 +169,7 @@ mod files;
 mod folder;
 mod follows;
 mod head_key;
+mod host_facts;
 mod id_key;
 mod joins;
 mod key;
@@ -204,6 +211,10 @@ pub use files::{StoreFile, FILES_PER_ASK};
 pub use folder::{FolderError, HostFolder};
 pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
 pub use head_key::{tree_head_key, HeadWords};
+pub use host_facts::{
+    change_host_facts, connected_hosts, ConnectedHost, ConnectedHostsAnswer, FactsRefusal,
+    HostFacts, HOST_FACTS_BYTES,
+};
 pub use id_key::{
     id_key_store, id_key_store_for, IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE,
 };

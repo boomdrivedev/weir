@@ -1,7 +1,7 @@
 # sync-calls Specification
 
 ## Purpose
-A host's calls at the cloud's sync door and its head key: the snapshot ask on a store's sync token, the read of the cloud's tree-head key over the connection that the host syncs by, the words of the cloud's heads that the caller gives, and the bodies of `calls/sync` that weir's generator writes.
+A host's calls at the cloud's sync door and its head key: the snapshot ask on a store's sync token, the change of what the host says of itself to a store and the read of the hosts connected to it, the read of the cloud's tree-head key over the connection that the host syncs by, the words of the cloud's heads that the caller gives, and the bodies of `calls/sync` that weir's generator writes.
 
 ## Requirements
 
@@ -96,6 +96,54 @@ No error and no debug form of a snapshot ask or of its answer SHALL hold its syn
 #### Scenario: A refused ask's words
 - **WHEN** a snapshot ask on the sync token `bds1.secret` is answered 401
 - **THEN** the error's text and debug form hold no part of `bds1.secret`
+
+### Requirement: A host's facts are spelled as the calls spell them
+
+weir SHALL give a host's facts, the hosts connected to a store and the cloud's refusal of facts as types of its own, whose JSON is that of `HostFacts`, `ConnectedHostsAnswer` and `Refusal` of the calls `sync`. The types are written by hand while the pinned copy of the published schemas holds none of the three forms.
+
+#### Scenario: The examples of the forms
+- **WHEN** weir reads each example of the three forms and writes it back
+- **THEN** each is the same JSON, `6` cores as `6` and `0.5` as `0.5`
+
+### Requirement: A caller measures its host's facts
+
+weir SHALL give its caller the number of bytes of a host's facts that the cloud takes, 2,048, and the facts' JSON to measure. It SHALL pass the facts on as its caller gives them, however long, the one entry `*` for every repository of the drive among them.
+
+#### Scenario: Facts for every repository
+- **WHEN** a caller gives facts whose repositories that take no push are the one entry `*`
+- **THEN** their JSON holds that one entry, and nothing in its place
+
+### Requirement: A connect's header carries a host's facts
+
+weir SHALL form the header of a connect that carries a host's facts: its name the first word of the calls' labels, which the caller gives, and `-host-facts`, its value the facts' JSON, percent-encoded.
+
+#### Scenario: Facts with a space and a letter outside ASCII
+- **WHEN** a caller with the word `example` forms the header of facts whose host is `a b+é`
+- **THEN** the header is `example-host-facts`, and its value starts with `%7B%22host%22%3A%22a%20b%2B%C3%A9%22`
+
+### Requirement: A change of a host's facts is one call of one try
+
+weir SHALL change a host's facts with `POST <origin>/sync/hosts?storeId=<id>`, the facts whole as its JSON body, on the store's sync token that its caller holds, and SHALL read 204 as taken. It SHALL make one try, since the caller alone knows whether the facts are still the newest. A 400 with a refusal SHALL fail the call with the check that refused and the cloud's words.
+
+#### Scenario: Facts that the cloud takes
+- **WHEN** a caller changes its facts and the fake cloud answers 204
+- **THEN** the call passes, and the cloud received one POST with the facts and `Authorization: Bearer <token>`
+
+#### Scenario: Facts that the cloud refuses
+- **WHEN** the fake cloud answers 400 with `refused` as `host` and its words
+- **THEN** the call fails with `host` and the same words
+
+#### Scenario: A busy cloud
+- **WHEN** the fake cloud answers the change 503
+- **THEN** the call fails as one that a later try may pass, and one request reached the cloud
+
+### Requirement: The hosts connected to a store are asked on its sync token
+
+weir SHALL ask the hosts connected to a store with `GET <origin>/sync/hosts?storeId=<id>` on the store's sync token, and SHALL give each host's facts and when the cloud last saw it. The ask tries again as the snapshot ask does. It SHALL fail where the answer names another store.
+
+#### Scenario: Two hosts connected
+- **WHEN** the fake cloud answers with the hosts `deneb` and `vega`
+- **THEN** weir gives both, each with its facts and its `last_seen_at`
 
 ### Requirement: The sync calls' Rust is what weir's generator writes
 

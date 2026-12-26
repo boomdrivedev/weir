@@ -347,7 +347,7 @@ where
 }
 
 /// The body of the answer to `call`, a call posted to `/host/v7/`, or none
-/// for the two calls at the cloud's other doors, which read no host body.
+/// for the calls at the cloud's other doors, which read no host body.
 fn answer_of(call: Call) -> Option<Body> {
     match call {
         Call::Attach => Some(Body::AttachAnswer),
@@ -358,7 +358,7 @@ fn answer_of(call: Call) -> Option<Body> {
         Call::FollowReleases => Some(Body::FollowReleasesAnswer),
         Call::SignInCode => Some(Body::SignInCodeAnswer),
         Call::AttachCode => Some(Body::AttachCodeAnswer),
-        Call::TreeHeadKey | Call::Snapshot => None,
+        Call::TreeHeadKey | Call::Snapshot | Call::HostFacts | Call::ConnectedHosts => None,
     }
 }
 
@@ -408,6 +408,11 @@ pub(crate) struct Answered {
 }
 
 impl Answered {
+    /// The answer's status.
+    pub(crate) fn status(&self) -> u16 {
+        self.status
+    }
+
     /// The answer's `Content-Type`, where it has one.
     pub(crate) fn content_type(&self) -> Option<&str> {
         self.content_type.as_deref()
@@ -497,15 +502,16 @@ impl<'a> Ask<'a> {
     }
 }
 
-/// One `GET` of the cloud, at a door other than `/host/v7/`, ready for its
-/// tries: its URL, the credential each try sends, if any, and the one
-/// client that sends each try.
+/// One call of the cloud at a door other than `/host/v7/`, ready for its
+/// tries: its URL, the credential each try sends, if any, the JSON that it
+/// posts, or none for a `GET`, and the one client that sends each try.
 pub(crate) struct Fetch<'a> {
     client: reqwest::Client,
     call: Call,
     origin: &'a Origin,
     url: String,
     authorization: Option<HeaderValue>,
+    posts: Option<String>,
     limit: Duration,
 }
 
@@ -531,14 +537,31 @@ impl<'a> Fetch<'a> {
             origin,
             url: format!("{}{path}", origin.as_str()),
             authorization,
+            posts: None,
             limit,
         })
+    }
+
+    /// This call as a `POST` of the JSON `body`.
+    pub(crate) fn posting(self, body: String) -> Fetch<'a> {
+        Fetch {
+            posts: Some(body),
+            ..self
+        }
     }
 
     /// Sends one try, its timeout `limit`, and reads the answer chunk by
     /// chunk, failing past 64 KiB.
     async fn send(&self) -> Result<Answered, Failure> {
-        let mut request = self.client.get(&self.url).timeout(self.limit);
+        let mut request = match &self.posts {
+            None => self.client.get(&self.url),
+            Some(body) => self
+                .client
+                .post(&self.url)
+                .header(CONTENT_TYPE, "application/json")
+                .body(body.clone()),
+        }
+        .timeout(self.limit);
         if let Some(authorization) = &self.authorization {
             request = request.header(AUTHORIZATION, authorization.clone());
         }
@@ -550,14 +573,14 @@ impl<'a> Fetch<'a> {
     }
 }
 
-/// Fetches `fetch` under `policy`, and reads each try's answer with `read`,
+/// Fetches `fetch` under `policy`, or in one try with none, and reads each try's answer with `read`,
 /// whose failure ends the call or, where it is busy or reached no cloud,
 /// tries it again. The whole call runs against `halt`'s wait.
 pub(crate) async fn fetched<R>(
     fetch: Fetch<'_>,
     read: impl Fn(&Answered) -> Result<R, Failure> + Sync,
     halt: &Halt,
-    policy: &Policy,
+    policy: Option<&Policy>,
 ) -> Result<R, CallError> {
     let (fetching, read) = (&fetch, &read);
     let once = move |_| async move {
@@ -567,7 +590,7 @@ pub(crate) async fn fetched<R>(
             retry_after: answered.retry_after,
         })
     };
-    tried(fetch.call, fetch.origin, once, halt, Some(policy)).await
+    tried(fetch.call, fetch.origin, once, halt, policy).await
 }
 
 /// What `response` answered: its status, the wait its `Retry-After` names,
@@ -612,7 +635,7 @@ async fn answered(mut response: reqwest::Response, limit: Duration) -> Result<An
 }
 
 /// The status of an answer to a `GET` at a door other than `/host/v7/`,
-/// whose body is never a refusal: a busy status fails `Busy`, naming the
+/// whose body holds no refusal that weir reads: a busy status fails `Busy`, naming the
 /// wait the cloud asked for where it is past the policy's bound, and any
 /// other but 200 fails naming it, as weir reads a status whose body is no
 /// refusal.
