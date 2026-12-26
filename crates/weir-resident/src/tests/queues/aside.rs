@@ -228,12 +228,12 @@ fn own_events_behind_one_that_does_not_read() {
         let last = tool.counts("here-y").await;
         assert_eq!(tool.next().await, last);
         assert!(tool.is_still().await, "the thing is aside");
+        let confirmed = || tool.steps.count("here-x: confirmed");
+        until(|| confirmed() > 0, "the word of its own events").await;
         tool.broken.mends("here-x");
         for id in ["x-1", &waits, &placed] {
             assert_eq!(tool.next().await, id);
         }
-        let confirmed = || tool.steps.count("here-x: confirmed");
-        until(|| confirmed() > 0, "the word of its own events").await;
         let last = tool.counts("here-x").await;
         assert_eq!(tool.next().await, last);
         assert!(tool.is_still().await, "an event came twice");
@@ -459,5 +459,65 @@ fn an_answer_that_rests_on_an_earlier_event_that_names_no_thing() {
                 step("counted", "2")
             ]
         );
+    });
+}
+
+/// The function holds off for its own event, on which the words then panic. It
+/// is told of the event's place though the event never reads, and once.
+#[test]
+fn an_own_event_that_gets_its_place_and_names_no_thing() {
+    with_object(|object, store, tasks| async move {
+        object.hold_pushes_of(TOKEN);
+        let mut tool = opened(&store, &tasks).await;
+        tool.broken.unknown("x");
+        let asked = tool.queues.request("x".to_string(), new_id(), Ask::Count);
+        let asked = tokio::spawn(asked);
+        until(|| steps(&store, "x").len() == 1, "the decision").await;
+        object.let_pushes_go(TOKEN);
+        let wrote = answered(asked).await.unwrap().remove(0).id;
+        let confirmed = |tool: &Opened| tool.steps.count("x: confirmed");
+        until(|| confirmed(&tool) == 1, "the word of its place").await;
+        assert_eq!(tool.steps.told.lock().unwrap().last(), Some(&vec![]));
+        assert!(tool.is_still().await, "the event does not read");
+        tool.broken.mends("x");
+        assert_eq!(tool.next().await, wrote);
+        assert!(tool.is_still().await, "an event came twice");
+        assert_eq!(confirmed(&tool), 1, "the word came twice");
+    });
+}
+
+/// The thing is aside for another host's event. The first own event names no
+/// thing, before its place and after it, and the second waits behind the
+/// other host's.
+#[test]
+fn own_events_whose_first_names_no_thing_past_its_place() {
+    with_object(|object, store, tasks| async move {
+        let mut tool = opened(&store, &tasks).await;
+        tool.broken.unread("here-x");
+        another(&object, "here-x", "x-1", "", "counted");
+        until(|| tool.failed() == [unread("here-x")], "the wait").await;
+        object.hold_pushes_of(TOKEN);
+        tool.broken.unknown("here-x");
+        let first = tool.counts("here-x").await;
+        until(|| tool.failed().len() == 2, "the first own event").await;
+        tool.broken.unknown(&first);
+        tool.broken.0.lock().unwrap().unknown.remove("here-x");
+        let second = tool.counts("here-x").await;
+        let other = tool.counts("here-y").await;
+        assert_eq!(tool.next().await, other, "the second own event is met");
+        object.let_pushes_go(TOKEN);
+        until(|| ordered(&object).len() == 4, "the order").await;
+        until(
+            || tool.steps.count("here-y: confirmed") == 1,
+            "the look at the last",
+        )
+        .await;
+        for name in ["here-x", &first] {
+            tool.broken.mends(name);
+        }
+        for id in ["x-1", &first, &second] {
+            assert_eq!(tool.next().await, id);
+        }
+        assert!(tool.is_still().await, "an event came twice");
     });
 }

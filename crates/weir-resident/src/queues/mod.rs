@@ -448,9 +448,10 @@ impl<D: Decide> Queues<D> {
     }
 
     /// Each event that stands from this call on, the host's own and other
-    /// writers', in the order that they stand within each thing, each once and
-    /// once the tables hold it. Where an event of a thing does not read, that
-    /// thing's come later than those of others. It gives no event that can still fall. A tool that takes the
+    /// writers', in the order that they stand within each thing and store, but
+    /// for an event that named no thing at first, each once and once the tables
+    /// hold it. Where an event of a thing does not read, that thing's come
+    /// later than those of others. It gives no event that can still fall. A tool that takes the
     /// feed first and then reads the tables misses nothing.
     pub fn feed(&self) -> Feed<D> {
         Feed(self.0.feed())

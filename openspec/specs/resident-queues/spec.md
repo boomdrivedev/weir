@@ -243,7 +243,7 @@ From the moment that the tables passed over a decision of a thing until its mess
 
 ### Requirement: A decision with no event waits for the events that it rests on
 
-Where a thing's events stand on sync and a decision writes nothing, weir SHALL look whether the state that it was decided on holds an event of the thing that the cloud has not ordered. Where it does, the answer, the refusal and each read of the decision SHALL wait until that event is ordered. Where that event fell, weir SHALL hand the message to the function again, on the state that the order left. Where the state holds none, weir SHALL wait for nothing.
+Where a thing's events stand on sync and a decision writes nothing, weir SHALL look whether the state that it was decided on holds an event of the thing that the cloud has not ordered. Where it does, the answer, the refusal and each read of the decision SHALL wait until that event is ordered. Where that event fell, weir SHALL hand the message to the function again, on the state that the order left. Where the state holds none, and no event that names no thing waits, weir SHALL wait for nothing.
 
 #### Scenario: A refusal that rests on an event that stands
 - **WHEN** the object holds the push of a request's event, a second request is refused because of that event, and the object then takes the push
@@ -287,7 +287,7 @@ As another writer's event comes first, LiveStore takes back the events that wait
 
 ### Requirement: A tool has one feed of the events that stood
 
-weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood within each thing. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. The tool SHALL need no poll.
+weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood within each thing and store, but for an event that named no thing at first. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. The tool SHALL need no poll.
 
 #### Scenario: Events of two writers
 - **WHEN** the object takes this host's event of a thing whose events stand on sync, and then gives another host's
@@ -331,7 +331,7 @@ Where the tool's words on an event of a thing fail, weir SHALL keep that thing a
 
 ### Requirement: An event that names no thing waits alone
 
-Where the tool's words on an event panic before they give its thing, weir SHALL keep that event alone aside, SHALL say its number in the log and no thing, and SHALL hold back no thing for it, not even its own. Once it reads, weir SHALL hand it on once: before the later events of its thing that are aside, and after those that were handed on. Before weir hands on an event that was aside, it SHALL try each earlier event that names no thing yet.
+Where the tool's words on an event panic before they give its thing, weir SHALL keep that event alone aside, SHALL say its number in the log, and SHALL hold back no thing for it, but for the decisions with no event that wait for its place. Once it reads, weir SHALL hand it on once, before the later events of its thing that are aside. Before weir hands on an event that was aside, it SHALL try each earlier one that names no thing yet.
 
 #### Scenario: An own event that panics before and after its place
 - **WHEN** the words on this host's event panic while it waits for the order and once it has its place, and then read
@@ -344,6 +344,10 @@ Where the tool's words on an event panic before they give its thing, weir SHALL 
 #### Scenario: Two events of one thing that both panic
 - **WHEN** the words on two events of one thing panic, the later one is to be tried first, and then both read
 - **THEN** they are handed on in their order
+
+#### Scenario: A first event that names no thing past its place
+- **WHEN** a thing is aside, the words on its next own event panic before and after its place, a second own event follows, and then all read
+- **THEN** the feed gives the three in their order, each once
 
 ### Requirement: The later events of a thing that is aside are kept in memory
 
@@ -379,11 +383,15 @@ Before each decision weir SHALL tell the state which events of the thing still w
 
 ### Requirement: The function is told that its host's events got their place
 
-Once events of a thing that this host wrote have their place in the cloud's order, weir SHALL hand the function a message of its own for it, with no event in it and a state that is not told of them, whether the thing's events stand on commit or on sync. It SHALL do so once for all that got their place together, and SHALL add none where one waits already. It SHALL NOT be news, which is of the outside alone. On a store with no backend, where no event waits, there SHALL be none.
+Once events of a thing that this host wrote have their place in the cloud's order, weir SHALL hand the function a message of its own for it, which is not news and holds no event, with a state that is not told of them. It SHALL do so on commit and on sync alike, once for all that got their place together, also where one does not read or its thing is aside, and SHALL add none where one waits. On a store with no backend there SHALL be none.
 
 #### Scenario: The place of one event
 - **WHEN** the object takes the push of a thing's one event, on commit or on sync
 - **THEN** the function gets that message of the thing once, with a state that is told of no event that waits
+
+#### Scenario: An event that names no thing
+- **WHEN** the words on an event that a decision wrote panic before and after its place
+- **THEN** the function gets that message of its thing once, though the event does not read
 
 #### Scenario: Three events at once
 - **WHEN** three events of a thing get their place together, and news of the thing came before

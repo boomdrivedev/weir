@@ -50,6 +50,8 @@ struct Met {
     /// Whether no look met it before, so that one that stands at its commit is
     /// still to be given to the feeds.
     new: bool,
+    /// Whether its thing is told that it got its place.
+    told: bool,
 }
 
 /// The tool's words on one event.
@@ -178,12 +180,14 @@ impl<D: Decide> Follower<D> {
                         && (aside.events.iter()).any(|met| !met.placed && met.own == Some(count))
                 };
                 let unread = self.aside.iter().position(unread);
+                let replaced = unread.and_then(|unread| self.aside[unread].events.front());
                 let met = Met {
                     event,
-                    at: self.met,
+                    at: replaced.map_or(self.met, |met| met.at),
                     own: own.then_some(count),
                     placed: true,
                     new: count > self.own_seen || unread.is_some(),
+                    told: false,
                 };
                 let known = own.then(|| (met.event.name.clone(), met.event.args.clone()));
                 self.takes(engine, met).await?;
@@ -213,6 +217,7 @@ impl<D: Decide> Follower<D> {
                 own: Some(count),
                 placed: false,
                 new: true,
+                told: false,
             };
             self.takes(engine, met).await?;
             self.own_seen = count;
@@ -225,17 +230,31 @@ impl<D: Decide> Follower<D> {
     }
 
     /// Hands on `met`, the newest event, or keeps it where its thing is aside
-    /// or it does not read.
-    async fn takes(&mut self, engine: &Arc<Engine<D>>, met: Met) -> Result<(), String> {
+    /// or it does not read. The thing of an own event that got its place is
+    /// told so all the same, as the function may hold off for it.
+    async fn takes(&mut self, engine: &Arc<Engine<D>>, mut met: Met) -> Result<(), String> {
         let known = known(engine, &met).await?;
         self.met += 1;
         let thing = match &known {
             Ok(None) => return Ok(()),
-            Ok(Some(known)) => Some(&known.thing),
-            Err(unknown) => unknown.thing.as_ref(),
+            Ok(Some(known)) => Some(known.thing.clone()),
+            Err(unknown) => unknown.thing.clone(),
         };
-        if let Some(aside) = self.of(thing) {
-            self.aside[aside].events.push_back(met);
+        if met.own.is_some() && met.placed {
+            let wrote = || {
+                let event = (met.event.name.clone(), met.event.args.clone());
+                let written = engine.state().written(&event);
+                written.map(|(thing, _)| thing)
+            };
+            if let Some(thing) = thing.clone().or_else(wrote) {
+                self.confirms(engine, thing);
+                met.told = true;
+            }
+        }
+        if let Some(aside) = self.of(thing.as_ref()) {
+            let events = &mut self.aside[aside].events;
+            let place = events.partition_point(|other| other.at < met.at);
+            events.insert(place, met);
             return Ok(());
         }
         match known {
@@ -252,6 +271,14 @@ impl<D: Decide> Follower<D> {
             }),
         }
         Ok(())
+    }
+
+    /// Has `thing` told as the look ends that events of it got their place.
+    fn confirms(&mut self, engine: &Engine<D>, thing: D::Thing) {
+        // With no backend no event ever waited.
+        if engine.store.syncs() && !self.confirmed.contains(&thing) {
+            self.confirmed.push(thing);
+        }
     }
 
     /// Where `thing` is aside.
@@ -362,8 +389,8 @@ impl<D: Decide> Follower<D> {
 
     /// Hands on `met`, of which the tool said `known`: to the feeds where it
     /// stood, and another writer's to its thing's queue. The thing of one of
-    /// the host's own that has its place is told so as the look ends. An event
-    /// of no thing is nobody's.
+    /// the host's own that has its place is told so, where nobody knew it
+    /// before. An event of no thing is nobody's.
     fn hands(&mut self, engine: &Arc<Engine<D>>, met: &Met, known: Option<Known<D>>) {
         let Some(Known {
             thing,
@@ -381,9 +408,8 @@ impl<D: Decide> Follower<D> {
         }
         if met.own.is_none() {
             engine.message(&thing, Message::Stored(event));
-        // With no backend no event ever waited.
-        } else if engine.store.syncs() && !self.confirmed.contains(&thing) {
-            self.confirmed.push(thing);
+        } else if !met.told {
+            self.confirms(engine, thing);
         }
     }
 }

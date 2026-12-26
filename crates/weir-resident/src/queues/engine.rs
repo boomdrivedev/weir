@@ -106,7 +106,7 @@ impl<D: Decide> State<D> {
 
     /// The thing of the event `known`, where the queues wrote it and it waits,
     /// and the tool's own event of it.
-    fn written(&self, known: &Known) -> Option<(D::Thing, D::Event)> {
+    pub(super) fn written(&self, known: &Known) -> Option<(D::Thing, D::Event)> {
         let mut written = self.written.iter();
         let (_, thing, event) = written.find(|(other, ..)| other == known)?;
         Some((thing.clone(), event.clone()))
