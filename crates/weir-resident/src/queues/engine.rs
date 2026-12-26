@@ -19,7 +19,7 @@ use super::{
 };
 use crate::check::{CheckedEvents, Unfit};
 use crate::settled::{Ahead, Known};
-use crate::store::{CommitError, Logged, OpenStore};
+use crate::store::{moved, CommitError, Logged, OpenStore};
 use crate::tasks::{Panicked, Tasks};
 
 /// How long after a failure its first new try comes. Each later one comes
@@ -86,9 +86,26 @@ pub(super) struct State<D: Decide> {
     late_reads: HashMap<Key<D>, Arc<AtomicBool>>,
     /// The tool's feeds, or none once the follower of the log has ended.
     feeds: Option<Vec<mpsc::UnboundedSender<Stood<D>>>>,
+    /// The events of requests that wrote to the host's own store alone, in
+    /// the order of their commits, until its leader holds them and the feeds
+    /// get them.
+    noted: VecDeque<(D::Thing, D::Event)>,
 }
 
 impl<D: Decide> State<D> {
+    /// Gives an event that stood to each of the tool's feeds.
+    fn gives(&mut self, thing: &D::Thing, event: &D::Event) {
+        if let Some(feeds) = &mut self.feeds {
+            feeds.retain(|feed| {
+                feed.send(Stood {
+                    thing: thing.clone(),
+                    event: event.clone(),
+                })
+                .is_ok()
+            });
+        }
+    }
+
     /// What each turn of `thing` rests on that came before `at` and waits for
     /// the order.
     fn unconfirmed_before(&self, thing: &D::Thing, at: At) -> Vec<Vec<D::Event>> {
@@ -400,6 +417,7 @@ impl<D: Decide> Engine<D> {
                 left: HashMap::new(),
                 late_reads: HashMap::new(),
                 feeds: Some(Vec::new()),
+                noted: VecDeque::new(),
             }),
             waits: Waits::default(),
             busy: Busy::default(),
@@ -743,7 +761,10 @@ impl<D: Decide> Engine<D> {
                         Step::WriteOnHost(_) | Step::Retry(_) | Step::Read(_) => None,
                     })
                     .collect();
-                if let Err((words, unheld)) = self.write(&turned.queued, checked).await {
+                if let Err((words, unheld)) = self
+                    .write(thing, &turned.queued, &written.decision, checked)
+                    .await
+                {
                     self.state().release(thing, &written.decision);
                     if unheld {
                         // The events may be written, and then the acts that
@@ -760,9 +781,6 @@ impl<D: Decide> Engine<D> {
                     self.failed(thing, turned.queued, words);
                     return None;
                 }
-                if turned.queued.request().is_some() && turned.last.is_none() {
-                    self.feeds_host(thing, &written.decision);
-                }
                 turned.answer = Ok(written.decision);
             }
         }
@@ -770,14 +788,47 @@ impl<D: Decide> Engine<D> {
         None
     }
 
-    /// Gives the feeds the events of `decision`, of a request that wrote to
-    /// the host's own store alone. They stand at that write, also where the
-    /// request is then decided again, and the follower reads the thing's own
-    /// store, so nothing else would give them.
-    fn feeds_host(&self, thing: &D::Thing, decision: &Decision<D>) {
-        for event in decision.events() {
-            self.feeds(thing, event);
+    /// Gives the feeds each event that is noted, at once where the leader of
+    /// `host` holds them all, and else once it does, also where their request
+    /// has failed by then. The follower reads the thing's own store, so
+    /// nothing else would give them.
+    fn feeds_noted(self: &Arc<Self>, host: &Arc<OpenStore>) {
+        if self.gives_noted(host) {
+            return;
         }
+        let (engine, host) = (self.clone(), host.clone());
+        self.spawn(async move {
+            let ending = host.ending();
+            let mut moves = host.moves();
+            loop {
+                moves.borrow_and_update();
+                if engine.gives_noted(&host) {
+                    return;
+                }
+                tokio::select! {
+                    () = engine.tasks.token().cancelled() => return,
+                    () = ending.cancelled() => return,
+                    () = moved(&mut moves) => {}
+                }
+            }
+        });
+    }
+
+    /// Gives the feeds each event that is noted, or answers no where the
+    /// leader of `host` may not hold one yet. An event is noted once the
+    /// session has it, and this asks under the lock, so where none waits, the
+    /// leader holds each.
+    fn gives_noted(&self, host: &OpenStore) -> bool {
+        let mut state = self.state();
+        match host.session_waits() {
+            Ok(true) => return false,
+            Ok(false) => {}
+            Err(_) => return true,
+        }
+        while let Some((thing, event)) = state.noted.pop_front() {
+            state.gives(&thing, &event);
+        }
+        true
     }
 
     /// Queues each of `acts` that `recover` has not handed over yet, after it
@@ -826,10 +877,16 @@ impl<D: Decide> Engine<D> {
         Ok(Checks { host, own })
     }
 
-    /// Writes a decision's events, those for the host's store first. Gives
-    /// the words of why it failed, and whether the thing's store may hold
-    /// them all the same.
-    async fn write(&self, queued: &Queued<D>, checked: Checks<'_>) -> Result<(), (String, bool)> {
+    /// Writes the events of the `decision` on `queued`, those for the host's
+    /// store first. Gives the words of why it failed, and whether the thing's
+    /// store may hold them all the same.
+    async fn write(
+        self: &Arc<Self>,
+        thing: &D::Thing,
+        queued: &Queued<D>,
+        decision: &Decision<D>,
+        checked: Checks<'_>,
+    ) -> Result<(), (String, bool)> {
         let Checks { host, own } = checked;
         if host.is_none() && own.is_none() {
             return Ok(());
@@ -840,9 +897,19 @@ impl<D: Decide> Engine<D> {
             self.probe.at(StopPoint::BeforeCommit).await;
         }
         if let Some(host) = host {
-            host.write()
-                .await
-                .map_err(|error| (error.to_string(), false))?;
+            let noted = own.is_none() && queued.request().is_some();
+            let written = host.write_and(|| {
+                if noted {
+                    let events = decision.events().cloned();
+                    let noted = events.map(|event| (thing.clone(), event));
+                    self.state().noted.extend(noted);
+                }
+            });
+            let written = written.await;
+            if let Some(host) = self.host.as_ref().filter(|_| noted) {
+                self.feeds_noted(host);
+            }
+            written.map_err(|error| (error.to_string(), false))?;
         }
         let Some(own) = own else {
             return Ok(());
@@ -960,8 +1027,8 @@ impl<D: Decide> Engine<D> {
     ///
     /// A decision that writes to the host's own store alone starts nothing, so
     /// it passes. The function decides a repeat of it again, on a state that
-    /// holds the first write, so the second changes nothing, as
-    /// [`Decision::write_on_host`] asks of the tool.
+    /// holds the first write where [`Records::state`] reads that store, so the
+    /// second changes nothing, as [`Decision::write_on_host`] asks of the tool.
     fn is_of(&self, decision: &Decision<D>, id: &str) -> Result<(), String> {
         let holds = |event| self.records.cause(event).as_deref() == Some(id);
         if !decision.events().all(holds) {
@@ -1025,7 +1092,10 @@ impl<D: Decide> Engine<D> {
     /// One look at the state of `thing`, or none where it has to look again:
     /// where the tables were torn ([`Engine::untorn`]), and where they hold the
     /// events of the request `asked` and the leader may not, since a stop
-    /// would still lose those. `read` gets a state that is whole, and once.
+    /// would still lose those. The state of a request can hold what an earlier
+    /// ask of it wrote to the host's own store alone, so there it looks again
+    /// too while that store's leader may lack an event. `read` gets a state
+    /// that is whole, and once.
     fn looks<T>(
         &self,
         thing: &D::Thing,
@@ -1072,6 +1142,11 @@ impl<D: Decide> Engine<D> {
         // holds them.
         if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
             return Ok(None);
+        }
+        if let Some(host) = self.host.as_ref().filter(|_| asked.is_some()) {
+            if host.session_waits().map_err(|_| shut())? {
+                return Ok(None);
+            }
         }
         Ok(Some(Looked {
             found: read(self, &state, &applied, answered)?,
@@ -1287,15 +1362,7 @@ impl<D: Decide> Engine<D> {
 
     /// Gives `stood` to each of the tool's feeds.
     pub(super) fn feeds(&self, thing: &D::Thing, event: &D::Event) {
-        if let Some(feeds) = &mut self.state().feeds {
-            feeds.retain(|feed| {
-                feed.send(Stood {
-                    thing: thing.clone(),
-                    event: event.clone(),
-                })
-                .is_ok()
-            });
-        }
+        self.state().gives(thing, event);
     }
 
     /// A new feed, which ends at once where the queues have stopped.

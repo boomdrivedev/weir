@@ -1,9 +1,12 @@
 //! A request may write to the host's own store alone, which says something of
 //! this computer and starts nothing (resident-queues).
 
+use super::super::commit::hold_database;
 use super::both_stores::{hosts, with_host};
 use super::*;
 use crate::kit::{self, Setup};
+use crate::queues::Unanswered;
+use crate::store::Fault;
 
 /// What reads a thing's steps from both stores, the host's first, as a tool
 /// does that decides on what it wrote to the host's.
@@ -54,16 +57,37 @@ impl Records<Steps> for BothRecords {
     }
 }
 
-/// A tool that decides on the steps of both stores, and its host's store.
-async fn on_both(kit: &Kit) -> (Tool, Arc<OpenStore>) {
-    let host = hosts(kit).await;
+/// A tool that decides on the steps of `store` and of `host`.
+async fn reads_both(store: &Arc<OpenStore>, host: &Arc<OpenStore>, tasks: &Tasks) -> Tool {
     let stores = Stores {
-        store: kits(kit).await,
+        store: store.clone(),
         host: Some(host.clone()),
     };
     let records = BothRecords { host: host.clone() };
-    let tool = Tool::reading(stores, records, Steps::default(), vec![], kit.tasks()).await;
-    (tool, host)
+    Tool::reading(stores, records, Steps::default(), vec![], tasks).await
+}
+
+/// A tool that decides on the steps of both stores, and its host's store.
+async fn on_both(kit: &Kit) -> (Tool, Arc<OpenStore>) {
+    let (store, host) = (kits(kit).await, hosts(kit).await);
+    (reads_both(&store, &host, kit.tasks()).await, host)
+}
+
+/// Runs `test` on a real clock, with a thing's store, a host's store and
+/// tasks.
+fn with_stores<F>(test: impl FnOnce(Arc<OpenStore>, Arc<OpenStore>, Tasks) -> F)
+where
+    F: std::future::Future<Output = ()>,
+{
+    let root = tempfile::tempdir().unwrap();
+    with_object(|_, store, tasks| async move {
+        let folders = folders(root.path());
+        let opening = Opening::new(&folders, "host", "local", schema(), spoken(), build());
+        let host = open(opening, &TaskTracker::new(), CancellationToken::new()).await;
+        let host = Arc::new(host.unwrap());
+        test(store, host.clone(), tasks).await;
+        host.shut().await.unwrap();
+    });
 }
 
 /// The request to note that the agent exited.
@@ -146,5 +170,73 @@ fn a_read_or_a_retry_with_an_event_of_the_hosts_store_alone() {
         assert!(tool.no_run(), "the read ran");
         assert!(tool.checks.try_recv().is_err(), "the retry began");
         assert_eq!(host.head().unwrap().size, 0);
+    });
+}
+
+/// The host's tables hold the first ask's event and its leader does not, so a
+/// stop could still lose it.
+#[test]
+fn a_repeat_before_the_hosts_leader_holds_the_event() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        let release = hold_database(host.leader().unwrap());
+        *host.fault.lock().unwrap() = Some(Fault::Unwritten);
+        let first = tool.answers_as("here-a", "look-1", exited());
+        let words = failed(answered(first).await);
+        assert!(words.contains("did not hold the commit"), "{words}");
+        *host.fault.lock().unwrap() = None;
+        assert_eq!(steps(&host, "here-a"), [step("fact", "exited")]);
+        let again = tool.answers_as("here-a", "look-1", exited());
+        tokio::time::sleep(HELD).await;
+        assert!(!again.is_finished(), "it is told that the event stands");
+        tool.stop().await;
+        assert_eq!(answered(again).await, Err(Unanswered::Stopped));
+        drop(release);
+        let tool = reads_both(&store, &host, &tasks).await;
+        let again = tool.answers_as("here-a", "look-1", exited());
+        assert_eq!(answered(again).await, Ok(vec![]));
+        assert!(!host.session_waits().unwrap(), "the leader holds it");
+        assert_eq!(host.head().unwrap().size, 1);
+    });
+}
+
+#[test]
+fn the_feed_gives_an_event_that_the_hosts_leader_holds_late() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        let mut feed = tool.queues.feed();
+        let release = hold_database(host.leader().unwrap());
+        *host.fault.lock().unwrap() = Some(Fault::Unwritten);
+        failed(answered(tool.answers("here-a", exited())).await);
+        *host.fault.lock().unwrap() = None;
+        assert!(
+            tokio::time::timeout(HELD, feed.next()).await.is_err(),
+            "a stop would still lose the event"
+        );
+        let later = tool.answers("here-b", exited());
+        drop(release);
+        answered(later).await.unwrap();
+        for thing in ["here-a", "here-b"] {
+            let stood = tokio::time::timeout(STEP, feed.next()).await;
+            let stood = stood.expect("the feed gives it").expect("the queues run");
+            assert_eq!(stood.thing, thing);
+            assert_eq!(stood.event.id, first_step(&host, thing));
+        }
+        tool.stop().await;
+        assert!(feed.next().await.is_none(), "an event came twice");
+    });
+}
+
+#[test]
+fn the_hosts_store_refuses() {
+    kit::run(Setup::default(), |kit| async move {
+        let (tool, host) = on_both(&kit).await;
+        let mut feed = tool.queues.feed();
+        *host.fault.lock().unwrap() = Some(Fault::Busy);
+        let words = failed(tool.ask("here-a", exited()).await);
+        assert!(words.contains("still writing another commit"), "{words}");
+        assert_eq!(steps(&host, "here-a"), []);
+        tool.stop().await;
+        assert!(feed.next().await.is_none(), "the feed gives it");
     });
 }

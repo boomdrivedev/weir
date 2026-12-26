@@ -287,7 +287,7 @@ As another writer's event comes first, LiveStore takes back the events that wait
 
 ### Requirement: A tool has one feed of the events that stood
 
-weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, the host's own and other writers' alike, in the order that they stood. It SHALL give each event once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing whose events stand on sync, nor one that the tables passed over. Of the host's own store, it SHALL give the events of each request that wrote there alone. The tool SHALL need no poll.
+weir SHALL give a tool one feed of each event that stood from the time that the tool took it, with its thing, this host's and other writers' alike, in the order that they stood within each store alone. It SHALL give each once, and only once the tables hold it. It SHALL never give an event that waits for the order of a thing on sync, nor one that the tables passed over. Of the host's own store, it SHALL give the events of each request that wrote there alone. The tool SHALL need no poll.
 
 #### Scenario: Events of two writers
 - **WHEN** the object takes this host's event of a thing whose events stand on sync, and then gives another host's
@@ -304,6 +304,10 @@ weir SHALL give a tool one feed of each event that stood from the time that the 
 #### Scenario: An event of the host's store alone
 - **WHEN** a request's decision writes to the host's own store alone
 - **THEN** the feed gives the event once
+
+#### Scenario: An event that the host's leader holds late
+- **WHEN** such a request fails since the host's leader did not write its event in time, and the leader writes it later
+- **THEN** the feed gives the event once, after the leader holds it and before each later event of that store
 
 ### Requirement: Another writer's event wakes its thing's queue
 
@@ -431,7 +435,7 @@ A caller SHALL give each request an id, which stands for its cause and stays the
 
 ### Requirement: What a request starts is known by an event
 
-Where a decision of a request runs an act or asks for a retry or a read, it SHALL also write an event to the thing's own store. Where it does not, the turn SHALL fail with nothing written and nothing started, since a repeat could not be known. A decision MAY write to the host's own store alone. The function SHALL decide a repeat of that request again, on a state that holds the first write, so the tool keys the write by what makes a second change nothing.
+Where a decision of a request runs an act or asks for a retry or a read, it SHALL also write an event to the thing's own store. Where it does not, the turn SHALL fail with nothing written and nothing started, since a repeat could not be known. A decision MAY write to the host's own store alone. The function SHALL decide a repeat of that request again, on the state, in which the tool reads that write, so it keys the write by what makes a second change nothing.
 
 #### Scenario: A read with no event
 - **WHEN** the function answers a request with a read alone
@@ -448,6 +452,10 @@ Where a decision of a request runs an act or asks for a retry or a read, it SHAL
 #### Scenario: A repeat of a request that wrote to the host's store alone
 - **WHEN** that request comes again with the same id, and the function writes nothing where the state holds the fact
 - **THEN** the caller gets an answer with no event, and the host's store holds no new event
+
+#### Scenario: A repeat before the host's leader holds the event
+- **WHEN** that request fails since the host's leader did not write its event in time, and comes again with the same id
+- **THEN** the repeat is answered only once the leader holds the event, and is told of the stop where the queues stop first
 
 #### Scenario: A decision with nothing in it
 - **WHEN** the function answers a request with no event and no act
