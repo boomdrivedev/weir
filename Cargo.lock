@@ -3912,6 +3912,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
+ "proptest",
  "serde",
  "serde_json",
  "serde_json_canonicalizer",
