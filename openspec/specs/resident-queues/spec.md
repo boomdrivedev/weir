@@ -623,7 +623,7 @@ Where a request was refused, failed, or was answered with no event, the thing's 
 
 ### Requirement: A request waits for the host's leader only for its own thing
 
-Where a request's id has no event in the thing's own store, and the leader of the host's own store may lack an event that the queues wrote there for that thing, or one that waited there as the queues opened, weir SHALL decide the request only once the leader holds that event. Where that leader has stopped, LiveStore has shut that store by itself (resident-ends), or the leader still may lack the event after 30 seconds, the request SHALL fail with words that say so. No request SHALL wait for an event that these queues wrote there for another thing.
+Where a request's id has no event in the thing's own store, and the leader of the host's own store may lack an event that the queues wrote there for that thing, or one that waited there as the queues opened, weir SHALL decide the request only once the leader holds that event. No request SHALL wait for an event that these queues wrote there for another thing.
 
 #### Scenario: A repeat before the host's leader holds the event
 - **WHEN** a request that writes to the host's own store alone fails since the host's leader did not write its event in time, and comes again with the same id
@@ -632,6 +632,14 @@ Where a request's id has no event in the thing's own store, and the leader of th
 #### Scenario: Queues that open while an event waits
 - **WHEN** queues stop while the host's leader lacks such an event, others open on the same open stores, and the request comes to them with the same id
 - **THEN** it is answered only once the leader holds the event
+
+#### Scenario: An event of another thing waits
+- **WHEN** the host's leader lacks an event of the thing `a`, and a request of the thing `b` comes
+- **THEN** the request of `b` is answered while the event of `a` still waits
+
+### Requirement: A wait for the host's leader ends
+
+Where the leader for which a request waits so has stopped, LiveStore has shut that store by itself (resident-ends), or the leader still may lack the event after 30 seconds, the request SHALL fail with words that say so.
 
 #### Scenario: A repeat after the host's leader stopped
 - **WHEN** the host's leader stops while it lacks such an event, the request comes again, and the end of an act of the thing comes after it
@@ -644,10 +652,6 @@ Where a request's id has no event in the thing's own store, and the leader of th
 #### Scenario: A leader of the host's store that never holds the event
 - **WHEN** the leader of the host's store never writes such an event, that store's session lives, and the request comes again
 - **THEN** after 30 seconds the caller gets a failure that says that the leader did not hold the commit in that time
-
-#### Scenario: An event of another thing waits
-- **WHEN** the host's leader lacks an event of the thing `a`, and a request of the thing `b` comes
-- **THEN** the request of `b` is answered while the event of `a` still waits
 
 ### Requirement: The refusal of a second begin is true of the act
 
