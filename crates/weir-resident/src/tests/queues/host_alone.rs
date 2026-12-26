@@ -132,6 +132,25 @@ fn the_same_request_again() {
     });
 }
 
+/// The cloud never orders an event of the host's own store, so only one of the
+/// thing's own store waits for its place and gets it.
+#[test]
+fn no_event_of_the_hosts_store_waits_for_the_order() {
+    with_stores(|store, host, tasks| async move {
+        let tool = reads_both(&store, &host, &tasks).await;
+        answered(tool.answers("here-a", exited())).await.unwrap();
+        tokio::time::sleep(HELD).await;
+        let confirmed = || tool.steps.count("here-a: confirmed");
+        assert_eq!(confirmed(), 0, "the host's event got a place");
+        answered(tool.answers("here-a", Ask::Count)).await.unwrap();
+        until(|| confirmed() == 1, "the place of the count").await;
+        tokio::time::sleep(HELD).await;
+        assert_eq!(confirmed(), 1);
+        let told = tool.steps.told.lock().unwrap().concat();
+        assert!(!told.contains(&first_step(&host, "here-a")));
+    });
+}
+
 /// Both are queued before the first is decided, so the second turn follows
 /// the first at once.
 #[test]

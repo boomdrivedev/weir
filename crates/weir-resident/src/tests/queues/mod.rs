@@ -41,6 +41,7 @@ use crate::tasks::Tasks;
 
 mod act;
 mod any;
+mod aside;
 mod both_stores;
 mod cause;
 mod feed;
@@ -61,6 +62,7 @@ mod retry;
 mod stop;
 mod stored;
 mod timeout;
+mod told;
 mod turn;
 mod unfinished;
 mod whole;
@@ -246,6 +248,9 @@ fn act(id: &str) -> Act<Job> {
 #[derive(Clone, Default)]
 struct Steps {
     seen: Arc<Mutex<Vec<String>>>,
+    /// The ids of the steps that the state said wait for the order, for each
+    /// of those messages.
+    told: Arc<Mutex<Vec<Vec<String>>>>,
     /// Whether it asks for a retry of an unfinished act, and of one that
     /// timed out.
     retries: bool,
@@ -259,6 +264,8 @@ struct Steps {
 /// What a thing's steps give.
 struct State {
     steps: Vec<Stepped>,
+    /// The ids of those that weir says still wait for the order.
+    waiting: Vec<String>,
 }
 
 impl State {
@@ -320,6 +327,14 @@ impl Steps {
         self.seen.lock().unwrap().clone()
     }
 
+    /// [`Steps::seen`], but for the word that the host's own events got their
+    /// place, which comes at a moment of the order's.
+    fn seen_but_confirmed(&self) -> Vec<String> {
+        let mut seen = self.seen();
+        seen.retain(|words| !words.ends_with(": confirmed"));
+        seen
+    }
+
     /// How many messages it got whose words are `words`.
     fn count(&self, words: &str) -> usize {
         self.seen().iter().filter(|seen| *seen == words).count()
@@ -366,8 +381,10 @@ impl Decide for Steps {
                 format!("stored {}, held {held}", step.id)
             }
             Message::News => "news".to_string(),
+            Message::EventsConfirmed => "confirmed".to_string(),
         };
         let words = format!("{thing}: {words}");
+        self.told.lock().unwrap().push(state.waiting.clone());
         self.seen.lock().unwrap().push(words.clone());
         let again = self.count(&words) > 1;
         let request = match message {
@@ -482,12 +499,19 @@ impl Decide for Steps {
             }
             Message::Unfinished(act) if self.retries => decision.retry(act.clone()),
             Message::News if self.reads => decision.read(super::queues::act("read")),
-            Message::Unfinished(_) | Message::Stored(_) | Message::News => decision,
+            Message::Unfinished(_)
+            | Message::Stored(_)
+            | Message::News
+            | Message::EventsConfirmed => decision,
         })
     }
 
     fn unfinished(&self, state: &State) -> Vec<Act<Job>> {
         state.open().map(|step| act(&step.act)).collect()
+    }
+
+    fn still_wait(&self, state: &mut State, waiting: Vec<Stepped>) {
+        state.waiting = waiting.into_iter().map(|step| step.id).collect();
     }
 }
 
@@ -534,6 +558,7 @@ impl Records<Steps> for StepRecords {
         )?;
         Ok(State {
             steps: steps_of(rows),
+            waiting: Vec::new(),
         })
     }
 

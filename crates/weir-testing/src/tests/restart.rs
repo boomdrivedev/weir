@@ -171,7 +171,7 @@ impl Decide for Small {
             Message::Unfinished(act) => decision.retry(act.clone()),
             Message::News if self.wrong == Wrong::IgnoresNews => decision,
             Message::News => decision.read(act("look", Job::Look)),
-            Message::Stored(_) => decision,
+            Message::Stored(_) | Message::EventsConfirmed => decision,
         })
     }
 

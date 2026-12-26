@@ -1615,8 +1615,7 @@ impl OpenStore {
         self.led().map(|(_, leader)| leader.shutdown_cause())
     }
 
-    /// The words of a wait for the leader that lasted [`HELD_WITHIN`], which a
-    /// request of the queues waits at most.
+    /// The words of a wait for the leader that lasted [`HELD_WITHIN`].
     pub(crate) fn unheld(&self) -> CommitError {
         CommitError::Unheld {
             store: self.id.clone(),
@@ -1973,8 +1972,8 @@ impl OpenStore {
         Ok(pushed.into_iter().map(|number| number.global).collect())
     }
 
-    /// The time in which a caller's commit is answered, and a request of the
-    /// queues that waits for the leader: [`HELD_WITHIN`].
+    /// The time in which a caller's commit is answered, and the bound of a wait
+    /// of the queues for the leader, where that has one: [`HELD_WITHIN`].
     pub(crate) fn answered_within(&self) -> Duration {
         #[cfg(test)]
         return self.answered_within;

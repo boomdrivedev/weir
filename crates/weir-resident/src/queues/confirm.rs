@@ -22,26 +22,50 @@ pub(super) struct Turned<D: Decide> {
     /// Whether the thing's events stand only on sync, on a store that syncs.
     pub(super) on_sync: bool,
     /// The events that the state held and that waited for their place.
-    pub(super) rests: Vec<(Known, D::Event)>,
+    pub(super) rests: Vec<Rest<D>>,
     /// Its places on the list of what waits.
     pub(super) waits: Vec<Waited<D::Thing>>,
 }
 
+/// An event that waits for its place and that a turn's state held, as the
+/// store knows it, and the tool's own event of it. There is none of one whose
+/// thing nobody can tell, which can be any thing's.
+pub(super) type Rest<D> = (Known, Option<<D as Decide>::Event>);
+
+/// What must stand before the answer of a turn.
+pub(super) struct RestsOn<D: Decide> {
+    /// The last event, as the store knows it.
+    last: Known,
+    /// Each one that the tables must have applied.
+    pub(super) events: Vec<D::Event>,
+    /// Each one of which nobody can tell whether the tables applied it. Once
+    /// they have their place the turn is made again, on what the order left.
+    pub(super) untold: Vec<Known>,
+}
+
 impl<D: Decide> Turned<D> {
-    /// What must stand before its answer: the last event as the store knows
-    /// it, and each one that the tables must have applied. A turn that wrote
-    /// asks for its own events alone, as each names the write that it was
-    /// decided on.
-    pub(super) fn rests_on(&self) -> Option<(Known, Vec<D::Event>)> {
+    /// What must stand before its answer. A turn that wrote asks for its own
+    /// events alone, as each names the write that it was decided on.
+    pub(super) fn rests_on(&self) -> Option<RestsOn<D>> {
         if !self.on_sync {
             return None;
         }
         match (&self.last, self.rests.last()) {
-            (Some(last), _) => Some((last.clone(), self.events.clone())),
-            (None, Some((last, _))) => Some((
-                last.clone(),
-                self.rests.iter().map(|(_, event)| event.clone()).collect(),
-            )),
+            (Some(last), _) => Some(RestsOn {
+                last: last.clone(),
+                events: self.events.clone(),
+                untold: Vec::new(),
+            }),
+            (None, Some((last, _))) => Some(RestsOn {
+                last: last.clone(),
+                events: (self.rests.iter())
+                    .filter_map(|(_, event)| event.clone())
+                    .collect(),
+                untold: (self.rests.iter())
+                    .filter(|(_, event)| event.is_none())
+                    .map(|(known, _)| known.clone())
+                    .collect(),
+            }),
             (None, None) => None,
         }
     }
@@ -53,6 +77,9 @@ impl<D: Decide> Engine<D> {
     pub(super) fn confirm(self: &Arc<Self>, thing: &D::Thing, mut turned: Turned<D>) {
         if turned.rests_on().is_none() {
             return self.conclude(thing, turned);
+        }
+        if self.state().holds_wake(thing, &turned) {
+            return;
         }
         let act = turned.queued.act().map(|act| act.id());
         let mut waits = vec![self.waits.add(Some(thing), act, Why::Order)];
@@ -127,19 +154,23 @@ impl<D: Decide> Engine<D> {
         }
     }
 
-    /// Whether the tables applied `events`, once the last of them, `last`, has
-    /// its place, or none where the store shut first.
+    /// Whether all that a turn rests on stands, once the last of it has its
+    /// place, or none where the store shut first. What nobody can tell of does
+    /// not.
     async fn applied(
         self: &Arc<Self>,
         thing: &D::Thing,
-        (last, events): (Known, Vec<D::Event>),
+        rests_on: RestsOn<D>,
     ) -> Option<Result<bool, String>> {
-        self.store.settles(&last).await.ok()?;
-        Some(self.asks_applied(thing, events).await)
+        self.store.settles(&rests_on.last).await.ok()?;
+        if !rests_on.untold.is_empty() {
+            return Some(Ok(false));
+        }
+        Some(self.asks_applied(thing, rests_on.events).await)
     }
 
     /// Whether the tables applied `events` of `thing`, as the tool says.
-    pub(super) async fn asks_applied(
+    async fn asks_applied(
         self: &Arc<Self>,
         thing: &D::Thing,
         events: Vec<D::Event>,
