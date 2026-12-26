@@ -10,7 +10,7 @@
 //! the tables pass over one whose last step is not the thing's last.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -35,7 +35,7 @@ use crate::queues::{
     Act, Acts, Checked, Confirm, Decide, Decision, End, Limit, Message, Permit, Queues, Records,
     Running, Stores, Tables, Waiting,
 };
-use crate::store::{open, Logged, OpenStore, Opening};
+use crate::store::{open, Logged, OpenStore, Opening, HELD_WITHIN};
 use crate::sync::{Given, Tokens};
 use crate::tasks::Tasks;
 
@@ -47,6 +47,7 @@ mod cause;
 mod closed;
 mod feed;
 mod hang;
+mod host_alone;
 mod kit;
 mod limit;
 mod news;
@@ -103,7 +104,17 @@ struct Stepped {
 /// order. A step written again under its own id takes the place of the first,
 /// as a store of a host keeps the last write of a request.
 fn schema() -> SchemaBuilder {
+    schema_whose_leader(Ok)
+}
+
+/// [`schema`], whose tables get what `leader` makes of a step where the leader
+/// applies it. The session makes the first call for an event, and the leader
+/// the second.
+fn schema_whose_leader(
+    leader: impl Fn(Stepped) -> Result<Stepped, MaterializeError> + Send + Sync + 'static,
+) -> SchemaBuilder {
     let text = |text: String| SqlValue::Text(text);
+    let calls = AtomicUsize::new(0);
     Schema::builder()
         .table(
             Table::new("steps")
@@ -116,11 +127,13 @@ fn schema() -> SchemaBuilder {
                 .column(Column::integer("place")),
         )
         .materialize::<Stepped, _>(move |step, _| {
+            let of_leader = calls.fetch_add(1, Ordering::Relaxed) > 0;
+            let step = if of_leader { leader(step)? } else { step };
             let of_here = here(&step.thing);
             if step.kind == "breaks" {
                 return Err(MaterializeError::Other("the step breaks".to_string()));
             }
-            Ok::<_, MaterializeError>(SqlStatement::new(
+            Ok(SqlStatement::new(
                 r#"insert or replace into "steps"
                        ("id", "thing", "kind", "act", "words", "request", "place")
                    select ?1, ?2, ?3, ?4, ?5, ?8,
@@ -140,6 +153,16 @@ fn schema() -> SchemaBuilder {
                 ],
             ))
         })
+}
+
+/// [`schema`], whose leader makes other rows of the first event than the
+/// session did. LiveStore then shuts the session, which keeps the event as
+/// waiting, and ends the leader with no cause.
+fn schema_that_shuts_its_session() -> SchemaBuilder {
+    schema_whose_leader(|step| {
+        let words = "other words".to_string();
+        Ok(Stepped { words, ..step })
+    })
 }
 
 /// Whether the events of `thing` stand on commit.
@@ -195,6 +218,13 @@ enum Ask {
     /// To begin the act with these words, with a fact of the host's own
     /// store.
     SayOnHost(Act<Job>, String),
+    /// To have these words stand in the host's own store alone, which writes
+    /// nothing where the state holds them.
+    Note(String),
+    /// To run the read, with a fact of the host's own store alone.
+    NoteAndRead(Act<Job>),
+    /// To retry the act, with a fact of the host's own store alone.
+    NoteAndRetry(Act<Job>),
     /// To count, with an event that does not hold the request's id.
     Forget,
     /// To withdraw, whatever runs.
@@ -350,6 +380,7 @@ impl Decide for Steps {
                 Ask::Retry(act) => format!("retry {}", act.id()),
                 Ask::Read(act) | Ask::ReadAlone(act) => format!("read {}", act.id()),
                 Ask::Say(_) => "say".to_string(),
+                Ask::Note(_) | Ask::NoteAndRead(_) | Ask::NoteAndRetry(_) => "note".to_string(),
                 Ask::Withdraw => "withdraw".to_string(),
                 Ask::Break => "break".to_string(),
             },
@@ -444,6 +475,14 @@ impl Decide for Steps {
                         ..step("fact", act.id(), "")
                     })
                     .begin(step("began", act.id(), words), act.clone()),
+                Ask::Note(words) if state.steps.iter().any(|step| step.words == *words) => decision,
+                Ask::Note(words) => decision.write_on_host(step("fact", "", words)),
+                Ask::NoteAndRead(act) => decision
+                    .write_on_host(step("fact", act.id(), ""))
+                    .read(act.clone()),
+                Ask::NoteAndRetry(act) => decision
+                    .write_on_host(step("fact", act.id(), ""))
+                    .retry(act.clone()),
                 Ask::Forget => decision.write(Stepped {
                     request: String::new(),
                     ..step("counted", "", "")
@@ -682,6 +721,17 @@ struct Tool {
 impl Tool {
     /// The queues of `steps` on `store`, on a scope of `tasks`.
     async fn open(stores: Stores, steps: Steps, limits: Vec<Limit>, tasks: &Tasks) -> Tool {
+        Tool::reading(stores, StepRecords, steps, limits, tasks).await
+    }
+
+    /// [`Tool::open`] with `records` to read the things.
+    async fn reading(
+        stores: Stores,
+        records: impl Records<Steps>,
+        steps: Steps,
+        limits: Vec<Limit>,
+        tasks: &Tasks,
+    ) -> Tool {
         let (runs_to, runs) = mpsc::unbounded_channel();
         let (checks_to, checks) = mpsc::unbounded_channel();
         let tasks = tasks.scope();
@@ -690,7 +740,7 @@ impl Tool {
             runs: runs_to,
             checks: checks_to,
         };
-        let queues = Queues::open(stores, steps.clone(), StepRecords, hands, limits, &tasks)
+        let queues = Queues::open(stores, steps.clone(), records, hands, limits, &tasks)
             .await
             .expect("the queues open");
         Tool {

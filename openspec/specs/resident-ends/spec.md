@@ -135,7 +135,7 @@ Where LiveStore shuts an open store by itself, as where a materializer of it fai
 
 ### Requirement: A closed store ends its turns and its requests at once
 
-Once weir has shut such a store, each request of its queues that waits, and each new one, SHALL fail at once with words that name the store, LiveStore's cause and that the store stays closed until the resident starts again. weir SHALL try no message of it again. A turn that has to write to a closed store of the host SHALL end so too, as SHALL a repeat of a request that was answered before. A turn that does not need that store SHALL go on.
+Once weir has shut such a store, each request of its queues that waits, and each new one, SHALL fail at once with words that name the store, LiveStore's cause and that the store stays closed until the resident starts again. weir SHALL try no message of it again. A turn that has to write to a closed store of the host SHALL end so too, as SHALL a repeat of a request that was answered before. A turn that does not need that store SHALL go on. Where the tool reads the host's store for a thing's state, each turn of the thing needs it.
 
 #### Scenario: Requests to the closed store
 - **WHEN** a request waits for its event's place in the cloud's order, the store closes by itself, and a second request comes
@@ -144,6 +144,10 @@ Once weir has shut such a store, each request of its queues that waits, and each
 #### Scenario: A closed store of the host
 - **WHEN** the host's own store closes by itself while an act of a thing runs, and the act ends
 - **THEN** the end is recorded in the thing's store, a request that writes to the thing's store alone gets its events, and one that writes to the host's store fails with the words of that store
+
+#### Scenario: A repeat of an answer from both stores
+- **WHEN** a request got an event of each store, the host's own store closes by itself, and the request comes again with the same id
+- **THEN** it fails with the words of that store, and does not get the thing's event alone
 
 ### Requirement: A closed store has one line in the log
 

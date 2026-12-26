@@ -73,23 +73,42 @@ fn one_of_two_stores_closes_by_itself() {
     });
 }
 
+/// Has LiveStore shut `store` by itself.
+async fn breaks(store: &OpenStore) {
+    let breaks = Stepped {
+        id: "breaks".to_string(),
+        thing: "here".to_string(),
+        after: String::new(),
+        kind: "breaks".to_string(),
+        act: String::new(),
+        words: String::new(),
+        request: String::new(),
+    };
+    store.commit(vec![breaks.into()]).await.unwrap_err();
+    store.closes().await;
+}
+
+/// The thing's own store alone would give the caller half of the answer.
+#[test]
+fn a_repeat_of_an_answer_from_both_stores() {
+    kit::run(Setup::default(), |kit| async move {
+        let (mut tool, host) = with_host(&kit).await;
+        let press = || tool.ask_as("a", "press-1", Ask::BeginOnHost(act("push-1")));
+        assert_eq!(press().await.unwrap().len(), 2);
+        breaks(&host).await;
+        let words = failed(press().await);
+        assert!(says(&words, host.id()), "{words}");
+        tool.run().await.done("pushed");
+    });
+}
+
 #[test]
 fn the_hosts_store_closes_by_itself() {
     kit::run(Setup::default(), |kit| async move {
         let (mut tool, host) = with_host(&kit).await;
         tool.ask("here", Ask::Begin(act("push-1"))).await.unwrap();
         let run = tool.run().await;
-        let breaks = Stepped {
-            id: "breaks".to_string(),
-            thing: "here".to_string(),
-            after: String::new(),
-            kind: "breaks".to_string(),
-            act: String::new(),
-            words: String::new(),
-            request: String::new(),
-        };
-        host.commit(vec![breaks.into()]).await.unwrap_err();
-        host.closes().await;
+        breaks(&host).await;
         let words = failed(tool.ask("a", Ask::BeginOnHost(act("push-2"))).await);
         assert!(says(&words, host.id()), "{words}");
         // What needs the thing's own store alone goes on.

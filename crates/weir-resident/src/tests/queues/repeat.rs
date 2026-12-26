@@ -152,6 +152,38 @@ mod open {
         });
     }
 
+    /// A leader that never holds the event ends the wait at the bound, and the
+    /// thing's next message has its turn.
+    #[test]
+    fn a_repeat_while_the_leader_holds_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        crate::tests::runtime().block_on(async {
+            let folders = folders(root.path());
+            let opening = Opening::new(&folders, "steps", "local", schema(), spoken(), build());
+            let store = open(opening, &TaskTracker::new(), CancellationToken::new()).await;
+            let mut store = store.unwrap();
+            store.answered_within = HELD * 4;
+            let (store, tasks) = (Arc::new(store), Tasks::new());
+            let tool = Tool::on(&store, &tasks).await;
+            let release = hold_database(store.leader().unwrap());
+            *store.fault.lock().unwrap() = Some(crate::store::Fault::Unwritten);
+            failed(answered(tool.answers_as("here-a", "press-1", Ask::Count)).await);
+            *store.fault.lock().unwrap() = None;
+            let began = std::time::Instant::now();
+            let again = tool.answers_as("here-a", "press-1", Ask::Count);
+            let next = tool.answers("here-a", Ask::Count);
+            assert_eq!(failed(answered(again).await), store.unheld().to_string());
+            assert!(began.elapsed() >= HELD * 4);
+            until(|| tool.steps.count("here-a: count") == 2, "the next turn").await;
+            drop(release);
+            answered(next).await.unwrap();
+            let third = answered(tool.answers_as("here-a", "press-1", Ask::Count)).await;
+            assert_eq!(ids(&third.unwrap()), [first_step(&store, "here-a")]);
+            tasks.stop(STEP).await.expect("the tasks stop");
+            store.shut().await.unwrap();
+        });
+    }
+
     /// Each look at the state waits longer than the one before, so a disk that
     /// stalls is not read over and over.
     #[test]
