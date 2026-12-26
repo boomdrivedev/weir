@@ -101,6 +101,14 @@ After a store's shut, its health SHALL say that it is not connected. Its count o
 - **WHEN** a store's backend refuses each push as the cloud's object does, with the words `v1.NoteWritten needs notes.write, which the caller does not hold`, its tool commits a note, and then the tool shuts the store and asks for its health
 - **THEN** the health says not connected, counts 1 event that waits, and its push refusal still names `v1.NoteWritten` with those words
 
+### Requirement: The health of a store that closed by itself says why
+
+Where LiveStore shut a store by itself, the store SHALL answer its cause and when weir learned of it, whatever its backend, and the health of a store that syncs SHALL give the same words as its last error, in place of the one before.
+
+#### Scenario: A synced store whose materializer fails
+- **WHEN** a materializer of a store that syncs fails, and its tool asks for its health
+- **THEN** the health says not connected, and its last error names the store, the cause and that it stays closed until the resident starts again
+
 ### Requirement: A store's health names the cloud's refusal of its push
 
 Where the cloud's object refuses a push of a store, and its answer gives the cloud's words, which begin with the name of an event of the push, the store's health SHALL name that refusal: the event's name, the cloud's words as the reason, and the time on the store's clock at which the cloud first refused it. The refused push SHALL also be the health's last error.

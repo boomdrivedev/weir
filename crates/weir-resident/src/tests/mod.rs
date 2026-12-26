@@ -40,6 +40,7 @@ mod end;
 mod events;
 mod fixtures;
 mod folder;
+mod hang;
 mod health;
 #[cfg(feature = "kit")]
 mod hosts;

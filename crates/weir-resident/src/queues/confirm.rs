@@ -128,7 +128,7 @@ impl<D: Decide> Engine<D> {
                     self.leaves(&thing);
                     return;
                 }
-                // The queues stop, or the store is shut: nobody is answered.
+                // The queues stop, or the store is shut.
                 None => {
                     self.leaves(&thing);
                     return;
@@ -176,13 +176,16 @@ impl<D: Decide> Engine<D> {
         events: Vec<D::Event>,
     ) -> Result<bool, String> {
         let (engine, thing) = (self.clone(), thing.clone());
-        self.tasks
-            .core_caught(move |_| {
-                let tables = engine.store.tables().ok_or("the store is shut")?;
-                engine.records.applied(&tables, &thing, &events)
-            })
-            .await
-            .map_err(|panic| panicked(&panic))?
+        let applied = self.tasks.core_caught(move |_| {
+            let tables = engine.store.tables().ok_or_else(|| engine.shut())?;
+            engine.records.applied(&tables, &thing, &events)
+        });
+        tokio::select! {
+            biased;
+            applied = applied => applied.map_err(|panic| panicked(&panic))?,
+            // Acts can hold each thread for long.
+            () = self.store.closes() => Err(self.shut()),
+        }
     }
 
     /// Says of the first turn of `thing` that waits that it is asked again,
@@ -199,10 +202,15 @@ impl<D: Decide> Engine<D> {
     }
 
     /// Drops each turn of `thing` that waits, whose callers then hear that
-    /// the queues stop.
+    /// the queues stop, or why the store is closed where LiveStore shut it by
+    /// itself.
     fn leaves(&self, thing: &D::Thing) {
         // Dropped once the lock is free.
         let left = self.state().takes_all_off(thing);
-        drop(left);
+        if self.store.closed().is_some() && !self.stops() {
+            for mut turned in left {
+                (turned.queued).answer(Err(Unanswered::Failed(self.shut())));
+            }
+        }
     }
 }

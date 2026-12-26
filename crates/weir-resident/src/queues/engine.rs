@@ -20,6 +20,7 @@ use super::{
     Tables, Unanswered,
 };
 use crate::check::{CheckedEvents, Unfit};
+use crate::hang::{self, Turn, Watched};
 use crate::settled::{is, Ahead, Known};
 use crate::store::{moved, CommitError, Logged, OpenStore};
 use crate::tasks::{Panicked, Tasks};
@@ -39,6 +40,10 @@ const LOOKS_AGAIN_AFTER: Duration = Duration::from_millis(1);
 /// [`LOOKS_AGAIN_AFTER`] and each later one twice as long, so that a leader whose
 /// disk stalls has the state read seldom.
 const LOOKS_AT_MOST: Duration = Duration::from_millis(100);
+
+/// The most that a failed commit's answer waits for LiveStore to shut the
+/// store of a leader that stopped, which takes it about a second.
+const CLOSES_WITHIN: Duration = Duration::from_secs(5);
 
 /// How long to wait before the try after `failures` failed ones.
 pub(super) fn again_after(failures: u32) -> Duration {
@@ -66,6 +71,8 @@ pub(super) struct Engine<D: Decide> {
     pub(super) waits: Waits<D::Thing>,
     pub(super) busy: Busy,
     pub(super) probe: Probe,
+    /// Where each turn tells that it runs.
+    pub(super) watched: Arc<Watched>,
 }
 
 /// What runs now, and nothing that the store holds.
@@ -316,6 +323,22 @@ impl<D: Decide> Queued<D> {
         !self.of_read && self.is_end()
     }
 
+    /// Its kind, as the line of a turn that stood still names it.
+    fn kind(&self) -> &'static str {
+        match &self.what {
+            What::Message(message) => match &**message {
+                Message::Request { .. } => "a request",
+                Message::Ended { .. } if self.of_read => "the end of a read",
+                Message::Ended { .. } => "the end of an act",
+                Message::Unfinished(_) => "an unfinished act",
+                Message::Stored(_) => "a stored event",
+                Message::News => "news",
+                Message::EventsConfirmed => "its confirmed events",
+            },
+            What::Recover(_) => "the look for unfinished acts",
+        }
+    }
+
     fn is_end(&self) -> bool {
         matches!(&self.what, What::Message(message) if matches!(**message, Message::Ended { .. }))
     }
@@ -428,6 +451,31 @@ struct Checks<'a> {
     own: Option<CheckedEvents<'a, EventInput>>,
 }
 
+/// Which store did not say that it holds a decision's events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unwritten {
+    /// The host's own, so the thing's got none.
+    Host,
+    /// The thing's own, which holds none.
+    Own,
+    /// The thing's own, which may hold them all the same.
+    Unheld,
+}
+
+/// The words of a commit to `store` that failed with `error`: why the store is
+/// closed, where that is what stopped it.
+async fn why_unwritten(store: &OpenStore, error: &CommitError) -> String {
+    if matches!(error, CommitError::Stopped { .. }) {
+        // The leader says so first, and LiveStore then shuts the store.
+        let ending = store.ending();
+        let _ = tokio::time::timeout(CLOSES_WITHIN, ending.cancelled()).await;
+        if let Some(closed) = store.closed() {
+            return closed.to_string();
+        }
+    }
+    error.to_string()
+}
+
 /// `events` checked for `store`, or the words of the refusal, which names
 /// `other`, the other store of the queues, where that one speaks the event
 /// and `store` does not.
@@ -446,11 +494,6 @@ fn checked<'a>(
         }
         store.unfit(misfit).to_string()
     })
-}
-
-/// The words of a read on a store that is shut.
-fn shut() -> String {
-    "the store is shut".to_string()
 }
 
 /// The events of `decision`, those for the host's own store first, as they
@@ -521,10 +564,11 @@ impl<D: Decide> Engine<D> {
             waits: Waits::default(),
             busy: Busy::default(),
             probe: Probe::default(),
+            watched: hang::of_current(),
         });
         // The follower begins before the things are read, so an event that
         // comes between the two is a message and never missed.
-        let follower = Follower::start(&engine.store).ok_or("the store is shut")?;
+        let follower = Follower::start(&engine.store).ok_or_else(|| engine.store.shut_words())?;
         let things = loop {
             engine.follows().await.map_err(Unread::words)?;
             let reads = engine.clone();
@@ -536,7 +580,7 @@ impl<D: Decide> Engine<D> {
             match things {
                 Some(things) => break things,
                 None if engine.sleeps(LOOKS_AGAIN_AFTER).await => {}
-                None => return Err(Unread::Stops.words()),
+                None => return Err(engine.cut_short().words()),
             }
         };
         for thing in things {
@@ -567,11 +611,14 @@ impl<D: Decide> Engine<D> {
         self.tasks.token().is_cancelled()
     }
 
-    /// Waits for `time`, or answers that the queues stop.
+    /// Waits for `time`, or answers no as the queues stop or the things' store
+    /// is shut, after which no try helps.
     pub(super) async fn sleeps(&self, time: Duration) -> bool {
+        let ending = self.store.ending();
         tokio::select! {
             biased;
             () = self.tasks.token().cancelled() => false,
+            () = ending.cancelled() => false,
             () = tokio::time::sleep(time) => true,
         }
     }
@@ -581,9 +628,23 @@ impl<D: Decide> Engine<D> {
     async fn follows(&self) -> Result<(), Unread> {
         tokio::select! {
             biased;
-            follows = self.store.follows() => follows.map_err(|_| Unread::Failed(shut())),
+            follows = self.store.follows() => follows.map_err(|_| Unread::Failed(self.shut())),
             () = self.tasks.token().cancelled() => Err(Unread::Stops),
         }
+    }
+
+    /// Why a wait ended that [`Engine::sleeps`] cut short.
+    fn cut_short(&self) -> Unread {
+        match self.stops() {
+            true => Unread::Stops,
+            false => Unread::Failed(self.shut()),
+        }
+    }
+
+    /// The words of an answer that the thing's store does not give, as it is
+    /// shut.
+    pub(super) fn shut(&self) -> String {
+        self.store.shut_words()
     }
 
     pub(super) fn request(
@@ -761,6 +822,7 @@ impl<D: Decide> Engine<D> {
         queued: Queued<D>,
         earlier: Vec<RestsOn<D>>,
     ) -> Option<Queued<D>> {
+        let runs = self.watched.turn(thing.to_string(), queued.kind());
         if queued.wake() == Some(Wake::News) {
             self.probe.at(StopPoint::BeforeNews).await;
         }
@@ -779,7 +841,7 @@ impl<D: Decide> Engine<D> {
                 }
             }
         }
-        let looked = match self.found(thing, &queued, earlier).await {
+        let looked = match self.found(thing, &queued, earlier, &runs).await {
             Ok(looked) => looked,
             // Nothing was decided, and the drop tells the caller of the stop.
             Err(Unread::Stops) => return None,
@@ -871,10 +933,11 @@ impl<D: Decide> Engine<D> {
                     let written = events.map(|(known, event)| (known, thing.clone(), event));
                     self.state().written.extend(written);
                 }
-                if let Err((words, unheld)) = self
-                    .write(thing, &turned.queued, &written.decision, checked)
+                if let Err((words, not)) = self
+                    .write(thing, &turned.queued, &written.decision, checked, &runs)
                     .await
                 {
+                    let unheld = not == Unwritten::Unheld;
                     {
                         let mut state = self.state();
                         state.release(thing, &written.decision);
@@ -949,7 +1012,7 @@ impl<D: Decide> Engine<D> {
         if state.noted.is_empty() {
             return Ok(state);
         }
-        let ahead = host.session_ahead().map_err(|_| shut())?;
+        let ahead = host.session_ahead().map_err(|_| host.shut_words())?;
         while let Some(noted) = state.noted.pop_front() {
             if ahead.iter().any(|event| is(event, &noted.known)) {
                 state.noted.push_front(noted);
@@ -964,13 +1027,18 @@ impl<D: Decide> Engine<D> {
 
     /// Whether the leader of `host` may lack an event that the queues wrote
     /// there for `thing`, or one that waited as they opened. Gives the words of
-    /// the stop where it may and the leader has stopped, as it then never holds
-    /// the event.
+    /// the stop where it may and the leader has stopped or the store is shut,
+    /// as it then never holds the event.
     fn lacks(&self, host: &OpenStore, thing: &D::Thing) -> Result<bool, String> {
-        let lacks = {
-            let state = self.unheld_on(host)?;
+        let of = |state: &State<D>| {
             let mut of = state.noted.iter().map(|noted| noted.thing.as_ref());
             of.any(|of| of.is_none_or(|of| of == thing))
+        };
+        let lacks = match self.unheld_on(host) {
+            Ok(state) => of(&state),
+            // A shut store keeps no other thing's request from its turn.
+            Err(words) if of(&self.state()) => return Err(words),
+            Err(_) => false,
         };
         match host.stopped().filter(|_| lacks) {
             Some(stopped) => Err(stopped.to_string()),
@@ -1025,15 +1093,17 @@ impl<D: Decide> Engine<D> {
     }
 
     /// Writes the events of the `decision` on `queued`, those for the host's
-    /// store first. Gives the words of why it failed, and whether the thing's
-    /// store may hold them all the same.
+    /// store first, as steps of the turn `runs`. Gives the words of why it
+    /// failed, and where.
     async fn write(
         self: &Arc<Self>,
         thing: &D::Thing,
         queued: &Queued<D>,
         decision: &Decision<D>,
         checked: Checks<'_>,
-    ) -> Result<(), (String, bool)> {
+        runs: &Arc<Turn>,
+    ) -> Result<(), (String, Unwritten)> {
+        let steps = || runs.steps();
         let Checks { host, own } = checked;
         if host.is_none() && own.is_none() {
             return Ok(());
@@ -1044,6 +1114,7 @@ impl<D: Decide> Engine<D> {
             self.probe.at(StopPoint::BeforeCommit).await;
         }
         if let Some(host) = host {
+            let store = host.store();
             let feeds = own.is_none() && queued.request().is_some();
             let events = decision.steps().iter().filter_map(|step| match step {
                 Step::WriteOnHost(event) => Some(event.clone()),
@@ -1057,7 +1128,11 @@ impl<D: Decide> Engine<D> {
                     feeds: feeds.then_some(event),
                 })
                 .collect();
-            let written = host.write_and(|| self.state().noted.extend(noted)).await;
+            runs.steps();
+            let written = host
+                .write_and(&steps, || self.state().noted.extend(noted))
+                .await;
+            runs.steps();
             if let Some(host) = &self.host {
                 match &written {
                     Ok(()) => drop(self.unheld_on(host)),
@@ -1066,15 +1141,24 @@ impl<D: Decide> Engine<D> {
                     Err(_) => {}
                 }
             }
-            written.map_err(|error| (error.to_string(), false))?;
+            if let Err(error) = written {
+                return Err((why_unwritten(store, &error).await, Unwritten::Host));
+            }
         }
         let Some(own) = own else {
             return Ok(());
         };
-        own.write().await.map_err(|error| {
-            let unheld = matches!(error, CommitError::Unheld { .. });
-            (error.to_string(), unheld)
-        })
+        runs.steps();
+        let written = own.write(&steps).await;
+        runs.steps();
+        let Err(error) = written else {
+            return Ok(());
+        };
+        let not = match error {
+            CommitError::Unheld { .. } => Unwritten::Unheld,
+            _ => Unwritten::Own,
+        };
+        Err((why_unwritten(&self.store, &error).await, not))
     }
 
     /// Reads the thing's state and asks what `queued` is for.
@@ -1083,6 +1167,7 @@ impl<D: Decide> Engine<D> {
         thing: &D::Thing,
         queued: &Queued<D>,
         earlier: Vec<RestsOn<D>>,
+        runs: &Arc<Turn>,
     ) -> Result<Looked<D, Found<D>>, Unread> {
         let what = queued.what.clone();
         let of_read = queued.of_read;
@@ -1101,6 +1186,7 @@ impl<D: Decide> Engine<D> {
         }
         self.look(
             thing,
+            Some(runs),
             asks,
             asked,
             move |engine, state, applied, answered| {
@@ -1214,19 +1300,22 @@ impl<D: Decide> Engine<D> {
     /// is a request's id, `read` gets the events that the tables applied under
     /// it too, read with the state. Gives the words of why the state did not
     /// read, or of a panic. A stop ends its waits for the tables, but no read
-    /// that began.
+    /// that began. The time of `turn`, whose look it is, stands still until the
+    /// pool has a thread for it, as long acts can hold them all.
     ///
-    /// A request's wait for the leader of the host's own store to hold an event
-    /// ends after [`OpenStore::answered_within`] with the words of a commit that
-    /// was not held in time, since that store can end with no cause named, and
-    /// then never holds it. The wait for the thing's own store has this bound
-    /// only for a thing whose events stand at their commit, and while the
-    /// store's session lives. For a thing on sync such an event leaves the
-    /// tables torn, and a session that shut itself follows its leader no more:
-    /// both waits have no bound.
+    /// Each wait here ends after [`OpenStore::answered_within`]: the one for
+    /// the tables to follow the leader, the one for tables that are not torn,
+    /// and a request's for a leader to hold an event. The last two end with the
+    /// words of a commit that was not held in time, as for a thing on sync an
+    /// event that the leader lacks leaves the tables torn. While a long history
+    /// comes from the cloud the leader takes no event of the host's, so each of
+    /// them can last longer on a resident that is sound. The turn's count
+    /// starts again at each look, and those bounds end the looks. A store that
+    /// LiveStore shut by itself ends each wait at once with its cause.
     pub(super) async fn look<T, F>(
         self: &Arc<Self>,
         thing: &D::Thing,
+        turn: Option<&Arc<Turn>>,
         asks: Vec<Asks<D>>,
         asked: Option<String>,
         read: F,
@@ -1240,20 +1329,49 @@ impl<D: Decide> Engine<D> {
     {
         let (asks, read) = (Arc::new(asks), Arc::new(read));
         let mut wait = LOOKS_AGAIN_AFTER;
-        let mut unheld_since = None;
+        let (mut torn_since, mut unheld_since) = (None, None);
+        let within = self.store.answered_within();
         loop {
-            self.follows().await?;
+            if let Some(turn) = turn {
+                turn.steps();
+            }
+            match tokio::time::timeout(within, self.follows()).await {
+                Ok(follows) => follows?,
+                Err(_) => {
+                    return Err(Unread::Failed(format!(
+                        "the tables of the store {} did not follow its leader within {} seconds",
+                        self.store.id(),
+                        within.as_secs()
+                    )));
+                }
+            }
             let (engine, thing) = (self.clone(), thing.clone());
             let (asks, asked, read) = (asks.clone(), asked.clone(), read.clone());
-            let looked = self
-                .tasks
-                .core_caught(move |_| engine.looks(&thing, &asks, asked.as_deref(), &*read))
-                .await
-                .map_err(|panic| panicked(&panic))??;
+            let turn = turn.cloned();
+            if let Some(turn) = &turn {
+                turn.waits();
+            }
+            let looks = self.tasks.core_caught(move |_| {
+                if let Some(turn) = &turn {
+                    turn.goes_on();
+                }
+                engine.looks(&thing, &asks, asked.as_deref(), &*read)
+            });
+            let looked = tokio::select! {
+                biased;
+                looked = looks => looked.map_err(|panic| panicked(&panic))??,
+                // Acts can hold each thread for long.
+                () = self.store.closes() => return Err(Unread::Failed(self.shut())),
+            };
             match looked {
                 Ok(looked) => return Ok(looked),
                 // It says nothing of the host's store, whose bound goes on.
-                Err(Again::Torn) => {}
+                Err(Again::Torn) => {
+                    let since = torn_since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= within {
+                        return Err(Unread::Failed(self.store.unheld().to_string()));
+                    }
+                }
                 Err(Again::Unheld(store)) => {
                     let since = unheld_since.get_or_insert_with(Instant::now);
                     if since.elapsed() >= store.answered_within() {
@@ -1262,7 +1380,7 @@ impl<D: Decide> Engine<D> {
                 }
             }
             if !self.sleeps(wait).await {
-                return Err(Unread::Stops);
+                return Err(self.cut_short());
             }
             wait = wait.saturating_mul(2).min(LOOKS_AT_MOST);
         }
@@ -1276,7 +1394,8 @@ impl<D: Decide> Engine<D> {
     /// there it looks again too while that store's leader may lack an event of
     /// `thing`, or one that waited as the queues opened. It waits for no other
     /// thing's, on which the request does not rest where the tool keeps to what
-    /// [`Records::state`] says, and fails where that leader has stopped. `read` gets a state that is whole, and once.
+    /// [`Records::state`] says, and fails where that leader has stopped or that
+    /// store is shut. `read` gets a state that is whole, and once.
     fn looks<T>(
         &self,
         thing: &D::Thing,
@@ -1292,7 +1411,7 @@ impl<D: Decide> Engine<D> {
                     // One that has its place may have fallen, and nobody can
                     // tell.
                     let waits = untold.is_empty() || {
-                        let ahead = self.store.ahead().ok_or_else(shut)?;
+                        let ahead = self.store.ahead().ok_or_else(|| self.shut())?;
                         untold.iter().all(|known| ahead.waits(known))
                     };
                     Ok(waits && self.records.applied(tables, thing, events)?)
@@ -1303,7 +1422,8 @@ impl<D: Decide> Engine<D> {
             if !on_sync {
                 let state = self.records.state(tables, thing)?;
                 let (applied, answered) = (applied()?, answered()?);
-                let waiting = self.of_thing(thing, &self.store.waiting().ok_or_else(shut)?);
+                let waiting =
+                    self.of_thing(thing, &self.store.waiting().ok_or_else(|| self.shut())?);
                 let waiting = waiting.into_iter().filter_map(|(_, event)| event).collect();
                 return Ok((state, applied, answered, Vec::new(), waiting));
             }
@@ -1313,7 +1433,7 @@ impl<D: Decide> Engine<D> {
             let mut held = self.held(tables, thing, &waiting)?;
             let state = self.records.state(tables, thing)?;
             let (applied, answered) = (applied()?, answered()?);
-            let after = self.store.ahead().ok_or_else(shut)?;
+            let after = self.store.ahead().ok_or_else(|| self.shut())?;
             for (known, event) in self.of_thing(thing, &after.pending) {
                 if !waiting.iter().any(|(other, _)| *other == known) {
                     waiting.push((known, event));
@@ -1332,13 +1452,20 @@ impl<D: Decide> Engine<D> {
                 .filter_map(|(_, event)| event.clone())
                 .collect();
             Ok((state, applied, answered, rests, waiting))
-        })?;
-        let Some((mut state, applied, answered, rests, waiting)) = seen else {
+        });
+        // A tool that reads the host's store for the state cannot say why that
+        // store is closed.
+        let closed = self.host.as_ref().and_then(|host| host.closed());
+        let seen = seen.map_err(|words| match closed.map(ToString::to_string) {
+            Some(closed) if !words.contains(&closed) => format!("{words}; {closed}"),
+            _ => words,
+        });
+        let Some((mut state, applied, answered, rests, waiting)) = seen? else {
             return Ok(Err(Again::Torn));
         };
         // Asked after the events were read, so where none waits, the leader
         // holds them.
-        if !answered.is_empty() && self.store.session_waits().map_err(|_| shut())? {
+        if !answered.is_empty() && self.store.session_waits().map_err(|_| self.shut())? {
             return Ok(Err(Again::Unheld(self.store.clone())));
         }
         if asked.is_some() && answered.is_empty() {
@@ -1357,7 +1484,9 @@ impl<D: Decide> Engine<D> {
     }
 
     /// The events of `thing` that the tables applied under the request
-    /// `asked`, or none where it is no request.
+    /// `asked`, or none where it is no request. A closed store of the host
+    /// keeps no new request from its turn, but a repeat fails, as nobody can
+    /// tell whether the host's store holds an event of it too.
     fn answered(
         &self,
         tables: &Tables,
@@ -1368,7 +1497,13 @@ impl<D: Decide> Engine<D> {
             return Ok(Vec::new());
         };
         let host = match &self.host {
-            Some(host) => Some(host.tables().ok_or_else(shut)?),
+            Some(host) if host.closed().is_some() => {
+                return match self.records.answered(tables, None, thing, id)?.is_empty() {
+                    true => Ok(Vec::new()),
+                    false => Err(host.shut_words()),
+                };
+            }
+            Some(host) => Some(host.tables().ok_or_else(|| host.shut_words())?),
             None => None,
         };
         self.records.answered(tables, host.as_ref(), thing, id)
@@ -1385,17 +1520,17 @@ impl<D: Decide> Engine<D> {
         even: bool,
         read: impl FnOnce(&Tables, &Ahead) -> Result<T, String>,
     ) -> Result<Option<T>, String> {
-        let tables = self.store.tables().ok_or_else(shut)?;
-        let before = self.store.ahead().ok_or_else(shut)?;
+        let tables = self.store.tables().ok_or_else(|| self.shut())?;
+        let before = self.store.ahead().ok_or_else(|| self.shut())?;
         // The session says so only between two steps of its own.
-        let waits = self.store.session_waits().map_err(|_| shut())?;
-        if (even && waits) || !self.store.at(before.head).map_err(|_| shut())? {
+        let waits = self.store.session_waits().map_err(|_| self.shut())?;
+        if (even && waits) || !self.store.at(before.head).map_err(|_| self.shut())? {
             return Ok(None);
         }
         let given = read(&tables, &before);
         // The leader moves before the session, so a step that began during the
         // read shows here.
-        let after = self.store.ahead().ok_or_else(shut)?;
+        let after = self.store.ahead().ok_or_else(|| self.shut())?;
         let taken_back = waits || !before.pending.is_empty();
         if taken_back && before.overtaken_by(&after) {
             return Ok(None);
@@ -1533,13 +1668,17 @@ impl<D: Decide> Engine<D> {
 
     /// Ends a turn that failed with `words`: a request with those words, and
     /// any other message with a new try after a while, at its own place, as
-    /// nobody else would send it again.
+    /// nobody else would send it again. On a store that is shut no try helps,
+    /// and the next start finds what the message was of.
     fn failed(self: &Arc<Self>, thing: &D::Thing, mut queued: Queued<D>, words: String) {
         if queued.reply.is_some() {
             return queued.answer(Err(Unanswered::Failed(words)));
         }
         if matches!(&queued.what, What::Message(message) if matches!(**message, Message::Request { .. }))
         {
+            return;
+        }
+        if self.store.ending().is_cancelled() {
             return;
         }
         queued.failures += 1;

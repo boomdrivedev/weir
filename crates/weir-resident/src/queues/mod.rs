@@ -214,7 +214,9 @@ pub trait Records<D: Decide>: Send + Sync + 'static {
     /// decision wrote there, and a repeat change nothing. Of that store it
     /// reads only what decisions on `thing` wrote: a request waits until the
     /// store's leader holds those events, and not those of other things, so a
-    /// stop could still lose another thing's fact that the state held.
+    /// stop could still lose another thing's fact that the state held. Once
+    /// LiveStore has shut that store by itself, no such state reads until the
+    /// resident starts again, and each request gets the store's words.
     fn state(&self, tables: &Tables, thing: &D::Thing) -> Result<D::State, String>;
 
     /// The store's input of `event`.
@@ -488,6 +490,12 @@ impl<D: Decide> Queues<D> {
     /// Has the queues killed at `point`.
     pub(crate) fn arm(&self, point: StopPoint) {
         self.0.probe.arm(point);
+    }
+
+    /// What the queues' turns tell of themselves.
+    #[cfg(test)]
+    pub(crate) fn watched(&self) -> Arc<crate::hang::Watched> {
+        self.0.watched.clone()
     }
 
     /// Kills the queues now.

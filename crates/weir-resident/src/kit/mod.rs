@@ -211,6 +211,13 @@ where
     answer
 }
 
+/// Has a resident that this process runs end once its runtime, or one turn
+/// of a queue, stands still for `limit` in place of 60 seconds. The first
+/// call holds, and it comes before the resident's runtime is built.
+pub fn hangs_after(limit: Duration) {
+    let _ = crate::hang::OF_TEST.set(limit);
+}
+
 impl Kit {
     /// The kit's scratch state folder, which goes at the kit's end.
     pub fn state(&self) -> &Path {

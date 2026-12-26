@@ -22,9 +22,10 @@ use tokio_util::task::TaskTracker;
 use weir_attach::{write_attachment, CallLabels, ConnectedHost, FactsRefusal, HostFacts};
 
 use super::backend::attachment;
+use super::commit::failing_on_the_leader;
 use super::health::{cloud as sync_of, once};
 use super::sync::within;
-use super::{build, folders, runtime, schema, spoken, HOST};
+use super::{build, folders, note, runtime, schema, spoken, HOST};
 use crate::hosts::{refused_wait, CloudSide, HostsError, OpeningFacts, REFUSED_AT_MOST};
 use crate::kit::Cloud;
 use crate::store::{open, OpenStore, Opening};
@@ -353,6 +354,40 @@ fn an_ask_to_a_cloud_that_fails_ends_in_words_within_the_bound() {
             "{words}"
         );
         assert!(!words.contains(TOKEN), "{words}");
+        store.shut().await.unwrap();
+    });
+}
+
+/// An ask that waits, and one after it, say why LiveStore shut the store.
+#[test]
+fn an_ask_of_a_store_that_closes_by_itself_ends_with_the_cause() {
+    with_cloud(|cloud, root, tasks| async move {
+        // It takes each connection and never answers.
+        let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", silent.local_addr().unwrap());
+        let attached = cloud.attached_drive(&root, HOST, DRIVE, &["notes"], TOKEN);
+        write_attachment(&attached.host_toml, &attachment(&origin, &[DRIVE])).unwrap();
+        let schema = failing_on_the_leader();
+        let mut opening = Opening::new(&folders(&root), "notes", DRIVE, schema, spoken(), build());
+        opening.attached = Some(attached);
+        opening.facts = Some(OpeningFacts {
+            labels: CallLabels::new("example", "ExampleHost").unwrap(),
+            facts: facts(1),
+        });
+        let store = open(opening, &tasks, CancellationToken::new())
+            .await
+            .unwrap();
+        let limit = Duration::from_secs(60);
+        let breaks = store.commit(vec![note("note-1", "Milk.").into()]);
+        // The ask begins first.
+        let (waited, broke) = tokio::join!(biased; store.connected_hosts(limit), breaks);
+        broke.unwrap_err();
+        let closed = store.closed().expect("LiveStore shut it").clone();
+        assert!(closed.cause.contains("the leader's materializer fails"));
+        for failed in [waited, store.connected_hosts(limit).await] {
+            assert_eq!(failed.unwrap_err(), HostsError::Closed(closed.clone()));
+        }
+        // The connect that carries the facts still waited, and holds no end.
         store.shut().await.unwrap();
     });
 }

@@ -5,7 +5,7 @@ use super::super::commit::hold_database;
 use super::both_stores::{hosts, hosts_of, with_host};
 use super::*;
 use crate::kit::{self, Setup};
-use crate::queues::Unanswered;
+use crate::queues::{Unanswered, Why};
 use crate::store::Fault;
 
 /// What reads a thing's steps from both stores, the host's first, as a tool
@@ -266,28 +266,30 @@ async fn notes_unheld(tool: &Tool, host: &OpenStore, thing: &str, id: &str) {
     *host.fault.lock().unwrap() = None;
 }
 
-/// The session keeps the event for ever, as no leader takes it any more.
+/// No leader takes the event any more. The tool reads the thing's own store
+/// alone, so what needs no event of the host's goes on.
 #[test]
 fn a_repeat_after_the_hosts_leader_stopped() {
-    let fails = |_| {
-        let words = "the leader's materializer fails".to_string();
-        Err(MaterializeError::Other(words))
-    };
+    let cause = "the leader's materializer fails";
+    let fails = move |_| Err(MaterializeError::Other(cause.to_string()));
     with_stores_of(
         schema_whose_leader(fails),
         |store, host, tasks| async move {
-            let mut tool = reads_both(&store, &host, &tasks).await;
+            let stores = Stores {
+                store: store.clone(),
+                host: Some(host.clone()),
+            };
+            let mut tool = Tool::open(stores, Steps::default(), vec![], &tasks).await;
             let begin = tool.answers("here-a", Ask::Begin(act("push-1")));
             answered(begin).await.unwrap();
             let run = tool.run().await;
             let first = answered(tool.answers_as("here-a", "look-1", exited())).await;
-            let cause = "the leader's materializer fails";
-            assert!(failed(first).contains(cause));
-            assert!(host.session_waits().unwrap(), "the event waits");
+            let closed = host.closed().expect("LiveStore shut it").to_string();
+            assert!(closed.contains(cause), "{closed}");
+            assert_eq!(failed(first), closed);
             let again = tool.answers_as("here-a", "look-1", exited());
             run.done("pushed");
-            let words = failed(answered(again).await);
-            assert!(words.contains(cause), "{words}");
+            assert_eq!(failed(answered(again).await), closed);
             let ended = || tool.steps("here-a").contains(&step("ended", "pushed"));
             until(ended, "the end of the act").await;
             let other = answered(tool.answers("here-b", Ask::Count)).await;
@@ -296,29 +298,34 @@ fn a_repeat_after_the_hosts_leader_stopped() {
     );
 }
 
-/// No cause is named, so only the bound ends the wait.
+/// The tool cannot read the host's store for the state any more, and the
+/// caller hears why, with no wait for the bound. The end of an act waits for
+/// the next start, and says so.
 #[test]
 fn a_repeat_after_the_hosts_session_shut_itself() {
     kit::run(Setup::default(), |kit| async move {
         let host = hosts_of(&kit, schema_that_shuts_its_session()).await;
         let mut tool = reads_both(&kits(&kit).await, &host, kit.tasks()).await;
-        // The bound passes on the act's clock too.
-        let push = Act::new("push-1", HELD_WITHIN * 10, Job::Answer);
-        tool.ask("here-a", Ask::Begin(push)).await.unwrap();
+        let begin = Ask::Begin(act("push-1"));
+        tool.ask("here-a", begin).await.unwrap();
         let run = tool.run().await;
         failed(tool.ask_as("here-a", "look-1", exited()).await);
-        assert!(host.session_waits().unwrap(), "the event waits");
-        assert!(host.stopped().is_none(), "a cause is named");
+        host.closes().await;
+        let closed = host.closed().expect("LiveStore shut it").to_string();
         let began = tokio::time::Instant::now();
-        let again = tool.answers_as("here-a", "look-1", exited());
+        let again = tool.ask_as("here-a", "look-1", exited()).await;
+        let words = failed(again);
+        assert!(words.contains(&closed), "{words}");
+        assert!(began.elapsed() < HELD_WITHIN);
         run.done("pushed");
-        let words = failed(again.await.unwrap());
-        assert_eq!(words, host.unheld().to_string());
-        assert!(began.elapsed() >= HELD_WITHIN);
-        tool.queues.idle().await;
-        assert!(tool.steps("here-a").contains(&step("ended", "pushed")));
-        let third = tool.ask_as("here-a", "look-1", exited()).await;
-        assert_eq!(failed(third), words, "the event is noted no more");
+        let says = |why: &Why| matches!(why, Why::Failed(words) if words.contains(&closed));
+        let kept = || {
+            let waiting = tool.queues.waiting();
+            let mut waits = waiting.iter();
+            waits.any(|waits| waits.act.as_deref() == Some("push-1") && says(&waits.why))
+        };
+        until(kept, "the end that waits").await;
+        assert_eq!(tool.steps("here-a"), [step("began", "")]);
     });
 }
 

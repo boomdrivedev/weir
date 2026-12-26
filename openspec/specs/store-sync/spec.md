@@ -131,11 +131,15 @@ Where the cloud answers an upgrade that carried facts 400, weir SHALL give the s
 
 ### Requirement: An open store says who is connected
 
-An open store SHALL give its tool, when it asks, the hosts connected to the store as the cloud lists them, with the moment at which weir asked, on a clock that never jumps. weir SHALL make no such ask by itself. The ask SHALL end at the tool's bound and at the store's shut.
+An open store SHALL give its tool, when it asks, the hosts connected to the store as the cloud lists them, with the moment at which weir asked, on a clock that never jumps. weir SHALL make no such ask by itself. The ask SHALL end at the tool's bound and at the store's shut. Where LiveStore shut the store by itself (resident-ends), the ask SHALL fail with the words of the closed store.
 
 #### Scenario: Who is connected
 - **WHEN** a tool asks who is connected to its store, and the cloud lists `deneb`
 - **THEN** the answer holds `deneb` with its facts, at a moment between the tool's ask and the answer, and one ask reached the cloud
+
+#### Scenario: A store that closes by itself during the ask
+- **WHEN** a tool asks who is connected, the cloud does not answer, and a materializer of the store fails
+- **THEN** that ask and each later one fail with the store, the cause and that it stays closed until the resident starts again
 
 ### Requirement: An open store says which connection stands
 
