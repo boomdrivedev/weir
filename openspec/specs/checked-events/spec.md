@@ -71,7 +71,7 @@ weir SHALL refuse an opening that names a field for a path and also gives a way 
 
 ### Requirement: A tool names the fields that hold an identifier
 
-A tool SHALL be able to name the fields that hold an identifier, such as a key, a digest or a signature. In those weir SHALL refuse every form of secret but the mixed run, which such a value can look like.
+A tool SHALL be able to name the fields that hold an identifier, such as a key, a digest or a signature. In those weir SHALL refuse every form of secret but the mixed run, which such a value can look like. A value there that is as a whole a digest, a key or a signature in standard base64, of 43 characters or more, SHALL hold no issuer's token.
 
 #### Scenario: A revision, an id and a fingerprint
 - **WHEN** a tool that names no field commits an event that holds a revision, a UUID and a labelled SHA-256 fingerprint
@@ -88,6 +88,14 @@ A tool SHALL be able to name the fields that hold an identifier, such as a key, 
 #### Scenario: A token in a named field
 - **WHEN** the same tool commits the event with a token after an issuer's prefix in `/root`
 - **THEN** weir refuses it, naming the field `/root`
+
+#### Scenario: An issuer's prefix inside long base64
+- **WHEN** the same tool commits the event with 64 characters of base64 in `/root`, in which `AKIA` and 16 capitals stand behind a slash
+- **THEN** the store holds the event
+
+#### Scenario: A key that is not inside long base64
+- **WHEN** the same tool commits the event with `AKIA` and 16 capitals in `/root`, alone, at the end of 42 characters of base64, or in a text with a space
+- **THEN** weir refuses each, naming the field `/root` and that it holds a secret
 
 ### Requirement: A tool names the fields that hold a name out of a repository
 

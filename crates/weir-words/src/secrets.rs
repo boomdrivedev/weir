@@ -108,7 +108,7 @@ fn runs(words: &str) -> Vec<Range<usize>> {
     found
 }
 
-/// Where `words` hold a secret by a form that no identifier has.
+/// Where `words` hold a secret by a form other than the mixed run.
 pub(crate) fn known_forms(words: &str) -> Vec<Range<usize>> {
     let mut found = private_keys(words);
     found.extend(bearer_tokens(words));
