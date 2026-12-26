@@ -238,6 +238,52 @@ fn a_token_inside_a_run() {
     }
 }
 
+/// Four prefixes open ordinary words too, and count only before a piece with
+/// no mark in it. A token of any other issuer can hold a mark itself.
+#[test]
+fn a_prefix_that_opens_ordinary_words() {
+    let known = Known::default();
+    for words in [
+        "npm_install_dependencies",
+        "sk-learn-upgrade-the-parser",
+        "pypi-publish-the-package",
+        "hf_download_the_model_files",
+        "one-npm_install_dependencies_2",
+    ] {
+        assert!(!holds(words, Held::Secret), "{words}");
+        assert_eq!(cleaned(words), words);
+        assert_eq!(find(words), None, "{words}");
+        assert_eq!(clean(words, &known).words, words);
+    }
+    let npm = format!("{}{}", "npm_", "a1B2c3D4e5F6".repeat(3));
+    assert_eq!(npm.len(), 4 + 36);
+    // No piece of it is as long as a token.
+    let gitlab = format!("{}{}", "glpat-", "a1B2c3D4e5-F6g7H8i9J");
+    assert_eq!(gitlab.len(), 6 + 20);
+    let claude = format!(
+        "{}{}-{}_{}",
+        "sk-ant-api03-",
+        "a1B2c3D4e5".repeat(4),
+        "F6g7H8i9J0".repeat(4),
+        "k1L2m3N4o5P"
+    );
+    assert_eq!(claude.len(), 13 + 93);
+    for (token, before) in [
+        (&npm, ""),
+        (&npm, "one-"),
+        (&gitlab, ""),
+        (&gitlab, "x-"),
+        (&claude, ""),
+        (&claude, "one_"),
+    ] {
+        let words = format!("{before}{token}");
+        assert!(holds(&words, Held::Secret), "{words}");
+        assert_eq!(cleaned(&words), format!("{before}<secret>"), "{words}");
+        assert_eq!(find(&words), Some(Held::Secret), "{words}");
+        assert_eq!(find(&clean(&words, &known).words), None, "{words}");
+    }
+}
+
 #[test]
 fn a_secret_in_a_name() {
     let name = format!("test[{}]", token("ghp_"));

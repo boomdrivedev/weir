@@ -31,7 +31,7 @@ mod tests;
 pub enum Held {
     /// A secret by its form: an issuer's token, a private key, a JSON web
     /// token or a bearer token. An issuer's token and a JSON web token count
-    /// inside a name too, behind a `-` or a `_`.
+    /// inside a run too, behind a `-` or a `_`, in names and in words alike.
     Secret,
     /// 32 or more letters, digits, `_` and `-` with upper case, lower case and
     /// a digit among them. It is the one form of secret that an identifier,

@@ -3,9 +3,8 @@
 use std::ops::Range;
 
 /// What opens an issuer's token, each before 16 or more characters of a run.
-/// Inside a run more is asked ([`has_a_piece`]).
-const PREFIXES: [&str; 23] = [
-    "sk-",
+/// Such a token can hold a `-` or a `_` itself.
+const PREFIXES: [&str; 19] = [
     "ghp_",
     "gho_",
     "ghu_",
@@ -23,21 +22,14 @@ const PREFIXES: [&str; 23] = [
     "ASIA",
     "AIza",
     "ya29.",
-    "npm_",
-    "pypi-",
-    "hf_",
     "sk_live_",
     "rk_live_",
 ];
 
-/// OpenSSH's names of a security key's public key and of its certificate, each
-/// before `@openssh.com`. They open as an issuer's token does.
-const PUBLIC_KEYS: [&str; 4] = [
-    "sk-ecdsa-sha2-nistp256",
-    "sk-ecdsa-sha2-nistp256-cert-v01",
-    "sk-ssh-ed25519",
-    "sk-ssh-ed25519-cert-v01",
-];
+/// What opens an issuer's token and ordinary words too, such as the name of a
+/// branch or of a security key's public key. Each counts only where
+/// [`has_a_piece`] holds behind it.
+const WORDS_TOO: [&str; 4] = ["npm_", "hf_", "sk-", "pypi-"];
 
 /// The fewest characters of a token after its prefix or after `bearer`.
 const TOKEN: usize = 16;
@@ -117,47 +109,62 @@ pub(crate) fn known_forms(words: &str) -> Vec<Range<usize>> {
     let mut found = private_keys(words);
     found.extend(bearer_tokens(words));
     for run in runs(words) {
-        // The letter that ends a mark can be the token's first, as where a
-        // backslash alone stands before `npm_`.
-        let letter = words[..run.start].ends_with(|last: char| last.is_ascii_alphabetic());
-        for start in run.start - usize::from(letter)..=run.start {
-            found.extend(issuers_token(words, &(start..run.end)));
-        }
-        found.extend(web_token(words, &run));
-        found.extend(tokens_inside(words, &run));
+        found.extend(issuers_tokens(words, &run));
+        let mut starts = starts(words, &run);
+        let web = starts.find(|start| words[*start..run.end].starts_with("eyJ"));
+        found.extend(web.and_then(|start| web_token(words, &(start..run.end))));
     }
     found
 }
 
-/// The tokens that open inside `run`, behind a `-` or a `_`, as in a test's
-/// name that ends in one: an issuer's, where [`has_a_piece`] holds behind its
-/// prefix, and a JSON web token.
-fn tokens_inside(words: &str, run: &Range<usize>) -> Vec<Range<usize>> {
-    let starts = || {
-        let marks = words[run.clone()].match_indices(['-', '_']);
-        marks.map(|(at, _)| run.start + at + 1)
+/// Where a token can open in `run`: at its start, and behind each `-` and `_`
+/// in it, as in a test's name that ends in a token.
+fn starts<'a>(
+    words: &'a str,
+    run: &Range<usize>,
+) -> impl DoubleEndedIterator<Item = usize> + use<'a> {
+    let from = run.start;
+    let marks = words[run.clone()].match_indices(['-', '_']);
+    std::iter::once(from).chain(marks.map(move |(at, _)| from + at + 1))
+}
+
+/// The tokens of an issuer that open in `run`.
+fn issuers_tokens(words: &str, run: &Range<usize>) -> Vec<Range<usize>> {
+    // The letter that ends a mark can be the token's first, as where a
+    // backslash alone stands before `npm_`.
+    let letter = words[..run.start].ends_with(|last: char| last.is_ascii_alphabetic());
+    let letter = letter.then(|| run.start - 1);
+    // Each token reaches to the end of the run, so the first prefix of a list
+    // has behind it what any later one has, and the run is read once for each.
+    // Only `ya29.` reaches past the run, and it can stand at the last place
+    // alone.
+    let first = |prefixes: &[&str]| {
+        starts(words, run).find(|start| after_prefix(words, *start, prefixes).is_some())
     };
-    let issuers = |start: usize| {
-        let mut prefixes = PREFIXES.iter();
-        let prefix = prefixes.find(|prefix| words[start..].starts_with(**prefix))?;
-        Some(start + prefix.len())
-    };
-    // Each token reaches to the end of the run, so the first prefix has behind
-    // it what any later one has, and the run is read once. Only `ya29.` reaches
-    // past the run, and it can stand at the last place alone.
-    let first = starts().find(|start| issuers(*start).is_some());
-    let mut found: Vec<Range<usize>> = [first, starts().next_back()]
+    let last = starts(words, run).next_back();
+    [letter, first(&PREFIXES), first(&WORDS_TOO), last]
         .into_iter()
         .flatten()
-        .filter_map(|start| {
-            let from = issuers(start)?;
-            let end = from + length(words, from, in_run);
-            has_a_piece(&words[from..end]).then_some(start..end)
-        })
-        .collect();
-    let web = starts().find(|start| words[*start..run.end].starts_with("eyJ"));
-    found.extend(web.and_then(|start| web_token(words, &(start..run.end))));
-    found
+        .filter_map(|start| issuers_token(words, start))
+        .collect()
+}
+
+/// Where the first of `prefixes` that stands at `start` ends.
+fn after_prefix(words: &str, start: usize, prefixes: &[&str]) -> Option<usize> {
+    let mut prefixes = prefixes.iter();
+    let prefix = prefixes.find(|prefix| words[start..].starts_with(**prefix))?;
+    Some(start + prefix.len())
+}
+
+/// The token of an issuer that opens at `start`.
+fn issuers_token(words: &str, start: usize) -> Option<Range<usize>> {
+    let to_end = |from: usize| from..from + length(words, from, in_run);
+    if let Some(from) = after_prefix(words, start, &PREFIXES) {
+        let token = to_end(from);
+        return (token.len() >= TOKEN).then_some(start..token.end);
+    }
+    let token = to_end(after_prefix(words, start, &WORDS_TOO)?);
+    has_a_piece(&words[token.clone()]).then_some(start..token.end)
 }
 
 /// Whether a piece of `run` between its `-` and `_` is as long as a token and
@@ -165,21 +172,6 @@ fn tokens_inside(words: &str, run: &Range<usize>) -> Vec<Range<usize>> {
 fn has_a_piece(run: &str) -> bool {
     run.split(['-', '_'])
         .any(|piece| piece.len() >= TOKEN && piece.bytes().any(|byte| byte.is_ascii_digit()))
-}
-
-/// The token of an issuer that `run` opens. The name of a security key's
-/// public key is none, nor is any beginning of it, which a cut can leave.
-fn issuers_token(words: &str, run: &Range<usize>) -> Option<Range<usize>> {
-    let whole = &words[run.clone()];
-    if PUBLIC_KEYS.iter().any(|name| name.starts_with(whole)) {
-        return None;
-    }
-    PREFIXES.iter().find_map(|prefix| {
-        words[run.start..].starts_with(prefix).then_some(())?;
-        let from = run.start + prefix.len();
-        let long = length(words, from, in_run);
-        (long >= TOKEN).then_some(run.start..from + long)
-    })
 }
 
 /// The JSON web token that `run` opens: three runs joined by dots.

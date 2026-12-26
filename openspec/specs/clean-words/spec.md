@@ -71,15 +71,27 @@ weir SHALL find a secret in words: a token after a known issuer's prefix, a priv
 
 ### Requirement: A token inside a run is a secret
 
-weir SHALL find an issuer's token behind a `-` or a `_` of a run of letters, digits, `-` and `_`, where behind its prefix in the same run stands a piece of 16 or more letters and digits, with a digit among them and no `-` or `_`. It SHALL find a JSON web token behind a `-` or a `_` too.
+In names and in words alike, weir SHALL find an issuer's token at the start of a run of letters, digits, `-` and `_`, and behind a `-` or a `_` in it, where 16 or more characters of the run follow the prefix. It SHALL find a JSON web token in the same two places.
 
 #### Scenario: A token at the end of a name
 - **WHEN** a test reads `test_login[ann-` and `one-`, each with `ghp_` and 36 letters and digits right behind it
 - **THEN** weir finds a secret in each, and cleans each to `<secret>` behind the `-`
 
-#### Scenario: A prefix among the words of a name
-- **WHEN** a test reads `fix--PROJ-1234-sk-learn-upgrade-the-parser`
-- **THEN** weir finds no secret in it
+#### Scenario: A token that holds a mark
+- **WHEN** a test reads `glpat-` with 20 characters behind it, one of them a `-`, alone and behind `x-`
+- **THEN** weir finds a secret in each
+
+### Requirement: A prefix that opens ordinary words asks for a piece
+
+The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHALL find a token behind one of them only where a piece of 16 or more letters and digits, with a digit among them and no `-` or `_`, stands behind it in the run.
+
+#### Scenario: A prefix among ordinary words
+- **WHEN** a test reads `npm_install_dependencies`, `sk-learn-upgrade-the-parser`, `pypi-publish-the-package`, `hf_download_the_model_files` and `fix--PROJ-1234-sk-learn-upgrade-the-parser`
+- **THEN** weir finds no secret in any of them
+
+#### Scenario: A token behind such a prefix
+- **WHEN** a test reads `npm_` with 36 letters and digits, alone and behind `one-`, and `sk-ant-api03-` with 93 characters
+- **THEN** weir finds a secret in each
 
 ### Requirement: A labelled hash and a public key's name are no secret
 
