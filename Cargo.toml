@@ -22,8 +22,10 @@
 #                          their effects and the next state
 #   crates/weir-cadence    five-field cron, caught up once: landed
 #   crates/weir-policy     the facts a signal carries, the people list
-#                          they are joined from, and the keeper's policy,
-#                          read and checked once for every host
+#                          they are joined from, the keeper's policy, and
+#                          an inbox's gates, which say what passes by
+#                          itself and what waits for a yes, read and
+#                          checked once for every host
 #   crates/weir-delivery   a delivery's four records in recutils and JSON,
 #                          and record, hand, confirm and owed over a
 #                          deliverer's records: landed

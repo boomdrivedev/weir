@@ -4,6 +4,7 @@
 mod at_rest;
 mod condition;
 mod facts;
+mod gates;
 mod item_name;
 mod join;
 mod launch;

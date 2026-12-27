@@ -50,6 +50,17 @@ impl Stated<'_> {
         facts.push("event_at", Value::Text(self.event_at.to_string()));
         facts
     }
+
+    /// Every fact of a signal of the capture: the stated ones with the
+    /// offer's own fields, those `read` for the signal, and those joined
+    /// from both by `people`. A rule and a gate read the same facts of a
+    /// signal, since both take them from here.
+    pub(crate) fn with_read(&self, read: &Facts, people: &People) -> Facts {
+        let mut facts = self.with_own_fields();
+        facts.extend(read);
+        facts.extend(&people.join(self.facts, read));
+        facts
+    }
 }
 
 /// What a reading of a policy gives: the first rule, in the policy's
@@ -115,9 +126,7 @@ impl Policy {
         people: &People,
         now: Timestamp,
     ) -> Option<Answer<'_>> {
-        let mut facts = capture.with_own_fields();
-        facts.extend(read);
-        facts.extend(&people.join(capture.facts, read));
+        let facts = capture.with_read(read, people);
         first(self.rules().iter(), &facts, capture.soaks, now)
     }
 
