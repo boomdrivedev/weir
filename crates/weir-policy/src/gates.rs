@@ -9,11 +9,14 @@
 
 use std::fmt;
 
+use jiff::Timestamp;
 use toml::Table;
 
-use crate::fact::Value;
-use crate::people::{document, path, required_text, tables, text, unnamed, SettingsError};
-use crate::policy::{is_rule_name, refuse_when, required_match, Match, Reads, Test};
+use crate::fact::{Facts, Value};
+use crate::people::{document, path, required_text, tables, text, unnamed, People, SettingsError};
+use crate::policy::{is_rule_name, refuse_when, required_match, Holds, Match, Reads, Test};
+use crate::reading::Stated;
+use crate::soak::Soaks;
 
 /// An inbox's gates, in order. [`Gates::read`] alone makes gates from
 /// settings, so each `auto` gate of them names its sources.
@@ -81,6 +84,27 @@ impl fmt::Display for PromotionPolicy {
     }
 }
 
+/// What an inbox's gates answer for one signal: the first gate that fits
+/// it, or none, and whether it passes by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Gated<'a> {
+    gate: Option<&'a Gate>,
+}
+
+impl<'a> Gated<'a> {
+    /// The gate, none where no gate's condition holds.
+    pub fn gate(&self) -> Option<&'a Gate> {
+        self.gate
+    }
+
+    /// The gate's policy, and `manual` where there is no gate, so news that
+    /// no gate names waits for a yes.
+    pub fn policy(&self) -> PromotionPolicy {
+        self.gate
+            .map_or(PromotionPolicy::Manual, |gate| gate.policy)
+    }
+}
+
 impl Gates {
     /// Reads the gates of a settings document: its `[[gates]]`, in order,
     /// each checked whole; no `gates` is none. The document's other tables
@@ -104,6 +128,23 @@ impl Gates {
     /// The gates, in the settings' order.
     pub fn gates(&self) -> &[Gate] {
         &self.gates
+    }
+
+    /// The first gate, in the settings' order, whose condition holds over a
+    /// signal's stated, joined and read facts, or none, with its policy.
+    /// The same gates, people list and facts give the same answer, at any
+    /// time.
+    pub fn for_signal(&self, capture: &Stated, read: &Facts, people: &People) -> Gated<'_> {
+        let facts = capture.with_read(read, people);
+        // A gate's condition reads facts alone, so it holds now or never,
+        // whatever soaks and time it is given.
+        let (soaks, now) = (Soaks::new(), Timestamp::UNIX_EPOCH);
+        Gated {
+            gate: self
+                .gates
+                .iter()
+                .find(|gate| gate.condition.holds(&facts, &soaks, now) == Holds::Now),
+        }
     }
 }
 

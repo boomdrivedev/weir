@@ -2,7 +2,8 @@
 //! write (every-tools-policy-spells-a-gate-with-require-policy-and-approvers,
 //! a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused).
 
-use crate::{Gates, Match, PromotionPolicy, Test, Value};
+use crate::{Facts, Gated, Gates, Match, People, PromotionPolicy, Soaks, Stated, Test, Value};
+use serde_json::json;
 use toml::Table;
 
 /// The gates that `settings` hold.
@@ -118,6 +119,96 @@ fn auto_names_its_sources() {
             gates(&one(unnamed, "manual")).gates()[0].policy,
             PromotionPolicy::Manual,
             "{unnamed}"
+        );
+    }
+}
+
+static NO_SOAKS: Soaks = Soaks::new();
+
+/// A capture of `source` titled `title`, with the facts its offer stated.
+fn capture<'a>(facts: &'a Facts, source: &'a str, title: &'a str) -> Stated<'a> {
+    Stated {
+        facts,
+        source,
+        title: Some(title),
+        event_at: "2026-12-16T09:00:00Z",
+        soaks: &NO_SOAKS,
+    }
+}
+
+/// The name of the gate, none where there is none, with the policy.
+fn answer(gated: Gated<'_>) -> (Option<&str>, PromotionPolicy) {
+    (gated.gate().map(|gate| gate.name.as_str()), gated.policy())
+}
+
+#[test]
+fn signal_takes_the_first_gate() {
+    let gates = gates(
+        r#"
+[[gates]]
+name = "not-the-retro"
+match = { source = "meeting", title = { contains = "retro" } }
+policy = "manual"
+
+[[gates]]
+name = "meetings"
+match = { source = "meeting" }
+policy = "auto"
+"#,
+    );
+    let (facts, people) = (Facts::new(), People::default());
+    for (title, expected) in [
+        ("Web retro", ("not-the-retro", PromotionPolicy::Manual)),
+        ("Daily stand-up", ("meetings", PromotionPolicy::Auto)),
+    ] {
+        let capture = capture(&facts, "meeting", title);
+        assert_eq!(
+            answer(gates.for_signal(&capture, &Facts::new(), &people)),
+            (Some(expected.0), expected.1),
+            "{title}"
+        );
+    }
+}
+
+#[test]
+fn signal_that_no_gate_fits() {
+    let (facts, people) = (Facts::new(), People::default());
+    let capture = capture(&facts, "form", "A form");
+    for settings in [one(r#"{ source = "palette" }"#, "auto"), String::new()] {
+        assert_eq!(
+            answer(gates(&settings).for_signal(&capture, &Facts::new(), &people)),
+            (None, PromotionPolicy::Manual),
+            "{settings}"
+        );
+    }
+}
+
+#[test]
+fn signal_with_a_joined_fact() {
+    let gates = gates(&one(
+        r#"{ source = "meeting", "speaker.role" = "executive" }"#,
+        "auto",
+    ));
+    let people = People::read(
+        r#"
+[[person]]
+name = "Dana Reyes"
+names = ["Dana"]
+role = "executive"
+"#,
+    )
+    .expect("a people list");
+    let facts = Facts::new();
+    let capture = capture(&facts, "meeting", "Planning");
+    for (speaker, expected) in [
+        ("Dana", (Some("a-gate"), PromotionPolicy::Auto)),
+        ("Kim", (None, PromotionPolicy::Manual)),
+    ] {
+        let read = Facts::read(&json!({ "speaker": speaker })).expect("read facts");
+        assert_eq!(
+            answer(gates.for_signal(&capture, &read, &people)),
+            expected,
+            "{speaker}"
         );
     }
 }
