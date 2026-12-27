@@ -25,6 +25,14 @@ weir SHALL refuse an event where any text of its arguments, at any depth, or any
 - **WHEN** a tool commits `v1.NoteWritten` whose `text` has three lines, with a token in the third
 - **THEN** weir refuses it, naming the field `/text` and the line 3, and the refusal does not hold the token
 
+### Requirement: A refusal says which form of secret it found
+
+The refusal of an event for a secret SHALL say in plain words which form opens on the line that it names, as `clean-words` gives the form: a private key, a token with a known opening, or a long run of mixed characters. It SHALL hold no part of the secret or of the words around it.
+
+#### Scenario: The form of a secret
+- **WHEN** a tool commits three events whose `text` holds a token after an issuer's prefix, a private key's block, and a file's name of 39 characters with upper case, lower case and digits
+- **THEN** weir refuses each, and the refusals end with `a token with a known opening`, `a private key` and `a long run of mixed characters`, and hold no part of the `text`
+
 ### Requirement: An event that holds a path of the computer is refused
 
 weir SHALL refuse an event where any text of its arguments, at any depth, or any key of an object in them holds a path of the computer, as `clean-words` finds one for the field, but in a field that its tool names for a path or for words that somebody wrote for others. The refusal SHALL name the event and the field and SHALL say that it holds a path.
@@ -163,7 +171,7 @@ Every write of an event through weir SHALL pass the one check: a decision's even
 
 ### Requirement: No refusal holds a value
 
-The text and the debug form of each refusal of an event SHALL hold the event's name, the field, the reason and, for a secret, its line, and no part of any argument's value or of a key that is refused. Where a key on the way to the field holds a secret, a path of the computer or a folder that the tool names, the refusal SHALL give the place of the object that has the key.
+The text and the debug form of each refusal of an event SHALL hold the event's name, the field, the reason and, for a secret, its line and its form, and no part of any argument's value or of a key that is refused. Where a key on the way to the field holds a secret, a path of the computer or a folder that the tool names, the refusal SHALL give the place of the object that has the key.
 
 #### Scenario: A secret beside a key that is a path
 - **WHEN** a tool names the map `/labels` for a path, and commits an event whose `labels` has a path as a key with a token as its value

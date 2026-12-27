@@ -35,7 +35,7 @@
 //! A commit checks each of its events before LiveStore takes any of them,
 //! so that a fault is refused on the host and never waits on the copy as a
 //! refused push: its size and its name, then each text and each key for a
-//! secret, whose line the refusal names, and for a path of the computer or a
+//! secret, whose line and form the refusal names, and for a path of the computer or a
 //! folder that the tool knows, but in a field that the tool names for a path
 //! or for words that somebody wrote for others, then its arguments and its
 //! maker against the store as the cloud speaks it, and last the tool's own

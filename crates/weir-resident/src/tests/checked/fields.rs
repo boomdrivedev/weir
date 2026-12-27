@@ -80,7 +80,10 @@ fn a_digest_in_a_named_field() {
         ..Kept::default()
     };
     with(Fields::default(), |store| async move {
-        assert_eq!(refuses(&store, vec![kept()]).await.1, secret("/root"));
+        assert_eq!(
+            refuses(&store, vec![kept()]).await.1,
+            secret_of(SecretForm::MixedRun, "/root")
+        );
     });
     with(named(), |store| async move {
         takes(&store, vec![kept()]).await;
@@ -261,7 +264,10 @@ fn an_item_and_a_value_under_a_star() {
             labels: BTreeMap::from([(DIGEST.to_string(), String::new())]),
             ..Kept::default()
         };
-        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/labels"));
+        assert_eq!(
+            refuses(&store, vec![kept]).await.1,
+            secret_of(SecretForm::MixedRun, "/labels")
+        );
     });
 }
 
@@ -354,7 +360,10 @@ fn an_openpgp_private_key_in_a_named_field() {
             root,
             ..Kept::default()
         };
-        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
+        assert_eq!(
+            refuses(&store, vec![kept]).await.1,
+            secret_of(SecretForm::PrivateKey, "/root")
+        );
     });
 }
 

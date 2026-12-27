@@ -170,6 +170,7 @@ fn a_secret_in_a_property_that_the_version_lacks() {
         Unfit::Secret {
             field: String::new(),
             line: 1,
+            form: weir_words::SecretForm::Token,
         }
     );
     assert!(!refused.to_string().contains(&name), "{refused}");

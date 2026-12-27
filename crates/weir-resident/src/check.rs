@@ -117,7 +117,7 @@ use livestore_sync_cf::transport::{
 use livestore_sync_cf::MAX_TRANSPORT_PAYLOAD_BYTES;
 use serde_json::Value;
 use weir_instance::{Checker, Checkers, Refused};
-use weir_words::Held;
+use weir_words::{Held, SecretForm};
 
 use crate::store::{OpenStore, SESSION};
 
@@ -249,6 +249,9 @@ pub struct Fields {
     /// the field. What a tool writes by itself does not belong here, such as an
     /// error, a command's output or a title that it made: weir cannot tell the
     /// two apart, and a path in this field leaves the computer with a sync.
+    /// A tool that holds secrets of its own keeps looking for them here in its
+    /// [`OwnCheck`], since weir's check knows a secret by its form alone and has
+    /// no list of them.
     pub written: &'static [(&'static str, &'static str)],
     /// The folders of the computer that the tool knows at the opening, such as
     /// its user's home, by their absolute paths. An event that holds one is
@@ -338,12 +341,12 @@ pub struct Fault {
 const ROOTS: [&str; 2] = ["/restored/root", "/ledger/root"];
 
 /// Why an event does not fit its store as the cloud speaks it. Its text
-/// and its debug form hold names, places, keywords, sizes, the field and the
-/// line of a secret alone, never an argument's value, since a value may hold a
-/// token (no-record-of-weirs-holds-a-secret). A field is a JSON Pointer into the
-/// arguments, and a key that is refused, or that holds a secret, a path of the
-/// computer or a folder that the tool names on the way to the field, gives its
-/// object's.
+/// and its debug form hold names, places, keywords, sizes, and the field,
+/// the line and the form of a secret alone, never an argument's value, since a
+/// value may hold a token (no-record-of-weirs-holds-a-secret). A field is a JSON
+/// Pointer into the arguments, and a key that is refused, or that holds a
+/// secret, a path of the computer or a folder that the tool names on the way to
+/// the field, gives its object's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unfit {
     /// The one message of the sync that would carry the event alone is past
@@ -370,6 +373,8 @@ pub enum Unfit {
         /// The line on which the first secret opens, counted from 1 in the
         /// text or the key that holds it.
         line: usize,
+        /// The form of the secret on that line.
+        form: SecretForm,
     },
     /// A text or a key in the field holds a path of the computer.
     Path {
@@ -407,9 +412,10 @@ impl fmt::Display for Unfit {
                 f,
                 "its name is none of the event names that the cloud speaks for this store, and the store `{store}` speaks it"
             ),
-            Unfit::Secret { field, line } => {
-                write!(f, "holds a secret in its field `{field}`, on line {line}")
-            }
+            Unfit::Secret { field, line, form } => write!(
+                f,
+                "holds a secret in its field `{field}`, on line {line}: {form}"
+            ),
             Unfit::Path { field } => {
                 write!(f, "holds a path of the computer in its field `{field}`")
             }
@@ -442,8 +448,9 @@ impl std::error::Error for Unfit {}
 ///    hold no secret and then no path of the computer, by the patterns of
 ///    [`weir_words::find`] or of the form that `fields` gives the field, and
 ///    by the folders of `fields`. In a field of `fields.written` only a secret
-///    is looked for. A refusal for a secret names its line. This comes before
-///    the arguments' own check, whose refusal gives a place by its keys;
+///    is looked for. A refusal for a secret names its line and its form. This
+///    comes before the arguments' own check, whose refusal gives a place by
+///    its keys;
 /// 4. the arguments, which the checker of `spoken.checker` must take;
 /// 5. where the store has a principal and `spoken.makers` names the
 ///    event, the field that names its maker, which must be text equal to
@@ -611,17 +618,19 @@ impl Search<'_> {
         let repository_name = !written && self.names(self.fields.repository_names, at);
         let long_base64 = identifier && !repository_name && is_base64(text);
         let forms = [
-            (Held::Secret, !long_base64),
-            (Held::MixedRun, !identifier && !repository_name),
+            (SecretForm::PrivateKey, !long_base64),
+            (SecretForm::Token, !long_base64),
+            (SecretForm::MixedRun, !identifier && !repository_name),
         ];
-        let lines = forms
+        let forms: Vec<SecretForm> = forms
             .into_iter()
-            .filter(|(_, counts)| *counts)
-            .filter_map(|(held, _)| weir_words::line_of(text, held));
-        if let Some(line) = lines.min() {
+            .filter_map(|(form, counts)| counts.then_some(form))
+            .collect();
+        if let Some((line, form)) = weir_words::first_secret(text, &forms) {
             return Err(Unfit::Secret {
                 field: weir_words::shown_place(at, &self.fields.folders).to_string(),
                 line,
+                form,
             });
         }
         if written {

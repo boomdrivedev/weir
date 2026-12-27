@@ -78,7 +78,10 @@ fn a_token_in_written_words() {
 #[test]
 fn a_mixed_run_in_written_words() {
     with(named(), |store| async move {
-        assert_eq!(refuses(&store, vec![text(DIGEST)]).await.1, secret("/text"));
+        assert_eq!(
+            refuses(&store, vec![text(DIGEST)]).await.1,
+            secret_of(SecretForm::MixedRun, "/text")
+        );
     });
 }
 
@@ -98,7 +101,10 @@ fn a_field_named_twice() {
         ..Kept::default()
     };
     with(fields, move |store| async move {
-        assert_eq!(refuses(&store, vec![kept(DIGEST)]).await.1, secret("/root"));
+        assert_eq!(
+            refuses(&store, vec![kept(DIGEST)]).await.1,
+            secret_of(SecretForm::MixedRun, "/root")
+        );
         takes(&store, vec![kept(PATH)]).await;
     });
 }
