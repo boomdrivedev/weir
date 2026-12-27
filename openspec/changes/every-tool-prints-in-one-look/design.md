@@ -72,7 +72,7 @@ page.push(Item::new(State::AtWork, "It takes the present release").note("checks 
 page.push(Line::title("3:52", "It takes the present release"));
 page.push(Line::state("", State::AtWork, "an agent plans, with your words"));
 page.push(Line::words("3:55", "wrote: fix: take the unused import out"));
-page.push(Command::new("answer: ", ["example retry", "--stage propose", "--words \"<your answer>\""]).inset(9));
+page.push(Command::new("answer: ", ["example retry", "--stage propose", "--words \"<your answer>\""]).inset(8));
 page.push(Words::new(Weight::Dim, "new branch starts-any-piece-from-words"));
 screen.print(&page)?;                      // io::Result<()>
 let text: String = page.render(&Look::plain(58));
@@ -80,6 +80,8 @@ let text: String = page.render(&Look::plain(58));
 
 - `Item::bold()` makes the title of a state's item bold, for what waits for the person above a list.
 - `Command::and(label, pieces)` puts another command on the same line of the page.
+- `Command::label_weight(weight)` prints the labels in another weight than dim, as plain above a list, where the label is what a person reads.
+- `Words::inset(columns)` moves words in, as under the title of an item.
 - A label is printed with the spaces that the caller gave, so a caller lines commands up by padding its labels. Spaces at the start of a label that opens a line are dropped.
 - A piece is written as a shell reads it, quotes included. The crate adds no quotes: a caller that puts a value from outside into a command quotes it first, and the doc of `Command` says so.
 - `print` returns the error of the write, a closed pipe among them. The tool decides on it.
@@ -149,6 +151,10 @@ The pages follow the drawing letter for letter with color, but for these:
 - `Ctrl-C leaves, and nothing changes.` stands under the question at both widths, as the drawing has it at 58.
 - At 58 columns the second command of the list's last line starts a line of its own, where the drawing runs past the edge.
 - The run's last line is the live line, which has its own tests.
+- The run has one more line, in the state `Next`, so that it holds all five states.
+- At 58 columns a command below its label stands three columns in from it, where the drawing has two.
+- At 58 columns words behind a time use the whole line, where the drawing breaks them two columns before its end.
+- At 58 columns the command that answers the question breaks at each of its pieces, where the drawing runs past the edge.
 
 ## Risks / Trade-offs
 
