@@ -160,3 +160,52 @@ fn one_schema_three_sets_of_marks() {
     assert_eq!(written[1], written[0], "each version marked beta");
     assert_eq!(written[2], written[0], "each version marked stable");
 }
+
+#[test]
+fn no_static_in_the_generated_rust() {
+    for schema in [notes(), super::greetings::greetings()] {
+        for (name, text) in rust(&schema).unwrap() {
+            // The words of the Rust, with each lifetime `'static` and each
+            // text left out.
+            let mut words = Vec::new();
+            idents(text.parse().unwrap(), &mut words);
+            assert!(!words.is_empty(), "{name} holds no word");
+            for keeps in ["static", "OnceLock", "LazyLock", "thread_local"] {
+                assert!(
+                    !words.iter().any(|word| word == keeps),
+                    "{name} holds `{keeps}`"
+                );
+            }
+        }
+    }
+}
+
+/// Puts each word of `tokens` into `words`, but those of a lifetime.
+fn idents(tokens: proc_macro2::TokenStream, words: &mut Vec<String>) {
+    let mut lifetime = false;
+    for token in tokens {
+        match &token {
+            proc_macro2::TokenTree::Ident(word) if !lifetime => words.push(word.to_string()),
+            proc_macro2::TokenTree::Group(group) => idents(group.stream(), words),
+            _ => {}
+        }
+        lifetime =
+            matches!(&token, proc_macro2::TokenTree::Punct(punct) if punct.as_char() == '\'');
+    }
+}
+
+#[test]
+fn only_a_stores_rust_builds_a_checker() {
+    let store = &rust(&notes()).unwrap()["mod.rs"];
+    let calls = &rust(&super::greetings::greetings()).unwrap()["mod.rs"];
+    for call in [
+        "pub fn checker(",
+        "pub fn read_by(",
+        "pub fn write_by(",
+        "pub fn check_by(",
+        "pub fn input_by(",
+    ] {
+        assert!(store.contains(call), "a store's Rust has no `{call}`");
+        assert!(!calls.contains(call), "the Rust of calls has `{call}`");
+    }
+}

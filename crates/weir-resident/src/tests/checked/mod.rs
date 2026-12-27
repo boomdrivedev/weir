@@ -15,6 +15,7 @@ use weir_words::{clean, Known};
 use crate::check::{Fault, Fields, OwnCheck, Spoken, Unfit};
 use crate::kit::{self, Kit, Setup};
 use crate::store::{CommitError, OpenStore};
+use crate::tests::checker_of;
 
 mod any;
 mod fields;
@@ -53,11 +54,11 @@ fn schema() -> SchemaBuilder {
         })
 }
 
-/// The tests' store as the cloud speaks it, whose check takes any arguments.
+/// The tests' store as the cloud speaks it, whose checker takes any arguments.
 fn spoken() -> Spoken {
     Spoken {
         names: &["v1.Kept"],
-        check: |_, _| Ok(()),
+        checker: |name| checker_of("Kept", "{}", name),
         makers: &[],
     }
 }

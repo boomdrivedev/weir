@@ -126,7 +126,10 @@
 //!   which hold an identifier, which a name out of a repository, and which
 //!   words that somebody wrote for others, where any path passes and no
 //!   secret does. A refusal names the event, the field and the reason, and
-//!   for a secret its line, and never a value. No write goes past the check
+//!   for a secret its line, and never a value. An open store holds the
+//!   checker of each event kind, built at the kind's first use, and gives its
+//!   checkers to its tool, whose reads use the same ones. No write goes past
+//!   the check
 //!   (a-pattern-lives-in-code-that-agents-call,
 //!   no-tool-repeats-a-secret-or-a-private-name,
 //!   weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,
