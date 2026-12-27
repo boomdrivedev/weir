@@ -260,7 +260,9 @@ impl Kit {
 
     /// [`Kit::store`] with `fields`, what a tool says of its events' fields
     /// at its own opening: those that may hold a path of the computer, those
-    /// that hold an identifier, and its own check.
+    /// that hold an identifier, those that hold a name out of a repository,
+    /// those that hold words that somebody wrote for others, the folders that
+    /// it knows, and its own check.
     pub async fn store_with(
         &self,
         schema: SchemaBuilder,

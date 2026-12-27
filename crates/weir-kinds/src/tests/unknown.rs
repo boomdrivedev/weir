@@ -139,6 +139,7 @@ version = 1
 title = "Ship"
 label = "construction"
 branch = "ship"
+starts_unready = false
 lands = true
 lands_as = "feat"
 landing_fix = "acme/fix@1"

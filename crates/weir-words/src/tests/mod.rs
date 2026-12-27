@@ -7,6 +7,7 @@ mod find;
 mod manifest;
 mod names;
 mod repository;
+mod work;
 
 /// A token as an issuer would write it: `prefix` and 24 characters.
 fn token(prefix: &str) -> String {

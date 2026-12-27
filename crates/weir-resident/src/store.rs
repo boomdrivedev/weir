@@ -35,10 +35,11 @@
 //! A commit checks each of its events before LiveStore takes any of them,
 //! so that a fault is refused on the host and never waits on the copy as a
 //! refused push: its size and its name, then each text and each key for a
-//! secret and for a path of the computer or a folder that the tool knows,
-//! then its arguments and its maker against the store as the cloud speaks
-//! it, and last the tool's own check ([`check`](crate::check),
-//! [`Opening::fields`])
+//! secret, whose line and form the refusal names, and for a path of the computer or a
+//! folder that the tool knows, but in a field that the tool names for a path
+//! or for words that somebody wrote for others, then its arguments and its
+//! maker against the store as the cloud speaks it, and last the tool's own
+//! check ([`check`](crate::check), [`Opening::fields`])
 //! (a-refused-push-waits-on-its-copy-and-is-shown,
 //! no-tool-repeats-a-secret-or-a-private-name).
 //! [`OpenStore::commit`] is the one writer of a tool's event that is of no
@@ -149,10 +150,10 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::{DriveRegistry, HostFacts, Origin};
 use weir_bounded::Halt;
-use weir_instance::Refused;
+use weir_instance::{Checkers as _, Refused};
 use weir_tree::TreeHash;
 
-use crate::check::{check, CheckedEvents, Fields, Misfit, Spoken, Unfit};
+use crate::check::{Against, CheckedEvents, Fields, HeldCheckers, Misfit, Spoken, Unfit};
 use crate::closed::{ByItself, Closed};
 use crate::health::{CaughtUp, CloudSync, Heads, Memory, NotCaughtUp, SyncFailure, SyncHealth};
 use crate::hosts::{self, ConnectedHosts, Connection, HostsError, OpeningFacts, Telling};
@@ -706,7 +707,8 @@ pub struct Logged {
     /// The event's name, `v<N>.<Name>`.
     pub name: String,
     /// The event's arguments, as the log holds them, which no check has
-    /// read again.
+    /// read again. A tool reads them by the store's checkers
+    /// ([`OpenStore::checkers`]).
     pub args: Value,
 }
 
@@ -788,14 +790,17 @@ pub struct Opening {
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub schema: SchemaBuilder,
     /// The store as the cloud speaks it: the names of the events that the
-    /// cloud speaks, the store's check, and the field of each event that
-    /// names its maker
+    /// cloud speaks, the store's builder of the checker of each event, and
+    /// the field of each event that names its maker
     /// (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
     pub spoken: Spoken,
     /// What the tool says of its events' fields: those that may hold a path
-    /// of the computer, those that hold an identifier, and its own check. An
-    /// opening that names a field for a path and gives `attached` or `given`
-    /// too is refused, since a store that can sync sends what it holds.
+    /// of the computer, those that hold an identifier, those that hold a name
+    /// out of a repository, those that hold words that somebody wrote for
+    /// others, the folders that it knows, and its own check. An opening that
+    /// names a field in `paths` and gives `attached` or `given` too is
+    /// refused, since a store that can sync sends what it holds. Words that
+    /// somebody wrote for others may name a path there too.
     pub fields: Fields,
     /// The path of `host.toml` and where the store's sync tokens come
     /// from, or `None` for a tool that never syncs through `host.toml`.
@@ -944,6 +949,8 @@ pub struct OpenStore {
     client_id: String,
     backend: Backend,
     spoken: Spoken,
+    /// The checker of each event kind that it met while it is open.
+    checkers: HeldCheckers,
     fields: Fields,
     /// The name of the event that records a restored history's loss, where
     /// the tool names one.
@@ -1303,6 +1310,7 @@ pub(crate) async fn open_with(
         folder,
         client_id,
         backend,
+        checkers: HeldCheckers::new(opening.spoken.checker),
         spoken: opening.spoken,
         fields: opening.fields,
         lost: opening.lost.as_ref().map(|lost| lost.name.clone()),
@@ -1793,9 +1801,9 @@ impl OpenStore {
     }
 
     /// Holds the arguments `args` of the event `name` to the store's check
-    /// alone, as its tool gives it.
+    /// alone, by the checker that the store holds of its kind.
     pub(crate) fn takes(&self, name: &str, args: &Value) -> Result<(), Refused> {
-        (self.spoken.check)(name, args)
+        self.checkers.checker(name)?.check(args)
     }
 
     /// The store and its leader, or none once the store's shut has begun.
@@ -1817,15 +1825,15 @@ impl OpenStore {
     /// Checks the event `name` with `args` against the store as the cloud
     /// speaks it and what its tool says of its fields.
     pub(crate) fn fits(&self, name: &str, args: &Value) -> Result<(), Unfit> {
-        check(
-            &self.spoken,
-            &self.fields,
-            self.lost.as_deref(),
-            &self.client_id,
-            self.principal.as_deref(),
-            name,
-            args,
-        )
+        Against {
+            spoken: &self.spoken,
+            checkers: &self.checkers,
+            fields: &self.fields,
+            lost: self.lost.as_deref(),
+            client_id: &self.client_id,
+            principal: self.principal.as_deref(),
+        }
+        .fits(name, args)
     }
 
     /// Whether the cloud speaks the event `name` for the store.
@@ -2171,6 +2179,15 @@ impl OpenStore {
             .collect()
     }
 
+    /// The checkers that the store holds, one for each event kind that a
+    /// commit or a read met since the store opened. The store's commits use
+    /// them, and a tool gives them to its generated `Event::read_by`,
+    /// `write_by`, `check_by` and `input_by`, so that each kind's checker is
+    /// built once while the store is open. A clone shares what is held.
+    pub fn checkers(&self) -> &HeldCheckers {
+        &self.checkers
+    }
+
     /// Each event of the store's log whose name is one of `names`, in the
     /// log's order, with its number, its name and its arguments, however
     /// long the log is. It reads the log that LiveStore's leader keeps in
@@ -2179,6 +2196,10 @@ impl OpenStore {
     /// until a page comes back short, and leaves out the events that
     /// LiveStore keeps on the client alone, which never reach the cloud.
     /// No name asks for no event.
+    ///
+    /// A tool reads each event with its generated `Event::read_by` and
+    /// [`OpenStore::checkers`], which build one checker for each event kind,
+    /// where `Event::read` builds one for each event.
     ///
     /// A store that is shut refuses with [`ReadError::Shut`], and a log that
     /// SQLite cannot read with [`ReadError::Log`], each naming the store.

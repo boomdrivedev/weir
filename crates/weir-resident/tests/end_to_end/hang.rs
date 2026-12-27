@@ -133,7 +133,14 @@ fn a_resident_whose_store_closes() {
             });
         let spoken = Spoken {
             names: &["v1.Broke"],
-            check: |_, _| Ok(()),
+            checker: |name| {
+                let version = weir_instance::Version {
+                    number: 1,
+                    shared: None,
+                    files: &[("Broke", "{}")],
+                };
+                weir_instance::checker(&[version], name)
+            },
             makers: &[],
         };
         let store = kit.store(schema, spoken).await;

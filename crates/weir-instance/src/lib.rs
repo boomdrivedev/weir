@@ -17,12 +17,19 @@
 //! takes the same, leaves out each such property at any depth, and gives
 //! the rest only where the check takes it. The writer's check refuses the value
 //! for them, by their places.
+//!
+//! Each of the three builds a checker for its one value. A caller with many
+//! values of a name asks [`checker`] for its [`Checker`] and holds it: its
+//! three calls answer as the functions do, with the same words, and build
+//! nothing. This crate holds none
+//! (weir-instance-holds-the-one-check-of-a-value-against-its-version):
+//! [`Checkers`] names what a holder gives, and the holder is another crate's.
 #![deny(missing_docs)]
 
 mod check;
 mod read;
 
-pub use check::{check, Failure, Refused, Version};
+pub use check::{check, checker, Checker, Checkers, Failure, Refused, Version};
 pub use read::{read, write};
 
 #[cfg(test)]

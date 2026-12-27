@@ -202,7 +202,7 @@ The kit SHALL give a test `brought`, which writes events into an open store as t
 
 ### Requirement: A kit opens a store with what a tool says of its fields
 
-A kit SHALL let a test open its store with the same words that a tool gives at its own opening: the fields that may hold a path, the fields that hold an identifier, the folders that it knows, and the tool's own check. A store that a test opens without them SHALL have none.
+A kit SHALL let a test open its store with the same words that a tool gives at its own opening: the fields that may hold a path, the fields that hold an identifier, the fields that hold a name out of a repository, the fields of words that somebody wrote for others, the folders that it knows, and the tool's own check. A store that a test opens without them SHALL have none.
 
 #### Scenario: A tool's fields in the kit
 - **WHEN** a kit's test opens a store with a field named for a path, and commits an event with a path in that field and then one with a path in another

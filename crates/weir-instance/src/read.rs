@@ -4,7 +4,7 @@
 
 use serde_json::{Map, Value};
 
-use crate::check::{build, Refused, Version};
+use crate::check::{checker, Checker, Refused, Version};
 
 /// Reads `value` as the file that `name`, `v<N>.<Name>`, names among
 /// `versions`: leaves out each property that the file's closed object of
@@ -14,17 +14,10 @@ use crate::check::{build, Refused, Version};
 /// (a-reader-ignores-properties-its-pinned-set-lacks).
 ///
 /// A reader of what a store gave calls this. A writer calls [`write`], which
-/// loses nothing that the writer meant.
-pub fn read(versions: &[Version<'_>], name: &str, mut value: Value) -> Result<Value, Refused> {
-    let built = build(versions, name)?;
-    leave_out(
-        &built.schema,
-        built.shared.as_ref(),
-        &mut value,
-        &mut Lacking::default(),
-    );
-    built.hold(name, &value)?;
-    Ok(value)
+/// loses nothing that the writer meant. It builds a checker for this one
+/// value; a reader of many values of a name holds its [`Checker`].
+pub fn read(versions: &[Version<'_>], name: &str, value: Value) -> Result<Value, Refused> {
+    checker(versions, name)?.read(value)
 }
 
 /// Holds what a writer means to write to the file that `name`,
@@ -32,26 +25,45 @@ pub fn read(versions: &[Version<'_>], name: &str, mut value: Value) -> Result<Va
 /// property that the file's closed object of that place does not name, at any
 /// depth, with the place of each ([`Refused::Lacking`]), and then what
 /// [`check`](crate::check) refuses, as the check refuses it. It writes
-/// nothing.
+/// nothing. It builds a checker for this one value; a writer of many values
+/// of a name holds its [`Checker`].
 pub fn write(versions: &[Version<'_>], name: &str, value: &Value) -> Result<(), Refused> {
-    let built = build(versions, name)?;
-    let mut lacking = Lacking::default();
-    leave_out(
-        &built.schema,
-        built.shared.as_ref(),
-        &mut value.clone(),
-        &mut lacking,
-    );
-    let mut fields = lacking.found;
-    if fields.is_empty() {
-        return built.hold(name, value);
+    checker(versions, name)?.write(value)
+}
+
+impl Checker {
+    /// Reads `value` as the file gives it, as [`read`](crate::read) does:
+    /// without each property that the file lacks, and only where the file
+    /// takes the rest (a-reader-ignores-properties-its-pinned-set-lacks).
+    pub fn read(&self, mut value: Value) -> Result<Value, Refused> {
+        self.leave_out(&mut value, &mut Lacking::default());
+        self.check(&value)?;
+        Ok(value)
     }
-    fields.sort();
-    fields.dedup();
-    Err(Refused::Lacking {
-        name: name.to_string(),
-        fields,
-    })
+
+    /// Holds what a writer means to write to the file, as
+    /// [`write`](crate::write) does: it refuses each property that the file
+    /// lacks, and then what the check refuses.
+    pub fn write(&self, value: &Value) -> Result<(), Refused> {
+        let mut lacking = Lacking::default();
+        self.leave_out(&mut value.clone(), &mut lacking);
+        let mut fields = lacking.found;
+        if fields.is_empty() {
+            return self.check(value);
+        }
+        fields.sort();
+        fields.dedup();
+        Err(Refused::Lacking {
+            name: self.name.clone(),
+            fields,
+        })
+    }
+
+    /// Leaves out of `value` each property that the file lacks, and gives
+    /// the place of each to `lacking`.
+    fn leave_out(&self, value: &mut Value, lacking: &mut Lacking) {
+        leave_out(&self.schema, self.shared.as_ref(), value, lacking);
+    }
 }
 
 /// The properties that a walk left out, each by its JSON Pointer.
