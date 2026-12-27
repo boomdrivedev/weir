@@ -504,17 +504,54 @@ pub fn is_rule_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
+/// The condition that a refusal of a rule gives as an example.
+const RULE_EXAMPLE: &str = "match = { level = \"patch\" }";
+
+/// Refuses a condition under `when` in `table`, which is a `whose`, a rule
+/// or a gate, with `example` as what to write
+/// (every-condition-is-a-match-in-one-form).
+pub(crate) fn refuse_when(
+    table: &Table,
+    at: &str,
+    whose: &str,
+    example: &str,
+) -> Result<(), SettingsError> {
+    if table.contains_key("when") {
+        return Err(SettingsError::new(
+            path(at, "when"),
+            format!(
+                "is not a key of a {whose}: write the condition under `match`, such as `{example}`"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// The condition under `match` in `table`, which is a `whose`, a rule or a
+/// gate, and may read what `reads` says. A missing one is refused, with
+/// `example` as what to write.
+pub(crate) fn required_match(
+    table: &Table,
+    at: &str,
+    whose: &str,
+    example: &str,
+    reads: Reads,
+) -> Result<Match, SettingsError> {
+    let field = path(at, "match");
+    match table.get("match") {
+        None => Err(SettingsError::new(
+            field,
+            format!("is missing: write the {whose}'s condition, such as `{example}`"),
+        )),
+        Some(condition) => Match::read(condition, &field, reads),
+    }
+}
+
 /// One rule, its fields checked in the order name, match, outcome,
 /// priority and window, after any field the profile does not name
 /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
-    if table.contains_key("when") {
-        return Err(SettingsError::new(
-            path(at, "when"),
-            "is not a key of a rule: write the condition under `match`, such as \
-             `match = { level = \"patch\" }`",
-        ));
-    }
+    refuse_when(table, at, "rule", RULE_EXAMPLE)?;
     unnamed(table, &RULE_FIELDS, at)?;
     let name = required_text(table, "name", at)?;
     if !is_rule_name(&name) {
@@ -523,15 +560,7 @@ fn read_rule(table: &Table, at: &str) -> Result<Rule, SettingsError> {
             format!("is `{name}`, not lowercase letters, digits and `-`"),
         ));
     }
-    let condition = match table.get("match") {
-        None => {
-            return Err(SettingsError::new(
-                path(at, "match"),
-                "is missing: write the rule's condition, such as `match = { level = \"patch\" }`",
-            ));
-        }
-        Some(condition) => Match::read(condition, &path(at, "match"), Reads::FactsAgeAndSoaks)?,
-    };
+    let condition = required_match(table, at, "rule", RULE_EXAMPLE, Reads::FactsAgeAndSoaks)?;
     let outcome = read_outcome(table, at)?;
     let is_drop = matches!(outcome, Outcome::Drop(_));
     let priority = match (text(table, "priority", at)?, is_drop) {
