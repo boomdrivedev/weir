@@ -19,7 +19,7 @@ No doc, message or test names a tool of the family, a person who exists, a priva
 
 ## 3. The words about the crate
 
-- [ ] 3.1 The doc at the top of `src/lib.rs`, the `description` in `crates/weir-policy/Cargo.toml`, the crate's lines in the comment of the root `Cargo.toml` and its row in `README.md` say that the crate also reads an inbox's gates, which say what passes by itself and what waits for a yes. True when `devenv shell -- sluice exec bolt/weir-reads-an-inboxs-gates -- moon run policy:lint` passes, which finds nothing in the crate.
+- [x] 3.1 The doc at the top of `src/lib.rs`, the `description` in `crates/weir-policy/Cargo.toml`, the crate's lines in the comment of the root `Cargo.toml` and its row in `README.md` say that the crate also reads an inbox's gates, which say what passes by itself and what waits for a yes. True when `devenv shell -- sluice exec bolt/weir-reads-an-inboxs-gates -- moon run policy:lint` passes, which finds nothing in the crate.
 
 ## Workflow follow-up
 

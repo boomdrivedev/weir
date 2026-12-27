@@ -1,5 +1,6 @@
-//! The facts a signal carries, the people list they are joined from, and
-//! the keeper's policy, read once for every host
+//! The facts a signal carries, the people list they are joined from, the
+//! keeper's policy, and an inbox's gates, which say what passes by itself
+//! and what waits for a yes, read once for every host
 //! (weir-policy-alone-reads-the-facts-the-people-list-and-the-policy).
 //!
 //! The crate holds a fact's names, values and sorts, in flight as JSON and
@@ -19,7 +20,10 @@
 //! when it holds; the policy read for a signal and for a capture as it
 //! lands, as a rule that moves or waits, and for a capture that answers a
 //! wait, by its waiting rule alone
-//! (take-reads-the-policy-in-the-captures-write); and a rule's item's name.
+//! (take-reads-the-policy-in-the-captures-write); a rule's item's name; and
+//! an inbox's gates, read and checked whole, with the first that fits a
+//! signal, `auto` or `manual`
+//! (every-tools-policy-spells-a-gate-with-require-policy-and-approvers).
 //!
 //! Every function answers from its arguments alone: the time and the time
 //! zone are its caller's, so the crate reads no clock and keeps no state,
