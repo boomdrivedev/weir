@@ -168,7 +168,10 @@ fn a_drop_without_a_reason() {
         ("answered", "the claim or record that settled the signal"),
         ("challenge", "the claim it weighs against"),
         ("join", "the item it makes or grows"),
-        ("attach", "the sent item it adds to"),
+        (
+            "attach",
+            "the sent item or the thing in progress it adds to",
+        ),
         ("route", "the chore or the ask it offers"),
     ] {
         let not = refused(
