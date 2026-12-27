@@ -73,3 +73,51 @@ fn each_refusal() {
         }
     }
 }
+
+/// The settings of the one gate `a-gate`, of the condition `spelled`.
+fn one(spelled: &str, policy: &str) -> String {
+    format!("[[gates]]\nname = \"a-gate\"\nmatch = {spelled}\npolicy = \"{policy}\"\n")
+}
+
+/// An `auto` gate names each source that it lets through
+/// (a-member-accepts-changes-or-declines-curations-batch-on-the-rail).
+#[test]
+fn auto_names_its_sources() {
+    for named in [
+        r#"{ source = "palette" }"#,
+        r#"{ source = ["palette", "meeting"] }"#,
+        r#"{ source = "meeting", title = { contains = "Daily stand-up" } }"#,
+        r#"{ all = [{ source = "meeting" }, { title = { contains = "Daily stand-up" } }] }"#,
+    ] {
+        assert_eq!(
+            gates(&one(named, "auto")).gates()[0].policy,
+            PromotionPolicy::Auto,
+            "{named}"
+        );
+    }
+    for unnamed in [
+        r#"{ title = { contains = "Daily stand-up" } }"#,
+        r#"{ all = [] }"#,
+        r#"{ source = { contains = "pal" } }"#,
+        r#"{ source = { exists = true } }"#,
+        r#"{ source = [] }"#,
+        r#"{ source = "" }"#,
+        r#"{ source = ["palette", ""] }"#,
+        r#"{ source = 3 }"#,
+        r#"{ not = { source = "form" } }"#,
+        r#"{ any = [{ source = "palette" }, { level = "patch" }] }"#,
+        r#"{ title = "x", all = [{ source = "palette" }] }"#,
+    ] {
+        let refused = Gates::read(&one(unnamed, "auto")).expect_err(unnamed);
+        assert_eq!(
+            refused.field.as_deref(),
+            Some("gates[0].match"),
+            "{unnamed}"
+        );
+        assert_eq!(
+            gates(&one(unnamed, "manual")).gates()[0].policy,
+            PromotionPolicy::Manual,
+            "{unnamed}"
+        );
+    }
+}
