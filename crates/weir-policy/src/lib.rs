@@ -29,12 +29,14 @@
 #![deny(missing_docs)]
 
 mod fact;
+mod gates;
 mod people;
 mod policy;
 mod reading;
 mod soak;
 
 pub use fact::{sort, FactError, Facts, Sort, Value};
+pub use gates::{Gate, Gates, PromotionPolicy};
 pub use people::{closest, About, Org, People, Person, SettingsError};
 pub use policy::{is_rule_name, Holds, Match, Outcome, Policy, Priority, Reads, Rule, Test};
 pub use reading::{Answer, Stated};
