@@ -1,0 +1,22 @@
+[package]
+name = "weir-terminal"
+description = "How a tool prints for a person at a terminal: five states, each a mark and a color, four weights of words, a few parts laid out for the terminal's width, one live line that shows the time so far, and a plain form for a script; it holds the look and none of a tool's words"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anstream.workspace = true
+anstyle.workspace = true
+indicatif.workspace = true
+textwrap.workspace = true
+
+# Generates the inputs of the crate's property tests
+# (a-rule-over-every-input-is-one-property-test).
+[dev-dependencies]
+proptest.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
