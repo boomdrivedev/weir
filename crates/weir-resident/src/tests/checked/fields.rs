@@ -390,14 +390,11 @@ fn a_refusal_beside_a_key_that_holds_a_known_folder() {
         }],
     };
     let spoken = Spoken {
-        check: |name, _| {
-            Err(Refused::Failed {
-                name: name.to_string(),
-                failures: vec![Failure {
-                    at: "/labels/-I~1srv~1someone~1inc".to_string(),
-                    keyword: "maxLength".to_string(),
-                }],
-            })
+        checker: |name| {
+            let file = r#"{
+              "properties": { "labels": { "additionalProperties": { "maxLength": 3 } } }
+            }"#;
+            checker_of("Kept", file, name)
         },
         ..spoken()
     };

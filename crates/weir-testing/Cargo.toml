@@ -13,6 +13,8 @@ tokio.workspace = true
 livestore-schema.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The checker of the test store's one event.
+weir-instance = { path = "../weir-instance" }
 
 [lib]
 doctest = false
