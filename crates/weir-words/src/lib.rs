@@ -19,6 +19,8 @@ mod clean;
 mod paths;
 mod secrets;
 
+use std::ops::Range;
+
 use clean::Form;
 
 pub use clean::{clean, clean_name, Cleaned, Folder, Known};
@@ -58,6 +60,24 @@ pub fn holds(words: &str, held: Held) -> bool {
         Held::MixedRun => !secrets::mixed_runs(words).is_empty(),
         Held::Path => paths::open_in(words, 0, &secrets::fingerprints(words)).is_some(),
     }
+}
+
+/// The line of `words` on which the first `held` opens, counted from 1, or none
+/// where they hold none. A line ends at a line feed. A refusal can name the line
+/// to whoever wrote the words, since a number repeats no part of them
+/// (no-tool-repeats-a-secret-or-a-private-name).
+#[must_use]
+pub fn line_of(words: &str, held: Held) -> Option<usize> {
+    // The known forms are found one form after another, not by their place.
+    let first = |found: Vec<Range<usize>>| found.into_iter().map(|held| held.start).min();
+    let opens = match held {
+        Held::Secret => first(secrets::known_forms(words)),
+        Held::MixedRun => first(secrets::mixed_runs(words)),
+        Held::Path => {
+            paths::open_in(words, 0, &secrets::fingerprints(words)).map(|path| path.span.start)
+        }
+    }?;
+    Some(1 + words[..opens].matches('\n').count())
 }
 
 /// Whether `words` hold `folder`, a folder's absolute path. One of two or more

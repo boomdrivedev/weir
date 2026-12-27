@@ -2,7 +2,7 @@
 
 use super::{mixed, pgp_key, private_key, token, web_token};
 use crate::secrets::known_forms;
-use crate::{find, holds, holds_folder, shown_place, Held};
+use crate::{find, holds, holds_folder, line_of, shown_place, Held};
 
 /// What opens each issuer's token.
 const ISSUERS: [&str; 23] = [
@@ -284,4 +284,37 @@ fn a_mixed_run_alone() {
         assert!(holds(&all, held), "{held:?}");
     }
     assert_eq!(find(&all), Some(Held::Secret));
+}
+
+#[test]
+fn line_of_a_secret() {
+    let token = token("ghp_");
+    for (words, line) in [
+        (format!("key={token}\nmilk"), 1),
+        (format!("milk\n\nkey={token}"), 3),
+        (format!("milk\r\n\r\nkey={token}\r\n"), 3),
+        (format!("milk\n{token}\nmilk\n{token}"), 2),
+        // The forms are not found in the order in which they stand.
+        (format!("{token}\n{}", private_key("", true)), 1),
+    ] {
+        assert_eq!(line_of(&words, Held::Secret), Some(line), "{words:?}");
+    }
+}
+
+#[test]
+fn line_of_a_private_keys_block() {
+    let words = format!("milk\n{}", private_key("", true));
+    assert_eq!(line_of(&words, Held::Secret), Some(2));
+}
+
+#[test]
+fn line_of_no_secret() {
+    assert_eq!(line_of("milk\n/etc/hosts", Held::Secret), None);
+}
+
+#[test]
+fn line_of_a_path_and_of_a_mixed_run() {
+    let words = format!("{}\n{}\n/etc/hosts", token("ghp_"), mixed());
+    assert_eq!(line_of(&words, Held::MixedRun), Some(2));
+    assert_eq!(line_of(&words, Held::Path), Some(3));
 }
