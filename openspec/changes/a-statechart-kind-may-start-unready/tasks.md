@@ -11,9 +11,9 @@ One agent works these in order, after reading this change: its proposal, its des
 ## 2. The pack's cases
 
 - [x] 2.1 In `crates/weir-kinds/src/tests/pack.rs`, `ExpectStatechart` takes `starts_unready`, false when left out, and `statechart_differences` holds the kind read to it. `a_case_whose_statechart_differs_in_how_it_starts_is_named` holds the scenario of that name. True when `devenv shell -- sluice exec main -- moon run kinds:test-files -- a_case_whose_statechart_differs_in_how_it_starts_is_named` passes.
-- [ ] 2.2 `pack/kinds/every-field-of-a-statechart-kind/case.toml` declares `starts_unready = true` and expects it, its opening comment naming it. True when `devenv shell -- sluice exec main -- moon run kinds:test-files -- every_kinds_case_is_answered_as_it_says` passes.
-- [ ] 2.3 In `pack/kinds/one-kind-in-both-formats/case.toml`, `change` and `change-chart` each declare `starts_unready = true`, the statechart's expected, and the opening comment says so. `one_kind_in_both_formats_reads_alike` holds that both kinds start unready. True when `devenv shell -- sluice exec main -- moon run kinds:test-files -- one_kind_in_both_formats_reads_alike` passes.
-- [ ] 2.4 Both case files are formatted and lint clean. True when, with both staged, `devenv shell -- sluice exec main -- moon run root:lint-toml` passes.
+- [x] 2.2 `pack/kinds/every-field-of-a-statechart-kind/case.toml` declares `starts_unready = true` and expects it, its opening comment naming it. True when `devenv shell -- sluice exec main -- moon run kinds:test-files -- every_kinds_case_is_answered_as_it_says` passes.
+- [x] 2.3 In `pack/kinds/one-kind-in-both-formats/case.toml`, `change` and `change-chart` each declare `starts_unready = true`, the statechart's expected, and the opening comment says so. `one_kind_in_both_formats_reads_alike` holds that both kinds start unready. True when `devenv shell -- sluice exec main -- moon run kinds:test-files -- one_kind_in_both_formats_reads_alike` passes.
+- [x] 2.4 Both case files are formatted and lint clean. True when, with both staged, `devenv shell -- sluice exec main -- moon run root:lint-toml` passes.
 
 ## Workflow follow-up
 

@@ -1730,7 +1730,7 @@ fn a_stage_that_hibernates_is_a_case_of_its_own() {
 
 /// One kind written in both formats, a case of its own: each stage and the
 /// state of its name read with the same policy, deliverable and answer on
-/// the repository's rules, and the two kinds land alike
+/// the repository's rules, and the two kinds start unready and land alike
 /// (a-stages-end-takes-the-policy-auto-or-manual).
 #[test]
 fn one_kind_in_both_formats_reads_alike() {
@@ -1743,6 +1743,7 @@ fn one_kind_in_both_formats_reads_alike() {
     let declaration = read(text).unwrap();
     let simple = &declaration.kinds["change"];
     let chart = &declaration.statecharts["change-chart"];
+    assert_eq!((simple.starts_unready, chart.starts_unready), (true, true));
     assert_eq!((simple.lands, chart.lands), (true, true));
     assert_eq!(simple.lands_as.as_deref(), Some("feat"));
     assert_eq!(simple.lands_as, chart.lands_as);
