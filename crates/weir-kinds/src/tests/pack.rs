@@ -196,6 +196,10 @@ struct ExpectStatechart {
     title: String,
     /// Its label; left out where the kind names none.
     label: Option<String>,
+    /// Whether it starts unready; false when left out, as the kind's
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+    #[serde(default)]
+    starts_unready: bool,
     /// What its merges land as, as written; left out where the kind gives
     /// none (flume-lands-a-place-under-its-title-and-its-kinds-type).
     lands_as: Option<String>,
@@ -786,6 +790,11 @@ fn statechart_differences(
         "label",
         format!("{:?}", kind.label),
         format!("{:?}", expected.label),
+    );
+    differs(
+        "starts_unready",
+        kind.starts_unready.to_string(),
+        expected.starts_unready.to_string(),
     );
     differs(
         "lands_as",
@@ -1414,6 +1423,36 @@ join = "all"
     let misspelt = text.replace("states.build = {}", "states.build = { finale = true }");
     let refused = read_case("misspelt", &misspelt).expect_err("a refusal");
     assert!(refused.contains("`finale`"), "{refused}");
+}
+
+#[test]
+fn a_case_whose_statechart_differs_in_how_it_starts_is_named() {
+    // What a case leaves out is false, as the format reads it.
+    let text = r#"
+satisfies = [94]
+declaration = """
+[kinds.persona]
+title = "Persona test"
+starts_unready = true
+
+[kinds.persona.regions.main]
+initial = "done"
+states.done.final = true
+"""
+
+[expect.statecharts.persona]
+version = 1
+title = "Persona test"
+
+[expect.statecharts.persona.regions.main]
+initial = "done"
+states.done = { final = true }
+"#;
+    let case = read_case("wrong-start", text).unwrap();
+    assert_eq!(
+        differences("wrong-start", &case),
+        ["wrong-start: reads persona with starts_unready true, and the case expects false"]
+    );
 }
 
 #[test]
