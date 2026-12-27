@@ -130,6 +130,18 @@ fn a_token_in_a_named_field() {
     });
 }
 
+/// The mixed run is no secret there, so the line is the token's.
+#[test]
+fn a_token_below_a_mixed_run_in_a_named_field() {
+    with(named(), |store| async move {
+        let kept = Kept {
+            root: format!("{DIGEST}\n{}", token()),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, secret_on("/root", 2));
+    });
+}
+
 /// Base64 of 64 characters can hold an issuer's prefix right behind a slash or
 /// a plus, with a token's length of letters and digits behind it.
 #[test]

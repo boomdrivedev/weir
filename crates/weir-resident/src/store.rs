@@ -35,10 +35,11 @@
 //! A commit checks each of its events before LiveStore takes any of them,
 //! so that a fault is refused on the host and never waits on the copy as a
 //! refused push: its size and its name, then each text and each key for a
-//! secret and for a path of the computer or a folder that the tool knows,
-//! then its arguments and its maker against the store as the cloud speaks
-//! it, and last the tool's own check ([`check`](crate::check),
-//! [`Opening::fields`])
+//! secret, whose line the refusal names, and for a path of the computer or a
+//! folder that the tool knows, but in a field that the tool names for a path
+//! or for words that somebody wrote for others, then its arguments and its
+//! maker against the store as the cloud speaks it, and last the tool's own
+//! check ([`check`](crate::check), [`Opening::fields`])
 //! (a-refused-push-waits-on-its-copy-and-is-shown,
 //! no-tool-repeats-a-secret-or-a-private-name).
 //! [`OpenStore::commit`] is the one writer of a tool's event that is of no
@@ -793,9 +794,12 @@ pub struct Opening {
     /// (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).
     pub spoken: Spoken,
     /// What the tool says of its events' fields: those that may hold a path
-    /// of the computer, those that hold an identifier, and its own check. An
-    /// opening that names a field for a path and gives `attached` or `given`
-    /// too is refused, since a store that can sync sends what it holds.
+    /// of the computer, those that hold an identifier, those that hold a name
+    /// out of a repository, those that hold words that somebody wrote for
+    /// others, the folders that it knows, and its own check. An opening that
+    /// names a field in `paths` and gives `attached` or `given` too is
+    /// refused, since a store that can sync sends what it holds. Words that
+    /// somebody wrote for others may name a path there too.
     pub fields: Fields,
     /// The path of `host.toml` and where the store's sync tokens come
     /// from, or `None` for a tool that never syncs through `host.toml`.

@@ -20,6 +20,7 @@ mod any;
 mod fields;
 mod own;
 mod words;
+mod written;
 
 /// The one event of the tests' store.
 #[derive(livestore_schema::Event, Serialize, Deserialize, Clone, Debug, Default)]
@@ -103,10 +104,16 @@ async fn refuses(store: &OpenStore, events: Vec<Kept>) -> (usize, Unfit) {
     }
 }
 
-/// The refusal for a secret in `field`.
+/// The refusal for a secret on the first line of `field`.
 fn secret(field: &str) -> Unfit {
+    secret_on(field, 1)
+}
+
+/// The refusal for a secret on the line `line` of `field`.
+fn secret_on(field: &str, line: usize) -> Unfit {
     Unfit::Secret {
         field: field.to_string(),
+        line,
     }
 }
 
