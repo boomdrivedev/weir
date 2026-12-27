@@ -288,7 +288,14 @@ impl RestartScenario for Small {
         async move {
             let spoken = Spoken {
                 names: &["v1.Stepped"],
-                check: |_, _| Ok(()),
+                checker: |name| {
+                    let version = weir_instance::Version {
+                        number: 1,
+                        shared: None,
+                        files: &[("Stepped", "{}")],
+                    };
+                    weir_instance::checker(&[version], name)
+                },
                 makers: &[],
             };
             Stores {

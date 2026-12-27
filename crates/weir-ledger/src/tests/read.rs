@@ -8,13 +8,15 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use livestore_schema::{
     Column, Event as Defined, EventInput, MaterializeError, Schema, SchemaBuilder, SqlStatement,
     SqlValue, Table,
 };
 use serde_json::{json, Value};
-use weir_resident::check::Spoken;
+use weir_instance::{Checker, Refused};
+use weir_resident::check::{HeldCheckers, Spoken};
 use weir_resident::kit::cloud::{head_note, SEED};
 use weir_resident::ledger_head::{HeadAt, HeadError, LEDGER_HEAD};
 use weir_resident::store::{open, OpenStore, Opening};
@@ -31,11 +33,11 @@ use crate::{schema, spoken, At, Behind, Ledger, Principal, Teams, Unread};
 use weir_resident::kit::cloud::TOKEN;
 
 /// The ledger as a test commits to it: every event of the pinned copy,
-/// with the generated check and no maker.
+/// with the generated builder of checkers and no maker.
 fn committing() -> Spoken {
     Spoken {
         names: events::NAMES,
-        check: events::check,
+        checker: events::checker,
         makers: &[],
     }
 }
@@ -236,6 +238,39 @@ fn a_copy_opened_through_weirs_opening() {
     runtime().block_on(async {
         let scene = taken_over(release_with_m1()).await;
         assert_release_with_m1(scene.ledger().teams());
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_copy_of_many_entries_builds_two_checkers() {
+    static BUILT: AtomicUsize = AtomicUsize::new(0);
+    fn counted(name: &str) -> Result<Checker, Refused> {
+        BUILT.fetch_add(1, Ordering::SeqCst);
+        events::checker(name)
+    }
+    runtime().block_on(async {
+        let mut entries = vec![(
+            <v3::TeamMade as Defined>::NAME,
+            made(&team(1), "release", &at("09:00")),
+        )];
+        entries.extend((1..40).map(|n| {
+            (
+                <v3::TeamMemberAdded as Defined>::NAME,
+                of_member(&team(1), &member(n), &at("10:00")),
+            )
+        }));
+        assert_eq!(entries.len(), 40);
+        let scene = taken_over(entries).await;
+        let ledger = Ledger::read_by(&scene.copy, &words(), &HeldCheckers::new(counted)).unwrap();
+        assert_eq!(BUILT.load(Ordering::SeqCst), 2);
+        assert_eq!(ledger.head().size, 40);
+        let now = ledger.teams().now();
+        let standing: Vec<(&str, BTreeSet<String>)> = now
+            .teams()
+            .map(|team| (team.name.as_str(), team.members.clone()))
+            .collect();
+        assert_eq!(standing, [("release", (1..40).map(member).collect())]);
         scene.end().await;
     });
 }

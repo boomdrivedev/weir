@@ -80,7 +80,10 @@ fn a_digest_in_a_named_field() {
         ..Kept::default()
     };
     with(Fields::default(), |store| async move {
-        assert_eq!(refuses(&store, vec![kept()]).await.1, secret("/root"));
+        assert_eq!(
+            refuses(&store, vec![kept()]).await.1,
+            secret_of(SecretForm::MixedRun, "/root")
+        );
     });
     with(named(), |store| async move {
         takes(&store, vec![kept()]).await;
@@ -127,6 +130,18 @@ fn a_token_in_a_named_field() {
             };
             assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
         }
+    });
+}
+
+/// The mixed run is no secret there, so the line is the token's.
+#[test]
+fn a_token_below_a_mixed_run_in_a_named_field() {
+    with(named(), |store| async move {
+        let kept = Kept {
+            root: format!("{DIGEST}\n{}", token()),
+            ..Kept::default()
+        };
+        assert_eq!(refuses(&store, vec![kept]).await.1, secret_on("/root", 2));
     });
 }
 
@@ -249,7 +264,10 @@ fn an_item_and_a_value_under_a_star() {
             labels: BTreeMap::from([(DIGEST.to_string(), String::new())]),
             ..Kept::default()
         };
-        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/labels"));
+        assert_eq!(
+            refuses(&store, vec![kept]).await.1,
+            secret_of(SecretForm::MixedRun, "/labels")
+        );
     });
 }
 
@@ -342,7 +360,10 @@ fn an_openpgp_private_key_in_a_named_field() {
             root,
             ..Kept::default()
         };
-        assert_eq!(refuses(&store, vec![kept]).await.1, secret("/root"));
+        assert_eq!(
+            refuses(&store, vec![kept]).await.1,
+            secret_of(SecretForm::PrivateKey, "/root")
+        );
     });
 }
 
@@ -390,14 +411,11 @@ fn a_refusal_beside_a_key_that_holds_a_known_folder() {
         }],
     };
     let spoken = Spoken {
-        check: |name, _| {
-            Err(Refused::Failed {
-                name: name.to_string(),
-                failures: vec![Failure {
-                    at: "/labels/-I~1srv~1someone~1inc".to_string(),
-                    keyword: "maxLength".to_string(),
-                }],
-            })
+        checker: |name| {
+            let file = r#"{
+              "properties": { "labels": { "additionalProperties": { "maxLength": 3 } } }
+            }"#;
+            checker_of("Kept", file, name)
         },
         ..spoken()
     };
