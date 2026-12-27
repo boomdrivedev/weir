@@ -25,7 +25,10 @@ The claims that bind the files this change touches:
 **Non-Goals:**
 
 - Starting a stage. weir has no place and no readiness, so what a reader
-  does with the field is proved in the reader's repository.
+  does with the field is proved in the reader's repository. The proof in a
+  place is flume's, in its piece
+  `fixes-and-chores-run-as-charts-with-one-commit-for-each-task`
+  (boomdrive's planner, 2026-12-27).
 - Any change to how a simple kind reads the key.
 
 ## Decisions

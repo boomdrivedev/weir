@@ -19,4 +19,4 @@ One agent works these in order, after reading this change: its proposal, its des
 
 - The verify stage runs the gate's layers once, after every task is done.
 - Archive the change with `openspec archive`, so that `statechart-kinds` holds its requirements.
-- flume moves its pin of weir and takes the field for a statechart kind, in a change of its own, which proves that such a kind starts its first stage in a place whose readiness failed.
+- flume moves its pin of weir and takes the field for a statechart kind, in its piece `fixes-and-chores-run-as-charts-with-one-commit-for-each-task`, which waits for this version of weir and proves that such a kind starts its first stage in a place whose readiness failed.
