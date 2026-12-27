@@ -189,3 +189,27 @@ weir SHALL give the line of words on which the first of one form of what it find
 #### Scenario: No secret
 - **WHEN** a test asks for the line of a secret in words that hold a path alone
 - **THEN** weir says that they hold none
+
+### Requirement: weir says which form of secret it found
+
+weir SHALL give, of the forms of secret that a caller asks for, the first line on which one opens and which form it is, or say that the words hold none. The forms SHALL be a private key, a token with a known opening, which is an issuer's prefix, that of a JSON web token or `bearer`, and a long run of mixed characters. Where more than one opens on that line, weir SHALL give the first of them in this order. The answer SHALL hold no part of the words.
+
+#### Scenario: Each form
+- **WHEN** a test asks for every form in words that hold a token, a private key's block, and a mixed run
+- **THEN** weir gives the line and the form of each
+
+#### Scenario: A token inside a mixed run
+- **WHEN** a test asks for every form in a mixed run that ends in `-` and a token after an issuer's prefix
+- **THEN** weir gives the token
+
+#### Scenario: A form that was not asked for
+- **WHEN** a test asks for a private key and a token in words with a mixed run on the first line and a token on the second
+- **THEN** weir gives the line 2 and the token
+
+### Requirement: A search takes a time that grows with the length of the words alone
+
+weir's searches for a secret and for a path of the computer, and the cleaning of words of what they find, SHALL take a number of steps that grows with the length of the words, whatever the words hold. A search SHALL NOT read the rest of the words again for each thing that it finds or that could begin one.
+
+#### Scenario: One piece many times over
+- **WHEN** a test counts the steps of each search over 1000 and over 2000 copies of a piece, such as the dashes that begin a private key's block, those that end one, a fingerprint or a home's `~/`
+- **THEN** twice the words take about twice the steps

@@ -1,8 +1,8 @@
 //! What the patterns find.
 
 use super::{mixed, pgp_key, private_key, token, web_token};
-use crate::secrets::known_forms;
-use crate::{find, holds, holds_folder, line_of, shown_place, Held};
+use crate::secrets::{known_forms, private_keys};
+use crate::{find, first_secret, holds, holds_folder, line_of, shown_place, Held, SecretForm};
 
 /// What opens each issuer's token.
 const ISSUERS: [&str; 23] = [
@@ -317,4 +317,52 @@ fn line_of_a_path_and_of_a_mixed_run() {
     let words = format!("{}\n{}\n/etc/hosts", token("ghp_"), mixed());
     assert_eq!(line_of(&words, Held::MixedRun), Some(2));
     assert_eq!(line_of(&words, Held::Path), Some(3));
+}
+
+#[test]
+fn form_of_the_first_secret() {
+    use SecretForm::{MixedRun, PrivateKey, Token};
+    let all = [MixedRun, Token, PrivateKey];
+    let (token, key) = (token("ghp_"), private_key("", true));
+    for (words, found) in [
+        (format!("milk\nkey={token}"), (2, Token)),
+        (format!("see {}", web_token()), (1, Token)),
+        (format!("{key}\n{token}"), (1, PrivateKey)),
+        (format!("milk\n{}\n{token}", mixed()), (2, MixedRun)),
+        // The run opens before the token that it holds.
+        (format!("{}-{token}", mixed()), (1, Token)),
+    ] {
+        assert_eq!(first_secret(&words, &all), Some(found), "{words:?}");
+    }
+    let words = format!("{}\n{token}", mixed());
+    assert_eq!(first_secret(&words, &[PrivateKey, Token]), Some((2, Token)));
+    assert_eq!(first_secret(&words, &[PrivateKey]), None);
+    assert_eq!(first_secret("milk\n/etc/hosts", &all), None);
+}
+
+/// `<` stands for the dashes that begin a block, `>` for those that end one,
+/// and `#` for the name of a private key.
+#[test]
+fn blocks_of_private_keys() {
+    let spell = |form: &str| {
+        form.replace('<', "-----BEGIN ")
+            .replace('>', "-----END ")
+            .replace('#', &["PRIVATE ", "KEY-----"].concat())
+    };
+    for (form, blocks) in [
+        ("a <#\nx\n># b", vec!["<#\nx\n>#"]),
+        ("<#x >#<#y >#z", vec!["<#x >#", "<#y >#"]),
+        ("<#<# >#", vec!["<#<# >#"]),
+        ("< x < y# >#", vec!["< x < y# >#"]),
+        ("<# > x\n# >#", vec!["<# > x\n# >#"]),
+        ("<# x\n> y", vec!["<# x\n> y"]),
+        ("< x\n# >#", vec![]),
+        ("># #", vec![]),
+    ] {
+        let words = spell(form);
+        let found = private_keys(&words);
+        let found: Vec<&str> = found.iter().map(|block| &words[block.clone()]).collect();
+        let blocks: Vec<String> = blocks.into_iter().map(spell).collect();
+        assert_eq!(found, blocks, "{form}");
+    }
 }

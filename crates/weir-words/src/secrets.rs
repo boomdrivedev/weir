@@ -1,4 +1,7 @@
 //! The forms of a secret. A run is ASCII letters, digits, `_` and `-`.
+//!
+//! Each search takes a time that grows with the length of the words alone,
+//! whatever they hold: it reads no part of them again for each thing found.
 
 use std::ops::Range;
 
@@ -72,10 +75,19 @@ fn in_run(byte: u8) -> bool {
 
 /// How many bytes from `at` on `held` takes.
 fn length(words: &str, at: usize, held: impl Fn(u8) -> bool) -> usize {
-    words.as_bytes()[at..]
-        .iter()
-        .take_while(|byte| held(**byte))
-        .count()
+    let bytes = words.as_bytes()[at..].iter();
+    let long = bytes.take_while(|byte| held(**byte)).count();
+    works(long + 1);
+    long
+}
+
+/// Counts `steps` of a search's work, for the tests that hold the work to the
+/// length of the words. Outside of them it does nothing.
+pub(crate) fn works(steps: usize) {
+    #[cfg(test)]
+    WORK.with(|count| count.set(count.get() + steps));
+    #[cfg(not(test))]
+    let _ = steps;
 }
 
 /// Whether `before` ends in a mark whose last character is a letter and that is
@@ -90,7 +102,11 @@ pub(crate) fn ends_a_mark(before: &str) -> bool {
     }
     before
         .strip_suffix(|last: char| last.is_ascii_alphabetic())
-        .map(|code| code.trim_end_matches(|c: char| c.is_ascii_digit() || ";:?".contains(c)))
+        .map(|code| {
+            let rest = code.trim_end_matches(|c: char| c.is_ascii_digit() || ";:?".contains(c));
+            works(code.len() - rest.len() + 1);
+            rest
+        })
         .and_then(|code| code.strip_suffix('['))
         .is_some_and(|code| ESCAPES.iter().any(|escape| code.ends_with(escape)))
 }
@@ -119,7 +135,14 @@ fn runs(words: &str) -> Vec<Range<usize>> {
 /// Where `words` hold a secret by a form other than the mixed run.
 pub(crate) fn known_forms(words: &str) -> Vec<Range<usize>> {
     let mut found = private_keys(words);
-    found.extend(bearer_tokens(words));
+    found.extend(tokens(words));
+    found
+}
+
+/// Where `words` hold a token that a known opening tells: an issuer's prefix,
+/// that of a JSON web token, or `bearer`.
+pub(crate) fn tokens(words: &str) -> Vec<Range<usize>> {
+    let mut found = bearer_tokens(words);
     for run in runs(words) {
         found.extend(issuers_tokens(words, &run));
         let mut starts = starts(words, &run);
@@ -263,34 +286,51 @@ fn bearer_tokens(words: &str) -> Vec<Range<usize>> {
     found
 }
 
-/// Each private key's block, to its end line or to the end of the words.
-fn private_keys(words: &str) -> Vec<Range<usize>> {
+/// Each private key's block, to its end line or to the end of the words. One
+/// pass finds them all: a line that begins or ends a block opens with dashes
+/// and names a private key behind them, so the pass keeps only whether it
+/// stands behind such dashes, and in which block.
+pub(crate) fn private_keys(words: &str) -> Vec<Range<usize>> {
     const BEGIN: &str = "-----BEGIN ";
     const END: &str = "-----END ";
     /// What ends such a line, in PEM and in OpenPGP.
     const KEYS: [&str; 2] = ["PRIVATE KEY-----", "PRIVATE KEY BLOCK-----"];
-    /// The end of the line of `words` that opens with a dash line at `from`,
-    /// where the line names a private key.
-    fn named(words: &str, from: usize) -> Option<usize> {
-        let line = words[from..].lines().next()?;
-        let ends = KEYS.iter();
-        ends.filter_map(|key| line.find(key).map(|at| from + at + key.len()))
-            .min()
-    }
+    let bytes = words.as_bytes();
     let mut found = Vec::new();
+    // Where the block that the pass is in begins.
+    let mut block = None;
+    // Where the first dashes of the line stand that can begin a block, or end
+    // the one that the pass is in.
+    let mut dashes = None;
     let mut at = 0;
-    while let Some(begin) = words[at..].find(BEGIN).map(|begin| at + begin) {
-        let Some(after) = named(words, begin + BEGIN.len()) else {
-            at = begin + BEGIN.len();
+    while at < bytes.len() {
+        works(1);
+        let opens = |mark: &str| bytes[at..].starts_with(mark.as_bytes());
+        let Some(from) = dashes else {
+            if opens(if block.is_some() { END } else { BEGIN }) {
+                dashes = Some(at);
+            }
+            at += 1;
             continue;
         };
-        let end = words[after..]
-            .match_indices(END)
-            .find_map(|(end, _)| named(words, after + end + END.len()))
-            .unwrap_or(words.len());
-        found.push(begin..end);
-        at = end;
+        if let Some(key) = KEYS.iter().find(|key| opens(key)) {
+            at += key.len();
+            dashes = None;
+            block = match block {
+                Some(begin) => {
+                    found.push(begin..at);
+                    None
+                }
+                None => Some(from),
+            };
+            continue;
+        }
+        if bytes[at] == b'\n' {
+            dashes = None;
+        }
+        at += 1;
     }
+    found.extend(block.map(|begin| begin..words.len()));
     found
 }
 
@@ -303,16 +343,25 @@ pub(crate) fn mixed_runs(words: &str) -> Vec<Range<usize>> {
             let run = &words[run.clone()];
             run.len() >= MIXED && is_mixed(run)
         })
-        .filter(|run| {
-            !public
-                .iter()
-                .any(|held| held.start <= run.start && run.end <= held.end)
-        })
+        .filter(|run| !is_within(run, &public))
         .collect()
 }
 
-/// Each fingerprint of `words`, its label among it. A value after a label that
-/// is longer than the label's hash is none.
+/// Whether `span` stands whole in one of `public`, the [`fingerprints`] of the
+/// same words. Of two of those the later one ends later too, so only the last
+/// that opens at `span` or before it can hold it.
+pub(crate) fn is_within(span: &Range<usize>, public: &[Range<usize>]) -> bool {
+    let before = public.partition_point(|held| {
+        works(1);
+        held.start <= span.start
+    });
+    public[..before]
+        .last()
+        .is_some_and(|held| span.end <= held.end)
+}
+
+/// Each fingerprint of `words`, its label among it, in the order in which they
+/// stand. A value after a label that is longer than the label's hash is none.
 pub(crate) fn fingerprints(words: &str) -> Vec<Range<usize>> {
     #[cfg(test)]
     SEARCHES.with(|count| count.set(count.get() + 1));
@@ -332,6 +381,8 @@ pub(crate) fn fingerprints(words: &str) -> Vec<Range<usize>> {
             }
         }
     }
+    // They were found one label after another.
+    found.sort_unstable_by_key(|held| held.start);
     found
 }
 
@@ -339,4 +390,6 @@ pub(crate) fn fingerprints(words: &str) -> Vec<Range<usize>> {
 thread_local! {
     /// How often this thread searched words for fingerprints.
     pub(crate) static SEARCHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The steps of this thread's searches, as [`works`] counts them.
+    pub(crate) static WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
