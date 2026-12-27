@@ -213,3 +213,31 @@ weir's searches for a secret and for a path of the computer, and the cleaning of
 #### Scenario: One piece many times over
 - **WHEN** a test counts the steps of each search over 1000 and over 2000 copies of a piece, such as the dashes that begin a private key's block, those that end one, a fingerprint or a home's `~/`
 - **THEN** twice the words take about twice the steps
+
+### Requirement: A plain name is no secret in words that somebody wrote for others
+
+In words that somebody wrote for others alone, weir SHALL find no secret in a mixed run where each part between `-` and `_` is empty or is one of these: letters in the shape of words, digits alone, fewer than 16, or digits with letters of one case, fewer than 16 in all. weir SHALL look for every other form of secret first, whatever the parts are. Everywhere else such a run SHALL stay a mixed run.
+
+#### Scenario: Parts that pass
+- **WHEN** a test asks for a secret in written words with a mixed run whose last part is `README`, `v2`, `27T10`, `00Z`, a commit's first 7 digits, or 15 digits
+- **THEN** weir finds none
+
+#### Scenario: Parts that do not pass
+- **WHEN** a test asks the same of a run whose last part is `Web2`, 16 digits, or 16 hexadecimal digits
+- **THEN** weir finds a mixed run in each
+
+#### Scenario: A token of plain parts
+- **WHEN** a test asks the same of a run that ends in an issuer's prefix and 20 small letters
+- **THEN** weir finds the token
+
+### Requirement: The shape of words
+
+In a part of a plain name, letters SHALL have the shape of words where they are all small, all capitals, or at most three words, each a capital with one or more small letters behind it, of which the first can be small whole.
+
+#### Scenario: Words that stand together
+- **WHEN** a test asks for a secret in written words with a mixed run whose last part is `OpenSpec`, `myOpenSpec` or `OneTwoThree`
+- **THEN** weir finds none
+
+#### Scenario: Letters of another shape
+- **WHEN** a test asks the same of a run whose last part is `OneTwoThreeFour`, `aBC` or `NotesA`
+- **THEN** weir finds a mixed run in each

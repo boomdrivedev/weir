@@ -117,7 +117,7 @@ use livestore_sync_cf::transport::{
 use livestore_sync_cf::MAX_TRANSPORT_PAYLOAD_BYTES;
 use serde_json::Value;
 use weir_instance::{Checker, Checkers, Refused};
-use weir_words::{Held, SecretForm};
+use weir_words::{Held, SecretForm, INSTEAD_OF_A_MIXED_RUN};
 
 use crate::store::{OpenStore, SESSION};
 
@@ -245,13 +245,14 @@ pub struct Fields {
     /// such as a brief or a note, in a store that syncs too. Any path may stand
     /// there, one of `folders` too, and weir keeps the words as they came
     /// (each-stage-gets-the-brief-whole-as-its-caller-wrote-it). Every form of
-    /// secret is refused there, the mixed run too, whatever other list names
-    /// the field. What a tool writes by itself does not belong here, such as an
-    /// error, a command's output or a title that it made: weir cannot tell the
-    /// two apart, and a path in this field leaves the computer with a sync.
-    /// A tool that holds secrets of its own keeps looking for them here in its
-    /// [`OwnCheck`], since weir's check knows a secret by its form alone and has
-    /// no list of them.
+    /// secret is refused there, whatever other list names the field, but a mixed
+    /// run whose parts are plain words, numbers and times passes, as
+    /// `weir_words::first_secret_in_written` says. What a tool writes by itself
+    /// does not belong here, such as an error, a command's output or a title
+    /// that it made: weir cannot tell the two apart, and a path in this field
+    /// leaves the computer with a sync. A tool that holds secrets of its own
+    /// keeps looking for them here in its [`OwnCheck`], since weir's check knows
+    /// a secret by its form alone and has no list of them.
     pub written: &'static [(&'static str, &'static str)],
     /// The folders of the computer that the tool knows at the opening, such as
     /// its user's home, by their absolute paths. An event that holds one is
@@ -375,6 +376,9 @@ pub enum Unfit {
         line: usize,
         /// The form of the secret on that line.
         form: SecretForm,
+        /// Whether somebody wrote the field's words for others, so that the
+        /// refusal of a mixed run says what to write in its place.
+        written: bool,
     },
     /// A text or a key in the field holds a path of the computer.
     Path {
@@ -412,10 +416,21 @@ impl fmt::Display for Unfit {
                 f,
                 "its name is none of the event names that the cloud speaks for this store, and the store `{store}` speaks it"
             ),
-            Unfit::Secret { field, line, form } => write!(
-                f,
-                "holds a secret in its field `{field}`, on line {line}: {form}"
-            ),
+            Unfit::Secret {
+                field,
+                line,
+                form,
+                written,
+            } => {
+                write!(
+                    f,
+                    "holds a secret in its field `{field}`, on line {line}: {form}"
+                )?;
+                if *written && *form == SecretForm::MixedRun {
+                    write!(f, "; {INSTEAD_OF_A_MIXED_RUN}")?;
+                }
+                Ok(())
+            }
             Unfit::Path { field } => {
                 write!(f, "holds a path of the computer in its field `{field}`")
             }
@@ -448,9 +463,9 @@ impl std::error::Error for Unfit {}
 ///    hold no secret and then no path of the computer, by the patterns of
 ///    [`weir_words::find`] or of the form that `fields` gives the field, and
 ///    by the folders of `fields`. In a field of `fields.written` only a secret
-///    is looked for. A refusal for a secret names its line and its form. This
-///    comes before the arguments' own check, whose refusal gives a place by
-///    its keys;
+///    is looked for, by [`weir_words::first_secret_in_written`]. A refusal for
+///    a secret names its line and its form. This comes before the arguments'
+///    own check, whose refusal gives a place by its keys;
 /// 4. the arguments, which the checker of `spoken.checker` must take;
 /// 5. where the store has a principal and `spoken.makers` names the
 ///    event, the field that names its maker, which must be text equal to
@@ -626,11 +641,17 @@ impl Search<'_> {
             .into_iter()
             .filter_map(|(form, counts)| counts.then_some(form))
             .collect();
-        if let Some((line, form)) = weir_words::first_secret(text, &forms) {
+        let found = if written {
+            weir_words::first_secret_in_written(text)
+        } else {
+            weir_words::first_secret(text, &forms)
+        };
+        if let Some((line, form)) = found {
             return Err(Unfit::Secret {
                 field: weir_words::shown_place(at, &self.fields.folders).to_string(),
                 line,
                 form,
+                written,
             });
         }
         if written {

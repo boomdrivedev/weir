@@ -171,6 +171,7 @@ fn a_secret_in_a_property_that_the_version_lacks() {
             field: String::new(),
             line: 1,
             form: weir_words::SecretForm::Token,
+            written: false,
         }
     );
     assert!(!refused.to_string().contains(&name), "{refused}");

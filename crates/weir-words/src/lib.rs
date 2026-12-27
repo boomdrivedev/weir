@@ -120,11 +120,52 @@ impl fmt::Display for SecretForm {
 /// [`SecretForm`], so a token inside a mixed run is a token.
 #[must_use]
 pub fn first_secret(words: &str, forms: &[SecretForm]) -> Option<(usize, SecretForm)> {
+    first_of(words, forms, |_| true)
+}
+
+/// The first line of `words`, which somebody wrote for others, on which a secret
+/// of any form opens, and its form, as [`first_secret`] gives them. Such words
+/// name branches and files, so a mixed run passes here where each of its parts
+/// between `-` and `_` is one of these:
+///
+/// - letters all small, all capitals, or up to three words that each begin with
+///   a capital and go on small, the first of which can be small whole;
+/// - digits alone, fewer than 16;
+/// - digits with letters of one case, fewer than 16 in all.
+///
+/// A key parted by hyphens has a part of another shape. A known form of secret
+/// is found whatever its parts are. [`INSTEAD_OF_A_MIXED_RUN`] says what to
+/// write in place of a run that is found.
+#[must_use]
+pub fn first_secret_in_written(words: &str) -> Option<(usize, SecretForm)> {
+    let forms = [
+        SecretForm::PrivateKey,
+        SecretForm::Token,
+        SecretForm::MixedRun,
+    ];
+    first_of(words, &forms, |run| !secrets::is_plain_name(run))
+}
+
+/// What a refusal can tell whoever wrote words for others to write in place of a
+/// mixed run: a document's title for its link, and a digest with its label.
+pub const INSTEAD_OF_A_MIXED_RUN: &str = secrets::INSTEAD;
+
+/// What [`first_secret`] gives, where only those mixed runs count that `counts`
+/// takes.
+fn first_of(
+    words: &str,
+    forms: &[SecretForm],
+    counts: impl Fn(&str) -> bool,
+) -> Option<(usize, SecretForm)> {
     let lines = forms.iter().filter_map(|form| {
         let opens = first(match form {
             SecretForm::PrivateKey => secrets::private_keys(words),
             SecretForm::Token => secrets::tokens(words),
-            SecretForm::MixedRun => secrets::mixed_runs(words),
+            SecretForm::MixedRun => {
+                let mut runs = secrets::mixed_runs(words);
+                runs.retain(|run| counts(&words[run.clone()]));
+                runs
+            }
         })?;
         Some((line_at(words, opens), *form))
     });

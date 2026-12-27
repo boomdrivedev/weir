@@ -207,11 +207,19 @@ A tool SHALL be able to name the fields that hold words that a person or an agen
 
 ### Requirement: A secret in written words is refused
 
-In a field that a tool names for words that somebody wrote for others, weir SHALL refuse every form of secret, the mixed run among them. This SHALL hold also where the tool names the field for an identifier, a name out of a repository or a path.
+In a field that a tool names for words that somebody wrote for others, weir SHALL refuse every form of secret, and of the mixed run each but a plain name, as `clean-words` says. This SHALL hold also where the tool names the field for an identifier, a name out of a repository or a path.
 
 #### Scenario: A token in written words
 - **WHEN** a tool names `/text` of an event so, and commits the event with a path in the first line of `text` and a token after an issuer's prefix in the second
 - **THEN** weir refuses it, naming the field `/text`, the line 2 and that it holds a secret, and the refusal holds neither the token nor the path
+
+#### Scenario: A long name in written words
+- **WHEN** the same tool commits events whose `text` holds `fix/ABC-1234-the-check-refuses-a-route-in-a-plan`, `2026-12-27T10-00-00Z-what-we-saw.md` and `~/.claude/projects/-Users-ada-Code-acme-web2-service/`, and then each of them in `/folder`
+- **THEN** the store holds the first three, and weir refuses each of the others for a long run of mixed characters
+
+#### Scenario: A key parted by hyphens in written words
+- **WHEN** the same tool commits the event with `aB3x-K9qZ-Lm2N-pR7t-U5vW-x1Y2-z3Q4` in `/text`, and with `myService-Prod-9f8e7d6c5b4a39281706f5e4`
+- **THEN** weir refuses each, naming the field `/text` and that it holds a secret
 
 #### Scenario: A mixed run in written words
 - **WHEN** the same tool commits the event with a mixed run in `/text`
@@ -220,3 +228,15 @@ In a field that a tool names for words that somebody wrote for others, weir SHAL
 #### Scenario: A field named twice
 - **WHEN** a tool names one field so, and also for an identifier, for a name out of a repository and for a path, and commits the event with a mixed run there, and then with a path there
 - **THEN** weir refuses the first for the secret, and the store holds the second
+
+### Requirement: A refusal in written words says what to write instead
+
+Where weir refuses a mixed run in a field of words that somebody wrote for others, the refusal SHALL say what to write in its place: for a link to a document whose id opens it, the document's title, and for a digest in base64, the digest with its label before it, naming each label that `clean-words` takes.
+
+#### Scenario: A link and a digest
+- **WHEN** a tool names `/text` of an event so, and commits the event with a link that holds a document's id, and with a digest in base64 with no label
+- **THEN** weir refuses each, and says to write the document's title and to write the digest's label
+
+#### Scenario: A digest with its label
+- **WHEN** the same tool commits the event with `SHA256:` right before the digest
+- **THEN** the store holds the event

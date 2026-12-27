@@ -3,7 +3,7 @@
 
 use super::token;
 use crate::secrets::WORK;
-use crate::{clean, clean_name, find, name_holds_path, Known};
+use crate::{clean, clean_name, find, first_secret_in_written, name_holds_path, Known};
 
 /// The steps that `search` takes.
 fn steps(search: impl FnOnce() -> bool) -> usize {
@@ -42,9 +42,12 @@ fn twice_the_words_take_twice_the_work() {
     ];
     let known = Known::default();
     for piece in &pieces {
-        let searches: [(&str, &dyn Fn(&str) -> bool); 4] = [
+        let searches: [(&str, &dyn Fn(&str) -> bool); 5] = [
             ("find", &|words| find(words).is_some()),
             ("clean", &|words| clean(words, &known).changed),
+            ("first_secret_in_written", &|words| {
+                first_secret_in_written(words).is_some()
+            }),
             ("name_holds_path", &|words| name_holds_path(words)),
             ("clean_name", &|words| clean_name(words, &known).changed),
         ];

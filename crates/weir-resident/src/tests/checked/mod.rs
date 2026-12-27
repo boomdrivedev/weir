@@ -116,6 +116,7 @@ fn secret_on(field: &str, line: usize) -> Unfit {
         field: field.to_string(),
         line,
         form: SecretForm::Token,
+        written: false,
     }
 }
 
@@ -125,7 +126,16 @@ fn secret_of(form: SecretForm, field: &str) -> Unfit {
         field: field.to_string(),
         line: 1,
         form,
+        written: false,
     }
+}
+
+/// `why`, the refusal for a secret, where somebody wrote the field's words.
+fn in_written(mut why: Unfit) -> Unfit {
+    if let Unfit::Secret { written, .. } = &mut why {
+        *written = true;
+    }
+    why
 }
 
 /// The refusal for a path in `field`.

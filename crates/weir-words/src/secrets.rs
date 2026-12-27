@@ -52,10 +52,18 @@ const LETTERS: usize = 30;
 /// The fewest characters of a mixed run.
 const MIXED: usize = 32;
 
+/// The most words that stand together in one part of a plain name, as in
+/// `OpenSpec`.
+const JOINED: usize = 3;
+
+/// What to write in place of a mixed run, in words that somebody writes for
+/// others. The labels are those of [`LABELS`].
+pub(crate) const INSTEAD: &str = "for a link that opens a document, write the document's title; for a digest in base64, write its label before it: `SHA256:`, `sha256:`, `sha256-`, `sha384-` or `sha512-`";
+
 /// The label of each fingerprint, with the most characters after it: the hash
 /// in base64 with its padding. A colon parts it as OpenSSH writes one, and a
 /// hyphen as Nix and npm do.
-const LABELS: [(&str, usize); 5] = [
+pub(crate) const LABELS: [(&str, usize); 5] = [
     ("SHA256:", 44),
     ("sha256:", 44),
     ("sha256-", 44),
@@ -345,6 +353,46 @@ pub(crate) fn mixed_runs(words: &str) -> Vec<Range<usize>> {
         })
         .filter(|run| !is_within(run, &public))
         .collect()
+}
+
+/// Whether `run` is a plain name, such as a branch's or a file's: each of its
+/// parts between `-` and `_` is of words, a number or a time.
+pub(crate) fn is_plain_name(run: &str) -> bool {
+    run.split(['-', '_']).all(is_plain)
+}
+
+/// Whether `part` has the shape of words, of a number or of a time: letters
+/// that [`are_words`] takes, or fewer than [`TOKEN`] characters with a digit
+/// among them and letters of one case at most, as in `v2`, `27T10` or a short
+/// commit. A part with nothing in it, as between two hyphens, is plain.
+fn is_plain(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    if bytes.iter().any(u8::is_ascii_digit) {
+        let small = bytes.iter().any(u8::is_ascii_lowercase);
+        let capital = bytes.iter().any(u8::is_ascii_uppercase);
+        return bytes.len() < TOKEN && !(small && capital);
+    }
+    are_words(bytes)
+}
+
+/// Whether `letters` are all small, all capitals, or at most [`JOINED`] words,
+/// each a capital with small letters behind it, but the first, which can be
+/// small. Without this shape hundreds of times as many random keys would pass.
+fn are_words(letters: &[u8]) -> bool {
+    if !letters.iter().any(u8::is_ascii_lowercase) {
+        return true;
+    }
+    let small = |at: usize| letters.get(at).is_some_and(u8::is_ascii_lowercase);
+    let mut words = usize::from(small(0));
+    for (at, letter) in letters.iter().enumerate() {
+        if letter.is_ascii_uppercase() {
+            words += 1;
+            if !small(at + 1) {
+                return false;
+            }
+        }
+    }
+    words <= JOINED
 }
 
 /// Whether `span` stands whole in one of `public`, the [`fingerprints`] of the
