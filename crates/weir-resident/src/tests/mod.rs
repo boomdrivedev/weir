@@ -30,6 +30,7 @@ mod caught_up;
 mod check;
 #[cfg(feature = "kit")]
 mod checked;
+mod checkers;
 mod children;
 mod commit;
 #[cfg(feature = "kit")]

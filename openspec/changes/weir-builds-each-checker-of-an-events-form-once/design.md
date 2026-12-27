@@ -82,11 +82,11 @@ Each has a private body that takes the holder, so a test can count.
 
 The count comes from the builder that a test gives: it adds one to a counter of the test's own and calls the generated builder. No product code counts. The three kinds are those of weir-schema's fixture `notes`, `v1.NoteArchived`, `v1.NoteWritten` and `v2.NoteWritten`, whose generated Rust the test includes by its path. weir-resident's tasks already take that crate's files as inputs.
 
-The time is of one commit of 10,000 events of those kinds, by an ignored test that prints it, so no gate runs it. It runs before the change and after it, on one host, three times each. The least of the three stands here.
+The time is of one commit of 10,000 events of those kinds, by an ignored test that prints it, so no gate runs it. It runs before the change and after it, on one host, three times each. The least of the three stands here, on an Apple M5 Max of 18 cores that other builds shared, with the dev profile, unoptimized.
 
 | One commit of 10,000 events | Before | After |
 |---|---|---|
-| Milliseconds, the least of three runs | not measured | not measured |
+| Milliseconds, the least of three runs | 22,378 | not measured |
 
 ## Risks / Trade-offs
 
