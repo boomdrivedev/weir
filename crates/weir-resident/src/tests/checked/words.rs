@@ -37,6 +37,20 @@ fn a_secret_as_a_key() {
 }
 
 #[test]
+fn a_secret_on_a_later_line() {
+    with(Fields::default(), |store| async move {
+        let words = format!("milk\n\nkey={}", token());
+        let why = refuses(&store, vec![text(&words)]).await.1;
+        assert_eq!(why, secret_on("/text", 3));
+        assert_eq!(
+            why.to_string(),
+            "holds a secret in its field `/text`, on line 3"
+        );
+        assert!(!format!("{why:?}").contains(&token()), "{why:?}");
+    });
+}
+
+#[test]
 fn a_path_in_a_field() {
     with(Fields::default(), |store| async move {
         let why = refuses(&store, vec![text(&format!("see {PATH}"))]).await.1;

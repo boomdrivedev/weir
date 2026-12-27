@@ -71,10 +71,13 @@ repository, as much as a passing gate.
 When to run tests:
 
 - Not after each edit. Finish a piece that can work, then test it once.
-- Commit the piece, then run `sluice exec <branch>`, the branch your
-  work lands on, and change nothing until it ends. It asks Moon for what
-  your change affects, saves each pass, and the merge reuses it. A
-  `moon run` by hand saves nothing, and the merge runs it again.
+- Before you end, run the quick checks of each project you changed, and
+  of no other: its format, its lint and its type check, and the tests of
+  what you changed, each as
+  `sluice exec <branch> -- moon run <project>:<task>`. A formatter runs
+  by itself. The merge queue runs every check that the merge requires, so
+  never run `sluice exec <branch>` with no command after it, unless your
+  task is to verify a change.
 - After a failure, run the failed test alone until it passes.
 - Then submit.
 - Start tests through Moon, not `cargo test`: a run past Moon reuses
@@ -106,9 +109,8 @@ Every branch's gate requires `check-static`, `check-fast` and
 `check-openspec`, over the projects a candidate affects
 (`.config/sluice.toml`; the person, 2026-12-18: "Agents shouldn't be running by hand. They need to be part
 of the merge sluice gate and then they could run by hand using `sluice
-exec`"). No slow tier is in any gate (the user, 2026-12-03). Run the
-gate's layers before a submit with `sluice exec <base>`, and one check
-with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
+exec`"). No slow tier is in any gate (the user, 2026-12-03). Run one
+check with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
 `root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
 `commits`, `openspec`, `release` and `release-cases` run one each. Each crate

@@ -11,8 +11,9 @@
 //!
 //! An event passes where its one message of the sync is within the cap,
 //! where its name is one of the event names that the cloud speaks, where it
-//! holds no secret and no path but in a field that its tool names for one
-//! ([`Fields`]), where the store's check takes its arguments
+//! holds no secret, and no path but in a field that its tool names for one or
+//! for words that somebody wrote for others ([`Fields`]), where the store's
+//! check takes its arguments
 //! (weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,
 //! every-pushed-event-is-checked-against-its-schema-version), where an
 //! event that names its maker names the store's principal
@@ -212,13 +213,15 @@ impl Checkers for HeldCheckers {
 /// field is an event by its full name `v<N>.<Name>` with a JSON Pointer
 /// into its arguments, in which `*` stands for one item of a list or one
 /// value of a map. A key of an object counts as in the object's own field.
-/// The default says nothing: no field may hold a path, each is held to every
-/// form of secret, no folder is known, and there is no check but weir's.
+/// There are four kinds of field to name: for a path, for an identifier, for a
+/// name out of a repository, and for words that somebody wrote for others. The
+/// default says nothing: no field may hold a path, each is held to every form
+/// of secret, no folder is known, and there is no check but weir's.
 #[derive(Clone, Default)]
 pub struct Fields {
     /// The fields that may hold a path of the computer, for a store that
     /// never syncs: an opening that names one and gives a way to sync is
-    /// refused.
+    /// refused, also where `written` names the field too.
     pub paths: &'static [(&'static str, &'static str)],
     /// The fields that hold an identifier, such as a key, a digest, a
     /// signature or a long name with a digit, as a test's can be. A mixed run
@@ -238,13 +241,22 @@ pub struct Fields {
     /// `identifiers` names too is read as one of these. A tool cleans such a
     /// name with `weir_words::clean_name`.
     pub repository_names: &'static [(&'static str, &'static str)],
+    /// The fields that hold words that a person or an agent wrote for others,
+    /// such as a brief or a note, in a store that syncs too. Any path may stand
+    /// there, one of `folders` too, and weir keeps the words as they came
+    /// (each-stage-gets-the-brief-whole-as-its-caller-wrote-it). Every form of
+    /// secret is refused there, the mixed run too, whatever other list names
+    /// the field. What a tool writes by itself does not belong here, such as an
+    /// error, a command's output or a title that it made: weir cannot tell the
+    /// two apart, and a path in this field leaves the computer with a sync.
+    pub written: &'static [(&'static str, &'static str)],
     /// The folders of the computer that the tool knows at the opening, such as
     /// its user's home, by their absolute paths. An event that holds one is
     /// refused wherever it stands in a text or a key, but in a field of
-    /// `paths`. A folder of a single name, such as `/root`, counts only as a
-    /// whole, as `weir_words::holds_folder` says. A tool names the same folders
-    /// to `weir_words::clean`, and looks for one that it learns of later in its
-    /// own check.
+    /// `paths` or of `written`. A folder of a single name, such as `/root`,
+    /// counts only as a whole, as `weir_words::holds_folder` says. A tool
+    /// names the same folders to `weir_words::clean`, and looks for one that
+    /// it learns of later in its own check.
     pub folders: Vec<String>,
     /// The tool's own check, or none.
     pub own: Option<Arc<dyn OwnCheck>>,
@@ -256,6 +268,7 @@ impl fmt::Debug for Fields {
             .field("paths", &self.paths)
             .field("identifiers", &self.identifiers)
             .field("repository_names", &self.repository_names)
+            .field("written", &self.written)
             .finish_non_exhaustive()
     }
 }
@@ -325,9 +338,9 @@ pub struct Fault {
 const ROOTS: [&str; 2] = ["/restored/root", "/ledger/root"];
 
 /// Why an event does not fit its store as the cloud speaks it. Its text
-/// and its debug form hold names, places, keywords, sizes and the field
-/// alone, never an argument's value, since a value may hold a token
-/// (no-record-of-weirs-holds-a-secret). A field is a JSON Pointer into the
+/// and its debug form hold names, places, keywords, sizes, the field and the
+/// line of a secret alone, never an argument's value, since a value may hold a
+/// token (no-record-of-weirs-holds-a-secret). A field is a JSON Pointer into the
 /// arguments, and a key that is refused, or that holds a secret, a path of the
 /// computer or a folder that the tool names on the way to the field, gives its
 /// object's.
@@ -354,6 +367,9 @@ pub enum Unfit {
     Secret {
         /// The field.
         field: String,
+        /// The line on which the first secret opens, counted from 1 in the
+        /// text or the key that holds it.
+        line: usize,
     },
     /// A text or a key in the field holds a path of the computer.
     Path {
@@ -391,7 +407,9 @@ impl fmt::Display for Unfit {
                 f,
                 "its name is none of the event names that the cloud speaks for this store, and the store `{store}` speaks it"
             ),
-            Unfit::Secret { field } => write!(f, "holds a secret in its field `{field}`"),
+            Unfit::Secret { field, line } => {
+                write!(f, "holds a secret in its field `{field}`, on line {line}")
+            }
             Unfit::Path { field } => {
                 write!(f, "holds a path of the computer in its field `{field}`")
             }
@@ -423,8 +441,9 @@ impl std::error::Error for Unfit {}
 /// 3. each text and each key of the arguments, in their order, which must
 ///    hold no secret and then no path of the computer, by the patterns of
 ///    [`weir_words::find`] or of the form that `fields` gives the field, and
-///    by the folders of `fields`. This comes before the arguments' own check,
-///    whose refusal gives a place by its keys;
+///    by the folders of `fields`. In a field of `fields.written` only a secret
+///    is looked for. A refusal for a secret names its line. This comes before
+///    the arguments' own check, whose refusal gives a place by its keys;
 /// 4. the arguments, which the checker of `spoken.checker` must take;
 /// 5. where the store has a principal and `spoken.makers` names the
 ///    event, the field that names its maker, which must be text equal to
@@ -585,15 +604,28 @@ impl Search<'_> {
 
     /// Looks at one text or one key of the field `at`.
     fn text(&self, text: &str, at: &str) -> Result<(), Unfit> {
-        let identifier = self.roots.contains(&at) || self.names(self.fields.identifiers, at);
-        let repository_name = self.names(self.fields.repository_names, at);
+        // Written words decide alone: no exception of another list counts there.
+        let written = self.names(self.fields.written, at);
+        let identifier =
+            !written && (self.roots.contains(&at) || self.names(self.fields.identifiers, at));
+        let repository_name = !written && self.names(self.fields.repository_names, at);
         let long_base64 = identifier && !repository_name && is_base64(text);
-        let secret = (weir_words::holds(text, Held::Secret) && !long_base64)
-            || (weir_words::holds(text, Held::MixedRun) && !identifier && !repository_name);
-        if secret {
+        let forms = [
+            (Held::Secret, !long_base64),
+            (Held::MixedRun, !identifier && !repository_name),
+        ];
+        let lines = forms
+            .into_iter()
+            .filter(|(_, counts)| *counts)
+            .filter_map(|(held, _)| weir_words::line_of(text, held));
+        if let Some(line) = lines.min() {
             return Err(Unfit::Secret {
                 field: weir_words::shown_place(at, &self.fields.folders).to_string(),
+                line,
             });
+        }
+        if written {
+            return Ok(());
         }
         let path = if repository_name {
             weir_words::name_holds_path(text)
