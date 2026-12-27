@@ -124,7 +124,9 @@
 //!   arguments against its version; for its maker; and last for the tool's
 //!   own check. A tool says at the opening which fields may hold a path and
 //!   which hold an identifier. A refusal names the event, the field and the
-//!   reason, and never a value. No write goes past the check
+//!   reason, and never a value. An open store holds the checker of each
+//!   event kind, built at the kind's first use, and gives its checkers to
+//!   its tool, whose reads use the same ones. No write goes past the check
 //!   (a-pattern-lives-in-code-that-agents-call,
 //!   no-tool-repeats-a-secret-or-a-private-name,
 //!   weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store,

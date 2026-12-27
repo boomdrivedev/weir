@@ -103,7 +103,7 @@ pub fn fields() -> Fields {
 }
 
 /// The ledger as the cloud speaks it: each event name of the generated
-/// Rust, the generated check of an event against its version, and each
+/// Rust, the generated builder of the checker of an event, and each
 /// event's maker as the cloud's definition of the ledger names it. A test
 /// holds the names to the events of each version that the pinned copy's
 /// `stores/ledger/marks.json` marks stable. The ledger is a signed
@@ -117,7 +117,7 @@ pub fn fields() -> Fields {
 pub fn spoken() -> Spoken {
     Spoken {
         names: events::NAMES,
-        check: events::check,
+        checker: events::checker,
         makers: MAKERS,
     }
 }

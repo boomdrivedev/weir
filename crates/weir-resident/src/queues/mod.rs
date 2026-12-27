@@ -63,7 +63,10 @@
 //! is a door:
 //!
 //! ```ignore
-//! struct DoorRecords;
+//! /// It reads the store's events by the checkers that the store holds.
+//! struct DoorRecords {
+//!     checkers: HeldCheckers,
+//! }
 //!
 //! impl Records<Doors> for DoorRecords {
 //!     fn things(&self, tables: &Tables) -> Result<Vec<String>, String> {
@@ -74,10 +77,10 @@
 //!         door_of(tables.rows(DOOR, &[SqlValue::Text(door.clone())])?)
 //!     }
 //!     fn event(&self, event: &Event) -> Result<EventInput, String> {
-//!         event.input().map_err(|refused| refused.to_string())
+//!         event.input_by(&self.checkers).map_err(|refused| refused.to_string())
 //!     }
 //!     fn stored(&self, event: &Logged) -> Option<(String, Event)> {
-//!         let event = Event::read(&event.name, event.args.clone()).ok()?;
+//!         let event = Event::read_by(&event.name, event.args.clone(), &self.checkers).ok()?;
 //!         Some((event.door().to_string(), event))
 //!     }
 //!     fn confirm(&self, _: &String) -> Confirm {
@@ -121,8 +124,9 @@
 //!     }
 //! }
 //!
+//! let records = DoorRecords { checkers: store.checkers().clone() };
 //! let stores = Stores { store: Arc::new(store), host: None };
-//! let queues = Queues::open(stores, Doors, DoorRecords, hinges, vec![], &tasks).await?;
+//! let queues = Queues::open(stores, Doors, records, hinges, vec![], &tasks).await?;
 //! let written = queues.request("front".into(), press, Request::Open).await?;
 //! ```
 

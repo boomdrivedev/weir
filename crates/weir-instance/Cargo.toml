@@ -1,6 +1,6 @@
 [package]
 name = "weir-instance"
-description = "The one check of a value against its version: an event against the JSON Schema of its version in a store's schema, or a body against its schema of calls, with a refusal that names each place and keyword and none of the value's text, and the read beside it, which leaves out each property that the file lacks and holds the rest to the file, and a writer's check, which names each such property"
+description = "The one check of a value against its version: an event against the JSON Schema of its version in a store's schema, or a body against its schema of calls, with a refusal that names each place and keyword and none of the value's text, and the read beside it, which leaves out each property that the file lacks and holds the rest to the file, and a writer's check, which names each such property, each also by a checker of one file, which its caller builds once and holds for many values"
 edition.workspace = true
 license.workspace = true
 

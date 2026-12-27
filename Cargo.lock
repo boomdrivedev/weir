@@ -3903,6 +3903,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "weir-instance",
  "weir-resident",
 ]
 
