@@ -2,7 +2,7 @@
 # change-chart: a stage that a person reads before the next starts, a ruling
 # on claims, a talk and a stage that ends by itself. Each stage and the state
 # of its name read with the same policy, deliverable and answer on the
-# repository's rules, and both kinds land as feat
+# repository's rules, and both kinds start unready and land as feat
 # (a-stages-end-takes-the-policy-auto-or-manual,
 # a-deliverable-is-one-of-seven-spellings-claims-among-them,
 # a-stage-that-plans-designs-or-judges-starts-with-every-rule-of-its-repository,
@@ -10,6 +10,7 @@
 satisfies = [52, 53, 54, 58, 94]
 declaration = """
 [kinds.change]
+starts_unready = true
 lands = true
 lands_as = "feat"
 
@@ -38,6 +39,7 @@ deliverables = ["tasks"]
 
 [kinds.change-chart]
 title = "Change"
+starts_unready = true
 lands = true
 lands_as = "feat"
 
@@ -81,6 +83,7 @@ stages = [
 [expect.statecharts.change-chart]
 version = 1
 title = "Change"
+starts_unready = true
 lands_as = "feat"
 
 [expect.statecharts.change-chart.regions.stages]
