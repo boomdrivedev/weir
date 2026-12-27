@@ -34,7 +34,7 @@ One agent works these in order, reading this change (proposal, design, specs). `
 
 ## 6. The time after
 
-- [ ] 6.1 The time of the same commit is known with the change. `the_time_of_ten_thousand_events` runs three times on the host and with the profile of task 1.1, and the least stands under "After" in the table of the design's decision 7. True when `devenv shell -- sluice exec bolt/weir-next -- moon run resident:test-files -- --lib the_time_of_ten_thousand_events -- --ignored --nocapture` passes and prints the time, and the table holds both figures.
+- [x] 6.1 The time of the same commit is known with the change. `the_time_of_ten_thousand_events` runs three times on the host and with the profile of task 1.1, and the least stands under "After" in the table of the design's decision 7. True when `devenv shell -- sluice exec bolt/weir-next -- moon run resident:test-files -- --lib the_time_of_ten_thousand_events -- --ignored --nocapture` passes and prints the time, and the table holds both figures.
 
 ## Workflow follow-up
 

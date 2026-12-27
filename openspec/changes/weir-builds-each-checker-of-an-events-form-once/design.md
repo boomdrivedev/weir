@@ -86,7 +86,7 @@ The time is of one commit of 10,000 events of those kinds, by an ignored test th
 
 | One commit of 10,000 events | Before | After |
 |---|---|---|
-| Milliseconds, the least of three runs | 22,378 | not measured |
+| Milliseconds, the least of three runs | 22,378 | 16,058 |
 
 ## Risks / Trade-offs
 
