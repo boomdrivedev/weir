@@ -1,8 +1,11 @@
 //! What the patterns find.
 
 use super::{mixed, pgp_key, private_key, token, web_token};
-use crate::secrets::known_forms;
-use crate::{find, holds, holds_folder, line_of, shown_place, Held};
+use crate::secrets::{known_forms, private_keys};
+use crate::{
+    find, first_secret, first_secret_in_written, holds, holds_folder, line_of, shown_place, Held,
+    SecretForm,
+};
 
 /// What opens each issuer's token.
 const ISSUERS: [&str; 23] = [
@@ -317,4 +320,107 @@ fn line_of_a_path_and_of_a_mixed_run() {
     let words = format!("{}\n{}\n/etc/hosts", token("ghp_"), mixed());
     assert_eq!(line_of(&words, Held::MixedRun), Some(2));
     assert_eq!(line_of(&words, Held::Path), Some(3));
+}
+
+#[test]
+fn form_of_the_first_secret() {
+    use SecretForm::{MixedRun, PrivateKey, Token};
+    let all = [MixedRun, Token, PrivateKey];
+    let (token, key) = (token("ghp_"), private_key("", true));
+    for (words, found) in [
+        (format!("milk\nkey={token}"), (2, Token)),
+        (format!("see {}", web_token()), (1, Token)),
+        (format!("{key}\n{token}"), (1, PrivateKey)),
+        (format!("milk\n{}\n{token}", mixed()), (2, MixedRun)),
+        // The run opens before the token that it holds.
+        (format!("{}-{token}", mixed()), (1, Token)),
+    ] {
+        assert_eq!(first_secret(&words, &all), Some(found), "{words:?}");
+    }
+    let words = format!("{}\n{token}", mixed());
+    assert_eq!(first_secret(&words, &[PrivateKey, Token]), Some((2, Token)));
+    assert_eq!(first_secret(&words, &[PrivateKey]), None);
+    assert_eq!(first_secret("milk\n/etc/hosts", &all), None);
+}
+
+/// `<` stands for the dashes that begin a block, `>` for those that end one,
+/// and `#` for the name of a private key.
+#[test]
+fn blocks_of_private_keys() {
+    let spell = |form: &str| {
+        form.replace('<', "-----BEGIN ")
+            .replace('>', "-----END ")
+            .replace('#', &["PRIVATE ", "KEY-----"].concat())
+    };
+    for (form, blocks) in [
+        ("a <#\nx\n># b", vec!["<#\nx\n>#"]),
+        ("<#x >#<#y >#z", vec!["<#x >#", "<#y >#"]),
+        ("<#<# >#", vec!["<#<# >#"]),
+        ("< x < y# >#", vec!["< x < y# >#"]),
+        ("<# > x\n# >#", vec!["<# > x\n# >#"]),
+        ("<# x\n> y", vec!["<# x\n> y"]),
+        ("< x\n# >#", vec![]),
+        ("># #", vec![]),
+    ] {
+        let words = spell(form);
+        let found = private_keys(&words);
+        let found: Vec<&str> = found.iter().map(|block| &words[block.clone()]).collect();
+        let blocks: Vec<String> = blocks.into_iter().map(spell).collect();
+        assert_eq!(found, blocks, "{form}");
+    }
+}
+
+/// Each part stands in a run that is mixed and otherwise plain.
+#[test]
+fn parts_of_a_name_in_written_words() {
+    let found = |part: &str| {
+        let words = format!("milk\nAcme-the-notes-of-a-long-day-2026-{part}");
+        assert!(holds(&words, Held::MixedRun), "{part}");
+        first_secret_in_written(&words)
+    };
+    for part in [
+        "",
+        "internationalization",
+        "README",
+        "OpenSpec",
+        "myOpenSpec",
+        "OneTwoThree",
+        "123456789012345",
+        "v2",
+        "27T10",
+        "00Z",
+        "0f3c9a7",
+        "0f3c9a7be1d24c5",
+    ] {
+        assert_eq!(found(part), None, "{part}");
+    }
+    for part in [
+        "OneTwoThreeFour",
+        "oneTwoThreeFour",
+        "aBC",
+        "NotesA",
+        "1234567890123456",
+        "0f3c9a7be1d24c5a",
+        "Web2",
+    ] {
+        assert_eq!(found(part), Some((2, SecretForm::MixedRun)), "{part}");
+    }
+    // A known form is found though each of its parts is plain.
+    let token = format!("ghp_{}", "abcdefghijklmnopqrst");
+    assert_eq!(found(&token), Some((2, SecretForm::Token)));
+}
+
+/// Each label that the words name makes a digest pass.
+#[test]
+fn a_digest_with_a_label_that_the_advice_names() {
+    let labels: Vec<&str> = crate::INSTEAD_OF_A_MIXED_RUN
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .collect();
+    assert_eq!(labels.len(), crate::secrets::LABELS.len());
+    for label in labels {
+        let digest = format!("{label}{}", mixed());
+        assert_eq!(first_secret_in_written(&digest), None, "{label}");
+    }
 }

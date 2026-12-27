@@ -10,7 +10,7 @@ use livestore_schema::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use weir_words::{clean, Known};
+use weir_words::{clean, Known, SecretForm};
 
 use crate::check::{Fault, Fields, OwnCheck, Spoken, Unfit};
 use crate::kit::{self, Kit, Setup};
@@ -105,17 +105,37 @@ async fn refuses(store: &OpenStore, events: Vec<Kept>) -> (usize, Unfit) {
     }
 }
 
-/// The refusal for a secret on the first line of `field`.
+/// The refusal for a token on the first line of `field`.
 fn secret(field: &str) -> Unfit {
     secret_on(field, 1)
 }
 
-/// The refusal for a secret on the line `line` of `field`.
+/// The refusal for a token on the line `line` of `field`.
 fn secret_on(field: &str, line: usize) -> Unfit {
     Unfit::Secret {
         field: field.to_string(),
         line,
+        form: SecretForm::Token,
+        written: false,
     }
+}
+
+/// The refusal for a secret of `form` on the first line of `field`.
+fn secret_of(form: SecretForm, field: &str) -> Unfit {
+    Unfit::Secret {
+        field: field.to_string(),
+        line: 1,
+        form,
+        written: false,
+    }
+}
+
+/// `why`, the refusal for a secret, where somebody wrote the field's words.
+fn in_written(mut why: Unfit) -> Unfit {
+    if let Unfit::Secret { written, .. } = &mut why {
+        *written = true;
+    }
+    why
 }
 
 /// The refusal for a path in `field`.

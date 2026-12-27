@@ -67,7 +67,7 @@ fn a_token_in_written_words() {
     with(named(), |store| async move {
         let words = format!("see {PATH}\nkey={}", token());
         let why = refuses(&store, vec![text(&words)]).await.1;
-        assert_eq!(why, secret_on("/text", 2));
+        assert_eq!(why, in_written(secret_on("/text", 2)));
         let shown = format!("{why} {why:?}");
         assert!(shown.contains("holds a secret"), "{shown}");
         assert!(!shown.contains(&token()), "{shown}");
@@ -78,7 +78,56 @@ fn a_token_in_written_words() {
 #[test]
 fn a_mixed_run_in_written_words() {
     with(named(), |store| async move {
-        assert_eq!(refuses(&store, vec![text(DIGEST)]).await.1, secret("/text"));
+        assert_eq!(
+            refuses(&store, vec![text(DIGEST)]).await.1,
+            in_written(secret_of(SecretForm::MixedRun, "/text"))
+        );
+    });
+}
+
+/// A name of a branch, a file or a folder passes in written words alone, and a
+/// key parted by hyphens nowhere.
+#[test]
+fn a_long_name_in_written_words() {
+    const NAMES: [&str; 3] = [
+        "fix/ABC-1234-the-check-refuses-a-route-in-a-plan",
+        "2026-12-27T10-00-00Z-what-we-saw.md",
+        "~/.claude/projects/-Users-ada-Code-acme-web2-service/",
+    ];
+    let mixed = |field| secret_of(SecretForm::MixedRun, field);
+    with(named(), move |store| async move {
+        takes(&store, NAMES.map(text).to_vec()).await;
+        for name in NAMES {
+            let kept = Kept {
+                folder: name.to_string(),
+                ..Kept::default()
+            };
+            assert_eq!(refuses(&store, vec![kept]).await.1, mixed("/folder"));
+        }
+        for key in [
+            "aB3x-K9qZ-Lm2N-pR7t-U5vW-x1Y2-z3Q4",
+            "myService-Prod-9f8e7d6c5b4a39281706f5e4",
+        ] {
+            let why = refuses(&store, vec![text(key)]).await.1;
+            assert_eq!(why, in_written(mixed("/text")));
+        }
+    });
+}
+
+/// The refusal says what to write, and a digest so written passes.
+#[test]
+fn what_to_write_in_place_of_a_mixed_run() {
+    with(named(), |store| async move {
+        let link = "https://example.com/d/q1W2e3R4t5Y6u7I8o9P0a1S2d3F4g5H6j7K8";
+        for words in [link, DIGEST] {
+            let why = refuses(&store, vec![text(words)]).await.1.to_string();
+            assert!(why.contains("write the document's title"), "{why}");
+            assert!(why.contains("write its label before it"), "{why}");
+            assert!(!why.contains("q1W2"), "{why}");
+        }
+        let why = refuses(&store, vec![text(&token())]).await.1.to_string();
+        assert!(why.ends_with("a token with a known opening"), "{why}");
+        takes(&store, vec![text(&format!("SHA256:{DIGEST}"))]).await;
     });
 }
 
@@ -98,7 +147,10 @@ fn a_field_named_twice() {
         ..Kept::default()
     };
     with(fields, move |store| async move {
-        assert_eq!(refuses(&store, vec![kept(DIGEST)]).await.1, secret("/root"));
+        assert_eq!(
+            refuses(&store, vec![kept(DIGEST)]).await.1,
+            in_written(secret_of(SecretForm::MixedRun, "/root"))
+        );
         takes(&store, vec![kept(PATH)]).await;
     });
 }

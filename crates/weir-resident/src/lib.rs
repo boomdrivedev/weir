@@ -126,7 +126,7 @@
 //!   which hold an identifier, which a name out of a repository, and which
 //!   words that somebody wrote for others, where any path passes and no
 //!   secret does. A refusal names the event, the field and the reason, and
-//!   for a secret its line, and never a value. An open store holds the
+//!   for a secret its line and its form, and never a value. An open store holds the
 //!   checker of each event kind, built at the kind's first use, and gives its
 //!   checkers to its tool, whose reads use the same ones. No write goes past
 //!   the check
