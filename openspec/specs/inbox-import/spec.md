@@ -93,7 +93,7 @@ An imported move whose word is not one of the six and is not `new-territory`, th
 
 ### Requirement: An imported join makes or grows a proposed item with no brief
 
-An imported join SHALL make the item it names, proposed with no brief and named by the move's maker at the move's time, or grow it when the inbox holds it proposed (39; core.25). A join naming a sent item, or an attach naming an item not sent, SHALL not be taken and SHALL be reported.
+An imported join SHALL make the item it names, proposed with no brief and named by the move's maker at the move's time, or grow it when the inbox holds it proposed (39; core.25). A join naming a sent item, or an attach naming what is neither sent nor said by the caller to be in progress, SHALL not be taken and SHALL be reported.
 
 #### Scenario: Two joins into one item
 

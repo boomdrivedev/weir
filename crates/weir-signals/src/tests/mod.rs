@@ -6,6 +6,7 @@ mod check;
 mod closes;
 mod common;
 mod import;
+mod in_progress;
 mod items;
 mod moves;
 mod names;

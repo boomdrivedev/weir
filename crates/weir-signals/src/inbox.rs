@@ -4,7 +4,7 @@
 //! records beside it. Every operation answers from one such read
 //! (a-write-lands-only-on-the-tip-it-was-checked-on).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use time::format_description::well_known::Rfc3339;
@@ -32,6 +32,9 @@ pub struct InboxAt {
     pub(crate) by_signal: BTreeMap<SignalId, Vec<usize>>,
     pub(crate) items: BTreeMap<String, ItemAt>,
     pub(crate) batches: BTreeMap<String, Batch>,
+    /// What the caller says is in progress, by name
+    /// ([`InboxAt::with_in_progress`]). No record holds it.
+    pub(crate) in_progress: BTreeSet<String>,
 }
 
 /// One capture the inbox holds.
@@ -85,7 +88,10 @@ impl ItemAt {
 
 /// Where a move is checked: as a record read from the tip, or as one an
 /// operation forms. A join formed for a sent item is refused, while a join
-/// read from the tip may name an item sent since it was made.
+/// read from the tip may name an item sent since it was made. An attach
+/// formed for a target neither sent nor said to be in progress is refused,
+/// while an attach read from the tip stands: what it names was in progress
+/// when it was made, by a record the inbox does not hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Checked {
     Read,
@@ -215,9 +221,24 @@ impl InboxAt {
             by_signal: BTreeMap::new(),
             items: BTreeMap::new(),
             batches: BTreeMap::new(),
+            in_progress: BTreeSet::new(),
         };
         inbox.read_places(&places)?;
         Ok(inbox)
+    }
+
+    /// This inbox with the caller's word that each of `names` exists and is
+    /// in progress, in place of any word before it. An attach onto such a
+    /// name stands, whether or not an item of the inbox has it, and a join
+    /// onto it is refused. The word is the caller's alone: no record holds
+    /// it, and the inbox [`InboxAt::check`] gives keeps it. A caller that
+    /// reads a new tip hands it again.
+    pub fn with_in_progress<N: Into<String>>(
+        mut self,
+        names: impl IntoIterator<Item = N>,
+    ) -> InboxAt {
+        self.in_progress = names.into_iter().map(Into::into).collect();
+        self
     }
 
     /// Reads each place in its order: every capture before every signals'
@@ -421,8 +442,9 @@ impl InboxAt {
     /// Whether `taken` may stand on this inbox, and what it does beside:
     /// its signal held; a signal's first move naming no `replaces`, and
     /// every later one naming the standing move's number; a join's item held
-    /// or, where formed, made, and never sent when formed; an attach's item
-    /// sent (a-signal-has-at-most-one-standing-move).
+    /// or, where formed, made, and neither sent nor in progress when formed;
+    /// a formed attach's target sent or said to be in progress
+    /// (a-signal-has-at-most-one-standing-move).
     pub(crate) fn check_move(&self, taken: &Move, checked: Checked) -> Result<Effect, NotMoved> {
         let signal = &taken.signal;
         if self.signal(signal).is_none() {
@@ -460,6 +482,21 @@ impl InboxAt {
             (Some(_), Some(_)) => {}
         }
         let name = &taken.target;
+        if checked == Checked::Formed {
+            match taken.word {
+                Word::Join if self.in_progress.contains(name) => {
+                    return Err(NotMoved {
+                        field: Some("target"),
+                        why: format!(
+                            "names `{name}`, which is in progress: an attach is the move that \
+                             adds to a thing in progress"
+                        ),
+                    })
+                }
+                Word::Attach => self.check_attach(name)?,
+                _ => {}
+            }
+        }
         match (taken.word, self.items.get(name)) {
             (Word::Join, None) if checked == Checked::Formed => Ok(Effect::MakesItem),
             (Word::Join, None) => Err(NotMoved {
@@ -474,20 +511,31 @@ impl InboxAt {
                     ),
                 })
             }
-            (Word::Attach, None) => Err(NotMoved {
-                field: Some("target"),
-                why: format!(
-                    "names `{name}`, which no item of the inbox is, and an attach adds to a sent item"
-                ),
-            }),
-            (Word::Attach, Some(item)) if !item.is_sent() => Err(NotMoved {
-                field: Some("target"),
-                why: format!(
-                    "names `{name}`, which is not sent: a join is the move that grows a proposed item"
-                ),
-            }),
             _ => Ok(Effect::Stands),
         }
+    }
+
+    /// Whether a new attach may add to `name`: a sent item of the inbox, or
+    /// what the caller says is in progress.
+    pub(crate) fn check_attach(&self, name: &str) -> Result<(), NotMoved> {
+        if self.in_progress.contains(name) {
+            return Ok(());
+        }
+        let why = match self.items.get(name) {
+            Some(item) if item.is_sent() => return Ok(()),
+            Some(_) => format!(
+                "names `{name}`, which is not sent, and the caller does not say that it is in \
+                 progress: a join is the move that grows a proposed item"
+            ),
+            None => format!(
+                "names `{name}`, which no item of the inbox is, and the caller does not say that \
+                 it is in progress: an attach adds to a sent item or to a thing in progress"
+            ),
+        };
+        Err(NotMoved {
+            field: Some("target"),
+            why,
+        })
     }
 
     /// Adds `taken` to the moves, standing for its signal.
@@ -563,7 +611,8 @@ impl InboxAt {
             .collect()
     }
 
-    /// The signals of the item `name`: exactly those whose standing move is
+    /// The signals of `name`, an item or what an attach added to that no
+    /// item of the inbox is: exactly those whose standing move is
     /// a join or an attach naming it, read from the moves whenever asked
     /// and recorded nowhere
     /// (an-items-signals-and-weight-are-read-from-standing-moves), in signal
@@ -581,14 +630,18 @@ impl InboxAt {
             .collect()
     }
 
-    /// The weight of the item `name`, computed from its signals and never
+    /// The weight of `name`, an item or what an attach added to that no item
+    /// of the inbox is, computed from its signals and never
     /// stored (an-items-signals-and-weight-are-read-from-standing-moves): how
     /// many, their captures' sources, and the earliest and latest of their
     /// captures' event times, compared as instants and given as written
-    /// (an-event-time-is-the-time-at-the-source). None for an item not held.
+    /// (an-event-time-is-the-time-at-the-source). None for a name that no
+    /// item has and no standing move adds to.
     pub fn weight(&self, name: &str) -> Option<Weight> {
-        self.items.get(name)?;
         let signals = self.item_signals(name);
+        if signals.is_empty() && !self.items.contains_key(name) {
+            return None;
+        }
         let mut weight = Weight {
             signals: signals.len(),
             sources: Vec::new(),
