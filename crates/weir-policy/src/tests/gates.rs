@@ -3,8 +3,11 @@
 //! a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused).
 
 use crate::{Facts, Gated, Gates, Match, People, PromotionPolicy, Soaks, Stated, Test, Value};
+use proptest::prelude::*;
 use serde_json::json;
-use toml::Table;
+use toml::{Table, Value as Toml};
+
+use super::condition::{table, value};
 
 /// The gates that `settings` hold.
 fn gates(settings: &str) -> Gates {
@@ -209,6 +212,73 @@ role = "executive"
             answer(gates.for_signal(&capture, &read, &people)),
             expected,
             "{speaker}"
+        );
+    }
+}
+
+/// The facts that a generated gate tests, its signal's source among them.
+const NAMES: [&str; 5] = ["source", "level", "says", "speaker.role", "title"];
+
+/// A gate's condition of any shape. Most name their sources, at the top or
+/// as one part of the top `all`, so that most are read under `auto`.
+fn condition() -> impl Strategy<Value = Toml> {
+    let of = |key: &str, value: Toml| Toml::Table(Table::from_iter([(key.to_string(), value)]));
+    let source = || prop::sample::select(vec!["palette", "meeting"]).prop_map(Toml::from);
+    let sources = prop_oneof![
+        source(),
+        prop::collection::vec(source(), 1..3).prop_map(Toml::Array),
+    ]
+    .boxed();
+    prop_oneof![
+        2 => (table(&NAMES), sources.clone()).prop_map(|(mut table, sources)| {
+            table
+                .as_table_mut()
+                .expect("a table")
+                .insert("source".into(), sources);
+            table
+        }),
+        2 => (prop::collection::vec(table(&NAMES), 0..3), sources).prop_map(
+            move |(mut parts, sources)| {
+                parts.push(of("source", sources));
+                of("all", Toml::Array(parts))
+            }
+        ),
+        1 => table(&NAMES),
+    ]
+}
+
+proptest! {
+    // An `auto` gate of any condition, and a signal of a source that no
+    // condition names, with any other facts
+    // (a-rule-over-every-input-is-one-property-test).
+    #[test]
+    fn no_source_passes_unnamed(
+        condition in condition(),
+        level in value(),
+        says in value(),
+        role in prop::sample::select(vec!["patch", "minor"]),
+        title in prop::sample::select(vec!["patch", "minor"]),
+    ) {
+        let gate = Table::from_iter([
+            ("name".to_string(), Toml::from("a-gate")),
+            ("match".to_string(), condition),
+            ("policy".to_string(), Toml::from("auto")),
+        ]);
+        let settings = Table::from_iter([("gates".to_string(), Toml::from(vec![gate]))]);
+        let read = Gates::read(&settings.to_string());
+        prop_assume!(read.is_ok());
+        let gates = read.expect("the gates");
+        let people = People::read(&format!(
+            "[[person]]\nname = \"Dana Reyes\"\nnames = [\"Dana\"]\nrole = \"{role}\"\n"
+        ))
+        .expect("a people list");
+        let facts = Facts::stated(&json!({ "level": level })).expect("stated facts");
+        let read = Facts::read(&json!({ "says": says, "speaker": "Dana" })).expect("read facts");
+        prop_assert_eq!(
+            answer(gates.for_signal(&capture(&facts, "elsewhere", title), &read, &people)),
+            (None, PromotionPolicy::Manual),
+            "{}",
+            settings
         );
     }
 }
