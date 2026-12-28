@@ -260,7 +260,7 @@ no key but `require`
 
 ### Requirement: Main's gate builds each archive on its own system
 
-`.config/sluice.toml`'s `[branches.main]` SHALL require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions`. `[branches."bolt/*"]` SHALL require `#check-static` and `#check-openspec` alone: a bolt's slow tests run elsewhere before it goes to main, and its merge waits for no archive.
+`.config/sluice.toml`'s `[branches.main]` SHALL require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions`.
 
 #### Scenario: The gate as it lands
 
@@ -271,11 +271,6 @@ no key but `require`
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `no-gate-policy`, which holds no gate policy
 - **THEN** its answer names the gate policy, says that there is none, so no gate builds an archive, and exits 1
-
-#### Scenario: A bolt that builds no archive
-
-- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-bolt-that-builds-no-archive`, whose `bolt/*` requires `#check-static` and `#check-fast` alone
-- **THEN** it passes, and exits 0
 
 #### Scenario: An archive on another system
 
@@ -291,6 +286,15 @@ no key but `require`
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-gate-that-trusts-no-pool`, whose main trusts `sessions` alone
 - **THEN** its answer names the gate policy, main and `forge`, whose verdicts of the archives it would not count, and exits 1
+
+### Requirement: A merge into a bolt waits for no slow test and no archive
+
+`.config/sluice.toml`'s `[branches."bolt/*"]` SHALL require `#check-static` and `#check-openspec` alone: a bolt's slow tests run elsewhere before it goes to main, and its merge waits for no archive.
+
+#### Scenario: A bolt that builds no archive
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-bolt-that-builds-no-archive`, whose `bolt/*` requires `#check-static` and `#check-fast` alone
+- **THEN** it passes, and exits 0
 
 ### Requirement: The pool runs each archive's system and deneb runs none
 
