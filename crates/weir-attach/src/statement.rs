@@ -16,6 +16,10 @@
 //! within 300 seconds of its time, and refuses none as used before
 //! (a-host-signs-in-to-the-registry-with-its-key-and-a-job-with-githubs-token).
 //!
+//! The offer of a terminal's relay is no header either: [`terminal_relay`]
+//! forms its bytes from the offer's fields, and the caller sends the
+//! signature beside them.
+//!
 //! [`check_statement`] checks a host's signed statement of an attach, a
 //! connect or a sync from its fields, as a ledger's entry carries it. It
 //! rebuilds the context through the same [`context`] that the signing
@@ -32,6 +36,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Call, CallError};
 use crate::key::HostKey;
+use crate::relay_offer::RelayOffer;
 
 /// The two labels that every host call carries, both supplied by the
 /// caller: the prefix of each signed statement and the scheme of the
@@ -222,6 +227,73 @@ pub(crate) fn registry(labels: &CallLabels, key: &HostKey, origin: &str, time: i
         "host.{}.{time}.{}",
         URL_SAFE_NO_PAD.encode(public),
         URL_SAFE_NO_PAD.encode(signature)
+    )
+}
+
+/// The context name for the offer of a terminal's relay. weir signs it but
+/// never sends it, so it is not a [`Call`].
+pub(crate) const TERMINAL_RELAY: &str = "terminal relay";
+
+/// The bytes of a public key of a relay: an uncompressed P-256 point.
+const RELAY_KEY_BYTES: usize = 65;
+
+/// The bytes of the nonce in the ask for a relay.
+const RELAY_NONCE_BYTES: usize = 16;
+
+/// Refuses an offer with a field of no form, by the field's name: a text
+/// that is empty or holds a NUL byte, or a key or a nonce of another length
+/// than its own. A key or a nonce may hold a NUL byte, so its fixed length
+/// is what keeps [`terminal_relay`]'s bytes unambiguous. An [`crate::Origin`]
+/// always has its form.
+pub(crate) fn check_offer(offer: &RelayOffer<'_>) -> Result<(), CallError> {
+    for (what, value) in [
+        ("relay", offer.relay),
+        ("drive", offer.drive),
+        ("place", offer.place),
+        ("member", offer.member),
+        ("end", offer.ends_at),
+    ] {
+        field(what, value)?;
+    }
+    for (what, value, length) in [
+        ("browser's key", offer.browser_key, RELAY_KEY_BYTES),
+        ("nonce", offer.nonce, RELAY_NONCE_BYTES),
+        ("relay's key", offer.relay_key, RELAY_KEY_BYTES),
+    ] {
+        if value.len() != length {
+            return Err(CallError::Given(format!(
+                "the {what} is {} bytes and not {length}, and nothing was sent",
+                value.len()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The bytes that a host's key, whose public half is `public`, signs for an
+/// `offer` that [`check_offer`] passed: the origin, the relay, the drive, the
+/// place, the member, the browser's key, the nonce, the host's public key,
+/// the relay's key and the end.
+pub(crate) fn terminal_relay(
+    labels: &CallLabels,
+    public: &[u8; 32],
+    offer: &RelayOffer<'_>,
+) -> Vec<u8> {
+    context(
+        labels,
+        TERMINAL_RELAY,
+        &[
+            offer.origin.as_str().as_bytes(),
+            offer.relay.as_bytes(),
+            offer.drive.as_bytes(),
+            offer.place.as_bytes(),
+            offer.member.as_bytes(),
+            offer.browser_key,
+            offer.nonce,
+            public,
+            offer.relay_key,
+            offer.ends_at.as_bytes(),
+        ],
     )
 }
 

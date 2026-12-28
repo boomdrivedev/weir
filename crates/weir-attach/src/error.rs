@@ -167,7 +167,8 @@ pub enum Failure {
 pub enum CallError {
     /// Something the caller gave was refused before any call, so nothing
     /// was sent: the call labels, a code, a machine name, a store id, a
-    /// repository or the files of an ask for uploads or for downloads.
+    /// repository, the files of an ask for uploads or for downloads, or a
+    /// field of a relay's offer.
     Given(String),
     /// No `host.toml` is at the path, so the host is not attached and
     /// nothing was sent.

@@ -37,7 +37,7 @@ fn ask(path: &Path, store: &MemoryStore) -> Result<RegistryStatement, CallError>
 
 /// Writes a `host.toml` in the new folder `name` of `scratch` that attaches
 /// the host of `key` to the cloud at `origin`, and gives its path.
-fn attached(scratch: &Path, name: &str, key: &HostKey, origin: &str) -> PathBuf {
+pub(super) fn attached(scratch: &Path, name: &str, key: &HostKey, origin: &str) -> PathBuf {
     let folder = scratch.join(name);
     std::fs::create_dir(&folder).unwrap();
     let text = ATTACHED
@@ -47,7 +47,7 @@ fn attached(scratch: &Path, name: &str, key: &HostKey, origin: &str) -> PathBuf 
 }
 
 /// Keeps `key` in `store` for the `host.toml` at `path`.
-fn keep(store: &MemoryStore, path: &Path, key: &HostKey) {
+pub(super) fn keep(store: &MemoryStore, path: &Path, key: &HostKey) {
     store.keep(&KeyName::of(path).unwrap(), key).unwrap();
 }
 
