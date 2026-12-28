@@ -13,7 +13,8 @@
 //!    owner's signatures prove its entries, so it is read from its first
 //!    entry to its last with no head of a cloud, and any entry that no key
 //!    that stood for the owner there signed refuses the read, naming its
-//!    number (a-key-event-counts-only-with-its-domains-proof,
+//!    number, but for a store's head, which a machine's key signs and which
+//!    counts for nothing where it is not so proved (a-key-event-counts-only-with-its-domains-proof,
 //!    a-local-trust-domain-holds-one-person-its-owner).
 //! 2. It reads the copy's events under its last head taken through
 //!    weir-resident, which holds them to the head's root again: a copy that
@@ -53,7 +54,7 @@ use weir_tree::leaf;
 pub use weir_resident::ledger_head::HeadAt;
 
 use crate::events::{self, Event};
-use crate::heads::{Act, Counted, StoreHead};
+use crate::heads::{Act, Counted, StoreHead, Uncounted};
 use crate::keys::{
     is_members_plain, Entry, Held, KeyFold, Part, PlainKeys, Principal, StandingKey,
 };
@@ -493,6 +494,7 @@ pub struct Ledger {
     teams: Teams,
     keys: KeyFold,
     heads: Vec<StoreHead>,
+    uncounted: Vec<Uncounted>,
 }
 
 /// `sha256:` and the lowercase hex of `event`'s leaf in the ledger's tree,
@@ -549,6 +551,7 @@ impl Ledger {
             _ => KeyFold::default(),
         };
         let mut heads = Vec::new();
+        let mut uncounted = Vec::new();
         let mut digests: Vec<String> = Vec::with_capacity(events.len());
         let mut stop = None;
         for event in events {
@@ -585,9 +588,19 @@ impl Ledger {
                 Classed::Key(key) if trust == TrustDomain::Account || key.is_machines() => {
                     keys.event(&entry, key).map_err(unread)?;
                 }
+                Classed::Head(written) => {
+                    let head = StoreHead::of(event.number, written);
+                    let proved = match trust {
+                        TrustDomain::Account => Ok(()),
+                        TrustDomain::Local => head.proved(words.head().domain(), keys.keys()),
+                    };
+                    match proved {
+                        Ok(()) => heads.push(head),
+                        Err(why) => uncounted.push(Uncounted { head, why }),
+                    }
+                }
                 _ if trust == TrustDomain::Local => return Err(unread(Fault::Unproved)),
                 Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
-                Classed::Head(written) => heads.push(StoreHead::of(event.number, written)),
                 Classed::Key(_) | Classed::Domain(_) | Classed::Nothing => {}
             }
             digests.push(digest);
@@ -600,6 +613,7 @@ impl Ledger {
             teams: teams.teams(),
             keys,
             heads,
+            uncounted,
         })
     }
 
@@ -694,8 +708,17 @@ impl Ledger {
 
     /// Each store's head that the read counted, in the ledger's order, as
     /// the ledger holds it (each-store-writes-its-signed-head-into-the-ledger).
+    /// Of a computer's own ledger, each is proved by the key of a machine that
+    /// the ledger held at the head's entry.
     pub fn heads(&self) -> &[StoreHead] {
         &self.heads
+    }
+
+    /// Each store's head of a computer's own ledger that counts for nothing,
+    /// in the ledger's order, with why. None of them holds an act. An
+    /// account's ledger gives none.
+    pub fn uncounted(&self) -> &[Uncounted] {
+        &self.uncounted
     }
 
     /// The first head that the read counted that holds `act`: of its store

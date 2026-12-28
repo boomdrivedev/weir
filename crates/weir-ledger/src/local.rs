@@ -10,7 +10,10 @@
 //! machine's key registered or revoked. The owner's keys sign with a touch or
 //! as plain keys, as the owner chose, and version 2's and version 4's events
 //! go on in one chain. No other entry is proved, so any other refuses the read
-//! (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
+//! (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold), but for a
+//! store's head. The key of the host's machine signs one, and a head that is
+//! not so proved counts for nothing and refuses nothing, as `heads` gives
+//! (each-store-writes-its-signed-head-into-the-ledger).
 
 use livestore_schema::Event as _;
 use weir_resident::ledger_head::{HeadAt, HeadError};

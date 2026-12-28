@@ -104,6 +104,7 @@ fn the_code_names_no_tool_of_the_family() {
         "src/tests/heads.rs",
         "src/tests/keys.rs",
         "src/tests/local.rs",
+        "src/tests/local_heads.rs",
         "src/tests/log.rs",
         "src/tests/member_keys.rs",
         "src/tests/plain_keys.rs",

@@ -19,20 +19,20 @@ use crate::read::digest_of;
 use crate::{At, Counted, Fault, Held, Ledger, Part, PlainKeys, Principal, TrustDomain, Unread};
 
 /// The machine of the tests.
-const MACHINE: &str = "deploy";
+pub(super) const MACHINE: &str = "deploy";
 
 /// A ledger's copy with no backend, in a scratch folder of its own.
-struct Own {
+pub(super) struct Own {
     _root: TempDir,
     _tasks: Tasks,
-    copy: OpenStore,
+    pub(super) copy: OpenStore,
     /// The digest of the last key event of the owner's.
     last: String,
 }
 
 impl Own {
     /// The empty copy of `id`, an account's or [`crate::LOCAL`].
-    async fn empty(id: &str) -> Own {
+    pub(super) async fn empty(id: &str) -> Own {
         let root = tempfile::tempdir().unwrap();
         let tasks = Tasks::new();
         let opening = crate::opening(&folders(root.path()), id, build());
@@ -48,14 +48,14 @@ impl Own {
     }
 
     /// A computer's own ledger whose first entry `key` makes and signs.
-    async fn made(key: &SoftKey) -> Own {
+    pub(super) async fn made(key: &SoftKey) -> Own {
         let mut own = Own::empty(crate::LOCAL).await;
         own.add_owners("v4.LocalDomainMade", first(key, key)).await;
         own
     }
 
     /// Commits the event `name` with `args`, and gives its entry.
-    async fn add(&self, name: &str, args: Value) -> u64 {
+    pub(super) async fn add(&self, name: &str, args: Value) -> u64 {
         let input = Event::read(name, args)
             .and_then(|event| event.input())
             .unwrap_or_else(|refused| panic!("{name}: {refused}"));
@@ -68,36 +68,36 @@ impl Own {
 
     /// Commits the owner's key event `name` with `args`, whose digest the
     /// next one names.
-    async fn add_owners(&mut self, name: &str, args: Value) -> u64 {
+    pub(super) async fn add_owners(&mut self, name: &str, args: Value) -> u64 {
         let entry = self.add(name, args).await;
         self.last = self.digest(entry);
         entry
     }
 
     /// The number of entries.
-    fn size(&self) -> u64 {
+    pub(super) fn size(&self) -> u64 {
         self.copy.history().unwrap().len() as u64
     }
 
     /// The digest of the entry `entry`.
-    fn digest(&self, entry: u64) -> String {
+    pub(super) fn digest(&self, entry: u64) -> String {
         let place = usize::try_from(entry - 1).unwrap();
         digest_of(&self.copy.history().unwrap()[place])
     }
 
     /// The owner's id.
-    fn owner(&self) -> String {
+    pub(super) fn owner(&self) -> String {
         self.digest(1)
     }
 
     /// The owner as a principal.
-    fn principal(&self) -> Principal {
+    pub(super) fn principal(&self) -> Principal {
         Principal::Member(self.owner())
     }
 
     /// The arguments of the change `kind` of the owner's key `key`, signed by
     /// `signer` at the ledger's last entry.
-    fn change(&self, kind: &str, key: &SoftKey, signer: &SoftKey) -> Value {
+    pub(super) fn change(&self, kind: &str, key: &SoftKey, signer: &SoftKey) -> Value {
         let (size, head) = (self.size(), self.digest(self.size()));
         let signed = message(&[
             "timber-key/1",
@@ -120,7 +120,7 @@ impl Own {
 
     /// The arguments of the registration of the owner's further key `key`,
     /// signed by `signer` and held by `holder`.
-    fn further(&self, key: &SoftKey, signer: &SoftKey, holder: &SoftKey) -> Value {
+    pub(super) fn further(&self, key: &SoftKey, signer: &SoftKey, holder: &SoftKey) -> Value {
         let holds = message(&["timber-key/1", "holds", &self.owner(), &line(key)]);
         let mut args = self.change("owner-registered", key, signer);
         args["possession"] = json!(holder.sign(NAMESPACE, &holds));
@@ -128,26 +128,38 @@ impl Own {
     }
 
     /// Registers the owner's further key `key`, signed by `signer`.
-    async fn register(&mut self, key: &SoftKey, signer: &SoftKey) -> u64 {
+    pub(super) async fn register(&mut self, key: &SoftKey, signer: &SoftKey) -> u64 {
         let args = self.further(key, signer, key);
         self.add_owners("v4.LocalOwnerKeyRegistered", args).await
     }
 
     /// Revokes the owner's key `key`, signed by `signer`.
-    async fn revoke(&mut self, key: &SoftKey, signer: &SoftKey) -> u64 {
+    pub(super) async fn revoke(&mut self, key: &SoftKey, signer: &SoftKey) -> u64 {
         let args = self.change("owner-revoked", key, signer);
         self.add_owners("v4.LocalOwnerKeyRevoked", args).await
     }
 
     /// The arguments of the first registration of [`MACHINE`]'s key `key`,
     /// signed as `by` with `signer`.
-    fn machine(&self, key: &SoftKey, by: &str, signer: &SoftKey) -> Value {
+    pub(super) fn machine(&self, key: &SoftKey, by: &str, signer: &SoftKey) -> Value {
+        self.machine_named(MACHINE, key, by, signer)
+    }
+
+    /// The arguments of the first registration of the key `key` of the machine
+    /// `machine`, signed as `by` with `signer`.
+    pub(super) fn machine_named(
+        &self,
+        machine: &str,
+        key: &SoftKey,
+        by: &str,
+        signer: &SoftKey,
+    ) -> Value {
         let (size, head) = (self.size(), self.digest(self.size()));
         let signed = message(&[
             "timber-key/1",
             "machine-registered",
             &self.owner(),
-            MACHINE,
+            machine,
             &line(key),
             "",
             "",
@@ -156,7 +168,7 @@ impl Own {
             by,
         ]);
         json!({
-            "machine": MACHINE,
+            "machine": machine,
             "key": line(key),
             "size": size,
             "head": head,
@@ -167,12 +179,12 @@ impl Own {
     }
 
     /// The read of the copy.
-    fn read(&self) -> Result<Ledger, Unread> {
+    pub(super) fn read(&self) -> Result<Ledger, Unread> {
         Ledger::read(&self.copy, &words())
     }
 
     /// Asserts that the read is refused at the entry `entry`, and gives why.
-    fn refused_at(&self, entry: i64) -> Fault {
+    pub(super) fn refused_at(&self, entry: i64) -> Fault {
         let unread = self.read().expect_err("the ledger is refused");
         let said = unread.to_string();
         assert!(said.contains(&format!("entry `{entry}`")), "{said}");
@@ -184,7 +196,7 @@ impl Own {
 
     /// Asserts that the read answers that the copy has no backend, as an
     /// account's does.
-    fn has_no_backend(&self) {
+    pub(super) fn has_no_backend(&self) {
         assert_eq!(
             self.read().expect_err("the ledger is refused"),
             Unread::NoBackend {
@@ -193,14 +205,14 @@ impl Own {
         );
     }
 
-    async fn end(self) {
+    pub(super) async fn end(self) {
         self.copy.shut().await.unwrap();
     }
 }
 
 /// The arguments of a first entry of the owner's key `key`, signed by
 /// `signer`.
-fn first(key: &SoftKey, signer: &SoftKey) -> Value {
+pub(super) fn first(key: &SoftKey, signer: &SoftKey) -> Value {
     let at = at("09:00");
     let signed = message(&["timber-key/1", "domain-made", &line(key), &at]);
     json!({"key": line(key), "signature": signer.sign(NAMESPACE, &signed), "at": at})

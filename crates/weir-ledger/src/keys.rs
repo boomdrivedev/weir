@@ -354,6 +354,22 @@ impl Keys {
         held.revoked.filter(|revoked| *revoked < entry)
     }
 
+    /// Each key that the ledger registered for a machine before the entry
+    /// `entry`, in the order of their registrations: the machine's name, the
+    /// key, and its revocation where one comes before `entry`.
+    pub(crate) fn machines(
+        &self,
+        entry: u64,
+    ) -> impl Iterator<Item = (&str, &PublicKey, Option<u64>)> {
+        self.registered.iter().filter_map(move |held| {
+            let Principal::Machine(name) = &held.principal else {
+                return None;
+            };
+            let revoked = held.revoked.filter(|revoked| *revoked < entry);
+            (held.registered < entry).then_some((name.as_str(), &held.key, revoked))
+        })
+    }
+
     /// The entry of the registration of `key` for `principal`, where the
     /// ledger registered it for that principal.
     pub(crate) fn registered_for(&self, key: &KeyData, principal: &Principal) -> Option<u64> {
