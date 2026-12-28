@@ -190,8 +190,9 @@ pub async fn key_of(
     }
 }
 
-/// The host id for the public key `public`.
-pub(crate) fn host_id_of(public: &[u8; 32]) -> String {
+/// The host's id for the 32-byte public half `public` of its key: `hst-`
+/// followed by the first 32 lowercase hex digits of its SHA-256 digest.
+pub fn host_id_of(public: &[u8; 32]) -> String {
     let digest = Sha256::digest(public);
     let mut id = String::from("hst-");
     for byte in &digest[..16] {

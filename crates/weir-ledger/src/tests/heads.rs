@@ -3,7 +3,7 @@
 //! for good (ledger-store-heads,
 //! an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
 //! The store of each act is `notes`, and no checkpoint is signed by any
-//! key, since the read verifies none.
+//! key, since the read of an account's ledger verifies none.
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;

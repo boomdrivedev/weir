@@ -220,7 +220,7 @@ pub use id_key::{
     id_key_store, id_key_store_for, IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE,
 };
 pub use joins::{forget_joined_id_keys, join_proofs, CannotJoin, DriveJoin};
-pub use key::{key_of, HostKey, KeyError, KeyName, SERVICE};
+pub use key::{host_id_of, key_of, HostKey, KeyError, KeyName, SERVICE};
 pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys};
 pub use make::make_drive;
 pub use origin::{Origin, OriginError};

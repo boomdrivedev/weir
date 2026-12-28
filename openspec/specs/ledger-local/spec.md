@@ -16,7 +16,7 @@ weir SHALL read a ledger copy that has no backend where its store is `ledger_loc
 
 ### Requirement: The owner's signature proves each entry
 
-weir SHALL hold the first entry to a signature by the key that it names, and each later entry to a signature by a key that stands for the owner before it in the log's order, and never by a time. A plain key of the owner's SHALL prove an entry as a security key does. An entry that is not so proved, or is neither an owner's key event nor a machine's, SHALL refuse the whole read, naming the entry's number.
+weir SHALL hold the first entry to a signature by the key that it names, and each later entry to a signature by a key that stands for the owner before it in the log's order, and never by a time. A plain key of the owner's SHALL prove an entry as a security key does. An entry that is not so proved, or is neither an owner's key event nor a machine's, SHALL refuse the whole read, naming the entry's number. A store's head alone is proved by a machine's key instead, and refuses no read.
 
 #### Scenario: An entry signed by a key that was revoked before it
 - **WHEN** the owner's key A is revoked at entry 3, and A signs a machine's key at entry 4
@@ -37,6 +37,42 @@ weir SHALL hold the first entry to a signature by the key that it names, and eac
 #### Scenario: The schema's examples of a local domain
 - **WHEN** weir builds the messages of the examples of a local domain's three events, of version 2 and of version 4, in the local domain that the version's shared definitions name
 - **THEN** each signature and each possession verifies over its message under the key that it carries
+
+### Requirement: A machine's key proves each store's head
+
+weir SHALL count a store's head in a computer's own ledger only where its checkpoint is a signed note of its store's origin, of the entry's size and root, that verifies under an `ssh-ed25519` key of a machine. The ledger SHALL have held that key for the head's host at the head's entry: registered before it and not revoked before it.
+
+#### Scenario: An act before and an act after the revocation of its key
+- **WHEN** a head at size 3 is at entry 4, the owner's key A is revoked at entry 5, and a head at size 5 is at entry 6, each by the machine's key
+- **THEN** A's act numbered 3 counts for good at entry 4, and A's acts numbered 5 and 6 are revoked at entry 5
+
+### Requirement: A head's origin and host have one form
+
+The origin of a store's head in a computer's own ledger SHALL be `<domain>/<store>/<drive>`, and `<domain>/<store>/local/<host>` for the drive `local`, the domain being the caller's word for heads. A key's host SHALL be `hst-` and the first 32 lowercase hex digits of the SHA-256 of the key's 32 bytes.
+
+#### Scenario: A ledger after three writes of the tool that writes heads
+- **WHEN** a computer's own ledger holds a machine's key at entry 2, and then the heads of `timber` in `local` at sizes 3 and 4 and in `d1` at size 2, with the bytes that the tool's own tests make
+- **THEN** the three heads count, and the act numbered 4 of `timber` in `local` is held by the head at entry 4
+
+### Requirement: A head that is not proved holds no act
+
+A store's head in a computer's own ledger that is not so proved SHALL hold no act and refuse no read, since it gives no one a right. The read SHALL give it apart from the heads that count, by its entry's number and with why.
+
+#### Scenario: A head by a key registered after it
+- **WHEN** a head is at entry 3, and the key that signed it is registered for the machine at entry 4
+- **THEN** the read gives the head at entry 3 as one that counts for nothing, and it holds no act
+
+#### Scenario: A head by a key revoked before it
+- **WHEN** the machine's key is revoked at entry 4, and a head that it signed is at entry 5
+- **THEN** the head at entry 5 counts for nothing, naming entry 4, and a head that the key signed at entry 3 still counts
+
+#### Scenario: A head by another host's key
+- **WHEN** a head names one host, and the key of another host's machine signed it
+- **THEN** the head counts for nothing, naming the host whose key signed it
+
+#### Scenario: A head whose checkpoint does not prove it
+- **WHEN** a head's checkpoint is no signed note, is of another origin, size or root, or is signed by a key that the ledger never held, or the head is a `v1.HourlyHeadWritten`, which names no host
+- **THEN** each counts for nothing, with why, and a later head that is proved holds the act
 
 ### Requirement: Each entry follows the ones before it
 

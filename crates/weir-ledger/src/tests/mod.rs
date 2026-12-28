@@ -32,6 +32,7 @@ mod first_key;
 mod heads;
 mod keys;
 mod local;
+mod local_heads;
 mod log;
 mod member_keys;
 mod names;
