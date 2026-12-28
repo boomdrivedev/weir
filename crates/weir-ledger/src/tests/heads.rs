@@ -8,8 +8,9 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use serde_json::{json, Value};
+use weir_sign::soft::SoftKey;
 
-use super::log::{host, person, Log};
+use super::log::{host, person, plain, Log};
 use super::{at, member, runtime, taken_over};
 use crate::{Act, Counted, Principal, StoreHead};
 
@@ -175,7 +176,7 @@ fn m1() -> Principal {
 /// entry 2, with K revoked by B's signature at the entry `revoked`, and
 /// the `v1.HourlyHeadWritten` of `notes` of D at size 9 at entry 5, events
 /// of no key filling the other entries; and K.
-fn revoked_at(revoked: u64) -> (Log, weir_sign::soft::SoftKey) {
+fn revoked_at(revoked: u64) -> (Log, SoftKey) {
     let (k, b) = (person(1), person(2));
     let mut log = Log::new();
     log.first_key(&member(1), &k);
@@ -254,5 +255,85 @@ fn no_head_yet_and_a_revoked_key() {
         let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(12));
         assert_eq!(counted.value, Counted::Revoked { entry: 6 });
         scene.end().await;
+    });
+}
+
+/// The ledger of `m1`'s security key of the seed 1 at entry 1, a setting that
+/// allows plain keys at entry 2 and `m1`'s plain key of the seed 2 at entry
+/// 3.
+fn with_plain_key() -> Log {
+    let a = person(1);
+    let mut log = Log::new();
+    log.first_key(&member(1), &a);
+    log.plain_keys("allowed", &member(1), &a);
+    assert_eq!(log.member_key_v4(&member(1), &plain(2), &a), 3);
+    log
+}
+
+#[test]
+fn plain_keys_forbidden_before_the_head() {
+    runtime().block_on(async {
+        let (a, p) = (person(1), plain(2));
+        let mut log = with_plain_key();
+        assert_eq!(log.plain_keys("forbidden", &member(1), &a), 4);
+        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let counted = |key: &SoftKey| ledger.counts(&key.public_key(), &m1(), &act(7)).value;
+        assert_eq!(counted(&p), Counted::Forbidden { entry: Some(4) });
+        assert_eq!(counted(&a), Counted::ForGood { entry: 5 });
+        scene.end().await;
+    });
+}
+
+#[test]
+fn plain_keys_forbidden_after_the_head() {
+    runtime().block_on(async {
+        let mut log = with_plain_key();
+        log.nothing();
+        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+        assert_eq!(log.plain_keys("forbidden", &member(1), &person(1)), 6);
+        let scene = log.taken().await;
+        let counted = scene
+            .ledger()
+            .counts(&plain(2).public_key(), &m1(), &act(7));
+        assert_eq!(counted.value, Counted::ForGood { entry: 5 });
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_machines_plain_key_and_a_ledger_with_no_setting() {
+    runtime().block_on(async {
+        let (a, d) = (person(1), plain(2));
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.machine_key("deploy", &d, 1, &member(1), &a);
+        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 3);
+        let scene = log.taken().await;
+        let deploy = Principal::Machine("deploy".to_string());
+        let counted = scene.ledger().counts(&d.public_key(), &deploy, &act(7));
+        assert_eq!(counted.value, Counted::ForGood { entry: 3 });
+        scene.end().await;
+    });
+}
+
+#[test]
+fn no_head_yet_and_a_plain_key() {
+    runtime().block_on(async {
+        let mut log = with_plain_key();
+        assert_eq!(log.plain_keys("forbidden", &member(1), &person(1)), 4);
+        for (size, expected) in [
+            (3, Counted::HostOnly),
+            (4, Counted::Forbidden { entry: Some(4) }),
+        ] {
+            let scene = taken_over(log.from(1)[..size].to_vec()).await;
+            let counted = scene
+                .ledger()
+                .counts(&plain(2).public_key(), &m1(), &act(12));
+            assert_eq!(counted.value, expected);
+            assert_eq!(counted.head.size, size as u64);
+            scene.end().await;
+        }
     });
 }

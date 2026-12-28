@@ -10,7 +10,7 @@ use livestore_schema::{Event, MaterializeError, Schema, SchemaBuilder};
 use weir_resident::check::{Fields, Spoken};
 use weir_resident::store::{Build, Folders, Opening};
 
-use crate::events::{self, v1, v2, v3};
+use crate::events::{self, v1, v2, v3, v4};
 
 /// Each event of the pinned set whose maker the cloud's definition of the
 /// ledger names, by its generated name, with the field that names the
@@ -26,6 +26,8 @@ const MAKERS: &[(&str, &str)] = &[
     (<v1::FirstRoleRegistered as Event>::NAME, "member"),
     (<v1::MemberKeyRegistered as Event>::NAME, "member"),
     (<v3::LocalDomainJoined as Event>::NAME, "member"),
+    (<v4::FirstKeySigned as Event>::NAME, "member"),
+    (<v4::MemberKeyRegistered as Event>::NAME, "member"),
     (<v1::MemberKeyRevoked as Event>::NAME, "by"),
     (<v1::RoleGranted as Event>::NAME, "by"),
     (<v1::RoleRemoved as Event>::NAME, "by"),
@@ -40,6 +42,9 @@ const MAKERS: &[(&str, &str)] = &[
     (<v3::TeamMemberRemoved as Event>::NAME, "by"),
     (<v3::TeamRemoved as Event>::NAME, "by"),
     (<v3::TeamRenamed as Event>::NAME, "by"),
+    (<v4::MemberKeyRevoked as Event>::NAME, "by"),
+    (<v4::PlainKeyPolicyChanged as Event>::NAME, "by"),
+    (<v4::RoleGranted as Event>::NAME, "by"),
 ];
 
 /// Each field of the pinned set that holds a public key, a passkey's
@@ -90,6 +95,24 @@ const IDENTIFIERS: &[(&str, &str)] = &[
     (<v3::TeamMemberRemoved as Event>::NAME, "/signature"),
     (<v3::TeamRemoved as Event>::NAME, "/signature"),
     (<v3::TeamRenamed as Event>::NAME, "/signature"),
+    (<v4::FirstKeySigned as Event>::NAME, "/credential"),
+    (<v4::FirstKeySigned as Event>::NAME, "/key"),
+    (<v4::FirstKeySigned as Event>::NAME, "/signature"),
+    (<v4::LocalDomainMade as Event>::NAME, "/key"),
+    (<v4::LocalDomainMade as Event>::NAME, "/signature"),
+    (<v4::LocalOwnerKeyRegistered as Event>::NAME, "/key"),
+    (<v4::LocalOwnerKeyRegistered as Event>::NAME, "/possession"),
+    (<v4::LocalOwnerKeyRegistered as Event>::NAME, "/signature"),
+    (<v4::LocalOwnerKeyRevoked as Event>::NAME, "/key"),
+    (<v4::LocalOwnerKeyRevoked as Event>::NAME, "/signature"),
+    (<v4::MemberKeyRegistered as Event>::NAME, "/credential"),
+    (<v4::MemberKeyRegistered as Event>::NAME, "/key"),
+    (<v4::MemberKeyRegistered as Event>::NAME, "/possession"),
+    (<v4::MemberKeyRegistered as Event>::NAME, "/signature"),
+    (<v4::MemberKeyRevoked as Event>::NAME, "/key"),
+    (<v4::MemberKeyRevoked as Event>::NAME, "/signature"),
+    (<v4::PlainKeyPolicyChanged as Event>::NAME, "/signature"),
+    (<v4::RoleGranted as Event>::NAME, "/signature"),
 ];
 
 /// What the ledger says of its events' fields: [`IDENTIFIERS`], and no field
@@ -105,10 +128,11 @@ pub fn fields() -> Fields {
 /// The ledger as the cloud speaks it: each event name of the generated
 /// Rust, the generated builder of the checker of an event, and each
 /// event's maker as the cloud's definition of the ledger names it. A test
-/// holds the names to the events of each version that the pinned copy's
-/// `stores/ledger/marks.json` marks stable. The ledger is a signed
-/// history, so the copy speaks every stable version, and the reader reads
-/// every event that its entries hold
+/// holds the names to each event of the pinned copy's `stores/ledger`, and
+/// a test of its own holds each version of that copy to the mark stable in
+/// its `marks.json`. The ledger is a signed history, so the copy speaks
+/// every version that the pinned copy holds, and the reader reads every
+/// event that its entries hold
 /// (each-tool-offers-only-schema-versions-the-cloud-speaks,
 /// until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format,
 /// timbers-ledger-is-one-object-for-each-account,
@@ -159,7 +183,15 @@ pub fn schema() -> SchemaBuilder {
     let builder = nothing::<v3::TeamMemberAdded>(builder);
     let builder = nothing::<v3::TeamMemberRemoved>(builder);
     let builder = nothing::<v3::TeamRemoved>(builder);
-    nothing::<v3::TeamRenamed>(builder)
+    let builder = nothing::<v3::TeamRenamed>(builder);
+    let builder = nothing::<v4::FirstKeySigned>(builder);
+    let builder = nothing::<v4::LocalDomainMade>(builder);
+    let builder = nothing::<v4::LocalOwnerKeyRegistered>(builder);
+    let builder = nothing::<v4::LocalOwnerKeyRevoked>(builder);
+    let builder = nothing::<v4::MemberKeyRegistered>(builder);
+    let builder = nothing::<v4::MemberKeyRevoked>(builder);
+    let builder = nothing::<v4::PlainKeyPolicyChanged>(builder);
+    nothing::<v4::RoleGranted>(builder)
 }
 
 /// `builder` with the event `E` and a materializer that writes nothing.

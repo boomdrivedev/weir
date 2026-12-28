@@ -3,17 +3,19 @@
 //! cloud does"): each example of the pinned copy is read through its
 //! version's check, its message built through the fold's own builder in
 //! the domain that its version's shared definitions name, and each
-//! signature and possession verified under the key that it carries.
+//! signature and possession verified under the key that it carries, a
+//! signed first key's under the key that its event names.
 
 use std::path::Path;
 
 use serde_json::Value;
+use ssh_key::PublicKey;
 
 use super::ledger_folder;
 use crate::events::Event;
 use crate::keys::{
-    holds_message, host_revoked_message, machine_registered_message, machine_revoked_message,
-    registered_message, revoked_message, KeyEvent,
+    first_key_message, holds_message, host_revoked_message, machine_registered_message,
+    machine_revoked_message, registered_message, revoked_message, KeyEvent,
 };
 use crate::teams::{change_of, Classed};
 
@@ -39,8 +41,10 @@ fn read(folder: &Path, file: &str) -> Value {
     serde_json::from_str(&text).expect("a JSON file")
 }
 
-/// The domains that the shared definitions of `version` name: the
-/// account's first, and then a local domain's where it names one.
+/// The domains that the shared definitions of `version` name, in their
+/// order: the account's alone in version 1, the account's and then a local
+/// domain's in version 2, and a local domain's and then the account's in
+/// version 4.
 fn domains(folder: &Path, version: u32) -> Vec<String> {
     let shared = read(folder, &format!("v{version}/shared.schema.json"));
     digests(shared["$comment"].as_str().expect("a $comment"))
@@ -62,6 +66,9 @@ fn the_schemas_examples() {
     assert_eq!(first.len(), 1, "{first:?}");
     assert_eq!(second.len(), 2, "{second:?}");
     assert_eq!(second[0], first[0], "version 2's account is version 1's");
+    let fourth = domains(&folder, 4);
+    assert_eq!(fourth.len(), 2, "{fourth:?}");
+    assert_eq!(fourth[1], first[0], "version 4's account is version 1's");
     let (account, local) = (&first[0], &second[1]);
     let mut checked = 0;
     for name in [
@@ -70,6 +77,7 @@ fn the_schemas_examples() {
         "v1.HostKeyRevoked",
         "v2.MachineKeyRegistered",
         "v2.MachineKeyRevoked",
+        "v4.FirstKeySigned",
     ] {
         let (version, file) = name.split_once('.').unwrap();
         let schema = read(&folder, &format!("{version}/{file}.schema.json"));
@@ -83,21 +91,32 @@ fn the_schemas_examples() {
                 panic!("{what} is no key event");
             };
             match event {
+                KeyEvent::FirstSigned(first) => {
+                    let key = PublicKey::from_openssh(&first.key.0)
+                        .unwrap_or_else(|error| panic!("{what}'s key does not read: {error}"));
+                    weir_sign::verify(
+                        "timber-key",
+                        &key,
+                        &first_key_message(account, &first),
+                        &first.signature.0,
+                    )
+                    .unwrap_or_else(|refusal| panic!("{what} does not verify: {refusal}"));
+                }
                 KeyEvent::MemberRegistered(registered) => {
                     verifies(
                         &format!("{what}'s signature"),
-                        &registered.signature.0,
+                        &registered.signature,
                         &registered_message(account, &registered),
                     );
                     verifies(
                         &format!("{what}'s possession"),
-                        &registered.possession.0,
+                        &registered.possession,
                         &holds_message(&registered),
                     );
                 }
                 KeyEvent::MemberRevoked(revoked) => verifies(
                     &what,
-                    &revoked.signature.0,
+                    &revoked.signature,
                     &revoked_message(account, &revoked),
                 ),
                 KeyEvent::HostRevoked(revoked) => {
@@ -133,5 +152,5 @@ fn the_schemas_examples() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 8, "each signed example");
+    assert_eq!(checked, 10, "each signed example");
 }

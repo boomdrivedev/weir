@@ -16,13 +16,14 @@
 //!    (each-event-is-critical-unless-its-schema-marks-it-skippable). Any
 //!    other event is read without each property that its version lacks, the
 //!    rest held to the version's check, and classed: a team
-//!    event goes to the team fold, a key event to the key fold and a store's
-//!    head to the heads. The first fault of any kind refuses the whole read,
+//!    event goes to the team fold, a key event to the key fold, a signed first
+//!    key, a member's plain key and the account's setting of plain keys
+//!    among them, and a store's head to the heads. The first fault of any kind refuses the whole read,
 //!    [`Unread::Entry`], so no team, no key and no head comes from a copy
 //!    whose events do not fold
 //!    (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
-//! 4. It answers from the folds. Each answer about keys or heads names the
-//!    head, as an [`Answer`]; a question asked at an entry past it answers
+//! 4. It answers from the folds. Each answer about keys, the setting of
+//!    plain keys or heads names the head, as an [`Answer`]; a question asked at an entry past it answers
 //!    [`Behind`], and one that needs an entry at or past a stop is marked
 //!    stale (a-gate-check-fails-what-it-cannot-read).
 //!
@@ -45,7 +46,9 @@ pub use weir_resident::ledger_head::HeadAt;
 
 use crate::events::{self, Event};
 use crate::heads::{Act, Counted, StoreHead};
-use crate::keys::{Entry, Held, KeyFold, Part, Principal, StandingKey};
+use crate::keys::{
+    is_members_plain, Entry, Held, KeyFold, Part, PlainKeys, Principal, StandingKey,
+};
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
@@ -303,6 +306,27 @@ pub enum Fault {
         /// The principal it names.
         principal: Principal,
     },
+    /// A registration of a member's plain key where the account's setting
+    /// forbids plain keys
+    /// (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
+    PlainForbidden {
+        /// The key, as OpenSSH writes it, with no comment.
+        key: String,
+        /// The member it was registered for.
+        member: String,
+        /// The entry of the setting that forbids it, or none where no
+        /// setting comes before the registration.
+        entry: Option<u64>,
+    },
+    /// A setting of plain keys that does not follow the one before it: it
+    /// names a previous digest other than the last setting's.
+    Setting {
+        /// The previous digest that the setting names, or none.
+        named: Option<String>,
+        /// The digest of the ledger's last setting, or none where it has
+        /// none.
+        last: Option<String>,
+    },
     /// A machine event whose `size` does not come before its own entry, or
     /// whose `head` is not the digest of the entry `size`.
     MachineHead {
@@ -311,8 +335,9 @@ pub enum Fault {
         /// The head it names.
         head: String,
     },
-    /// A `timber-key` signature that fails, or that no key that stands for
-    /// its signer before the entry made.
+    /// A `timber-key` signature that fails, that no key that stands for its
+    /// signer before the entry made, or that needs a touch and was made by
+    /// a plain key.
     Signature {
         /// Which of the event's signatures.
         part: Part,
@@ -380,6 +405,26 @@ impl fmt::Display for Fault {
             }
             Fault::NotHeld { key, principal } => {
                 write!(f, "its key `{key}` does not stand for {principal}")
+            }
+            Fault::PlainForbidden { key, member, entry } => {
+                write!(
+                    f,
+                    "its key `{key}` is a plain key of the member `{member}`, and "
+                )?;
+                match entry {
+                    Some(entry) => write!(f, "entry {entry} forbids plain keys"),
+                    None => write!(f, "no entry allows plain keys"),
+                }
+            }
+            Fault::Setting { named, last } => {
+                match named {
+                    Some(named) => write!(f, "it names the previous setting `{named}`, and ")?,
+                    None => write!(f, "it names no previous setting, and ")?,
+                }
+                match last {
+                    Some(last) => write!(f, "the ledger's last setting is `{last}`"),
+                    None => write!(f, "the ledger holds no setting before it"),
+                }
             }
             Fault::MachineHead { size, head } => write!(
                 f,
@@ -560,11 +605,22 @@ impl Ledger {
 
     /// The keys that stand for `principal` at `at`: each registered for it
     /// before the entry and not revoked before it, with its registration's
-    /// entry and a passkey's credential, in the order of their
-    /// registrations, or behind where `at` is past the head.
+    /// entry, a passkey's credential and whether the account's setting
+    /// before the entry forbids it, in the order of their registrations, or
+    /// behind where `at` is past the head.
     pub fn keys(&self, principal: &Principal, at: At) -> Result<Answer<Vec<StandingKey>>, Behind> {
         let (before, stale) = self.before(at)?;
         Ok(self.answer(self.keys.keys().standing(principal, before), stale))
+    }
+
+    /// The account's setting of persons' plain SSH keys at `at`: that of the
+    /// last setting before the entry, or forbidden with no entry where none
+    /// comes before it, or behind where `at` is past the head. It is read
+    /// at an entry, and never by a time
+    /// (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
+    pub fn plain_keys(&self, at: At) -> Result<Answer<PlainKeys>, Behind> {
+        let (before, stale) = self.before(at)?;
+        Ok(self.answer(self.keys.keys().plain_keys(before), stale))
     }
 
     /// Each store's head that the read counted, in the ledger's order, as
@@ -588,16 +644,20 @@ impl Ledger {
     }
 
     /// Whether `key` stood for `principal` for `act`
-    /// (an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
+    /// (an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation,
+    /// a-signers-standing-is-read-where-its-acts-head-entered-the-ledger).
     /// With E the entry of the first head that holds the act, it is for
-    /// good at E where the key was registered for the principal before E
-    /// and no revocation of it comes before E, revoked where one does, and
-    /// never held where no registration of it for the principal comes
+    /// good at E where the key was registered for the principal before E,
+    /// no revocation of it comes before E and the setting before E does not
+    /// forbid it, revoked where a revocation does, forbidden where the key
+    /// is a member's plain key and the setting before E forbids plain keys,
+    /// and never held where no registration of it for the principal comes
     /// before E: a registration after E never counts the act, since its
     /// head entered the ledger before the key. With no head that holds the
     /// act, it is on the host only where the key stands for the principal
-    /// at the head, revoked where its revocation comes under the head, and
-    /// never held otherwise, and never for good.
+    /// at the head and the setting there does not forbid it, forbidden where
+    /// it does, revoked where its revocation comes under the head, and never
+    /// held otherwise, and never for good.
     pub fn counts(&self, key: &PublicKey, principal: &Principal, act: &Act) -> Answer<Counted> {
         let keys = self.keys.keys();
         let data = key.key_data();
@@ -612,17 +672,21 @@ impl Ledger {
         let counted = match (registered, keys.revoked_before(data, principal, before)) {
             (None, _) => Counted::NeverHeld,
             (Some(_), Some(revoked)) => Counted::Revoked { entry: revoked },
-            (Some(_), None) => match holding.value {
-                Some(head) => Counted::ForGood { entry: head.entry },
-                None => Counted::HostOnly,
+            (Some(_), None) => match (keys.plain_keys(before), holding.value) {
+                (PlainKeys::Forbidden { entry }, _) if is_members_plain(principal, key) => {
+                    Counted::Forbidden { entry }
+                }
+                (_, Some(head)) => Counted::ForGood { entry: head.entry },
+                (_, None) => Counted::HostOnly,
             },
         };
         self.answer(counted, stale)
     }
 
     /// The holder of `key` at `at`: the one principal that the ledger
-    /// registered it for before the entry, with its registration's entry
-    /// and its revocation's where one comes before the entry, found by the
+    /// registered it for before the entry, with its registration's entry,
+    /// its revocation's where one comes before the entry and whether the
+    /// account's setting before the entry forbids the key, found by the
     /// key asked and never by a key that a signature carries, or none, or
     /// behind where `at` is past the head.
     pub fn holder(&self, key: &PublicKey, at: At) -> Result<Answer<Option<Held>>, Behind> {

@@ -17,7 +17,6 @@ use weir_resident::check::Unfit;
 use weir_resident::store::{open, CommitError, OpenStore};
 use weir_resident::sync::{Attached, Backend, Tokens};
 use weir_resident::tasks::Tasks;
-use weir_schema::Mark;
 
 use super::{at, build, folders, ledger_folder, ledger_schema, made, runtime, team, ACCOUNT};
 use crate::events::{self, v3, Event};
@@ -96,10 +95,9 @@ fn the_copy_of_an_account() {
 
 #[test]
 fn the_versions_the_cloud_speaks() {
-    let stable: BTreeSet<String> = ledger_schema()
+    let pinned: BTreeSet<String> = ledger_schema()
         .versions
         .iter()
-        .filter(|version| version.mark == Some(Mark::Stable))
         .flat_map(|version| {
             version
                 .events
@@ -109,9 +107,9 @@ fn the_versions_the_cloud_speaks() {
         .collect();
     let names = spoken().names;
     assert!(!names.is_empty());
-    assert_eq!(names.len(), stable.len(), "{names:?}");
+    assert_eq!(names.len(), pinned.len(), "{names:?}");
     let spoken: BTreeSet<String> = names.iter().map(ToString::to_string).collect();
-    assert_eq!(spoken, stable);
+    assert_eq!(spoken, pinned);
 }
 
 #[test]
@@ -126,6 +124,8 @@ fn the_makers_the_cloud_names() {
             ("v1.FirstRoleRegistered", "member"),
             ("v1.MemberKeyRegistered", "member"),
             ("v3.LocalDomainJoined", "member"),
+            ("v4.FirstKeySigned", "member"),
+            ("v4.MemberKeyRegistered", "member"),
             ("v1.MemberKeyRevoked", "by"),
             ("v1.RoleGranted", "by"),
             ("v1.RoleRemoved", "by"),
@@ -140,6 +140,9 @@ fn the_makers_the_cloud_names() {
             ("v3.TeamMemberRemoved", "by"),
             ("v3.TeamRemoved", "by"),
             ("v3.TeamRenamed", "by"),
+            ("v4.MemberKeyRevoked", "by"),
+            ("v4.PlainKeyPolicyChanged", "by"),
+            ("v4.RoleGranted", "by"),
         ]
     );
     let schema = ledger_schema();
@@ -248,20 +251,24 @@ fn the_copy_names_the_tools_build() {
 }
 
 /// Each example of the pinned definition, whose keys and signatures are real
-/// ones, is taken by a copy that weir's opening opened.
+/// ones, is taken by a copy that weir's opening opened, and the events with
+/// no example are those that only a touch signs.
 #[test]
-fn each_published_example_is_taken() {
+fn a_published_example_of_each_event() {
     let state = tempfile::tempdir().unwrap();
     runtime().block_on(async {
         let tasks = Tasks::new();
         let copy = copy_of(state.path(), &tasks).await;
+        let mut without = Vec::new();
         for name in events::NAMES {
             let (version, file) = name.split_once('.').expect("a version and a name");
             let path = ledger_folder().join(format!("{version}/{file}.schema.json"));
             let text = std::fs::read_to_string(&path).expect("the event's schema");
             let schema: serde_json::Value = serde_json::from_str(&text).expect("a JSON file");
-            let examples = schema["examples"].as_array().expect("examples");
-            assert!(!examples.is_empty(), "{name} has no example");
+            let Some(examples) = schema["examples"].as_array().filter(|all| !all.is_empty()) else {
+                without.push(*name);
+                continue;
+            };
             for (at, example) in examples.iter().enumerate() {
                 let input = Event::read(name, example.clone())
                     .and_then(|event| event.input())
@@ -271,5 +278,13 @@ fn each_published_example_is_taken() {
                     .unwrap_or_else(|refused| panic!("{name}'s example {at}: {refused}"));
             }
         }
+        assert_eq!(
+            without,
+            [
+                "v4.MemberKeyRegistered",
+                "v4.MemberKeyRevoked",
+                "v4.PlainKeyPolicyChanged"
+            ]
+        );
     });
 }

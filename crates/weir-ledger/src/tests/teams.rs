@@ -148,16 +148,27 @@ fn the_readers_classes_of_events() {
             "v2.MachineKeyRegistered",
             "v2.MachineKeyRevoked",
             "v3.HostKeyRegistered",
+            "v4.FirstKeySigned",
+            "v4.MemberKeyRegistered",
+            "v4.MemberKeyRevoked",
+            "v4.PlainKeyPolicyChanged",
         ]
     );
     assert_eq!(
         of_class(Class::Head),
         ["v1.HeadWritten", "v1.HourlyHeadWritten"]
     );
-    for retirement in ["v3.DriveRetired", "v3.DriveRetirementAsked"] {
+    for nothing in [
+        "v3.DriveRetired",
+        "v3.DriveRetirementAsked",
+        "v4.LocalDomainMade",
+        "v4.LocalOwnerKeyRegistered",
+        "v4.LocalOwnerKeyRevoked",
+        "v4.RoleGranted",
+    ] {
         assert!(
-            of_class(Class::Nothing).contains(&retirement),
-            "{retirement} is not of the events that carry nothing"
+            of_class(Class::Nothing).contains(&nothing),
+            "{nothing} is not of the events that carry nothing"
         );
     }
     let classes = [Class::Team, Class::Key, Class::Head, Class::Nothing];

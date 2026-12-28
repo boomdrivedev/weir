@@ -6,7 +6,10 @@
 //!
 //! The ledger keeps each store's head as written, and the read checks no
 //! checkpoint's signature and no store's tree: it orders each act, by the
-//! first head that holds it, against each revocation of the act's key.
+//! first head that holds it, against each revocation of the act's key and
+//! against the account's setting of plain keys, which is read at the same
+//! entry as the key
+//! (a-signers-standing-is-read-where-its-acts-head-entered-the-ledger).
 
 use crate::events::v1;
 
@@ -113,8 +116,18 @@ pub enum Counted {
         /// The entry of the revocation.
         entry: u64,
     },
+    /// The key is a member's plain key that stands for them, and the
+    /// account's setting forbids plain keys where the head that holds the
+    /// act entered the ledger, or at the last head taken where no head
+    /// holds it
+    /// (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
+    Forbidden {
+        /// The entry of the setting that forbids it, or none where the
+        /// ledger holds no setting there.
+        entry: Option<u64>,
+    },
     /// No head under the last head taken holds the act, and the key stands
-    /// for the principal: the act counts on its host alone, and never for
+    /// for the principal and is not forbidden: the act counts on its host alone, and never for
     /// good.
     HostOnly,
     /// No registration of the key for the principal comes before the head
