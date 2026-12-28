@@ -18,8 +18,9 @@
 //! The ledger comes in two ways, as an opened store and as the list of
 //! entries that the store's one holder hands over, and one judgment takes
 //! both (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
-//! With a list, the caller can give what it kept of its last read,
-//! [`Known`], which shows an entry that was cut or changed since.
+//! With a list, the caller says what it knows of the ledger, [`Known`], which
+//! shows another ledger, and an entry that was cut or changed since its last
+//! read.
 
 use livestore_schema::Event as _;
 use weir_resident::ledger_head::{HeadAt, HeadError};
@@ -38,18 +39,47 @@ use crate::read::{digest_of, Fault, Unread};
 /// The one read reads that store alone without a cloud.
 pub const LOCAL: &str = "local";
 
-/// What a tool keeps of a computer's own ledger between its reads, and no
-/// entry of it: each part is one that an earlier read gave, or none before
-/// the first
+/// What a caller knows of a computer's own ledger before it reads its entries
+/// again, which its own data folder keeps and no entry of it
 /// (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Known {
-    /// The digest of the first entry that the caller pinned, as
-    /// [`Ledger::domain`](crate::Ledger::domain) gives it.
-    pub domain: Option<String>,
-    /// The size and the root that the caller last took, as
-    /// [`Ledger::head`](crate::Ledger::head) gives them.
-    pub head: Option<HeadAt>,
+/// There is no value that stands for one left out: a caller that knows nothing
+/// says so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Known {
+    /// Nothing: the caller never took this ledger, and no policy pins it. The
+    /// read then rests on the holder's word that the entries are this
+    /// computer's and are whole.
+    Nothing,
+    /// The first entry's digest alone, as a policy pins it. Nothing shows
+    /// then that the entries are whole.
+    Domain(String),
+    /// What the caller's last read gave.
+    Last {
+        /// The digest of the first entry, as
+        /// [`Ledger::domain`](crate::Ledger::domain) gives it.
+        domain: String,
+        /// The size and the root, as [`Ledger::head`](crate::Ledger::head)
+        /// gives them.
+        head: HeadAt,
+    },
+}
+
+impl Known {
+    /// The digest that the first entry must have, where the caller knows it.
+    fn domain(&self) -> Option<&String> {
+        match self {
+            Known::Nothing => None,
+            Known::Domain(domain) | Known::Last { domain, .. } => Some(domain),
+        }
+    }
+
+    /// The head that the entries must go on from, where the caller took one.
+    fn head(&self) -> Option<HeadAt> {
+        match self {
+            Known::Nothing | Known::Domain(_) => None,
+            Known::Last { head, .. } => Some(*head),
+        }
+    }
 }
 
 /// The entries of `copy`, which has no backend, where it is a computer's own
@@ -83,8 +113,7 @@ pub(crate) fn head_of(events: &[Event], known: &Known) -> Result<HeadAt, Unread>
     in_place(events)?;
     let found = events.first().map(digest_of);
     if let Some(pinned) = known
-        .domain
-        .as_ref()
+        .domain()
         .filter(|pinned| found.as_ref() != Some(*pinned))
     {
         return Err(Unread::AnotherDomain {
@@ -95,7 +124,7 @@ pub(crate) fn head_of(events: &[Event], known: &Known) -> Result<HeadAt, Unread>
     let mut edge = RightEdge::default();
     let rooted = |edge: &RightEdge| -> Option<TreeHash> {
         known
-            .head
+            .head()
             .filter(|last| last.size == edge.size())
             .map(|_| edge.root())
     };
@@ -104,7 +133,7 @@ pub(crate) fn head_of(events: &[Event], known: &Known) -> Result<HeadAt, Unread>
         edge.push(leaf(event));
         root = root.or_else(|| rooted(&edge));
     }
-    if let Some(last) = known.head.filter(|last| root != Some(last.root)) {
+    if let Some(last) = known.head().filter(|last| root != Some(last.root)) {
         return Err(Unread::NotFromLast {
             last,
             size: edge.size(),

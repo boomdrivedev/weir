@@ -643,9 +643,10 @@ impl Ledger {
     /// head that no machine's key proves is given as [`Uncounted`].
     ///
     /// Nothing outside the entries proves that they are whole, so the caller
-    /// gives in `known` what it kept of its last read, and the read is refused
+    /// says in `known` what it knows of the ledger, and the read is refused
     /// where the entries do not go on from there. Of a read that it takes, the
-    /// caller keeps [`Ledger::domain`] and [`Ledger::head`] for the next.
+    /// caller keeps [`Ledger::domain`] and [`Ledger::head`], and gives them as
+    /// [`Known::Last`] at the next.
     ///
     /// It reaches no network, no file and no process. The holder's answer
     /// around the entries is its own form, which its caller reads
@@ -680,7 +681,7 @@ impl Ledger {
         let store = copy.id().to_string();
         if *copy.backend() == Backend::None {
             return match local::entries(copy) {
-                Ok(Some(entries)) => Ledger::local(entries, &Known::default(), words, checkers),
+                Ok(Some(entries)) => Ledger::local(entries, &Known::Nothing, words, checkers),
                 Ok(None) => Err(Unread::NoBackend { store }),
                 Err(error) => Err(Unread::Head(error)),
             };

@@ -27,16 +27,15 @@ async fn three() -> Vec<LogEntry> {
 
 /// The read of `entries` with nothing known.
 fn read(entries: Vec<LogEntry>) -> Result<Ledger, Unread> {
-    Ledger::read_entries(entries, &Known::default(), &words())
+    Ledger::read_entries(entries, &Known::Nothing, &words())
 }
 
-/// The read of `entries` by a caller that last took `head`.
-fn read_from(entries: Vec<LogEntry>, head: HeadAt) -> Result<Ledger, Unread> {
-    let known = Known {
-        domain: None,
-        head: Some(head),
-    };
-    Ledger::read_entries(entries, &known, &words())
+/// What a caller that took `ledger` knows at its next read.
+fn last(ledger: &Ledger) -> Known {
+    Known::Last {
+        domain: ledger.domain().expect("a first entry").to_string(),
+        head: ledger.head(),
+    }
 }
 
 /// The refusal of `entries`: the entry that it names and why, once its words
@@ -90,10 +89,7 @@ fn a_ledger_that_goes_on_from_the_last_read() {
     runtime().block_on(async {
         let entries = three().await;
         let early = read(entries[..2].to_vec()).expect("the first two read");
-        let known = Known {
-            domain: early.domain().map(str::to_string),
-            head: Some(early.head()),
-        };
+        let known = last(&early);
         // The same entries again, and one more.
         for size in [2, 3] {
             let ledger = Ledger::read_entries(entries[..size].to_vec(), &known, &words())
@@ -107,12 +103,16 @@ fn a_ledger_that_goes_on_from_the_last_read() {
 fn a_root_kept_as_text() {
     runtime().block_on(async {
         let entries = three().await;
-        let head = read(entries.clone()).unwrap().head();
-        let kept = HeadAt {
-            size: head.size,
-            root: TreeHash::parse(&head.root.to_string()).unwrap(),
+        let ledger = read(entries.clone()).unwrap();
+        let head = ledger.head();
+        let kept = Known::Last {
+            domain: ledger.domain().unwrap().to_string(),
+            head: HeadAt {
+                size: head.size,
+                root: TreeHash::parse(&head.root.to_string()).unwrap(),
+            },
         };
-        read_from(entries, kept).expect("the ledger goes on");
+        Ledger::read_entries(entries, &kept, &words()).expect("the ledger goes on");
     });
 }
 
@@ -120,11 +120,16 @@ fn a_root_kept_as_text() {
 fn a_cut_end() {
     runtime().block_on(async {
         let entries = three().await;
-        let last = read(entries.clone()).unwrap().head();
+        let whole = read(entries.clone()).unwrap();
+        let (known, last) = (last(&whole), whole.head());
         let cut = entries[..2].to_vec();
-        // Nothing in the entries shows the cut.
-        read(cut.clone()).expect("the entries before the cut read");
-        let unread = read_from(cut, last).expect_err("the cut is refused");
+        // Nothing in the entries shows the cut, nor does their first alone.
+        let pinned = Known::Domain(whole.domain().unwrap().to_string());
+        for known in [Known::Nothing, pinned] {
+            Ledger::read_entries(cut.clone(), &known, &words())
+                .expect("the entries before the cut read");
+        }
+        let unread = Ledger::read_entries(cut, &known, &words()).expect_err("the cut is refused");
         assert_eq!(
             unread,
             Unread::NotFromLast {
@@ -136,12 +141,12 @@ fn a_cut_end() {
         let said = unread.to_string();
         assert!(said.contains("cut") && said.contains("size 3"), "{said}");
         // A ledger with no entry left is no ledger that was never made.
+        let domain = whole.domain().unwrap().to_string();
         assert_eq!(
-            read_from(Vec::new(), last).expect_err("the cut is refused"),
-            Unread::NotFromLast {
-                last,
-                size: 0,
-                root: None
+            Ledger::read_entries(Vec::new(), &known, &words()).expect_err("the cut is refused"),
+            Unread::AnotherDomain {
+                pinned: domain,
+                found: None
             }
         );
     });
@@ -152,14 +157,16 @@ fn an_entry_changed_since_the_last_read() {
     runtime().block_on(async {
         let mut entries = three().await;
         entries.truncate(2);
-        let last = read(entries.clone()).unwrap().head();
+        let before = read(entries.clone()).unwrap();
+        let (known, last) = (last(&before), before.head());
         // No signature covers the time of a further key.
         entries[1].args["at"] = json!(at("11:11"));
         let root = read(entries.clone())
             .expect("the signatures hold")
             .head()
             .root;
-        let unread = read_from(entries, last).expect_err("the change is refused");
+        let unread =
+            Ledger::read_entries(entries, &known, &words()).expect_err("the change is refused");
         assert_eq!(
             unread,
             Unread::NotFromLast {
@@ -188,10 +195,7 @@ fn another_first_entry_than_the_pinned() {
     runtime().block_on(async {
         let entries = three().await;
         let found = read(entries.clone()).unwrap().domain().map(str::to_string);
-        let pinned = Known {
-            domain: Some(PREVIOUS.to_string()),
-            head: None,
-        };
+        let pinned = Known::Domain(PREVIOUS.to_string());
         for (entries, found) in [(entries, found), (Vec::new(), None)] {
             assert_eq!(
                 Ledger::read_entries(entries, &pinned, &words())

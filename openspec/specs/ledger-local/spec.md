@@ -28,7 +28,7 @@ weir SHALL read a computer's own ledger from the list of its entries, each with 
 
 ### Requirement: The entries go on from the caller's last read
 
-A caller of the read from entries can give the digest of the first entry that it pinned, and the size and the root that it last took. weir SHALL refuse the read where the first entry has another digest, naming both, and where the first entries, to that size, do not give that root, saying whether the end was cut or an entry was changed.
+A caller of the read from entries SHALL say which of three it knows: nothing, the digest of the first entry that a policy pins, or that digest with the size and the root that it last took. No value SHALL stand for one that the caller left out. weir SHALL refuse the read where the first entry has another digest, naming both, and where the first entries, to that size, do not give that root, saying whether the end was cut or an entry was changed.
 
 #### Scenario: A ledger that grew
 - **WHEN** a caller took a ledger at size 2, and gives its size, its root and its first entry's digest with the three entries that the ledger holds now
@@ -36,7 +36,11 @@ A caller of the read from entries can give the digest of the first entry that it
 
 #### Scenario: A cut end
 - **WHEN** a caller took a ledger at size 3, and is given its first two entries, or none
-- **THEN** the read is refused, naming size 3 and that the end was cut
+- **THEN** the read is refused, naming size 3 and that the end was cut, or that no entry was given
+
+#### Scenario: A cut end that the caller cannot know of
+- **WHEN** a caller that knows nothing, or the first entry's digest alone, is given the first two entries of a ledger of three
+- **THEN** the read is given at size 2, since nothing that the caller gave shows the cut
 
 #### Scenario: An entry changed since the last read
 - **WHEN** the time of entry 2, which no signature covers, is changed after the caller took the ledger at size 2

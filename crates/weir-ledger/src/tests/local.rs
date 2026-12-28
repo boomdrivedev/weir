@@ -198,7 +198,7 @@ impl Own {
     pub(super) fn read_with(&self, words: &Words) -> Result<Ledger, Unread> {
         let read = Ledger::read(&self.copy, words);
         if !matches!(read, Err(Unread::NoBackend { .. })) {
-            let given = Ledger::read_entries(self.entries(), &Known::default(), words);
+            let given = Ledger::read_entries(self.entries(), &Known::Nothing, words);
             assert_eq!(format!("{given:?}"), format!("{read:?}"));
         }
         read

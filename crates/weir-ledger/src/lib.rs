@@ -54,7 +54,7 @@
 //!
 //! One process holds a computer's own ledger, so every other tool asks that
 //! one for the entries and gives them to [`Ledger::read_entries`], each a
-//! [`LogEntry`], with what it kept of its last read, [`Known`]. The two ways
+//! [`LogEntry`], with what it knows of the ledger, [`Known`]. The two ways
 //! in share one judgment
 //! (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
 //!
