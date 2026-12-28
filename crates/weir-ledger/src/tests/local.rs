@@ -13,7 +13,9 @@ use weir_sign::soft::SoftKey;
 
 use super::keys::{data, standing};
 use super::log::{host, line, message, person, plain, Log, CREDENTIAL, NAMESPACE};
-use super::{at, build, folders, made, member, runtime, team, words, ACCOUNT, PREVIOUS, SIGNATURE};
+use super::{
+    at, build, folders, made, member, runtime, stood, team, words, ACCOUNT, PREVIOUS, SIGNATURE,
+};
 use crate::events::Event;
 use crate::read::digest_of;
 use crate::{
@@ -306,9 +308,9 @@ fn a_computers_own_ledger() {
             host: host(1),
             number: 1,
         };
-        assert_eq!(ledger.counts(&b, &owner, &act).value, Counted::HostOnly);
+        assert_eq!(stood(&ledger, &b, &owner, &act).value, Counted::HostOnly);
         assert_eq!(
-            ledger.counts(&a, &owner, &act).value,
+            stood(&ledger, &a, &owner, &act).value,
             Counted::Revoked { entry: 4 }
         );
         own.end().await;

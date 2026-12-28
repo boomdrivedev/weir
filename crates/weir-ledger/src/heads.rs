@@ -3,8 +3,9 @@
 //! each-account-has-one-ledger-of-its-keys-and-its-stores-heads,
 //! an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
 //!
-//! The ledger keeps each store's head as written, and the read checks no
-//! store's tree. Of an account's ledger it checks no checkpoint's signature
+//! The ledger keeps each store's head as written, and the read has no store's
+//! tree: a head holds an act only where the act's store answers that the head
+//! is of its own tree, and the caller asks it. Of an account's ledger it checks no checkpoint's signature
 //! either: the head that the account's cloud signed proves each entry. A
 //! computer's own ledger has no such head, so there a store's head counts only
 //! by its checkpoint, a signed note of its store's origin that a machine's key
@@ -94,8 +95,10 @@ impl StoreHead {
 
     /// Whether the head reaches `act`: it is of the act's store and drive,
     /// of the act's host for the drive `local`, and its size is at least
-    /// the act's number. A head that counts holds each act that it reaches.
-    pub fn holds(&self, act: &Act) -> bool {
+    /// the act's number. It holds the act only where it is of the store's own
+    /// tree too, which the store alone answers
+    /// ([`Ledger::holding`](crate::Ledger::holding)).
+    pub fn reaches(&self, act: &Act) -> bool {
         let of_host = act.drive != LOCAL || self.host.as_deref() == Some(act.host.as_str());
         self.store == act.store && self.drive == act.drive && of_host && self.size >= act.number
     }

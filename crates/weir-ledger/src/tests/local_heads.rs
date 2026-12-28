@@ -15,7 +15,7 @@ use weir_tree::TreeHash;
 
 use super::local::{Own, MACHINE};
 use super::log::{line, message, plain, NAMESPACE};
-use super::{at, ledger_folder, runtime};
+use super::{at, held_by, ledger_folder, runtime, stood};
 use crate::{Act, Counted, HeadFault, Ledger, Words};
 
 /// The store of the tests' heads.
@@ -178,7 +178,7 @@ fn a_ledger_after_three_writes_of_the_tool_that_writes_heads() {
             host: WRITER.to_string(),
             number,
         };
-        let holding = |act: &Act| ledger.holding(act).value.map(|head| head.entry);
+        let holding = |act: &Act| held_by(&ledger, act).value.map(|head| head.entry);
         assert_eq!(holding(&of("local", 3)), Some(3));
         assert_eq!(holding(&of("local", 4)), Some(4));
         assert_eq!(holding(&of("d1", 2)), Some(5));
@@ -202,7 +202,7 @@ fn an_act_before_and_an_act_after_the_revocation_of_its_key() {
         assert_eq!(counted(&ledger), [4, 6]);
         let owner = own.principal();
         let counts =
-            |key: &SoftKey, number| ledger.counts(&key.public_key(), &owner, &act(number)).value;
+            |key: &SoftKey, number| stood(&ledger, &key.public_key(), &owner, &act(number)).value;
         assert_eq!(counts(&a, 3), Counted::ForGood { entry: 4 });
         assert_eq!(counts(&a, 5), Counted::Revoked { entry: 5 });
         // An act that no head holds yet.
@@ -229,10 +229,10 @@ fn a_head_by_a_key_registered_after_it() {
         assert!(ledger.uncounted()[0].to_string().starts_with("entry 3, "));
         assert_eq!(counted(&ledger), [6]);
         assert_eq!(
-            ledger.holding(&act(3)).value.map(|head| head.entry),
+            held_by(&ledger, &act(3)).value.map(|head| head.entry),
             Some(6)
         );
-        let counts = ledger.counts(&a.public_key(), &own.principal(), &act(3));
+        let counts = stood(&ledger, &a.public_key(), &own.principal(), &act(3));
         assert_eq!(counts.value, Counted::Revoked { entry: 5 });
         own.end().await;
     });
@@ -255,11 +255,7 @@ fn a_head_by_a_key_revoked_before_it() {
             entry: 4,
         };
         assert_eq!(uncounted(&ledger), [(5, revoked)]);
-        let counts = |number| {
-            ledger
-                .counts(&a.public_key(), &own.principal(), &act(number))
-                .value
-        };
+        let counts = |number| stood(&ledger, &a.public_key(), &own.principal(), &act(number)).value;
         assert_eq!(counts(1), Counted::ForGood { entry: 3 });
         assert_eq!(counts(2), Counted::HostOnly);
         own.end().await;
@@ -282,7 +278,7 @@ fn a_head_by_another_hosts_key() {
         };
         assert_eq!(uncounted(&ledger), [(4, another)]);
         assert_eq!(ledger.heads(), []);
-        assert_eq!(ledger.holding(&act(1)).value, None);
+        assert_eq!(held_by(&ledger, &act(1)).value, None);
         own.end().await;
     });
 }

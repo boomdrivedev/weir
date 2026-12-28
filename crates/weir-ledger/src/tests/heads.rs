@@ -5,6 +5,8 @@
 //! The store of each act is `notes`, and no checkpoint is signed by any
 //! key, since the read of an account's ledger verifies none.
 
+use std::convert::Infallible;
+
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use serde_json::{json, Value};
@@ -14,8 +16,8 @@ use weir_sign::soft::SoftKey;
 use weir_tree::TreeHash;
 
 use super::log::{host, person, plain, Log};
-use super::{at, member, runtime, taken_over, words, Scene, STEP};
-use crate::{Act, Counted, Principal, StoreHead};
+use super::{at, held_by, member, runtime, stood, taken_over, words, Scene, STEP};
+use crate::{Act, Counted, Ledger, Principal, StoreHead};
 
 /// The drive of the tests' store, D.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -164,11 +166,72 @@ fn a_head_that_holds_an_act() {
     runtime().block_on(async {
         let scene = two_heads().taken().await;
         let ledger = scene.ledger();
-        let holding = ledger.holding(&act(7));
+        let holding = held_by(&ledger, &act(7));
         let head = holding.value.expect("a head holds the act");
         assert_eq!((head.entry, head.size), (5, 9));
         assert_eq!((head.root, head.checkpoint), (root(2), checkpoint(9)));
         assert_eq!(holding.stale, None);
+        scene.end().await;
+    });
+}
+
+/// The entries of the heads that `ledger` asks of for `act`, where the store
+/// answers that the head at `own` alone is of its own tree, and the entry of
+/// the head that holds the act.
+fn asked_of(ledger: &Ledger, act: &Act, own: u64) -> (Vec<u64>, Option<u64>) {
+    let mut asked = Vec::new();
+    let Ok(holding) = ledger.holding(act, |head| {
+        asked.push(head.entry);
+        Ok::<_, Infallible>(head.entry == own)
+    });
+    (asked, holding.value.map(|head| head.entry))
+}
+
+#[test]
+fn a_head_of_another_tree_than_the_stores() {
+    runtime().block_on(async {
+        let scene = two_heads().taken().await;
+        let ledger = scene.ledger();
+        // Both heads reach the act 2, and the first alone is asked where it
+        // is the store's own.
+        assert_eq!(asked_of(&ledger, &act(2), 3), (vec![3], Some(3)));
+        assert_eq!(asked_of(&ledger, &act(2), 5), (vec![3, 5], Some(5)));
+        assert_eq!(asked_of(&ledger, &act(2), 9), (vec![3, 5], None));
+        // The head at entry 3 does not reach the act 7, and is not asked.
+        assert_eq!(asked_of(&ledger, &act(7), 5), (vec![5], Some(5)));
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_store_that_cannot_tell_its_tree() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(6);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let shut = |_: &StoreHead| Err("the store is shut");
+        assert_eq!(ledger.holding(&act(7), shut), Err("the store is shut"));
+        let counted = ledger.counts(&k.public_key(), &m1(), &act(7), shut);
+        assert_eq!(counted, Err("the store is shut"));
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_key_revoked_after_a_head_of_another_tree() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(6);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        for (own, expected) in [
+            (true, Counted::ForGood { entry: 5 }),
+            (false, Counted::Revoked { entry: 6 }),
+        ] {
+            let Ok(counted) = ledger.counts(&k.public_key(), &m1(), &act(7), |_| {
+                Ok::<_, Infallible>(own)
+            });
+            assert_eq!(counted.value, expected);
+        }
         scene.end().await;
     });
 }
@@ -178,7 +241,7 @@ fn an_act_that_no_head_holds_yet() {
     runtime().block_on(async {
         let scene = two_heads().taken().await;
         let ledger = scene.ledger();
-        let holding = ledger.holding(&act(12));
+        let holding = held_by(&ledger, &act(12));
         assert_eq!(holding.value, None);
         assert_eq!(holding.head, ledger.head());
         assert_eq!(holding.head.size, 5);
@@ -200,13 +263,13 @@ fn a_hosts_own_store() {
             host: host(2),
             number: 2,
         };
-        assert_eq!(ledger.holding(&on_another_host).value, None);
+        assert_eq!(held_by(&ledger, &on_another_host).value, None);
         let on_its_host = Act {
             host: host(1),
             ..on_another_host
         };
         assert_eq!(
-            ledger.holding(&on_its_host).value.map(|head| head.entry),
+            held_by(&ledger, &on_its_host).value.map(|head| head.entry),
             Some(2)
         );
         scene.end().await;
@@ -244,7 +307,7 @@ fn a_key_revoked_before_the_head() {
     runtime().block_on(async {
         let (log, k) = revoked_at(4);
         let scene = log.taken().await;
-        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(7));
+        let counted = stood(&scene.ledger(), &k.public_key(), &m1(), &act(7));
         assert_eq!(counted.value, Counted::Revoked { entry: 4 });
         scene.end().await;
     });
@@ -257,7 +320,7 @@ fn a_key_revoked_after_the_head() {
         let scene = log.taken().await;
         let ledger = scene.ledger();
         assert_eq!(ledger.head().size, 6);
-        let counted = ledger.counts(&k.public_key(), &m1(), &act(7));
+        let counted = stood(&ledger, &k.public_key(), &m1(), &act(7));
         assert_eq!(counted.value, Counted::ForGood { entry: 5 });
         scene.end().await;
     });
@@ -274,7 +337,7 @@ fn a_key_that_the_member_never_held() {
         log.nothing();
         assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
         let scene = log.taken().await;
-        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(7));
+        let counted = stood(&scene.ledger(), &k.public_key(), &m1(), &act(7));
         assert_eq!(counted.value, Counted::NeverHeld);
         scene.end().await;
     });
@@ -286,7 +349,7 @@ fn no_head_yet_and_a_standing_key() {
         let (log, k) = revoked_at(7);
         // The head taken is at size 6, before K's revocation at entry 7.
         let scene = taken_over(log.from(1)[..6].to_vec()).await;
-        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(12));
+        let counted = stood(&scene.ledger(), &k.public_key(), &m1(), &act(12));
         assert_eq!(counted.value, Counted::HostOnly);
         assert_eq!(counted.head.size, 6);
         scene.end().await;
@@ -298,7 +361,7 @@ fn no_head_yet_and_a_revoked_key() {
     runtime().block_on(async {
         let (log, k) = revoked_at(6);
         let scene = log.taken().await;
-        let counted = scene.ledger().counts(&k.public_key(), &m1(), &act(12));
+        let counted = stood(&scene.ledger(), &k.public_key(), &m1(), &act(12));
         assert_eq!(counted.value, Counted::Revoked { entry: 6 });
         scene.end().await;
     });
@@ -325,7 +388,7 @@ fn plain_keys_forbidden_before_the_head() {
         assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
         let scene = log.taken().await;
         let ledger = scene.ledger();
-        let counted = |key: &SoftKey| ledger.counts(&key.public_key(), &m1(), &act(7)).value;
+        let counted = |key: &SoftKey| stood(&ledger, &key.public_key(), &m1(), &act(7)).value;
         assert_eq!(counted(&p), Counted::Forbidden { entry: Some(4) });
         assert_eq!(counted(&a), Counted::ForGood { entry: 5 });
         scene.end().await;
@@ -340,9 +403,7 @@ fn plain_keys_forbidden_after_the_head() {
         assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
         assert_eq!(log.plain_keys("forbidden", &member(1), &person(1)), 6);
         let scene = log.taken().await;
-        let counted = scene
-            .ledger()
-            .counts(&plain(2).public_key(), &m1(), &act(7));
+        let counted = stood(&scene.ledger(), &plain(2).public_key(), &m1(), &act(7));
         assert_eq!(counted.value, Counted::ForGood { entry: 5 });
         scene.end().await;
     });
@@ -358,7 +419,7 @@ fn a_machines_plain_key_and_a_ledger_with_no_setting() {
         assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 3);
         let scene = log.taken().await;
         let deploy = Principal::Machine("deploy".to_string());
-        let counted = scene.ledger().counts(&d.public_key(), &deploy, &act(7));
+        let counted = stood(&scene.ledger(), &d.public_key(), &deploy, &act(7));
         assert_eq!(counted.value, Counted::ForGood { entry: 3 });
         scene.end().await;
     });
@@ -374,9 +435,7 @@ fn no_head_yet_and_a_plain_key() {
             (4, Counted::Forbidden { entry: Some(4) }),
         ] {
             let scene = taken_over(log.from(1)[..size].to_vec()).await;
-            let counted = scene
-                .ledger()
-                .counts(&plain(2).public_key(), &m1(), &act(12));
+            let counted = stood(&scene.ledger(), &plain(2).public_key(), &m1(), &act(12));
             assert_eq!(counted.value, expected);
             assert_eq!(counted.head.size, size as u64);
             scene.end().await;

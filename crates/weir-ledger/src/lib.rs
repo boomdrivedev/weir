@@ -105,8 +105,9 @@
 //!   a key says whether the setting forbids it there
 //!   (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
 //! - The store heads: each [`StoreHead`] as the ledger holds it, the first
-//!   one that holds an [`Act`], and whether an act's key counts for good,
-//!   [`Counted`], which a member's plain key does only where the setting
+//!   one that holds an [`Act`], by its size and by the answer of the act's
+//!   store that the head is of its own tree, and whether an act's key counts
+//!   for good, [`Counted`], which a member's plain key does only where the setting
 //!   allows it. In a computer's own ledger a head counts only by the key of a
 //!   machine that the ledger held for the head's host at its entry, and each
 //!   other head is given as [`Uncounted`], with why

@@ -878,18 +878,33 @@ impl Ledger {
         &self.uncounted
     }
 
-    /// The first head that the read counted that holds `act`: of its store
-    /// and its drive, and of its host for the drive `local`, with a size of
-    /// at least its number, or none. A head found is exact, since no later
-    /// entry comes before it; none found is stale where the read stopped.
-    pub fn holding(&self, act: &Act) -> Answer<Option<StoreHead>> {
-        let held = self.heads.iter().find(|head| head.holds(act)).cloned();
+    /// The first head that the read counted that holds `act`, or none: of its
+    /// store and its drive, of its host for the drive `local`, of a size of at
+    /// least its number, and of the store's own tree. The ledger holds no
+    /// store's tree, so `own` answers the last: whether the store that holds
+    /// the act, as it lies now, has the head's root at the head's size. It is
+    /// asked of each head that reaches the act, in the ledger's order, until
+    /// one is the store's own, and a store that cannot tell is its error,
+    /// which this gives. A head found is exact, since no later entry comes
+    /// before it; none found is stale where the read stopped.
+    pub fn holding<E>(
+        &self,
+        act: &Act,
+        mut own: impl FnMut(&StoreHead) -> Result<bool, E>,
+    ) -> Result<Answer<Option<StoreHead>>, E> {
+        let mut held = None;
+        for head in self.heads.iter().filter(|head| head.reaches(act)) {
+            if own(head)? {
+                held = Some(head.clone());
+                break;
+            }
+        }
         let stale = if held.is_some() {
             None
         } else {
             self.stop.clone()
         };
-        self.answer(held, stale)
+        Ok(self.answer(held, stale))
     }
 
     /// Whether `key` stood for `principal` for `act`
@@ -906,11 +921,18 @@ impl Ledger {
     /// act, it is on the host only where the key stands for the principal
     /// at the head and the setting there does not forbid it, forbidden where
     /// it does, revoked where its revocation comes under the head, and never
-    /// held otherwise, and never for good.
-    pub fn counts(&self, key: &PublicKey, principal: &Principal, act: &Act) -> Answer<Counted> {
+    /// held otherwise, and never for good. `own` answers which heads are of
+    /// the store's own tree, as for [`Ledger::holding`].
+    pub fn counts<E>(
+        &self,
+        key: &PublicKey,
+        principal: &Principal,
+        act: &Act,
+        own: impl FnMut(&StoreHead) -> Result<bool, E>,
+    ) -> Result<Answer<Counted>, E> {
         let keys = self.keys.keys();
         let data = key.key_data();
-        let holding = self.holding(act);
+        let holding = self.holding(act, own)?;
         let (before, stale) = match &holding.value {
             Some(head) => (head.entry, holding.stale),
             None => (self.head.size.saturating_add(1), self.stop.clone()),
@@ -929,7 +951,7 @@ impl Ledger {
                 (_, None) => Counted::HostOnly,
             },
         };
-        self.answer(counted, stale)
+        Ok(self.answer(counted, stale))
     }
 
     /// The holder of `key` at `at`: the one principal that the ledger

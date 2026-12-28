@@ -9,11 +9,13 @@
 //! the real clock, as weir-resident's tests of a take do: a paused clock
 //! jumps past each try's limit while a socket's answer is on its way.
 
+use std::convert::Infallible;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::{json, Value};
+use ssh_key::PublicKey;
 use tempfile::TempDir;
 use weir_attach::{CallLabels, HeadWords};
 use weir_resident::health::SyncHealth;
@@ -24,7 +26,7 @@ use weir_resident::store::{open, Build, Folders, OpenStore};
 use weir_resident::tasks::Tasks;
 use weir_schema::{check_schema, read_schema, Form, Schema};
 
-use crate::{Ledger, Unread, Words};
+use crate::{Act, Answer, Counted, Ledger, Principal, StoreHead, Unread, Words};
 
 mod events;
 mod examples;
@@ -56,6 +58,29 @@ pub(crate) fn words() -> Words {
         HeadWords::new(DOMAIN, "example").unwrap(),
         CallLabels::new("example", "ExampleHost").unwrap(),
     )
+}
+
+/// The answer of a store whose own tree each head is of.
+fn own_tree(_: &StoreHead) -> Result<bool, Infallible> {
+    Ok(true)
+}
+
+/// The head that holds `act`, where each head is of its store's own tree.
+pub(crate) fn held_by(ledger: &Ledger, act: &Act) -> Answer<Option<StoreHead>> {
+    let Ok(answer) = ledger.holding(act, own_tree);
+    answer
+}
+
+/// Whether `key` stood for `principal` for `act`, where each head is of its
+/// store's own tree.
+pub(crate) fn stood(
+    ledger: &Ledger,
+    key: &PublicKey,
+    principal: &Principal,
+    act: &Act,
+) -> Answer<Counted> {
+    let Ok(answer) = ledger.counts(key, principal, act, own_tree);
+    answer
 }
 
 /// A test's scene: the kit's fake cloud, and the ledger copy of
