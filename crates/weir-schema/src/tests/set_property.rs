@@ -1,8 +1,9 @@
 //! The set compare over every pair of sets, one property test
 //! (a-rule-over-every-input-is-one-property-test): over a stable set and a
 //! candidate whose schemas' folders are generated from models of their
-//! events, shared definitions and other files, each schema noted or not,
-//! and edits that change a note among others, it gives no difference
+//! events, shared definitions and other files, each schema noted or not
+//! and each event marked skippable or not, and edits that change a note or
+//! a mark among others, it gives no difference
 //! exactly where the oracle over the models says each version of each
 //! schema of the stable set only grew, and gives exactly the oracle's
 //! growths, each with its schema, in order

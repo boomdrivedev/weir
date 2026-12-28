@@ -56,7 +56,11 @@ pub fn run(file: &Path, raw_dir: &Path) -> Result<Vec<Line>, String> {
         Ok(None) => unreachable!("one file's content is never offered twice"),
         Err(why) => failed.push(Failure { what: name, why }),
     }
-    lines.push(Line::Done(Completion { listed: 1, failed }));
+    lines.push(Line::Done(Completion {
+        listed: 1,
+        failed,
+        not_taken: Vec::new(),
+    }));
     Ok(lines)
 }
 

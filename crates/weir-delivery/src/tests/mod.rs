@@ -15,11 +15,21 @@ mod read_after;
 mod rec;
 mod record;
 mod text;
+mod writers;
 
-/// `event` numbered `number`, as a store gives it.
+/// The writer of every event of a log with one writer.
+const WRITER: &str = "local";
+
+/// `event` numbered `number`, as a store with one writer gives it.
 fn at(number: u64, event: impl Into<Event>) -> Numbered {
+    by(WRITER, number, event)
+}
+
+/// `event` of `writer` numbered `number`, as a store gives it.
+fn by(writer: &str, number: u64, event: impl Into<Event>) -> Numbered {
     Numbered {
         number: Number::new(number).unwrap(),
+        writer: writer.to_string(),
         event: event.into(),
     }
 }

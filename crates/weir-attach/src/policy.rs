@@ -1,5 +1,6 @@
 //! The one retry policy of the sync token, forge token, file uploads and
-//! file downloads calls and of the follow's read, each try of the two file
+//! file downloads calls, of the follow's read and of the two sign-in calls,
+//! each try of the two file
 //! calls sending the same sync token, and each try of the follow's read,
 //! as of each token call, under a statement of its own: `backon`'s
 //! exponential backoff with jitter, the family's retry crate, which every

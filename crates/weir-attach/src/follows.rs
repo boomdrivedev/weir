@@ -28,7 +28,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_bounded::{Halt, TRY_FOR};
 
-use crate::bodies::v4;
+use crate::bodies::v7;
 use crate::calls::ask_follow_releases;
 use crate::error::{Call, CallError};
 use crate::keychain::KeyStore;
@@ -285,7 +285,7 @@ impl FollowReleases {
     /// Refused where the answer names another repository, in any case, or
     /// where a version's publish time does not read as RFC 3339.
     pub(crate) fn of_answer(
-        answer: v4::FollowReleasesAnswer,
+        answer: v7::FollowReleasesAnswer,
         repository: &str,
     ) -> Result<FollowReleases, String> {
         if !answer.repository.eq_ignore_ascii_case(repository) {
@@ -309,7 +309,7 @@ impl FollowReleases {
 
 /// One component of the answer, in weir's own types.
 fn component_of(
-    component: v4::FollowReleasesAnswerComponentsItem,
+    component: v7::FollowReleasesAnswerComponentsItem,
 ) -> Result<ComponentReleases, String> {
     let releases = component
         .versions
@@ -340,7 +340,7 @@ fn component_of(
 /// RFC 3339.
 fn release_of(
     component: &str,
-    version: v4::FollowReleasesAnswerComponentsItemVersionsItem,
+    version: v7::FollowReleasesAnswerComponentsItemVersionsItem,
 ) -> Result<Release, String> {
     let published_at = OffsetDateTime::parse(&version.published_at, &Rfc3339).map_err(|_| {
         format!(

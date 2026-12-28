@@ -15,7 +15,7 @@ The ledger's events SHALL be the Rust that weir's generator writes from `stores/
 
 #### Scenario: The team events
 - **WHEN** weir reads `stores/ledger` of the pinned copy
-- **THEN** it holds versions 1, 2 and 3, and version 3 holds the team events `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`, and the events `DriveAccessGranted`, `DriveAccessRemoved`, `HostKeyRegistered` and `LocalDomainJoined`, and no other
+- **THEN** it holds versions 1, 2 and 3, and version 3 holds the team events `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`, and the events `DriveAccessGranted`, `DriveAccessRemoved`, `DriveRetired`, `DriveRetirementAsked`, `HostKeyRegistered` and `LocalDomainJoined`, and no other
 
 ### Requirement: weir gives the opening of an account's ledger copy
 
@@ -31,7 +31,7 @@ weir SHALL give the opening of an account's ledger copy: the store `ledger` with
 
 #### Scenario: The makers the cloud names
 - **WHEN** the opening's makers are read
-- **THEN** they are `host` of `v1.HeadWritten`; `member` of `v1.DriveStarted`, `v1.FirstKeyRegistered`, `v1.FirstRoleRegistered`, `v1.MemberKeyRegistered` and `v3.LocalDomainJoined`; and `by` of `v1.MemberKeyRevoked`, `v1.RoleGranted`, `v1.RoleRemoved`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked`, `v3.DriveAccessGranted`, `v3.DriveAccessRemoved`, `v3.TeamMade`, `v3.TeamMemberAdded`, `v3.TeamMemberRemoved`, `v3.TeamRemoved` and `v3.TeamRenamed`; no other event; and each field is one that its event's schema in the pinned copy requires
+- **THEN** they are `host` of `v1.HeadWritten`; `member` of `v1.DriveStarted`, `v1.FirstKeyRegistered`, `v1.FirstRoleRegistered`, `v1.MemberKeyRegistered` and `v3.LocalDomainJoined`; and `by` of `v1.MemberKeyRevoked`, `v1.RoleGranted`, `v1.RoleRemoved`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked`, `v3.DriveAccessGranted`, `v3.DriveAccessRemoved`, `v3.DriveRetired`, `v3.DriveRetirementAsked`, `v3.TeamMade`, `v3.TeamMemberAdded`, `v3.TeamMemberRemoved`, `v3.TeamRemoved` and `v3.TeamRenamed`; no other event; and each field is one that its event's schema in the pinned copy requires
 
 #### Scenario: A host writes no team event
 - **WHEN** a tool commits a `v3.TeamMade` that a member signed to a copy opened through weir's opening with a `host.toml` that attaches the host to the account, so that the copy syncs as the host

@@ -5,18 +5,18 @@ language: 'rust'
 tasks:
   format:
     command: 'cargo fmt -p weir-signals --check'
-    inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   lint:
     command: 'cargo clippy -p weir-signals --all-targets -- -D warnings'
-    inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests run recfix, from devenv.nix's recutils.
   test:
     script: 'cargo test -p weir-signals'
-    inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/pack/inbox/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
+    inputs: ['/crates/weir-signals/**/*', '/crates/weir-capture/**/*', '/crates/weir-drive-id/**/*', '/crates/weir-sign/**/*', '/crates/weir-policy/**/*', '/crates/weir-cadence/**/*', '/crates/weir-duration/**/*', '/pack/inbox/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   test-files:

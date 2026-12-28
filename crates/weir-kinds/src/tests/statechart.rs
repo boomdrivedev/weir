@@ -4,7 +4,7 @@
 //! (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 
 use crate::toml::Table;
-use crate::{read_kinds, Declaration, Refusal, StatechartKind};
+use crate::{read_kinds, Declaration, Problem, Refusal, StatechartKind};
 
 /// The declaration `text` read, which must read.
 fn reads(text: &str) -> Declaration {
@@ -214,6 +214,7 @@ version = 2
 title = "Persona test"
 label = "construction"
 branch = "persona"
+starts_unready = true
 lands = true
 lands_as = "feat"
 landing_fix = "acme/fix@1"
@@ -228,6 +229,7 @@ owner = "release"
     assert_eq!(persona.title, "Persona test");
     assert_eq!(persona.label.as_deref(), Some("construction"));
     assert_eq!(persona.branch, "persona");
+    assert!(persona.starts_unready);
     assert!(persona.lands);
     assert_eq!(persona.lands_as.as_deref(), Some("feat"));
     assert_eq!(
@@ -244,6 +246,7 @@ fn a_statechart_kinds_fields_left_out() {
     let persona = statechart(&kind("persona", "title = \"Persona test\""), "persona");
     assert_eq!(persona.version(), 1);
     assert_eq!(persona.branch, "persona");
+    assert!(!persona.starts_unready);
     assert!(!persona.lands);
     assert_eq!(persona.lands_as, None);
     assert_eq!(persona.label, None);
@@ -251,6 +254,62 @@ fn a_statechart_kinds_fields_left_out() {
     assert_eq!(persona.max_landing_fixes, None);
     assert_eq!(persona.change_reader, None);
     assert!(persona.sections.is_empty());
+}
+
+// A statechart kind says whether it may start unready.
+
+#[test]
+fn a_statechart_kind_that_starts_unready() {
+    let persona = statechart(
+        &kind("persona", "title = \"Persona test\"\nstarts_unready = true"),
+        "persona",
+    );
+    assert!(persona.starts_unready);
+    assert!(!persona.lands);
+    assert!(persona.sections.is_empty());
+    assert_eq!(persona.unknown_keys(), []);
+}
+
+#[test]
+fn a_starts_unready_of_the_wrong_shape() {
+    // (a-kind-declaration-is-checked-whole-and-refused-naming-the-field).
+    let refusal = refused(&format!(
+        r#"
+[kinds.bump]
+starts_unready = "no"
+
+[[kinds.bump.stages]]
+name = "code"
+prompt = "prompts/code.md"
+deliverables = ["commits"]
+
+{}"#,
+        kind(
+            "persona",
+            "title = \"Persona test\"\nstarts_unready = \"no\""
+        )
+    ));
+    let problems = ["bump", "persona"].map(|name| Problem {
+        field: format!("kinds.{name}.starts_unready"),
+        reason: "must be true or false".to_owned(),
+    });
+    assert_eq!(refusal.problems, problems);
+}
+
+#[test]
+fn a_starts_unready_refused_in_its_place() {
+    let refusal = refused(&kind(
+        "persona",
+        "title = \"Persona test\"\nlabel = \"\"\nstarts_unready = 1\nlands = \"yes\"",
+    ));
+    assert_eq!(
+        fields(&refusal),
+        [
+            "kinds.persona.label",
+            "kinds.persona.starts_unready",
+            "kinds.persona.lands"
+        ]
+    );
 }
 
 // A statechart kind holds its title.
@@ -568,6 +627,34 @@ fn an_older_that_is_no_duration() {
     assert_eq!(
         fields(&refusal),
         ["kinds.guards.regions.main.states.a.transitions[0].when.older"]
+    );
+}
+
+#[test]
+fn an_older_of_days() {
+    use crate::weir_engine::{Guard, Test};
+    use std::time::Duration;
+
+    let text = guarded(&[r#"{ ev = "seen", older = "2d" }"#]);
+    let main = &statechart(&text, "guards").statechart.regions["main"];
+    assert_eq!(
+        main.states["a"].transitions[0].when,
+        Guard::Evidence {
+            ev: "seen".to_owned(),
+            test: Test::Older(Duration::from_secs(2 * 24 * 60 * 60)),
+        }
+    );
+}
+
+#[test]
+fn an_older_of_more_than_one_part() {
+    let refusal = refused(&guarded(&[r#"{ ev = "seen", older = "1h30m" }"#]));
+    assert_eq!(
+        refusal.problems,
+        [Problem {
+            field: "kinds.guards.regions.main.states.a.transitions[0].when.older".to_owned(),
+            reason: "`1h30m` has more than one part: write `90m`".to_owned(),
+        }]
     );
 }
 

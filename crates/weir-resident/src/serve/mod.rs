@@ -51,7 +51,8 @@ use tokio_util::sync::CancellationToken;
 pub use connection::{Connection, HELLO_WITHIN, LONGEST_LINE, TAKEN_WITHIN};
 pub use socket::SocketError;
 
-use crate::store::{CommitAtError, Misfit, OpenStore, COMMIT_ENDS_WITHIN};
+use crate::check::Misfit;
+use crate::store::{CommitAtError, OpenStore, COMMIT_ENDS_WITHIN};
 use crate::tasks::Tasks;
 use connection::{own_user, past};
 use follow::{Follower, Unfollowed};
@@ -262,6 +263,35 @@ impl Serving {
             .filter(|store| !store.ending().is_cancelled())
     }
 
+    /// Why the store `id` is not served: it stopped, where LiveStore shut it by
+    /// itself, and otherwise it is shut or was never served.
+    fn gone(&self, id: &str) -> CommitAtError {
+        let store = self.stores().get(id).and_then(Weak::upgrade);
+        store.map_or(CommitAtError::Shut, |store| store.gone())
+    }
+
+    /// The refusal of a read of the store `id`.
+    fn unfollowed(&self, id: &str, why: &Unfollowed) -> Refusal {
+        let (code, why, last) = match why {
+            Unfollowed::Shut => return refused(id, &self.gone(id)),
+            Unfollowed::Log => (
+                Code::Unreadable,
+                format!("the log of the store {id} does not read"),
+                None,
+            ),
+            Unfollowed::PastEnd { last } => (
+                Code::PastEnd,
+                format!("the last event of the store {id} is {last}, so no event of it gave the number that the ask names"),
+                Some(*last),
+            ),
+        };
+        Refusal {
+            store: Some(id.to_string()),
+            last,
+            ..Refusal::new(code, why)
+        }
+    }
+
     /// Answers a caller's hello and then each of its asks, until the
     /// connection ends or `stop` is cancelled.
     pub(crate) async fn converse<S>(&self, mut lines: Connection<S>, stop: &CancellationToken)
@@ -352,13 +382,13 @@ impl Serving {
         S: AsyncRead + AsyncWrite + Unpin + Send,
     {
         let Some(store) = self.served(id) else {
-            return refuse(lines, unfollowed(id, &Unfollowed::Shut), stop).await;
+            return refuse(lines, self.unfollowed(id, &Unfollowed::Shut), stop).await;
         };
         // Neither what a wait holds, nor the wait, keeps the store open.
         let ending = store.ending();
         let held = Arc::downgrade(&store);
         let (Some(mut states), Some(mut causes)) = (store.states(), store.causes()) else {
-            return refuse(lines, unfollowed(id, &Unfollowed::Shut), stop).await;
+            return refuse(lines, self.unfollowed(id, &Unfollowed::Shut), stop).await;
         };
         let started = self
             .tasks
@@ -366,7 +396,7 @@ impl Serving {
             .await;
         let mut follower = match started.unwrap_or(Err(Unfollowed::Log)) {
             Ok(follower) => follower,
-            Err(why) => return refuse(lines, unfollowed(id, &why), stop).await,
+            Err(why) => return refuse(lines, self.unfollowed(id, &why), stop).await,
         };
         let mut told: Option<At> = None;
         let mut gave = false;
@@ -379,7 +409,7 @@ impl Serving {
             states.borrow_and_update();
             let stopped = causes.borrow_and_update().is_some();
             let Some(store) = held.upgrade() else {
-                return refuse(lines, unfollowed(id, &Unfollowed::Shut), stop).await;
+                return refuse(lines, self.unfollowed(id, &Unfollowed::Shut), stop).await;
             };
             let looked = self
                 .tasks
@@ -393,8 +423,8 @@ impl Serving {
                     follower = back;
                     look
                 }
-                Ok((_, Err(why))) => return refuse(lines, unfollowed(id, &why), stop).await,
-                Err(_) => return refuse(lines, unfollowed(id, &Unfollowed::Log), stop).await,
+                Ok((_, Err(why))) => return refuse(lines, self.unfollowed(id, &why), stop).await,
+                Err(_) => return refuse(lines, self.unfollowed(id, &Unfollowed::Log), stop).await,
             };
             if let Some(number) = look.renumbered {
                 give(lines, &Line::Renumbered(number), stop).await?;
@@ -425,7 +455,7 @@ impl Serving {
                     biased;
                     () = stop.cancelled() => return Err(stopping()),
                     () = ending.cancelled() => {
-                        return refuse(lines, unfollowed(id, &Unfollowed::Shut), stop).await;
+                        return refuse(lines, self.unfollowed(id, &Unfollowed::Shut), stop).await;
                     }
                     line = lines.next(), if reads => match line {
                         Some(line) => lines.keep(line),
@@ -458,7 +488,7 @@ impl Serving {
         // No log reaches the greatest number, so one past it has moved too.
         let last = last.map(|last| i64::try_from(last).unwrap_or(i64::MAX));
         let written = match self.served(id) {
-            None => Err(CommitAtError::Shut),
+            None => Err(self.gone(id)),
             Some(store) => tokio::select! {
                 biased;
                 written = store.commit_at(events, last) => written,
@@ -511,28 +541,6 @@ async fn refuse<S: AsyncRead + AsyncWrite + Unpin>(
     stop: &CancellationToken,
 ) -> io::Result<()> {
     answer(lines, &Line::Refused(refusal), stop).await
-}
-
-/// The refusal of a read of the store `id`.
-fn unfollowed(id: &str, why: &Unfollowed) -> Refusal {
-    let (code, why, last) = match why {
-        Unfollowed::Shut => return refused(id, &CommitAtError::Shut),
-        Unfollowed::Log => (
-            Code::Unreadable,
-            format!("the log of the store {id} does not read"),
-            None,
-        ),
-        Unfollowed::PastEnd { last } => (
-            Code::PastEnd,
-            format!("the last event of the store {id} is {last}, so no event of it gave the number that the ask names"),
-            Some(*last),
-        ),
-    };
-    Refusal {
-        store: Some(id.to_string()),
-        last,
-        ..Refusal::new(code, why)
-    }
 }
 
 /// The refusal of a commit to the store `id`. It holds no word of

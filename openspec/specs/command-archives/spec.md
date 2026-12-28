@@ -12,7 +12,7 @@ The archive of the `weir` command line for each Linux system that the family's j
 #### Scenario: An x86_64 Linux archive
 
 - **WHEN** `weir:dist-cases` runs `dist.sh x86_64-linux` over the case `an-x86_64-linux-archive`, on a host that `uname` names `Linux x86_64`
-- **THEN** its answer holds the one cargo command, `cargo zigbuild --release --locked -p weir --target x86_64-unknown-linux-musl`, an archive that holds `weir` alone and the line that names the archive and the binary's revision, and exits 0
+- **THEN** its answer holds the one cargo command, `cargo zigbuild --release --locked -p weir --target x86_64-unknown-linux-musl`, an archive that holds `weir` alone and the line that names the archive and the binary's tree, and exits 0
 
 #### Scenario: An arm64 Linux archive
 
@@ -67,25 +67,6 @@ The archive of the `weir` command line for each Linux system that the family's j
 - **WHEN** `weir:dist-cases` runs `dist.sh x86_64-linux` over the case `no-zig-listed`, whose `.prototools` lists no zig
 - **THEN** its answer says that `.prototools` lists no zig, holds no cargo command and no archive, and exits 1
 
-### Requirement: Each archive's binary names its revision and needs no library but its system's
-
-`dist.sh` SHALL fail, packing nothing, where the `weir` it built answers `--version` with a line that does not begin `weir revision`, where a Linux binary's program headers ask for a program interpreter, or where a macOS binary links a library outside `/usr/lib` and `/System`. So each binary names its revision, and needs no library but its system's (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree@ba6c7cf445c1`).
-
-#### Scenario: A binary linked dynamically
-
-- **WHEN** `weir:dist-cases` runs `dist.sh x86_64-linux` over the case `a-binary-linked-dynamically`, whose `readelf` shows an `INTERP` header
-- **THEN** its answer says that `weir` for `x86_64-linux` is linked dynamically, holds no archive, and exits 1
-
-#### Scenario: A macOS binary that links outside the system
-
-- **WHEN** `weir:dist-cases` runs `dist.sh aarch64-darwin` over the case `a-macos-binary-that-links-outside-the-system`, whose `otool` shows a library under `/nix/store` and one under `/opt/homebrew` beside the system's own
-- **THEN** its answer names the two libraries, holds no archive, and exits 1
-
-#### Scenario: A binary that names no revision
-
-- **WHEN** `weir:dist-cases` runs `dist.sh x86_64-linux` over the case `a-binary-that-names-no-revision`, whose built `weir` answers `weir 0.1.0`
-- **THEN** its answer names that line, holds no archive, and exits 1
-
 ### Requirement: Each kind of answer of dist.sh is one case
 
 `weir:dist-cases` SHALL run `dist.sh` over each case of `crates/weir/dist-cases/`, in a scratch tree with stand-ins for `uname`, `zig`, `cargo`, `cargo-zigbuild`, `readelf` and `otool` that the case's `case.toml` sets, and SHALL compare each answer, the script's output, each command a stand-in ran, the archive's files and the exit, with the case's `said.txt` byte for byte, failing where any differs or where it finds no case (`wrong-input-is-one-table-of-cases-for-each-input@6bd7d05b989d`).
@@ -122,3 +103,27 @@ The archive of the `weir` command line for each Linux system that the family's j
 
 - **WHEN** a pool set up by proto alone installs what `.prototools` lists, and runs `weir:dist-x86_64-linux`
 - **THEN** `dist.sh` finds zig `0.17.1` and cargo-zigbuild `0.24.1`, and rustup the musl targets that `rust-toolchain.toml` lists
+
+### Requirement: Each archive's binary names its tree and needs no library but its system's
+
+`dist.sh` SHALL fail, packing nothing, where the `weir` it built answers `--version` with a line that does not begin `weir tree ` and a tree id of 40 hexadecimal digits, where a Linux binary's program headers ask for a program interpreter, or where a macOS binary links a library outside `/usr/lib` and `/System`. So each binary names its tree, and needs no library but its system's (`a-build-names-its-revision-and-takes-nothing-from-outside-its-tree@ba6c7cf445c1`).
+
+#### Scenario: A binary linked dynamically
+
+- **WHEN** `weir:dist-cases` runs `dist.sh x86_64-linux` over the case `a-binary-linked-dynamically`, whose `readelf` shows an `INTERP` header
+- **THEN** its answer says that `weir` for `x86_64-linux` is linked dynamically, holds no archive, and exits 1
+
+#### Scenario: A macOS binary that links outside the system
+
+- **WHEN** `weir:dist-cases` runs `dist.sh aarch64-darwin` over the case `a-macos-binary-that-links-outside-the-system`, whose `otool` shows a library under `/nix/store` and one under `/opt/homebrew` beside the system's own
+- **THEN** its answer names the two libraries, holds no archive, and exits 1
+
+#### Scenario: A binary that names no tree
+
+- **WHEN** `weir:dist-cases` runs `dist.sh x86_64-linux` over the case `a-binary-that-names-no-tree`, whose built `weir` answers `weir 0.1.0`
+- **THEN** its answer names that line, holds no archive, and exits 1
+
+#### Scenario: A binary built outside a checkout
+
+- **WHEN** `weir:dist-cases` runs `dist.sh x86_64-linux` over the case `a-binary-whose-tree-is-unknown`, whose built `weir` answers `weir tree unknown, built by dist-cases`
+- **THEN** its answer names that line, holds no archive, and exits 1

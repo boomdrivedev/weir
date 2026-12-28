@@ -1,0 +1,30 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+language: 'rust'
+
+tasks:
+  format:
+    command: 'cargo fmt -p weir-duration --check'
+    inputs: &inputs ['/crates/weir-duration/**/*', '@group(ignored)', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  lint:
+    command: 'cargo clippy -p weir-duration --all-targets -- -D warnings'
+    inputs: *inputs
+    tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The crate has no dependency, and one that needs a runtime of its own
+  # fails it.
+  build-wasm:
+    command: 'cargo build -p weir-duration --target wasm32-unknown-unknown'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  test:
+    script: 'cargo test -p weir-duration'
+    inputs: *inputs
+    tags: [check-fast]
+    options: {runFromWorkspaceRoot: true}
+  test-files:
+    command: 'cargo test -p weir-duration'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}

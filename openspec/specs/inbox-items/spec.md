@@ -9,7 +9,7 @@ send of it with what became of it (34 to 36; C.2).
 
 ### Requirement: An item's signals are read from the standing moves that name it
 
-An item's signals SHALL be exactly the signals whose standing join or attach names it, read from `moves.rec` whenever asked, and SHALL NOT be recorded in the item's record (34; core.20).
+An item's signals SHALL be exactly the signals whose standing join or attach names it, read from `moves.rec` whenever asked, and SHALL NOT be recorded in the item's record (34; core.20). The signals of a thing in progress that no item of the inbox is SHALL be read the same way, from the standing attaches that name it.
 
 #### Scenario: A join replaced
 
@@ -21,9 +21,14 @@ An item's signals SHALL be exactly the signals whose standing join or attach nam
 - **WHEN** a signal is attached to the sent item `shim-timeout`
 - **THEN** it is among the item's signals
 
+#### Scenario: Two attaches onto one thing in progress
+
+- **WHEN** two signals are attached to `one-page`, which is in progress and no item of the inbox is
+- **THEN** the signals of `one-page` are those two
+
 ### Requirement: An item's weight is computed, never stored
 
-An item's weight SHALL be computed from its signals: how many, the sources of their captures, and the earliest and latest of their captures' event times; no record SHALL hold a weight (34; core.8, core.20).
+An item's weight SHALL be computed from its signals: how many, the sources of their captures, and the earliest and latest of their captures' event times; no record SHALL hold a weight (34; core.8, core.20). The weight of a thing in progress that no item of the inbox is SHALL be computed the same way, and there SHALL be none where no standing attach names it.
 
 #### Scenario: Weight from two sources
 

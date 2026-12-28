@@ -61,7 +61,7 @@ async fn with_n1(kit: &Kit) -> OpenStore {
 }
 
 /// Whether the wait sleeps through all but the last second of its minute.
-async fn sleeps<Q: livestore::Queryable>(watch: &mut Watch<Q>, stop: &CancellationToken) -> bool {
+async fn sleeps<Q: crate::wait::ReadQuery>(watch: &mut Watch<Q>, stop: &CancellationToken) -> bool {
     tokio::time::timeout(BACKSTOP - Duration::from_secs(1), watch.changed(stop))
         .await
         .is_err()

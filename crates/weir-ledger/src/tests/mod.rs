@@ -110,9 +110,9 @@ impl Scene {
     /// Returns once the copy holds `count` of the fake cloud's events.
     pub(crate) async fn holds(&self, count: i64) {
         let upstream = || {
-            self.copy.leader().map_or(0, |leader| {
-                leader.sync_state().borrow().upstream_head.global
-            })
+            self.copy
+                .log()
+                .map_or(0, |log| log.sync_state().borrow().upstream_head.global)
         };
         tokio::time::timeout(STEP, async {
             while upstream() < count {

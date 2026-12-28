@@ -9,7 +9,7 @@ use std::fmt;
 
 use croner::parser::{CronParser, Seconds};
 use croner::Cron;
-use jiff::tz::TimeZone;
+use jiff::tz::{AmbiguousOffset, TimeZone};
 use jiff::{Timestamp, Zoned};
 
 /// A schedule, five-field cron read in the time zone of the now it is
@@ -51,17 +51,48 @@ impl Schedule {
     /// `zone`, or none when it names no later time. A rule's item is named
     /// for the first time its window names after the item's making
     /// (cadence-reads-a-schedule-the-last-run-and-now-alone).
+    ///
+    /// Where the zone's clock changes, the hours that the hour field names
+    /// decide. A schedule that names its hours has each skipped time at the
+    /// first minute after the jump, and each repeated time at its first
+    /// occurrence alone. A schedule of all 24 hours goes on through both
+    /// passes of a repeated hour, and after a jump at the next time it names.
     pub fn first_after(&self, instant: Timestamp, zone: &TimeZone) -> Option<Zoned> {
         // Searched from the instant's whole second, that second included, so
         // a fraction past a named time never decides whether it was passed.
         let start = Timestamp::from_second(instant.as_second())
             .ok()?
             .to_zoned(zone.clone());
-        let found = self.cron.find_next_occurrence(&start, true).ok()?;
-        if found.timestamp() > instant {
-            return Some(found);
+        let every_hour = (0..24).all(|hour| self.cron.pattern.hour_match(hour).unwrap_or(false));
+        if every_hour {
+            let found = self.cron.find_next_occurrence(&start, true).ok()?;
+            if found.timestamp() > instant {
+                return Some(found);
+            }
+            return self.cron.find_next_occurrence(&found, false).ok();
         }
-        self.cron.find_next_occurrence(&found, false).ok()
+        // The wall-clock times that the schedule names are searched as if in
+        // UTC, whose clock never changes, and each is then placed in `zone`.
+        // A later wall-clock time is never placed at an earlier instant, so
+        // the first one placed after `instant` is the answer.
+        let wall_clock = start.datetime().to_zoned(TimeZone::UTC).ok()?;
+        let mut named = self.cron.find_next_occurrence(&wall_clock, true).ok()?;
+        loop {
+            let placed = zone.to_ambiguous_timestamp(named.datetime());
+            let at = match placed.offset() {
+                // Skipped: at the jump. `compatible` would add the length of
+                // the jump instead.
+                AmbiguousOffset::Gap { .. } => {
+                    zone.following(placed.earlier().ok()?).next()?.timestamp()
+                }
+                // Once, or repeated: at the first occurrence.
+                _ => placed.compatible().ok()?,
+            };
+            if at > instant {
+                return Some(at.to_zoned(zone.clone()));
+            }
+            named = self.cron.find_next_occurrence(&named, false).ok()?;
+        }
     }
 }
 

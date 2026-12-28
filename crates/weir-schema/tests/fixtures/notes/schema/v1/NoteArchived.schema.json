@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "A note was archived.",
   "x-permission": "note.archive",
+  "x-skippable": true,
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "reason"],

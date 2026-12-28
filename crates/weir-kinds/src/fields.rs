@@ -1,7 +1,10 @@
 //! The readings every table of the format shares: a field's path, a flag,
 //! a list of strings, and the keys the format does not name.
 
+use std::time::Duration;
+
 use toml::{Table, Value};
+use weir_duration::{parse_duration, DurationOptions};
 
 use crate::name::fault;
 use crate::refusal::Problems;
@@ -60,6 +63,28 @@ pub(crate) fn strings(table: &Table, name: &str, at: &str, problems: &mut Proble
             Vec::new()
         }
     }
+}
+
+/// The length of time that `value` holds at `at`, as a stage's `quiet` and
+/// a guard's `older` give one: a whole number and one unit
+/// (a-length-of-time-is-a-whole-number-and-one-unit). Any other value is
+/// `None` with the field refused, a bare number with the forms to write in
+/// quotes.
+pub(crate) fn duration(value: &Value, at: &str, problems: &mut Problems) -> Option<Duration> {
+    let read = |text: &str| parse_duration(text, &DurationOptions::new());
+    let refused = match value {
+        Value::String(text) => match read(text) {
+            Ok(time) => return Some(time),
+            Err(error) => error.to_string(),
+        },
+        Value::Integer(number) => match read(&number.to_string()) {
+            Ok(time) => return Some(time),
+            Err(error) => format!("{error}, in quotes"),
+        },
+        _ => "must be a duration written as a string, such as \"45m\"".to_owned(),
+    };
+    problems.refuse(at, refused);
+    None
 }
 
 /// Every key of `table` but those the format names, unread and as written

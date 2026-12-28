@@ -108,6 +108,35 @@ fn a_stated_fact_under_an_offers_own_field() {
 }
 
 #[test]
+fn a_stated_fact_under_a_word_of_a_condition() {
+    for word in [
+        "all",
+        "any",
+        "not",
+        "older",
+        "soak_time",
+        "contains",
+        "exists",
+        "fact",
+        "is",
+        "in",
+    ] {
+        let error = refused(json!({ word: "x" }));
+        assert_eq!(error.field, format!("facts.{word}"));
+        assert!(
+            error.reason.contains("give the fact another name"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn a_stated_installation_is_not_under_a_word_of_a_condition() {
+    let facts = Facts::stated(&json!({"installation": "production"})).expect("stated facts");
+    assert_eq!(facts.get("installation"), Some(&[text("production")][..]));
+}
+
+#[test]
 fn read_facts_are_of_their_sort_alone() {
     let read = Facts::read(&json!({"says": "request", "due": "2026-11-20"})).expect("read facts");
     assert_eq!(read.get("says"), Some(&[text("request")][..]));

@@ -1,0 +1,7 @@
+# 01:00 comes before the skip of 2026-03-08 in New York, and is not named
+# again at 03:00.
+satisfies = [59]
+schedule = "0 1 * * *"
+last_run = "2026-03-08T01:00:00-05:00"
+now = "2026-03-08T03:00:00-04:00[America/New_York]"
+due = false

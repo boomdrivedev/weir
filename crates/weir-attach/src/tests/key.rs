@@ -1,5 +1,5 @@
-//! The host's key, its id, the name it is stored under, and which key an
-//! attach and a call use.
+//! The host's key, its id, the name it is stored under, and the key that a
+//! call uses.
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -10,8 +10,8 @@ use std::sync::Mutex;
 use weir_bounded::Halt;
 
 use super::attachment::attached;
-use super::runs::{awaited, read};
-use crate::{key_for_attach, key_of, HostKey, KeyError, KeyName, KeyStore};
+use super::runs::awaited;
+use crate::{key_of, HostKey, KeyError, KeyName, KeyStore};
 
 /// The private half of RFC 8032's first test key: a published test vector
 /// that belongs to no real host.
@@ -116,62 +116,9 @@ impl KeyStore for MemoryStore {
     }
 }
 
-/// A store that accepts a key without error but then returns whatever it
-/// was set up to return.
-struct LyingStore(Option<HostKey>);
-
-impl KeyStore for LyingStore {
-    fn keep(&self, _: &KeyName, _: &HostKey) -> Result<(), KeyError> {
-        Ok(())
-    }
-
-    fn read<'a>(
-        &'a self,
-        _: &'a KeyName,
-        _: &'a Halt,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<HostKey>, KeyError>> + Send + 'a>> {
-        Box::pin(std::future::ready(Ok(self.0.clone())))
-    }
-}
-
 /// The path of a `host.toml` in a scratch folder.
 fn path_in(scratch: &tempfile::TempDir) -> std::path::PathBuf {
     scratch.path().join("host.toml")
-}
-
-#[test]
-fn a_host_whose_host_toml_was_lost() {
-    let scratch = tempfile::tempdir().unwrap();
-    let path = path_in(&scratch);
-    let store = MemoryStore::default();
-    let first = awaited(key_for_attach(&path, &store, false, &Halt::default())).unwrap();
-    assert!(!path.exists());
-    let again = awaited(key_for_attach(&path, &store, false, &Halt::default())).unwrap();
-    assert_eq!(again.id(), first.id());
-}
-
-#[test]
-fn a_new_key_asked_for() {
-    let scratch = tempfile::tempdir().unwrap();
-    let path = path_in(&scratch);
-    let store = MemoryStore::default();
-    let old = awaited(key_for_attach(&path, &store, false, &Halt::default())).unwrap();
-    let new = awaited(key_for_attach(&path, &store, true, &Halt::default())).unwrap();
-    assert_ne!(new.id(), old.id());
-    let name = KeyName::of(&path).unwrap();
-    assert_eq!(read(&store, &name).unwrap(), Some(new));
-}
-
-#[test]
-fn a_store_that_does_not_give_the_key_back() {
-    let scratch = tempfile::tempdir().unwrap();
-    let path = path_in(&scratch);
-    for store in [LyingStore(None), LyingStore(Some(rfc_8032_key()))] {
-        let new = store.0.is_some();
-        let error = awaited(key_for_attach(&path, &store, new, &Halt::default())).unwrap_err();
-        assert_eq!(error, KeyError::NotGivenBack(path.clone()));
-        assert!(error.to_string().contains("credential store"), "{error}");
-    }
 }
 
 #[test]

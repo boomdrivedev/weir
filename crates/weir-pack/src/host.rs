@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use toml::Value;
-use weir_capture::{cut, read_line, Failure, Line};
+use weir_capture::{cut, read_line, Failure, Key, Line, NotTaken};
 
 use crate::clauses::Clause;
 use crate::pack::Case;
@@ -88,6 +88,9 @@ pub struct ExpectedRun {
     /// The listing's count, where a completion was read.
     pub listed: Option<u64>,
     pub failed: Vec<Failure>,
+    /// Each item the host must report as not taken, none where the step
+    /// names none.
+    pub not_taken: Vec<NotTaken>,
     /// The cursor kept, none for an incomplete run.
     pub cursor: Option<String>,
     pub complete: bool,
@@ -125,6 +128,7 @@ struct WrittenStep {
     refused: Vec<WrittenRefusal>,
     listed: Option<u64>,
     failed: Option<Vec<WrittenFailure>>,
+    not_taken: Option<Vec<WrittenNotTaken>>,
     cursor: Option<String>,
     complete: Option<bool>,
 }
@@ -141,6 +145,15 @@ struct WrittenRefusal {
 #[serde(deny_unknown_fields)]
 struct WrittenFailure {
     what: String,
+    why: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenNotTaken {
+    key: String,
+    repository: Option<String>,
+    version: Option<String>,
     why: String,
 }
 
@@ -245,6 +258,26 @@ pub fn read_host_case(case: &Case) -> Result<HostCase, String> {
                         why: failure.why,
                     })
                     .collect(),
+                not_taken: step
+                    .not_taken
+                    .unwrap_or_default()
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, item)| {
+                        let key = Key::parse(&item.key).map_err(|error| {
+                            refused(format!(
+                                "step {n}: `not_taken[{at}].key` is `{}`: {error}",
+                                item.key
+                            ))
+                        })?;
+                        Ok(NotTaken {
+                            key,
+                            repository: item.repository,
+                            version: item.version,
+                            why: item.why,
+                        })
+                    })
+                    .collect::<Result<_, String>>()?,
                 cursor: step.cursor,
                 complete: step.complete.ok_or_else(|| {
                     refused(format!(
@@ -256,6 +289,7 @@ pub fn read_host_case(case: &Case) -> Result<HostCase, String> {
             for (field, given) in [
                 ("listed", step.listed.is_some()),
                 ("failed", step.failed.is_some()),
+                ("not_taken", step.not_taken.is_some()),
                 ("cursor", step.cursor.is_some()),
                 ("complete", step.complete.is_some()),
             ] {

@@ -198,6 +198,9 @@ fn files_of(set: &Set) -> Vec<(String, String)> {
 
 const NOTE: &str = "{\"type\": \"object\"}\n";
 
+/// [`NOTE`], marked skippable.
+const MARKED: &str = "{\"x-skippable\": true, \"type\": \"object\"}\n";
+
 // The set at a branch's head
 
 #[test]
@@ -471,6 +474,27 @@ fn publish_a_set_replaces_the_set_before() {
 }
 
 #[test]
+fn publish_a_set_that_holds_a_marked_event() {
+    let stage = Stage::new();
+    let files = [
+        ("stores/notes/v1/NoteArchived.schema.json", MARKED),
+        ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+    ];
+
+    let commit = landed(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Beta,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(tip(&stage.remote, "beta"), Some(commit.clone()));
+    assert_eq!(files_at(&stage.remote, &commit), sorted(&files));
+}
+
+#[test]
 fn publish_the_first_set_of_a_branch() {
     let stage = Stage::new();
     let files = [("stores/notes/v1/NoteWritten.schema.json", NOTE)];
@@ -591,6 +615,35 @@ fn stable_a_stable_version_changed() {
         &published_as("v1.8.3", "sha256:0a0a"),
     );
     let files = [("stores/notes/v1/NoteWritten.schema.json", OTHER)];
+    stage.land("beta", &files, &published_as("v1.9.0", "sha256:ab12"));
+
+    let lines = refused(publish_through(
+        &stage,
+        "copy",
+        SetBranch::Stable,
+        &set(&files),
+        "v1.9.0",
+        "sha256:ab12",
+    ));
+
+    assert_eq!(
+        lines,
+        [format!(
+            "stores/notes: v1.NoteWritten: changed since the stable set stable at {a}"
+        )]
+    );
+    assert_eq!(tip(&stage.remote, "stable"), Some(a));
+}
+
+#[test]
+fn stable_a_mark_put_on_a_stable_event() {
+    let stage = Stage::new();
+    let a = stage.land(
+        "stable",
+        &[("stores/notes/v1/NoteWritten.schema.json", NOTE)],
+        &published_as("v1.8.3", "sha256:0a0a"),
+    );
+    let files = [("stores/notes/v1/NoteWritten.schema.json", MARKED)];
     stage.land("beta", &files, &published_as("v1.9.0", "sha256:ab12"));
 
     let lines = refused(publish_through(

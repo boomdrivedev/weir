@@ -17,11 +17,11 @@ use livestore_schema::EventInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio_util::task::TaskTracker;
-use weir_instance::{Failure, Refused};
+use weir_instance::{Checker, Refused};
 
 use super::{
-    counts, local, local_opening, loss_check, loss_spoken, opened, refusing_check, write, Backup,
-    LOST,
+    checker_with, counts, local, local_opening, loss_spoken, opened, refusing_checker, write,
+    Backup, LOST,
 };
 use crate::ledger_head::HeadAt;
 use crate::restored::Entry;
@@ -84,6 +84,31 @@ fn a_loss_recorded() {
         );
         assert_eq!(store.head().unwrap().size, 4);
         store.shut().await.unwrap();
+    });
+}
+
+/// Each root is a digest in base64, which can look like a mixed run, and the
+/// tool names no field: weir knows them itself.
+#[test]
+fn a_loss_entry_of_weirs() {
+    let root = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let mut held = 0;
+        let mixed = loop {
+            let folder = root.path().join(held.to_string());
+            let (_, restored, ledger) = restored_at(&folder, &tasks, held + 2, held + 1).await;
+            let store = local(&folder, &tasks, Some(ledger)).await.unwrap();
+            let entry = Entry { restored, ledger };
+            assert_eq!(entries(&store), [entry.args()]);
+            store.shut().await.unwrap();
+            let mixed = weir_words::holds(&entry.args().to_string(), weir_words::Held::MixedRun);
+            held += 1;
+            if mixed || held == 8 {
+                break mixed;
+            }
+        };
+        assert!(mixed, "no root of the eight looked like a mixed run");
     });
 }
 
@@ -188,14 +213,14 @@ fn an_entry_that_the_stores_check_refuses() {
         let tasks = TaskTracker::new();
         let (_, _, ledger) = restored_at(root.path(), &tasks, 5, 3).await;
         let mut opening = local_opening(root.path(), Some(ledger));
-        opening.spoken = loss_spoken(refusing_check);
+        opening.spoken = loss_spoken(refusing_checker);
         let error = opened(opening, &tasks).await.unwrap_err();
         assert!(
             matches!(&error, OpenError::Entry { store, event, .. } if store == "notes_local" && event == LOST),
             "{error:?}"
         );
         let words = error.to_string();
-        for part in ["notes_local", LOST, "/restored fails `false`"] {
+        for part in ["notes_local", LOST, "/restored fails `falseSchema`"] {
             assert!(words.contains(part), "{words} names no {part}");
         }
         let store = local(root.path(), &tasks, None).await.unwrap();
@@ -212,22 +237,16 @@ struct WithoutLedger {
     restored: Value,
 }
 
-/// The check of a store whose event of a loss lacks the field `ledger`: it
-/// refuses the field, and takes the entry without it.
-fn check_without_ledger(name: &str, args: &Value) -> Result<(), Refused> {
-    if name == LOST && args.get("ledger").is_none() {
-        return Ok(());
-    }
-    if name == LOST {
-        return Err(Refused::Failed {
-            name: name.to_string(),
-            failures: vec![Failure {
-                at: String::new(),
-                keyword: "additionalProperties".to_string(),
-            }],
-        });
-    }
-    loss_check(name, args)
+/// The builder of checkers of a store whose event of a loss lacks the field
+/// `ledger`: its file refuses the field, and takes the entry without it.
+fn checker_without_ledger(name: &str) -> Result<Checker, Refused> {
+    let file = r#"{
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["restored"],
+      "properties": { "restored": { "$ref": "shared.schema.json#/$defs/head" } }
+    }"#;
+    checker_with(file, name)
 }
 
 /// The maker of an event that lacks the field `ledger`, whose read leaves
@@ -237,7 +256,7 @@ fn input_without_ledger(name: &str, args: Value) -> Result<EventInput, Refused> 
         name: name.to_string(),
     })?;
     let input = EventInput::from(event);
-    check_without_ledger(name, input.args())?;
+    checker_without_ledger(name)?.check(input.args())?;
     Ok(input)
 }
 
@@ -253,7 +272,7 @@ fn an_event_that_lacks_a_field_of_the_entry() {
             "the maker refuses the entry by itself"
         );
         let mut opening = local_opening(root.path(), Some(ledger));
-        opening.spoken = loss_spoken(check_without_ledger);
+        opening.spoken = loss_spoken(checker_without_ledger);
         opening.lost = Some(Lost {
             name: LOST.to_string(),
             input: input_without_ledger,

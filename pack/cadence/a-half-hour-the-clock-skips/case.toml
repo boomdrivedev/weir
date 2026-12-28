@@ -1,0 +1,7 @@
+# Lord Howe's clock skips half an hour, from 02:00 to 02:30 on 2026-10-04:
+# 02:00 and 02:15 are named at 02:30.
+satisfies = [59]
+schedule = "0,15 2 * * *"
+last_run = "2026-10-03T02:15:00+10:30"
+now = "2026-10-04T02:30:00+11:00[Australia/Lord_Howe]"
+due = true

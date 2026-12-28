@@ -85,6 +85,70 @@ Before each connection of a store's sync, the first and each reconnection, weir 
 - **WHEN** the server closes a store's socket with 4401, and the token source then gives a new token
 - **THEN** weir asks again, giving the token it held, and the next upgrade carries the new token
 
+### Requirement: Each upgrade carries what the host says of itself
+
+A tool MAY give its host's facts when it opens a store that syncs through `host.toml`, and MAY change them at any time while the store is open. Each upgrade of that store, a reconnect's too, SHALL carry the facts as they stand when it is written.
+
+#### Scenario: A change between two connections
+- **WHEN** a store opened with facts loses its connection, its tool changes the facts, and the store connects again
+- **THEN** the first upgrade carried the first facts and the second the changed ones, and no call was made
+
+### Requirement: A store without its host's facts says nothing of the host
+
+A store that is opened with no facts, that syncs as its tool gives, or that has no backend, SHALL send no header of a host's facts and make no call about hosts by itself. It SHALL answer its tool that it takes no facts.
+
+#### Scenario: A store opened with no facts
+- **WHEN** a tool opens a store with no facts and gives some later
+- **THEN** the store answers that it takes none, its upgrade carries no such header, and neither call is made
+
+### Requirement: A change of a host's facts goes by the call
+
+While a store is connected and the cloud does not hold its host's facts as they stand, weir SHALL give them by the call: one call at a time, always the newest. Facts equal to those that the cloud holds SHALL make no call. A call that fails SHALL be tried again on a backoff, until one goes through or a new connect has carried the facts. A change made while a connect is on its way SHALL go by the call once the connection stands.
+
+#### Scenario: Equal facts
+- **WHEN** a tool gives a connected store the facts that it gave before
+- **THEN** no call reaches the cloud
+
+#### Scenario: A change during a connect
+- **WHEN** a tool changes the facts after an upgrade was written and before the cloud answers it
+- **THEN** the changed facts reach the cloud by one call once the connection stands
+
+#### Scenario: A call that fails
+- **WHEN** the cloud answers a change 503, and the tool changes the facts again before the next try
+- **THEN** the next try carries the newest facts, and no third call is made
+
+#### Scenario: A new connect during the tries
+- **WHEN** the cloud fails each change, and the store loses its connection and connects again
+- **THEN** the new upgrade carries the changed facts, and no further call is made
+
+### Requirement: A connect refused for its facts waits longer each time
+
+Where the cloud answers an upgrade that carried facts 400, weir SHALL give the same facts by the call to have the cloud's words, since the socket's client keeps no body of the answer. Where the call is refused, the same facts SHALL go again only after a wait that grows from a second to ten minutes, and facts that change SHALL connect at once. The refusal SHALL stop no ask for a sync token.
+
+#### Scenario: Facts that the cloud refuses until they change
+- **WHEN** the cloud refuses a store's facts at each connect, and later the tool changes them to ones that the cloud takes
+- **THEN** each wait between two connects is longer than the one before, and the store connects at the change, before that wait has ended
+
+### Requirement: An open store says who is connected
+
+An open store SHALL give its tool, when it asks, the hosts connected to the store as the cloud lists them, with the moment at which weir asked, on a clock that never jumps. weir SHALL make no such ask by itself. The ask SHALL end at the tool's bound and at the store's shut. Where LiveStore shut the store by itself (resident-ends), the ask SHALL fail with the words of the closed store.
+
+#### Scenario: Who is connected
+- **WHEN** a tool asks who is connected to its store, and the cloud lists `deneb`
+- **THEN** the answer holds `deneb` with its facts, at a moment between the tool's ask and the answer, and one ask reached the cloud
+
+#### Scenario: A store that closes by itself during the ask
+- **WHEN** a tool asks who is connected, the cloud does not answer, and a materializer of the store fails
+- **THEN** that ask and each later one fail with the store, the cause and that it stays closed until the resident starts again
+
+### Requirement: An open store says which connection stands
+
+An open store SHALL give, with no call to the cloud, the connection that stands, its number and since when, or none, and a watch of its change. No two connections of one opening SHALL have the same number.
+
+#### Scenario: A connection that breaks and comes back
+- **WHEN** a store's connection closes and another stands
+- **THEN** the watch gives none and then a connection with a higher number, and after the store's shut it gives none
+
 ### Requirement: A store whose token cannot be had stays on the host
 
 Where a sync token cannot be had, the connection SHALL fail as one that cannot open, the store SHALL stay open on the host, and its commits SHALL still be held on disk. The failure SHALL name the call that failed and hold no part of a token, a statement or a key.
@@ -216,3 +280,59 @@ Where a tool gives the path of a `host.toml`, weir SHALL give the ledger's copy 
 #### Scenario: The ledger's copy's first connection
 - **WHEN** the ledger's copy `ledger_acct-1` has the cloud as its backend and opens its first connection
 - **THEN** weir asks for a token of `ledger_acct-1` holding none, and the upgrade asks `/sync` with the store's id `ledger_acct-1` and carries `Authorization: Bearer` and the token given
+
+### Requirement: An open store gives its drive's registry
+
+Where a tool asks an open store with the cloud as its backend for its drive's registry, weir SHALL give the registry of the sync token that the store's sync holds, with no ask, while that token is for the store and not due. Otherwise weir SHALL ask for the store's next token, giving the token it holds, SHALL hold the token given for the store's next connection, and SHALL give that token's registry. A token that holds no registry SHALL give none.
+
+#### Scenario: The registry of the token held
+- **WHEN** a store's sync connected with a token, not due, that holds the registry `registry.example/acme` with the path `shop`, and its tool asks for the drive's registry twice
+- **THEN** each ask gives that registry, and the token source gave one token in all
+
+#### Scenario: The registry of the next token
+- **WHEN** a store's sync holds a token with four minutes left and the registry `registry.example/acme`, the token source's next token holds `registry.example/other`, and the tool asks for the drive's registry
+- **THEN** the token source is asked, given the token held, and the tool gets `registry.example/other`
+
+#### Scenario: A cloud that names no registry
+- **WHEN** a store's sync holds a token with no registry, not due, and its tool asks for the drive's registry
+- **THEN** the store answers that the cloud names none, which is no failure
+
+### Requirement: A store with no backend gives no registry
+
+Where a tool asks a store with no backend for its drive's registry, weir SHALL refuse, saying that the store has no backend, and SHALL ask for no token. That refusal SHALL differ from the answer that the cloud names no registry.
+
+#### Scenario: The registry of a store with no backend
+- **WHEN** a tool opens `notes_local` with no `host.toml` and asks for the drive's registry
+- **THEN** weir refuses, naming `notes_local` and that it has no backend
+
+### Requirement: A registry whose token cannot be had fails in words
+
+Where the ask for the token fails, the ask for the registry SHALL fail with the failure's words, which name the store and hold no part of a token, a statement or a key, and the store SHALL stay open. Where the cloud refused the ask, by a connection or by an ask for the registry, neither SHALL ask for a token until an hour after the refusal.
+
+#### Scenario: A registry's ask that the cloud refuses
+- **WHEN** the token source refuses each ask for the token of `notes_<drive>` 401 with `key`, and the tool asks for the registry twice and the sync then opens a connection
+- **THEN** the token source is asked once, and each of the three failures names `notes_<drive>` and `key`
+
+#### Scenario: A registry's ask after a connection's refusal
+- **WHEN** the token source refuses the token's ask of a store's first connection 401 with `key`, and the tool then asks for the registry
+- **THEN** the ask fails naming `key`, and the token source was asked once
+
+#### Scenario: A registry's ask that reaches no cloud
+- **WHEN** the token source fails each ask as one that reached no cloud, and the tool asks for the registry twice
+- **THEN** each ask fails in that failure's words, and the token source is asked for each
+
+### Requirement: An ask for the registry ends at its bound and at the shut
+
+An ask for a store's registry SHALL end at the bound that the tool names, or at `weir-bounded`'s `TRY_FOR` where that is shorter, and at once at the store's shut, and SHALL say which ended it. An ask of a shut store SHALL fail as shut, with no ask for a token.
+
+#### Scenario: A token source that never answers
+- **WHEN** the token source never answers, and one tool asks for the registry with a bound of two seconds and another with a bound of an hour
+- **THEN** the first ask fails two seconds on and the second `TRY_FOR` on, each naming the store and how long it waited
+
+#### Scenario: A store shut during the registry's ask
+- **WHEN** the token source holds each ask until its halt is set, a tool asks for the registry, and the store shuts
+- **THEN** the ask fails within a second of the shut, saying that the store is shut
+
+#### Scenario: The registry of a shut store
+- **WHEN** a tool shuts a store and then asks for the drive's registry
+- **THEN** the ask fails, saying that the store is shut, and the token source is asked no more

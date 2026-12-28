@@ -5,7 +5,8 @@
 //! (each-stores-events-have-one-schema-and-one-generator). Beside it, the
 //! read of a value past the properties that its file lacks, for a reader
 //! whose pinned schema is older than the value's
-//! (a-reader-ignores-properties-its-pinned-set-lacks).
+//! (a-reader-ignores-properties-its-pinned-set-lacks), and the check of what
+//! a writer means to write, which names each such property.
 //!
 //! A schema is closed JSON Schema of draft 2020-12, one folder for each
 //! version, with the definitions its files share in the version's own
@@ -14,14 +15,22 @@
 //! check takes the files' text, a name and a value, fetches nothing and
 //! keeps nothing, and refuses a property that the file lacks. The read
 //! takes the same, leaves out each such property at any depth, and gives
-//! the rest only where the check takes it.
+//! the rest only where the check takes it. The writer's check refuses the value
+//! for them, by their places.
+//!
+//! Each of the three builds a checker for its one value. A caller with many
+//! values of a name asks [`checker`] for its [`Checker`] and holds it: its
+//! three calls answer as the functions do, with the same words, and build
+//! nothing. This crate holds none
+//! (weir-instance-holds-the-one-check-of-a-value-against-its-version):
+//! [`Checkers`] names what a holder gives, and the holder is another crate's.
 #![deny(missing_docs)]
 
 mod check;
 mod read;
 
-pub use check::{check, Failure, Refused, Version};
-pub use read::read;
+pub use check::{check, checker, Checker, Checkers, Failure, Refused, Version};
+pub use read::{read, write};
 
 #[cfg(test)]
 mod tests;

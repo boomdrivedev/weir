@@ -181,7 +181,7 @@ A replacement SHALL name who made it and the move it replaces, by that move's nu
 
 ### Requirement: A move is one of six, with its consequence
 
-A move SHALL be drop with its reason, answered with the claim or record that settled it, challenge with the claim it weighs against, join with the item it makes or grows, attach with the sent item it adds to, or route with the chore or ask it offers, and SHALL name who made it and when (30, 31). Any other word, or a missing consequence, SHALL be refused naming it.
+A move SHALL be drop with its reason, answered with the claim or record that settled it, challenge with the claim it weighs against, join with the item it makes or grows, attach with the sent item or the thing in progress it adds to, or route with the chore or ask it offers, and SHALL name who made it and when (30, 31). Any other word, or a missing consequence, SHALL be refused naming it.
 
 #### Scenario: A seventh word
 
@@ -200,13 +200,46 @@ A move SHALL be drop with its reason, answered with the claim or record that set
 
 #### Scenario: An attach to an item not sent
 
-- **WHEN** an attach names an item that has no send
+- **WHEN** an attach names an item that has no send, and the caller does not say it is in progress
 - **THEN** it is refused, naming the item as not sent
 
 #### Scenario: A join to a sent item
 
 - **WHEN** a join names an item that has been sent
 - **THEN** it is refused, naming the item as sent, for which an attach is the move
+
+### Requirement: An attach adds to what the caller says is in progress
+
+A new attach SHALL stand where its target is a sent item of the inbox, or a name the caller says exists and is in progress, whether or not an item of the inbox has it, and SHALL make no item. Any other new attach SHALL be refused, naming its target and that the caller does not say it is in progress, in a write formed elsewhere too. A new join onto a name in progress SHALL be refused, for which an attach is the move.
+
+#### Scenario: A target in progress
+
+- **WHEN** the caller says `one-page` is in progress, no item of the inbox is `one-page`, and an attach names it
+- **THEN** the move stands, and the write adds it to `moves.rec` and no other file
+
+#### Scenario: A target that is done or that nobody knows
+
+- **WHEN** an attach names `one-page`, no item of the inbox is `one-page`, and the caller does not say it is in progress
+- **THEN** it is refused, naming `one-page` and the caller's missing word
+
+#### Scenario: An item in progress before any send
+
+- **WHEN** the inbox holds the item `one-page` with no send, and the caller says it is in progress
+- **THEN** an attach onto it stands, and a join onto it is refused
+
+#### Scenario: A batch that holds an attach
+
+- **WHEN** a batch with an attach onto `one-page` is formed, checked and laid, the caller saying `one-page` is in progress
+- **THEN** its moves stand, and without that word the batch is refused whole, naming the attach's signal
+
+### Requirement: An attach stands whatever becomes of its target
+
+An attach a tip holds SHALL read and stand whether or not its target is still in progress, and no record SHALL hold the caller's word that it was.
+
+#### Scenario: A target done since
+
+- **WHEN** a tip holds an attach onto `one-page`, and the caller no longer says it is in progress
+- **THEN** the inbox reads, the attach stands, and a replacement naming its number takes its signal out
 
 ### Requirement: A move keeps the note given with it
 

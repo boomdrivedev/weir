@@ -1,4 +1,4 @@
-# Quiet times in each of the three units.
+# Quiet times in each of the five units.
 [[kinds.wait.stages]]
 name = "draft"
 prompt = "prompts/draft.md"
@@ -16,3 +16,15 @@ name = "settle"
 prompt = "prompts/settle.md"
 deliverables = ["commits"]
 quiet = "2h"
+
+[[kinds.wait.stages]]
+name = "rest"
+prompt = "prompts/rest.md"
+deliverables = ["commits"]
+quiet = "1d"
+
+[[kinds.wait.stages]]
+name = "close"
+prompt = "prompts/close.md"
+deliverables = ["commits"]
+quiet = "1w"

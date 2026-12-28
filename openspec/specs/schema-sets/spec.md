@@ -61,6 +61,14 @@ The set compare SHALL fail, as weir's stable check fails a carried version, on e
 - **WHEN** the stable set holds `calls/host` versions 1 and 2, and the candidate holds no `calls/host`
 - **THEN** the compare fails twice, once for each of versions 1 and 2 of `calls/host`, each as removed
 
+#### Scenario: A mark put on a stable event
+- **WHEN** the candidate's `stores/notes/v1/NoteWritten.schema.json` holds what the stable set's held and `"x-skippable": true` more
+- **THEN** the compare fails, naming `stores/notes`, the event `v1.NoteWritten` as changed, and the stable set
+
+#### Scenario: A mark taken off a stable event
+- **WHEN** the stable set's `stores/notes/v1/NoteWritten.schema.json` holds `"x-skippable": true`, and the candidate's holds all else that it holds and no `x-skippable`
+- **THEN** the compare fails, naming `stores/notes`, the event `v1.NoteWritten` as changed, and the stable set
+
 ### Requirement: The set compare gives its differences and its versions in order
 
 The set compare SHALL give its differences in the order of their schemas' paths, then, within a schema, in the order weir's stable check gives a schema's differences. It SHALL give each schema and version of the stable set that it compared, in the same order.
@@ -74,7 +82,7 @@ The set compare SHALL give its differences in the order of their schemas' paths,
 For every stable set and every candidate set, the set compare SHALL give no difference exactly where each version of each schema of the stable set only grew in the candidate, and SHALL give exactly the events, properties and shared definitions that each grew by.
 
 #### Scenario: Any two sets
-- **WHEN** weir's property test generates a stable set of schemas whose versions hold events, shared definitions and other files, each event, definition and property with notes or none, and a candidate made from it by edits that each keep, grow, change, add or remove a file, a version or a schema, or change a note, and runs the set compare over them
+- **WHEN** weir's property test generates a stable set of schemas whose versions hold events, shared definitions and other files, each event, definition and property with notes or none, and each event marked skippable or not, and a candidate made from it by edits that each keep, grow, change, add or remove a file, a version or a schema, change a note, or put a mark on an event or take it off, and runs the set compare over them
 - **THEN** the compare gives no difference exactly where each version of each schema of the stable set only grew in the candidate, and gives exactly the events, properties and definitions that the edits added to those versions
 
 ### Requirement: A set at a branch's head is read from the copy
@@ -121,6 +129,10 @@ A publish SHALL commit a set onto the `beta` or the `stable` branch of a remote 
 - **WHEN** the remote holds no `beta` branch, and a set is published to `beta`
 - **THEN** the remote's `beta` is one commit with no parent, whose tree holds exactly the set's files
 
+#### Scenario: A set that holds a marked event
+- **WHEN** a set whose `stores/notes/v1/NoteArchived.schema.json` holds `"x-skippable": true` is published to `beta`
+- **THEN** the file at that path in `beta`'s new head is the set's, byte for byte, with its mark
+
 ### Requirement: A publish fetches once before its push
 
 A publish SHALL fetch into the copy, in one call to the remote, the branch it writes, and `beta` too for a publish onto `stable`, once it has checked the set and the ask. It SHALL make no other call to the remote before its first push.
@@ -152,6 +164,10 @@ A publish onto `stable` SHALL run the set compare against the set at the tip it 
 #### Scenario: A beta version changes
 - **WHEN** `beta`'s head holds `stores/notes/v2`, and a set whose `stores/notes/v2` differs is published to `beta`
 - **THEN** the publish lands
+
+#### Scenario: A mark put on a stable event
+- **WHEN** `stable`'s head holds `stores/notes/v1`, and a set whose `stores/notes/v1/NoteWritten.schema.json` holds `"x-skippable": true` more, as a commit of `beta` holds it, is published to `stable`
+- **THEN** the publish is refused, naming `stores/notes` and `v1.NoteWritten` as changed, and `stable` stands where it was
 
 ### Requirement: A set the branch already holds is written nothing
 

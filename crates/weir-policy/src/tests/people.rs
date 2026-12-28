@@ -77,3 +77,25 @@ fn a_field_the_people_list_does_not_name() {
     assert!(!read.orgs[0].client);
     assert_eq!(read.about, About::default());
 }
+
+#[test]
+fn a_misspelled_key_names_the_closest() {
+    for (key, field, reason) in [
+        (
+            "adresses",
+            "person[0].adresses",
+            "is not a key here: write `addresses`",
+        ),
+        ("telephone", "person[0].telephone", "is not a key here"),
+        (
+            "\"home.team\"",
+            "person[0].\"home.team\"",
+            "is not a key here",
+        ),
+    ] {
+        let settings = format!("[[person]]\nname = \"Dana Reyes\"\n{key} = \"x\"\n");
+        let error = People::read(&settings).expect_err(key);
+        assert_eq!(error.field.as_deref(), Some(field), "{key}");
+        assert_eq!(error.reason, reason, "{key}");
+    }
+}

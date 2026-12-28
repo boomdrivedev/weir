@@ -11,3 +11,7 @@ export const events = { NoteWritten } as const;
 export const permissions = {
   "v2.NoteWritten": "note.write",
 } as const;
+
+export const skippable = {
+  "v2.NoteWritten": false,
+} as const;

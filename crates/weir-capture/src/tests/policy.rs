@@ -53,7 +53,7 @@ fn signal(text: &str) -> SignalId {
 const AFTER_PRODUCTION: &str = r#"
 [[rules]]
 name = "after-production"
-when = { installation = "production", soak_time = "2d" }
+match = { installation = "production", soak_time = "2d" }
 kind = "update"
 repository = "acme/web"
 priority = "low"
@@ -259,7 +259,7 @@ fn a_capture_with_no_title_is_its_own_signal_by_its_key() {
     let settings = r#"
 [[rules]]
 name = "deploys"
-when = { fact = "source", is = "deploy" }
+match = { source = "deploy" }
 drop = "a deploy"
 "#;
     let line = r#"{"capture": {"key": "deploy/web/42", "source": "deploy", "event_at": "2026-11-12T10:00:00Z"}}"#;
@@ -280,7 +280,7 @@ fn a_rule_on_a_read_fact_charges_a_reader() {
     let settings = r#"
 [[rules]]
 name = "requests"
-when = { fact = "says", is = "request" }
+match = { says = "request" }
 person = "a request"
 priority = "normal"
 "#;
@@ -331,12 +331,12 @@ fn two_hosts_one_policy() {
 const THE_REST_THEN_AFTER_PRODUCTION: &str = r#"
 [[rules]]
 name = "the-rest"
-when = { all = [] }
+match = { all = [] }
 drop = "every other release"
 
 [[rules]]
 name = "after-production"
-when = { installation = "production", soak_time = "2d" }
+match = { installation = "production", soak_time = "2d" }
 kind = "update"
 repository = "acme/web"
 priority = "low"
@@ -454,7 +454,7 @@ fn a_wait_on_a_rule_the_policy_no_longer_holds() {
 const UPDATES: &str = r#"
 [[rules]]
 name = "updates"
-when = { fact = "level", in = ["patch", "minor"] }
+match = { level = ["patch", "minor"] }
 kind = "update"
 priority = "low"
 "#;
@@ -464,7 +464,7 @@ priority = "low"
 const AFTER_PRODUCTION_WHERE_OFFERED: &str = r#"
 [[rules]]
 name = "after-production"
-when = { installation = "production", soak_time = "2d" }
+match = { installation = "production", soak_time = "2d" }
 kind = "update"
 priority = "low"
 "#;

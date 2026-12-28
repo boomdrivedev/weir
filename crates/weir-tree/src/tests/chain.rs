@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use super::{document, mth, run};
-use crate::{chain_of, leaf, Answer, ChainVerified, Edge, TreeHash};
+use crate::{chain_of, leaf, Answer, ChainVerified, RightEdge, TreeHash};
 
 #[test]
 fn chain_of_five_events_holds() {
@@ -135,7 +135,7 @@ fn chain_root_at_each_size_is_rfc_9162s() {
         .iter()
         .map(|input| tlog_tiles::record_hash(&bytes(input)).into())
         .collect();
-    let mut edge = Edge::default();
+    let mut edge = RightEdge::default();
     assert_eq!(edge.root().to_string(), root_hashes[0]);
     for (size, leaf) in leaves.iter().enumerate() {
         edge.push(*leaf);
@@ -153,7 +153,7 @@ fn chain_root_at_each_size_is_rfc_9162s() {
                 at += width;
             }
         }
-        let mut edge = Edge::of(size as u64, &subtrees).unwrap();
+        let mut edge = RightEdge::of(size as u64, &subtrees).unwrap();
         assert_eq!(edge.root().to_string(), root_hashes[size], "{size}");
         for (later, leaf) in leaves.iter().enumerate().skip(size) {
             edge.push(*leaf);
