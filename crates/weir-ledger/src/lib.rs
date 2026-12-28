@@ -44,7 +44,13 @@
 //! (a-key-event-counts-only-with-its-domains-proof,
 //! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took). A
 //! copy with no backend answers that it has none, and one that has taken
-//! no head answers behind. The read stops just before an event that weir's
+//! no head answers behind. A computer's own ledger, opened as [`LOCAL`], has
+//! no cloud and is read all the same: its first entry makes a local domain,
+//! and its owner's signatures prove that entry and each later one, or the read
+//! is refused, naming the entry. It gives its owner, their keys and each
+//! machine's keys in the forms that an account's ledger gives, and
+//! [`TrustDomain`] says which of the two was read
+//! (a-local-trust-domain-holds-one-person-its-owner). The read stops just before an event that weir's
 //! pinned definition lacks, and marks each answer that needs that entry or
 //! a later one stale, naming it
 //! (each-event-is-critical-unless-its-schema-marks-it-skippable). A
@@ -98,14 +104,16 @@
 mod events;
 mod heads;
 mod keys;
+mod local;
 mod opening;
 mod read;
 mod teams;
 
 pub use heads::{Act, Counted, StoreHead};
 pub use keys::{Held, Part, PlainKeys, Principal, StandingKey};
+pub use local::LOCAL;
 pub use opening::{fields, opening, schema, spoken};
-pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, Unread, Words};
+pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, TrustDomain, Unread, Words};
 pub use teams::{Members, Standing, Team, Teams};
 
 #[cfg(test)]

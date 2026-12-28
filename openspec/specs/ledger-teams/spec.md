@@ -163,14 +163,14 @@ weir SHALL refuse the whole read of a copy, giving no team, no key and no head, 
 
 ### Requirement: weir names each ledger event by the generated definition
 
-weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event, a key event, a head event or an event that carries nothing for the teams, the keys or the heads, and SHALL read every event of the copy's log under the last head taken.
+weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event, a key event, a local domain's event, a head event or an event that carries nothing for the teams, the keys or the heads, and SHALL read every event of the copy's log under the last head taken.
 
 #### Scenario: The reader's classes of events
 - **WHEN** weir's classes of the ledger's events are held to the generated list of the ledger's event names, and to the events of version 3 of the pinned copy's `stores/ledger`
 - **THEN** each name of the list is in exactly one class, and no class holds a name that the list lacks
 - **AND** the team events are version 3's `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`
 - **AND** the key events are `v1.FirstKeyRegistered`, `v1.MemberKeyRegistered`, `v1.MemberKeyRevoked`, `v1.HostKeyRegistered`, `v1.HostKeyRevoked`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked`, `v3.HostKeyRegistered`, `v4.FirstKeySigned`, `v4.MemberKeyRegistered`, `v4.MemberKeyRevoked` and `v4.PlainKeyPolicyChanged`
-- **AND** the head events are `v1.HeadWritten` and `v1.HourlyHeadWritten`, and every other event carries nothing, `v4.RoleGranted` and version 4's three events of a local domain among them
+- **AND** the head events are `v1.HeadWritten` and `v1.HourlyHeadWritten`, and the local domain's events are `LocalDomainMade`, `LocalOwnerKeyRegistered` and `LocalOwnerKeyRevoked` of versions 2 and 4, and every other event carries nothing, `v4.RoleGranted` among them
 
 ### Requirement: weir reads a ledger event past a property its definition lacks
 

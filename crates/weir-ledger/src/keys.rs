@@ -25,7 +25,11 @@
 //! checked that the key stands for the member in another ledger
 //! (the-cloud-writes-a-first-key-only-at-a-sign-in).
 //! Keys are compared by their key data, read from the OpenSSH line, never
-//! by the comment. The fold reads no signer's role: the ledger's object
+//! by the comment. In a local domain's ledger the one person is its owner, who
+//! is no member of an account: the domain's digest is their id, their plain
+//! keys sign as their security keys do, and no setting forbids one
+//! (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it,
+//! a-local-trust-domain-holds-one-person-its-owner). The fold reads no signer's role: the ledger's object
 //! judged it before it wrote the event, and the read counts only events
 //! under a head.
 
@@ -42,11 +46,11 @@ use crate::read::Fault;
 
 /// The namespace of every key event's signature, which the ledger's schema
 /// fixes.
-const NAMESPACE: &str = "timber-key";
+pub(crate) const NAMESPACE: &str = "timber-key";
 
 /// The first line of every key event's message, which the ledger's schema
 /// fixes.
-const VERSION: &str = "timber-key/1";
+pub(crate) const VERSION: &str = "timber-key/1";
 
 /// The principal of a reset of a stage's test drives, which removes a host
 /// with no signature.
@@ -56,7 +60,9 @@ const RESET: &str = "test-drives:";
 /// by its id, each as its key events name it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Principal {
-    /// A member, by their id, `mbr-` and a UUID.
+    /// A person: a member of an account by their id, `mbr-` and a UUID, or a
+    /// local domain's owner by theirs, the domain's digest, `sha256:` and 64
+    /// hex digits.
     Member(String),
     /// A machine, by its name in the account.
     Machine(String),
@@ -67,6 +73,7 @@ pub enum Principal {
 impl fmt::Display for Principal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Principal::Member(id) if id.starts_with("sha256:") => write!(f, "the owner `{id}`"),
             Principal::Member(id) => write!(f, "the member `{id}`"),
             Principal::Machine(name) => write!(f, "the machine `{name}`"),
             Principal::Host(id) => write!(f, "the host `{id}`"),
@@ -99,7 +106,8 @@ pub struct StandingKey {
 pub enum PlainKeys {
     /// A member's plain key signs for the account.
     Allowed {
-        /// The entry of the setting that allows it.
+        /// The entry of the setting that allows it, or a local domain's
+        /// first entry, whose owner chooses their keys for themselves.
         entry: u64,
     },
     /// No member's plain key signs for the account.
@@ -213,6 +221,9 @@ pub(crate) struct Keys {
     /// Each setting of plain keys, its entry and whether it allows them, in
     /// the log's order.
     settings: Vec<(u64, bool)>,
+    /// Whether the ledger is a local domain's, whose owner's plain keys no
+    /// setting forbids.
+    local: bool,
 }
 
 impl Keys {
@@ -279,8 +290,12 @@ impl Keys {
     }
 
     /// The setting of plain keys before the entry `entry`: that of the last
-    /// setting before it, or forbidden where there is none.
+    /// setting before it, or forbidden where there is none. A local domain's
+    /// owner's plain keys are allowed from its first entry on.
     pub(crate) fn plain_keys(&self, entry: u64) -> PlainKeys {
+        if self.local {
+            return PlainKeys::Allowed { entry: 1 };
+        }
         match self.settings.iter().rev().find(|(at, _)| *at < entry) {
             Some((at, true)) => PlainKeys::Allowed { entry: *at },
             Some((at, false)) => PlainKeys::Forbidden { entry: Some(*at) },
@@ -356,7 +371,7 @@ fn line(key: &PublicKey) -> String {
 
 /// The key of the OpenSSH line `line`, with no comment, or the fault that
 /// names a line that does not read.
-fn key_of(line: &str) -> Result<PublicKey, Fault> {
+pub(crate) fn key_of(line: &str) -> Result<PublicKey, Fault> {
     let mut key = PublicKey::from_openssh(line).map_err(|error| Fault::KeyLine {
         line: line.to_string(),
         why: error.to_string(),
@@ -475,9 +490,20 @@ pub(crate) enum KeyEvent {
     HostSigned(v3::HostKeyRegistered),
 }
 
+impl KeyEvent {
+    /// Whether it is a machine's key event, the one kind that a local
+    /// domain's ledger holds beside the domain's own.
+    pub(crate) fn is_machines(&self) -> bool {
+        matches!(
+            self,
+            KeyEvent::MachineRegistered(_) | KeyEvent::MachineRevoked(_)
+        )
+    }
+}
+
 /// The bytes of a message: each of `lines`, each ending in a newline, as
 /// the ledger's schema lists them.
-fn message(lines: &[&str]) -> Vec<u8> {
+pub(crate) fn message(lines: &[&str]) -> Vec<u8> {
     let mut bytes = Vec::new();
     for line in lines {
         bytes.extend_from_slice(line.as_bytes());
@@ -605,13 +631,6 @@ pub(crate) fn host_revoked_message(domain: &str, event: &v1::HostKeyRevoked) -> 
     ])
 }
 
-/// The principal that signs as `by`: a member where it names one, or none
-/// where it names a signer that the account's ledger holds no key for.
-fn signer_of(by: &str) -> Option<Principal> {
-    by.starts_with("mbr-")
-        .then(|| Principal::Member(by.to_string()))
-}
-
 /// The statement of a host's signed registration, and its signature.
 fn statement_of(signed: &v3::Signed) -> (Statement, &str) {
     match signed {
@@ -676,6 +695,9 @@ pub(crate) struct KeyFold {
     setting: Option<String>,
     keys: Keys,
     unsigned: BTreeSet<KeyData>,
+    /// The owner's id, the domain's digest, where the ledger is a local
+    /// domain's.
+    owner: Option<String>,
 }
 
 /// What the read gives the key fold of each key event: its entry, its
@@ -695,6 +717,40 @@ pub(crate) struct Entry<'a> {
 }
 
 impl KeyFold {
+    /// The fold of the ledger of the local domain whose digest is `domain`,
+    /// its owner's id.
+    pub(crate) fn local(domain: &str) -> KeyFold {
+        KeyFold {
+            keys: Keys {
+                local: true,
+                ..Keys::default()
+            },
+            owner: Some(domain.to_string()),
+            ..KeyFold::default()
+        }
+    }
+
+    /// The owner's id, where the ledger is a local domain's.
+    pub(crate) fn owner(&self) -> Option<&str> {
+        self.owner.as_deref()
+    }
+
+    /// Folds the key step `step`.
+    pub(crate) fn step(&mut self, step: Step) -> Result<(), Fault> {
+        self.keys.step(step)
+    }
+
+    /// The principal that signs as `by`: in an account's ledger a member,
+    /// and in a local domain's its owner alone, or none where the ledger
+    /// holds no key of such a signer.
+    fn signer_of(&self, by: &str) -> Option<Principal> {
+        let signs = match &self.owner {
+            Some(owner) => by == owner,
+            None => by.starts_with("mbr-"),
+        };
+        signs.then(|| Principal::Member(by.to_string()))
+    }
+
     /// Reads the key event `event` at `entry`, or refuses it with the first
     /// check that it fails: its chain or a setting's place, a machine
     /// event's head, each signature, a host's statement, and then its step
@@ -914,7 +970,7 @@ impl KeyFold {
     /// key event, and every other names its principal's last digest
     /// (each-principals-key-events-form-their-own-chain). It then makes the
     /// entry the principal's last.
-    fn chain(
+    pub(crate) fn chain(
         &mut self,
         principal: &Principal,
         previous: Option<&str>,
@@ -948,8 +1004,8 @@ impl KeyFold {
     /// Holds a key event's or a setting's `signature` over `message` to a
     /// key that stands for `principal`, named `signer`, before the entry
     /// `entry`: the key that the signature carries must be one of them, the
-    /// signature must verify under it, and a touch must have signed it,
-    /// whatever the setting of plain keys
+    /// signature must verify under it, and in an account's ledger a touch
+    /// must have signed it, whatever the setting of plain keys
     /// (who-signed-is-read-from-the-key,
     /// a-person-signs-each-act-with-the-key-itself).
     fn signed_by(
@@ -973,30 +1029,35 @@ impl KeyFold {
             .into_iter()
             .find(|standing| standing.key.key_data() == carried.key_data())
             .ok_or_else(|| fault(format!("no key that stands for {principal} signed it")))?;
+        if self.owner.is_some() {
+            return weir_sign::verify(NAMESPACE, &standing.key, message, signature)
+                .map(|_| ())
+                .map_err(|refusal| fault(refusal.to_string()));
+        }
         touched(&standing.key, message, signature).map_err(fault)
     }
 
     /// Holds the signature of a key event by `by` over `message` to a key
     /// that stands for `by` before the entry `entry`.
-    fn signed_as(
+    pub(crate) fn signed_as(
         &self,
         by: &str,
         signature: &str,
         message: &[u8],
         entry: u64,
     ) -> Result<(), Fault> {
-        let Some(signer) = signer_of(by) else {
+        let Some(signer) = self.signer_of(by) else {
             return Err(Fault::Signature {
                 part: Part::Signature,
                 signer: by.to_string(),
-                why: format!("the account's ledger holds no key of `{by}`"),
+                why: format!("the ledger holds no key of `{by}`"),
             });
         };
         self.signed_by(&signer, by, signature, message, entry)
     }
 
     /// The revocation of `key` for `principal` at `entry`.
-    fn revoke(
+    pub(crate) fn revoke(
         &mut self,
         entry: &Entry<'_>,
         principal: Principal,
@@ -1032,9 +1093,9 @@ fn touched(key: &PublicKey, message: &[u8], signature: &str) -> Result<(), Strin
     }
 }
 
-/// Holds a machine event's `size` to come before its entry, and its `head`
+/// Holds the `size` of a machine's event, or of a local owner's, to come before its entry, and its `head`
 /// to be the digest of the entry `size`.
-fn machine_head(entry: &Entry<'_>, size: i64, head: &str) -> Result<(), Fault> {
+pub(crate) fn machine_head(entry: &Entry<'_>, size: i64, head: &str) -> Result<(), Fault> {
     let named = u64::try_from(size)
         .ok()
         .filter(|size| *size >= 1 && *size < entry.number)

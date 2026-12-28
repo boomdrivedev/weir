@@ -17,6 +17,9 @@ use crate::keys::{
     first_key_message, holds_message, host_revoked_message, machine_registered_message,
     machine_revoked_message, registered_message, revoked_message, KeyEvent,
 };
+use crate::local::{
+    made_message, owner_holds_message, owner_registered_message, owner_revoked_message, DomainEvent,
+};
 use crate::teams::{change_of, Classed};
 
 /// Each digest `sha256:<64 hex>` that `text` names, in its order, each
@@ -153,4 +156,48 @@ fn the_schemas_examples() {
         }
     }
     assert_eq!(checked, 10, "each signed example");
+}
+
+/// Each example of a local domain's events, of version 2 and of version 4,
+/// in the local domain that its version's shared definitions name.
+#[test]
+fn the_schemas_examples_of_a_local_domain() {
+    let folder = ledger_folder();
+    let second = domains(&folder, 2).remove(1);
+    let fourth = domains(&folder, 4).remove(0);
+    for (version, domain) in [("v2", second), ("v4", fourth)] {
+        for file in [
+            "LocalDomainMade",
+            "LocalOwnerKeyRegistered",
+            "LocalOwnerKeyRevoked",
+        ] {
+            let name = format!("{version}.{file}");
+            let schema = read(&folder, &format!("{version}/{file}.schema.json"));
+            let examples = schema["examples"].as_array().expect("examples");
+            assert!(!examples.is_empty(), "{name} has no example");
+            for example in examples {
+                let event = Event::read(&name, example.clone())
+                    .unwrap_or_else(|refused| panic!("{name}'s example is refused: {refused}"));
+                let Classed::Domain(event) = change_of(event) else {
+                    panic!("{name} is no event of a local domain");
+                };
+                match event {
+                    DomainEvent::Made(made) => {
+                        verifies(&name, &made.signature, &made_message(&made));
+                    }
+                    DomainEvent::Registered(further) => {
+                        let signed = &further.signed;
+                        let message = owner_registered_message(&domain, signed);
+                        verifies(&name, &signed.signature, &message);
+                        let holds = owner_holds_message(&domain, &signed.key);
+                        verifies(&name, &further.possession, &holds);
+                    }
+                    DomainEvent::Revoked(signed) => {
+                        let message = owner_revoked_message(&domain, &signed);
+                        verifies(&name, &signed.signature, &message);
+                    }
+                }
+            }
+        }
+    }
 }

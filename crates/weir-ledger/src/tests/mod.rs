@@ -31,6 +31,7 @@ mod examples;
 mod first_key;
 mod heads;
 mod keys;
+mod local;
 mod log;
 mod member_keys;
 mod names;

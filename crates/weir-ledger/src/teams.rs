@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::events::{self, v1, v2, v3, v4, Event};
 use crate::heads::HeadEvent;
 use crate::keys::KeyEvent;
+use crate::local::DomainEvent;
 use crate::read::{Fault, Unread};
 use livestore_schema::Event as Defined;
 use serde_json::Value;
@@ -131,6 +132,9 @@ pub(crate) enum Class {
     /// A key event, the setting of plain keys among them, which the key
     /// fold reads.
     Key,
+    /// A local domain's own event, which the key fold of a local domain's
+    /// ledger reads, and which carries nothing in an account's.
+    Domain,
     /// A store's head, which the heads read.
     Head,
     /// An event that carries nothing for the teams, the keys or the
@@ -155,12 +159,12 @@ pub(crate) const EVENTS: [(&str, Class); 35] = [
     (<v1::MemberKeyRevoked as Defined>::NAME, Class::Key),
     (<v1::RoleGranted as Defined>::NAME, Class::Nothing),
     (<v1::RoleRemoved as Defined>::NAME, Class::Nothing),
-    (<v2::LocalDomainMade as Defined>::NAME, Class::Nothing),
+    (<v2::LocalDomainMade as Defined>::NAME, Class::Domain),
     (
         <v2::LocalOwnerKeyRegistered as Defined>::NAME,
-        Class::Nothing,
+        Class::Domain,
     ),
-    (<v2::LocalOwnerKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v2::LocalOwnerKeyRevoked as Defined>::NAME, Class::Domain),
     (<v2::MachineKeyRegistered as Defined>::NAME, Class::Key),
     (<v2::MachineKeyRevoked as Defined>::NAME, Class::Key),
     (<v3::DriveAccessGranted as Defined>::NAME, Class::Nothing),
@@ -175,12 +179,12 @@ pub(crate) const EVENTS: [(&str, Class); 35] = [
     (<v3::TeamRemoved as Defined>::NAME, Class::Team),
     (<v3::TeamRenamed as Defined>::NAME, Class::Team),
     (<v4::FirstKeySigned as Defined>::NAME, Class::Key),
-    (<v4::LocalDomainMade as Defined>::NAME, Class::Nothing),
+    (<v4::LocalDomainMade as Defined>::NAME, Class::Domain),
     (
         <v4::LocalOwnerKeyRegistered as Defined>::NAME,
-        Class::Nothing,
+        Class::Domain,
     ),
-    (<v4::LocalOwnerKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v4::LocalOwnerKeyRevoked as Defined>::NAME, Class::Domain),
     (<v4::MemberKeyRegistered as Defined>::NAME, Class::Key),
     (<v4::MemberKeyRevoked as Defined>::NAME, Class::Key),
     (<v4::PlainKeyPolicyChanged as Defined>::NAME, Class::Key),
@@ -225,6 +229,8 @@ pub(crate) enum Classed {
     Team(String, Change),
     /// A key event.
     Key(KeyEvent),
+    /// A local domain's own event.
+    Domain(DomainEvent),
     /// A store's head.
     Head(HeadEvent),
     /// An event that carries nothing for the teams, the keys or the
@@ -397,21 +403,21 @@ pub(crate) fn change_of(event: Event) -> Classed {
         Event::V3HostKeyRegistered(signed) => Classed::Key(KeyEvent::HostSigned(signed)),
         Event::HeadWritten(written) => Classed::Head(HeadEvent::Written(written)),
         Event::HourlyHeadWritten(hourly) => Classed::Head(HeadEvent::Hourly(hourly)),
+        Event::LocalDomainMade(made) => Classed::Domain(made.into()),
+        Event::LocalOwnerKeyRegistered(registered) => Classed::Domain(registered.into()),
+        Event::LocalOwnerKeyRevoked(revoked) => Classed::Domain(revoked.into()),
+        Event::V4LocalDomainMade(made) => Classed::Domain(made.into()),
+        Event::V4LocalOwnerKeyRegistered(registered) => Classed::Domain(registered.into()),
+        Event::V4LocalOwnerKeyRevoked(revoked) => Classed::Domain(revoked.into()),
         Event::DriveStarted(_)
         | Event::FirstRoleRegistered(_)
         | Event::RoleGranted(_)
         | Event::RoleRemoved(_)
-        | Event::LocalDomainMade(_)
-        | Event::LocalOwnerKeyRegistered(_)
-        | Event::LocalOwnerKeyRevoked(_)
         | Event::DriveAccessGranted(_)
         | Event::DriveAccessRemoved(_)
         | Event::DriveRetired(_)
         | Event::DriveRetirementAsked(_)
         | Event::LocalDomainJoined(_)
-        | Event::V4LocalDomainMade(_)
-        | Event::V4LocalOwnerKeyRegistered(_)
-        | Event::V4LocalOwnerKeyRevoked(_)
         | Event::V4RoleGranted(_) => Classed::Nothing,
     }
 }
