@@ -15,7 +15,7 @@ weir SHALL read each `v1.HeadWritten` and `v1.HourlyHeadWritten` under the last 
 
 ### Requirement: The first head that holds an act
 
-weir SHALL answer the head that holds an act, asked by its store, its drive and its number in that store, and by its host for the drive `local`. The answer SHALL be the first entry whose head of that store and drive, and of that host for `local`, has a size of at least the act's number and is of the store's own tree. The ledger holds no store's tree, so the caller SHALL answer whether the act's store has the head's root at the head's size, and weir SHALL ask it of each head that reaches the act, in the ledger's order, until one is the store's own. Where the caller cannot tell, weir SHALL give the caller's error and no answer. Where no head under the last head taken holds it, the answer SHALL say so.
+weir SHALL answer the head that holds an act, asked by its store, its drive and its number in that store, and by its host for the drive `local`. The answer SHALL be the first entry whose head of that store and drive, and of that host for `local`, has a size of at least the act's number and is of the store's own tree. The ledger holds no store's tree, so the caller SHALL answer whether the act's store has the head's root at the head's size, and weir SHALL ask it of each head that reaches the act, in the ledger's order, until one is the store's own. Where the caller cannot tell, weir SHALL give the caller's error and no answer. An act's number is 1 or more, and no head SHALL hold the number 0. Where no head under the last head taken holds it, the answer SHALL say so.
 
 #### Scenario: A head that holds an act
 - **WHEN** the copy is the one of "A store's two heads", and the act numbered 7 of `notes` of D is asked
@@ -32,6 +32,10 @@ weir SHALL answer the head that holds an act, asked by its store, its drive and 
 #### Scenario: An act that no head holds yet
 - **WHEN** the copy is the one of "A store's two heads", and the act numbered 12 of `notes` of D is asked
 - **THEN** the answer is that no head holds it, naming the last head taken
+
+#### Scenario: An act with no place in its log
+- **WHEN** the act numbered 0 of `notes` of D is asked, and the ledger holds a head of `notes` of D
+- **THEN** the answer is that no head holds it
 
 #### Scenario: A host's own store
 - **WHEN** a `v1.HeadWritten` of `notes` of the drive `local` by the host H1 at size 4 is under the head, and the act numbered 2 of `notes` of `local` on the host H2 is asked

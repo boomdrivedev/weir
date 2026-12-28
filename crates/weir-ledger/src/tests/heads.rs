@@ -250,6 +250,19 @@ fn an_act_that_no_head_holds_yet() {
 }
 
 #[test]
+fn an_act_with_no_place_in_its_log() {
+    runtime().block_on(async {
+        let (log, k) = revoked_at(6);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        assert_eq!(held_by(&ledger, &act(0)).value, None);
+        let counted = stood(&ledger, &k.public_key(), &m1(), &act(0));
+        assert_eq!(counted.value, Counted::Revoked { entry: 6 });
+        scene.end().await;
+    });
+}
+
+#[test]
 fn a_hosts_own_store() {
     runtime().block_on(async {
         let mut log = Log::new();

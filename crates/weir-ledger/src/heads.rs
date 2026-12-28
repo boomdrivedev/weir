@@ -95,12 +95,14 @@ impl StoreHead {
 
     /// Whether the head reaches `act`: it is of the act's store and drive,
     /// of the act's host for the drive `local`, and its size is at least
-    /// the act's number. It holds the act only where it is of the store's own
+    /// the act's number, which is 1 or more. No head reaches the number 0,
+    /// which no act of a log has. It holds the act only where it is of the store's own
     /// tree too, which the store alone answers
     /// ([`Ledger::holding`](crate::Ledger::holding)).
     pub fn reaches(&self, act: &Act) -> bool {
         let of_host = act.drive != LOCAL || self.host.as_deref() == Some(act.host.as_str());
-        self.store == act.store && self.drive == act.drive && of_host && self.size >= act.number
+        let of_size = (1..=self.size).contains(&act.number);
+        self.store == act.store && self.drive == act.drive && of_host && of_size
     }
 }
 
