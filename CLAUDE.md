@@ -187,12 +187,11 @@ result from the workflow run and records it
 (`the-leading-host-records-a-pools-signed-result@3b73ff3c3f21`). Every
 branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
 claims `macos-arm64` alone, runs `#check-static`, `#check-openspec` and
-main's `#check-fast`. Every branch's gate, main's and each bolt's,
+main's `#check-fast`. Main's gate, and no bolt's,
 requires the three dist tasks too, sends each by its `systems_for` to the pool on its own system,
 `linux-x64`, `linux-arm64` or `pool-macos-arm64`, GitHub's Mac and never
 deneb's `macos-arm64`, and trusts the pool's signer `forge` beside
-`sessions`, as sluice's and boom's do
-(`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`):
+`sessions`:
 the pool builds the archives, and its checks job pushes each build's
 cache entry to timber's store by `boomdrivedev/timber-action/push`. The
 pool names its setup, `proto`, which sluice's action installs.

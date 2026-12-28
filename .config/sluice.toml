@@ -8,9 +8,8 @@ toolchain = ["devenv", "print-dev-env"]
 ssh = "deneb ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGx/Ip3yodP/Rg3DdMAjJXoYuBmMxTLpPrka3ei69M/ sluice deneb"
 systems = ["macos-arm64"]
 
-# A bolt builds the archives too, so each of its versions carries the files a
-# version of main does. A pool run builds cargo-zigbuild and weir from a cold
-# cache, so each branch gives a run 20m.
+# A pool run builds cargo-zigbuild and weir from a cold cache, so each branch
+# gives a run 20m.
 [branches."bolt/*"]
 require = [
   "#check-static",
@@ -18,9 +17,11 @@ require = [
   # asks for them.
   # "#check-fast",
   "#check-openspec",
-  "weir:dist-x86_64-linux",
-  "weir:dist-aarch64-linux",
-  "weir:dist-aarch64-darwin",
+  # A merge into a bolt would wait minutes for the archives, and main still
+  # asks for them.
+  # "weir:dist-x86_64-linux",
+  # "weir:dist-aarch64-linux",
+  # "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
