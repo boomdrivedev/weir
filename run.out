@@ -1,0 +1,798 @@
+:proof_event_at_a_size_with_no_head_fails ... ok
+                        tree:test | test tests::proofs::proof_head_after_an_altered_event_fails ... ok
+                        tree:test | test tests::proofs::proof_earlier_head_holds_by_consistency ... ok
+                        tree:test | test tests::proofs::proof_event_held_alone_holds ... ok
+                        tree:test | test tests::proofs::proof_head_over_the_held_events_holds ... ok
+                        tree:test | test tests::proofs::proof_subtrees_that_no_head_gives_fail_the_chain ... ok
+                        tree:test | test tests::proofs::proof_head_with_no_proof_is_unproved ... ok
+                        tree:test | test tests::edge::edge_goes_on_from_any_size ... ok
+                        tree:test | 
+                        tree:test | test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s
+                        tree:test | 
+                        tree:test | 
+                        tree:test | running 2 tests
+                        tree:test | test a_tree_of_no_event ... ok
+                        tree:test | test one_event_at_a_time ... ok
+                        tree:test | 
+                        tree:test | test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+                        tree:test | Blocking waiting for file lock on build directory
+                        tree:test |    Compiling zerofrom v0.1.8
+                        tree:test |    Compiling generic-array v0.14.7
+                        tree:test |    Compiling smallvec v1.16.4
+                        tree:test |    Compiling serde_core v1.0.229
+                        tree:test |    Compiling block-buffer v0.10.4
+                        tree:test |    Compiling crypto-common v0.1.7
+                        tree:test |    Compiling yoke v0.8.4
+                        tree:test |    Compiling digest v0.10.7
+                        tree:test |    Compiling signature v2.2.0
+                        tree:test |    Compiling sha2 v0.10.9
+                        tree:test |    Compiling percent-encoding v2.3.2
+                        tree:test |    Compiling zerovec v0.11.9
+                        tree:test |    Compiling zerotrie v0.2.5
+                        tree:test |    Compiling subtle v2.6.1
+                        tree:test |    Compiling curve25519-dalek v4.1.3
+                        tree:test |    Compiling form_urlencoded v1.2.3
+                        tree:test |    Compiling ed25519 v2.2.3
+                        tree:test |    Compiling tinystr v0.8.5
+                        tree:test |    Compiling potential_utf v0.1.6
+                        tree:test |    Compiling thiserror v1.0.69
+                        tree:test |    Compiling icu_collections v2.4.0
+                        tree:test |    Compiling icu_locale_core v2.4.0
+                        tree:test |    Compiling ed25519-dalek v2.2.0
+                        tree:test |    Compiling signed_note v0.2.0
+                        tree:test |    Compiling serde_json v1.0.154
+                        tree:test |    Compiling serde v1.0.229
+                        tree:test |    Compiling icu_provider v2.4.0
+                        tree:test |    Compiling serde_json_canonicalizer v0.4.1
+                        tree:test |    Compiling icu_properties v2.4.0
+                        tree:test |    Compiling icu_normalizer v2.4.0
+                        tree:test |    Compiling idna_adapter v1.2.2
+                        tree:test |    Compiling idna v1.1.0
+                        tree:test |    Compiling url v2.5.9
+                        tree:test |    Compiling tlog_tiles v0.2.0
+                        tree:test |    Compiling weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F13/crates/weir-tree)
+                        tree:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 35.87s
+                        tree:test |      Running unittests src/lib.rs (target/debug/deps/weir_tree-144a922e1eeaabc8)
+                        tree:test |      Running tests/edge.rs (target/debug/deps/edge-3e0a05ce06861d85)
+▮▮▮▮ tree:test (cached, 1ms, 89f69d9d)
+                  weir:dist-cases | dist-cases: dist.sh's answer holds in each of 13 cases
+▮▮▮▮ weir:dist-cases (cached, 1ms, 3d0f7c02)
+▮▮▮▮ weir:format (3a764cf6)
+                    root:openspec | changes: 1 open, each valid under openspec validate --strict and archiving to specs that pass it
+▮▮▮▮ root:openspec (3s 349ms, 7bf68a8e)
+▮▮▮▮ weir:lint (79e00549)
+▮▮▮▮ weir:format (294ms, 3a764cf6)
+▮▮▮▮ weir:test (db9cc5ba)
+                        weir:test |     Blocking waiting for file lock on package cache
+                        weir:lint |     Blocking waiting for file lock on package cache
+                      root:format | traversed 2425 files
+                      root:format | emitted 1218 files for processing
+                      root:format | formatted 1218 files (0 changed) in 3.262s
+                        weir:test |     Blocking waiting for file lock on package cache
+                        weir:lint |     Blocking waiting for file lock on package cache
+                        weir:test |     Blocking waiting for file lock on package cache
+                        weir:lint |     Blocking waiting for file lock on package cache
+                        weir:lint |     Blocking waiting for file lock on build directory
+                        weir:test |    Compiling proc-macro2 v1.0.107
+                        weir:test |    Compiling quote v1.0.47
+                        weir:test |    Compiling unicode-ident v1.0.27
+                        weir:test |    Compiling libc v0.2.191
+                        weir:test |    Compiling cfg-if v1.0.5
+                        weir:test |    Compiling version_check v0.9.5
+▮▮▮▮ root:format (5s 970ms, 6a508ef7)
+▮▮▮▮ words:format (cached, a67f7fa8)
+                       words:test | running 42 tests
+                       words:test | test tests::clean::a_secret_of_the_callers_own ... ok
+                       words:test | test tests::clean::a_known_folder_behind_a_mark ... ok
+                       words:test | test tests::clean::a_path_and_a_secret_that_nobody_named ... ok
+                       words:test | test tests::clean::a_known_folder_of_one_name ... ok
+                       words:test | test tests::clean::known_folders ... ok
+                       words:test | test tests::clean::words_that_no_round_cleans ... ok
+                       words:test | test tests::clean::words_with_nothing_to_clean ... ok
+                       words:test | test tests::find::a_digest_with_a_label_that_the_advice_names ... ok
+                       words:test | test tests::find::a_folder_of_one_name ... ok
+                       words:test | test tests::find::a_folder_wherever_it_stands ... ok
+                       words:test | test tests::find::a_mixed_run_alone ... ok
+                       words:test | test tests::find::a_place_as_a_refusal_shows_it ... ok
+                       words:test | test tests::find::a_secret_that_holds_a_time ... ok
+                       words:test | test tests::clean::many_paths_in_one_text ... ok
+                       words:test | test tests::find::blocks_of_private_keys ... ok
+                       words:test | test tests::find::form_of_the_first_secret ... ok
+                       words:test | test tests::find::line_of_a_path_and_of_a_mixed_run ... ok
+                       words:test | test tests::find::line_of_a_private_keys_block ... ok
+                       words:test | test tests::find::line_of_a_secret ... ok
+                       words:test | test tests::find::line_of_no_secret ... ok
+                       words:test | test tests::find::parts_of_a_name_in_written_words ... ok
+                       words:test | test tests::find::words_that_hold_a_path ... ok
+                       words:test | test tests::find::a_time_makes_no_secret_of_a_name ... ok
+                       words:test | test tests::find::words_that_hold_no_path ... ok
+                       words:test | test tests::find::words_that_hold_no_secret ... ok
+                       words:test | test tests::manifest::no_package ... ok
+                       words:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                       words:test | test tests::find::words_that_hold_a_secret ... ok
+                       words:test | test tests::repository::a_known_folder_of_one_name_in_a_name ... ok
+                       words:test | test tests::repository::a_name_that_holds_no_path ... ok
+                       words:test | test tests::repository::a_path_behind_two_slashes ... ok
+                       words:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                       words:test | test tests::repository::a_path_opens_a_word_of_a_name ... ok
+                       words:test | test tests::repository::a_secret_in_a_name ... ok
+                       words:test | test tests::repository::a_token_inside_a_run ... ok
+                       words:test | test tests::clean::any_name_that_holds_a_folder_of_one_name ... ok
+                       words:test | test tests::repository::a_prefix_that_opens_ordinary_words ... ok
+                       words:test | test tests::repository::the_ten_cases ... ok
+                       words:test | test tests::repository::random_keys_of_url_safe_base64 ... ok
+                       words:test | test tests::clean::any_words ... ok
+                       words:test | test tests::repository::any_name ... ok
+                       words:test | test tests::work::twice_the_words_take_twice_the_work ... ok
+                       words:test | 
+                       words:test | test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+                        weir:test |    Compiling zeroize v1.9.2
+                       words:test | Blocking waiting for file lock on build directory
+                       words:test |    Compiling weir-words v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F14/crates/weir-words)
+                       words:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.99s
+                       words:test |      Running unittests src/lib.rs (target/debug/deps/weir_words-a30b0a57cbe033a5)
+                       words:lint | Blocking waiting for file lock on build directory
+                       words:lint |     Checking weir-words v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F14/crates/weir-words)
+                       words:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.45s
+▮▮▮▮ words:test (cached, 1f6ff9d7)
+▮▮▮▮ words:lint (cached, 7857317f)
+          schema-effect:typecheck | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+             schema-effect:bundle | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+             schema-effect:bundle | 
+             schema-effect:bundle |   ../../../../../../../../../../tmp/tmp.HGbVr7QoGm/emit.mjs  232.3kb
+             schema-effect:bundle | 
+             schema-effect:bundle | ⚡ Done in 57ms
+            make-drives:typecheck | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+      schema-effect:lint-licenses | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+                        weir:test |    Compiling serde_core v1.0.229
+▮▮▮▮ schema-effect:typecheck (cached, 56b051e7)
+             schema-effect:bundle | check-bundle: ../../crates/weir-schema/emitter/emit.mjs is a fresh bundle of the emitter
+▮▮▮▮ schema-effect:bundle (cached, 1ms, cc135c98)
+▮▮▮▮ make-drives:typecheck (cached, 1ms, 0e75a645)
+      schema-effect:lint-licenses | check-licenses: each package the emitter bundles (1) has a licence on deny.toml's list
+▮▮▮▮ schema-effect:lint-licenses (cached, 9a067386)
+               schema-effect:test | ✔ writes the committed TypeScript of calls (4.499833ms)
+               schema-effect:test | ✔ writes each body as an Effect Schema (0.132792ms)
+               schema-effect:test | ✔ begins each file of calls with its comment (0.783042ms)
+               schema-effect:test | ✔ decodes each body's example and refuses each refused instance (3.126958ms)
+               schema-effect:test | ✔ writes the committed TypeScript (6.037083ms)
+               schema-effect:test | ✔ writes the type of each shared definition beside its const (1.959375ms)
+               schema-effect:test | ✔ writes each event as Events.synced (0.099042ms)
+               schema-effect:test | ✔ writes the permission map (0.356334ms)
+               schema-effect:test | ✔ writes the map of marks (0.292083ms)
+               schema-effect:test | ✔ begins each file with its comment (1.538125ms)
+               schema-effect:test | ✔ decodes each example and refuses each refused instance (4.608083ms)
+               schema-effect:test | ✔ reads each date-time as each end's check reads it (1.041417ms)
+               schema-effect:test | ✔ refuses a format it does not check (0.430417ms)
+               schema-effect:test | ✔ refuses an integer with no maximum (0.306584ms)
+               schema-effect:test | ✔ refuses an integer past what JavaScript holds (0.190667ms)
+               schema-effect:test | ✔ refuses an integer of a shared definition with no maximum, naming it (0.139125ms)
+               schema-effect:test | ℹ tests 16
+               schema-effect:test | ℹ suites 0
+               schema-effect:test | ℹ pass 16
+               schema-effect:test | ℹ fail 0
+               schema-effect:test | ℹ cancelled 0
+               schema-effect:test | ℹ skipped 0
+               schema-effect:test | ℹ todo 0
+               schema-effect:test | ℹ duration_ms 493.279917
+▮▮▮▮ schema-effect:test (cached, cd84c127)
+                        weir:test |    Compiling typenum v1.20.1
+                        weir:test |    Compiling memchr v2.8.3
+                        weir:test |    Compiling subtle v2.6.1
+                        weir:test |    Compiling itoa v1.0.18
+                        weir:test |    Compiling generic-array v0.14.7
+                        weir:test |    Compiling allocator-api2 v0.2.21
+                        weir:test |    Compiling equivalent v1.0.3
+               root:release-cases | release-cases: check-release.sh's answer holds in each of 37 cases
+                        weir:test |    Compiling syn v3.0.9
+                        weir:test |    Compiling syn v2.0.119
+▮▮▮▮ root:release-cases (4s 810ms, bbb83f5b)
+                        weir:test |    Compiling foldhash v0.2.0
+                        weir:test |    Compiling once_cell v1.21.4
+                        weir:test |    Compiling zmij v1.0.23
+                        weir:test |    Compiling hashbrown v0.17.1
+                        weir:test |    Compiling smallvec v1.16.4
+                        weir:test |    Compiling serde v1.0.229
+                        weir:test |    Compiling indexmap v2.14.2
+                        weir:test |    Compiling regex-syntax v0.8.11
+                        weir:test |    Compiling const-oid v0.9.6
+                        weir:test |    Compiling serde_derive v1.0.229
+                        weir:test |    Compiling crypto-common v0.1.7
+                        weir:test |    Compiling getrandom v0.2.17
+                        weir:test |    Compiling block-buffer v0.10.4
+                        weir:test |    Compiling serde_json v1.0.154
+                        weir:test |    Compiling digest v0.10.7
+                        weir:test |    Compiling percent-encoding v2.3.2
+                        weir:test |    Compiling getrandom v0.3.4
+                        weir:test |    Compiling pin-project-lite v0.2.18
+                        weir:test |    Compiling autocfg v1.5.1
+                        weir:test |    Compiling num-traits v0.2.19
+                        weir:test |    Compiling parking_lot_core v0.9.12
+                        weir:test |    Compiling zerocopy v0.8.63
+                        weir:test |    Compiling cpufeatures v0.2.17
+                        weir:test |    Compiling ahash v0.8.12
+                        weir:test |    Compiling sha2 v0.10.9
+                        weir:test |    Compiling rand_core v0.6.4
+                        weir:test |    Compiling aho-corasick v1.1.5
+                        weir:test |    Compiling ref-cast v1.0.27
+                        weir:test |    Compiling bytes v1.12.2
+                        weir:test |    Compiling scopeguard v1.2.0
+                        weir:test |    Compiling heck v0.5.0
+                        weir:test |    Compiling semver v1.0.28
+                        weir:test |    Compiling lock_api v0.4.14
+                        weir:test |    Compiling regex-automata v0.4.18
+                        weir:test |    Compiling ref-cast-impl v1.0.27
+                        weir:test |    Compiling synstructure v0.14.0
+                        weir:test |    Compiling errno v0.3.14
+                        weir:test |    Compiling shlex v2.0.1
+                        weir:test |    Compiling find-msvc-tools v0.1.16
+                        weir:test |    Compiling num-integer v0.1.47
+                        weir:test |    Compiling borrow-or-share v0.2.4
+                        weir:test |    Compiling cc v1.12.0
+                        weir:test |    Compiling zerofrom-derive v0.1.8
+                        weir:test |    Compiling bit-vec v0.8.0
+                        weir:test |    Compiling num-bigint v0.4.8
+                        weir:test |    Compiling bit-set v0.8.0
+                        weir:test |    Compiling signal-hook-registry v1.4.8
+                        weir:test |    Compiling regex v1.13.1
+                        weir:test |    Compiling yoke-derive v0.8.4
+                        weir:test |    Compiling tokio-macros v2.7.2
+                        weir:test |    Compiling socket2 v0.6.5
+                        weir:test |    Compiling zerofrom v0.1.8
+                        weir:test |    Compiling mio v1.2.5
+                        weir:test |    Compiling hybrid-array v0.4.15
+                        weir:test |    Compiling stable_deref_trait v1.2.1
+                        weir:test |    Compiling futures-core v0.3.34
+                        weir:test |    Compiling micromap v0.3.0
+                        weir:test |    Compiling tokio v1.54.1
+                        weir:test |    Compiling yoke v0.8.4
+                        weir:test |    Compiling num-rational v0.4.2
+                        weir:test |    Compiling num-iter v0.1.46
+                        weir:test |    Compiling num-complex v0.4.6
+                        weir:test |    Compiling bitflags v2.13.2
+                        weir:test |    Compiling num v0.4.3
+                        weir:test |    Compiling parking_lot v0.12.5
+                        weir:test |    Compiling crypto-common v0.2.2
+                        weir:test |    Compiling block-buffer v0.12.1
+                        weir:test |    Compiling rustc_version v0.4.1
+                        weir:test |    Compiling signature v2.2.0
+                        weir:test |    Compiling zerovec-derive v0.11.7
+                        weir:test |    Compiling strsim v0.11.1
+                        weir:test |    Compiling const-oid v0.10.2
+                        weir:test |    Compiling data-encoding v2.11.1
+                        weir:test |    Compiling digest v0.11.3
+                        weir:test |    Compiling curve25519-dalek v4.1.3
+                        weir:test |    Compiling fraction v0.17.0
+                        weir:test |    Compiling fluent-uri v0.4.1
+                        weir:test |    Compiling zerovec v0.11.9
+                        weir:test |    Compiling ff v0.13.1
+                        weir:test |    Compiling der v0.7.10
+                        weir:test |    Compiling displaydoc v0.2.7
+                        weir:test |    Compiling cpufeatures v0.3.1
+                        weir:test |    Compiling base64 v0.22.1
+                        weir:test |    Compiling num-cmp v0.1.0
+                        weir:test |    Compiling bytecount v0.6.9
+                        weir:test |    Compiling base16ct v0.2.0
+                        weir:test |    Compiling unicode-general-category v1.1.0
+                        weir:test |    Compiling futures-sink v0.3.34
+                        weir:test |    Compiling sec1 v0.7.3
+                        weir:test |    Compiling futures-channel v0.3.34
+                        weir:test |    Compiling group v0.13.0
+                        weir:test |    Compiling strum_macros v0.28.0
+                        weir:test |    Compiling crypto-bigint v0.5.5
+                        weir:test |    Compiling futures-macro v0.3.34
+                        weir:test |    Compiling ident_case v1.0.1
+                        weir:test |    Compiling fnv v1.0.7
+                        weir:test |    Compiling vsimd v0.8.0
+                        weir:test |    Compiling futures-io v0.3.34
+                        weir:test |    Compiling slab v0.4.12
+                        weir:test |    Compiling outref v0.5.2
+                        weir:test |    Compiling futures-task v0.3.34
+                        weir:test |    Compiling darling_core v0.20.11
+                        weir:test |    Compiling uuid-simd v0.8.0
+                        weir:test |    Compiling futures-util v0.3.34
+                        weir:test |    Compiling strum v0.28.0
+                        weir:test |    Compiling elliptic-curve v0.13.8
+                        weir:test |    Compiling ed25519 v2.2.3
+                        weir:test |    Compiling email_address v0.2.9
+                        weir:test |    Compiling hmac v0.12.1
+                        weir:test |    Compiling thiserror v2.0.21
+                        weir:test |    Compiling base64ct v1.8.3
+                        weir:test |    Compiling rfc6979 v0.4.0
+                        weir:test |    Compiling pem-rfc7468 v0.7.0
+                        weir:test |    Compiling ed25519-dalek v2.2.0
+                        weir:test |    Compiling darling_macro v0.20.11
+                        weir:test |    Compiling tinystr v0.8.5
+                        weir:test |    Compiling ring v0.17.14
+                        weir:test |    Compiling thiserror-impl v2.0.21
+                        weir:test |    Compiling inout v0.1.4
+                        weir:test |    Compiling litemap v0.8.3
+                        weir:test |    Compiling glob v0.3.4
+                        weir:test |    Compiling writeable v0.6.4
+                        weir:test |    Compiling utf_types v1.0.0
+                        weir:test |    Compiling icu_locale_core v2.4.0
+                        weir:test |    Compiling utf8_iter v1.1.0
+                        weir:test |    Compiling clang-sys v1.9.1
+                        weir:test |    Compiling cipher v0.4.4
+                        weir:test |    Compiling darling v0.20.11
+                        weir:test |    Compiling ssh-encoding v0.2.0
+                        weir:test |    Compiling ecdsa v0.16.9
+                        weir:test |    Compiling primeorder v0.13.6
+                        weir:test |    Compiling zerotrie v0.2.5
+                        weir:test |    Compiling potential_utf v0.1.6
+                        weir:test |    Compiling rustls-pki-types v1.16.0
+                        weir:test |    Compiling winnow v1.0.4
+                        weir:test |    Compiling powerfmt v0.2.1
+                        weir:test |    Compiling icu_normalizer_data v2.4.0
+                        weir:test |    Compiling num-conv v0.2.2
+                        weir:test |    Compiling icu_properties_data v2.4.0
+                        weir:test |    Compiling deranged v0.5.9
+                        weir:test |    Compiling jsonschema-value v0.60.1
+                        weir:test |    Compiling time-core v0.1.9
+                        weir:test |    Compiling time v0.3.55
+                        weir:test |    Compiling toml_parser v1.1.5+spec-1.1.0
+                        weir:test |    Compiling icu_provider v2.4.0
+                        weir:test |    Compiling icu_collections v2.4.0
+                        weir:test |    Compiling p256 v0.13.2
+                        weir:test |    Compiling derive_builder_core v0.20.2
+                        weir:test |    Compiling ssh-cipher v0.2.0
+                        weir:test |    Compiling sha2 v0.11.1
+                        weir:test |    Compiling http v1.5.0
+                        weir:test |    Compiling toml_datetime v1.1.2+spec-1.1.0
+                        weir:test |    Compiling serde_spanned v1.1.2
+                        weir:test |    Compiling getrandom v0.4.3
+                        weir:test |    Compiling untrusted v0.9.0
+                        weir:test |    Compiling toml_writer v1.1.3+spec-1.1.0
+                        weir:test |    Compiling minimal-lexical v0.2.1
+                        weir:test |    Compiling rand_core v0.10.1
+                        weir:test |    Compiling nom v7.1.3
+                        weir:test |    Compiling toml v1.1.8+spec-1.1.0
+                        weir:test |    Compiling ssh-key v0.6.7
+                        weir:test |    Compiling derive_builder_macro v0.20.2
+                        weir:test |    Compiling referencing v0.60.1
+                        weir:test |    Compiling fancy-regex v0.19.2
+                        weir:test |    Compiling strum_macros v0.27.2
+                        weir:test |    Compiling jsonschema-regex v0.60.1
+                        weir:test |    Compiling tracing-core v0.1.36
+                        weir:test |    Compiling tracing-attributes v0.1.31
+                        weir:test |    Compiling libloading v0.8.9
+                        weir:test |    Compiling log v0.4.34
+                        weir:test |    Compiling jiff-core v0.1.1
+                        weir:test |    Compiling httparse v1.10.1
+                        weir:test |    Compiling sha1_smol v1.0.1
+                        weir:test |    Compiling either v1.19.0
+                        weir:test |    Compiling bindgen v0.72.1
+                        weir:test |    Compiling rustls v0.23.46
+                        weir:test |    Compiling strum v0.27.2
+                        weir:test |    Compiling itertools v0.13.0
+                        weir:test |    Compiling uuid v1.29.3
+                        weir:test |    Compiling tracing v0.1.44
+                        weir:test |    Compiling jiff v0.2.38
+                        weir:test |    Compiling jsonschema v0.60.1
+                        weir:test |    Compiling icu_properties v2.4.0
+                        weir:test |    Compiling derive_builder v0.20.2
+                        weir:test |    Compiling icu_normalizer v2.4.0
+                        weir:test |    Compiling rustls-webpki v0.103.17
+                        weir:test |    Compiling weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-sign)
+                        weir:test |    Compiling cexpr v0.6.0
+                        weir:test |    Compiling shlex v1.3.0
+                        weir:test |    Compiling rustc-hash v2.1.3
+                        weir:test |    Compiling weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-drive-id)
+                        weir:test |    Compiling idna_adapter v1.2.2
+                        weir:test |    Compiling croner v4.0.2
+                        weir:test |    Compiling http-body v1.1.0
+                        weir:test |    Compiling vcpkg v0.2.15
+                        weir:test |    Compiling pkg-config v0.3.34
+                        weir:test |    Compiling toml_edit v0.25.18+spec-1.1.0
+                        weir:test |    Compiling weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-cadence)
+                        weir:test |    Compiling idna v1.1.0
+                        weir:test |    Compiling form_urlencoded v1.2.3
+                        weir:test |    Compiling weir-duration v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-duration)
+                        weir:test |    Compiling cfg_aliases v0.2.2
+                        weir:test |    Compiling foldhash v0.1.5
+                        weir:test |    Compiling rustix v1.1.5
+                        weir:test |    Compiling core-foundation-sys v0.8.7
+                        weir:test |    Compiling try-lock v0.2.5
+                        weir:test |    Compiling tower-service v0.3.3
+                        weir:test |    Compiling want v0.3.2
+                        weir:test |    Compiling libsqlite3-sys v0.35.0
+                        weir:test |    Compiling hashbrown v0.15.5
+                        weir:test |    Compiling weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-policy)
+                        weir:test |    Compiling url v2.5.9
+                        weir:test |    Compiling referencing v0.61.2
+                        weir:test |    Compiling proc-macro-crate v3.5.0
+                        weir:test |    Compiling fancy-regex v0.20.2
+                        weir:test |    Compiling jsonschema-regex v0.61.2
+                        weir:test |    Compiling jsonschema-value v0.61.2
+                        weir:test |    Compiling thiserror v1.0.69
+                        weir:test |    Compiling atomic-waker v1.1.2
+                        weir:test |    Compiling fastrand v2.5.0
+                        weir:test |    Compiling hyper v1.13.0
+                        weir:test |    Compiling jsonschema-macros-core v0.61.2
+                        weir:test |    Compiling weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-capture)
+                        weir:test |    Compiling hashlink v0.10.0
+                        weir:test |    Compiling security-framework-sys v2.17.0
+                        weir:test |    Compiling core-foundation v0.10.1
+                        weir:test |    Compiling tokio-rustls v0.26.6
+                        weir:test |    Compiling livestore-core v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:test |    Compiling futures-executor v0.3.34
+                        weir:test |    Compiling sync_wrapper v1.0.2
+                        weir:test |    Compiling livestore-macros v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:test |    Compiling thiserror-impl v1.0.69
+                        weir:test |    Compiling serde_derive_internals v0.29.1
+                        weir:test |    Compiling base64 v0.23.1
+                        weir:test |    Compiling ipnet v2.12.3
+                        weir:test |    Compiling tower-layer v0.3.3
+                        weir:test |    Compiling schemars v0.8.22
+                        weir:test |    Compiling fallible-streaming-iterator v0.1.9
+                        weir:test |    Compiling fallible-iterator v0.3.0
+                        weir:test |    Compiling tower v0.5.3
+                        weir:test |    Compiling hyper-util v0.1.21
+                        weir:test |    Compiling jsonschema-macros v0.61.2
+                        weir:test |    Compiling schemars_derive v0.8.22
+▮▮▮▮ weir:lint (running for 30s)
+▮▮▮▮ weir:test (running for 30s)
+                        weir:test |    Compiling livestore-schema v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:test |    Compiling futures v0.3.34
+                        weir:test |    Compiling security-framework v3.7.0
+                        weir:test |    Compiling tempfile v3.27.0
+                        weir:test |    Compiling chacha20 v0.10.2
+                        weir:test |    Compiling rusqlite v0.37.0
+                        weir:test |    Compiling webpki-roots v1.0.12
+                        weir:test |    Compiling version-ranges v0.1.3
+                        weir:test |    Compiling dyn-clone v1.0.20
+                        weir:test |    Compiling base64 v0.21.7
+                        weir:test |    Compiling jsonschema v0.61.2
+                        weir:test |    Compiling livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:test |    Compiling codespace v0.1.1
+                        weir:test |    Compiling rand v0.10.4
+                        weir:test |    Compiling rustls-platform-verifier v0.7.1
+                        weir:test |    Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-bounded)
+                        weir:test |    Compiling hyper-rustls v0.27.10
+                        weir:test |    Compiling tower-http v0.6.11
+                        weir:test |    Compiling nix v0.32.0
+                        weir:test |    Compiling http-body-util v0.1.5
+                        weir:test |    Compiling tokio-util v0.7.20
+                        weir:test |    Compiling sha1 v0.11.0
+                        weir:test |    Compiling regress v0.12.0
+                        weir:test |    Compiling utf8parse v0.2.2
+                        weir:test |    Compiling ryu-js v1.0.4
+                        weir:test |    Compiling anstyle-parse v1.0.0
+                        weir:test |    Compiling livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:test |    Compiling serde_json_canonicalizer v0.4.1
+                        weir:test |    Compiling tungstenite v0.30.0
+                        weir:test |    Compiling reqwest v0.13.5
+                        weir:test |    Compiling tlog_tiles v0.2.0
+                        weir:test |    Compiling signed_note v0.2.0
+                        weir:test |    Compiling webpki-roots v0.26.11
+                        weir:test |    Compiling nix v0.31.4
+                        weir:test |    Compiling is_terminal_polyfill v1.70.2
+                        weir:test |    Compiling colorchoice v1.0.5
+                        weir:test |    Compiling anstyle v1.0.14
+                        weir:test |    Compiling anstyle-query v1.1.5
+                        weir:test |    Compiling prettyplease v0.3.0
+                        weir:test |    Compiling weir-words v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-words)
+                        weir:test |    Compiling anstream v1.0.0
+                        weir:test |    Compiling weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-instance)
+                        weir:test |    Compiling weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-tree)
+                        weir:test |    Compiling tokio-tungstenite v0.30.0
+                        weir:test |    Compiling weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-delivery)
+                        weir:test |    Compiling backon v1.7.0
+                        weir:test |    Compiling weir-engine v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-engine)
+                        weir:test |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-pack)
+                        weir:test |    Compiling clap_lex v1.1.1
+                        weir:test |    Compiling clap_builder v4.6.7
+                        weir:test |    Compiling weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-kinds)
+                        weir:test |    Compiling weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-attach)
+                        weir:test |    Compiling process-wrap v11.0.0
+                        weir:test |    Compiling livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:test |    Compiling livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:test |    Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-branch)
+                        weir:test |    Compiling clap_derive v4.6.7
+                        weir:test |    Compiling typespace v0.1.4
+                        weir:test |    Compiling weir-decide v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-decide)
+                        weir:test |    Compiling weir-git-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-git-tree)
+                        weir:test |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir)
+                        weir:test |    Compiling clap v4.6.7
+                        weir:test |    Compiling weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-adapters)
+                        weir:test |    Compiling weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-signals)
+                        weir:test |    Compiling typify-impl v0.10.2
+                        weir:test |    Compiling typify v0.10.2
+                        weir:test |    Compiling weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-schema)
+                        weir:test |    Compiling weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-resident)
+                        weir:test |    Compiling weir-command v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-command)
+                        weir:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 51.79s
+                        weir:test |      Running tests/version.rs (target/debug/deps/version-71df0b70ed1355f3)
+                        weir:test | 
+                        weir:test | running 1 test
+                        weir:lint |     Checking cfg-if v1.0.5
+                        weir:lint |     Checking libc v0.2.191
+                        weir:lint |     Checking zeroize v1.9.2
+                        weir:lint |     Checking typenum v1.20.1
+                        weir:lint |     Checking memchr v2.8.3
+                        weir:lint |     Checking subtle v2.6.1
+                        weir:lint |     Checking itoa v1.0.18
+                        weir:lint |     Checking generic-array v0.14.7
+                        weir:lint |     Checking serde_core v1.0.229
+                        weir:lint |     Checking once_cell v1.21.4
+                        weir:lint |     Checking smallvec v1.16.4
+                        weir:lint |     Checking const-oid v0.9.6
+                        weir:lint |     Checking getrandom v0.2.17
+                        weir:lint |     Checking crypto-common v0.1.7
+                        weir:test | test the_program_names_its_tree ... ok
+                        weir:test | 
+                        weir:test | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+                        weir:test | 
+▮▮▮▮ weir:test (53s 15ms, db9cc5ba)
+                        weir:lint |     Checking allocator-api2 v0.2.21
+                        weir:lint |     Checking foldhash v0.2.0
+                        weir:lint |     Checking equivalent v1.0.3
+                        weir:lint |     Checking block-buffer v0.10.4
+                        weir:lint |     Checking zmij v1.0.23
+                        weir:lint |     Checking hashbrown v0.17.1
+                        weir:lint |     Checking digest v0.10.7
+                        weir:lint |     Checking pin-project-lite v0.2.18
+                        weir:lint |     Checking indexmap v2.14.2
+                        weir:lint |     Checking regex-syntax v0.8.11
+                        weir:lint |     Checking percent-encoding v2.3.2
+                        weir:lint |     Checking cpufeatures v0.2.17
+                        weir:lint |     Checking num-traits v0.2.19
+                        weir:lint |     Checking serde v1.0.229
+                        weir:lint |     Checking serde_json v1.0.154
+                        weir:lint |     Checking sha2 v0.10.9
+                        weir:lint |     Checking rand_core v0.6.4
+                        weir:lint |     Checking aho-corasick v1.1.5
+                        weir:lint |     Checking bytes v1.12.2
+                        weir:lint |     Checking errno v0.3.14
+                        weir:lint |     Checking regex-automata v0.4.18
+                        weir:lint |     Checking num-integer v0.1.47
+                        weir:lint |     Checking zerofrom v0.1.8
+                        weir:lint |     Checking num-bigint v0.4.8
+                        weir:lint |     Checking signal-hook-registry v1.4.8
+                        weir:lint |     Checking getrandom v0.3.4
+                        weir:lint |     Checking zerocopy v0.8.63
+                        weir:lint |     Checking regex v1.13.1
+                        weir:lint |     Checking mio v1.2.5
+                        weir:lint |     Checking socket2 v0.6.5
+                        weir:lint |     Checking hybrid-array v0.4.15
+                        weir:lint |     Checking futures-core v0.3.34
+                        weir:lint |     Checking scopeguard v1.2.0
+                        weir:lint |     Checking stable_deref_trait v1.2.1
+                        weir:lint |     Checking tokio v1.54.1
+                        weir:lint |     Checking lock_api v0.4.14
+                        weir:lint |     Checking yoke v0.8.4
+                        weir:lint |     Checking ahash v0.8.12
+                        weir:lint |     Checking num-rational v0.4.2
+                        weir:lint |     Checking num-iter v0.1.46
+                        weir:lint |     Checking num-complex v0.4.6
+                        weir:lint |     Checking parking_lot_core v0.9.12
+                        weir:lint |     Checking bitflags v2.13.2
+                        weir:lint |     Checking num v0.4.3
+                        weir:lint |     Checking parking_lot v0.12.5
+                        weir:lint |     Checking crypto-common v0.2.2
+                        weir:lint |     Checking block-buffer v0.12.1
+                        weir:lint |     Checking ref-cast v1.0.27
+                        weir:lint |     Checking signature v2.2.0
+                        weir:lint |     Checking borrow-or-share v0.2.4
+                        weir:lint |     Checking const-oid v0.10.2
+                        weir:lint |     Checking bit-vec v0.8.0
+                        weir:lint |     Checking data-encoding v2.11.1
+                        weir:lint |     Checking digest v0.11.3
+                        weir:lint |     Checking bit-set v0.8.0
+                        weir:lint |     Checking fluent-uri v0.4.1
+                        weir:lint |     Checking zerovec v0.11.9
+                        weir:lint |     Checking fraction v0.17.0
+                        weir:lint |     Checking ff v0.13.1
+                        weir:lint |     Checking der v0.7.10
+                        weir:lint |     Checking cpufeatures v0.3.1
+                        weir:lint |     Checking futures-sink v0.3.34
+                        weir:lint |     Checking micromap v0.3.0
+                        weir:lint |     Checking bytecount v0.6.9
+                        weir:lint |     Checking base64 v0.22.1
+                        weir:lint |     Checking num-cmp v0.1.0
+                        weir:lint |     Checking base16ct v0.2.0
+                        weir:lint |     Checking futures-channel v0.3.34
+                        weir:lint |     Checking group v0.13.0
+                        weir:lint |     Checking sec1 v0.7.3
+                        weir:lint |     Checking crypto-bigint v0.5.5
+                        weir:lint |     Checking slab v0.4.12
+                        weir:lint |     Checking outref v0.5.2
+                        weir:lint |     Checking vsimd v0.8.0
+                        weir:lint |     Checking futures-task v0.3.34
+                        weir:lint |     Checking futures-io v0.3.34
+                        weir:lint |     Checking elliptic-curve v0.13.8
+                        weir:lint |     Checking futures-util v0.3.34
+                        weir:lint |     Checking uuid-simd v0.8.0
+                        weir:lint |     Checking strum v0.28.0
+                        weir:lint |     Checking curve25519-dalek v4.1.3
+                        weir:lint |     Checking unicode-general-category v1.1.0
+                        weir:lint |     Checking ed25519 v2.2.3
+                        weir:lint |     Checking email_address v0.2.9
+                        weir:lint |     Checking hmac v0.12.1
+                        weir:lint |     Checking base64ct v1.8.3
+                        weir:lint |     Checking ed25519-dalek v2.2.0
+                        weir:lint |     Checking rfc6979 v0.4.0
+                        weir:lint |     Checking pem-rfc7468 v0.7.0
+                        weir:lint |     Checking tinystr v0.8.5
+                        weir:lint |     Checking inout v0.1.4
+                        weir:lint |     Checking writeable v0.6.4
+                        weir:lint |     Checking utf_types v1.0.0
+                        weir:lint |     Checking litemap v0.8.3
+                        weir:lint |     Checking cipher v0.4.4
+                        weir:lint |     Checking utf8_iter v1.1.0
+                        weir:lint |     Checking icu_locale_core v2.4.0
+                        weir:lint |     Checking thiserror v2.0.21
+                        weir:lint |     Checking ssh-encoding v0.2.0
+                        weir:lint |     Checking ecdsa v0.16.9
+                        weir:lint |     Checking primeorder v0.13.6
+                        weir:lint |     Checking potential_utf v0.1.6
+                        weir:lint |     Checking zerotrie v0.2.5
+                        weir:lint |     Checking rustls-pki-types v1.16.0
+                        weir:lint |     Checking winnow v1.0.4
+                        weir:lint |     Checking powerfmt v0.2.1
+                        weir:lint |     Checking deranged v0.5.9
+                        weir:lint |     Checking time-core v0.1.9
+                        weir:lint |     Checking num-conv v0.2.2
+                        weir:lint |     Checking icu_provider v2.4.0
+                        weir:lint |     Checking toml_parser v1.1.5+spec-1.1.0
+                        weir:lint |     Checking icu_collections v2.4.0
+                        weir:lint |     Checking time v0.3.55
+                        weir:lint |     Checking p256 v0.13.2
+                        weir:lint |     Checking ssh-cipher v0.2.0
+                        weir:lint |     Checking sha2 v0.11.1
+                        weir:lint |     Checking http v1.5.0
+                        weir:lint |     Checking serde_spanned v1.1.2
+                        weir:lint |     Checking toml_datetime v1.1.2+spec-1.1.0
+                        weir:lint |     Checking toml_writer v1.1.3+spec-1.1.0
+                        weir:lint |     Checking rand_core v0.10.1
+                        weir:lint |     Checking untrusted v0.9.0
+                        weir:lint |     Checking ring v0.17.14
+                        weir:lint |     Checking ssh-key v0.6.7
+                        weir:lint |     Checking jsonschema-value v0.60.1
+                        weir:lint |     Checking toml v1.1.8+spec-1.1.0
+                        weir:lint |     Checking icu_normalizer_data v2.4.0
+                        weir:lint |     Checking icu_properties_data v2.4.0
+                        weir:lint |     Checking referencing v0.60.1
+                        weir:lint |     Checking fancy-regex v0.19.2
+                        weir:lint |     Checking jsonschema-regex v0.60.1
+                        weir:lint |     Checking tracing-core v0.1.36
+                        weir:lint |     Checking jiff-core v0.1.1
+                        weir:lint |     Checking sha1_smol v1.0.1
+                        weir:lint |     Checking log v0.4.34
+                        weir:lint |     Checking uuid v1.29.3
+                        weir:lint |     Checking jiff v0.2.38
+                        weir:lint |     Checking tracing v0.1.44
+▮▮▮▮ weir:lint (running for 60s)
+                        weir:lint |     Checking icu_properties v2.4.0
+                        weir:lint |     Checking jsonschema v0.60.1
+                        weir:lint |     Checking strum v0.27.2
+                        weir:lint |     Checking rustls-webpki v0.103.17
+                        weir:lint |     Checking icu_normalizer v2.4.0
+                        weir:lint |     Checking weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-sign)
+                        weir:lint |     Checking derive_builder v0.20.2
+                        weir:lint |     Checking getrandom v0.4.3
+                        weir:lint |     Checking strsim v0.11.1
+                        weir:lint |     Checking croner v4.0.2
+                        weir:lint |     Checking idna_adapter v1.2.2
+                        weir:lint |     Checking rustls v0.23.46
+                        weir:lint |     Checking httparse v1.10.1
+                        weir:lint |     Checking weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-drive-id)
+                        weir:lint |     Checking http-body v1.1.0
+                        weir:lint |     Checking unicode-ident v1.0.27
+                        weir:lint |     Checking proc-macro2 v1.0.107
+                        weir:lint |     Checking weir-cadence v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-cadence)
+                        weir:lint |     Checking idna v1.1.0
+                        weir:lint |     Checking form_urlencoded v1.2.3
+                        weir:lint |     Checking core-foundation-sys v0.8.7
+                        weir:lint |     Checking try-lock v0.2.5
+                        weir:lint |     Checking tower-service v0.3.3
+                        weir:lint |     Checking weir-duration v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-duration)
+                        weir:lint |     Checking foldhash v0.1.5
+                        weir:lint |     Checking want v0.3.2
+                        weir:lint |     Checking hashbrown v0.15.5
+                        weir:lint |     Checking weir-policy v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-policy)
+                        weir:lint |     Checking url v2.5.9
+                        weir:lint |     Checking quote v1.0.47
+                        weir:lint |     Checking semver v1.0.28
+                        weir:lint |     Checking atomic-waker v1.1.2
+                        weir:lint |     Checking fastrand v2.5.0
+                        weir:lint |     Checking syn v3.0.9
+                        weir:lint |     Checking hyper v1.13.0
+                        weir:lint |     Checking weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-capture)
+                        weir:lint |     Checking libsqlite3-sys v0.35.0
+                        weir:lint |     Checking hashlink v0.10.0
+                        weir:lint |     Checking rustix v1.1.5
+                        weir:lint |     Checking core-foundation v0.10.1
+                        weir:lint |     Checking security-framework-sys v2.17.0
+                        weir:lint |     Checking tokio-rustls v0.26.6
+                        weir:lint |     Checking futures-executor v0.3.34
+                        weir:lint |     Checking livestore-core v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:lint |     Checking sync_wrapper v1.0.2
+                        weir:lint |     Checking tower-layer v0.3.3
+                        weir:lint |     Checking fallible-iterator v0.3.0
+                        weir:lint |     Checking base64 v0.23.1
+                        weir:lint |     Checking ipnet v2.12.3
+                        weir:lint |     Checking fallible-streaming-iterator v0.1.9
+                        weir:lint |     Checking tower v0.5.3
+                        weir:lint |     Checking hyper-util v0.1.21
+                        weir:lint |     Checking rusqlite v0.37.0
+                        weir:lint |     Checking livestore-schema v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:lint |     Checking futures v0.3.34
+                        weir:lint |     Checking thiserror v1.0.69
+                        weir:lint |     Checking tempfile v3.27.0
+                        weir:lint |     Checking security-framework v3.7.0
+                        weir:lint |     Checking jsonschema-value v0.61.2
+                        weir:lint |     Checking version-ranges v0.1.3
+                        weir:lint |     Checking chacha20 v0.10.2
+                        weir:lint |     Checking webpki-roots v1.0.12
+                        weir:lint |     Checking referencing v0.61.2
+                        weir:lint |     Checking fancy-regex v0.20.2
+                        weir:lint |     Checking jsonschema-regex v0.61.2
+                        weir:lint |     Checking dyn-clone v1.0.20
+                        weir:lint |     Checking base64 v0.21.7
+                        weir:lint |     Checking schemars v0.8.22
+                        weir:lint |     Checking rand v0.10.4
+                        weir:lint |     Checking codespace v0.1.1
+                        weir:lint |     Checking livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:lint |     Checking rustls-platform-verifier v0.7.1
+                        weir:lint |     Checking jsonschema v0.61.2
+                        weir:lint |     Checking weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-bounded)
+                        weir:lint |     Checking tower-http v0.6.11
+                        weir:lint |     Checking hyper-rustls v0.27.10
+                        weir:lint |     Checking http-body-util v0.1.5
+                        weir:lint |     Checking tokio-util v0.7.20
+                        weir:lint |     Checking sha1 v0.11.0
+                        weir:lint |     Checking regress v0.12.0
+                        weir:lint |     Checking utf8parse v0.2.2
+                        weir:lint |     Checking heck v0.5.0
+                        weir:lint |     Checking ryu-js v1.0.4
+                        weir:lint |     Checking anstyle-parse v1.0.0
+                        weir:lint |     Checking livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:lint |     Checking serde_json_canonicalizer v0.4.1
+                        weir:lint |     Checking tungstenite v0.30.0
+                        weir:lint |     Checking reqwest v0.13.5
+                        weir:lint |     Checking signed_note v0.2.0
+                        weir:lint |     Checking tlog_tiles v0.2.0
+                        weir:lint |     Checking webpki-roots v0.26.11
+                        weir:lint |     Checking colorchoice v1.0.5
+                        weir:lint |     Checking is_terminal_polyfill v1.70.2
+                        weir:lint |     Checking anstyle v1.0.14
+                        weir:lint |     Checking anstyle-query v1.1.5
+                        weir:lint |     Checking weir-words v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-words)
+                        weir:lint |     Checking weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-tree)
+                        weir:lint |     Checking anstream v1.0.0
+                        weir:lint |     Checking tokio-tungstenite v0.30.0
+                        weir:lint |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-instance)
+                        weir:lint |     Checking nix v0.32.0
+                        weir:lint |     Checking weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-delivery)
+                        weir:lint |     Checking backon v1.7.0
+                        weir:lint |     Checking weir-engine v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-engine)
+                        weir:lint |     Checking clap_lex v1.1.1
+                        weir:lint |    Compiling weir-pack v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-pack)
+                        weir:lint |     Checking clap_builder v4.6.7
+                        weir:lint |     Checking weir-kinds v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-kinds)
+                        weir:lint |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-attach)
+                        weir:lint |     Checking process-wrap v11.0.0
+                        weir:lint |     Checking livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:lint |     Checking nix v0.31.4
+                        weir:lint |     Checking prettyplease v0.3.0
+                        weir:lint |     Checking livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                        weir:lint |     Checking typespace v0.1.4
+                        weir:lint |     Checking weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-branch)
+                        weir:lint |    Compiling weir-git-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-git-tree)
+                        weir:lint |     Checking weir-decide v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-decide)
+                        weir:lint |     Checking clap v4.6.7
+                        weir:lint |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir)
+                        weir:lint |     Checking weir-signals v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-signals)
+                        weir:lint |     Checking typify-impl v0.10.2
+                        weir:lint |     Checking weir-adapters v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-adapters)
+                        weir:lint |     Checking typify v0.10.2
+                        weir:lint |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-resident)
+                        weir:lint |     Checking weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-schema)
+                        weir:lint |     Checking weir-command v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweir-reads-an-inboxs-gates+2F18/crates/weir-command)
+                        weir:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 13s
+▮▮▮▮ weir:lint (1m 14s 137ms, 79e00549)
+
+Tasks: 106 completed (95 cached), 1 failed
+ Time: 1m 19s 687ms
+
