@@ -160,6 +160,18 @@ A rule's item SHALL be named `<rule>-<time>`, the time the first its window name
 - **WHEN** a rule whose window is `0 0 30 2 *` makes an item at 2026-11-12T10:05:07Z
 - **THEN** the item's name ends `-20261112T100507Z`, its making
 
+### Requirement: A rule's item's name is no secret
+
+weir's search for a secret, as `clean-words` says, SHALL find none in the name of a rule's item, however long its rule's name is, unless it finds one in the rule's name itself.
+
+#### Scenario: A long rule's name
+- **WHEN** a test makes the names of items for rules whose names have 1 to 80 characters, and each form of such a name for a rule's name of 4096 characters, and hands each to the search
+- **THEN** weir finds no secret in any of them, and cleans none of them
+
+#### Scenario: Any rule's name
+- **WHEN** a property test makes the names of the items of any rule, an issuer's prefix among the parts of its name, at any time
+- **THEN** weir finds in each what it finds in the rule's name alone
+
 ### Requirement: A soak holds once its soak time has passed since its start
 
 A soak, `{ installation = "<name>", soak_time = "<span>" }`, SHALL hold from the start of that installation's soak, as the capture states it, plus its span, that time included. It SHALL hold now where that time is at or before the time given, and at that time where it is later. A soak of an installation whose soak the capture does not state SHALL hold at no time (a-soak-names-an-installation-and-a-duration-in-timber-and-weir).

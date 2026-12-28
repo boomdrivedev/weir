@@ -34,11 +34,14 @@ mod tests;
 pub enum Held {
     /// A secret by its form: an issuer's token, a private key, a JSON web
     /// token or a bearer token. An issuer's token and a JSON web token count
-    /// inside a run too, behind a `-` or a `_`, in names and in words alike.
+    /// inside a run too, behind a `-` or a `_`, in names and in words alike. A
+    /// time such as `20261119T101000Z` between two of those counts for no part
+    /// of an issuer's token.
     Secret,
     /// 32 or more letters, digits, `_` and `-` with upper case, lower case and
     /// a digit among them. An identifier, such as a digest in base64, can look
-    /// like one.
+    /// like one. The capitals of a time such as `20261119T101000Z` do not count,
+    /// so a name of small letters that ends in a time is none.
     MixedRun,
     /// A path of the computer.
     Path,
@@ -131,7 +134,8 @@ pub fn first_secret(words: &str, forms: &[SecretForm]) -> Option<(usize, SecretF
 /// - letters all small, all capitals, or up to three words that each begin with
 ///   a capital and go on small, the first of which can be small whole;
 /// - digits alone, fewer than 16;
-/// - digits with letters of one case, fewer than 16 in all.
+/// - digits with letters of one case, fewer than 16 in all;
+/// - a time such as `20261119T101000Z`.
 ///
 /// A key parted by hyphens has a part of another shape. A known form of secret
 /// is found whatever its parts are. [`INSTEAD_OF_A_MIXED_RUN`] says what to

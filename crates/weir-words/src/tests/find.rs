@@ -391,6 +391,7 @@ fn parts_of_a_name_in_written_words() {
         "00Z",
         "0f3c9a7",
         "0f3c9a7be1d24c5",
+        "20261119T101000Z",
     ] {
         assert_eq!(found(part), None, "{part}");
     }
@@ -401,6 +402,8 @@ fn parts_of_a_name_in_written_words() {
         "NotesA",
         "1234567890123456",
         "0f3c9a7be1d24c5a",
+        "20261319T101000Z",
+        "20261119T101000X",
         "Web2",
     ] {
         assert_eq!(found(part), Some((2, SecretForm::MixedRun)), "{part}");
@@ -422,5 +425,61 @@ fn a_digest_with_a_label_that_the_advice_names() {
     for label in labels {
         let digest = format!("{label}{}", mixed());
         assert_eq!(first_secret_in_written(&digest), None, "{label}");
+    }
+}
+
+/// A name that ends in a time, whole or cut, holds what it holds without it.
+#[test]
+fn a_time_makes_no_secret_of_a_name() {
+    for name in [
+        "acme-patches",
+        "the-patches-of-every-service-that-acme-runs",
+        "sk-learn-upgrades",
+        "pypi-releases",
+        "npm_releases",
+        "glpat-rotation",
+        "glpat-rotate-them-all",
+        "xapp-review-2026",
+    ] {
+        let words = format!("{name}-20261119T101000Z");
+        for end in 0..=words.len() {
+            let left = &words[..end];
+            assert_eq!(find(left), None, "{left}");
+            assert_eq!(first_secret_in_written(left), None, "{left}");
+        }
+    }
+    let words = "the-patches-of-acme-20261119T101000Z-again";
+    assert_eq!(find(words), None);
+}
+
+#[test]
+fn a_secret_that_holds_a_time() {
+    let time = "20261119T101000Z";
+    for prefix in ISSUERS {
+        let secret = token(prefix);
+        for words in [
+            format!("{secret}-{time}"),
+            format!("{time}-{secret}"),
+            format!("{prefix}{time}-{}", token("")),
+        ] {
+            assert_eq!(find(&words), Some(Held::Secret), "{words}");
+        }
+    }
+    // Capitals beside the time make a run mixed, and the time counts for its
+    // length.
+    for words in [
+        format!("{}-{time}", mixed()),
+        format!("{time}_{}", mixed()),
+        format!("aB3xK9qZLm2NpR7t-{time}"),
+        format!("aBcxKdqZLmeNpRft-{time}"),
+        // No part is a time where a letter or a digit stands right beside one,
+        // or where no clock shows it.
+        format!("the-patches-of-acme-x{time}"),
+        format!("the-patches-of-acme-{time}0"),
+        "the-patches-of-acme-20261119T251000Z".to_string(),
+    ] {
+        assert_eq!(find(&words), Some(Held::MixedRun), "{words}");
+        let written = first_secret_in_written(&words);
+        assert_eq!(written, Some((1, SecretForm::MixedRun)), "{words}");
     }
 }

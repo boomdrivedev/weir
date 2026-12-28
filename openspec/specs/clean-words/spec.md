@@ -98,6 +98,26 @@ The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHAL
 - **WHEN** a test reads each of the four prefixes with a UUID behind it, and with `lf-` and a UUID, and `sk-` with 22 characters of URL-safe base64, one of them a `-` or a `_`
 - **THEN** weir finds a secret in each
 
+### Requirement: A time inside a name is no secret
+
+In names and in words alike, a time's capitals SHALL NOT make a run mixed, neither its characters nor the mark that joins it SHALL count toward the 16 behind an issuer's prefix, and it SHALL be no piece of a token. What stands beside a time SHALL count as it does without it, and a time SHALL count for the length of a mixed run.
+
+#### Scenario: A name that ends in a time
+- **WHEN** a test reads `acme-patches`, `the-patches-of-every-service-that-acme-runs`, `sk-learn-upgrades`, `pypi-releases` and `glpat-rotation`, each with `-20261119T101000Z` behind it, whole and cut anywhere
+- **THEN** weir finds no secret in any of them
+
+#### Scenario: A secret that holds a time
+- **WHEN** a test reads each issuer's token, and a mixed run, with a time before it and with one behind it, and `aB3xK9qZLm2NpR7t-20261119T101000Z`
+- **THEN** weir finds a secret in each
+
+### Requirement: The form of a time inside a name
+
+A time SHALL be a whole part of a run between `-` and `_`, written in UTC as `YYYYMMDDTHHMMSSZ` with each number in its range, or the beginning of one, as a cut leaves it.
+
+#### Scenario: A part that is no time
+- **WHEN** a test reads `the-patches-of-acme-20261119T251000Z`, and the same name with a time that has a letter or a digit right beside it
+- **THEN** weir finds a mixed run in each
+
 ### Requirement: A labelled hash and a public key's name are no secret
 
 weir SHALL find no secret in a hash in base64 after its label, as OpenSSH, Nix and npm write one, nor in the name of a security key's public key, whole or cut.
@@ -216,10 +236,10 @@ weir's searches for a secret and for a path of the computer, and the cleaning of
 
 ### Requirement: A plain name is no secret in words that somebody wrote for others
 
-In words that somebody wrote for others alone, weir SHALL find no secret in a mixed run where each part between `-` and `_` is empty or is one of these: letters in the shape of words, digits alone, fewer than 16, or digits with letters of one case, fewer than 16 in all. weir SHALL look for every other form of secret first, whatever the parts are. Everywhere else such a run SHALL stay a mixed run.
+In words that somebody wrote for others alone, weir SHALL find no secret in a mixed run where each part between `-` and `_` is empty or is one of these: letters in the shape of words, digits alone, fewer than 16, digits with letters of one case, fewer than 16 in all, or a time such as `20261119T101000Z`. weir SHALL look for every other form of secret first, whatever the parts are. Everywhere else such a run SHALL stay a mixed run.
 
 #### Scenario: Parts that pass
-- **WHEN** a test asks for a secret in written words with a mixed run whose last part is `README`, `v2`, `27T10`, `00Z`, a commit's first 7 digits, or 15 digits
+- **WHEN** a test asks for a secret in written words with a mixed run whose last part is `README`, `v2`, `27T10`, `00Z`, `20261119T101000Z`, a commit's first 7 digits, or 15 digits
 - **THEN** weir finds none
 
 #### Scenario: Parts that do not pass

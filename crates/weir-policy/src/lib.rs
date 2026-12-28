@@ -29,6 +29,9 @@
 #![deny(missing_docs)]
 
 mod fact;
+// Off, with no caller: it is to be read when work starts, not when a batch is written.
+#[allow(dead_code)]
+mod gates;
 mod people;
 mod policy;
 mod reading;

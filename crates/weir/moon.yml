@@ -25,7 +25,7 @@ tasks:
     inputs: ['dist.sh', 'check-dist-cases.sh', 'dist-cases/**/*', '/devenv.nix', '/devenv.lock']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
-  # No layer: every branch's gate requires each by name and sends it to the pool
+  # No layer: main's gate requires each by name and sends it to the pool
   # on its own system, and dist.sh refuses any other host. The inputs are the
   # paths of weir's component in .config/timber.toml and nothing else, so only a
   # landing that changes a version builds the archives again.
