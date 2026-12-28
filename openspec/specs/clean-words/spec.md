@@ -100,7 +100,7 @@ The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHAL
 
 ### Requirement: A time inside a name is no secret
 
-A time SHALL be a whole part of a run between `-` and `_`, written in UTC as `YYYYMMDDTHHMMSSZ` with each number in its range, or the beginning of one, as a cut leaves it. In names and in words alike, a time's capitals SHALL NOT make a run mixed, neither its characters nor the mark that joins it SHALL count toward the 16 behind an issuer's prefix, and it SHALL be no piece of a token. What stands beside a time SHALL count as it does without it, and a time SHALL count for the length of a mixed run.
+In names and in words alike, a time's capitals SHALL NOT make a run mixed, neither its characters nor the mark that joins it SHALL count toward the 16 behind an issuer's prefix, and it SHALL be no piece of a token. What stands beside a time SHALL count as it does without it, and a time SHALL count for the length of a mixed run.
 
 #### Scenario: A name that ends in a time
 - **WHEN** a test reads `acme-patches`, `the-patches-of-every-service-that-acme-runs`, `sk-learn-upgrades`, `pypi-releases` and `glpat-rotation`, each with `-20261119T101000Z` behind it, whole and cut anywhere
@@ -109,6 +109,10 @@ A time SHALL be a whole part of a run between `-` and `_`, written in UTC as `YY
 #### Scenario: A secret that holds a time
 - **WHEN** a test reads each issuer's token, and a mixed run, with a time before it and with one behind it, and `aB3xK9qZLm2NpR7t-20261119T101000Z`
 - **THEN** weir finds a secret in each
+
+### Requirement: The form of a time inside a name
+
+A time SHALL be a whole part of a run between `-` and `_`, written in UTC as `YYYYMMDDTHHMMSSZ` with each number in its range, or the beginning of one, as a cut leaves it.
 
 #### Scenario: A part that is no time
 - **WHEN** a test reads `the-patches-of-acme-20261119T251000Z`, and the same name with a time that has a letter or a digit right beside it
