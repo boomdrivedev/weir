@@ -55,6 +55,8 @@ None.
 - `ledger-teams`: the pinned copy holds version 4 of the ledger; the
   opening's spoken names and makers and the reader's classes take its
   eight events; each version that the pinned copy holds is stable.
+- `sync-calls`: a host's facts stay types written by hand, held to the
+  forms' examples, now that the pinned copy holds the forms.
 
 ## Impact
 

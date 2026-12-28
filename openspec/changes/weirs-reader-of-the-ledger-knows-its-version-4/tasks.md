@@ -13,7 +13,7 @@ are written only by `weir schema gen`, never by hand.
 
 ## 1. The pin
 
-- [ ] 1.1 `devenv.yaml` pins the published schemas at
+- [x] 1.1 `devenv.yaml` pins the published schemas at
   `798835a0f216e0868badea45c47f75fe9b0fc399`, its comment saying that the
   set holds the ledger's version 4, which staging speaks and production
   does not yet, and `devenv.lock` holds it as `devenv update schemas`
@@ -21,7 +21,7 @@ are written only by `weir schema gen`, never by hand.
   passes and
   `devenv shell -- sh -c 'test -f "$WEIR_PUBLISHED_SCHEMAS/stores/ledger/v4/PlainKeyPolicyChanged.schema.json"'`
   succeeds.
-- [ ] 1.2 `crates/weir-attach/src/sync_bodies/` holds what
+- [x] 1.2 `crates/weir-attach/src/sync_bodies/` holds what
   `devenv shell -- sh -c 'cargo run -q -p weir -- schema gen "$WEIR_PUBLISHED_SCHEMAS/calls/sync" --calls --rust crates/weir-attach/src/sync_bodies'`
   writes. `tests/schema.rs`'s `the_sync_version_is_stable` lists version
   1's five bodies, `ConnectedHostsAnswer`, `HostFacts`, `LedgerSnapshot`,
@@ -35,7 +35,7 @@ are written only by `weir schema gen`, never by hand.
 
 ## 2. Version 4's events and a member's keys
 
-- [ ] 2.1 `crates/weir-ledger/src/events/` holds what
+- [x] 2.1 `crates/weir-ledger/src/events/` holds what
   `devenv shell -- sh -c 'cargo run -q -p weir -- schema gen "$WEIR_PUBLISHED_SCHEMAS/stores/ledger" --rust crates/weir-ledger/src/events'`
   writes, `v4.rs` among it. `teams.rs`'s `EVENTS` and `change_of` hold the
   eight events in the generated list's order. For this task each carries
@@ -52,7 +52,7 @@ are written only by `weir schema gen`, never by hand.
   and
   `devenv shell -- moon run ledger:test-files -- tests::events::version_4s_events`
   pass.
-- [ ] 2.2 The opening takes the eight events (design 7): `schema()`,
+- [x] 2.2 The opening takes the eight events (design 7): `schema()`,
   `MAKERS` and `IDENTIFIERS` hold them, and the docs of `spoken()` and of
   the crate say that the names are those of the pinned copy and that a
   test of its own holds its versions to stable. `tests/opening.rs`:
@@ -63,7 +63,7 @@ are written only by `weir schema gen`, never by hand.
   the three that the spec names and commits each other event's examples.
   True when
   `devenv shell -- moon run ledger:test-files -- tests::opening` passes.
-- [ ] 2.3 `v4.MemberKeyRegistered` and `v4.MemberKeyRevoked` are key
+- [x] 2.3 `v4.MemberKeyRegistered` and `v4.MemberKeyRevoked` are key
   events, read in one form with version 1's (design 2).
   `registered_message`, `holds_message` and `revoked_message` take that
   form. `tests/log.rs` builds each of the two for a test, a plain key's
@@ -72,7 +72,7 @@ are written only by `weir schema gen`, never by hand.
   version 4 key is a security key. True when
   `devenv shell -- moon run ledger:test-files -- tests::member_keys` and
   `devenv shell -- moon run ledger:test-files -- tests::examples` pass.
-- [ ] 2.4 `v4.FirstKeySigned` is a key event, checked under its own key
+- [x] 2.4 `v4.FirstKeySigned` is a key event, checked under its own key
   (design 3), by a message builder `first_key_message`. A new module
   `tests/first_key.rs` holds `a_first_key_signed_at_a_visit`,
   `a_first_key_signed_for_another_ledger`,
@@ -86,7 +86,7 @@ are written only by `weir schema gen`, never by hand.
 
 ## 3. The setting of plain keys
 
-- [ ] 3.1 `v4.PlainKeyPolicyChanged` is a key event (design 4): the key
+- [x] 3.1 `v4.PlainKeyPolicyChanged` is a key event (design 4): the key
   fold holds its `previous` to the last setting's digest, refusing a break
   with `Fault::Setting`, and its signature to a key that stands for `by`,
   by a message builder `plain_keys_message`. `Keys` takes the setting as a
@@ -100,14 +100,14 @@ are written only by `weir schema gen`, never by hand.
   `devenv shell -- moon run ledger:test-files -- tests::plain_keys` and
   `devenv shell -- moon run ledger:test-files -- tests::teams::the_readers_classes_of_events`
   pass.
-- [ ] 3.2 Only a touch signs a key event or a setting (design 5):
+- [x] 3.2 Only a touch signs a key event or a setting (design 5):
   `KeyFold::signed_by` refuses a plain key's signature, saying that no
   touch signed it, and a `possession` takes a plain key's own.
   `tests/plain_keys.rs` holds `a_plain_key_signs_a_later_key`,
   `a_plain_key_signs_the_setting` and
   `a_plain_keys_possession_that_fails`. True when
   `devenv shell -- moon run ledger:test-files -- tests::plain_keys` passes.
-- [ ] 3.3 `Keys::step` refuses a member's plain key registered while the
+- [x] 3.3 `Keys::step` refuses a member's plain key registered while the
   setting forbids it, with `Fault::PlainForbidden`, which names the key,
   the member and the setting's entry, or that no entry allows plain keys
   (design 4). `tests/plain_keys.rs` holds
@@ -115,7 +115,7 @@ are written only by `weir schema gen`, never by hand.
   `a_plain_key_registered_with_no_setting` and
   `a_plain_key_registered_after_an_entry_that_forbids_it`. True when
   `devenv shell -- moon run ledger:test-files -- tests::plain_keys` passes.
-- [ ] 3.4 `StandingKey` and `Held` hold `forbidden`, read at the entry
+- [x] 3.4 `StandingKey` and `Held` hold `forbidden`, read at the entry
   asked (design 6). `tests/plain_keys.rs` holds
   `a_plain_key_under_each_setting` and
   `a_machines_plain_key_where_plain_keys_are_forbidden`. `tests/keys.rs`'s
@@ -125,13 +125,13 @@ are written only by `weir schema gen`, never by hand.
   of keys and settings". True when
   `devenv shell -- moon run ledger:test-files -- tests::plain_keys` and
   `devenv shell -- moon run ledger:test-files -- tests::keys` pass.
-- [ ] 3.5 `Ledger::counts` answers `Counted::Forbidden` (design 6).
+- [x] 3.5 `Ledger::counts` answers `Counted::Forbidden` (design 6).
   `tests/heads.rs` holds `plain_keys_forbidden_before_the_head`,
   `plain_keys_forbidden_after_the_head`,
   `a_machines_plain_key_and_a_ledger_with_no_setting` and
   `no_head_yet_and_a_plain_key`. True when
   `devenv shell -- moon run ledger:test-files -- tests::heads` passes.
-- [ ] 3.6 The crate's docs say what the read now takes: `lib.rs`,
+- [x] 3.6 The crate's docs say what the read now takes: `lib.rs`,
   `keys.rs`, `heads.rs` and `read.rs` name the signed first key, a
   member's plain key, the setting and the touch that a key event needs,
   and `lib.rs` gives `PlainKeys` out. True when
