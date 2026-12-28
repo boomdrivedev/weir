@@ -168,7 +168,7 @@ fn conditions_on_an_event_and_on_words() {
 }
 
 /// A value of a fact, of few enough that a test often holds.
-pub(super) fn value() -> impl Strategy<Value = Toml> {
+fn value() -> impl Strategy<Value = Toml> {
     prop_oneof![
         prop::sample::select(vec!["patch", "minor"]).prop_map(Toml::from),
         (0_i64..2).prop_map(Toml::from),
@@ -176,35 +176,31 @@ pub(super) fn value() -> impl Strategy<Value = Toml> {
     ]
 }
 
-/// The facts that a generated condition tests, and that it is read over.
-const NAMES: [&str; 4] = ["level", "says", "speaker.role", "title"];
-
-/// The name of one of the facts `names` with its test, of each shape.
-fn fact_and_test(names: &'static [&'static str]) -> impl Strategy<Value = (String, Toml)> {
+/// A fact's name with its test, of each shape.
+fn fact_and_test() -> impl Strategy<Value = (String, Toml)> {
     let table = |test: &str, value: Toml| Toml::Table(Table::from_iter([(test.into(), value)]));
     (
-        prop::sample::select(names),
+        prop::sample::select(vec!["level", "says", "speaker.role", "title"]),
         prop_oneof![
             value(),
             prop::collection::vec(value(), 0..3).prop_map(Toml::Array),
             any::<bool>().prop_map(move |exists| table("exists", exists.into())),
-            prop::sample::select(vec!["PAT", "min", "else", "x"])
+            prop::sample::select(vec!["PAT", "min", "x"])
                 .prop_map(move |part| table("contains", part.into())),
         ],
     )
         .prop_map(|(name, test)| (name.to_string(), test))
 }
 
-/// A table of one to five keys, of the facts `names`, `all`, `any` and
-/// `not`.
-pub(super) fn table(names: &'static [&'static str]) -> impl Strategy<Value = Toml> {
+/// A table of one to five keys, of facts, `all`, `any` and `not`.
+fn table() -> impl Strategy<Value = Toml> {
     let of = |keys: BoxedStrategy<(String, Toml)>| {
         prop::collection::vec(keys, 1..6).prop_map(|keys| Toml::Table(Table::from_iter(keys)))
     };
-    of(fact_and_test(names).boxed()).prop_recursive(3, 24, 5, move |inner| {
+    of(fact_and_test().boxed()).prop_recursive(3, 24, 5, move |inner| {
         let list = prop::collection::vec(inner.clone(), 0..3).prop_map(Toml::Array);
         of(prop_oneof![
-            fact_and_test(names),
+            fact_and_test(),
             list.clone().prop_map(|list| ("all".to_string(), list)),
             list.prop_map(|list| ("any".to_string(), list)),
             inner.prop_map(|one| ("not".to_string(), one)),
@@ -218,9 +214,9 @@ proptest! {
     // (a-rule-over-every-input-is-one-property-test).
     #[test]
     fn several_keys_hold_together(
-        table in table(&NAMES),
+        table in table(),
         given in prop::collection::vec(
-            (prop::sample::select(&NAMES[..]), value()),
+            (prop::sample::select(vec!["level", "says", "speaker.role", "title"]), value()),
             0..5,
         ),
     ) {

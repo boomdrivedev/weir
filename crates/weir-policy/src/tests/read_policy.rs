@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use crate::{Match, Outcome, Policy, Priority, Test, Value};
+use crate::{Match, Outcome, People, Policy, Priority, Test, Value};
 use weir_cadence::Schedule;
 
 const C9: &str = include_str!("../../tests/c9.toml");
@@ -385,4 +385,18 @@ fn a_value_spelled_as_a_toml_date() {
         fact("due", Test::Is(Value::from_text("2026-11-14")))
     );
     assert!(matches!(Value::from_text("2026-11-14"), Value::Date(_)));
+}
+
+/// An inbox has no gates, so settings that hold them are refused whoever
+/// reads them (a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused).
+#[test]
+fn settings_with_gates_are_refused() {
+    let settings = format!(
+        "{C9}\n[[gates]]\nname = \"my-own-words\"\nmatch = {{ source = \"palette\" }}\npolicy = \"auto\"\n"
+    );
+    let refusal = "`gates` is not a key here";
+    let policy = Policy::read(&settings).expect_err("a refused policy");
+    assert_eq!(policy.to_string(), refusal);
+    let people = People::read(&settings).expect_err("a refused people list");
+    assert_eq!(people.to_string(), refusal);
 }
