@@ -22,7 +22,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::events::{self, v1, v2, v3, Event};
+use crate::events::{self, v1, v2, v3, v4, Event};
 use crate::heads::HeadEvent;
 use crate::keys::KeyEvent;
 use crate::read::{Fault, Unread};
@@ -128,7 +128,8 @@ pub enum Members {
 pub(crate) enum Class {
     /// A team event, which the team fold reads.
     Team,
-    /// A key event, which the key fold reads.
+    /// A key event, the setting of plain keys among them, which the key
+    /// fold reads.
     Key,
     /// A store's head, which the heads read.
     Head,
@@ -142,7 +143,7 @@ pub(crate) enum Class {
 /// fails the build here, and a test holds the table to that list, so a new
 /// event of the definition is classed before the reader builds and passes
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-pub(crate) const EVENTS: [(&str, Class); 27] = [
+pub(crate) const EVENTS: [(&str, Class); 35] = [
     (<v1::DriveStarted as Defined>::NAME, Class::Nothing),
     (<v1::FirstKeyRegistered as Defined>::NAME, Class::Key),
     (<v1::FirstRoleRegistered as Defined>::NAME, Class::Nothing),
@@ -173,6 +174,17 @@ pub(crate) const EVENTS: [(&str, Class); 27] = [
     (<v3::TeamMemberRemoved as Defined>::NAME, Class::Team),
     (<v3::TeamRemoved as Defined>::NAME, Class::Team),
     (<v3::TeamRenamed as Defined>::NAME, Class::Team),
+    (<v4::FirstKeySigned as Defined>::NAME, Class::Key),
+    (<v4::LocalDomainMade as Defined>::NAME, Class::Nothing),
+    (
+        <v4::LocalOwnerKeyRegistered as Defined>::NAME,
+        Class::Nothing,
+    ),
+    (<v4::LocalOwnerKeyRevoked as Defined>::NAME, Class::Nothing),
+    (<v4::MemberKeyRegistered as Defined>::NAME, Class::Key),
+    (<v4::MemberKeyRevoked as Defined>::NAME, Class::Key),
+    (<v4::PlainKeyPolicyChanged as Defined>::NAME, Class::Key),
+    (<v4::RoleGranted as Defined>::NAME, Class::Nothing),
 ];
 
 /// The class of the event named `name`, or none where weir's pinned
@@ -367,15 +379,21 @@ pub(crate) fn change_of(event: Event) -> Classed {
         ),
         Event::FirstKeyRegistered(first) => Classed::Key(KeyEvent::First(first)),
         Event::MemberKeyRegistered(registered) => {
-            Classed::Key(KeyEvent::MemberRegistered(registered))
+            Classed::Key(KeyEvent::MemberRegistered(registered.into()))
         }
-        Event::MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked)),
+        Event::MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked.into())),
         Event::HostKeyRegistered(registered) => Classed::Key(KeyEvent::HostRegistered(registered)),
         Event::HostKeyRevoked(revoked) => Classed::Key(KeyEvent::HostRevoked(revoked)),
         Event::MachineKeyRegistered(registered) => {
             Classed::Key(KeyEvent::MachineRegistered(registered))
         }
         Event::MachineKeyRevoked(revoked) => Classed::Key(KeyEvent::MachineRevoked(revoked)),
+        Event::FirstKeySigned(first) => Classed::Key(KeyEvent::FirstSigned(first)),
+        Event::V4MemberKeyRegistered(registered) => {
+            Classed::Key(KeyEvent::MemberRegistered(registered.into()))
+        }
+        Event::V4MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked.into())),
+        Event::PlainKeyPolicyChanged(changed) => Classed::Key(KeyEvent::PlainKeysSet(changed)),
         Event::V3HostKeyRegistered(signed) => Classed::Key(KeyEvent::HostSigned(signed)),
         Event::HeadWritten(written) => Classed::Head(HeadEvent::Written(written)),
         Event::HourlyHeadWritten(hourly) => Classed::Head(HeadEvent::Hourly(hourly)),
@@ -390,7 +408,11 @@ pub(crate) fn change_of(event: Event) -> Classed {
         | Event::DriveAccessRemoved(_)
         | Event::DriveRetired(_)
         | Event::DriveRetirementAsked(_)
-        | Event::LocalDomainJoined(_) => Classed::Nothing,
+        | Event::LocalDomainJoined(_)
+        | Event::V4LocalDomainMade(_)
+        | Event::V4LocalOwnerKeyRegistered(_)
+        | Event::V4LocalOwnerKeyRevoked(_)
+        | Event::V4RoleGranted(_) => Classed::Nothing,
     }
 }
 

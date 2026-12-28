@@ -29,7 +29,8 @@
 //! with the account's id in place of a drive's, the copy's schema of each
 //! event and no table of the ledger's, and the ledger as the cloud speaks
 //! it, each event name of the generated Rust, which a test holds to the
-//! events of the versions that the pinned copy marks stable
+//! events of the pinned copy, whose versions a test of its own holds to
+//! the mark stable
 //! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
 //! each-tool-offers-only-schema-versions-the-cloud-speaks). The tool gives
 //! its build, and `weir-resident` adds the table `build` with the build's
@@ -70,14 +71,24 @@
 //!   is checked again as every copy checks it: its principal's chain, no
 //!   key registered twice, a revocation of a key that stands, a machine
 //!   event's head, each `timber-key` signature under a key that stands for
-//!   its signer, through `weir-sign`, and a host's signed registration,
-//!   through `weir-attach`'s check of a host's statement
+//!   its signer and that a touch signs with, through `weir-sign`, a signed
+//!   first key's under that key itself over this ledger's domain, and a
+//!   host's signed registration, through `weir-attach`'s check of a host's
+//!   statement
 //!   (each-principals-key-events-form-their-own-chain,
 //!   a-key-the-ledger-has-held-is-never-registered-in-it-again,
-//!   who-signed-is-read-from-the-key).
+//!   who-signed-is-read-from-the-key,
+//!   the-cloud-writes-a-first-key-only-at-a-sign-in,
+//!   a-person-signs-each-act-with-the-key-itself).
+//! - The account's setting of persons' plain SSH keys at an entry,
+//!   [`PlainKeys`]: forbidden until an owner allows them. A member's plain
+//!   key is registered only while the setting allows it, and each answer of
+//!   a key says whether the setting forbids it there
+//!   (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
 //! - The store heads: each [`StoreHead`] as the ledger holds it, the first
 //!   one that holds an [`Act`], and whether an act's key counts for good,
-//!   [`Counted`]
+//!   [`Counted`], which a member's plain key does only where the setting
+//!   allows it
 //!   (each-store-writes-its-signed-head-into-the-ledger,
 //!   an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
 #![deny(missing_docs)]
@@ -92,7 +103,7 @@ mod read;
 mod teams;
 
 pub use heads::{Act, Counted, StoreHead};
-pub use keys::{Held, Part, Principal, StandingKey};
+pub use keys::{Held, Part, PlainKeys, Principal, StandingKey};
 pub use opening::{fields, opening, schema, spoken};
 pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, Unread, Words};
 pub use teams::{Members, Standing, Team, Teams};

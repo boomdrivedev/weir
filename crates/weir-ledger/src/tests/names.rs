@@ -99,9 +99,12 @@ fn the_code_names_no_tool_of_the_family() {
         "src/keys.rs",
         "src/heads.rs",
         "src/tests/examples.rs",
+        "src/tests/first_key.rs",
         "src/tests/heads.rs",
         "src/tests/keys.rs",
         "src/tests/log.rs",
+        "src/tests/member_keys.rs",
+        "src/tests/plain_keys.rs",
         "src/tests/stop.rs",
     ] {
         assert!(

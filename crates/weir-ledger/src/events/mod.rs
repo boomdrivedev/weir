@@ -1,10 +1,11 @@
-// Written by `weir schema gen` from versions 1, 2 and 3 of the store's schema. Do not edit it by hand.
+// Written by `weir schema gen` from versions 1, 2, 3 and 4 of the store's schema. Do not edit it by hand.
 #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
 pub mod v1;
 pub mod v2;
 pub mod v3;
+pub mod v4;
 /// The number of each version of the schema, in order.
-pub const VERSIONS: &[u32] = &[1, 2, 3];
+pub const VERSIONS: &[u32] = &[1, 2, 3, 4];
 /// The name `v<N>.<Name>` of each event or body, by version and
 /// then by name.
 pub const NAMES: &[&str] = &[
@@ -35,12 +36,21 @@ pub const NAMES: &[&str] = &[
     "v3.TeamMemberRemoved",
     "v3.TeamRemoved",
     "v3.TeamRenamed",
+    "v4.FirstKeySigned",
+    "v4.LocalDomainMade",
+    "v4.LocalOwnerKeyRegistered",
+    "v4.LocalOwnerKeyRevoked",
+    "v4.MemberKeyRegistered",
+    "v4.MemberKeyRevoked",
+    "v4.PlainKeyPolicyChanged",
+    "v4.RoleGranted",
 ];
 /// The text of each version's files.
 const SCHEMA: &[::weir_instance::Version<'static>] = &[
     v1::SCHEMA,
     v2::SCHEMA,
     v3::SCHEMA,
+    v4::SCHEMA,
 ];
 /// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one
 /// check does: every limit and format of the file, with the
@@ -95,6 +105,14 @@ pub enum Event {
     TeamMemberRemoved(v3::TeamMemberRemoved),
     TeamRemoved(v3::TeamRemoved),
     TeamRenamed(v3::TeamRenamed),
+    FirstKeySigned(v4::FirstKeySigned),
+    V4LocalDomainMade(v4::LocalDomainMade),
+    V4LocalOwnerKeyRegistered(v4::LocalOwnerKeyRegistered),
+    V4LocalOwnerKeyRevoked(v4::LocalOwnerKeyRevoked),
+    V4MemberKeyRegistered(v4::MemberKeyRegistered),
+    V4MemberKeyRevoked(v4::MemberKeyRevoked),
+    PlainKeyPolicyChanged(v4::PlainKeyPolicyChanged),
+    V4RoleGranted(v4::RoleGranted),
 }
 impl ::std::convert::From<v1::DriveStarted> for Event {
     fn from(event: v1::DriveStarted) -> Self {
@@ -231,6 +249,46 @@ impl ::std::convert::From<v3::TeamRenamed> for Event {
         Event::TeamRenamed(event)
     }
 }
+impl ::std::convert::From<v4::FirstKeySigned> for Event {
+    fn from(event: v4::FirstKeySigned) -> Self {
+        Event::FirstKeySigned(event)
+    }
+}
+impl ::std::convert::From<v4::LocalDomainMade> for Event {
+    fn from(event: v4::LocalDomainMade) -> Self {
+        Event::V4LocalDomainMade(event)
+    }
+}
+impl ::std::convert::From<v4::LocalOwnerKeyRegistered> for Event {
+    fn from(event: v4::LocalOwnerKeyRegistered) -> Self {
+        Event::V4LocalOwnerKeyRegistered(event)
+    }
+}
+impl ::std::convert::From<v4::LocalOwnerKeyRevoked> for Event {
+    fn from(event: v4::LocalOwnerKeyRevoked) -> Self {
+        Event::V4LocalOwnerKeyRevoked(event)
+    }
+}
+impl ::std::convert::From<v4::MemberKeyRegistered> for Event {
+    fn from(event: v4::MemberKeyRegistered) -> Self {
+        Event::V4MemberKeyRegistered(event)
+    }
+}
+impl ::std::convert::From<v4::MemberKeyRevoked> for Event {
+    fn from(event: v4::MemberKeyRevoked) -> Self {
+        Event::V4MemberKeyRevoked(event)
+    }
+}
+impl ::std::convert::From<v4::PlainKeyPolicyChanged> for Event {
+    fn from(event: v4::PlainKeyPolicyChanged) -> Self {
+        Event::PlainKeyPolicyChanged(event)
+    }
+}
+impl ::std::convert::From<v4::RoleGranted> for Event {
+    fn from(event: v4::RoleGranted) -> Self {
+        Event::V4RoleGranted(event)
+    }
+}
 impl Event {
     /// The name `v<N>.<Name>` of each event, by version and then by
     /// name.
@@ -265,6 +323,14 @@ impl Event {
             Event::TeamMemberRemoved(_) => "v3.TeamMemberRemoved",
             Event::TeamRemoved(_) => "v3.TeamRemoved",
             Event::TeamRenamed(_) => "v3.TeamRenamed",
+            Event::FirstKeySigned(_) => "v4.FirstKeySigned",
+            Event::V4LocalDomainMade(_) => "v4.LocalDomainMade",
+            Event::V4LocalOwnerKeyRegistered(_) => "v4.LocalOwnerKeyRegistered",
+            Event::V4LocalOwnerKeyRevoked(_) => "v4.LocalOwnerKeyRevoked",
+            Event::V4MemberKeyRegistered(_) => "v4.MemberKeyRegistered",
+            Event::V4MemberKeyRevoked(_) => "v4.MemberKeyRevoked",
+            Event::PlainKeyPolicyChanged(_) => "v4.PlainKeyPolicyChanged",
+            Event::V4RoleGranted(_) => "v4.RoleGranted",
         }
     }
     /// The number of the event's version.
@@ -297,6 +363,14 @@ impl Event {
             Event::TeamMemberRemoved(_) => 3,
             Event::TeamRemoved(_) => 3,
             Event::TeamRenamed(_) => 3,
+            Event::FirstKeySigned(_) => 4,
+            Event::V4LocalDomainMade(_) => 4,
+            Event::V4LocalOwnerKeyRegistered(_) => 4,
+            Event::V4LocalOwnerKeyRevoked(_) => 4,
+            Event::V4MemberKeyRegistered(_) => 4,
+            Event::V4MemberKeyRevoked(_) => 4,
+            Event::PlainKeyPolicyChanged(_) => 4,
+            Event::V4RoleGranted(_) => 4,
         }
     }
     /// The event's arguments, the JSON its type writes: null where
@@ -330,6 +404,14 @@ impl Event {
             Event::TeamMemberRemoved(event) => ::serde_json::to_value(event),
             Event::TeamRemoved(event) => ::serde_json::to_value(event),
             Event::TeamRenamed(event) => ::serde_json::to_value(event),
+            Event::FirstKeySigned(event) => ::serde_json::to_value(event),
+            Event::V4LocalDomainMade(event) => ::serde_json::to_value(event),
+            Event::V4LocalOwnerKeyRegistered(event) => ::serde_json::to_value(event),
+            Event::V4LocalOwnerKeyRevoked(event) => ::serde_json::to_value(event),
+            Event::V4MemberKeyRegistered(event) => ::serde_json::to_value(event),
+            Event::V4MemberKeyRevoked(event) => ::serde_json::to_value(event),
+            Event::PlainKeyPolicyChanged(event) => ::serde_json::to_value(event),
+            Event::V4RoleGranted(event) => ::serde_json::to_value(event),
         };
         written.unwrap_or(::serde_json::Value::Null)
     }
@@ -535,6 +617,46 @@ impl Event {
                     .map(Event::TeamRenamed)
                     .map_err(|_| unread())
             }
+            "v4.FirstKeySigned" => {
+                ::serde_json::from_value(args)
+                    .map(Event::FirstKeySigned)
+                    .map_err(|_| unread())
+            }
+            "v4.LocalDomainMade" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V4LocalDomainMade)
+                    .map_err(|_| unread())
+            }
+            "v4.LocalOwnerKeyRegistered" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V4LocalOwnerKeyRegistered)
+                    .map_err(|_| unread())
+            }
+            "v4.LocalOwnerKeyRevoked" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V4LocalOwnerKeyRevoked)
+                    .map_err(|_| unread())
+            }
+            "v4.MemberKeyRegistered" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V4MemberKeyRegistered)
+                    .map_err(|_| unread())
+            }
+            "v4.MemberKeyRevoked" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V4MemberKeyRevoked)
+                    .map_err(|_| unread())
+            }
+            "v4.PlainKeyPolicyChanged" => {
+                ::serde_json::from_value(args)
+                    .map(Event::PlainKeyPolicyChanged)
+                    .map_err(|_| unread())
+            }
+            "v4.RoleGranted" => {
+                ::serde_json::from_value(args)
+                    .map(Event::V4RoleGranted)
+                    .map_err(|_| unread())
+            }
             _ => {
                 Err(::weir_instance::Refused::Unknown {
                     name: name.to_string(),
@@ -646,6 +768,30 @@ impl Event {
                 ::livestore_schema::EventInput::from(event.clone())
             }
             Event::TeamRenamed(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::FirstKeySigned(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V4LocalDomainMade(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V4LocalOwnerKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V4LocalOwnerKeyRevoked(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V4MemberKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V4MemberKeyRevoked(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::PlainKeyPolicyChanged(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V4RoleGranted(event) => {
                 ::livestore_schema::EventInput::from(event.clone())
             }
         }

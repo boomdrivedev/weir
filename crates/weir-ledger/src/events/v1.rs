@@ -121,7 +121,7 @@ pub struct FirstKeyRegistered {
     #[serde(rename = "signedIn")]
     pub signed_in: ::std::string::String,
 }
-///A member's first role in the account's ledger, which the ledger's object writes at the member's own sign-in, from the role of their membership, and no client pushes: the member, the role, when the sign-in that vouches for it was made, and when it was written. It opens the member's chain of role events, and the ledger writes it only where it holds no role event of the member.
+///A member's first role in the account's ledger, which the ledger's object writes at the member's entry into the Account, whatever the age of its sign-in, from the role of their membership, and no client pushes: the member, the role, when that entry's sign-in was made, and when it was written. It opens the member's chain of role events, and the ledger writes it only where it holds no role event of the member.
 #[derive(
     ::livestore_schema::Event,
     ::serde::Deserialize,
@@ -135,9 +135,9 @@ pub struct FirstRoleRegistered {
     pub at: ::std::string::String,
     ///The member whose first role it is, who asked for it.
     pub member: Member,
-    ///The role of the member's membership at the sign-in, by its slug.
+    ///The role of the member's membership at the entry, by its slug.
     pub role: Role,
-    ///When the member's sign-in that vouches for the role was made: the role's proof.
+    ///When the sign-in of the member's entry was made.
     #[serde(rename = "signedIn")]
     pub signed_in: ::std::string::String,
 }
@@ -620,7 +620,7 @@ pub const SCHEMA: ::weir_instance::Version<'static> = ::weir_instance::Version {
         ),
         (
             "FirstRoleRegistered",
-            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"title\": \"A first role registered\",\n  \"description\": \"A member's first role in the account's ledger, which the ledger's object writes at the member's own sign-in, from the role of their membership, and no client pushes: the member, the role, when the sign-in that vouches for it was made, and when it was written. It opens the member's chain of role events, and the ledger writes it only where it holds no role event of the member.\",\n  \"x-permission\": \"boomdrive.read\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\n    \"member\",\n    \"role\",\n    \"signedIn\",\n    \"at\"\n  ],\n  \"properties\": {\n    \"member\": {\n      \"description\": \"The member whose first role it is, who asked for it.\",\n      \"$ref\": \"shared.schema.json#/$defs/member\"\n    },\n    \"role\": {\n      \"description\": \"The role of the member's membership at the sign-in, by its slug.\",\n      \"$ref\": \"shared.schema.json#/$defs/role\"\n    },\n    \"signedIn\": {\n      \"description\": \"When the member's sign-in that vouches for the role was made: the role's proof.\",\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"at\": {\n      \"description\": \"When the first role was written.\",\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    }\n  },\n  \"examples\": [\n    {\n      \"member\": \"mbr-3f2b8c1e-5d4a-4e6b-9c7d-8a1f2e3d4c5b\",\n      \"role\": \"owner\",\n      \"signedIn\": \"2026-12-12T09:28:00Z\",\n      \"at\": \"2026-12-12T09:30:00Z\"\n    },\n    {\n      \"member\": \"mbr-6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8\",\n      \"role\": \"viewer\",\n      \"signedIn\": \"2026-12-12T10:40:00Z\",\n      \"at\": \"2026-12-12T10:40:30Z\"\n    }\n  ]\n}\n",
+            "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"title\": \"A first role registered\",\n  \"description\": \"A member's first role in the account's ledger, which the ledger's object writes at the member's entry into the Account, whatever the age of its sign-in, from the role of their membership, and no client pushes: the member, the role, when that entry's sign-in was made, and when it was written. It opens the member's chain of role events, and the ledger writes it only where it holds no role event of the member.\",\n  \"x-permission\": \"boomdrive.read\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"required\": [\n    \"member\",\n    \"role\",\n    \"signedIn\",\n    \"at\"\n  ],\n  \"properties\": {\n    \"member\": {\n      \"description\": \"The member whose first role it is, who asked for it.\",\n      \"$ref\": \"shared.schema.json#/$defs/member\"\n    },\n    \"role\": {\n      \"description\": \"The role of the member's membership at the entry, by its slug.\",\n      \"$ref\": \"shared.schema.json#/$defs/role\"\n    },\n    \"signedIn\": {\n      \"description\": \"When the sign-in of the member's entry was made.\",\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    },\n    \"at\": {\n      \"description\": \"When the first role was written.\",\n      \"type\": \"string\",\n      \"format\": \"date-time\"\n    }\n  },\n  \"examples\": [\n    {\n      \"member\": \"mbr-3f2b8c1e-5d4a-4e6b-9c7d-8a1f2e3d4c5b\",\n      \"role\": \"owner\",\n      \"signedIn\": \"2026-12-12T09:28:00Z\",\n      \"at\": \"2026-12-12T09:30:00Z\"\n    },\n    {\n      \"member\": \"mbr-6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8\",\n      \"role\": \"viewer\",\n      \"signedIn\": \"2026-12-12T10:40:00Z\",\n      \"at\": \"2026-12-12T10:40:30Z\"\n    }\n  ]\n}\n",
         ),
         (
             "HeadWritten",
