@@ -19,6 +19,9 @@ mod clean;
 mod paths;
 mod secrets;
 
+use std::fmt;
+use std::ops::Range;
+
 use clean::Form;
 
 pub use clean::{clean, clean_name, Cleaned, Folder, Known};
@@ -31,11 +34,14 @@ mod tests;
 pub enum Held {
     /// A secret by its form: an issuer's token, a private key, a JSON web
     /// token or a bearer token. An issuer's token and a JSON web token count
-    /// inside a run too, behind a `-` or a `_`, in names and in words alike.
+    /// inside a run too, behind a `-` or a `_`, in names and in words alike. A
+    /// time such as `20261119T101000Z` between two of those counts for no part
+    /// of an issuer's token.
     Secret,
     /// 32 or more letters, digits, `_` and `-` with upper case, lower case and
     /// a digit among them. An identifier, such as a digest in base64, can look
-    /// like one.
+    /// like one. The capitals of a time such as `20261119T101000Z` do not count,
+    /// so a name of small letters that ends in a time is none.
     MixedRun,
     /// A path of the computer.
     Path,
@@ -58,6 +64,116 @@ pub fn holds(words: &str, held: Held) -> bool {
         Held::MixedRun => !secrets::mixed_runs(words).is_empty(),
         Held::Path => paths::open_in(words, 0, &secrets::fingerprints(words)).is_some(),
     }
+}
+
+/// The line of `words` on which the first `held` opens, counted from 1, or none
+/// where they hold none. A line ends at a line feed. A refusal can name the line
+/// to whoever wrote the words, since a number repeats no part of them
+/// (no-tool-repeats-a-secret-or-a-private-name).
+#[must_use]
+pub fn line_of(words: &str, held: Held) -> Option<usize> {
+    // The known forms are found one form after another, not by their place.
+    let opens = match held {
+        Held::Secret => first(secrets::known_forms(words)),
+        Held::MixedRun => first(secrets::mixed_runs(words)),
+        Held::Path => {
+            paths::open_in(words, 0, &secrets::fingerprints(words)).map(|path| path.span.start)
+        }
+    }?;
+    Some(line_at(words, opens))
+}
+
+/// Where the first of `found` opens.
+fn first(found: Vec<Range<usize>>) -> Option<usize> {
+    found.into_iter().map(|held| held.start).min()
+}
+
+/// The line of `words` that holds the byte `at`, counted from 1.
+fn line_at(words: &str, at: usize) -> usize {
+    1 + words[..at].matches('\n').count()
+}
+
+/// The form of a secret, whose text says it in plain words. A refusal can name
+/// the form to whoever wrote the words, so that they know what to change, since
+/// it repeats no part of them (no-tool-repeats-a-secret-or-a-private-name).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SecretForm {
+    /// A private key's block. [`Held::Secret`] counts it.
+    PrivateKey,
+    /// A token that a known opening tells: an issuer's prefix, that of a JSON
+    /// web token, or `bearer`. [`Held::Secret`] counts it.
+    Token,
+    /// A mixed run, [`Held::MixedRun`].
+    MixedRun,
+}
+
+impl fmt::Display for SecretForm {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            SecretForm::PrivateKey => "a private key",
+            SecretForm::Token => "a token with a known opening",
+            SecretForm::MixedRun => "a long run of mixed characters",
+        })
+    }
+}
+
+/// The first line of `words` on which a secret of one of `forms` opens, counted
+/// as [`line_of`] counts it, with the secret's form, or none where they hold
+/// none. Of more than one form on that line it gives the first in the order of
+/// [`SecretForm`], so a token inside a mixed run is a token.
+#[must_use]
+pub fn first_secret(words: &str, forms: &[SecretForm]) -> Option<(usize, SecretForm)> {
+    first_of(words, forms, |_| true)
+}
+
+/// The first line of `words`, which somebody wrote for others, on which a secret
+/// of any form opens, and its form, as [`first_secret`] gives them. Such words
+/// name branches and files, so a mixed run passes here where each of its parts
+/// between `-` and `_` is one of these:
+///
+/// - letters all small, all capitals, or up to three words that each begin with
+///   a capital and go on small, the first of which can be small whole;
+/// - digits alone, fewer than 16;
+/// - digits with letters of one case, fewer than 16 in all;
+/// - a time such as `20261119T101000Z`.
+///
+/// A key parted by hyphens has a part of another shape. A known form of secret
+/// is found whatever its parts are. [`INSTEAD_OF_A_MIXED_RUN`] says what to
+/// write in place of a run that is found.
+#[must_use]
+pub fn first_secret_in_written(words: &str) -> Option<(usize, SecretForm)> {
+    let forms = [
+        SecretForm::PrivateKey,
+        SecretForm::Token,
+        SecretForm::MixedRun,
+    ];
+    first_of(words, &forms, |run| !secrets::is_plain_name(run))
+}
+
+/// What a refusal can tell whoever wrote words for others to write in place of a
+/// mixed run: a document's title for its link, and a digest with its label.
+pub const INSTEAD_OF_A_MIXED_RUN: &str = secrets::INSTEAD;
+
+/// What [`first_secret`] gives, where only those mixed runs count that `counts`
+/// takes.
+fn first_of(
+    words: &str,
+    forms: &[SecretForm],
+    counts: impl Fn(&str) -> bool,
+) -> Option<(usize, SecretForm)> {
+    let lines = forms.iter().filter_map(|form| {
+        let opens = first(match form {
+            SecretForm::PrivateKey => secrets::private_keys(words),
+            SecretForm::Token => secrets::tokens(words),
+            SecretForm::MixedRun => {
+                let mut runs = secrets::mixed_runs(words);
+                runs.retain(|run| counts(&words[run.clone()]));
+                runs
+            }
+        })?;
+        Some((line_at(words, opens), *form))
+    });
+    lines.min()
 }
 
 /// Whether `words` hold `folder`, a folder's absolute path. One of two or more

@@ -98,6 +98,26 @@ The prefixes `npm_`, `hf_`, `sk-` and `pypi-` open ordinary words too. weir SHAL
 - **WHEN** a test reads each of the four prefixes with a UUID behind it, and with `lf-` and a UUID, and `sk-` with 22 characters of URL-safe base64, one of them a `-` or a `_`
 - **THEN** weir finds a secret in each
 
+### Requirement: A time inside a name is no secret
+
+In names and in words alike, a time's capitals SHALL NOT make a run mixed, neither its characters nor the mark that joins it SHALL count toward the 16 behind an issuer's prefix, and it SHALL be no piece of a token. What stands beside a time SHALL count as it does without it, and a time SHALL count for the length of a mixed run.
+
+#### Scenario: A name that ends in a time
+- **WHEN** a test reads `acme-patches`, `the-patches-of-every-service-that-acme-runs`, `sk-learn-upgrades`, `pypi-releases` and `glpat-rotation`, each with `-20261119T101000Z` behind it, whole and cut anywhere
+- **THEN** weir finds no secret in any of them
+
+#### Scenario: A secret that holds a time
+- **WHEN** a test reads each issuer's token, and a mixed run, with a time before it and with one behind it, and `aB3xK9qZLm2NpR7t-20261119T101000Z`
+- **THEN** weir finds a secret in each
+
+### Requirement: The form of a time inside a name
+
+A time SHALL be a whole part of a run between `-` and `_`, written in UTC as `YYYYMMDDTHHMMSSZ` with each number in its range, or the beginning of one, as a cut leaves it.
+
+#### Scenario: A part that is no time
+- **WHEN** a test reads `the-patches-of-acme-20261119T251000Z`, and the same name with a time that has a letter or a digit right beside it
+- **THEN** weir finds a mixed run in each
+
 ### Requirement: A labelled hash and a public key's name are no secret
 
 weir SHALL find no secret in a hash in base64 after its label, as OpenSSH, Nix and npm write one, nor in the name of a security key's public key, whole or cut.
@@ -173,3 +193,71 @@ weir SHALL find no path and no secret in words that it cleaned, nor in any begin
 #### Scenario: Words with nothing to clean
 - **WHEN** weir cleans `Milk and bread, see src/lib.rs`
 - **THEN** the words come back as they were, and weir says that they do not differ
+
+### Requirement: weir says on which line a secret opens
+
+weir SHALL give the line of words on which the first of one form of what it finds opens, counted from 1, or say that the words hold none. A line SHALL end at a line feed. The answer SHALL hold no part of the words.
+
+#### Scenario: A secret on a line
+- **WHEN** a test asks for the line of a token that stands in the first line, in the third line, in the third line of words whose lines end in a carriage return and a line feed, and in both the second and the fourth line
+- **THEN** weir gives 1, 3, 3 and 2
+
+#### Scenario: A private key's block
+- **WHEN** a test asks for the line of a secret in words whose second line begins a private key's block
+- **THEN** weir gives 2
+
+#### Scenario: No secret
+- **WHEN** a test asks for the line of a secret in words that hold a path alone
+- **THEN** weir says that they hold none
+
+### Requirement: weir says which form of secret it found
+
+weir SHALL give, of the forms of secret that a caller asks for, the first line on which one opens and which form it is, or say that the words hold none. The forms SHALL be a private key, a token with a known opening, which is an issuer's prefix, that of a JSON web token or `bearer`, and a long run of mixed characters. Where more than one opens on that line, weir SHALL give the first of them in this order. The answer SHALL hold no part of the words.
+
+#### Scenario: Each form
+- **WHEN** a test asks for every form in words that hold a token, a private key's block, and a mixed run
+- **THEN** weir gives the line and the form of each
+
+#### Scenario: A token inside a mixed run
+- **WHEN** a test asks for every form in a mixed run that ends in `-` and a token after an issuer's prefix
+- **THEN** weir gives the token
+
+#### Scenario: A form that was not asked for
+- **WHEN** a test asks for a private key and a token in words with a mixed run on the first line and a token on the second
+- **THEN** weir gives the line 2 and the token
+
+### Requirement: A search takes a time that grows with the length of the words alone
+
+weir's searches for a secret and for a path of the computer, and the cleaning of words of what they find, SHALL take a number of steps that grows with the length of the words, whatever the words hold. A search SHALL NOT read the rest of the words again for each thing that it finds or that could begin one.
+
+#### Scenario: One piece many times over
+- **WHEN** a test counts the steps of each search over 1000 and over 2000 copies of a piece, such as the dashes that begin a private key's block, those that end one, a fingerprint or a home's `~/`
+- **THEN** twice the words take about twice the steps
+
+### Requirement: A plain name is no secret in words that somebody wrote for others
+
+In words that somebody wrote for others alone, weir SHALL find no secret in a mixed run where each part between `-` and `_` is empty or is one of these: letters in the shape of words, digits alone, fewer than 16, digits with letters of one case, fewer than 16 in all, or a time such as `20261119T101000Z`. weir SHALL look for every other form of secret first, whatever the parts are. Everywhere else such a run SHALL stay a mixed run.
+
+#### Scenario: Parts that pass
+- **WHEN** a test asks for a secret in written words with a mixed run whose last part is `README`, `v2`, `27T10`, `00Z`, `20261119T101000Z`, a commit's first 7 digits, or 15 digits
+- **THEN** weir finds none
+
+#### Scenario: Parts that do not pass
+- **WHEN** a test asks the same of a run whose last part is `Web2`, 16 digits, or 16 hexadecimal digits
+- **THEN** weir finds a mixed run in each
+
+#### Scenario: A token of plain parts
+- **WHEN** a test asks the same of a run that ends in an issuer's prefix and 20 small letters
+- **THEN** weir finds the token
+
+### Requirement: The shape of words
+
+In a part of a plain name, letters SHALL have the shape of words where they are all small, all capitals, or at most three words, each a capital with one or more small letters behind it, of which the first can be small whole.
+
+#### Scenario: Words that stand together
+- **WHEN** a test asks for a secret in written words with a mixed run whose last part is `OpenSpec`, `myOpenSpec` or `OneTwoThree`
+- **THEN** weir finds none
+
+#### Scenario: Letters of another shape
+- **WHEN** a test asks the same of a run whose last part is `OneTwoThreeFour`, `aBC` or `NotesA`
+- **THEN** weir finds a mixed run in each

@@ -1,4 +1,7 @@
 //! The forms of a secret. A run is ASCII letters, digits, `_` and `-`.
+//!
+//! Each search takes a time that grows with the length of the words alone,
+//! whatever they hold: it reads no part of them again for each thing found.
 
 use std::ops::Range;
 
@@ -49,10 +52,32 @@ const LETTERS: usize = 30;
 /// The fewest characters of a mixed run.
 const MIXED: usize = 32;
 
+/// The form of a time that a name holds, in UTC, where each `0` is any digit.
+const TIME: &str = "00000000T000000Z";
+
+/// Where each two digits of [`TIME`] behind its year stand, with the least and
+/// the most that they can be: the month, the day, the hour, the minute and the
+/// second.
+const TIMES: [(usize, &str, &str); 5] = [
+    (4, "01", "12"),
+    (6, "01", "31"),
+    (9, "00", "23"),
+    (11, "00", "59"),
+    (13, "00", "59"),
+];
+
+/// The most words that stand together in one part of a plain name, as in
+/// `OpenSpec`.
+const JOINED: usize = 3;
+
+/// What to write in place of a mixed run, in words that somebody writes for
+/// others. The labels are those of [`LABELS`].
+pub(crate) const INSTEAD: &str = "for a link that opens a document, write the document's title; for a digest in base64, write its label before it: `SHA256:`, `sha256:`, `sha256-`, `sha384-` or `sha512-`";
+
 /// The label of each fingerprint, with the most characters after it: the hash
 /// in base64 with its padding. A colon parts it as OpenSSH writes one, and a
 /// hyphen as Nix and npm do.
-const LABELS: [(&str, usize); 5] = [
+pub(crate) const LABELS: [(&str, usize); 5] = [
     ("SHA256:", 44),
     ("sha256:", 44),
     ("sha256-", 44),
@@ -72,10 +97,19 @@ fn in_run(byte: u8) -> bool {
 
 /// How many bytes from `at` on `held` takes.
 fn length(words: &str, at: usize, held: impl Fn(u8) -> bool) -> usize {
-    words.as_bytes()[at..]
-        .iter()
-        .take_while(|byte| held(**byte))
-        .count()
+    let bytes = words.as_bytes()[at..].iter();
+    let long = bytes.take_while(|byte| held(**byte)).count();
+    works(long + 1);
+    long
+}
+
+/// Counts `steps` of a search's work, for the tests that hold the work to the
+/// length of the words. Outside of them it does nothing.
+pub(crate) fn works(steps: usize) {
+    #[cfg(test)]
+    WORK.with(|count| count.set(count.get() + steps));
+    #[cfg(not(test))]
+    let _ = steps;
 }
 
 /// Whether `before` ends in a mark whose last character is a letter and that is
@@ -90,7 +124,11 @@ pub(crate) fn ends_a_mark(before: &str) -> bool {
     }
     before
         .strip_suffix(|last: char| last.is_ascii_alphabetic())
-        .map(|code| code.trim_end_matches(|c: char| c.is_ascii_digit() || ";:?".contains(c)))
+        .map(|code| {
+            let rest = code.trim_end_matches(|c: char| c.is_ascii_digit() || ";:?".contains(c));
+            works(code.len() - rest.len() + 1);
+            rest
+        })
         .and_then(|code| code.strip_suffix('['))
         .is_some_and(|code| ESCAPES.iter().any(|escape| code.ends_with(escape)))
 }
@@ -119,7 +157,14 @@ fn runs(words: &str) -> Vec<Range<usize>> {
 /// Where `words` hold a secret by a form other than the mixed run.
 pub(crate) fn known_forms(words: &str) -> Vec<Range<usize>> {
     let mut found = private_keys(words);
-    found.extend(bearer_tokens(words));
+    found.extend(tokens(words));
+    found
+}
+
+/// Where `words` hold a token that a known opening tells: an issuer's prefix,
+/// that of a JSON web token, or `bearer`.
+pub(crate) fn tokens(words: &str) -> Vec<Range<usize>> {
+    let mut found = bearer_tokens(words);
     for run in runs(words) {
         found.extend(issuers_tokens(words, &run));
         let mut starts = starts(words, &run);
@@ -180,7 +225,7 @@ fn issuers_token(words: &str, start: usize) -> Option<Range<usize>> {
     let to_end = |from: usize| from..from + length(words, from, in_run);
     if let Some(from) = after_prefix(words, start, &PREFIXES) {
         let token = to_end(from);
-        return (token.len() >= TOKEN).then_some(start..token.end);
+        return (length_but_times(&words[token.clone()]) >= TOKEN).then_some(start..token.end);
     }
     let token = to_end(after_prefix(words, start, &WORDS_TOO)?);
     let rest = &words[token.clone()];
@@ -188,12 +233,46 @@ fn issuers_token(words: &str, start: usize) -> Option<Range<usize>> {
     (short_key || has_a_piece(rest) || has_a_uuid(rest)).then_some(start..token.end)
 }
 
-/// Whether `run` holds an upper case letter, a lower case letter and a digit.
+/// The parts of `run` between its `-` and `_`.
+fn parts(run: &str) -> impl Iterator<Item = &str> {
+    run.split(['-', '_'])
+}
+
+/// Whether `part` is a time as [`TIME`] writes it, or the beginning of one, as
+/// a cut leaves it. The name of a piece of work can end in such a time, so the
+/// time makes no secret of the name. What stands beside it counts as ever.
+fn is_time(part: &str) -> bool {
+    let formed = part.len() <= TIME.len()
+        && part.bytes().zip(TIME.bytes()).all(|(byte, form)| {
+            if form == b'0' {
+                byte.is_ascii_digit()
+            } else {
+                byte == form
+            }
+        });
+    formed
+        && TIMES.iter().all(|(at, least, most)| {
+            let two = part.get(*at..at + 2);
+            two.is_none_or(|two| (*least..=*most).contains(&two))
+        })
+}
+
+/// How many characters `run` has without its times: those of its other parts,
+/// and one mark between each two of these. The mark that joins a time to a name
+/// counts no more than the time does.
+fn length_but_times(run: &str) -> usize {
+    let others = parts(run).filter(|part| !part.is_empty() && !is_time(part));
+    let long: usize = others.map(|part| part.len() + 1).sum();
+    long.saturating_sub(1)
+}
+
+/// Whether `run` holds an upper case letter that is no part of a time, a lower
+/// case letter and a digit.
 fn is_mixed(run: &str) -> bool {
+    let capital = |part: &str| part.bytes().any(|byte| byte.is_ascii_uppercase());
+    let capital = parts(run).any(|part| capital(part) && !is_time(part));
     let run = run.as_bytes();
-    run.iter().any(u8::is_ascii_uppercase)
-        && run.iter().any(u8::is_ascii_lowercase)
-        && run.iter().any(u8::is_ascii_digit)
+    capital && run.iter().any(u8::is_ascii_lowercase) && run.iter().any(u8::is_ascii_digit)
 }
 
 /// Whether a UUID stands anywhere in `run`, whatever stands beside it.
@@ -220,11 +299,12 @@ fn has_a_uuid(run: &str) -> bool {
 }
 
 /// Whether a piece of `run` between its `-` and `_` is as long as a token: one
-/// with a digit, which the words of a name have not, or a longer one without.
+/// with a digit, which the words of a name have not, or a longer one without. A
+/// time is no such piece.
 fn has_a_piece(run: &str) -> bool {
-    run.split(['-', '_']).any(|piece| {
+    parts(run).any(|piece| {
         let digit = piece.bytes().any(|byte| byte.is_ascii_digit());
-        piece.len() >= if digit { TOKEN } else { LETTERS }
+        piece.len() >= if digit { TOKEN } else { LETTERS } && !is_time(piece)
     })
 }
 
@@ -263,34 +343,51 @@ fn bearer_tokens(words: &str) -> Vec<Range<usize>> {
     found
 }
 
-/// Each private key's block, to its end line or to the end of the words.
-fn private_keys(words: &str) -> Vec<Range<usize>> {
+/// Each private key's block, to its end line or to the end of the words. One
+/// pass finds them all: a line that begins or ends a block opens with dashes
+/// and names a private key behind them, so the pass keeps only whether it
+/// stands behind such dashes, and in which block.
+pub(crate) fn private_keys(words: &str) -> Vec<Range<usize>> {
     const BEGIN: &str = "-----BEGIN ";
     const END: &str = "-----END ";
     /// What ends such a line, in PEM and in OpenPGP.
     const KEYS: [&str; 2] = ["PRIVATE KEY-----", "PRIVATE KEY BLOCK-----"];
-    /// The end of the line of `words` that opens with a dash line at `from`,
-    /// where the line names a private key.
-    fn named(words: &str, from: usize) -> Option<usize> {
-        let line = words[from..].lines().next()?;
-        let ends = KEYS.iter();
-        ends.filter_map(|key| line.find(key).map(|at| from + at + key.len()))
-            .min()
-    }
+    let bytes = words.as_bytes();
     let mut found = Vec::new();
+    // Where the block that the pass is in begins.
+    let mut block = None;
+    // Where the first dashes of the line stand that can begin a block, or end
+    // the one that the pass is in.
+    let mut dashes = None;
     let mut at = 0;
-    while let Some(begin) = words[at..].find(BEGIN).map(|begin| at + begin) {
-        let Some(after) = named(words, begin + BEGIN.len()) else {
-            at = begin + BEGIN.len();
+    while at < bytes.len() {
+        works(1);
+        let opens = |mark: &str| bytes[at..].starts_with(mark.as_bytes());
+        let Some(from) = dashes else {
+            if opens(if block.is_some() { END } else { BEGIN }) {
+                dashes = Some(at);
+            }
+            at += 1;
             continue;
         };
-        let end = words[after..]
-            .match_indices(END)
-            .find_map(|(end, _)| named(words, after + end + END.len()))
-            .unwrap_or(words.len());
-        found.push(begin..end);
-        at = end;
+        if let Some(key) = KEYS.iter().find(|key| opens(key)) {
+            at += key.len();
+            dashes = None;
+            block = match block {
+                Some(begin) => {
+                    found.push(begin..at);
+                    None
+                }
+                None => Some(from),
+            };
+            continue;
+        }
+        if bytes[at] == b'\n' {
+            dashes = None;
+        }
+        at += 1;
     }
+    found.extend(block.map(|begin| begin..words.len()));
     found
 }
 
@@ -303,16 +400,66 @@ pub(crate) fn mixed_runs(words: &str) -> Vec<Range<usize>> {
             let run = &words[run.clone()];
             run.len() >= MIXED && is_mixed(run)
         })
-        .filter(|run| {
-            !public
-                .iter()
-                .any(|held| held.start <= run.start && run.end <= held.end)
-        })
+        .filter(|run| !is_within(run, &public))
         .collect()
 }
 
-/// Each fingerprint of `words`, its label among it. A value after a label that
-/// is longer than the label's hash is none.
+/// Whether `run` is a plain name, such as a branch's or a file's: each of its
+/// parts between `-` and `_` is of words, a number or a time.
+pub(crate) fn is_plain_name(run: &str) -> bool {
+    parts(run).all(is_plain)
+}
+
+/// Whether `part` has the shape of words, of a number or of a time: letters
+/// that [`are_words`] takes, a whole time ([`is_time`]), or fewer than
+/// [`TOKEN`] characters with a digit among them and letters of one case at
+/// most, as in `v2`, `27T10` or a short commit. A part with nothing in it, as
+/// between two hyphens, is plain.
+fn is_plain(part: &str) -> bool {
+    let bytes = part.as_bytes();
+    if bytes.iter().any(u8::is_ascii_digit) {
+        let small = bytes.iter().any(u8::is_ascii_lowercase);
+        let capital = bytes.iter().any(u8::is_ascii_uppercase);
+        return is_time(part) || bytes.len() < TOKEN && !(small && capital);
+    }
+    are_words(bytes)
+}
+
+/// Whether `letters` are all small, all capitals, or at most [`JOINED`] words,
+/// each a capital with small letters behind it, but the first, which can be
+/// small. Without this shape hundreds of times as many random keys would pass.
+fn are_words(letters: &[u8]) -> bool {
+    if !letters.iter().any(u8::is_ascii_lowercase) {
+        return true;
+    }
+    let small = |at: usize| letters.get(at).is_some_and(u8::is_ascii_lowercase);
+    let mut words = usize::from(small(0));
+    for (at, letter) in letters.iter().enumerate() {
+        if letter.is_ascii_uppercase() {
+            words += 1;
+            if !small(at + 1) {
+                return false;
+            }
+        }
+    }
+    words <= JOINED
+}
+
+/// Whether `span` stands whole in one of `public`, the [`fingerprints`] of the
+/// same words. Of two of those the later one ends later too, so only the last
+/// that opens at `span` or before it can hold it.
+pub(crate) fn is_within(span: &Range<usize>, public: &[Range<usize>]) -> bool {
+    let before = public.partition_point(|held| {
+        works(1);
+        held.start <= span.start
+    });
+    public[..before]
+        .last()
+        .is_some_and(|held| span.end <= held.end)
+}
+
+/// Each fingerprint of `words`, its label among it, in the order in which they
+/// stand. A value after a label that is longer than the label's hash is none.
 pub(crate) fn fingerprints(words: &str) -> Vec<Range<usize>> {
     #[cfg(test)]
     SEARCHES.with(|count| count.set(count.get() + 1));
@@ -332,6 +479,8 @@ pub(crate) fn fingerprints(words: &str) -> Vec<Range<usize>> {
             }
         }
     }
+    // They were found one label after another.
+    found.sort_unstable_by_key(|held| held.start);
     found
 }
 
@@ -339,4 +488,6 @@ pub(crate) fn fingerprints(words: &str) -> Vec<Range<usize>> {
 thread_local! {
     /// How often this thread searched words for fingerprints.
     pub(crate) static SEARCHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The steps of this thread's searches, as [`works`] counts them.
+    pub(crate) static WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

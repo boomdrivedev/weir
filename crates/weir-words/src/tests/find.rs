@@ -1,8 +1,11 @@
 //! What the patterns find.
 
 use super::{mixed, pgp_key, private_key, token, web_token};
-use crate::secrets::known_forms;
-use crate::{find, holds, holds_folder, shown_place, Held};
+use crate::secrets::{known_forms, private_keys};
+use crate::{
+    find, first_secret, first_secret_in_written, holds, holds_folder, line_of, shown_place, Held,
+    SecretForm,
+};
 
 /// What opens each issuer's token.
 const ISSUERS: [&str; 23] = [
@@ -284,4 +287,199 @@ fn a_mixed_run_alone() {
         assert!(holds(&all, held), "{held:?}");
     }
     assert_eq!(find(&all), Some(Held::Secret));
+}
+
+#[test]
+fn line_of_a_secret() {
+    let token = token("ghp_");
+    for (words, line) in [
+        (format!("key={token}\nmilk"), 1),
+        (format!("milk\n\nkey={token}"), 3),
+        (format!("milk\r\n\r\nkey={token}\r\n"), 3),
+        (format!("milk\n{token}\nmilk\n{token}"), 2),
+        // The forms are not found in the order in which they stand.
+        (format!("{token}\n{}", private_key("", true)), 1),
+    ] {
+        assert_eq!(line_of(&words, Held::Secret), Some(line), "{words:?}");
+    }
+}
+
+#[test]
+fn line_of_a_private_keys_block() {
+    let words = format!("milk\n{}", private_key("", true));
+    assert_eq!(line_of(&words, Held::Secret), Some(2));
+}
+
+#[test]
+fn line_of_no_secret() {
+    assert_eq!(line_of("milk\n/etc/hosts", Held::Secret), None);
+}
+
+#[test]
+fn line_of_a_path_and_of_a_mixed_run() {
+    let words = format!("{}\n{}\n/etc/hosts", token("ghp_"), mixed());
+    assert_eq!(line_of(&words, Held::MixedRun), Some(2));
+    assert_eq!(line_of(&words, Held::Path), Some(3));
+}
+
+#[test]
+fn form_of_the_first_secret() {
+    use SecretForm::{MixedRun, PrivateKey, Token};
+    let all = [MixedRun, Token, PrivateKey];
+    let (token, key) = (token("ghp_"), private_key("", true));
+    for (words, found) in [
+        (format!("milk\nkey={token}"), (2, Token)),
+        (format!("see {}", web_token()), (1, Token)),
+        (format!("{key}\n{token}"), (1, PrivateKey)),
+        (format!("milk\n{}\n{token}", mixed()), (2, MixedRun)),
+        // The run opens before the token that it holds.
+        (format!("{}-{token}", mixed()), (1, Token)),
+    ] {
+        assert_eq!(first_secret(&words, &all), Some(found), "{words:?}");
+    }
+    let words = format!("{}\n{token}", mixed());
+    assert_eq!(first_secret(&words, &[PrivateKey, Token]), Some((2, Token)));
+    assert_eq!(first_secret(&words, &[PrivateKey]), None);
+    assert_eq!(first_secret("milk\n/etc/hosts", &all), None);
+}
+
+/// `<` stands for the dashes that begin a block, `>` for those that end one,
+/// and `#` for the name of a private key.
+#[test]
+fn blocks_of_private_keys() {
+    let spell = |form: &str| {
+        form.replace('<', "-----BEGIN ")
+            .replace('>', "-----END ")
+            .replace('#', &["PRIVATE ", "KEY-----"].concat())
+    };
+    for (form, blocks) in [
+        ("a <#\nx\n># b", vec!["<#\nx\n>#"]),
+        ("<#x >#<#y >#z", vec!["<#x >#", "<#y >#"]),
+        ("<#<# >#", vec!["<#<# >#"]),
+        ("< x < y# >#", vec!["< x < y# >#"]),
+        ("<# > x\n# >#", vec!["<# > x\n# >#"]),
+        ("<# x\n> y", vec!["<# x\n> y"]),
+        ("< x\n# >#", vec![]),
+        ("># #", vec![]),
+    ] {
+        let words = spell(form);
+        let found = private_keys(&words);
+        let found: Vec<&str> = found.iter().map(|block| &words[block.clone()]).collect();
+        let blocks: Vec<String> = blocks.into_iter().map(spell).collect();
+        assert_eq!(found, blocks, "{form}");
+    }
+}
+
+/// Each part stands in a run that is mixed and otherwise plain.
+#[test]
+fn parts_of_a_name_in_written_words() {
+    let found = |part: &str| {
+        let words = format!("milk\nAcme-the-notes-of-a-long-day-2026-{part}");
+        assert!(holds(&words, Held::MixedRun), "{part}");
+        first_secret_in_written(&words)
+    };
+    for part in [
+        "",
+        "internationalization",
+        "README",
+        "OpenSpec",
+        "myOpenSpec",
+        "OneTwoThree",
+        "123456789012345",
+        "v2",
+        "27T10",
+        "00Z",
+        "0f3c9a7",
+        "0f3c9a7be1d24c5",
+        "20261119T101000Z",
+    ] {
+        assert_eq!(found(part), None, "{part}");
+    }
+    for part in [
+        "OneTwoThreeFour",
+        "oneTwoThreeFour",
+        "aBC",
+        "NotesA",
+        "1234567890123456",
+        "0f3c9a7be1d24c5a",
+        "20261319T101000Z",
+        "20261119T101000X",
+        "Web2",
+    ] {
+        assert_eq!(found(part), Some((2, SecretForm::MixedRun)), "{part}");
+    }
+    // A known form is found though each of its parts is plain.
+    let token = format!("ghp_{}", "abcdefghijklmnopqrst");
+    assert_eq!(found(&token), Some((2, SecretForm::Token)));
+}
+
+/// Each label that the words name makes a digest pass.
+#[test]
+fn a_digest_with_a_label_that_the_advice_names() {
+    let labels: Vec<&str> = crate::INSTEAD_OF_A_MIXED_RUN
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .collect();
+    assert_eq!(labels.len(), crate::secrets::LABELS.len());
+    for label in labels {
+        let digest = format!("{label}{}", mixed());
+        assert_eq!(first_secret_in_written(&digest), None, "{label}");
+    }
+}
+
+/// A name that ends in a time, whole or cut, holds what it holds without it.
+#[test]
+fn a_time_makes_no_secret_of_a_name() {
+    for name in [
+        "acme-patches",
+        "the-patches-of-every-service-that-acme-runs",
+        "sk-learn-upgrades",
+        "pypi-releases",
+        "npm_releases",
+        "glpat-rotation",
+        "glpat-rotate-them-all",
+        "xapp-review-2026",
+    ] {
+        let words = format!("{name}-20261119T101000Z");
+        for end in 0..=words.len() {
+            let left = &words[..end];
+            assert_eq!(find(left), None, "{left}");
+            assert_eq!(first_secret_in_written(left), None, "{left}");
+        }
+    }
+    let words = "the-patches-of-acme-20261119T101000Z-again";
+    assert_eq!(find(words), None);
+}
+
+#[test]
+fn a_secret_that_holds_a_time() {
+    let time = "20261119T101000Z";
+    for prefix in ISSUERS {
+        let secret = token(prefix);
+        for words in [
+            format!("{secret}-{time}"),
+            format!("{time}-{secret}"),
+            format!("{prefix}{time}-{}", token("")),
+        ] {
+            assert_eq!(find(&words), Some(Held::Secret), "{words}");
+        }
+    }
+    // Capitals beside the time make a run mixed, and the time counts for its
+    // length.
+    for words in [
+        format!("{}-{time}", mixed()),
+        format!("{time}_{}", mixed()),
+        format!("aB3xK9qZLm2NpR7t-{time}"),
+        format!("aBcxKdqZLmeNpRft-{time}"),
+        // No part is a time where a letter or a digit stands right beside one,
+        // or where no clock shows it.
+        format!("the-patches-of-acme-x{time}"),
+        format!("the-patches-of-acme-{time}0"),
+        "the-patches-of-acme-20261119T251000Z".to_string(),
+    ] {
+        assert_eq!(find(&words), Some(Held::MixedRun), "{words}");
+        let written = first_secret_in_written(&words);
+        assert_eq!(written, Some((1, SecretForm::MixedRun)), "{words}");
+    }
 }

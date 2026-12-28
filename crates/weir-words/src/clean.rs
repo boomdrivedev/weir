@@ -215,12 +215,12 @@ fn without_paths(words: &str, form: Form) -> String {
     let mut at = 0;
     while let Some(open) = open_in(at) {
         cleaned.push_str(&words[at..open.span.start]);
-        let (stand_in, end) = match open.home {
-            0 => (PATH, open.span.end),
-            home => (Folder::Home.stand_in(), open.span.start + home),
-        };
-        cleaned.push_str(stand_in);
-        at = end;
+        cleaned.push_str(if open.home {
+            Folder::Home.stand_in()
+        } else {
+            PATH
+        });
+        at = open.span.end;
     }
     cleaned.push_str(&words[at..]);
     cleaned

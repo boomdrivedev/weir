@@ -1,6 +1,7 @@
 //! The forms of a path of the computer: each opens a word. The wide form is
 //! for ordinary words, and the narrow one for a name out of a repository, in
-//! which a slash is mostly no path of a computer.
+//! which a slash is mostly no path of a computer. Each search takes a time that
+//! grows with the length of the words alone, as those of a secret do.
 
 use std::ops::Range;
 
@@ -10,11 +11,28 @@ use crate::secrets;
 /// A path of the computer in words.
 #[derive(Debug)]
 pub(crate) struct Open {
-    /// Where the path stands, to the end of its word.
+    /// Where the path stands, to the end of its word, or its `~` alone where
+    /// that is the reader's own home.
     pub span: Range<usize>,
-    /// The length of the `~` that opens it, where it is of the reader's own
-    /// home.
-    pub home: usize,
+    /// Whether it opens with the `~` of the reader's own home.
+    pub home: bool,
+}
+
+impl Open {
+    /// The path that opens `words` at `at` with `first`, where `home` is the
+    /// length of the `~` of the reader's own home. The word behind such a `~`
+    /// is not read here, since it can hold the next path.
+    fn new(words: &str, at: usize, first: char, home: usize) -> Open {
+        let end = match home {
+            // A `file:` address holds a colon of its own.
+            0 => end(words, at, if "/~".contains(first) { 1 } else { 6 }),
+            home => at + home,
+        };
+        Open {
+            span: at..end,
+            home: home > 0,
+        }
+    }
 }
 
 /// The folders in the root folder of a computer. After a mark that ordinary
@@ -50,10 +68,7 @@ pub(crate) fn open_in_name(name: &str, from: usize) -> Option<Open> {
             '~' => home(&whole[1..]),
             _ => is_file_address(whole).then_some(0),
         }?;
-        opens_in_name(&name[..at]).then(|| Open {
-            span: at..end(name, at, if "/~".contains(first) { 1 } else { 6 }),
-            home,
-        })
+        opens_in_name(&name[..at]).then(|| Open::new(name, at, first, home))
     })
 }
 
@@ -102,12 +117,8 @@ pub(crate) fn open_in(words: &str, from: usize, public: &[Range<usize>]) -> Opti
         let at = from + at;
         let home = opens(words, at, first)?;
         // A hash can hold a slash, but no folder of a computer behind it.
-        let hash = public.iter().any(|held| held.contains(&at)) && !opens_at_a_root(&words[at..]);
-        (!hash).then(|| Open {
-            // A `file:` address holds a colon of its own.
-            span: at..end(words, at, if "/~".contains(first) { 1 } else { 6 }),
-            home,
-        })
+        let hash = secrets::is_within(&(at..at + 1), public) && !opens_at_a_root(&words[at..]);
+        (!hash).then(|| Open::new(words, at, first, home))
     })
 }
 
@@ -203,6 +214,7 @@ pub(crate) fn end(words: &str, at: usize, from: usize) -> usize {
     let long = whole[from..]
         .find(|c: char| c.is_whitespace() || c.is_control() || "\"'`<>|;,:()[]{}".contains(c))
         .map_or(whole.len(), |long| from + long);
+    secrets::works(long);
     let kept = whole[..long].trim_end_matches(['.', '!', '?']).len();
     at + kept.max(from)
 }

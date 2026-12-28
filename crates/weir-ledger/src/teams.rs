@@ -22,7 +22,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::events::{v1, v2, v3, Event};
+use crate::events::{self, v1, v2, v3, Event};
 use crate::heads::HeadEvent;
 use crate::keys::KeyEvent;
 use crate::read::{Fault, Unread};
@@ -30,6 +30,7 @@ use livestore_schema::Event as Defined;
 use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
+use weir_resident::check::HeldCheckers;
 
 /// The account's teams, read from the team events of the copy's log and
 /// found in order, from which the teams that stand at any moment are
@@ -254,9 +255,10 @@ impl TeamFold {
 
 impl Teams {
     /// The teams of the team events `entries`, each `(number, name, args)`
-    /// in the log's order: each read through the generated `Event::read`,
-    /// without each property that its version lacks and with the rest held
-    /// to the version's check, and folded in order. An entry of an event
+    /// in the log's order: each read through the generated `Event::read_by`,
+    /// by checkers that the fold builds once for each event kind and then
+    /// lets go, without each property that its version lacks and with the
+    /// rest held to the version's check, and folded in order. An entry of an event
     /// that is no team event is passed over. It computes no digest: the
     /// digests of [`Ledger::read`](crate::Ledger::read) are of the event as
     /// the log holds it. It refuses the whole copy with
@@ -272,6 +274,14 @@ impl Teams {
     where
         I: IntoIterator<Item = (i64, String, Value)>,
     {
+        Teams::fold_by(entries, &HeldCheckers::new(events::checker))
+    }
+
+    /// [`Teams::fold`], by the checkers that `checkers` hold.
+    pub(crate) fn fold_by<I>(entries: I, checkers: &HeldCheckers) -> Result<Teams, Unread>
+    where
+        I: IntoIterator<Item = (i64, String, Value)>,
+    {
         let mut fold = TeamFold::default();
         for (number, name, args) in entries {
             let unread = |why: Fault| Unread::Entry {
@@ -279,8 +289,8 @@ impl Teams {
                 event: name.clone(),
                 why,
             };
-            let event =
-                Event::read(&name, args).map_err(|refused| unread(Fault::Refused(refused)))?;
+            let event = Event::read_by(&name, args, checkers)
+                .map_err(|refused| unread(Fault::Refused(refused)))?;
             let Classed::Team(at, change) = change_of(event) else {
                 continue;
             };

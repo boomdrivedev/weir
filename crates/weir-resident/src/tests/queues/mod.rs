@@ -18,16 +18,16 @@ use livestore_schema::{
     Column, EventInput, MaterializeError, Schema, SchemaBuilder, SqlStatement, SqlValue, Table,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::json;
 use time::OffsetDateTime;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::{Origin, SyncToken};
-use weir_instance::Refused;
+use weir_instance::{Checker, Refused};
 
-use super::{build, folders, Asked};
+use super::{build, checker_of, folders, Asked};
 use crate::check::Spoken;
 use crate::children::Halt;
 use crate::kit::{Cloud, Kit};
@@ -170,21 +170,17 @@ fn here(thing: &str) -> bool {
     thing.starts_with("here")
 }
 
-/// The tests' check: it refuses a step of the kind `unfit`.
-fn check(name: &str, args: &Value) -> Result<(), Refused> {
-    if name == "v1.Stepped" && args["kind"] != "unfit" {
-        return Ok(());
-    }
-    Err(Refused::Unknown {
-        name: name.to_string(),
-    })
+/// The tests' builder of checkers: that of a step refuses the kind `unfit`.
+fn checker(name: &str) -> Result<Checker, Refused> {
+    let file = r#"{ "properties": { "kind": { "not": { "const": "unfit" } } } }"#;
+    checker_of("Stepped", file, name)
 }
 
 /// The tests' store as the cloud speaks it.
 fn spoken() -> Spoken {
     Spoken {
         names: &["v1.Stepped"],
-        check,
+        checker,
         makers: &[],
     }
 }

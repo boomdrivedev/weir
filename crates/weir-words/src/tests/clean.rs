@@ -196,6 +196,9 @@ fn piece() -> impl Strategy<Value = String> {
         "**~/x".to_string(),
         "**~bo/x".to_string(),
         "//Users/bo/x".to_string(),
+        "20261119T101000Z".to_string(),
+        "glpat-rotation-20261119T101000Z".to_string(),
+        "the-patches-of-acme-20261119T101000Z".to_string(),
         format!("\\{}", token("npm_")),
         format!("\\{}", token("rk_live_")),
     ]);

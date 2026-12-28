@@ -34,6 +34,7 @@ pub(crate) const KIND_FIELDS: &[&str] = &[
     "title",
     "label",
     "branch",
+    "starts_unready",
     "lands",
     "lands_as",
     "landing_fix",
@@ -107,6 +108,11 @@ pub struct StatechartKind {
     /// The prefix of its places' branches; the kind's name when left out,
     /// as a simple kind's.
     pub branch: String,
+    /// Whether its first stage starts in a place that could not be made
+    /// ready; false when left out, as a simple kind's. Starting the stage
+    /// is the reader's
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+    pub starts_unready: bool,
     /// Whether its work is submitted; false when left out.
     pub lands: bool,
     /// What its merges land as, as a simple kind's: one word of ASCII
@@ -138,7 +144,7 @@ pub struct StatechartKind {
     /// as `stages.test`.
     pub params: BTreeMap<String, Params>,
     /// Every key of the kind the format does not name, unread and as
-    /// written, `agents` and `starts_unready` among them
+    /// written, `agents` among them
     /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     pub sections: Table,
 }
@@ -252,11 +258,12 @@ impl fmt::Display for Join {
 /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 ///
 /// The walk names its problems in one order: the kind's `version`,
-/// `branch`, `title`, `label`, `lands` and `lands_as`, its regions in name order, then
-/// its `landing_fix`, `max_landing_fixes` and `change_reader`. In a region, its key, its
-/// `initial`'s shape and its states in name order; in a state, its key,
-/// `final`, `decision`, `entry`, `exit`, `machine`, `params`, `enter`, its
-/// own regions and its transitions in order. Once a region's states are
+/// `branch`, `title`, `label`, `starts_unready`, `lands` and `lands_as`, its
+/// regions in name order, then its `landing_fix`, `max_landing_fixes` and
+/// `change_reader`. In a region, its key, its `initial`'s shape and its
+/// states in name order; in a state, its key, `final`, `decision`, `entry`,
+/// `exit`, `machine`, `params`, `enter`, its own regions and its transitions
+/// in order. Once a region's states are
 /// read, its `initial`, each transition's `to` and each state's
 /// `params.on_fail` are checked against them, in state order.
 pub(crate) fn read_statechart_kind(
@@ -273,6 +280,7 @@ pub(crate) fn read_statechart_kind(
     let branch = read_branch(name, kind, at, walk.problems);
     let title = walk.title(kind, at);
     let label = walk.label(kind, at);
+    let starts_unready = boolean(kind, "starts_unready", at, walk.problems);
     let before = walk.problems.len();
     let lands = boolean(kind, "lands", at, walk.problems);
     let lands_read = (walk.problems.len() == before).then_some(lands);
@@ -304,6 +312,7 @@ pub(crate) fn read_statechart_kind(
         title,
         label,
         branch,
+        starts_unready,
         lands,
         lands_as,
         landing_fix,

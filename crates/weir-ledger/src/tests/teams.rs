@@ -3,12 +3,14 @@
 //! entries built in the test (ledger-teams).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use livestore_schema::Event as Defined;
 use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_instance::Refused;
+use weir_instance::{Checker, Refused};
+use weir_resident::check::HeldCheckers;
 
 use super::{at, ledger_schema, made, member, of_member, removed, renamed, team};
 use crate::events::{self, v3};
@@ -312,6 +314,38 @@ fn an_event_that_fails_its_check() {
     let words = refusal.to_string();
     let event = format!("`{}`", <v3::TeamMade as Defined>::NAME);
     assert!(words.contains("`1`") && words.contains(&event), "{words}");
+}
+
+#[test]
+fn a_fold_names_the_refused_entry() {
+    let (name, mut bad) = add(1, &member(3), "11:00");
+    bad["member"] = "mbr-XYZ".into();
+    let why = Fault::Refused(events::check(name, &bad).unwrap_err());
+    let refusal = refusal(vec![
+        make(1, "release", "09:00"),
+        add(1, &member(2), "10:00"),
+        (name, bad),
+        add(1, &member(4), "12:00"),
+    ]);
+    assert_refused(&refusal, 3, name, &why, &[&why.to_string()]);
+}
+
+#[test]
+fn a_fold_of_many_entries_builds_two_checkers() {
+    static BUILT: AtomicUsize = AtomicUsize::new(0);
+    fn counted(name: &str) -> Result<Checker, Refused> {
+        BUILT.fetch_add(1, Ordering::SeqCst);
+        events::checker(name)
+    }
+    let members: Vec<String> = (1..40).map(member).collect();
+    let mut events = vec![make(1, "release", "09:00")];
+    events.extend(members.iter().map(|member| add(1, member, "10:00")));
+    let teams = Teams::fold_by(entries(events), &HeldCheckers::new(counted)).unwrap();
+    assert_eq!(BUILT.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        teams.now().members("release"),
+        Members::Members(members.into_iter().collect())
+    );
 }
 
 #[test]

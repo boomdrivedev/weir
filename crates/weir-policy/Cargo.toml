@@ -28,6 +28,8 @@ jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 # Generates the inputs of the crate's property tests
 # (a-rule-over-every-input-is-one-property-test).
 proptest.workspace = true
+# The one search for a secret, which finds none in a name that this crate makes.
+weir-words = { path = "../weir-words" }
 
 [lib]
 doctest = false
