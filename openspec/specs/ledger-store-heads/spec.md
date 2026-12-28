@@ -15,19 +15,11 @@ weir SHALL read each `v1.HeadWritten` and `v1.HourlyHeadWritten` under the last 
 
 ### Requirement: The first head that holds an act
 
-weir SHALL answer the head that holds an act, asked by its store, its drive and its number in that store, and by its host for the drive `local`. The answer SHALL be the first entry whose head of that store and drive, and of that host for `local`, has a size of at least the act's number and is of the store's own tree. The ledger holds no store's tree, so the caller SHALL answer whether the act's store has the head's root at the head's size, and weir SHALL ask it of each head that reaches the act, in the ledger's order, until one is the store's own. Where the caller cannot tell, weir SHALL give the caller's error and no answer. An act's number is 1 or more, and no head SHALL hold the number 0. Where no head under the last head taken holds it, the answer SHALL say so.
+weir SHALL answer the head that holds an act, asked by its store, its drive and its number in that store, and by its host for the drive `local`. The answer SHALL be the first entry whose head of that store and drive, and of that host for `local`, has a size of at least the act's number and is of the store's own tree. An act's number is 1 or more, and no head SHALL hold the number 0. Where no head holds the act, the answer SHALL say so.
 
 #### Scenario: A head that holds an act
 - **WHEN** the copy is the one of "A store's two heads", and the act numbered 7 of `notes` of D is asked
 - **THEN** the head that holds it is the one of entry 5, at size 9, with its root and its checkpoint
-
-#### Scenario: A head of another tree than the store's
-- **WHEN** the copy is the one of "A store's two heads", the act numbered 2 of `notes` of D is asked, and its store answers that the head of entry 3 is not of its own tree and that the head of entry 5 is
-- **THEN** the head that holds it is the one of entry 5
-
-#### Scenario: A store that cannot tell its tree
-- **WHEN** a head reaches the act, and the act's store cannot be read
-- **THEN** weir gives the caller's error, and no answer of the act
 
 #### Scenario: An act that no head holds yet
 - **WHEN** the copy is the one of "A store's two heads", and the act numbered 12 of `notes` of D is asked
@@ -40,6 +32,18 @@ weir SHALL answer the head that holds an act, asked by its store, its drive and 
 #### Scenario: A host's own store
 - **WHEN** a `v1.HeadWritten` of `notes` of the drive `local` by the host H1 at size 4 is under the head, and the act numbered 2 of `notes` of `local` on the host H2 is asked
 - **THEN** the answer is that no head holds it
+
+### Requirement: The caller answers which heads are of the store's own tree
+
+The ledger holds no store's tree, so the caller SHALL answer whether the act's store, as it lies now, has a head's root at the head's size. weir SHALL ask it of each head that reaches the act, in the ledger's order, until one is the store's own. Where the caller cannot tell, weir SHALL give the caller's error and no answer.
+
+#### Scenario: A head of another tree than the store's
+- **WHEN** the copy is the one of "A store's two heads", the act numbered 2 of `notes` of D is asked, and its store answers that the head of entry 3 is not of its own tree and that the head of entry 5 is
+- **THEN** the head that holds it is the one of entry 5
+
+#### Scenario: A store that cannot tell its tree
+- **WHEN** a head reaches the act, and the act's store cannot be read
+- **THEN** weir gives the caller's error, and no answer of the act
 
 ### Requirement: An act's key counts for good once its head is in the ledger
 
