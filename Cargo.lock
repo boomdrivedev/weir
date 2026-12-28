@@ -3861,6 +3861,7 @@ dependencies = [
  "toml",
  "weir-cadence",
  "weir-duration",
+ "weir-words",
 ]
 
 [[package]]

@@ -28,6 +28,7 @@ fn twice_the_words_take_twice_the_work() {
         "ya29.".to_string(),
         "sk-a_".to_string(),
         format!("{}-", token("ghp_")),
+        "20261119T101000Z-".to_string(),
         "0;".to_string(),
         "0;0m".to_string(),
         "SHA256:/a ".to_string(),

@@ -52,6 +52,20 @@ const LETTERS: usize = 30;
 /// The fewest characters of a mixed run.
 const MIXED: usize = 32;
 
+/// The form of a time that a name holds, in UTC, where each `0` is any digit.
+const TIME: &str = "00000000T000000Z";
+
+/// Where each two digits of [`TIME`] behind its year stand, with the least and
+/// the most that they can be: the month, the day, the hour, the minute and the
+/// second.
+const TIMES: [(usize, &str, &str); 5] = [
+    (4, "01", "12"),
+    (6, "01", "31"),
+    (9, "00", "23"),
+    (11, "00", "59"),
+    (13, "00", "59"),
+];
+
 /// The most words that stand together in one part of a plain name, as in
 /// `OpenSpec`.
 const JOINED: usize = 3;
@@ -211,7 +225,7 @@ fn issuers_token(words: &str, start: usize) -> Option<Range<usize>> {
     let to_end = |from: usize| from..from + length(words, from, in_run);
     if let Some(from) = after_prefix(words, start, &PREFIXES) {
         let token = to_end(from);
-        return (token.len() >= TOKEN).then_some(start..token.end);
+        return (length_but_times(&words[token.clone()]) >= TOKEN).then_some(start..token.end);
     }
     let token = to_end(after_prefix(words, start, &WORDS_TOO)?);
     let rest = &words[token.clone()];
@@ -219,12 +233,46 @@ fn issuers_token(words: &str, start: usize) -> Option<Range<usize>> {
     (short_key || has_a_piece(rest) || has_a_uuid(rest)).then_some(start..token.end)
 }
 
-/// Whether `run` holds an upper case letter, a lower case letter and a digit.
+/// The parts of `run` between its `-` and `_`.
+fn parts(run: &str) -> impl Iterator<Item = &str> {
+    run.split(['-', '_'])
+}
+
+/// Whether `part` is a time as [`TIME`] writes it, or the beginning of one, as
+/// a cut leaves it. The name of a piece of work can end in such a time, so the
+/// time makes no secret of the name. What stands beside it counts as ever.
+fn is_time(part: &str) -> bool {
+    let formed = part.len() <= TIME.len()
+        && part.bytes().zip(TIME.bytes()).all(|(byte, form)| {
+            if form == b'0' {
+                byte.is_ascii_digit()
+            } else {
+                byte == form
+            }
+        });
+    formed
+        && TIMES.iter().all(|(at, least, most)| {
+            let two = part.get(*at..at + 2);
+            two.is_none_or(|two| (*least..=*most).contains(&two))
+        })
+}
+
+/// How many characters `run` has without its times: those of its other parts,
+/// and one mark between each two of these. The mark that joins a time to a name
+/// counts no more than the time does.
+fn length_but_times(run: &str) -> usize {
+    let others = parts(run).filter(|part| !part.is_empty() && !is_time(part));
+    let long: usize = others.map(|part| part.len() + 1).sum();
+    long.saturating_sub(1)
+}
+
+/// Whether `run` holds an upper case letter that is no part of a time, a lower
+/// case letter and a digit.
 fn is_mixed(run: &str) -> bool {
+    let capital = |part: &str| part.bytes().any(|byte| byte.is_ascii_uppercase());
+    let capital = parts(run).any(|part| capital(part) && !is_time(part));
     let run = run.as_bytes();
-    run.iter().any(u8::is_ascii_uppercase)
-        && run.iter().any(u8::is_ascii_lowercase)
-        && run.iter().any(u8::is_ascii_digit)
+    capital && run.iter().any(u8::is_ascii_lowercase) && run.iter().any(u8::is_ascii_digit)
 }
 
 /// Whether a UUID stands anywhere in `run`, whatever stands beside it.
@@ -251,11 +299,12 @@ fn has_a_uuid(run: &str) -> bool {
 }
 
 /// Whether a piece of `run` between its `-` and `_` is as long as a token: one
-/// with a digit, which the words of a name have not, or a longer one without.
+/// with a digit, which the words of a name have not, or a longer one without. A
+/// time is no such piece.
 fn has_a_piece(run: &str) -> bool {
-    run.split(['-', '_']).any(|piece| {
+    parts(run).any(|piece| {
         let digit = piece.bytes().any(|byte| byte.is_ascii_digit());
-        piece.len() >= if digit { TOKEN } else { LETTERS }
+        piece.len() >= if digit { TOKEN } else { LETTERS } && !is_time(piece)
     })
 }
 
@@ -358,19 +407,20 @@ pub(crate) fn mixed_runs(words: &str) -> Vec<Range<usize>> {
 /// Whether `run` is a plain name, such as a branch's or a file's: each of its
 /// parts between `-` and `_` is of words, a number or a time.
 pub(crate) fn is_plain_name(run: &str) -> bool {
-    run.split(['-', '_']).all(is_plain)
+    parts(run).all(is_plain)
 }
 
 /// Whether `part` has the shape of words, of a number or of a time: letters
-/// that [`are_words`] takes, or fewer than [`TOKEN`] characters with a digit
-/// among them and letters of one case at most, as in `v2`, `27T10` or a short
-/// commit. A part with nothing in it, as between two hyphens, is plain.
+/// that [`are_words`] takes, a whole time ([`is_time`]), or fewer than
+/// [`TOKEN`] characters with a digit among them and letters of one case at
+/// most, as in `v2`, `27T10` or a short commit. A part with nothing in it, as
+/// between two hyphens, is plain.
 fn is_plain(part: &str) -> bool {
     let bytes = part.as_bytes();
     if bytes.iter().any(u8::is_ascii_digit) {
         let small = bytes.iter().any(u8::is_ascii_lowercase);
         let capital = bytes.iter().any(u8::is_ascii_uppercase);
-        return bytes.len() < TOKEN && !(small && capital);
+        return is_time(part) || bytes.len() < TOKEN && !(small && capital);
     }
     are_words(bytes)
 }
