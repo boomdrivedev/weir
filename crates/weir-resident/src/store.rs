@@ -2374,9 +2374,14 @@ impl OpenStore {
         Ok(restored::head(&self.history()?))
     }
 
-    /// The store's history, as [`OpenStore::head`] reads it, its events as
-    /// the tree's crate reads an event.
-    pub(crate) fn history(&self) -> Result<Vec<weir_tree::Event>, ReadError> {
+    /// The store's history, as [`OpenStore::head`] reads it, in the log's
+    /// order, its events as the tree's crate reads an event. A store with no
+    /// backend gives every event of its log, and no signature of a cloud's
+    /// proves one: its reader proves each by what the event itself holds.
+    ///
+    /// A store that is shut refuses with [`ReadError::Shut`], and a log that
+    /// SQLite cannot read with [`ReadError::Log`], each naming the store.
+    pub fn history(&self) -> Result<Vec<weir_tree::Event>, ReadError> {
         let until = match &self.health {
             Some(sources) => {
                 u64::try_from(sources.states.borrow().upstream_head.global).unwrap_or_default()

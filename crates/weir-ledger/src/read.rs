@@ -1,12 +1,20 @@
 //! The one read of an account's ledger copy, bounded by the last head that
-//! the copy took (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//! the copy took, and of a computer's own ledger, proved by its owner's
+//! signatures (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
 //! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
 //! a-key-event-counts-only-with-its-domains-proof).
 //!
 //! [`Ledger::read`] takes these steps, each answer of a later step resting
 //! on the earlier:
 //!
-//! 1. A copy with no backend answers that it has none, [`Unread::NoBackend`].
+//! 1. A copy with no backend answers that it has none, [`Unread::NoBackend`],
+//!    but for a computer's own ledger, the store of
+//!    [`LOCAL`](crate::LOCAL) whose first entry makes a local domain. Its
+//!    owner's signatures prove its entries, so it is read from its first
+//!    entry to its last with no head of a cloud, and any entry that no key
+//!    that stood for the owner there signed refuses the read, naming its
+//!    number (a-key-event-counts-only-with-its-domains-proof,
+//!    a-local-trust-domain-holds-one-person-its-owner).
 //! 2. It reads the copy's events under its last head taken through
 //!    weir-resident, which holds them to the head's root again: a copy that
 //!    has taken no head answers behind, [`Unread::NoHead`], and
@@ -49,6 +57,7 @@ use crate::heads::{Act, Counted, StoreHead};
 use crate::keys::{
     is_members_plain, Entry, Held, KeyFold, Part, PlainKeys, Principal, StandingKey,
 };
+use crate::local;
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
@@ -109,6 +118,19 @@ pub enum At {
     Head,
 }
 
+/// Which kind of trust domain's ledger was read, and so whose word its
+/// answers go by, as a tool can say to a person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustDomain {
+    /// An account's: the head that the account's cloud signed proves each
+    /// entry.
+    Account,
+    /// A computer's own, with no cloud: the signatures of its one person, its
+    /// owner, prove each entry. Nothing outside the computer signs its head,
+    /// which is the size and the root of the entries that it holds.
+    Local,
+}
+
 /// An answer of the read, which names the head that it was read up to, and
 /// the stop where the answer needs an entry at or past it
 /// (a-gate-check-fails-what-it-cannot-read).
@@ -117,6 +139,8 @@ pub struct Answer<T> {
     /// The answer, of the entries that it is asked of, and before the stop
     /// where there is one.
     pub value: T,
+    /// Which kind of trust domain's ledger it was read from.
+    pub trust: TrustDomain,
     /// The head that the read counted up to.
     pub head: HeadAt,
     /// The stop, where the answer needs an entry at or past it, so that it
@@ -152,7 +176,8 @@ impl std::error::Error for Behind {}
 #[derive(Debug)]
 pub enum Unread {
     /// The copy has no backend, so it has taken no head and syncs no event
-    /// that a head proves.
+    /// that a head proves, and it is no computer's own ledger, which its
+    /// owner's signatures would prove.
     NoBackend {
         /// The copy's store id.
         store: String,
@@ -356,6 +381,15 @@ pub enum Fault {
         /// Why it fails.
         why: String,
     },
+    /// An entry of a local domain's ledger of a kind that no signature of
+    /// its owner proves.
+    Unproved,
+    /// An entry of a local domain's ledger that does not come straight after
+    /// the one before it.
+    Place {
+        /// The number of the entry before it.
+        last: u64,
+    },
     /// A key whose OpenSSH line does not read.
     KeyLine {
         /// The line, as the event holds it.
@@ -437,6 +471,10 @@ impl fmt::Display for Fault {
                 write!(f, "its removal by the member `{by}` is unsigned")
             }
             Fault::Statement { why } => write!(f, "its statement fails: {why}"),
+            Fault::Unproved => write!(f, "no signature of the domain's owner proves it"),
+            Fault::Place { last } => {
+                write!(f, "it does not come straight after the entry {last}")
+            }
             Fault::KeyLine { line, why } => write!(f, "its key `{line}` does not read: {why}"),
         }
     }
@@ -448,6 +486,7 @@ impl fmt::Display for Fault {
 /// may move on after it (no-crate-keeps-state-or-outlives-its-call).
 #[derive(Debug, Clone)]
 pub struct Ledger {
+    trust: TrustDomain,
     head: HeadAt,
     stop: Option<Stop>,
     domain: Option<String>,
@@ -490,22 +529,29 @@ impl Ledger {
         checkers: &HeldCheckers,
     ) -> Result<Ledger, Unread> {
         let store = copy.id().to_string();
-        if *copy.backend() == Backend::None {
-            return Err(Unread::NoBackend { store });
-        }
-        let under = match copy.under_ledger_head(words.head()) {
-            Ok(Some(under)) => under,
-            Ok(None) => return Err(Unread::NoHead { store }),
-            Err(error) => return Err(Unread::Head(error)),
+        let (trust, head, events) = if *copy.backend() == Backend::None {
+            match local::entries(copy) {
+                Ok(Some((head, events))) => (TrustDomain::Local, head, events),
+                Ok(None) => return Err(Unread::NoBackend { store }),
+                Err(error) => return Err(Unread::Head(error)),
+            }
+        } else {
+            match copy.under_ledger_head(words.head()) {
+                Ok(Some(under)) => (TrustDomain::Account, under.head.at(), under.events),
+                Ok(None) => return Err(Unread::NoHead { store }),
+                Err(error) => return Err(Unread::Head(error)),
+            }
         };
-        let head = under.head.at();
-        let domain = under.events.first().map(digest_of);
+        let domain = events.first().map(digest_of);
         let mut teams = TeamFold::default();
-        let mut keys = KeyFold::default();
+        let mut keys = match (trust, &domain) {
+            (TrustDomain::Local, Some(domain)) => KeyFold::local(domain),
+            _ => KeyFold::default(),
+        };
         let mut heads = Vec::new();
-        let mut digests: Vec<String> = Vec::with_capacity(under.events.len());
+        let mut digests: Vec<String> = Vec::with_capacity(events.len());
         let mut stop = None;
-        for event in under.events {
+        for event in events {
             if class_of(&event.name).is_none() {
                 stop = Some(Stop {
                     number: event.number,
@@ -519,27 +565,35 @@ impl Ledger {
                 event: event.name.clone(),
                 why,
             };
+            if trust == TrustDomain::Local {
+                local::follows(&event, digests.len()).map_err(unread)?;
+            }
             let digest = digest_of(&event);
             let read = Event::read_by(&event.name, event.args.clone(), checkers)
                 .map_err(|refused| unread(Fault::Refused(refused)))?;
+            let entry = Entry {
+                number: event.number,
+                digest: &digest,
+                before: &digests,
+                domain: domain.as_deref().unwrap_or_default(),
+                calls: words.calls(),
+            };
             match change_of(read) {
-                Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
-                Classed::Key(key) => {
-                    let entry = Entry {
-                        number: event.number,
-                        digest: &digest,
-                        before: &digests,
-                        domain: domain.as_deref().unwrap_or_default(),
-                        calls: words.calls(),
-                    };
+                Classed::Domain(change) if trust == TrustDomain::Local => {
+                    keys.domain_event(&entry, change).map_err(unread)?;
+                }
+                Classed::Key(key) if trust == TrustDomain::Account || key.is_machines() => {
                     keys.event(&entry, key).map_err(unread)?;
                 }
+                _ if trust == TrustDomain::Local => return Err(unread(Fault::Unproved)),
+                Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
                 Classed::Head(written) => heads.push(StoreHead::of(event.number, written)),
-                Classed::Nothing => {}
+                Classed::Key(_) | Classed::Domain(_) | Classed::Nothing => {}
             }
             digests.push(digest);
         }
         Ok(Ledger {
+            trust,
             head,
             stop,
             domain,
@@ -547,6 +601,20 @@ impl Ledger {
             keys,
             heads,
         })
+    }
+
+    /// Which kind of trust domain's ledger was read, an account's or a
+    /// computer's own.
+    pub fn trust(&self) -> TrustDomain {
+        self.trust
+    }
+
+    /// The owner of a computer's own ledger, whose id is the domain's
+    /// digest, or none for an account's ledger, which names no one person.
+    pub fn owner(&self) -> Option<Principal> {
+        self.keys
+            .owner()
+            .map(|owner| Principal::Member(owner.to_string()))
     }
 
     /// The head that the read counted up to: its size and its root.
@@ -592,6 +660,7 @@ impl Ledger {
     fn answer<T>(&self, value: T, stale: Option<Stop>) -> Answer<T> {
         Answer {
             value,
+            trust: self.trust,
             head: self.head,
             stale,
         }

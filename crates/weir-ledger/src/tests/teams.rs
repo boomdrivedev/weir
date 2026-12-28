@@ -158,12 +158,20 @@ fn the_readers_classes_of_events() {
         of_class(Class::Head),
         ["v1.HeadWritten", "v1.HourlyHeadWritten"]
     );
+    assert_eq!(
+        of_class(Class::Domain),
+        [
+            "v2.LocalDomainMade",
+            "v2.LocalOwnerKeyRegistered",
+            "v2.LocalOwnerKeyRevoked",
+            "v4.LocalDomainMade",
+            "v4.LocalOwnerKeyRegistered",
+            "v4.LocalOwnerKeyRevoked",
+        ]
+    );
     for nothing in [
         "v3.DriveRetired",
         "v3.DriveRetirementAsked",
-        "v4.LocalDomainMade",
-        "v4.LocalOwnerKeyRegistered",
-        "v4.LocalOwnerKeyRevoked",
         "v4.RoleGranted",
     ] {
         assert!(
@@ -171,7 +179,13 @@ fn the_readers_classes_of_events() {
             "{nothing} is not of the events that carry nothing"
         );
     }
-    let classes = [Class::Team, Class::Key, Class::Head, Class::Nothing];
+    let classes = [
+        Class::Team,
+        Class::Key,
+        Class::Domain,
+        Class::Head,
+        Class::Nothing,
+    ];
     let mut in_classes: Vec<&str> = classes.iter().flat_map(|class| of_class(*class)).collect();
     in_classes.sort_unstable();
     let mut names = events::NAMES.to_vec();
