@@ -2,7 +2,8 @@
 //! (weir-policy-alone-reads-the-facts-the-people-list-and-the-policy).
 //!
 //! The list is read from `[about]`, `[[person]]` and `[[org]]` of a host's
-//! settings document, whose other tables are its host's and are left alone.
+//! settings document, whose other tables are its host's and are left alone,
+//! but for `gates`, which is refused.
 //! A field the profile does not name is refused naming it, as a policy's is
 //! (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 
@@ -269,12 +270,19 @@ fn give_org(joined: &mut Facts, whom: &str, org: &Org) {
     joined.push(&format!("{whom}.client"), Value::Bool(org.client));
 }
 
-/// The settings document `settings` is, or why it is not TOML.
+/// The settings document `settings` is, or why it is refused: it is not
+/// TOML, or it holds `gates`, which an inbox's settings do not have. Any
+/// other table that this crate does not read is its host's to check
+/// (a-settings-file-with-a-key-that-its-tool-does-not-know-is-refused).
 pub(crate) fn document(settings: &str) -> Result<Table, SettingsError> {
-    settings.parse::<Table>().map_err(|error| SettingsError {
+    let document = settings.parse::<Table>().map_err(|error| SettingsError {
         field: None,
         reason: format!("the settings are not TOML: {error}"),
-    })
+    })?;
+    if document.contains_key("gates") {
+        return Err(SettingsError::new("gates", "is not a key here"));
+    }
+    Ok(document)
 }
 
 /// The path of the field `name` of the table at `at`, the name in quotes

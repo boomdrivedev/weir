@@ -471,7 +471,8 @@ impl Policy {
     /// Reads the policy of a settings document
     /// (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome): its
     /// `[[rules]]`, in order, each checked whole; no `rules` is a policy of
-    /// none. The document's other tables are not read.
+    /// none. The document's other tables are not read, but for `gates`, which
+    /// is refused.
     pub fn read(settings: &str) -> Result<Policy, SettingsError> {
         let document = document(settings)?;
         let mut rules: Vec<Rule> = Vec::new();
@@ -507,8 +508,8 @@ pub fn is_rule_name(name: &str) -> bool {
 /// The condition that a refusal of a rule gives as an example.
 const RULE_EXAMPLE: &str = "match = { level = \"patch\" }";
 
-/// Refuses a condition under `when` in `table`, which is a `whose`, a rule
-/// or a gate, with `example` as what to write
+/// Refuses a condition under `when` in `table`, which is a `whose`, such as
+/// a rule, with `example` as what to write
 /// (every-condition-is-a-match-in-one-form).
 pub(crate) fn refuse_when(
     table: &Table,
@@ -527,8 +528,8 @@ pub(crate) fn refuse_when(
     Ok(())
 }
 
-/// The condition under `match` in `table`, which is a `whose`, a rule or a
-/// gate, and may read what `reads` says. A missing one is refused, with
+/// The condition under `match` in `table`, which is a `whose`, such as a
+/// rule, and may read what `reads` says. A missing one is refused, with
 /// `example` as what to write.
 pub(crate) fn required_match(
     table: &Table,

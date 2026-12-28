@@ -77,7 +77,7 @@ Facts SHALL be written at rest one `fact` field per value, `<name> <value as JSO
 
 ### Requirement: The people list is read whole and refused naming the field
 
-The people list SHALL be read from `[about]`, `[[person]]` and `[[org]]` of its settings document, ignoring the document's other tables. A person or an org with no `name`, a field of the wrong shape, or one the profile does not name SHALL be refused naming it, as `person[0].name`; every other field SHALL take its default (119; C.9; record 0011; core.56).
+The people list SHALL be read from `[about]`, `[[person]]` and `[[org]]` of its settings document, ignoring the document's other tables but `gates`, which is refused. A person or an org with no `name`, a field of the wrong shape, or one the profile does not name SHALL be refused naming it, as `person[0].name`; every other field SHALL take its default (119; C.9; record 0011; core.56).
 
 #### Scenario: A people list read from the settings
 - **WHEN** the settings document of C.9's example, which holds a table of the host's own besides, is read
