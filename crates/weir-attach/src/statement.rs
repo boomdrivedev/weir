@@ -10,6 +10,12 @@
 //! The caller also supplies the time, in whole Unix seconds; the crate never
 //! reads a clock.
 //!
+//! One statement is no header and holds no nonce: the registry's, which
+//! [`registry`] forms as the host's refresh token there. A client uses one
+//! answer for several asks, so the cloud takes one statement for each ask
+//! within 300 seconds of its time, and refuses none as used before
+//! (a-host-signs-in-to-the-registry-with-its-key-and-a-job-with-githubs-token).
+//!
 //! [`check_statement`] checks a host's signed statement of an attach, a
 //! connect or a sync from its fields, as a ledger's entry carries it. It
 //! rebuilds the context through the same [`context`] that the signing
@@ -192,6 +198,31 @@ pub(crate) fn connect(
 ) -> Result<String, CallError> {
     let nonce = fresh_nonce()?;
     Ok(header(labels, key, origin, time, &nonce, CONNECT, &[]))
+}
+
+/// The context name for the statement with which a host signs in to the
+/// registry. weir signs it but never sends it, so it is not a [`Call`].
+pub(crate) const REGISTRY: &str = "registry";
+
+/// A host's registry statement at `origin` at `time`:
+/// `host.<key>.<time>.<signature>`, with each byte field in unpadded
+/// base64url. The key signs the context made of the origin, the public key
+/// and the time, and nothing after the time. The first part, `host`, is a
+/// fixed part of the form, and the labels' auth scheme plays no part
+/// (a-host-signs-in-to-the-registry-with-its-key-and-a-job-with-githubs-token).
+pub(crate) fn registry(labels: &CallLabels, key: &HostKey, origin: &str, time: i64) -> String {
+    let public = key.public();
+    let time = time.to_string();
+    let signature = key.sign(&context(
+        labels,
+        REGISTRY,
+        &[origin.as_bytes(), &public, time.as_bytes()],
+    ));
+    format!(
+        "host.{}.{time}.{}",
+        URL_SAFE_NO_PAD.encode(public),
+        URL_SAFE_NO_PAD.encode(signature)
+    )
 }
 
 /// `sha256:` followed by the lowercase hex SHA-256 digest of the code's

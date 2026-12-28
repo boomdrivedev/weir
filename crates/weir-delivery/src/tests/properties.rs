@@ -115,6 +115,7 @@ impl<'g> Store<'g> {
             self.places.insert(number, place);
             self.events.push(Numbered {
                 number: Number::new(number).unwrap(),
+                writer: super::WRITER.to_string(),
                 event,
             });
         }

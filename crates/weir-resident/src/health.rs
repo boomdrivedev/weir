@@ -3,7 +3,8 @@
 //! sync's last error with when it happened, the cloud's refusal that stops
 //! its token asks for an hour, the cloud's refusal of its push, which
 //! names the refused event and the cloud's reason and lasts until a push
-//! goes through, the object's last answer to a push of the store, with
+//! goes through, the cloud's refusal of what the host says of itself, until
+//! it takes the host's facts or they change, the object's last answer to a push of the store, with
 //! when it came, whether the store's copy has caught up with its object,
 //! with the object's head and the copy's, of an account's ledger copy,
 //! the head that its last take refused, with the last head it took, until
@@ -36,6 +37,7 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use tokio::sync::watch;
 use tokio::time::Instant;
+use weir_attach::FactsRefusal;
 use weir_bounded::Halt;
 
 use crate::ledger_head::{HeadAt, HeadRefusal};
@@ -103,6 +105,11 @@ pub struct CloudSync {
     /// of one event or more that goes through drops it, and no other
     /// failure, connection, pull or token ask does.
     pub push_refusal: Option<PushRefusal>,
+    /// The cloud's refusal of what the host says of itself, by a connect or
+    /// by a change of it. A connect or a call that goes through drops it, and
+    /// so does a change of the facts. It is no refusal of the sync's token,
+    /// and stops no ask for one.
+    pub facts_refusal: Option<HostFactsRefusal>,
     /// The object's last answer to a push of the store: that it took the
     /// push, that it is ahead of it, or that it refused it. A push that
     /// reaches no object gives no answer, so it leaves the last one as it
@@ -349,6 +356,19 @@ pub struct PushRefusal {
     pub since: OffsetDateTime,
 }
 
+/// The cloud's refusal of what the host says of itself, in the cloud's own
+/// words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostFactsRefusal {
+    /// The check that refused it, as the cloud names it: `facts`, `size` or
+    /// `host`.
+    pub refused: String,
+    /// Why, in the cloud's words.
+    pub words: String,
+    /// When the cloud first refused the facts so, on the store's clock.
+    pub since: OffsetDateTime,
+}
+
 /// One failure of a store's sync: its words and when it happened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncFailure {
@@ -383,6 +403,7 @@ struct Kept {
     last_error: Option<SyncFailure>,
     token_refusal: Option<Refusal>,
     push_refusal: Option<PushRefusal>,
+    facts_refusal: Option<HostFactsRefusal>,
     last_answer: Option<PushAnswer>,
     head_refusal: Option<HeadRefusal>,
     proof: Option<Proof>,
@@ -463,6 +484,35 @@ impl Memory {
             return;
         }
         self.kept().push_refusal = None;
+    }
+
+    /// Keeps `refusal` as the cloud's of the host's facts. The same refusal
+    /// stays with its time.
+    pub(crate) fn facts_refused(&self, refusal: &FactsRefusal) {
+        if self.halt.halted() {
+            return;
+        }
+        let mut kept = self.kept();
+        let held = kept
+            .facts_refusal
+            .as_ref()
+            .is_some_and(|held| held.refused == refusal.refused && held.words == refusal.words);
+        if !held {
+            kept.facts_refusal = Some(HostFactsRefusal {
+                refused: refusal.refused.clone(),
+                words: refusal.words.clone(),
+                since: self.clock.now(),
+            });
+        }
+    }
+
+    /// Drops the refusal of the host's facts, once the cloud took them or
+    /// they changed.
+    pub(crate) fn facts_taken(&self) {
+        if self.halt.halted() {
+            return;
+        }
+        self.kept().facts_refusal = None;
     }
 
     /// Keeps `words` as the object's last answer to a push, at the clock's
@@ -588,6 +638,7 @@ impl Memory {
                 .as_ref()
                 .map(|refusal| refusal.words.clone()),
             push_refusal: kept.push_refusal.clone(),
+            facts_refusal: kept.facts_refusal.clone(),
             last_answer: kept.last_answer.clone(),
             head_refusal: kept.head_refusal.clone(),
             proof: kept.proof.clone(),

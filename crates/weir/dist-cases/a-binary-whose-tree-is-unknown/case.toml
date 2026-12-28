@@ -1,0 +1,9 @@
+# A built weir that no checkout and no given id named: it packs nothing.
+system = "x86_64-linux"
+host = "Linux x86_64"
+zig_listed = "0.17.1"
+zig = "0.17.1"
+zigbuild_listed = "0.24.1"
+zigbuild = "0.24.1"
+version = "weir tree unknown, built by dist-cases"
+interpreter = false

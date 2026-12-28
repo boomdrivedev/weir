@@ -1,8 +1,8 @@
 # The release .prototools pins, for rustup, since proto's Rust plugin adds no
-# component and no target. wasm32-unknown-unknown builds weir-drive-id and
-# weir-tree, and the musl targets the Linux archives. The macOS
-# archive's target is the building Mac's own, which rustup installs with the
-# toolchain.
+# component and no target. wasm32-unknown-unknown builds weir-drive-id,
+# weir-duration and weir-tree, and the musl targets the Linux archives. The
+# macOS archive's target is the building Mac's own, which rustup installs with
+# the toolchain.
 [toolchain]
 channel = "1.99.1"
 components = ["clippy", "rustfmt"]

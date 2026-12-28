@@ -57,9 +57,12 @@ mod base {
 
 mod store {
     use super::*;
+    use crate::check::{Fields, Unfit};
+    use crate::store::CommitError;
     use crate::store::STORES;
     use crate::sync::Backend;
-    use crate::tests::{test_store, test_store_spoken, written};
+    use crate::tests::{note, test_store, test_store_spoken, written};
+    use livestore_sqlite::EventQuery;
 
     #[test]
     fn opens_a_store_that_never_syncs() {
@@ -85,6 +88,61 @@ mod store {
                 .unwrap();
             assert_eq!(rows[0]["text"], "Milk.");
             assert!(store.folder().starts_with(kit.state()));
+        });
+    }
+
+    #[test]
+    fn a_tools_fields_in_the_kit() {
+        kit::run(Setup::default(), |kit| async move {
+            let fields = Fields {
+                paths: &[("v1.NoteWritten", "/id")],
+                ..Fields::default()
+            };
+            let store = kit.store_with(schema(), spoken(), fields).await;
+            let path = "/Users/someone/notes";
+            store
+                .commit(vec![note(path, "Milk.").into()])
+                .await
+                .unwrap();
+            let refused = store.commit(vec![note("n2", path).into()]).await;
+            let Err(CommitError::Unfit { why, .. }) = refused else {
+                panic!("the store took a path in another field");
+            };
+            assert_eq!(
+                why,
+                Unfit::Path {
+                    field: "/text".to_string()
+                }
+            );
+        });
+    }
+
+    #[test]
+    fn an_event_that_a_sync_brings() {
+        // The store's own commit refuses a path in a field of words. What a
+        // sync brings has been taken by the cloud already, so it stands.
+        kit::run(Setup::default(), |kit| async move {
+            let store = kit.store_with(schema(), spoken(), Fields::default()).await;
+            let event = || vec![note("n1", "/Users/someone/notes").into()];
+            assert!(store.commit(event()).await.is_err());
+            kit::brought(&store, event()).unwrap();
+            let rows = store
+                .store()
+                .unwrap()
+                .query_raw(r#"select "text" from "notes" where "id" = 'n1'"#, &[])
+                .unwrap();
+            assert_eq!(rows[0]["text"], "/Users/someone/notes");
+            // The session has it at once, and the log once the leader wrote it.
+            while store.session_waits().unwrap() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            let events = store.log().unwrap().events(&EventQuery::default());
+            let events = events.unwrap();
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].client_id, store.client_id());
+            store.shut().await.unwrap();
+            let why = kit::brought(&store, event()).unwrap_err();
+            assert!(why.contains("is shut"), "{why}");
         });
     }
 

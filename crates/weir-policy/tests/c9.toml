@@ -21,29 +21,22 @@ client = true
 
 [[rules]] # in order; the first whose match holds gives the move (a-rule-reads-facts-and-age-alone-and-its-keeper-sets-its-outcome)
 name = "stand-ups"
-when = { all = [
-  { fact = "source", is = "meeting" },
-  { fact = "title", contains = "stand-up" },
-] }
-drop = "a stand-up" # a drop and its reason
+match = { source = "meeting", title = { contains = "stand-up" } }
+drop = "a stand-up"                                               # a drop and its reason
 
 [[rules]]
 name = "point-releases"
-when = { fact = "level", in = ["patch", "minor"] }
-kind = "update"                                    # the kind it launches, named as a launch names it
-repository = "~/Code/acme/web-app"                 # where it launches, as a launch names it; a rule with none launches, for a release, in each repository it is offered to
-priority = "low"                                   # low, normal, elevated, high or urgent
-window = "*/30 * * * *"                            # five-field cron; none when omitted, due at once
+match = { level = ["patch", "minor"] }
+kind = "update"                        # the kind it launches, named as a launch names it
+repository = "~/Code/acme/web-app"     # where it launches, as a launch names it; a rule with none launches, for a release, in each repository it is offered to
+priority = "low"                       # low, normal, elevated, high or urgent
+window = "*/30 * * * *"                # five-field cron; none when omitted, due at once
 
 [[rules]]
 name = "a-clients-ask"
-when = { all = [
-  { fact = "says", is = "request" },
-  { fact = "attendee.client", is = true },
-  { any = [
-    { fact = "speaker.role", is = "executive" },
-    { fact = "speaker.client", is = true },
-  ] },
+match = { says = "request", "attendee.client" = true, any = [
+  { "speaker.role" = "executive" },
+  { "speaker.client" = true },
 ] }
 person = "a client's ask" # a person's turn, and what it waits on them for
 priority = "urgent"

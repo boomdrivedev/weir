@@ -7,10 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::{compare_report, compare_tip, read_host_case, verdict, HostCase, Machine, Pack, Shape};
+use crate::{
+    compare_report, compare_tip, read_host_case, verdict, Expected, HostCase, Machine, Pack, Shape,
+};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
-use weir_capture::{Failure, Key, Refused, Report};
+use weir_capture::{Failure, Key, NotTaken, Refused, Report};
 
 const NOTES: &str = "## acme 1.0\n\n- the shim fixed\n";
 
@@ -195,13 +197,86 @@ fn a_run_whose_cursor_is_kept_from_an_incomplete_run() {
     assert!(said[3].starts_with("it reports the run complete, and the case expects it incomplete"));
 }
 
+/// The expected report of a run step that names one item not taken and no
+/// failure.
+fn a_run_that_left_an_item() -> Expected {
+    let pack = Pack::from_files(
+        [
+            (
+                "case.toml",
+                "satisfies = [9, 23]\nlimit = 8192\n\n[[step]]\nrun = \"adapter.sh\"\nlines = \"lines.jsonl\"\ntaken = []\nheld = 0\nlisted = 1\ncomplete = true\n\n[[step.not_taken]]\nkey = \"release/acme/2.1\"\nrepository = \"example/site\"\nversion = \"2.1\"\nwhy = \"it came of example/site\"\n",
+            ),
+            ("adapter.sh", "#!/bin/sh\n"),
+            ("lines.jsonl", "\n"),
+        ]
+        .iter()
+        .map(|(path, text)| (format!("host/run/{path}"), text.as_bytes().to_vec())),
+    );
+    let mut case = read_host_case(&pack.case(Shape::Host, "run").unwrap()).unwrap();
+    case.steps.remove(0).expected
+}
+
+/// The report of a run that listed one item, took none and is complete.
+fn a_run_that_took_none() -> Report {
+    Report {
+        listed: Some(1),
+        complete: true,
+        ..Report::default()
+    }
+}
+
+#[test]
+fn a_host_that_drops_what_the_run_did_not_take() {
+    let expected = a_run_that_left_an_item();
+    assert_eq!(
+        compare_report(&expected, &a_run_that_took_none().to_json()),
+        ["it reports as not taken nothing, and the case expects `release/acme/2.1` at version `2.1` for `example/site` because `it came of example/site`"]
+    );
+    let agrees = Report {
+        not_taken: vec![NotTaken {
+            key: Key::parse("release/acme/2.1").unwrap(),
+            repository: Some("example/site".into()),
+            version: Some("2.1".into()),
+            why: "it came of example/site".into(),
+        }],
+        ..a_run_that_took_none()
+    };
+    assert_eq!(
+        compare_report(&expected, &agrees.to_json()),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_host_that_reports_it_as_a_failure() {
+    let failing = Report {
+        failed: vec![Failure {
+            what: "release/acme/2.1".into(),
+            why: "it came of example/site".into(),
+        }],
+        ..a_run_that_took_none()
+    };
+    let said = compare_report(&a_run_that_left_an_item(), &failing.to_json());
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said[0].starts_with("it reports the failures"),
+        "{}",
+        said[0]
+    );
+    assert!(
+        said[1].starts_with("it reports as not taken nothing"),
+        "{}",
+        said[1]
+    );
+}
+
 #[test]
 fn no_report() {
     let case = case();
     let said = compare_report(&case.steps[0].expected, "taken: release/acme/1.0");
     assert_eq!(said.len(), 1);
     assert!(
-        said[0].starts_with("the report does not read as weir-report/1"),
+        said[0].starts_with("the report does not read as weir-report/2"),
         "{}",
         said[0]
     );

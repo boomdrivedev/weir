@@ -8,7 +8,9 @@ use ed25519_dalek::{Signature, VerifyingKey};
 
 use super::key::rfc_8032_key;
 use crate::error::{Call, CallError};
-use crate::statement::{attach_signature, code_digest, context, header, statement, CONNECT};
+use crate::statement::{
+    attach_signature, code_digest, context, header, registry, statement, CONNECT, REGISTRY,
+};
 use crate::{check_statement, CallLabels, Statement, StatementRefused};
 
 /// The call labels the tests use, which name no tool.
@@ -292,6 +294,52 @@ fn the_reads_statement() {
         assert!(
             error.to_string().contains(&format!("the {what}")),
             "{error}"
+        );
+    }
+}
+
+/// The registry statement of RFC 8032's first test key for
+/// `https://packages.example` at the time 1796000000, with the word
+/// `example`, as another implementation of Ed25519 signed it.
+const REGISTRY_STATEMENT: &str = "host.11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo.1796000000.RC8Jiz6N8WUe9DqKY0ZjVfRf9w8RxoFudaOTuIexnbJyjlvVHQRBa3G2-097WGvsIf5GzQAJleDNJpTQBWE2Cw";
+
+#[test]
+fn a_registry_statements_bytes() {
+    let statement = registry(
+        &example(),
+        &rfc_8032_key(),
+        "https://packages.example",
+        1_796_000_000,
+    );
+    assert_eq!(statement, REGISTRY_STATEMENT);
+}
+
+#[test]
+fn another_origin_time_or_word() {
+    let first = context(
+        &example(),
+        REGISTRY,
+        &[
+            b"https://packages.example",
+            &rfc_8032_key().public(),
+            b"1796000000",
+        ],
+    );
+    let signature = |statement: &str| statement.rsplit('.').next().unwrap().to_string();
+    assert!(
+        verifies(&signature(REGISTRY_STATEMENT), &first),
+        "the first statement does not verify over its own context"
+    );
+    let other = CallLabels::new("other", "ExampleHost").unwrap();
+    for (labels, origin, time) in [
+        (&example(), "https://other.example", 1_796_000_000),
+        (&example(), "https://packages.example", 1_796_000_001),
+        (&other, "https://packages.example", 1_796_000_000),
+    ] {
+        let statement = registry(labels, &rfc_8032_key(), origin, time);
+        assert!(
+            !verifies(&signature(&statement), &first),
+            "{labels:?} {origin} {time}: the signature verifies over the first statement's context"
         );
     }
 }

@@ -180,6 +180,58 @@ fn every_breach_of_a_line_names_its_clause() {
     );
 }
 
+/// The breaches of a run of one offer that lists `item` as not taken.
+fn with_an_item_not_taken(item: &str) -> Vec<Breach> {
+    let lines = [
+        offer("release/acme/v1", ""),
+        format!(r#"{{"done": {{"listed": 9, "failed": [], "not_taken": [{item}]}}}}"#),
+    ];
+    check_lines(&lines, RawPlace::Files(&BTreeMap::new()), true)
+}
+
+#[test]
+fn an_item_not_taken_with_an_empty_part() {
+    for (part, item) in [
+        (
+            "repository",
+            r#"{"key": "release/acme/v2", "repository": "", "version": "2", "why": "x"}"#,
+        ),
+        (
+            "version",
+            r#"{"key": "release/acme/v2", "repository": "example/site", "version": "", "why": "x"}"#,
+        ),
+        (
+            "why",
+            r#"{"key": "release/acme/v2", "repository": "example/site", "version": "2", "why": ""}"#,
+        ),
+    ] {
+        let breaches = with_an_item_not_taken(item);
+        assert_eq!(named(&breaches), [(Some(2), 9)], "{item}: {breaches:#?}");
+        assert_eq!(
+            breaches[0].why,
+            format!("`done.not_taken[0].{part}` is empty")
+        );
+    }
+}
+
+#[test]
+fn an_item_not_taken_with_no_reason() {
+    let breaches = with_an_item_not_taken(r#"{"key": "release/acme/v2"}"#);
+    // The completion does not read, so the run has none besides.
+    assert_eq!(named(&breaches), [(Some(2), 9), (None, 9)]);
+    assert_eq!(breaches[0].why, "`done.not_taken[0].why` is missing");
+}
+
+#[test]
+fn a_run_that_says_what_it_left() {
+    assert_eq!(
+        with_an_item_not_taken(
+            r#"{"key": "release/acme/v2", "why": "all that is new in it came of example/site"}"#
+        ),
+        []
+    );
+}
+
 #[test]
 fn raw_material_read_from_a_folder() {
     let place = tempfile::tempdir().unwrap();

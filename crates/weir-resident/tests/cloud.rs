@@ -53,8 +53,8 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use uuid::Uuid;
 use weir_attach::{
-    attach, key_for_attach, read_attachment, write_attachment, CallError, CallLabels, HostKey,
-    KeyError, KeyName, KeyStore, Origin, SyncToken,
+    attach, read_attachment, write_attachment, CallError, CallLabels, HostKey, KeyError, KeyName,
+    KeyStore, Origin, SyncToken,
 };
 use weir_bounded::Halt;
 use weir_resident::check::Spoken;
@@ -191,9 +191,8 @@ async fn attached_host(code: &str, machine: &str) -> Host {
     let scratch = tempfile::tempdir().unwrap();
     let host_toml = scratch.path().join("host.toml");
     let keys = Arc::new(MemoryStore::default());
-    let key = key_for_attach(&host_toml, keys.as_ref(), false, &Halt::default())
-        .await
-        .unwrap();
+    let key = HostKey::make().unwrap();
+    keys.keep(&KeyName::of(&host_toml).unwrap(), &key).unwrap();
     let mut attachment = attach(&labels(), &origin(), code, &key, machine, &Halt::default())
         .await
         .unwrap();
@@ -239,10 +238,10 @@ fn schema() -> SchemaBuilder {
 }
 
 /// The test store as the cloud speaks it: each event name of its generated
-/// Rust, its generated check, and no event that names its maker.
+/// Rust, its generated builder of checkers, and no event that names its maker.
 const SPOKEN: Spoken = Spoken {
     names: test_store::NAMES,
-    check: test_store::check,
+    checker: test_store::checker,
     makers: &[],
 };
 
@@ -286,9 +285,9 @@ async fn test_store(host: &Host, drive: &str, tasks: &TaskTracker) -> OpenStore 
 /// The notes that `store`'s table holds, `(id, text)`.
 fn notes(store: &OpenStore) -> Vec<(String, String)> {
     store
-        .store()
+        .tables()
         .unwrap()
-        .query_raw(r#"select "id", "text" from "notes" order by "id""#, &[])
+        .rows(r#"select "id", "text" from "notes" order by "id""#, &[])
         .unwrap()
         .into_iter()
         .map(|row| {

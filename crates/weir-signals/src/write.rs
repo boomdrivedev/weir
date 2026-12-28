@@ -188,7 +188,10 @@ impl InboxAt {
     /// to give `moves.rec`, a batch's file or `sends.rec` a text that does
     /// not begin with the tip's and keep each record of it, so it appends
     /// after a record's end; `brief.md` alone is rewritten
-    /// (a-capture-a-signal-and-a-move-never-change). Every operation ends
+    /// (a-capture-a-signal-and-a-move-never-change). An attach the write
+    /// adds to `moves.rec` names a sent item or what the caller says is in
+    /// progress ([`InboxAt::with_in_progress`]), a word the inbox it leaves
+    /// keeps. Every operation ends
     /// here, and a caller may hand in a write formed elsewhere
     /// (records-are-recutils-at-rest-and-json-in-flight,
     /// a-write-lands-only-on-the-tip-it-was-checked-on).
@@ -227,7 +230,21 @@ impl InboxAt {
         }
         let mut files = self.files().clone();
         files.extend(write.files.clone());
-        Ok(InboxAt::read(&files)?)
+        let landed = InboxAt::read(&files)?.with_in_progress(self.in_progress.iter().cloned());
+        let not_taken: Vec<NotTaken> = landed
+            .moves
+            .iter()
+            .skip(self.moves.len())
+            .filter(|added| added.word == Word::Attach)
+            .filter_map(|added| {
+                let not = landed.check_attach(&added.target).err()?;
+                Some(not.of(&added.signal))
+            })
+            .collect();
+        if !not_taken.is_empty() {
+            return Err(Refused(not_taken));
+        }
+        Ok(landed)
     }
 
     /// The write of a capture the capture crate's `take` hands over:
@@ -491,8 +508,9 @@ impl InboxAt {
     /// (a-signal-has-at-most-one-standing-move). Refused naming the move's
     /// signal when its word is not one of the six, its consequence is missing
     /// or no item's name where it is one, its signal is not held, the signal
-    /// has a standing move it does not replace by number, or it joins a sent
-    /// item or attaches to one not sent.
+    /// has a standing move it does not replace by number, it joins an item sent
+    /// or in progress, or it attaches to what is neither sent nor, by the
+    /// caller's word, in progress ([`InboxAt::with_in_progress`]).
     pub fn make_move(&self, new: &NewMove) -> Result<Write, Refused> {
         let taken = new
             .to_move(None)

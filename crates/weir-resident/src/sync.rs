@@ -23,7 +23,8 @@
 //! (a-sync-token-is-renewed-five-minutes-before-its-end). A failure of
 //! either source is kept by one rule: the cloud's refusal of the ask stops
 //! the asks for an hour, and each other failure fails its own connection
-//! alone (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
+//! alone, and an ask of the tool's for the drive's registry follows the same
+//! rule (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour).
 //!
 //! The watch wraps the backend of a store's sync, passes each call to it,
 //! and keeps the last failure of a connection, of an item of a pull, of a
@@ -113,6 +114,7 @@ use weir_attach::{
 use weir_bounded::{Halt, TRY_FOR};
 
 use crate::health::Memory;
+use crate::hosts::{telling, OpeningFacts, Telling};
 use crate::store::{DriveId, OpenError, StoreName};
 use crate::tasks::Panicked;
 
@@ -463,6 +465,11 @@ pub fn url_of(origin: &Origin) -> Result<Url, OpenError> {
 /// it opens the socket again once it closes, until the store's `halt`
 /// (a-push-that-meets-a-server-ahead-pulls-again-from-the-stores-head).
 ///
+/// Where the opening gives `facts`, each upgrade to an object that
+/// `host.toml` names carries what the host says of itself, and
+/// [`telling`] gives the cloud each change of it
+/// ([`hosts`](crate::hosts)). A sync of the tool's own takes none.
+///
 /// Opening each connection (TCP connect, TLS and upgrade) times out at
 /// `TRY_FOR` and then fails like any socket that cannot open, so a server
 /// that accepts the connection but never answers cannot stall the sync
@@ -471,6 +478,7 @@ pub(crate) fn leader_sync(
     backend: &Backend,
     store_id: &str,
     tokens: Option<Arc<dyn Tokens>>,
+    facts: Option<OpeningFacts>,
     halt: &Halt,
     make: impl FnOnce(&str, ClientOptions) -> SyncBackendConstructor,
 ) -> Result<(SyncOptions, Option<Synced>), OpenError> {
@@ -491,7 +499,34 @@ pub(crate) fn leader_sync(
     let memory = Memory::new(halt);
     let source = Arc::new(TokenSource::new(tokens));
     let hold = SyncHold(Arc::new(watch::channel(Hold::Held).0));
+    let told = facts
+        .filter(|_| matches!(backend, Backend::Cloud { .. }))
+        .map(|facts| {
+            Telling::new(
+                store_id,
+                origin,
+                facts,
+                source.clone(),
+                memory.clone(),
+                halt,
+                hold.0.subscribe(),
+            )
+        });
     let (filled, made) = watch::channel(None);
+    let backend = make(
+        url_of(origin)?.as_str(),
+        ClientOptions {
+            upgrade_headers: Some(headers_from(
+                store_id,
+                source.clone(),
+                told.clone(),
+                halt,
+                memory.clone(),
+            )),
+            connect_timeout: Some(TRY_FOR),
+            ..ClientOptions::default()
+        },
+    );
     let sync = SyncOptions {
         backend: Some(watched(
             memory.clone(),
@@ -500,19 +535,10 @@ pub(crate) fn leader_sync(
                 hold: hold.0.subscribe(),
                 made: Arc::new(filled),
             },
-            tried_again(make(
-                url_of(origin)?.as_str(),
-                ClientOptions {
-                    upgrade_headers: Some(headers_from(
-                        store_id,
-                        source.clone(),
-                        halt,
-                        memory.clone(),
-                    )),
-                    connect_timeout: Some(TRY_FOR),
-                    ..ClientOptions::default()
-                },
-            )),
+            tried_again(match &told {
+                Some(told) => telling(told.clone(), backend),
+                None => backend,
+            }),
         )),
         live_pull: Some(true),
         initial_sync: InitialSyncOptions::Skip,
@@ -526,6 +552,7 @@ pub(crate) fn leader_sync(
             memory,
             source,
             holding: Holding { hold, made },
+            telling: told,
         }),
     ))
 }
@@ -537,6 +564,8 @@ pub(crate) struct Synced {
     pub(crate) memory: Arc<Memory>,
     pub(crate) source: Arc<TokenSource>,
     pub(crate) holding: Holding,
+    /// What the sync tells the cloud of the host, where its tool gave facts.
+    pub(crate) telling: Option<Arc<Telling>>,
 }
 
 /// The hold on a store's sync
@@ -693,9 +722,9 @@ fn held(held: &Mutex<Option<SyncToken>>) -> MutexGuard<'_, Option<SyncToken>> {
 }
 
 /// A store's own source of sync tokens and the token its sync holds, which
-/// each upgrade of its socket and each take of its ledger head ask alike,
-/// by one rule: the held token while it is for the store and not due, and
-/// otherwise the source's next
+/// each upgrade of its socket, each take of its ledger head and each ask
+/// for its drive's registry ask alike, by one rule: the held token while it
+/// is for the store and not due, and otherwise the source's next
 /// (a-sync-token-is-renewed-five-minutes-before-its-end).
 pub(crate) struct TokenSource {
     tokens: Arc<dyn Tokens>,
@@ -721,6 +750,38 @@ impl TokenSource {
     }
 }
 
+/// A sync token of the store `store_id`, by the one rule of each ask that a
+/// connection of its sync or its tool makes. While `memory` keeps the
+/// cloud's refusal of an earlier ask, it gives the refusal's words and asks
+/// nothing. Otherwise it asks `source`, which gives the token held or holds
+/// the one given, ended at once by `halt`. A failure is the last error in
+/// `memory`, in words that name the store and hold no part of a token, and
+/// the cloud's refusal ([`refused_by_the_cloud`]) is kept there too, so that
+/// no ask goes until [`REFUSAL_KEPT_FOR`] after it, whichever ask met it
+/// (a-stores-sync-keeps-the-clouds-refusal-of-its-token-for-an-hour,
+/// a-sync-token-is-renewed-five-minutes-before-its-end).
+pub(crate) async fn token_of(
+    store_id: &str,
+    source: &TokenSource,
+    memory: &Memory,
+    halt: &Halt,
+) -> Result<SyncToken, String> {
+    if let Some(refusal) = memory.refusal() {
+        return Err(refusal);
+    }
+    source.token(store_id, halt).await.map_err(|error| {
+        let why = error.to_string();
+        if refused_by_the_cloud(&error) {
+            memory.refuse(format!(
+                "the sync of {store_id} asks for no token for an hour after the cloud's refusal: {why}"
+            ));
+        }
+        let words = format!("no sync token of {store_id}: {why}");
+        memory.failed(words.clone());
+        words
+    })
+}
+
 /// [`headers_from`] a source of `tokens` of its own, which holds no token
 /// yet, as a test of the provider makes one.
 #[cfg(test)]
@@ -730,16 +791,19 @@ pub(crate) fn headers(
     halt: &Halt,
     memory: Arc<Memory>,
 ) -> UpgradeHeaders {
-    headers_from(store_id, Arc::new(TokenSource::new(tokens)), halt, memory)
+    let source = Arc::new(TokenSource::new(tokens));
+    headers_from(store_id, source, None, halt, memory)
 }
 
 /// Supplies the upgrade headers for each connection of the store
 /// `store_id`. Before every connection, the first and each reconnection,
-/// it awaits its ask of `source`, the store's own source of tokens, in the
+/// it awaits its ask of `source`, the store's own source of tokens, by the
+/// rule of [`token_of`], in the
 /// header provider's future, on the
 /// store's runtime and with no blocking task, passing the token it holds
 /// and the store's `halt`; it keeps the token it gets back, and returns the
-/// header `authorization: Bearer <token>`. The token exists only in this
+/// header `authorization: Bearer <token>`, and after it the header of what
+/// `telling` says of the host as it stands then, where the store has one. The token exists only in this
 /// memory and in the upgrade request. The store's shut sets `halt`, which
 /// ends an ask in flight at once
 /// (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy).
@@ -763,14 +827,16 @@ pub(crate) fn headers(
 pub(crate) fn headers_from(
     store_id: &str,
     source: Arc<TokenSource>,
+    telling: Option<Arc<Telling>>,
     halt: &Halt,
     memory: Arc<Memory>,
 ) -> UpgradeHeaders {
     let store_id = store_id.to_string();
     let halt = halt.clone();
     upgrade_headers(move || {
-        let (source, memory, store_id, halt) = (
+        let (source, telling, memory, store_id, halt) = (
             source.clone(),
+            telling.clone(),
             memory.clone(),
             store_id.clone(),
             halt.clone(),
@@ -781,26 +847,11 @@ pub(crate) fn headers_from(
                     format!("the store {store_id} is shut, so its sync asks for no token").into(),
                 );
             }
-            if let Some(refusal) = memory.refusal() {
-                return Err(refusal.into());
-            }
-            let answer = source.token(&store_id, &halt).await;
-            let given = match answer {
-                Ok(given) => given,
-                Err(error) => {
-                    let why = error.to_string();
-                    if refused_by_the_cloud(&error) {
-                        memory.refuse(format!(
-                            "the sync of {store_id} asks for no token for an hour after the cloud's refusal: {why}"
-                        ));
-                    }
-                    let words = format!("no sync token of {store_id}: {why}");
-                    memory.failed(words.clone());
-                    return Err(words.into());
-                }
-            };
+            let given = token_of(&store_id, &source, &memory, &halt).await?;
             let authorization = format!("Bearer {}", given.token());
-            Ok(vec![("authorization".to_string(), authorization)])
+            let mut headers = vec![("authorization".to_string(), authorization)];
+            headers.extend(telling.map(|telling| telling.carry()));
+            Ok(headers)
         }
     })
 }

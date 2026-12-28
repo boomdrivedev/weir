@@ -1,0 +1,16 @@
+[package]
+name = "weir-duration"
+description = "The one reader of a length of time as a person writes it in a settings file or a command: a whole number and one unit, s, m, h, d or w, within the least and the greatest time that its caller gives, and a refusal that says what to write in place of any other form; it needs no other package and keeps no state, so it builds for wasm32-unknown-unknown"
+edition.workspace = true
+license.workspace = true
+
+# Generates the inputs of the crate's property tests
+# (a-rule-over-every-input-is-one-property-test).
+[dev-dependencies]
+proptest.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

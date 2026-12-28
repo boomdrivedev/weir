@@ -185,7 +185,7 @@ fn a_subscriber_of_a_stopped_leader() {
         let store = resident
             .opened("notes", failing_on_the_leader(), spoken())
             .await;
-        let _store = resident.serve(store);
+        let store = resident.serve(store);
         let mut subscriber = resident.caller().await;
         assert_eq!(
             subscriber.ask(subscribe("notes_local", None)).await,
@@ -195,8 +195,9 @@ fn a_subscriber_of_a_stopped_leader() {
         assert_eq!(code_of(&caller.ask(commit_of("n1")).await), "stopped");
         let refusal = subscriber.hear().await.unwrap();
         assert_eq!(code_of(&refusal), "stopped");
-        subscriber.say(after("notes_local", 0)).await;
-        assert_eq!(subscriber.events().await, (vec![], (0, 0)));
+        store.closes().await;
+        let refusal = subscriber.ask(after("notes_local", 0)).await;
+        assert_eq!(code_of(&refusal), "stopped");
         resident.end().await;
     });
 }

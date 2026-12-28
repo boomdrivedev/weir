@@ -1,7 +1,9 @@
-//! The check of a value against the file of its version, built at each
-//! call from the files it is given (no-crate-keeps-state-or-outlives-its-call).
+//! The checker of one file, built from the files that it is given and held
+//! by its caller, and the check of one value, which builds a checker at each
+//! call (no-crate-keeps-state-or-outlives-its-call).
 
 use std::fmt;
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -26,7 +28,12 @@ pub struct Version<'a> {
 /// there.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Failure {
-    /// The JSON Pointer of the place in the value.
+    /// The JSON Pointer of the place in the value. Where a key on the way
+    /// holds a secret or a path of the computer, as `weir_words::find` finds
+    /// one, it is the pointer of the object that has the key. The check knows
+    /// no folder of the computer by name, so a key that holds one which no
+    /// pattern finds, such as `-I/srv/ada/inc`, stands in the pointer. A caller
+    /// that knows its folders cuts it with `weir_words::shown_place`.
     pub at: String,
     /// The keyword of the file that the value fails there.
     pub keyword: String,
@@ -49,6 +56,15 @@ pub enum Refused {
         /// Each place and keyword that fails, ordered by place and then
         /// keyword, each once.
         failures: Vec<Failure>,
+    },
+    /// A writer's value holds properties that the file of the name lacks.
+    Lacking {
+        /// The name `v<N>.<Name>` of the file.
+        name: String,
+        /// The JSON Pointer of each such property, ordered, each once. Where
+        /// the property's own name holds a secret or a path of the computer,
+        /// it is the pointer of its object.
+        fields: Vec<String>,
     },
     /// The file of the name, or its version's shared definitions, is not
     /// JSON or does not build as JSON Schema.
@@ -78,12 +94,17 @@ impl fmt::Display for Refused {
                     if at > 0 {
                         f.write_str(", ")?;
                     }
-                    let place = if failure.at.is_empty() {
-                        "its root"
-                    } else {
-                        failure.at.as_str()
-                    };
-                    write!(f, "{place} fails `{}`", failure.keyword)?;
+                    write!(f, "{} fails `{}`", place(&failure.at), failure.keyword)?;
+                }
+                Ok(())
+            }
+            Refused::Lacking { name, fields } => {
+                write!(f, "`{name}` has no such property: ")?;
+                for (at, field) in fields.iter().enumerate() {
+                    if at > 0 {
+                        f.write_str(", ")?;
+                    }
+                    f.write_str(place(field))?;
                 }
                 Ok(())
             }
@@ -101,31 +122,58 @@ impl fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
+/// How a refusal names the JSON Pointer `at`.
+fn place(at: &str) -> &str {
+    if at.is_empty() {
+        "its root"
+    } else {
+        at
+    }
+}
+
 /// Holds `value` to the file that `name`, `v<N>.<Name>`, names among
 /// `versions`: JSON Schema of draft 2020-12 with each format checked, and
 /// each reference to `shared.schema.json` read from the version's own
-/// shared definitions. It fetches nothing, builds its validator at each
-/// call and keeps nothing.
+/// shared definitions. It fetches nothing and keeps nothing: it builds a
+/// checker for this one value. A caller with many values of a name holds
+/// its [`Checker`], which [`checker`] gives.
 pub fn check(versions: &[Version<'_>], name: &str, value: &Value) -> Result<(), Refused> {
-    build(versions, name)?.hold(name, value)
+    checker(versions, name)?.check(value)
 }
 
-/// The file of one name, built: its schema, its version's shared
-/// definitions where it has them, and the validator of the two.
-pub(crate) struct Built {
+/// The file of one name `v<N>.<Name>`, built once, which holds any number
+/// of values to it and builds nothing more. [`checker`] gives it, and its
+/// caller keeps it: it borrows nothing of the files that it was built from.
+/// Each of its three calls answers as the function of that name does for one
+/// value, a refusal's words among it.
+pub struct Checker {
+    /// The name `v<N>.<Name>`, which a refusal gives.
+    pub(crate) name: String,
+    /// The file.
     pub(crate) schema: Value,
+    /// The version's shared definitions, where it has them.
     pub(crate) shared: Option<Value>,
+    /// The two, built.
     validator: jsonschema::Validator,
 }
 
-impl Built {
-    /// Holds `value` to the file, which `name` names in a refusal.
-    pub(crate) fn hold(&self, name: &str, value: &Value) -> Result<(), Refused> {
+impl fmt::Debug for Checker {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Checker")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Checker {
+    /// Holds `value` to the file, as [`check`](crate::check) does.
+    pub fn check(&self, value: &Value) -> Result<(), Refused> {
         let mut failures: Vec<Failure> = self
             .validator
             .iter_errors(value)
             .map(|error| Failure {
-                at: error.instance_path().as_str().to_string(),
+                at: weir_words::shown_place::<&str>(error.instance_path().as_str(), &[])
+                    .to_string(),
                 keyword: error.kind().keyword().to_string(),
             })
             .collect();
@@ -135,14 +183,27 @@ impl Built {
         failures.sort();
         failures.dedup();
         Err(Refused::Failed {
-            name: name.to_string(),
+            name: self.name.clone(),
             failures,
         })
     }
 }
 
-/// Finds the file that `name` names among `versions` and builds it.
-pub(crate) fn build(versions: &[Version<'_>], name: &str) -> Result<Built, Refused> {
+/// Who holds the checkers of a store's events, by their names. An event asks
+/// for the checker of its own name, so that no caller hands it another
+/// event's. weir-instance gives no holder, since a holder is state
+/// (no-crate-keeps-state-or-outlives-its-call).
+pub trait Checkers {
+    /// The checker of `name`, `v<N>.<Name>`, or why there is none, as
+    /// [`checker`] refuses it.
+    fn checker(&self, name: &str) -> Result<Arc<Checker>, Refused>;
+}
+
+/// Builds the checker of the file that `name`, `v<N>.<Name>`, names among
+/// `versions`. It refuses a name of no file, and a file that does not build,
+/// as [`check`] refuses them. It fetches nothing and keeps nothing: the
+/// checker is its caller's.
+pub fn checker(versions: &[Version<'_>], name: &str) -> Result<Checker, Refused> {
     let unknown = || Refused::Unknown {
         name: name.to_string(),
     };
@@ -187,7 +248,8 @@ pub(crate) fn build(versions: &[Version<'_>], name: &str) -> Result<Built, Refus
         .with_base_uri(format!("json-schema:///v{number}/{event}.schema.json"))
         .build(&schema)
         .map_err(|error| unbuilt(error.to_string()))?;
-    Ok(Built {
+    Ok(Checker {
+        name: name.to_string(),
         schema,
         shared,
         validator,

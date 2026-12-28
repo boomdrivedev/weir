@@ -1,0 +1,8 @@
+format: weir-capture/2
+key: release/acme/2.0
+source: release
+event_at: 2026-10-10T14:02:11Z
+came_in: run:a-run-that-did-not-take-an-item
+machine: <this machine>
+taken_at: <when it was taken>
+unread: yes

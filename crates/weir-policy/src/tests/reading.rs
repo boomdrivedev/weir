@@ -48,12 +48,12 @@ fn name<'a>(answer: Option<Answer<'a>>) -> Option<&'a str> {
 const TWO: &str = r#"
 [[rules]]
 name = "patches"
-when = { fact = "level", is = "patch" }
+match = { level = "patch" }
 drop = "a patch"
 
 [[rules]]
 name = "everything"
-when = { all = [] }
+match = { all = [] }
 person = "a look"
 priority = "normal"
 "#;
@@ -92,7 +92,7 @@ fn capture_of(facts: &Facts) -> Stated<'_> {
 
 #[test]
 fn no_rule_matches() {
-    let policy = policy(&TWO.replace("when = { all = [] }", "when = { older = \"1d\" }"));
+    let policy = policy(&TWO.replace("match = { all = [] }", "match = { older = \"1d\" }"));
     let facts = stated(json!({"level": "major"}));
     let capture = capture(&facts, "release", None);
     // Its event time is an hour and five minutes before now.
@@ -113,7 +113,7 @@ fn a_facts_own_priority_is_matched_like_any_other() {
         r#"
 [[rules]]
 name = "said-urgent"
-when = { fact = "priority", is = "urgent" }
+match = { priority = "urgent" }
 person = "a look"
 priority = "low"
 "#,
@@ -138,7 +138,7 @@ fn a_speaker_two_persons_name_matches_no_rule() {
         r#"
 [[rules]]
 name = "an-executive"
-when = { fact = "speaker.role", is = "executive" }
+match = { "speaker.role" = "executive" }
 person = "an executive's word"
 priority = "high"
 "#,
@@ -180,12 +180,12 @@ fn a_rule_on_a_read_fact_is_passed_over_as_a_capture_lands() {
         r#"
 [[rules]]
 name = "nothing-said"
-when = { not = { fact = "says", exists = true } }
+match = { not = { says = { exists = true } } }
 drop = "nothing said"
 
 [[rules]]
 name = "stand-ups"
-when = { fact = "title", contains = "stand-up" }
+match = { title = { contains = "stand-up" } }
 drop = "a stand-up"
 "#,
     );
@@ -210,7 +210,7 @@ fn a_rule_on_a_speakers_joined_fact_is_passed_over() {
         r#"
 [[rules]]
 name = "a-clients-word"
-when = { any = [{ fact = "speaker.client", is = true }, { fact = "source", is = "meeting" }] }
+match = { any = [{ "speaker.client" = true }, { source = "meeting" }] }
 person = "a client's word"
 priority = "high"
 "#,
@@ -232,17 +232,17 @@ fn a_title_that_is_a_bare_date() {
         r#"
 [[rules]]
 name = "is"
-when = { all = [{ fact = "title", is = "2026-11-28" }, { fact = "source", is = "meeting" }] }
+match = { all = [{ title = "2026-11-28" }, { source = "meeting" }] }
 drop = "the day's notes"
 
 [[rules]]
 name = "in"
-when = { fact = "source", in = ["2026-11-27", "2026-11-28"] }
+match = { source = ["2026-11-27", "2026-11-28"] }
 drop = "a day's source"
 
 [[rules]]
 name = "released"
-when = { fact = "released", is = "2026-11-28" }
+match = { released = "2026-11-28" }
 drop = "a day's release"
 "#,
     );
@@ -289,7 +289,7 @@ fn soaks(json: serde_json::Value) -> Soaks {
 const AFTER_PRODUCTION: &str = r#"
 [[rules]]
 name = "after-production"
-when = { installation = "production", soak_time = "2d" }
+match = { installation = "production", soak_time = "2d" }
 kind = "update"
 repository = "acme/web"
 priority = "low"
@@ -298,7 +298,7 @@ priority = "low"
 const THE_REST: &str = r#"
 [[rules]]
 name = "the-rest"
-when = { all = [] }
+match = { all = [] }
 drop = "not after production"
 "#;
 

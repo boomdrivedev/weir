@@ -228,3 +228,67 @@ The TypeScript emitter SHALL refuse a version that gives a `format` other than `
 #### Scenario: An integer past what JavaScript holds, in the emitter
 - **WHEN** the emitter writes the test schema with `{"type": ["integer", "null"], "maximum": 9007199254740992}` at `/properties/words` of `v1.NoteWritten`
 - **THEN** it fails, naming `v1.NoteWritten` and `/properties/words`
+
+### Requirement: The Rust lists the events marked skippable
+
+The `mod.rs` of a store's schema SHALL give the name `v<N>.<Name>` of each event that its file marks skippable, ordered by version and then by name, and no other name. Where no event is marked, it SHALL give an empty list.
+
+#### Scenario: The test schema's marked events
+- **WHEN** the generator writes the Rust of the test schema, whose `v1.NoteArchived` alone is marked skippable
+- **THEN** `mod.rs` gives the one name `v1.NoteArchived` as marked skippable
+
+#### Scenario: No event marked
+- **WHEN** the generator writes the Rust of a store's schema that marks no event
+- **THEN** `mod.rs` gives an empty list of the events marked skippable
+
+#### Scenario: A mark put on alone
+- **WHEN** `"x-skippable": true` is put on `v1/NoteWritten.schema.json`, the generated Rust is left as it was, and the check runs
+- **THEN** it fails, naming `mod.rs` and `v1.rs`
+
+### Requirement: The TypeScript holds each event's mark
+
+Each `v<N>.ts` of a store's schema SHALL export `skippable`, which maps the name of each event of its version to `true` where its file marks it skippable, and to `false` where it does not.
+
+#### Scenario: The map of marks
+- **WHEN** the generator writes the TypeScript of the test schema, whose `v1.NoteArchived` alone is marked skippable
+- **THEN** `v1.ts` exports `skippable`, which maps `v1.NoteArchived` to `true` and `v1.NoteWritten` to `false`, and nothing else, and `v2.ts` exports one that maps `v2.NoteWritten` to `false`, and nothing else
+
+### Requirement: A writer makes an event only from fields that its version has
+
+`Event` SHALL give a writer a way to make an event from a name and its arguments as JSON that leaves nothing out. It SHALL refuse arguments that hold a property that the event's version lacks, at any depth, naming the event and the place of each such property, and SHALL then refuse what the event's check refuses. Its refusal SHALL hold no value. The read that leaves such a property out SHALL stay as it is.
+
+#### Scenario: A misspelt field
+- **WHEN** weir's test makes `v1.NoteWritten` from an example of its file with a property `titel` beside the others
+- **THEN** it refuses the arguments, naming `v1.NoteWritten` and the field `/titel`
+
+#### Scenario: An example made
+- **WHEN** weir's test makes each event of the test schema from an example of its file
+- **THEN** it gives the event, whose arguments are the example
+
+#### Scenario: The read beside it
+- **WHEN** weir's test reads the arguments with the property `titel` that the writer's way refused
+- **THEN** the read gives the event without the property
+
+### Requirement: A store's Rust builds the checker of each event
+
+The `mod.rs` of a store's schema SHALL give a call that builds the checker of a name `v<N>.<Name>` from the files that the version modules hold, as weir's one checker builds it. The generated Rust SHALL hold no static and keep no checker.
+
+#### Scenario: The test schema's instances, by built checkers
+- **WHEN** weir's test builds the checker of each event of the test schema with the generated call, and holds to it each example and each instance that the test schema holds as refused
+- **THEN** each answer is the one that the generated `check` gives
+
+#### Scenario: A checker of a name of no event
+- **WHEN** weir's test asks the generated call for the checker of `v1.NoteDeleted`
+- **THEN** it is refused, saying that the schema holds no `v1.NoteDeleted`
+
+### Requirement: An event is read and written by held checkers
+
+`Event` SHALL read an event, make a writer's event, check an event and give an event's LiveStore input by checkers that its caller holds. Each SHALL ask them for the checker of the event's own name, SHALL build none itself, and SHALL give the answer that its call without held checkers gives, a refusal's words among it. The calls without held checkers SHALL stay as they are.
+
+#### Scenario: Both ways alike
+- **WHEN** weir's test reads, writes, checks and gives the input of each event of the test schema, from each example and each refused instance, by held checkers and without them
+- **THEN** each pair of answers is equal
+
+#### Scenario: No checker built by the event
+- **WHEN** weir's test reads the example of `v1.NoteWritten` 100 times by held checkers that count each checker they build
+- **THEN** one checker is built

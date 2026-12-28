@@ -1,6 +1,6 @@
 //! A store's schema, or a schema of calls, checked whole: its version
-//! folders, its events or bodies, an event's permission and the JSON Schema
-//! each file holds.
+//! folders, its events or bodies, an event's permission and its skippable
+//! mark, and the JSON Schema each file holds.
 
 use std::fmt;
 
@@ -45,10 +45,11 @@ impl fmt::Display for Refusal {
 }
 
 /// Which schema a folder holds: a store's, whose files are events that each
-/// name a permission, or a schema of calls, whose files are the bodies of a
-/// tool's calls and name none. A schema of calls is read by every rule of a
-/// store's schema but the permission
-/// (each-stores-events-have-one-schema-and-one-generator).
+/// name a permission and can be marked skippable, or a schema of calls,
+/// whose files are the bodies of a tool's calls and hold neither. A schema
+/// of calls is read by every rule of a store's schema but those two
+/// (each-stores-events-have-one-schema-and-one-generator,
+/// each-event-is-critical-unless-its-schema-marks-it-skippable).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Form {
     /// A store's schema: each file of a version is an event.
@@ -108,6 +109,12 @@ pub struct Event {
     /// The one permission an event needs, its file's `x-permission`, and
     /// none for a body.
     pub permission: Option<String>,
+    /// Whether its file marks it skippable, by `x-skippable: true`: a
+    /// reader that does not know the event may pass over it. An event with
+    /// no mark is critical, and such a reader stops at it
+    /// (each-event-is-critical-unless-its-schema-marks-it-skippable). A
+    /// body holds no mark.
+    pub skippable: bool,
     /// Its file's JSON Schema, as written.
     pub schema: Value,
     /// Its file's text, as the folder holds it: what the generated Rust's
@@ -319,11 +326,16 @@ fn version(
                     Form::Store => permission(&file, &schema, refusals),
                     Form::Calls => None,
                 };
+                let skippable = match kind {
+                    Form::Store => skippable(&file, &schema, refusals),
+                    Form::Calls => false,
+                };
                 form(&file, &schema, kind, Root::Event, refusals);
                 events.push(Event {
                     version: number,
                     name: event_stem(name).unwrap_or_default().to_string(),
                     permission,
+                    skippable,
                     schema,
                     text: String::from_utf8_lossy(bytes).into_owned(),
                 });
@@ -556,8 +568,11 @@ enum Root {
 /// Holds a file to the draft 2020-12 meta-schema, then to the form: it
 /// names the draft, an event's or a body's root is an object, and every
 /// object is closed or a map. An event's root names its permission beside
-/// the set, and a body's names none. A file that fails the meta-schema is
-/// given its meta-schema's refusals alone.
+/// the set, and can hold `x-skippable`, which says that a reader that does
+/// not know the event may pass over it
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable). A body's
+/// root holds neither. A file that fails the meta-schema is given its
+/// meta-schema's refusals alone.
 fn form(file: &str, schema: &Value, kind: Form, root: Root, refusals: &mut Vec<Refusal>) {
     match schema.get("$schema") {
         Some(Value::String(draft)) if draft.trim_end_matches('#') == DRAFT => {}
@@ -596,7 +611,7 @@ fn form(file: &str, schema: &Value, kind: Form, root: Root, refusals: &mut Vec<R
         ));
     }
     let standing: &[&str] = match (root, kind) {
-        (Root::Event, Form::Store) => &["x-permission", "$defs"],
+        (Root::Event, Form::Store) => &["x-permission", "x-skippable", "$defs"],
         (Root::Event, Form::Calls) | (Root::Shared, _) => &["$defs"],
     };
     walk(file, "", schema, standing, refusals);
@@ -978,6 +993,25 @@ fn permission(file: &str, schema: &Value, refusals: &mut Vec<Refusal>) -> Option
                 "is no permission: words of lowercase letters, digits and hyphens, each starting with a letter, joined by dots",
             ));
             None
+        }
+    }
+}
+
+/// Whether an event's file marks the event skippable by `x-skippable` at
+/// its root, whose one value is `true`. Any other value is refused, so a
+/// critical event is written one way, with no mark
+/// (each-event-is-critical-unless-its-schema-marks-it-skippable).
+fn skippable(file: &str, schema: &Value, refusals: &mut Vec<Refusal>) -> bool {
+    match schema.get("x-skippable") {
+        None => false,
+        Some(Value::Bool(true)) => true,
+        Some(_) => {
+            refusals.push(Refusal::new(
+                file,
+                "/x-skippable",
+                "is no mark: `x-skippable` is `true`, and an event that is critical holds none",
+            ));
+            false
         }
     }
 }

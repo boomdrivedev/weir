@@ -2,7 +2,8 @@
 //! and the oracle of growth over the models, which never reads the bytes:
 //! a carried version only grew where no file of it is removed, each kept
 //! file is the same, whatever its notes, or grew by properties that no
-//! event requires or by shared definitions, each raw file kept its bytes,
+//! event requires or by shared definitions, each event kept its skippable
+//! mark or its lack of one, each raw file kept its bytes,
 //! and each file added is an event's or shared definitions. An event, its
 //! shared definitions and each of their properties and definitions take
 //! notes, and a property or a definition takes a note's name
@@ -103,6 +104,9 @@ pub(super) struct Event {
     required: Vec<String>,
     /// Its notes.
     note: usize,
+    /// Whether it holds the mark that a reader that does not know it may
+    /// pass over it.
+    skippable: bool,
 }
 
 /// A file as generated.
@@ -182,16 +186,16 @@ impl File {
     fn bytes(&self) -> Vec<u8> {
         let (value, spaced) = match self {
             File::Raw(bytes) => return bytes.clone(),
-            File::Event { event, spaced } => (
-                noted(
-                    event.note,
-                    json!({
-                        "required": event.required,
-                        "properties": entries(&event.properties),
-                    }),
-                ),
-                *spaced,
-            ),
+            File::Event { event, spaced } => {
+                let mut schema = json!({
+                    "required": event.required,
+                    "properties": entries(&event.properties),
+                });
+                if event.skippable {
+                    schema["x-skippable"] = json!(true);
+                }
+                (noted(event.note, schema), *spaced)
+            }
             File::Shared {
                 definitions,
                 note,
@@ -245,8 +249,9 @@ fn event() -> impl Strategy<Value = Event> {
         valued(&PROPERTIES),
         prop::collection::vec(any::<bool>(), PROPERTIES.len()),
         0..NOTES,
+        any::<bool>(),
     )
-        .prop_map(|(properties, required, note)| Event {
+        .prop_map(|(properties, required, note, skippable)| Event {
             required: PROPERTIES
                 .iter()
                 .zip(required)
@@ -255,6 +260,7 @@ fn event() -> impl Strategy<Value = Event> {
                 .collect(),
             properties,
             note,
+            skippable,
         })
 }
 
@@ -311,6 +317,8 @@ pub(super) enum Edit {
     ChangeProperty(Index, Index),
     /// A name added to or taken from an event's `required`.
     ChangeRequired(Index, usize),
+    /// An event's mark put on, or taken off.
+    ChangeMark(Index),
     /// The notes changed of an event or of shared definitions, or, where
     /// it picks one, of a property or a definition.
     ChangeNote(Index, Option<Index>),
@@ -340,6 +348,7 @@ pub(super) fn edit() -> impl Strategy<Value = Edit> {
             .prop_map(|(at, name, entry, required)| Edit::AddProperty(at, name, entry, required)),
         1 => (at(), at()).prop_map(|(at, which)| Edit::ChangeProperty(at, which)),
         1 => (at(), 0..PROPERTIES.len()).prop_map(|(at, name)| Edit::ChangeRequired(at, name)),
+        1 => at().prop_map(Edit::ChangeMark),
         2 => (at(), any::<Option<Index>>()).prop_map(|(at, which)| Edit::ChangeNote(at, which)),
         1 => (at(), at()).prop_map(|(at, which)| Edit::RemoveProperty(at, which)),
         3 => (at(), 0..DEFINITIONS.len(), entry())
@@ -409,6 +418,7 @@ impl Edit {
             | Edit::AddProperty(at, ..)
             | Edit::ChangeProperty(at, _)
             | Edit::ChangeRequired(at, _)
+            | Edit::ChangeMark(at)
             | Edit::ChangeNote(at, _)
             | Edit::RemoveProperty(at, _)
             | Edit::AddDefinition(at, ..)
@@ -447,6 +457,9 @@ impl Edit {
                     }
                     None => event.required.push(name),
                 }
+            }
+            (Edit::ChangeMark(_), File::Event { event, .. }) => {
+                event.skippable = !event.skippable;
             }
             (Edit::ChangeNote(_, None), File::Event { event, .. }) => {
                 next(&mut event.note, NOTES);
@@ -567,7 +580,7 @@ fn file_grown(kind: Kind, was: Option<&File>, is: Option<&File>) -> Option<Vec<G
         (Some(was), Some(is)) => match (kind, was, is) {
             (_, File::Raw(was), File::Raw(is)) => (was == is).then(Vec::new),
             (Kind::Event(name), File::Event { event: was, .. }, File::Event { event: is, .. }) => {
-                if was.required != is.required {
+                if was.required != is.required || was.skippable != is.skippable {
                     return None;
                 }
                 let properties = added(&was.properties, &is.properties)?;

@@ -245,9 +245,28 @@ fn a_quiet_time_of_more_than_one_part_is_refused() {
         Err(Refusal {
             problems: vec![Problem {
                 field: "kinds.bump.stages[0].quiet".to_owned(),
-                reason: "`1h30m` is not one whole number followed by s, m or h, such as 45m"
-                    .to_owned(),
+                reason: "`1h30m` has more than one part: write `90m`".to_owned(),
             }],
+        })
+    );
+}
+
+#[test]
+fn a_quiet_time_with_no_unit_is_refused() {
+    let words = "`45` has no unit: write `45s`, `45m`, `45h`, `45d` or `45w`";
+    assert_eq!(
+        read("quiet-no-unit.toml"),
+        Err(Refusal {
+            problems: vec![
+                Problem {
+                    field: "kinds.bump.stages[0].quiet".to_owned(),
+                    reason: format!("{words}, in quotes"),
+                },
+                Problem {
+                    field: "kinds.bump.stages[1].quiet".to_owned(),
+                    reason: words.to_owned(),
+                },
+            ],
         })
     );
 }

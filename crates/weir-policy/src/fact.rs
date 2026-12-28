@@ -136,6 +136,30 @@ const JOINED: [&str; 5] = ["name", "role", "teams", "org", "client"];
 /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
 const OWN_FIELDS: [&str; 3] = ["source", "title", "event_at"];
 
+/// The words of a condition, which name no fact
+/// (every-condition-is-a-match-in-one-form): a condition reads each as a
+/// word of its form, or refuses it, so none could test a fact of that name.
+/// `fact`, `is` and `in` are refused so that a condition written with them
+/// is never read as facts of those names. `installation` is no such word: it
+/// is a fact where no `soak_time` stands beside it.
+const WORDS: [&str; 10] = [
+    "all",
+    "any",
+    "not",
+    "older",
+    "soak_time",
+    "contains",
+    "exists",
+    "fact",
+    "is",
+    "in",
+];
+
+/// Whether `name` is a word of a condition, which names no fact.
+pub(crate) fn is_word(name: &str) -> bool {
+    WORDS.contains(&name)
+}
+
 /// The facts whose every value is a text: an offer's own `source` and
 /// `title`, which a host reads as texts whatever they spell
 /// (a-policys-value-for-a-title-or-a-source-is-read-as-text).
@@ -145,6 +169,19 @@ const TEXTS: [&str; 2] = ["source", "title"];
 /// value for it is read as a text too, a full-date among them.
 pub(crate) fn is_text(name: &str) -> bool {
     TEXTS.contains(&name)
+}
+
+/// Each fact whose name is fixed: the read ones, the joined ones and the
+/// offer's own fields. A stated fact's name is its source's to choose.
+pub(crate) fn fixed_names() -> Vec<String> {
+    let joined = WHOM
+        .into_iter()
+        .flat_map(|whom| JOINED.map(|fact| format!("{whom}.{fact}")));
+    READ.into_iter()
+        .chain(OWN_FIELDS)
+        .map(String::from)
+        .chain(joined)
+        .collect()
 }
 
 /// The sort the name `name` spells, or none where it spells none.
@@ -239,13 +276,18 @@ impl Facts {
     /// The stated facts of an offer's `facts` object
     /// (an-offer-is-taken-only-whole,
     /// a-fact-is-a-name-with-values-of-one-of-three-sorts): names of the stated sort
-    /// alone, but the offer's own `source`, `title` and `event_at`, each with
-    /// values of a fact's forms.
+    /// alone, but the offer's own `source`, `title` and `event_at` and the
+    /// words of a condition, such as `any`, which no condition could test
+    /// (every-condition-is-a-match-in-one-form), each with values of a
+    /// fact's forms.
     pub fn stated(json: &serde_json::Value) -> Result<Facts, FactError> {
         Facts::of_sort(json, |name| match sort(name) {
             _ if OWN_FIELDS.contains(&name) => Err(format!(
                 "is the offer's own `{name}`, which states that fact (117)"
             )),
+            _ if is_word(name) => Err(
+                "is a word of a condition, which names no fact: give the fact another name".into(),
+            ),
             Some(Sort::Stated) => Ok(()),
             Some(Sort::Read) => Err("is a read fact's name, which a reader gives (120)".into()),
             Some(Sort::Joined) => Err("is a joined fact's name, which a host joins (119)".into()),
@@ -339,7 +381,8 @@ impl Facts {
     /// The stated facts `fact` fields hold, each `<name> <value as JSON>`,
     /// a name's values gathered in the order written, so a fact of one
     /// value and a list of one read back alike; a field of another shape is
-    /// refused naming `fact`
+    /// refused naming `fact`. A recorded fact under a word of a condition
+    /// reads back as written
     /// (weir-policy-holds-the-facts-and-the-policy-and-a-rules-move-is-formed-at-the-tip-its-write-lands-on).
     pub fn from_fields<'a>(fields: impl IntoIterator<Item = &'a str>) -> Result<Facts, FactError> {
         let mut facts = Facts::new();

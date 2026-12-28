@@ -12,8 +12,7 @@ use livestore_schema::{
     Column, MaterializeError, Schema, SchemaBuilder, SqlStatement, SqlValue, Table,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use weir_instance::Refused;
+use weir_instance::{Checker, Refused, Version};
 
 use crate::check::Spoken;
 use crate::store::{Build, Folders};
@@ -21,11 +20,16 @@ use crate::store::{Build, Folders};
 #[cfg(feature = "kit")]
 mod ahead;
 mod backend;
+#[cfg(feature = "kit")]
+mod behind;
 mod build;
 #[cfg(feature = "kit")]
 mod caught_up;
 #[cfg(feature = "kit")]
 mod check;
+#[cfg(feature = "kit")]
+mod checked;
+mod checkers;
 mod children;
 mod commit;
 #[cfg(feature = "kit")]
@@ -36,20 +40,31 @@ mod end;
 mod events;
 mod fixtures;
 mod folder;
+mod hang;
 mod health;
+#[cfg(feature = "kit")]
+mod hosts;
 mod ids;
 #[cfg(feature = "kit")]
 mod kit;
 #[cfg(feature = "kit")]
 mod ledger_head;
+#[cfg(feature = "kit")]
+mod log;
 mod names;
 #[cfg(feature = "kit")]
 mod new_set;
+#[cfg(feature = "kit")]
+mod queues;
+mod registry;
+mod registry_statement;
 #[cfg(feature = "kit")]
 mod restored;
 mod run;
 #[cfg(feature = "kit")]
 mod serve;
+#[cfg(feature = "kit")]
+mod settled;
 mod sync;
 #[cfg(feature = "kit")]
 mod tasks;
@@ -116,24 +131,29 @@ pub(crate) const HOST: &str = "hst-21fe31dfa154a261626bf854046fd227";
 /// A host other than [`HOST`].
 pub(crate) const ANOTHER: &str = "hst-0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 
-/// The tests' check of an event: it takes `v1.NoteWritten` with any
-/// arguments, and refuses any other name as the schema's check does.
-fn notes_check(name: &str, _: &Value) -> Result<(), Refused> {
-    if name == "v1.NoteWritten" {
-        Ok(())
-    } else {
-        Err(Refused::Unknown {
-            name: name.to_string(),
-        })
-    }
+/// The checker of the event `name` of a schema of one version 1, which holds
+/// the one event `event`, whose file is `file`.
+pub(crate) fn checker_of(event: &str, file: &str, name: &str) -> Result<Checker, Refused> {
+    let version = Version {
+        number: 1,
+        shared: None,
+        files: &[(event, file)],
+    };
+    weir_instance::checker(&[version], name)
+}
+
+/// The tests' builder of checkers: that of `v1.NoteWritten` takes any
+/// arguments, and any other name is refused as a schema's is.
+fn notes_checker(name: &str) -> Result<Checker, Refused> {
+    checker_of("NoteWritten", "{}", name)
 }
 
 /// The tests' store as the cloud speaks it: `v1.NoteWritten` alone, the
-/// tests' check, and no event that names its maker.
+/// tests' builder of checkers, and no event that names its maker.
 pub(crate) fn spoken() -> Spoken {
     Spoken {
         names: &["v1.NoteWritten"],
-        check: notes_check,
+        checker: notes_checker,
         makers: &[],
     }
 }
@@ -194,13 +214,13 @@ pub(crate) fn test_store() -> SchemaBuilder {
 }
 
 /// The test store as the cloud speaks it: each event name of its generated
-/// Rust, its generated check, and no event that names its maker, as the
+/// Rust, its generated builder of checkers, and no event that names its maker, as the
 /// cloud's test store has none.
 #[cfg(feature = "kit")]
 pub(crate) fn test_store_spoken() -> Spoken {
     Spoken {
         names: test_store::NAMES,
-        check: test_store::check,
+        checker: test_store::checker,
         makers: &[],
     }
 }

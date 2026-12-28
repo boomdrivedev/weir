@@ -14,24 +14,26 @@ use crate::event::{Delivery, Handover, Numbered, Position};
 use crate::log::Log;
 use crate::text::{Key, Number, Reader, Time};
 
-/// What `pending` gives: each reader with a delivery pending after its
-/// position, every delivery done, and each reader's position.
+/// What `pending` gives: each reader with a delivery pending, every delivery
+/// done, and each reader's position among each writer's deliveries.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pending {
     /// Each reader with a delivery pending, in the order of the first
     /// delivery pending for it.
     pub readers: Vec<PendingReader>,
-    /// The key of each delivery every one of whose readers has its
-    /// position at or after it, in number order.
+    /// The key of each delivery that every one of its readers confirmed: its
+    /// position among the deliveries of that writer lies at or after it, or
+    /// it confirmed that key alone. In number order.
     pub done: Vec<Key>,
-    /// Each reader's position the events hold, by the number of the
-    /// delivery its confirmation names, in the order its confirmation was
-    /// added
+    /// Each reader's position the events hold, one for each writer whose
+    /// delivery it confirmed, by the number of the delivery its confirmation
+    /// names, in the order its confirmation was added. A key confirmed alone,
+    /// since two writers recorded it, gives none
     /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
     pub positions: Vec<Position>,
 }
 
-/// One reader and every delivery naming it after its position.
+/// One reader and every delivery naming it that it has not confirmed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PendingReader {
     /// The reader, as its deliverer names it.
@@ -40,7 +42,8 @@ pub struct PendingReader {
     /// confirmed under this name
     /// (an-answer-of-what-is-pending-says-whether-the-readers-name-is-known).
     pub known: bool,
-    /// Every delivery naming it after its position, in number order.
+    /// Every delivery naming it after its position among that delivery's
+    /// writer's, in number order.
     pub deliveries: Vec<PendingDelivery>,
 }
 
@@ -50,6 +53,8 @@ pub struct PendingReader {
 pub struct PendingDelivery {
     /// Its number in the store's settled order.
     pub number: Number,
+    /// Its writer: that of the first event under its key.
+    pub writer: String,
     /// The delivery.
     pub delivery: Delivery,
     /// Whether the time asked at is at or after its `expires_at`
@@ -59,36 +64,43 @@ pub struct PendingDelivery {
     pub handovers: Vec<Handover>,
 }
 
-/// `pending`: every delivery naming each reader after that reader's position,
-/// expired at `now` or not, in number order, each with its number and its
-/// handovers to that reader, and whether the reader's name is known; every
-/// delivery done; and each reader's position. Every delivery naming a reader
-/// with no position is pending for it, and nothing after a reader's
-/// position is left out
+/// `pending`: every delivery naming each reader after that reader's position
+/// among the deliveries of the same writer, expired at `now` or not, in
+/// number order over all writers, each with its number, its writer and its
+/// handovers to that reader, and whether the reader's name is known; every delivery done;
+/// and each reader's position for each writer
 /// (a-delivery-is-pending-for-a-reader-while-it-lies-after-the-readers-position).
+/// A delivery of a writer none of whose deliveries the reader confirmed is
+/// pending for it. So a delivery that settles before one the reader
+/// confirmed stays pending where another writer wrote it. Where two writers
+/// recorded one key, a confirmation of it takes that key alone, and leaves
+/// each earlier delivery of either writer pending.
+///
 /// It counts each delivery at the number its store gives it
 /// (a-reader-keeps-its-own-position), and reads the first delivery under
 /// each key alone
 /// (a-delivery-is-recorded-once-per-key-and-never-changes). It is refused
 /// naming `now` when it is not a time, and `number` where the events'
 /// numbers do not rise. It reads each event once and looks each reader's
-/// position and each delivery's handovers up by key and reader, so its cost
-/// grows with the events, not with their square.
+/// position up by reader and writer, and each delivery's handovers by key and
+/// reader, so its cost grows with the events, not with their square.
 pub fn pending(events: &[Numbered], now: &str) -> Result<Pending, Refusal> {
     let now = Time::parse(now, "now")?;
     let log = Log::read(events)?;
     let mut readers: Vec<PendingReader> = Vec::new();
     let mut place: HashMap<&Reader, usize> = HashMap::new();
     let mut done = Vec::new();
-    for (number, delivery) in log.deliveries() {
+    for held in log.deliveries() {
+        let delivery = held.delivery;
         let mut every_reader_confirmed = true;
         for reader in delivery.readers() {
-            if log.confirmed(number, reader).is_some() {
+            if log.confirmed(&held, reader).is_some() {
                 continue;
             }
             every_reader_confirmed = false;
             let pending = PendingDelivery {
-                number,
+                number: held.number,
+                writer: held.writer.to_string(),
                 delivery: delivery.clone(),
                 expired: now.instant() >= delivery.expires_at().instant(),
                 handovers: log
@@ -127,7 +139,8 @@ pub fn pending(events: &[Numbered], now: &str) -> Result<Pending, Refusal> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadAfter {
     /// Each delivery numbered after the number given, naming the reader
-    /// where one was given, in number order, each with its number.
+    /// where one was given, in number order, each with its number and its
+    /// writer.
     pub deliveries: Vec<Numbered<Delivery>>,
     /// The number of the last event given after the number given, or the
     /// number given where none lies after it.
@@ -135,13 +148,16 @@ pub struct ReadAfter {
 }
 
 /// `read_after`: every delivery numbered after `after`, in number order,
-/// each with its number, naming `reader` where one is given, and the last
-/// number: that of the last event given after `after`, or `after` where none
-/// lies after it. It is for a reader with storage of its own, which keeps
+/// each with its number and its writer, naming `reader` where one is given,
+/// and the last number: that of the last event given after `after`, or
+/// `after` where none lies after it. It is for a reader with storage of its own, which keeps
 /// its position in its own store
 /// (a-reader-with-storage-reads-the-log-after-its-position-through-read-after,
-/// a-reader-keeps-its-own-position). It adds nothing and holds no
-/// position. It reads the first delivery under each key alone
+/// a-reader-keeps-its-own-position). That one position counts over the
+/// deliveries of all writers, so `after` is a number no event can still
+/// settle at or before, such as the last one the store's sync holds. It adds
+/// nothing and holds no position. It reads the first delivery under each key
+/// alone
 /// (a-delivery-is-recorded-once-per-key-and-never-changes). It is refused
 /// naming `reader` when the reader is out of its shape, and `number` where
 /// the events' numbers do not rise.
@@ -154,14 +170,15 @@ pub fn read_after(
     let log = Log::read(events)?;
     let deliveries = log
         .after(after)
-        .filter(|(_, delivery)| {
+        .filter(|held| {
             reader
                 .as_ref()
-                .is_none_or(|reader| delivery.readers().contains(reader))
+                .is_none_or(|reader| held.delivery.readers().contains(reader))
         })
-        .map(|(number, delivery)| Numbered {
-            number,
-            event: delivery.clone(),
+        .map(|held| Numbered {
+            number: held.number,
+            writer: held.writer.to_string(),
+            event: held.delivery.clone(),
         })
         .collect();
     Ok(ReadAfter {
