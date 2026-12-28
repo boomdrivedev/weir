@@ -8,10 +8,13 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use serde_json::{json, Value};
+use weir_resident::kit::cloud::{head_note, OTHER_SEED, SEED};
+use weir_resident::ledger_head::{HeadError, HeadTake};
 use weir_sign::soft::SoftKey;
+use weir_tree::TreeHash;
 
 use super::log::{host, person, plain, Log};
-use super::{at, member, runtime, taken_over};
+use super::{at, member, runtime, taken_over, words, Scene, STEP};
 use crate::{Act, Counted, Principal, StoreHead};
 
 /// The drive of the tests' store, D.
@@ -108,6 +111,49 @@ fn a_stores_two_heads() {
                     checkpoint: checkpoint(9),
                 },
             ]
+        );
+        scene.end().await;
+    });
+}
+
+/// A `v1.HourlyHeadWritten` of `notes` of D at `size`, whose checkpoint
+/// `seed` signed.
+fn hourly_by(size: u64, seed: [u8; 32]) -> (&'static str, Value) {
+    let mut head = hourly(size);
+    let origin = format!("example.dev/Notes/{STORE}_{DRIVE}");
+    head["checkpoint"] = json!(head_note(&origin, size, TreeHash([2; 32]), seed));
+    ("v1.HourlyHeadWritten", head)
+}
+
+/// The ledger's own order says where the earlier key stops: its head over
+/// the entries before the later key's first hourly head is taken, and its
+/// head over that entry is not.
+#[test]
+fn a_ledger_head_by_an_earlier_key_after_an_hourly_head_by_the_later() {
+    runtime().block_on(async {
+        let scene = Scene::new().await;
+        scene.cloud.serve_keys_of(&[OTHER_SEED, SEED]);
+        scene.write(vec![
+            hourly_by(1, SEED),
+            hourly_by(2, SEED),
+            hourly_by(3, OTHER_SEED),
+        ]);
+        scene.holds(3).await;
+        scene.cloud.head_at(Some(2));
+        assert_eq!(scene.take().await, 2);
+        scene.cloud.head_at(None);
+        let words = words();
+        let take = || scene.copy.take_ledger_head(words.head(), STEP);
+        match take().await {
+            Err(HeadError::NotChecked { why, .. }) => {
+                assert!(why.contains("earlier key"), "{why}");
+            }
+            other => panic!("the head was checked: {other:?}"),
+        }
+        scene.cloud.sign_with(OTHER_SEED);
+        assert!(
+            matches!(take().await, Ok(HeadTake::Taken { head, .. }) if head.size() == 3),
+            "the later key's head was not taken"
         );
         scene.end().await;
     });
