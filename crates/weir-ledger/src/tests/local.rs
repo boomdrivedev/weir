@@ -16,7 +16,10 @@ use super::log::{host, line, message, person, plain, Log, CREDENTIAL, NAMESPACE}
 use super::{at, build, folders, made, member, runtime, team, words, ACCOUNT, PREVIOUS, SIGNATURE};
 use crate::events::Event;
 use crate::read::digest_of;
-use crate::{At, Counted, Fault, Held, Ledger, Part, PlainKeys, Principal, TrustDomain, Unread};
+use crate::{
+    At, Counted, Fault, Held, Known, Ledger, LogEntry, Part, PlainKeys, Principal, TrustDomain,
+    Unread, Words,
+};
 
 /// The machine of the tests.
 pub(super) const MACHINE: &str = "deploy";
@@ -178,9 +181,27 @@ impl Own {
         })
     }
 
+    /// The copy's entries as another tool takes them, through JSON.
+    pub(super) fn entries(&self) -> Vec<LogEntry> {
+        let given = serde_json::to_string(&self.copy.history().unwrap()).unwrap();
+        serde_json::from_str(&given).expect("the entries read")
+    }
+
     /// The read of the copy.
     pub(super) fn read(&self) -> Result<Ledger, Unread> {
-        Ledger::read(&self.copy, &words())
+        self.read_with(&words())
+    }
+
+    /// The read of the copy with `words`, once the read of its entries gave
+    /// the same judgment, whole. A copy that is no computer's own ledger has
+    /// no second way in.
+    pub(super) fn read_with(&self, words: &Words) -> Result<Ledger, Unread> {
+        let read = Ledger::read(&self.copy, words);
+        if !matches!(read, Err(Unread::NoBackend { .. })) {
+            let given = Ledger::read_entries(self.entries(), &Known::default(), words);
+            assert_eq!(format!("{given:?}"), format!("{read:?}"));
+        }
+        read
     }
 
     /// Asserts that the read is refused at the entry `entry`, and gives why.

@@ -16,6 +16,9 @@
 //!    number, but for a store's head, which a machine's key signs and which
 //!    counts for nothing where it is not so proved (a-key-event-counts-only-with-its-domains-proof,
 //!    a-local-trust-domain-holds-one-person-its-owner).
+//!    [`Ledger::read_entries`] takes such a ledger as the list of its entries
+//!    in place of the store, and goes on from here by the same code
+//!    (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
 //! 2. It reads the copy's events under its last head taken through
 //!    weir-resident, which holds them to the head's root again: a copy that
 //!    has taken no head answers behind, [`Unread::NoHead`], and
@@ -48,7 +51,7 @@ use weir_resident::check::HeldCheckers;
 use weir_resident::ledger_head::HeadError;
 use weir_resident::store::OpenStore;
 use weir_resident::sync::Backend;
-use weir_tree::leaf;
+use weir_tree::{leaf, TreeHash};
 
 /// A head's size and root, as weir-resident gives them.
 pub use weir_resident::ledger_head::HeadAt;
@@ -58,7 +61,7 @@ use crate::heads::{Act, Counted, StoreHead, Uncounted};
 use crate::keys::{
     is_members_plain, Entry, Held, KeyFold, Part, PlainKeys, Principal, StandingKey,
 };
-use crate::local;
+use crate::local::{self, Known};
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
@@ -193,6 +196,30 @@ pub enum Unread {
     /// its events do not give the head, its kept head does not read, or the
     /// copy is shut.
     Head(HeadError),
+    /// The entries given are no computer's own ledger: there is none, or the
+    /// first makes no local domain.
+    NoDomain {
+        /// The first entry's event, or none where no entry was given.
+        first: Option<String>,
+    },
+    /// The first entry is another than the one that the caller pinned, so
+    /// this is another ledger.
+    AnotherDomain {
+        /// The digest that the caller pinned.
+        pinned: String,
+        /// The digest of the first entry given, or none where no entry was.
+        found: Option<String>,
+    },
+    /// The first entries, to the size that the caller last took, do not give
+    /// the root that it took there: an entry was cut or changed since.
+    NotFromLast {
+        /// The size and the root that the caller last took.
+        last: HeadAt,
+        /// The number of the entries given.
+        size: u64,
+        /// Their root at the size of `last`, or none where they are fewer.
+        root: Option<TreeHash>,
+    },
     /// The entry's event fails its version's check, fails a check of the
     /// keys, or comes out of order.
     Entry {
@@ -205,6 +232,17 @@ pub enum Unread {
     },
 }
 
+impl Unread {
+    /// The refusal of the entry `event`, for `why`.
+    pub(crate) fn entry(event: &weir_tree::Event, why: Fault) -> Unread {
+        Unread::Entry {
+            number: i64::try_from(event.number).unwrap_or(i64::MAX),
+            event: event.name.clone(),
+            why,
+        }
+    }
+}
+
 impl PartialEq for Unread {
     /// Two refusals are equal where each part is. weir-resident's refusal
     /// holds a call's error, which has no equality of its own, so two of
@@ -215,6 +253,29 @@ impl PartialEq for Unread {
             (Unread::NoBackend { store: a }, Unread::NoBackend { store: b })
             | (Unread::NoHead { store: a }, Unread::NoHead { store: b }) => a == b,
             (Unread::Head(a), Unread::Head(b)) => format!("{a:?}") == format!("{b:?}"),
+            (Unread::NoDomain { first: a }, Unread::NoDomain { first: b }) => a == b,
+            (
+                Unread::AnotherDomain {
+                    pinned: a,
+                    found: f,
+                },
+                Unread::AnotherDomain {
+                    pinned: b,
+                    found: g,
+                },
+            ) => a == b && f == g,
+            (
+                Unread::NotFromLast {
+                    last: a,
+                    size: s,
+                    root: r,
+                },
+                Unread::NotFromLast {
+                    last: b,
+                    size: t,
+                    root: q,
+                },
+            ) => a == b && s == t && r == q,
             (
                 Unread::Entry {
                     number: a,
@@ -249,6 +310,35 @@ impl fmt::Display for Unread {
                 f,
                 "the ledger's copy answers no team, no key and no head: {error}"
             ),
+            Unread::NoDomain { first: None } => {
+                write!(f, "no entry was given, so there is no ledger to read")
+            }
+            Unread::NoDomain { first: Some(first) } => write!(
+                f,
+                "the entries are no computer's own ledger, as the first, `{first}`, makes no local domain"
+            ),
+            Unread::AnotherDomain { pinned, found } => {
+                write!(f, "the ledger is another than the one pinned: its first entry was `{pinned}`, and ")?;
+                match found {
+                    Some(found) => write!(f, "it is `{found}`"),
+                    None => write!(f, "no entry was given"),
+                }
+            }
+            Unread::NotFromLast { last, size, root } => {
+                write!(
+                    f,
+                    "the ledger does not go on from its last read, at size {} with the root {}: ",
+                    last.size, last.root
+                )?;
+                match root {
+                    Some(root) => write!(
+                        f,
+                        "an entry up to {} was changed, as they give the root {root} there",
+                        last.size
+                    ),
+                    None => write!(f, "its end was cut, as {size} entries were given"),
+                }
+            }
             Unread::Entry { number, event, why } => write!(
                 f,
                 "the ledger's copy answers no team, no key and no head, as its entry `{number}`, `{event}`, does not fold: {why}"
@@ -385,10 +475,26 @@ pub enum Fault {
     /// An entry of a local domain's ledger of a kind that no signature of
     /// its owner proves.
     Unproved,
-    /// An entry of a local domain's ledger that does not come straight after
-    /// the one before it.
-    Place {
-        /// The number of the entry before it.
+    /// An entry of a local domain's ledger that comes after a gap: the entry
+    /// `next` is nowhere in the ledger.
+    Gap {
+        /// The number of the first entry that is missing.
+        next: u64,
+    },
+    /// An entry of a local domain's ledger whose number an entry before it has.
+    Twice,
+    /// An entry of a local domain's ledger that stands in the place of
+    /// another.
+    Order {
+        /// The number of the entry that belongs there.
+        next: u64,
+    },
+    /// An entry of a local domain's ledger that names as its parent another
+    /// entry than the one before it.
+    Parent {
+        /// The parent that it names.
+        parent: u64,
+        /// The number of the entry before it, 0 for the first.
         last: u64,
     },
     /// A key whose OpenSSH line does not read.
@@ -473,9 +579,15 @@ impl fmt::Display for Fault {
             }
             Fault::Statement { why } => write!(f, "its statement fails: {why}"),
             Fault::Unproved => write!(f, "no signature of the domain's owner proves it"),
-            Fault::Place { last } => {
-                write!(f, "it does not come straight after the entry {last}")
+            Fault::Gap { next } => write!(f, "it comes after a gap: entry {next} is missing"),
+            Fault::Twice => write!(f, "an entry before it has the same number"),
+            Fault::Order { next } => {
+                write!(f, "it is out of order: entry {next} belongs in its place")
             }
+            Fault::Parent { parent, last } => write!(
+                f,
+                "it names the parent {parent}, and the entry before it is {last}"
+            ),
             Fault::KeyLine { line, why } => write!(f, "its key `{line}` does not read: {why}"),
         }
     }
@@ -524,6 +636,41 @@ impl Ledger {
         Ledger::read_by(copy, words, &HeldCheckers::new(events::checker))
     }
 
+    /// The read of a computer's own ledger from `entries`, all of them from
+    /// the first in the ledger's order, as the one holder of its store hands
+    /// them over. They are judged by the same code as an opened store's: an
+    /// owner's signature proves each, or it refuses the read, and a store's
+    /// head that no machine's key proves is given as [`Uncounted`].
+    ///
+    /// Nothing outside the entries proves that they are whole, so the caller
+    /// gives in `known` what it kept of its last read, and the read is refused
+    /// where the entries do not go on from there. Of a read that it takes, the
+    /// caller keeps [`Ledger::domain`] and [`Ledger::head`] for the next.
+    ///
+    /// It reaches no network, no file and no process. The holder's answer
+    /// around the entries is its own form, which its caller reads
+    /// (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
+    pub fn read_entries(
+        entries: Vec<weir_tree::Event>,
+        known: &Known,
+        words: &Words,
+    ) -> Result<Ledger, Unread> {
+        let checkers = HeldCheckers::new(events::checker);
+        Ledger::local(entries, known, words, &checkers)
+    }
+
+    /// The judgment of a computer's own ledger, whichever way its `entries`
+    /// came.
+    fn local(
+        entries: Vec<weir_tree::Event>,
+        known: &Known,
+        words: &Words,
+        checkers: &HeldCheckers,
+    ) -> Result<Ledger, Unread> {
+        let head = local::head_of(&entries, known)?;
+        Ledger::judged(TrustDomain::Local, head, entries, words, checkers)
+    }
+
     /// [`Ledger::read`], by the checkers that `checkers` hold.
     pub(crate) fn read_by(
         copy: &OpenStore,
@@ -531,19 +678,32 @@ impl Ledger {
         checkers: &HeldCheckers,
     ) -> Result<Ledger, Unread> {
         let store = copy.id().to_string();
-        let (trust, head, events) = if *copy.backend() == Backend::None {
-            match local::entries(copy) {
-                Ok(Some((head, events))) => (TrustDomain::Local, head, events),
-                Ok(None) => return Err(Unread::NoBackend { store }),
-                Err(error) => return Err(Unread::Head(error)),
+        if *copy.backend() == Backend::None {
+            return match local::entries(copy) {
+                Ok(Some(entries)) => Ledger::local(entries, &Known::default(), words, checkers),
+                Ok(None) => Err(Unread::NoBackend { store }),
+                Err(error) => Err(Unread::Head(error)),
+            };
+        }
+        match copy.under_ledger_head(words.head()) {
+            Ok(Some(under)) => {
+                let head = under.head.at();
+                Ledger::judged(TrustDomain::Account, head, under.events, words, checkers)
             }
-        } else {
-            match copy.under_ledger_head(words.head()) {
-                Ok(Some(under)) => (TrustDomain::Account, under.head.at(), under.events),
-                Ok(None) => return Err(Unread::NoHead { store }),
-                Err(error) => return Err(Unread::Head(error)),
-            }
-        };
+            Ok(None) => Err(Unread::NoHead { store }),
+            Err(error) => Err(Unread::Head(error)),
+        }
+    }
+
+    /// The walk of `events`, every entry under `head` in the ledger's order,
+    /// of the kind of trust domain `trust`.
+    fn judged(
+        trust: TrustDomain,
+        head: HeadAt,
+        events: Vec<weir_tree::Event>,
+        words: &Words,
+        checkers: &HeldCheckers,
+    ) -> Result<Ledger, Unread> {
         let domain = events.first().map(digest_of);
         let mut teams = TeamFold::default();
         let mut keys = match (trust, &domain) {
@@ -562,15 +722,7 @@ impl Ledger {
                 });
                 break;
             }
-            let number = i64::try_from(event.number).unwrap_or(i64::MAX);
-            let unread = |why: Fault| Unread::Entry {
-                number,
-                event: event.name.clone(),
-                why,
-            };
-            if trust == TrustDomain::Local {
-                local::follows(&event, digests.len()).map_err(unread)?;
-            }
+            let unread = |why: Fault| Unread::entry(&event, why);
             let digest = digest_of(&event);
             let read = Event::read_by(&event.name, event.args.clone(), checkers)
                 .map_err(|refused| unread(Fault::Refused(refused)))?;

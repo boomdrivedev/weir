@@ -169,7 +169,7 @@ fn a_ledger_after_three_writes_of_the_tool_that_writes_heads() {
             HeadWords::new(&domain, "example").unwrap(),
             CallLabels::new("example", "ExampleHost").unwrap(),
         );
-        let ledger = Ledger::read(&own.copy, &words).expect("the ledger reads");
+        let ledger = own.read_with(&words).expect("the ledger reads");
         assert_eq!(uncounted(&ledger), []);
         assert_eq!(counted(&ledger), [3, 4, 5]);
         let of = |drive: &str, number| Act {

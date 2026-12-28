@@ -14,29 +14,49 @@
 //! store's head. The key of the host's machine signs one, and a head that is
 //! not so proved counts for nothing and refuses nothing, as `heads` gives
 //! (each-store-writes-its-signed-head-into-the-ledger).
+//!
+//! The ledger comes in two ways, as an opened store and as the list of
+//! entries that the store's one holder hands over, and one judgment takes
+//! both (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
+//! With a list, the caller can give what it kept of its last read,
+//! [`Known`], which shows an entry that was cut or changed since.
 
 use livestore_schema::Event as _;
 use weir_resident::ledger_head::{HeadAt, HeadError};
 use weir_resident::store::{OpenStore, ReadError, LEDGER};
-use weir_tree::{leaf, Event, RightEdge};
+use weir_tree::{leaf, Event, RightEdge, TreeHash};
 
 use crate::events::{v2, v4};
 use crate::keys::{
     key_of, machine_head, message, Change, Entry, KeyFold, Part, Principal, Step, NAMESPACE,
     VERSION,
 };
-use crate::read::Fault;
+use crate::read::{digest_of, Fault, Unread};
 
 /// What a computer's own ledger is opened with in place of an account's id,
 /// through [`opening`](crate::opening), so that its store is `ledger_local`.
 /// The one read reads that store alone without a cloud.
 pub const LOCAL: &str = "local";
 
-/// The entries of `copy`, which has no backend, and their size and root,
-/// where it is a computer's own ledger, or none: its store is the ledger of
-/// [`LOCAL`], and its first entry makes a local domain. An account's copy is
-/// never one, whatever entries it holds.
-pub(crate) fn entries(copy: &OpenStore) -> Result<Option<(HeadAt, Vec<Event>)>, HeadError> {
+/// What a tool keeps of a computer's own ledger between its reads, and no
+/// entry of it: each part is one that an earlier read gave, or none before
+/// the first
+/// (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Known {
+    /// The digest of the first entry that the caller pinned, as
+    /// [`Ledger::domain`](crate::Ledger::domain) gives it.
+    pub domain: Option<String>,
+    /// The size and the root that the caller last took, as
+    /// [`Ledger::head`](crate::Ledger::head) gives them.
+    pub head: Option<HeadAt>,
+}
+
+/// The entries of `copy`, which has no backend, where it is a computer's own
+/// ledger, or none: its store is the ledger of [`LOCAL`], and its first entry
+/// makes a local domain. An account's copy is never one, whatever entries it
+/// holds.
+pub(crate) fn entries(copy: &OpenStore) -> Result<Option<Vec<Event>>, HeadError> {
     if copy.id() != format!("{LEDGER}_{LOCAL}") {
         return Ok(None);
     }
@@ -44,32 +64,87 @@ pub(crate) fn entries(copy: &OpenStore) -> Result<Option<(HeadAt, Vec<Event>)>, 
         ReadError::Shut { store } => HeadError::Shut { store },
         ReadError::Log { store, why } => HeadError::Log { store, why },
     })?;
-    let made = [v2::LocalDomainMade::NAME, v4::LocalDomainMade::NAME];
-    if !events
-        .first()
-        .is_some_and(|first| made.contains(&first.name.as_str()))
-    {
-        return Ok(None);
-    }
-    let mut edge = RightEdge::default();
-    for event in &events {
-        edge.push(leaf(event));
-    }
-    let head = HeadAt {
-        size: edge.size(),
-        root: edge.root(),
-    };
-    Ok(Some((head, events)))
+    Ok(makes_domain(&events).then_some(events))
 }
 
-/// Holds `event` to its place, straight after the `before` entries read
-/// before it, so that a log that lacks an entry is refused.
-pub(crate) fn follows(event: &Event, before: usize) -> Result<(), Fault> {
-    let last = before as u64;
-    if event.parent == last && event.number == last + 1 {
-        return Ok(());
+/// Whether the first of `events` makes a local domain.
+fn makes_domain(events: &[Event]) -> bool {
+    let made = [v2::LocalDomainMade::NAME, v4::LocalDomainMade::NAME];
+    events
+        .first()
+        .is_some_and(|first| made.contains(&first.name.as_str()))
+}
+
+/// The size and the root of `events`, a computer's own ledger from its first
+/// entry, once each is in its place, they go on from what the caller knew,
+/// and the first makes a local domain. Each is judged after it, whichever way
+/// the entries came.
+pub(crate) fn head_of(events: &[Event], known: &Known) -> Result<HeadAt, Unread> {
+    in_place(events)?;
+    let found = events.first().map(digest_of);
+    if let Some(pinned) = known
+        .domain
+        .as_ref()
+        .filter(|pinned| found.as_ref() != Some(*pinned))
+    {
+        return Err(Unread::AnotherDomain {
+            pinned: pinned.clone(),
+            found,
+        });
     }
-    Err(Fault::Place { last })
+    let mut edge = RightEdge::default();
+    let rooted = |edge: &RightEdge| -> Option<TreeHash> {
+        known
+            .head
+            .filter(|last| last.size == edge.size())
+            .map(|_| edge.root())
+    };
+    let mut root = rooted(&edge);
+    for event in events {
+        edge.push(leaf(event));
+        root = root.or_else(|| rooted(&edge));
+    }
+    if let Some(last) = known.head.filter(|last| root != Some(last.root)) {
+        return Err(Unread::NotFromLast {
+            last,
+            size: edge.size(),
+            root,
+        });
+    }
+    if !makes_domain(events) {
+        return Err(Unread::NoDomain {
+            first: events.first().map(|first| first.name.clone()),
+        });
+    }
+    Ok(HeadAt {
+        size: edge.size(),
+        root: edge.root(),
+    })
+}
+
+/// Holds each of `events` to its place, the first numbered 1 and each later
+/// one straight after the one before it, or refuses the first that is not.
+fn in_place(events: &[Event]) -> Result<(), Unread> {
+    for (last, (at, event)) in (0u64..).zip(events.iter().enumerate()) {
+        let next = last + 1;
+        let why = if event.number == next {
+            if event.parent == last {
+                continue;
+            }
+            Fault::Parent {
+                parent: event.parent,
+                last,
+            }
+        } else if (1..next).contains(&event.number) {
+            Fault::Twice
+        } else if event.number == 0 || events[at..].iter().any(|later| later.number == next) {
+            Fault::Order { next }
+        } else {
+            Fault::Gap { next }
+        };
+        return Err(Unread::entry(event, why));
+    }
+    Ok(())
 }
 
 /// A local domain's first entry, of version 2 or 4, whose fields and message
