@@ -50,9 +50,17 @@
 //! head, or the read is refused, naming the entry. It gives its owner, their keys and each
 //! machine's keys in the forms that an account's ledger gives, and
 //! [`TrustDomain`] says which of the two was read
-//! (a-local-trust-domain-holds-one-person-its-owner). The read stops just before an event that weir's
-//! pinned definition lacks, and marks each answer that needs that entry or
-//! a later one stale, naming it
+//! (a-local-trust-domain-holds-one-person-its-owner).
+//!
+//! One process holds a computer's own ledger, so every other tool asks that
+//! one for the entries and gives them to [`Ledger::read_entries`], each a
+//! [`LogEntry`], with what it knows of the ledger, [`Known`]. The two ways
+//! in share one judgment
+//! (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
+//!
+//! The read stops just before an event that weir's pinned definition lacks,
+//! and marks each answer that needs that entry or a later one stale, naming
+//! it
 //! (each-event-is-critical-unless-its-schema-marks-it-skippable). A
 //! question asked at an entry past the head answers [`Behind`]
 //! (a-gate-check-fails-what-it-cannot-read). One event that fails its
@@ -64,6 +72,11 @@
 //! nothing, so that a renamed or a new event of the ledger fails its build
 //! or its tests
 //! (a-reader-names-each-event-by-its-stores-generated-definition).
+//!
+//! The words of a refusal, of a stop and of a head that counts for nothing
+//! quote what an entry holds, each character that would steer a terminal or
+//! end a line written as its escape. The fields beside them hold it as the
+//! entry does, and so does each [`StoreHead`].
 //!
 //! From the read:
 //!
@@ -92,8 +105,9 @@
 //!   a key says whether the setting forbids it there
 //!   (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
 //! - The store heads: each [`StoreHead`] as the ledger holds it, the first
-//!   one that holds an [`Act`], and whether an act's key counts for good,
-//!   [`Counted`], which a member's plain key does only where the setting
+//!   one that holds an [`Act`], by its size and by the answer of the act's
+//!   store that the head is of its own tree, and whether an act's key counts
+//!   for good, [`Counted`], which a member's plain key does only where the setting
 //!   allows it. In a computer's own ledger a head counts only by the key of a
 //!   machine that the ledger held for the head's host at its entry, and each
 //!   other head is given as [`Uncounted`], with why
@@ -108,15 +122,22 @@ mod heads;
 mod keys;
 mod local;
 mod opening;
+mod plain;
 mod read;
 mod teams;
 
 pub use heads::{Act, Counted, HeadFault, StoreHead, Uncounted};
 pub use keys::{Held, Part, PlainKeys, Principal, StandingKey};
-pub use local::LOCAL;
+pub use local::{Known, LOCAL};
 pub use opening::{fields, opening, schema, spoken};
 pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, TrustDomain, Unread, Words};
 pub use teams::{Members, Standing, Team, Teams};
+/// An entry of a ledger as its log holds it, and as its JSON gives it: its
+/// `number`, `parent`, `name`, `args`, `client` and `session`. Its digest and
+/// the ledger's root cover all six.
+pub use weir_tree::Event as LogEntry;
+/// The root of a [`HeadAt`], which a tool keeps as its text.
+pub use weir_tree::TreeHash;
 
 #[cfg(test)]
 mod tests;

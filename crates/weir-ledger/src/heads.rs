@@ -3,8 +3,9 @@
 //! each-account-has-one-ledger-of-its-keys-and-its-stores-heads,
 //! an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
 //!
-//! The ledger keeps each store's head as written, and the read checks no
-//! store's tree. Of an account's ledger it checks no checkpoint's signature
+//! The ledger keeps each store's head as written, and the read has no store's
+//! tree: a head holds an act only where the act's store answers that the head
+//! is of its own tree, and the caller asks it. Of an account's ledger it checks no checkpoint's signature
 //! either: the head that the account's cloud signed proves each entry. A
 //! computer's own ledger has no such head, so there a store's head counts only
 //! by its checkpoint, a signed note of its store's origin that a machine's key
@@ -19,7 +20,7 @@
 //! entry as the key
 //! (a-signers-standing-is-read-where-its-acts-head-entered-the-ledger).
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
@@ -28,6 +29,7 @@ use weir_tree::{read_head, HeadKey};
 
 use crate::events::v1;
 use crate::keys::Keys;
+use crate::plain::Plain;
 
 /// The drive of a host's own store, whose heads only its host writes.
 pub(crate) const LOCAL: &str = "local";
@@ -93,10 +95,14 @@ impl StoreHead {
 
     /// Whether the head reaches `act`: it is of the act's store and drive,
     /// of the act's host for the drive `local`, and its size is at least
-    /// the act's number. A head that counts holds each act that it reaches.
-    pub fn holds(&self, act: &Act) -> bool {
+    /// the act's number, which is 1 or more. No head reaches the number 0,
+    /// which no act of a log has. It holds the act only where it is of the store's own
+    /// tree too, which the store alone answers
+    /// ([`Ledger::holding`](crate::Ledger::holding)).
+    pub fn reaches(&self, act: &Act) -> bool {
         let of_host = act.drive != LOCAL || self.host.as_deref() == Some(act.host.as_str());
-        self.store == act.store && self.drive == act.drive && of_host && self.size >= act.number
+        let of_size = (1..=self.size).contains(&act.number);
+        self.store == act.store && self.drive == act.drive && of_host && of_size
     }
 }
 
@@ -179,6 +185,7 @@ pub struct Uncounted {
 
 impl fmt::Display for Uncounted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         let StoreHead {
             entry,
             store,
@@ -244,6 +251,7 @@ pub enum HeadFault {
 
 impl fmt::Display for HeadFault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         match self {
             HeadFault::NoHost => write!(f, "it names no host whose key would sign it"),
             HeadFault::Checkpoint { why } => write!(f, "its checkpoint does not read: {why}"),

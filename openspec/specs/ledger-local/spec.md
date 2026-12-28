@@ -1,7 +1,7 @@
 # ledger-local Specification
 
 ## Purpose
-The read of a computer's own ledger, a local trust domain's, which has no cloud. Its owner's signatures prove its entries in place of a cloud's signed head. The one read that gives an account's keys gives this ledger's owner, their keys and each machine's keys in the same forms, and says which of the two it read.
+The read of a computer's own ledger, a local trust domain's, which has no cloud. Its owner's signatures prove its entries in place of a cloud's signed head. The one read that gives an account's keys gives this ledger's owner, their keys and each machine's keys in the same forms, and says which of the two it read. The ledger comes in as an opened store, or as the entries that the store's holder hands over, and is judged alike.
 
 ## Requirements
 
@@ -13,6 +13,42 @@ weir SHALL read a ledger copy that has no backend where its store is `ledger_loc
 - **WHEN** the plain key A makes a local domain at entry 1, registers the owner's plain key B at entry 2, B registers the key D of the machine `deploy` at entry 3, and B revokes A at entry 4
 - **THEN** the read gives the owner, by entry 1's digest, and names the head at size 4
 - **AND** at entry 4 the owner's standing keys are A and B, at the head they are B, and D stands for `deploy`
+
+### Requirement: A computer's own ledger is read from its entries too
+
+weir SHALL read a computer's own ledger from the list of its entries, each with its number, parent, name, arguments, client and session, from the first and whole. It SHALL judge them by the same code as an opened store's, and work out their size and root itself. It SHALL reach no network, no file and no process, and SHALL leave the form of the answer that carried the entries to its caller. No entry, or a first entry that makes no local domain, SHALL refuse the read, saying which.
+
+#### Scenario: One ledger by both ways
+- **WHEN** weir reads a computer's own ledger from its opened store, and again from its entries
+- **THEN** the two reads give the same answers, or the same refusal, for each ledger that this spec names
+
+#### Scenario: Entries that are no computer's own ledger
+- **WHEN** a caller gives no entry, or entries of which the first is a `v3.TeamMade`
+- **THEN** the read is refused, saying that no entry was given, or naming `v3.TeamMade`
+
+### Requirement: The entries go on from the caller's last read
+
+A caller of the read from entries SHALL say which of three it knows: nothing, the digest of the first entry that a policy pins, or that digest with the size and the root that it last took. No value SHALL stand for one that the caller left out. weir SHALL refuse the read where the first entry has another digest, naming both, and where the first entries, to that size, do not give that root, saying whether the end was cut or an entry was changed.
+
+#### Scenario: A ledger that grew
+- **WHEN** a caller took a ledger at size 2, and gives its size, its root and its first entry's digest with the three entries that the ledger holds now
+- **THEN** the read is given, at size 3
+
+#### Scenario: A cut end
+- **WHEN** a caller took a ledger at size 3, and is given its first two entries, or none
+- **THEN** the read is refused, naming size 3 and that the end was cut, or that no entry was given
+
+#### Scenario: A cut end that the caller cannot know of
+- **WHEN** a caller that knows nothing, or the first entry's digest alone, is given the first two entries of a ledger of three
+- **THEN** the read is given at size 2, since nothing that the caller gave shows the cut
+
+#### Scenario: An entry changed since the last read
+- **WHEN** the time of entry 2, which no signature covers, is changed after the caller took the ledger at size 2
+- **THEN** the read is refused, saying that an entry up to 2 was changed
+
+#### Scenario: Another first entry than the pinned
+- **WHEN** a caller pinned a digest, and the first entry has another, or no entry is given
+- **THEN** the read is refused, naming the digest pinned and the one found
 
 ### Requirement: The owner's signature proves each entry
 
@@ -74,9 +110,17 @@ A store's head in a computer's own ledger that is not so proved SHALL hold no ac
 - **WHEN** a head's checkpoint is no signed note, is of another origin, size or root, or is signed by a key that the ledger never held, or the head is a `v1.HourlyHeadWritten`, which names no host
 - **THEN** each counts for nothing, with why, and a later head that is proved holds the act
 
-### Requirement: Each entry follows the ones before it
+### Requirement: Each entry stands in its place
 
-Each entry SHALL come straight after the one before it. Each owner's key event but the first SHALL name the digest of the owner's last one, and each later entry the number and digest of an entry before it. A further key of the owner's SHALL carry its own `possession`. An entry that fails a check SHALL refuse the whole read, naming its number.
+Each entry SHALL come straight after the one before it, the first numbered 1. A gap, a number twice, an entry out of order and a wrong parent SHALL each refuse the whole read in words of its own that name the entry, before any signature is checked.
+
+#### Scenario: Entries out of their places
+- **WHEN** the entries given are 1 and 3, or 1, 2, 2 and 3, or 1, 3 and 2, or entry 3 names the parent 1
+- **THEN** the read is refused, naming entry 3 and that entry 2 is missing, entry 2 and that its number comes twice, entry 3 and that entry 2 belongs in its place, or entry 3 and the parent 1
+
+### Requirement: Each entry names the ones before it
+
+Each owner's key event but the first SHALL name the digest of the owner's last one, and each later entry the number and digest of an entry before it. A further key of the owner's SHALL carry its own `possession`. An entry that fails a check SHALL refuse the whole read, naming its number.
 
 #### Scenario: A second first entry
 - **WHEN** a second `v4.LocalDomainMade` follows the first

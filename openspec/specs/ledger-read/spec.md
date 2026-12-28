@@ -72,3 +72,11 @@ One read of an account's ledger copy, and one fold of team events, SHALL each bu
 #### Scenario: A fold that refuses an entry
 - **WHEN** a tool folds team events of which one is refused by its event's check
 - **THEN** the fold is refused, naming the entry's number and its event, with the check's own refusal
+
+### Requirement: The words of a refusal steer no terminal
+
+The words that weir gives of a refusal, of a stop and of a store's head that counts for nothing SHALL hold no control character, no line's end and no mark of text direction. Where an entry holds one, the words SHALL give its escape. The fields beside the words SHALL hold it as the entry does.
+
+#### Scenario: An event's name that clears a terminal
+- **WHEN** the read stops at an entry whose event's name holds a terminal's code and a line's end, or refuses it
+- **THEN** the words are one line that names the event with each such character as its escape
