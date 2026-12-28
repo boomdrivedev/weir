@@ -12,7 +12,8 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
-  # The published schemas, at the commit that production speaks.
+  # The published schemas, at the set that holds the ledger's version 4,
+  # which staging speaks and production does not yet.
   schemas:
-    url: github:boomdrivedev/schemas/f3135766a4453a7ad47ccefc1886a829d7e2704b
+    url: github:boomdrivedev/schemas/798835a0f216e0868badea45c47f75fe9b0fc399
     flake: false

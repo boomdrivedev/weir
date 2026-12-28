@@ -3,11 +3,8 @@
 //! the header in which a connect carries the facts, the call that changes
 //! them, and the read of the hosts connected now.
 //!
-//! The types are weir's own, spelled as the forms spell them. The pinned
-//! published copy stands at what production speaks, which holds none of
-//! these forms yet, so weir's generator can write nothing of them
-//! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published). A
-//! test holds the types to each example of the forms.
+//! The types are the crate's own, spelled as the forms spell them, and a
+//! test holds them to each example of the forms.
 //!
 //! Both calls go to `/sync/hosts?storeId=<id>` at the cloud's origin, on the
 //! store's sync token that the caller holds, with no statement and no key,
