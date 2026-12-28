@@ -14,7 +14,9 @@ systems = ["macos-arm64"]
 [branches."bolt/*"]
 require = [
   "#check-static",
-  "#check-fast",
+  # A bolt's slow tests run elsewhere before it goes to main, and main still
+  # asks for them.
+  # "#check-fast",
   "#check-openspec",
   "weir:dist-x86_64-linux",
   "weir:dist-aarch64-linux",

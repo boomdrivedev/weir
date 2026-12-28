@@ -260,7 +260,7 @@ no key but `require`
 
 ### Requirement: Every branch's gate builds each archive on its own system
 
-`.config/sluice.toml`'s `[branches.main]` and `[branches."bolt/*"]` SHALL each require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions` (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+`.config/sluice.toml`'s `[branches.main]` and `[branches."bolt/*"]` SHALL each require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions` (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`). `[branches.main]` SHALL require `#check-fast` too, and `[branches."bolt/*"]` SHALL NOT, since a bolt's slow tests run elsewhere before it goes to main.
 
 #### Scenario: The gate as it lands
 
