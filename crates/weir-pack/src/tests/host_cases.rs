@@ -2,6 +2,7 @@
 //! and the records expected (weir-conform-holds-a-host-through-one-seam).
 
 use crate::{read_host_case, Clause, ExpectedRun, HostCase, Invocation, Pack, Shape};
+use weir_capture::{Key, NotTaken};
 
 const SCRIPT: &str = "#!/bin/sh\ncat \"$(dirname \"$0\")/lines.jsonl\"\n";
 const CAPTURE: &str = "format: weir-capture/2\nkey: release/acme/1.0\n";
@@ -45,6 +46,16 @@ complete = true
 [[step.failed]]
 what = "github:acme"
 why = "HTTP 502"
+
+[[step.not_taken]]
+key = "release/acme/2.1"
+repository = "example/site"
+version = "2.1"
+why = "all that is new in it came of example/site"
+
+[[step.not_taken]]
+key = "meeting/calls/m-1"
+why = "it was canceled"
 "#;
 
 #[test]
@@ -90,6 +101,7 @@ fn a_case_read() {
         Some(ExpectedRun {
             listed: None,
             failed: vec![],
+            not_taken: vec![],
             cursor: None,
             complete: false
         })
@@ -98,6 +110,23 @@ fn a_case_read() {
     assert_eq!(again.listed, Some(3));
     assert_eq!(again.cursor.as_deref(), Some("c2"));
     assert_eq!(again.failed[0].why, "HTTP 502");
+    assert_eq!(
+        again.not_taken,
+        [
+            NotTaken {
+                key: Key::parse("release/acme/2.1").unwrap(),
+                repository: Some("example/site".into()),
+                version: Some("2.1".into()),
+                why: "all that is new in it came of example/site".into(),
+            },
+            NotTaken {
+                key: Key::parse("meeting/calls/m-1").unwrap(),
+                repository: None,
+                version: None,
+                why: "it was canceled".into(),
+            },
+        ]
+    );
     assert_eq!(
         case.start.keys().collect::<Vec<_>>(),
         ["inbox/captures/release/acme/1.0/capture.rec"]
@@ -163,6 +192,18 @@ fn a_step_out_of_its_shape() {
         (
             "intake = \"lines.jsonl\"\ntaken = []\nheld = 0\ncomplete = true\n",
             "`complete` is a run's alone",
+        ),
+        (
+            "intake = \"lines.jsonl\"\ntaken = []\nheld = 0\n\n[[step.not_taken]]\nkey = \"release/acme/2.1\"\nwhy = \"x\"\n",
+            "host/made: step 1: `not_taken` is a run's alone",
+        ),
+        (
+            "import = \"lines.jsonl\"\ntaken = []\nheld = 0\n\n[[step.not_taken]]\nkey = \"release/acme/2.1\"\nwhy = \"x\"\n",
+            "host/made: step 1: `not_taken` is a run's alone",
+        ),
+        (
+            "run = \"first.sh\"\nlines = \"lines.jsonl\"\ntaken = []\nheld = 0\ncomplete = true\n\n[[step.not_taken]]\nkey = \"moves/x\"\nwhy = \"x\"\n",
+            "step 1: `not_taken[0].key` is `moves/x`",
         ),
         (
             "run = \"first.sh\"\ntaken = []\nheld = 0\ncomplete = true\n",

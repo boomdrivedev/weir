@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A reader's confirmation of the last delivery it took, by the delivery's key. The reader's position moves to that delivery's number.",
+  "description": "A reader's confirmation of the last delivery it took, by the delivery's key. A confirmation takes the delivery that it names and the earlier ones of the same writer. A caller that hands over several confirms each of them.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "key", "reader", "at"],

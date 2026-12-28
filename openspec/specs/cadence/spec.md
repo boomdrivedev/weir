@@ -175,10 +175,12 @@ never read as never due.
 
 ### Requirement: Daylight-saving changes name each fixed time once
 
-On a day the local clock skips forward, a fixed time the skip removes
-SHALL be named at the first minute after it; on a day the local clock
-falls back, a fixed time that occurs twice SHALL be named at its first
-occurrence alone (C.5, as cron reads local time).
+Where the hour field names fewer than all 24 hours, however written, the
+times a clock's skip removes SHALL be named once, at the first minute
+after it, and a time that occurs twice SHALL be named at its first
+occurrence alone. A schedule of all 24 hours SHALL go on through both
+passes of a repeated hour, and after a skip at the next time it names. The
+day fields SHALL be matched on the date the schedule names (C.5).
 
 #### Scenario: A time the clock skips
 
@@ -193,6 +195,44 @@ occurrence alone (C.5, as cron reads local time).
   at 2026-11-01T01:30-04:00, in the first pass of that morning's
   repeated hour, and now is 2026-11-01T01:45-05:00, in the second pass
 - **THEN** cadence says not due
+
+#### Scenario: Several times the clock skips
+
+- **WHEN** the schedule `0,15,30 2 * * *` is read in America/New_York on
+  2026-03-08, whose clock skips from 02:00 to 03:00
+- **THEN** it names 03:00 that day, once, and no other time
+
+#### Scenario: Several times the clock repeats
+
+- **WHEN** the schedule `0,15,30 1 * * *` is read in America/New_York on
+  2026-11-01, whose clock falls back from 02:00 to 01:00
+- **THEN** it names 01:00, 01:15 and 01:30 at -04:00, in the first pass,
+  and no other time
+
+#### Scenario: A time before the skip
+
+- **WHEN** a thing scheduled `0 1 * * *` in America/New_York last ran at
+  2026-03-08T01:00-05:00 and now is 2026-03-08T03:00-04:00
+- **THEN** cadence says not due
+
+#### Scenario: A schedule of every hour on the day of a repeat
+
+- **WHEN** the schedule `*/30 * * * *`, `*/30 0-23 * * *` or
+  `*/30 */1 * * *` is read in America/New_York on 2026-11-01
+- **THEN** it names 01:00 and 01:30 at -04:00, and again at -05:00
+
+#### Scenario: A schedule of every hour on the day of a skip
+
+- **WHEN** the schedule `15 * * * *` is read in America/New_York on
+  2026-03-08
+- **THEN** after 01:15 it names 03:15, and not 03:00
+
+#### Scenario: A weekday whose time the clock skips
+
+- **WHEN** a thing scheduled `30 23 * * SAT` in America/Nuuk last ran at
+  2026-03-21T23:30-02:00 and now is 2026-03-29T00:00-01:00, a Sunday, the
+  first minute after the skip from Saturday 23:00
+- **THEN** cadence says due
 
 ### Requirement: The pack holds cadence's cases
 

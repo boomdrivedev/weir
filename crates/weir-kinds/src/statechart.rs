@@ -29,11 +29,12 @@ use crate::refusal::Problems;
 
 /// The fields of a statechart kind the format names; every other key is a
 /// section (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
-const KIND_FIELDS: &[&str] = &[
+pub(crate) const KIND_FIELDS: &[&str] = &[
     "version",
     "title",
     "label",
     "branch",
+    "starts_unready",
     "lands",
     "lands_as",
     "landing_fix",
@@ -43,10 +44,10 @@ const KIND_FIELDS: &[&str] = &[
 ];
 
 /// The fields of a region the format names.
-const REGION_FIELDS: [&str; 2] = ["initial", "states"];
+pub(crate) const REGION_FIELDS: [&str; 2] = ["initial", "states"];
 
 /// The fields of a state the format names.
-const STATE_FIELDS: [&str; 9] = [
+pub(crate) const STATE_FIELDS: [&str; 9] = [
     "final",
     "decision",
     "entry",
@@ -65,13 +66,13 @@ const STATE_FIELDS: [&str; 9] = [
 const AGENT_PARAMS: [&str; 3] = ["agents", "policy", "repository_rules"];
 
 /// The fields of a transition the format names.
-const TRANSITION_FIELDS: [&str; 5] = ["when", "to", "effects", "bump", "enter"];
+pub(crate) const TRANSITION_FIELDS: [&str; 5] = ["when", "to", "effects", "bump", "enter"];
 
 /// The fields of an effect the format names.
-const EFFECT_FIELDS: [&str; 2] = ["do", "args"];
+pub(crate) const EFFECT_FIELDS: [&str; 2] = ["do", "args"];
 
 /// The fields of a decision the format names.
-const DECISION_FIELDS: [&str; 3] = ["kind", "answers", "shows"];
+pub(crate) const DECISION_FIELDS: [&str; 3] = ["kind", "answers", "shows"];
 
 /// Why a statechart kind that does not land names no landing fix
 /// (a-kind-that-lands-names-its-landing-fix-by-identity-in-both-formats).
@@ -107,6 +108,11 @@ pub struct StatechartKind {
     /// The prefix of its places' branches; the kind's name when left out,
     /// as a simple kind's.
     pub branch: String,
+    /// Whether its first stage starts in a place that could not be made
+    /// ready; false when left out, as a simple kind's. Starting the stage
+    /// is the reader's
+    /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
+    pub starts_unready: bool,
     /// Whether its work is submitted; false when left out.
     pub lands: bool,
     /// What its merges land as, as a simple kind's: one word of ASCII
@@ -138,7 +144,7 @@ pub struct StatechartKind {
     /// as `stages.test`.
     pub params: BTreeMap<String, Params>,
     /// Every key of the kind the format does not name, unread and as
-    /// written, `agents` and `starts_unready` among them
+    /// written, `agents` among them
     /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
     pub sections: Table,
 }
@@ -252,11 +258,12 @@ impl fmt::Display for Join {
 /// (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 ///
 /// The walk names its problems in one order: the kind's `version`,
-/// `branch`, `title`, `label`, `lands` and `lands_as`, its regions in name order, then
-/// its `landing_fix`, `max_landing_fixes` and `change_reader`. In a region, its key, its
-/// `initial`'s shape and its states in name order; in a state, its key,
-/// `final`, `decision`, `entry`, `exit`, `machine`, `params`, `enter`, its
-/// own regions and its transitions in order. Once a region's states are
+/// `branch`, `title`, `label`, `starts_unready`, `lands` and `lands_as`, its
+/// regions in name order, then its `landing_fix`, `max_landing_fixes` and
+/// `change_reader`. In a region, its key, its `initial`'s shape and its
+/// states in name order; in a state, its key, `final`, `decision`, `entry`,
+/// `exit`, `machine`, `params`, `enter`, its own regions and its transitions
+/// in order. Once a region's states are
 /// read, its `initial`, each transition's `to` and each state's
 /// `params.on_fail` are checked against them, in state order.
 pub(crate) fn read_statechart_kind(
@@ -273,6 +280,7 @@ pub(crate) fn read_statechart_kind(
     let branch = read_branch(name, kind, at, walk.problems);
     let title = walk.title(kind, at);
     let label = walk.label(kind, at);
+    let starts_unready = boolean(kind, "starts_unready", at, walk.problems);
     let before = walk.problems.len();
     let lands = boolean(kind, "lands", at, walk.problems);
     let lands_read = (walk.problems.len() == before).then_some(lands);
@@ -304,6 +312,7 @@ pub(crate) fn read_statechart_kind(
         title,
         label,
         branch,
+        starts_unready,
         lands,
         lands_as,
         landing_fix,
@@ -922,7 +931,7 @@ fn agents_rule(table: &Table) -> Option<ParamAgents> {
 
 /// A table's entries in name order, whatever order the table keeps, so
 /// that a walk names its problems in one order.
-fn in_name_order(table: &Table) -> Vec<(&String, &Value)> {
+pub(crate) fn in_name_order(table: &Table) -> Vec<(&String, &Value)> {
     let mut entries: Vec<_> = table.iter().collect();
     entries.sort_by(|a, b| a.0.cmp(b.0));
     entries

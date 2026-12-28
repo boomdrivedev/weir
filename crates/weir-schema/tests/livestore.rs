@@ -1,9 +1,10 @@
 //! The test schema's generated Rust, built against LiveStore's Rust client
 //! and weir-instance: each event is a LiveStore event under its name, reads
 //! and writes its JSON as its schema gives it, and is held to its version
-//! by the generated `check`
+//! by the generated `check`, and the events marked skippable are listed
 //! (each-stores-events-have-one-schema-and-one-generator,
-//! weir-instance-holds-the-one-check-of-a-value-against-its-version).
+//! weir-instance-holds-the-one-check-of-a-value-against-its-version,
+//! each-event-is-critical-unless-its-schema-marks-it-skippable).
 
 // The generated Rust as weir-schema wrote it, which its tests hold byte for
 // byte, so the crate's format task leaves it as prettyplease laid it out.
@@ -13,13 +14,16 @@
 #[path = "fixtures/notes/rust/mod.rs"]
 mod notes;
 
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use livestore_schema::Event;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
+use weir_instance::{Checker, Checkers, Refused};
 
 /// The examples an event's file gives.
 fn examples(version: u32, event: &str) -> Vec<Value> {
@@ -64,6 +68,11 @@ fn each_event_defines_its_name() {
     defines::<notes::v1::NoteWritten>(1, "NoteWritten");
     defines::<notes::v1::NoteArchived>(1, "NoteArchived");
     defines::<notes::v2::NoteWritten>(2, "NoteWritten");
+}
+
+#[test]
+fn the_test_schemas_marked_events() {
+    assert_eq!(notes::SKIPPABLE, ["v1.NoteArchived"]);
 }
 
 #[test]
@@ -350,4 +359,167 @@ fn a_written_form_with_a_third_field() {
     let form = serde_json::json!({"name": "v1.NoteArchived", "args": archived(), "by": "Ada"});
     let read = serde_json::from_value::<notes::Event>(form);
     assert!(read.is_err(), "{read:?}");
+}
+
+/// `written` with a property `titel` that no version has.
+fn misspelt() -> Value {
+    let mut json = written();
+    json["titel"] = Value::from("Groceries");
+    json
+}
+
+#[test]
+fn a_misspelt_field() {
+    let refused = notes::Event::write("v1.NoteWritten", misspelt());
+    assert_eq!(
+        refused,
+        Err(weir_instance::Refused::Lacking {
+            name: "v1.NoteWritten".to_string(),
+            fields: vec!["/titel".to_string()],
+        })
+    );
+}
+
+#[test]
+fn an_example_made() {
+    for name in notes::NAMES {
+        let (version, event) = name.trim_start_matches('v').split_once('.').unwrap();
+        for example in examples(version.parse().unwrap(), event) {
+            let made = notes::Event::write(name, example.clone()).unwrap();
+            assert_eq!((made.name(), made.args()), (*name, example));
+        }
+    }
+}
+
+#[test]
+fn the_read_beside_it() {
+    let read = notes::Event::read("v1.NoteWritten", misspelt()).unwrap();
+    assert_eq!(read.args(), written());
+}
+
+/// The test's own holder: the checkers that it built, by their names, and
+/// how many it built.
+#[derive(Default)]
+struct Counting {
+    held: RefCell<BTreeMap<String, Arc<Checker>>>,
+    built: Cell<usize>,
+}
+
+impl Checkers for Counting {
+    fn checker(&self, name: &str) -> Result<Arc<Checker>, Refused> {
+        if let Some(held) = self.held.borrow().get(name) {
+            return Ok(held.clone());
+        }
+        let built = Arc::new(notes::checker(name)?);
+        self.built.set(self.built.get() + 1);
+        self.held
+            .borrow_mut()
+            .insert(name.to_string(), built.clone());
+        Ok(built)
+    }
+}
+
+/// Each example of the event `name`, and each instance that the test schema
+/// holds as refused.
+fn instances(name: &str) -> Vec<Value> {
+    let (version, event) = name.trim_start_matches('v').split_once('.').unwrap();
+    let mut instances = examples(version.parse().unwrap(), event);
+    let refused = refused();
+    let refused = refused[name].as_array().unwrap();
+    assert!(!instances.is_empty(), "{name} has no example");
+    assert!(!refused.is_empty(), "{name} has no refused instance");
+    instances.extend(refused.iter().cloned());
+    instances
+}
+
+#[test]
+fn built_checkers_answer_as_the_check() {
+    for name in notes::NAMES {
+        let checker = notes::checker(name).unwrap();
+        for instance in instances(name) {
+            assert_eq!(
+                checker.check(&instance),
+                notes::check(name, &instance),
+                "{name}: {instance}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_checker_of_a_name_of_no_event() {
+    let refused = notes::checker("v1.NoteDeleted").unwrap_err();
+    assert_eq!(refused.to_string(), "the schema holds no `v1.NoteDeleted`");
+    assert_eq!(notes::check("v1.NoteDeleted", &archived()), Err(refused));
+}
+
+/// The event of `name` whose type reads `args`, unchecked, or none where the
+/// type does not read them.
+fn unchecked(name: &str, args: Value) -> Option<notes::Event> {
+    match name {
+        "v1.NoteArchived" => serde_json::from_value(args)
+            .ok()
+            .map(notes::Event::NoteArchived),
+        "v1.NoteWritten" => serde_json::from_value(args)
+            .ok()
+            .map(notes::Event::NoteWritten),
+        "v2.NoteWritten" => serde_json::from_value(args)
+            .ok()
+            .map(notes::Event::V2NoteWritten),
+        other => panic!("no event {other}"),
+    }
+}
+
+#[test]
+fn held_checkers_answer_alike() {
+    let held = Counting::default();
+    let input = |given: Result<livestore_schema::EventInput, Refused>| {
+        given.map(|input| (input.name().to_string(), input.args().clone()))
+    };
+    let mut refusals = 0;
+    for name in notes::NAMES {
+        for instance in instances(name) {
+            assert_eq!(
+                notes::Event::read_by(name, instance.clone(), &held),
+                notes::Event::read(name, instance.clone()),
+                "{name}: {instance}"
+            );
+            assert_eq!(
+                notes::Event::write_by(name, instance.clone(), &held),
+                notes::Event::write(name, instance.clone()),
+                "{name}: {instance}"
+            );
+            let Some(event) = unchecked(name, instance) else {
+                continue;
+            };
+            let checked = event.check();
+            refusals += usize::from(checked.is_err());
+            assert_eq!(event.check_by(&held), checked, "{event:?}");
+            assert_eq!(
+                input(event.input_by(&held)),
+                input(event.input()),
+                "{event:?}"
+            );
+        }
+    }
+    assert!(refusals > 0, "no typed event was refused");
+    let none = "v1.NoteDeleted";
+    assert_eq!(
+        notes::Event::read_by(none, archived(), &held),
+        notes::Event::read(none, archived())
+    );
+    assert_eq!(
+        notes::Event::write_by(none, archived(), &held),
+        notes::Event::write(none, archived())
+    );
+}
+
+#[test]
+fn one_checker_for_a_hundred_reads() {
+    let held = Counting::default();
+    for _ in 0..100 {
+        let read = notes::Event::read_by("v1.NoteWritten", written(), &held).unwrap();
+        assert_eq!(read.args(), written());
+    }
+    assert_eq!(held.built.get(), 1);
 }

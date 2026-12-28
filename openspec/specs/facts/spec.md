@@ -33,7 +33,7 @@ A fact SHALL be a name with one value or several, each a text, a number, true or
 
 ### Requirement: Each fact's name has one sort
 
-A fact's name SHALL be read, `says`, `speaker`, `about`, `owner` or `due`; joined, `attendee.` or `speaker.` then `name`, `role`, `teams`, `org` or `client`; or stated, lowercase letters, digits, `_` and `-` but `source`, `title`, `event_at` and a read name. An offer's `facts` SHALL hold stated names alone, and any other SHALL be refused naming it (117, 118; C.1 step 1, C.9; record 0011; core.6).
+A fact's name SHALL be read, `says`, `speaker`, `about`, `owner` or `due`; joined, `attendee.` or `speaker.` then `name`, `role`, `teams`, `org` or `client`; or stated, lowercase letters, digits, `_` and `-` but `source`, `title`, `event_at` and a read name. An offer's `facts` SHALL hold stated names alone, none of them a word of a condition, and any other SHALL be refused naming it (a-fact-is-a-name-with-values-of-one-of-three-sorts, every-condition-is-a-match-in-one-form).
 
 #### Scenario: A fact named in capitals
 - **WHEN** an offer's `facts` holds `Level`
@@ -51,6 +51,18 @@ A fact's name SHALL be read, `says`, `speaker`, `about`, `owner` or `due`; joine
 - **WHEN** an offer's `facts` holds `title`
 - **THEN** it is refused, naming `facts.title`, since the offer's own `title` is that fact
 
+#### Scenario: A stated fact under a word of a condition
+- **WHEN** an offer's `facts` holds `all`, `any`, `not`, `older`, `soak_time`, `contains`, `exists`, `fact`, `is` or `in`
+- **THEN** it is refused, naming that fact, as `facts.any`, its reason saying to give the fact another name
+
+#### Scenario: A stated installation
+- **WHEN** an offer's `facts` holds `installation` as `"production"`
+- **THEN** it is a stated fact
+
+#### Scenario: A recorded fact under a word of a condition
+- **WHEN** a capture at rest holds `fact: any "x"`
+- **THEN** it reads back as written
+
 ### Requirement: Facts at rest are one field per value
 
 Facts SHALL be written at rest one `fact` field per value, `<name> <value as JSON>`, in their names' order, each fact's values in the order given, and SHALL read back as written; a fact of one value and a list of one SHALL read back alike. A field not of that shape SHALL be refused naming `fact` (C.2, C.9; record 0011; core.57).
@@ -65,7 +77,7 @@ Facts SHALL be written at rest one `fact` field per value, `<name> <value as JSO
 
 ### Requirement: The people list is read whole and refused naming the field
 
-The people list SHALL be read from `[about]`, `[[person]]` and `[[org]]` of its settings document, ignoring the document's other tables. A person or an org with no `name`, a field of the wrong shape, or one the profile does not name SHALL be refused naming it, as `person[0].name`; every other field SHALL take its default (119; C.9; record 0011; core.56).
+The people list SHALL be read from `[about]`, `[[person]]` and `[[org]]` of its settings document, ignoring the document's other tables but `gates`, which is refused. A person or an org with no `name`, a field of the wrong shape, or one the profile does not name SHALL be refused naming it, as `person[0].name`; every other field SHALL take its default (119; C.9; record 0011; core.56).
 
 #### Scenario: A people list read from the settings
 - **WHEN** the settings document of C.9's example, which holds a table of the host's own besides, is read

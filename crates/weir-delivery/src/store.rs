@@ -16,7 +16,8 @@ pub trait Store {
 
     /// Every event the store holds, in its settled order, each as it was
     /// given with its number there, the numbers rising
-    /// (a-reader-keeps-its-own-position). Reading changes nothing. A store
+    /// (a-reader-keeps-its-own-position), and with its writer, the id of the
+    /// LiveStore client that committed it. Reading changes nothing. A store
     /// drops no event from what it reads
     /// (a-prune-keeps-each-readers-position-and-the-logs-last-number).
     fn read(&self) -> Result<Vec<Numbered>, Self::Error>;

@@ -34,6 +34,7 @@ use std::fmt;
 use ssh_key::PublicKey;
 use weir_attach::{CallLabels, HeadWords};
 use weir_instance::Refused;
+use weir_resident::check::HeldCheckers;
 use weir_resident::ledger_head::HeadError;
 use weir_resident::store::OpenStore;
 use weir_resident::sync::Backend;
@@ -42,7 +43,7 @@ use weir_tree::leaf;
 /// A head's size and root, as weir-resident gives them.
 pub use weir_resident::ledger_head::HeadAt;
 
-use crate::events::Event;
+use crate::events::{self, Event};
 use crate::heads::{Act, Counted, StoreHead};
 use crate::keys::{Entry, Held, KeyFold, Part, Principal, StandingKey};
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
@@ -428,7 +429,21 @@ impl Ledger {
     /// head's root and each entry's digest are of the event as the log
     /// holds it, with the property
     /// (a-reader-ignores-properties-its-pinned-set-lacks).
+    ///
+    /// It builds the checker of each event kind once, from weir's definition
+    /// of the ledger whatever schema the tool opened the copy with, and keeps
+    /// none after it
+    /// (no-crate-keeps-state-or-outlives-its-call).
     pub fn read(copy: &OpenStore, words: &Words) -> Result<Ledger, Unread> {
+        Ledger::read_by(copy, words, &HeldCheckers::new(events::checker))
+    }
+
+    /// [`Ledger::read`], by the checkers that `checkers` hold.
+    pub(crate) fn read_by(
+        copy: &OpenStore,
+        words: &Words,
+        checkers: &HeldCheckers,
+    ) -> Result<Ledger, Unread> {
         let store = copy.id().to_string();
         if *copy.backend() == Backend::None {
             return Err(Unread::NoBackend { store });
@@ -460,7 +475,7 @@ impl Ledger {
                 why,
             };
             let digest = digest_of(&event);
-            let read = Event::read(&event.name, event.args.clone())
+            let read = Event::read_by(&event.name, event.args.clone(), checkers)
                 .map_err(|refused| unread(Fault::Refused(refused)))?;
             match change_of(read) {
                 Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,

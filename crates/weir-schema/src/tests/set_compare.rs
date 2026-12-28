@@ -59,6 +59,7 @@ fn each_kind_of_difference() {
         schema["description"] = serde_json::json!("a note written");
         schema["properties"]["text"]["examples"] = serde_json::json!(["a note"]);
     });
+    let marked = event_with(|schema| schema["x-skippable"] = serde_json::json!(true));
     let cases: Vec<(&str, Tree, Tree, &[&str], &[&str], &str)> = vec![
         (
             "Stable versions kept, new versions and schemas added",
@@ -100,6 +101,22 @@ fn each_kind_of_difference() {
             "An event changed",
             notes(),
             notes().file("stores/notes/v1/NoteWritten.schema.json", changed()),
+            &["stores/notes: v1.NoteWritten: changed since the stable set the stable one"],
+            &[],
+            both,
+        ),
+        (
+            "A mark put on a stable event",
+            notes(),
+            notes().file("stores/notes/v1/NoteWritten.schema.json", marked.clone()),
+            &["stores/notes: v1.NoteWritten: changed since the stable set the stable one"],
+            &[],
+            both,
+        ),
+        (
+            "A mark taken off a stable event",
+            notes().file("stores/notes/v1/NoteWritten.schema.json", marked),
+            notes(),
             &["stores/notes: v1.NoteWritten: changed since the stable set the stable one"],
             &[],
             both,

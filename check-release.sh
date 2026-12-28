@@ -44,11 +44,11 @@
 #                  makes each version a release on GitHub that holds the
 #                  three archives, by the credential weir-releases, the
 #                  job's own token, which timber.yml passes by that name.
-# It holds no other top-level key. The gate's policy has every branch's
-# gate build each archive on its own system: main and bolt/* each require the three dist tasks, send
+# It holds no other top-level key. The gate's policy has main's gate
+# build each archive on its own system: main requires the three dist tasks, sends
 # each by systems_for to its own system alone, linux-x64, linux-arm64 or
-# pool-macos-arm64, the pool's Mac, and trust forge, the pool's signer
-# (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`);
+# pool-macos-arm64, the pool's Mac, and trusts forge, the pool's signer.
+# A bolt may build none, so its merge waits for no archive;
 # [pools.forge] signs as forge, with the runner ubuntu-24.04 for linux-x64,
 # ubuntu-24.04-arm for linux-arm64 and macos-15 for pool-macos-arm64; and
 # [signers.sessions] claims macos-arm64 alone, so deneb never takes an archive's run. The folder
@@ -357,7 +357,7 @@ def sessions:
   else
     "[signers.sessions] gives systems = \(.signers.sessions.systems | toml), so it would claim other runs than deneb's, where it claims macos-arm64 alone"
   end;
-branch("main"), branch("bolt/*"), pool, sessions
+branch("main"), pool, sessions
 EOF
 )
 
@@ -369,7 +369,7 @@ fi
 found "$policy" "$scratch/found"
 
 if [ ! -f "$gate" ]; then
-  echo "there is none, so no gate builds an archive, where main and bolt/* each build all three on the pool" >"$scratch/found"
+  echo "there is none, so no gate builds an archive, where main builds all three on the pool" >"$scratch/found"
 else
   hold "$gate" "$scratch/gate.json" "$gates"
 fi
@@ -510,5 +510,5 @@ if [ -f "$pool" ]; then
   found "$pool" "$scratch/found"
 fi
 
-[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component of weir-x86_64-linux.tar.gz, weir-aarch64-linux.tar.gz and weir-aarch64-darwin.tar.gz, each packed as its own file, over Cargo.lock, Cargo.toml, crates/**, pack/**, rust-toolchain.toml and .prototools, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. weir:dist-x86_64-linux, weir:dist-aarch64-linux and weir:dist-aarch64-darwin build the three archives. Its signer main is the workflow timber on main, of provenance and promotion, and its signer forge is the workflow sluice on main, of the verdicts of the three dist tasks; it requires main's provenance and each verdict. Its installation weir.github follows beta and makes each version a release on GitHub that holds the three archives. $gate has main and bolt/* each build the three archives, each on its own system on the pool, which has a runner for linux-x64, linux-arm64 and pool-macos-arm64, and sessions claims macos-arm64 alone. $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone; the pool's run pushes each build's cache entry by boomdrivedev/timber-action/push, and timber.yml runs boomdrivedev/timber-action as its one step, with the registry, the drive and the credentials, the job's own token as weir-releases among them, as its inputs; each names its action by @v1 or by a commit's full hash"
+[ "$status" -ne 0 ] || echo "release: $policy declares weir as one component of weir-x86_64-linux.tar.gz, weir-aarch64-linux.tar.gz and weir-aarch64-darwin.tar.gz, each packed as its own file, over Cargo.lock, Cargo.toml, crates/**, pack/**, rust-toolchain.toml and .prototools, with the prefix v, and gives the family's bump: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. weir:dist-x86_64-linux, weir:dist-aarch64-linux and weir:dist-aarch64-darwin build the three archives. Its signer main is the workflow timber on main, of provenance and promotion, and its signer forge is the workflow sluice on main, of the verdicts of the three dist tasks; it requires main's provenance and each verdict. Its installation weir.github follows beta and makes each version a release on GitHub that holds the three archives. $gate has main build the three archives, each on its own system on the pool, which has a runner for linux-x64, linux-arm64 and pool-macos-arm64, and sessions claims macos-arm64 alone. $workflows holds sluice.yml, sluice-pr.yml and timber.yml alone; the pool's run pushes each build's cache entry by boomdrivedev/timber-action/push, and timber.yml runs boomdrivedev/timber-action as its one step, with the registry, the drive and the credentials, the job's own token as weir-releases among them, as its inputs; each names its action by @v1 or by a commit's full hash"
 exit $status

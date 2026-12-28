@@ -1,8 +1,8 @@
-# Every field of a statechart kind: a title, label, branch, landing, landing
-# fix, its bound and a change reader; a state's own regions, a decision,
-# entry and exit effects, machine, params and enter; transitions with
-# effects, a bump and an enter; every form of guard; and a `doc` returned
-# unread
+# Every field of a statechart kind: a title, label, branch, starts_unready,
+# landing, landing fix, its bound and a change reader; a state's own regions,
+# a decision, entry and exit effects, machine, params and enter; transitions
+# with effects, a bump and an enter; every form of guard; and a `doc`
+# returned unread
 # (a-statechart-kind-is-read-by-read-kinds-and-checked-whole).
 satisfies = [94]
 declaration = """
@@ -11,6 +11,7 @@ version = 3
 title = "Release"
 label = "construction"
 branch = "release"
+starts_unready = true
 lands = true
 landing_fix = "acme/fix@1"
 max_landing_fixes = 2
@@ -69,6 +70,7 @@ final = true
 version = 3
 title = "Release"
 label = "construction"
+starts_unready = true
 landing_fix = "acme/fix@1"
 max_landing_fixes = 2
 change_reader = "openspec"

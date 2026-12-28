@@ -1,7 +1,9 @@
 //! The Rust holds one module for each version
-//! (each-stores-events-have-one-schema-and-one-generator), and a version's
+//! (each-stores-events-have-one-schema-and-one-generator), a version's
 //! mark changes none of it
-//! (weir-schema-reads-a-published-schemas-marks-and-writes-nothing-from-them).
+//! (weir-schema-reads-a-published-schemas-marks-and-writes-nothing-from-them),
+//! and it lists the events marked skippable
+//! (each-event-is-critical-unless-its-schema-marks-it-skippable).
 
 use super::notes::notes;
 use crate::rust;
@@ -37,18 +39,17 @@ fn each_rust_file_begins_with_its_comment() {
     ));
 }
 
-#[test]
-fn a_limit_changed_alone() {
+/// Each file of the committed Rust that the check names, and how it
+/// differs, once `from` is written as `to` in the test schema's
+/// `v1/NoteWritten.schema.json`.
+fn named_once_changed(from: &str, to: &str) -> Vec<(String, crate::How)> {
     let scratch = tempfile::tempdir().unwrap();
     let schema = scratch.path().join("schema");
     super::notes::copy(&super::notes::fixtures().join("schema"), &schema);
     let file = schema.join("v1/NoteWritten.schema.json");
     let text = std::fs::read_to_string(&file).unwrap();
-    let changed = text.replace(
-        r#""title": { "type": ["string", "null"], "maxLength": 200 }"#,
-        r#""title": { "type": ["string", "null"], "maxLength": 300 }"#,
-    );
-    assert_ne!(changed, text, "the test schema's title has another limit");
+    let changed = text.replace(from, to);
+    assert_ne!(changed, text, "the test schema holds no {from}");
     std::fs::write(&file, changed).unwrap();
     let rust = super::notes::fixtures().join("rust");
     let outputs = crate::Outputs {
@@ -56,15 +57,49 @@ fn a_limit_changed_alone() {
         rust: Some(&rust),
         typescript: None,
     };
-    let differences = crate::check(&schema, &outputs).unwrap();
-    let named: Vec<(String, crate::How)> = differences
+    crate::check(&schema, &outputs)
+        .unwrap()
         .iter()
         .map(|difference| {
             let name = difference.path.file_name().unwrap().to_string_lossy();
             (name.into_owned(), difference.how)
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+fn a_limit_changed_alone() {
+    let named = named_once_changed(
+        r#""title": { "type": ["string", "null"], "maxLength": 200 }"#,
+        r#""title": { "type": ["string", "null"], "maxLength": 300 }"#,
+    );
     assert_eq!(named, [("v1.rs".to_string(), crate::How::Differs)]);
+}
+
+#[test]
+fn a_mark_put_on_alone() {
+    let named = named_once_changed(
+        r#""x-permission": "note.write","#,
+        r#""x-permission": "note.write", "x-skippable": true,"#,
+    );
+    assert_eq!(
+        named,
+        [
+            ("mod.rs".to_string(), crate::How::Differs),
+            ("v1.rs".to_string(), crate::How::Differs)
+        ]
+    );
+}
+
+#[test]
+fn no_event_marked() {
+    let tree = crate::Tree::new().file("v1/NoteWritten.schema.json", super::event("note.write"));
+    let files = rust(&super::accepted(&tree)).unwrap();
+    assert!(
+        files["mod.rs"].contains("pub const SKIPPABLE: &[&str] = &[];"),
+        "{}",
+        files["mod.rs"]
+    );
 }
 
 #[test]
@@ -124,4 +159,53 @@ fn one_schema_three_sets_of_marks() {
         .collect();
     assert_eq!(written[1], written[0], "each version marked beta");
     assert_eq!(written[2], written[0], "each version marked stable");
+}
+
+#[test]
+fn no_static_in_the_generated_rust() {
+    for schema in [notes(), super::greetings::greetings()] {
+        for (name, text) in rust(&schema).unwrap() {
+            // The words of the Rust, with each lifetime `'static` and each
+            // text left out.
+            let mut words = Vec::new();
+            idents(text.parse().unwrap(), &mut words);
+            assert!(!words.is_empty(), "{name} holds no word");
+            for keeps in ["static", "OnceLock", "LazyLock", "thread_local"] {
+                assert!(
+                    !words.iter().any(|word| word == keeps),
+                    "{name} holds `{keeps}`"
+                );
+            }
+        }
+    }
+}
+
+/// Puts each word of `tokens` into `words`, but those of a lifetime.
+fn idents(tokens: proc_macro2::TokenStream, words: &mut Vec<String>) {
+    let mut lifetime = false;
+    for token in tokens {
+        match &token {
+            proc_macro2::TokenTree::Ident(word) if !lifetime => words.push(word.to_string()),
+            proc_macro2::TokenTree::Group(group) => idents(group.stream(), words),
+            _ => {}
+        }
+        lifetime =
+            matches!(&token, proc_macro2::TokenTree::Punct(punct) if punct.as_char() == '\'');
+    }
+}
+
+#[test]
+fn only_a_stores_rust_builds_a_checker() {
+    let store = &rust(&notes()).unwrap()["mod.rs"];
+    let calls = &rust(&super::greetings::greetings()).unwrap()["mod.rs"];
+    for call in [
+        "pub fn checker(",
+        "pub fn read_by(",
+        "pub fn write_by(",
+        "pub fn check_by(",
+        "pub fn input_by(",
+    ] {
+        assert!(store.contains(call), "a store's Rust has no `{call}`");
+        assert!(!calls.contains(call), "the Rust of calls has `{call}`");
+    }
 }

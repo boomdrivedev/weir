@@ -49,6 +49,42 @@ A change to one is a new version of the claim
 that covers it. The claim stays proposed until the person accepts it in
 Boom. Where Boom and the narrative docs disagree, Boom wins.
 
+## Builds are the scarce thing
+
+An edit runs only the checks of its own part. That is a goal of this
+repository, as much as a passing gate.
+
+- Moon reuses a result when no input of the task changed, and every
+  worktree of a clone shares those results. So a task names as inputs
+  only the files that it reads, and a slow test or lint that names
+  nearly every crate is a fault to mend, not a fact to live with. Here
+  `command:lint` and `command:test` name nearly every crate.
+- Before you add a crate, a dependency between crates, or an input: ask
+  which slow checks each later edit will then run. Put logic where few
+  others depend on it.
+- See what an edit costs: `sluice exec <base> -- moon run
+  <project>:<task> --summary`. A check of more than 30 seconds that ran
+  though your edit can't change its answer goes into your report, with
+  its input that is too wide.
+- Run a build in the background and go on working.
+
+When to run tests:
+
+- Not after each edit. Finish a piece that can work, then test it once.
+- Before you end, run the quick checks of each project you changed, and
+  of no other: its format, its lint and its type check, and the tests of
+  what you changed, each as
+  `sluice exec <branch> -- moon run <project>:<task>`. A formatter runs
+  by itself. The merge queue runs every check that the merge requires, so
+  never run `sluice exec <branch>` with no command after it, unless your
+  task is to verify a change. On a branch that lands on a bolt, write the
+  test and run none: the bolt's whole tests run on another computer before
+  it goes to main.
+- After a failure, run the failed test alone until it passes.
+- Then submit.
+- Start tests through Moon, not `cargo test`: a run past Moon reuses
+  nothing and saves nothing. One test while you debug is the exception.
+
 ## Checks
 
 Every tool runs through the shell, one command at a time:
@@ -68,16 +104,15 @@ moon runs the checks, tagged by layer:
 | tag | what | how long |
 |---|---|---|
 | `check-static` | each project's format, lint and typecheck: treefmt, shellcheck, deadnix, yamllint, taplo, Biome, cargo-deny's read of each crate's licence, each crate's `cargo fmt` and `cargo clippy`, which is its type check (`one-task-per-check@b09b9c7af93a`), and the TypeScript's Biome, `tsc` and the licence of each package its bundle holds. It runs no test and builds no binary | the gate, seconds |
-| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
+| `check-fast` | format (treefmt), the lint of the shell (shellcheck), the Nix (deadnix), the YAML (yamllint), the TOML (taplo) and the JSON (Biome), the licence of each crate (cargo-deny) and of each package the emitter bundles, with that check's cases, the message of each commit since the last `v*` tag (git-cliff, by `cliff.toml`), timber's policy for weir (`root:release`), with its cases, each crate's tests, the builds for wasm32-unknown-unknown of weir-drive-id (`drive-id:build-wasm`), of weir-duration (`duration:build-wasm`) and of weir-tree, whose tree timber's page and Boom's judge run there (`tree:build-wasm`), and the cases of the script that builds weir's archives (`weir:dist-cases`) | the gate |
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change as it would archive (`open-changes-archive-cleanly`) | the gate |
 
-Every branch's gate requires `check-static`, `check-fast` and
-`check-openspec`, over the projects a candidate affects
+Every branch's gate requires `check-static` and `check-openspec`, and
+main's requires `check-fast` too, over the projects a candidate affects
 (`.config/sluice.toml`; the person, 2026-12-18: "Agents shouldn't be running by hand. They need to be part
 of the merge sluice gate and then they could run by hand using `sluice
-exec`"). No slow tier is in any gate (the user, 2026-12-03). Run the
-gate's layers before a submit with `sluice exec <base>`, and one check
-with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
+exec`"). No slow tier is in any gate (the user, 2026-12-03). Run one
+check with `sluice exec <base> -- moon run <task>`, in weir's devenv shell:
 `root:format`, `lint-shell`, `lint-nix`,
 `lint-yaml`, `lint-toml`, `lint-json`, `lint-licenses`,
 `commits`, `openspec`, `release` and `release-cases` run one each. Each crate
@@ -151,13 +186,12 @@ and records nothing: the host that leads the branch reads the signed
 result from the workflow run and records it
 (`the-leading-host-records-a-pools-signed-result@3b73ff3c3f21`). Every
 branch's runs are deneb's system, `macos-arm64`, so deneb, whose signer
-claims `macos-arm64` alone, runs `#check-static`, `#check-fast` and
-`#check-openspec`. Every branch's gate, main's and each bolt's,
+claims `macos-arm64` alone, runs `#check-static`, `#check-openspec` and
+main's `#check-fast`. Main's gate, and no bolt's,
 requires the three dist tasks too, sends each by its `systems_for` to the pool on its own system,
 `linux-x64`, `linux-arm64` or `pool-macos-arm64`, GitHub's Mac and never
 deneb's `macos-arm64`, and trusts the pool's signer `forge` beside
-`sessions`, as sluice's and boom's do
-(`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`):
+`sessions`:
 the pool builds the archives, and its checks job pushes each build's
 cache entry to timber's store by `boomdrivedev/timber-action/push`. The
 pool names its setup, `proto`, which sluice's action installs.

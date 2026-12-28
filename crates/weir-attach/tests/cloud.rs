@@ -30,8 +30,8 @@ use tungstenite::http::header::{AUTHORIZATION, SEC_WEBSOCKET_PROTOCOL};
 use tungstenite::http::HeaderValue;
 use tungstenite::{HandshakeError, WebSocket};
 use weir_attach::{
-    attach, forge_token, key_for_attach, socket_upgrade, sync_token, write_attachment, Attachment,
-    CallError, CallLabels, Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken,
+    attach, forge_token, socket_upgrade, sync_token, write_attachment, Attachment, CallError,
+    CallLabels, Failure, HostKey, KeyError, KeyName, KeyStore, SyncToken,
 };
 use weir_bounded::{Halt, TRY_FOR};
 
@@ -159,9 +159,8 @@ async fn attached_host() -> Host {
     let scratch = tempfile::tempdir().unwrap();
     let path = scratch.path().join("host.toml");
     let store = MemoryStore::default();
-    let key = key_for_attach(&path, &store, false, &Halt::default())
-        .await
-        .unwrap();
+    let key = HostKey::make().unwrap();
+    store.keep(&KeyName::of(&path).unwrap(), &key).unwrap();
     let attachment = attach(
         &labels(),
         &origin(),

@@ -135,6 +135,19 @@ async fn a_snapshot_not_of_its_schema() {
 }
 
 #[tokio::test]
+async fn a_snapshot_with_a_property_that_the_pinned_version_lacks() {
+    let mut snapshot = at_two();
+    snapshot["colour"] = json!("blue");
+    let worker = Worker::start(vec![Answer::Json(
+        200,
+        json!({"store": "ledger_acct-1", "snapshot": snapshot, "colour": "blue"}),
+    )]);
+    let answered = ask(&worker).await.unwrap();
+    assert_eq!(answered.store(), "ledger_acct-1");
+    assert_eq!(answered.snapshot().unwrap().event(), 2);
+}
+
+#[tokio::test]
 async fn a_busy_cloud_asked_a_snapshot() {
     let worker = Worker::start(vec![
         Answer::Raw(503, Vec::new(), Vec::new()),

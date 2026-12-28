@@ -26,6 +26,8 @@ pub const NAMES: &[&str] = &[
     "v2.MachineKeyRevoked",
     "v3.DriveAccessGranted",
     "v3.DriveAccessRemoved",
+    "v3.DriveRetired",
+    "v3.DriveRetirementAsked",
     "v3.HostKeyRegistered",
     "v3.LocalDomainJoined",
     "v3.TeamMade",
@@ -49,6 +51,19 @@ pub fn check(
 ) -> ::std::result::Result<(), ::weir_instance::Refused> {
     ::weir_instance::check(SCHEMA, name, args)
 }
+/// Builds the checker of `name`, `v<N>.<Name>`, as weir's one check
+/// builds it: it holds any number of values to the file and builds
+/// nothing more. The caller keeps it. A name of no event is refused.
+pub fn checker(
+    name: &str,
+) -> ::std::result::Result<::weir_instance::Checker, ::weir_instance::Refused> {
+    ::weir_instance::checker(SCHEMA, name)
+}
+/// The name `v<N>.<Name>` of each event marked skippable, by
+/// version and then by name: a reader that does not know one of
+/// these events may pass over it. Every other event is critical,
+/// and a reader that does not know it stops at it.
+pub const SKIPPABLE: &[&str] = &[];
 /// Each event of each version: `<Name>` in the lowest version that
 /// holds `<Name>`, and `V<N><Name>` in each later version `<N>`.
 #[derive(Clone, Debug)]
@@ -71,6 +86,8 @@ pub enum Event {
     MachineKeyRevoked(v2::MachineKeyRevoked),
     DriveAccessGranted(v3::DriveAccessGranted),
     DriveAccessRemoved(v3::DriveAccessRemoved),
+    DriveRetired(v3::DriveRetired),
+    DriveRetirementAsked(v3::DriveRetirementAsked),
     V3HostKeyRegistered(v3::HostKeyRegistered),
     LocalDomainJoined(v3::LocalDomainJoined),
     TeamMade(v3::TeamMade),
@@ -169,6 +186,16 @@ impl ::std::convert::From<v3::DriveAccessRemoved> for Event {
         Event::DriveAccessRemoved(event)
     }
 }
+impl ::std::convert::From<v3::DriveRetired> for Event {
+    fn from(event: v3::DriveRetired) -> Self {
+        Event::DriveRetired(event)
+    }
+}
+impl ::std::convert::From<v3::DriveRetirementAsked> for Event {
+    fn from(event: v3::DriveRetirementAsked) -> Self {
+        Event::DriveRetirementAsked(event)
+    }
+}
 impl ::std::convert::From<v3::HostKeyRegistered> for Event {
     fn from(event: v3::HostKeyRegistered) -> Self {
         Event::V3HostKeyRegistered(event)
@@ -229,6 +256,8 @@ impl Event {
             Event::MachineKeyRevoked(_) => "v2.MachineKeyRevoked",
             Event::DriveAccessGranted(_) => "v3.DriveAccessGranted",
             Event::DriveAccessRemoved(_) => "v3.DriveAccessRemoved",
+            Event::DriveRetired(_) => "v3.DriveRetired",
+            Event::DriveRetirementAsked(_) => "v3.DriveRetirementAsked",
             Event::V3HostKeyRegistered(_) => "v3.HostKeyRegistered",
             Event::LocalDomainJoined(_) => "v3.LocalDomainJoined",
             Event::TeamMade(_) => "v3.TeamMade",
@@ -259,6 +288,8 @@ impl Event {
             Event::MachineKeyRevoked(_) => 2,
             Event::DriveAccessGranted(_) => 3,
             Event::DriveAccessRemoved(_) => 3,
+            Event::DriveRetired(_) => 3,
+            Event::DriveRetirementAsked(_) => 3,
             Event::V3HostKeyRegistered(_) => 3,
             Event::LocalDomainJoined(_) => 3,
             Event::TeamMade(_) => 3,
@@ -290,6 +321,8 @@ impl Event {
             Event::MachineKeyRevoked(event) => ::serde_json::to_value(event),
             Event::DriveAccessGranted(event) => ::serde_json::to_value(event),
             Event::DriveAccessRemoved(event) => ::serde_json::to_value(event),
+            Event::DriveRetired(event) => ::serde_json::to_value(event),
+            Event::DriveRetirementAsked(event) => ::serde_json::to_value(event),
             Event::V3HostKeyRegistered(event) => ::serde_json::to_value(event),
             Event::LocalDomainJoined(event) => ::serde_json::to_value(event),
             Event::TeamMade(event) => ::serde_json::to_value(event),
@@ -300,22 +333,71 @@ impl Event {
         };
         written.unwrap_or(::serde_json::Value::Null)
     }
-    /// Holds the event's arguments to its version.
+    /// Holds the event's arguments to its version. A writer makes its
+    /// event from JSON with `write`, which refuses a property that the
+    /// version lacks and names its place. It builds a checker for
+    /// this one event: for many events, call `check_by`.
     pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
         self::check(self.name(), &self.args())
+    }
+    /// `check`, by the checker of the event's name that `checkers`
+    /// hold.
+    pub fn check_by(
+        &self,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<(), ::weir_instance::Refused> {
+        checkers.checker(self.name())?.check(&self.args())
     }
     /// Reads the event of `name`, which a store gave, from its
     /// arguments: leaves out each property that the event's version
     /// lacks, at any depth, and holds the rest to the version. A
     /// name of no event is refused, and so are arguments whose rest
-    /// the check refuses, as it refuses it. A writer holds its JSON
-    /// to `check` first, which refuses a property that this read
-    /// would leave out.
+    /// the check refuses, as it refuses it. A writer makes its event
+    /// with `write`, which refuses a property that this read would
+    /// leave out. It builds a checker for this one event: for many
+    /// events, call `read_by`.
     pub fn read(
         name: &str,
         args: ::serde_json::Value,
     ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
         let args = ::weir_instance::read(SCHEMA, name, args)?;
+        Event::typed(name, args)
+    }
+    /// `read`, by the checker of `name` that `checkers` hold.
+    pub fn read_by(
+        name: &str,
+        args: ::serde_json::Value,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        let args = checkers.checker(name)?.read(args)?;
+        Event::typed(name, args)
+    }
+    /// Makes the event of `name`, which a tool means to write, from
+    /// its arguments. It refuses a property that the event's version
+    /// lacks, at any depth, naming the place of each, and then what
+    /// the check refuses. It writes nothing. It builds a checker for
+    /// this one event: for many events, call `write_by`.
+    pub fn write(
+        name: &str,
+        args: ::serde_json::Value,
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        ::weir_instance::write(SCHEMA, name, &args)?;
+        Event::typed(name, args)
+    }
+    /// `write`, by the checker of `name` that `checkers` hold.
+    pub fn write_by(
+        name: &str,
+        args: ::serde_json::Value,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        checkers.checker(name)?.write(&args)?;
+        Event::typed(name, args)
+    }
+    /// The event of `name` from arguments that its version takes.
+    fn typed(
+        name: &str,
+        args: ::serde_json::Value,
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
         let unread = || ::weir_instance::Refused::Unread {
             name: name.to_string(),
         };
@@ -410,6 +492,16 @@ impl Event {
                     .map(Event::DriveAccessRemoved)
                     .map_err(|_| unread())
             }
+            "v3.DriveRetired" => {
+                ::serde_json::from_value(args)
+                    .map(Event::DriveRetired)
+                    .map_err(|_| unread())
+            }
+            "v3.DriveRetirementAsked" => {
+                ::serde_json::from_value(args)
+                    .map(Event::DriveRetirementAsked)
+                    .map_err(|_| unread())
+            }
             "v3.HostKeyRegistered" => {
                 ::serde_json::from_value(args)
                     .map(Event::V3HostKeyRegistered)
@@ -451,6 +543,8 @@ impl Event {
         }
     }
     /// LiveStore's input of the event, only once it passes its check.
+    /// It builds a checker for this one event: for many events, call
+    /// `input_by`.
     pub fn input(
         &self,
     ) -> ::std::result::Result<
@@ -458,85 +552,103 @@ impl Event {
         ::weir_instance::Refused,
     > {
         self.check()?;
-        Ok(
-            match self {
-                Event::DriveStarted(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::FirstKeyRegistered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::FirstRoleRegistered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::HeadWritten(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::HostKeyRegistered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::HostKeyRevoked(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::HourlyHeadWritten(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::MemberKeyRegistered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::MemberKeyRevoked(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::RoleGranted(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::RoleRemoved(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::LocalDomainMade(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::LocalOwnerKeyRegistered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::LocalOwnerKeyRevoked(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::MachineKeyRegistered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::MachineKeyRevoked(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::DriveAccessGranted(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::DriveAccessRemoved(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::V3HostKeyRegistered(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::LocalDomainJoined(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::TeamMade(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::TeamMemberAdded(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::TeamMemberRemoved(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::TeamRemoved(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::TeamRenamed(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-            },
-        )
+        Ok(self.unchecked())
+    }
+    /// `input`, by the checker of the event's name that `checkers`
+    /// hold.
+    pub fn input_by(
+        &self,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<
+        ::livestore_schema::EventInput,
+        ::weir_instance::Refused,
+    > {
+        self.check_by(checkers)?;
+        Ok(self.unchecked())
+    }
+    /// LiveStore's input of the event, which passed its check.
+    fn unchecked(&self) -> ::livestore_schema::EventInput {
+        match self {
+            Event::DriveStarted(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::FirstKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::FirstRoleRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::HeadWritten(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::HostKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::HostKeyRevoked(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::HourlyHeadWritten(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::MemberKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::MemberKeyRevoked(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::RoleGranted(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::RoleRemoved(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::LocalDomainMade(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::LocalOwnerKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::LocalOwnerKeyRevoked(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::MachineKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::MachineKeyRevoked(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::DriveAccessGranted(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::DriveAccessRemoved(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::DriveRetired(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::DriveRetirementAsked(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V3HostKeyRegistered(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::LocalDomainJoined(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::TeamMade(event) => ::livestore_schema::EventInput::from(event.clone()),
+            Event::TeamMemberAdded(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::TeamMemberRemoved(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::TeamRemoved(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::TeamRenamed(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+        }
     }
 }
 impl ::std::cmp::PartialEq for Event {

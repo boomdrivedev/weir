@@ -50,6 +50,17 @@ impl Stated<'_> {
         facts.push("event_at", Value::Text(self.event_at.to_string()));
         facts
     }
+
+    /// Every fact of a signal of the capture: the stated ones with the
+    /// offer's own fields, those `read` for the signal, and those joined
+    /// from both by `people`. A rule and a gate read the same facts of a
+    /// signal, since both take them from here.
+    pub(crate) fn with_read(&self, read: &Facts, people: &People) -> Facts {
+        let mut facts = self.with_own_fields();
+        facts.extend(read);
+        facts.extend(&people.join(self.facts, read));
+        facts
+    }
 }
 
 /// What a reading of a policy gives: the first rule, in the policy's
@@ -93,7 +104,7 @@ fn first<'a>(
     now: Timestamp,
 ) -> Option<Answer<'a>> {
     for rule in rules {
-        match rule.when.holds(facts, soaks, now) {
+        match rule.condition.holds(facts, soaks, now) {
             Holds::Now => return Some(Answer::Moves(rule)),
             Holds::At(until) => return Some(Answer::Waits { rule, until }),
             Holds::Never => {}
@@ -115,9 +126,7 @@ impl Policy {
         people: &People,
         now: Timestamp,
     ) -> Option<Answer<'_>> {
-        let mut facts = capture.with_own_fields();
-        facts.extend(read);
-        facts.extend(&people.join(capture.facts, read));
+        let facts = capture.with_read(read, people);
         first(self.rules().iter(), &facts, capture.soaks, now)
     }
 
@@ -162,7 +171,7 @@ impl Policy {
         let rule = self.rules().iter().find(|held| held.name == rule)?;
         let mut facts = capture.with_own_fields();
         facts.extend(&people.join(capture.facts, &Facts::new()));
-        Some((rule, rule.when.holds(&facts, capture.soaks, now)))
+        Some((rule, rule.condition.holds(&facts, capture.soaks, now)))
     }
 }
 
@@ -171,12 +180,12 @@ impl Rule {
     /// joined from one, `speaker.*`
     /// (take-reads-the-policy-in-the-captures-write).
     pub fn names_a_read_fact(&self) -> bool {
-        names_a_read_fact(&self.when)
+        names_a_read_fact(&self.condition)
     }
 }
 
-fn names_a_read_fact(when: &Match) -> bool {
-    match when {
+fn names_a_read_fact(condition: &Match) -> bool {
+    match condition {
         Match::All(matches) | Match::Any(matches) => matches.iter().any(names_a_read_fact),
         Match::Not(one) => names_a_read_fact(one),
         Match::Fact { name, .. } => sort(name) == Some(Sort::Read) || name.starts_with("speaker."),

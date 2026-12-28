@@ -11,8 +11,8 @@
 //! restores it by putting the copy back in place of the folder. A store
 //! with no backend, `notes_local`, holds the cloud's test store and one
 //! event more, `v2.HistoryRestored`, the tests' own event of a loss, whose
-//! check takes version 1 through the test store's generated check and the
-//! entry through weir's spelling of it
+//! checkers are those of the test store's generated builder and, for the
+//! entry, that of a small file of weir's spelling of it
 //! (weirs-test-code-names-no-tool-either).
 
 mod head;
@@ -36,14 +36,13 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use weir_attach::{Origin, SyncToken};
 use weir_bounded::Halt;
-use weir_instance::{Failure, Refused};
+use weir_instance::{Checker, Refused, Version};
 
 use super::ahead::{client, within};
 use super::{build, folders, note, schema, spoken, test_store, Asked};
 use crate::check::Spoken;
 use crate::kit::Cloud;
 use crate::ledger_head::HeadAt;
-use crate::restored::Entry;
 use crate::store::{open, Lost, OpenError, OpenStore, Opening};
 use crate::sync::{Given, Tokens};
 
@@ -101,44 +100,65 @@ fn loss_schema() -> SchemaBuilder {
     super::test_store().materialize::<HistoryRestored, _>(|_, _| Ok::<_, MaterializeError>(()))
 }
 
-/// The tests' check of an event: [`LOST`] where weir reads its arguments
-/// as an entry, and each other event through the test store's generated
-/// check.
-fn loss_check(name: &str, args: &Value) -> Result<(), Refused> {
-    if name != LOST {
-        return test_store::check(name, args);
+/// The tests' file of [`LOST`]: the two heads, as weir spells them.
+const LOST_FILE: &str = r#"{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["restored", "ledger"],
+  "properties": {
+    "restored": { "$ref": "shared.schema.json#/$defs/head" },
+    "ledger": { "$ref": "shared.schema.json#/$defs/head" }
+  }
+}"#;
+
+/// The definition of a head that each file of [`LOST`] shares: its size, and
+/// its root in base64 with its padding.
+const HEAD: &str = r#"{
+  "$defs": {
+    "head": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "root"],
+      "properties": {
+        "size": { "type": "integer", "minimum": 0 },
+        "root": { "type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$" }
+      }
     }
-    Entry::read(args).map(drop).map_err(|_| Refused::Failed {
-        name: name.to_string(),
-        failures: vec![Failure {
-            at: String::new(),
-            keyword: "entry".to_string(),
-        }],
-    })
+  }
+}"#;
+
+/// The checker of the event `name`: that of [`LOST`] from `file`, and that of
+/// each other event from the test store's generated builder.
+fn checker_with(file: &str, name: &str) -> Result<Checker, Refused> {
+    if name != LOST {
+        return test_store::checker(name);
+    }
+    let version = Version {
+        number: 2,
+        shared: Some(HEAD),
+        files: &[("HistoryRestored", file)],
+    };
+    weir_instance::checker(&[version], name)
 }
 
-/// A check that refuses the field `restored` of [`LOST`], and holds each
-/// other event to the tests' check.
-fn refusing_check(name: &str, args: &Value) -> Result<(), Refused> {
-    if name == LOST && args.get("restored").is_some() {
-        return Err(Refused::Failed {
-            name: name.to_string(),
-            failures: vec![Failure {
-                at: "/restored".to_string(),
-                keyword: "false".to_string(),
-            }],
-        });
-    }
-    loss_check(name, args)
+/// The tests' builder of checkers, by [`LOST_FILE`].
+fn loss_checker(name: &str) -> Result<Checker, Refused> {
+    checker_with(LOST_FILE, name)
+}
+
+/// A builder of checkers whose file of [`LOST`] refuses the field `restored`.
+fn refusing_checker(name: &str) -> Result<Checker, Refused> {
+    let file = r#"{ "properties": { "restored": false } }"#;
+    checker_with(file, name)
 }
 
 /// The tests' store with no backend as the cloud speaks it: the test
-/// store's two events and [`LOST`], the check `check`, and no event that
+/// store's two events and [`LOST`], the builder `checker`, and no event that
 /// names its maker.
-fn loss_spoken(check: fn(&str, &Value) -> Result<(), Refused>) -> Spoken {
+fn loss_spoken(checker: fn(&str) -> Result<Checker, Refused>) -> Spoken {
     Spoken {
         names: &["v1.NoteArchived", "v1.NoteWritten", LOST],
-        check,
+        checker,
         makers: &[],
     }
 }
@@ -174,7 +194,7 @@ fn local_opening(root: &Path, ledger_head: Option<HeadAt>) -> Opening {
         "notes",
         "local",
         loss_schema(),
-        loss_spoken(loss_check),
+        loss_spoken(loss_checker),
         build(),
     );
     opening.lost = Some(lost());

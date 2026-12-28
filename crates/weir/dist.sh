@@ -16,7 +16,7 @@
 #
 # It builds an archive on a host of that system alone: it refuses a host
 # of another system, naming both, and packs nothing. It fails unless the
-# binary it built names its revision
+# binary it built names its tree
 # (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree) and
 # is linked as its system asks. A Linux binary asks for no program
 # interpreter, so it is static. A macOS binary cannot be static: it links
@@ -97,11 +97,10 @@ said=$("$zigbuild" --version 2>&1) || fail "$zigbuild did not answer --version: 
 cargo zigbuild --release --locked -p weir --target "$target"
 built=$CARGO_TARGET_DIR/$target/release
 
+# The whole id is asked for, since a build that found none says unknown.
 line=$("$built/weir" --version)
-case $line in
-"weir revision "*) ;;
-*) fail "the weir it built says $line, where it names its revision; it packed nothing" ;;
-esac
+printf '%s\n' "$line" | grep -Eq '^weir tree [0-9a-f]{40}([^0-9a-f]|$)' ||
+  fail "the weir it built says $line, where it names its tree; it packed nothing"
 case $system in
 *-linux)
   if readelf -l "$built/weir" | grep -q 'INTERP'; then

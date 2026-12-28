@@ -5,7 +5,8 @@
 //! beneath it, and by shared definitions, and the version may gain an
 //! event's file. Each description, example and comment of a schema is
 //! taken out of both files before they are compared, so a change of a note
-//! alone passes
+//! alone passes. An event's skippable mark is no note: a mark put on or
+//! taken off is a change, whatever else the file grew by
 //! (a-released-schema-version-only-grows,
 //! weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 

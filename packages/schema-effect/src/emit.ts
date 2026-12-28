@@ -21,6 +21,13 @@ export interface StoreDocument {
   readonly $defs: { readonly [name: string]: JsonSchema };
   /** Each event's permission, by the event's name, `v<N>.<Name>`. */
   readonly permissions: { readonly [event: string]: string };
+  /**
+   * Whether each event is marked skippable, by the event's name: `true` where
+   * a reader that does not know the event may pass over it, and `false` where
+   * the event is critical
+   * (each-event-is-critical-unless-its-schema-marks-it-skippable).
+   */
+  readonly skippable: { readonly [event: string]: boolean };
 }
 
 /** One version's document of a schema of calls, as weir-schema writes it. */
@@ -320,7 +327,7 @@ function byName(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** `v<N>.ts`: the comment, the import, the shared definitions, each event, `events` and `permissions`. */
+/** `v<N>.ts`: the comment, the import, the shared definitions, each event, `events`, `permissions` and `skippable`. */
 function version(document: StoreDocument): string {
   const names = Object.keys(document.events).sort(byName);
   if (names.length === 0) {
@@ -356,6 +363,11 @@ function version(document: StoreDocument): string {
   lines.push("export const permissions = {");
   for (const event of Object.keys(document.permissions).sort(byName)) {
     lines.push(`  ${JSON.stringify(event)}: ${JSON.stringify(document.permissions[event])},`);
+  }
+  lines.push("} as const;", "");
+  lines.push("export const skippable = {");
+  for (const event of Object.keys(document.skippable).sort(byName)) {
+    lines.push(`  ${JSON.stringify(event)}: ${JSON.stringify(document.skippable[event])},`);
   }
   lines.push("} as const;");
   return `${lines.join("\n")}\n`;

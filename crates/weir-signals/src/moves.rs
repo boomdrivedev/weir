@@ -58,12 +58,13 @@ impl Word {
             Word::Answered => "the claim or record that settled the signal",
             Word::Challenge => "the claim it weighs against",
             Word::Join => "the item it makes or grows",
-            Word::Attach => "the sent item it adds to",
+            Word::Attach => "the sent item or the thing in progress it adds to",
             Word::Route => "the chore or the ask it offers",
         }
     }
 
-    /// Whether its consequence is an item, by name.
+    /// Whether its consequence is an item, or for an attach a thing in
+    /// progress, by name.
     pub fn names_an_item(self) -> bool {
         matches!(self, Word::Join | Word::Attach)
     }

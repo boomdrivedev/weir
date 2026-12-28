@@ -258,24 +258,19 @@ no key but `require`
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-release-token-not-passed`, whose step's credentials are the secret `TIMBER_CREDENTIALS` alone
 - **THEN** its answer names the workflow and the line `weir-releases=${{ github.token }}` that it does not hold, and exits 1
 
-### Requirement: Every branch's gate builds each archive on its own system
+### Requirement: Main's gate builds each archive on its own system
 
-`.config/sluice.toml`'s `[branches.main]` and `[branches."bolt/*"]` SHALL each require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions` (`a-bolts-merge-builds-the-same-files-as-a-merge-into-main@5ae057099787`).
+`.config/sluice.toml`'s `[branches.main]` SHALL require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions`.
 
 #### Scenario: The gate as it lands
 
 - **WHEN** `root:release` reads the tree's `.config/sluice.toml`
-- **THEN** it passes, and its line says that main and `bolt/*` each build the three archives, each on its own system on the pool
+- **THEN** it passes, and its line says that main builds the three archives, each on its own system on the pool
 
 #### Scenario: No gate policy
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `no-gate-policy`, which holds no gate policy
 - **THEN** its answer names the gate policy, says that there is none, so no gate builds an archive, and exits 1
-
-#### Scenario: A bolt that builds no archive
-
-- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-bolt-that-builds-no-archive`, whose `bolt/*` requires `#check-static` and `#check-fast` alone
-- **THEN** its answer names the gate policy, `bolt/*` and each dist task that it does not require, and exits 1
 
 #### Scenario: An archive on another system
 
@@ -291,6 +286,15 @@ no key but `require`
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-gate-that-trusts-no-pool`, whose main trusts `sessions` alone
 - **THEN** its answer names the gate policy, main and `forge`, whose verdicts of the archives it would not count, and exits 1
+
+### Requirement: A merge into a bolt waits for no slow test and no archive
+
+`.config/sluice.toml`'s `[branches."bolt/*"]` SHALL require `#check-static` and `#check-openspec` alone: a bolt's slow tests run elsewhere before it goes to main, and its merge waits for no archive.
+
+#### Scenario: A bolt that builds no archive
+
+- **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-bolt-that-builds-no-archive`, whose `bolt/*` requires `#check-static` and `#check-fast` alone
+- **THEN** it passes, and exits 0
 
 ### Requirement: The pool runs each archive's system and deneb runs none
 

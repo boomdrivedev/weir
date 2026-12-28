@@ -52,7 +52,7 @@ async fn a_forge_tokens_ask() {
     let requests = worker.requests();
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
-    assert_eq!(request.path, "/host/v4/forge-token");
+    assert_eq!(request.path, "/host/v7/forge-token");
     assert_eq!(request.body, br#"{"repository":"example/app"}"#);
     let header = request.header("authorization").unwrap();
     let statement = header.strip_prefix("ExampleHost ").unwrap();

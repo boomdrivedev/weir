@@ -21,7 +21,7 @@ use weir_policy::{Answer, Facts, Holds, Outcome, People, Policy, Priority, Rule,
 use crate::capture::{CameIn, Capture};
 use crate::cut::{cut, LeftOut, SMALLEST_LIMIT};
 use crate::key::{Key, SignalId};
-use crate::line::{read_line, Failure, Line, Nature, Offer, Wait};
+use crate::line::{read_line, read_not_taken, Failure, Line, Nature, NotTaken, Offer, Wait};
 
 /// Why an inbox or a bank refused, in its own words.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -317,7 +317,7 @@ pub struct Refused {
 
 /// What taking reports of a run or an intake (a-run-is-recorded-whole),
 /// which the host keeps or prints as JSON
-/// (records-are-recutils-at-rest-and-json-in-flight), as `weir-report/1`
+/// (records-are-recutils-at-rest-and-json-in-flight), as `weir-report/2`
 /// when it prints it last (weir-conform-holds-a-host-through-one-seam).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Report {
@@ -330,6 +330,10 @@ pub struct Report {
     pub listed: Option<u64>,
     /// Each failure the completion named.
     pub failed: Vec<Failure>,
+    /// Each item the completion named as not taken, as it gave it, apart
+    /// from the failures (each-version-carries-the-path-of-what-caused-it).
+    /// It changes neither whether the run is complete nor the cursor kept.
+    pub not_taken: Vec<NotTaken>,
     /// The last cursor a run's lines held. Only a run keeps a cursor: an
     /// intake's or an import's lines keep none.
     #[serde(skip)]
@@ -359,8 +363,9 @@ impl Report {
     /// (weir-conform-holds-a-host-through-one-seam): one line of compact
     /// JSON naming [`REPORT_FORMAT`], then the keys taken, the count held,
     /// each refusal, the listing's count where a completion was read, each
-    /// failure, the cursor kept where one was, and whether the run was
-    /// complete (a-run-is-recorded-whole,
+    /// failure, each item not taken, an empty list where there is none, the
+    /// cursor kept where one was, and whether the run was complete
+    /// (a-run-is-recorded-whole,
     /// every-record-names-its-format-and-major).
     pub fn to_json(&self) -> String {
         let written = Written {
@@ -370,6 +375,7 @@ impl Report {
             refused: &self.refused,
             listed: self.listed,
             failed: &self.failed,
+            not_taken: &self.not_taken,
             cursor: self.cursor.as_deref(),
             complete: self.complete,
         };
@@ -379,7 +385,7 @@ impl Report {
 
 /// The format and major a printed report names
 /// (every-record-names-its-format-and-major).
-pub const REPORT_FORMAT: &str = "weir-report/1";
+pub const REPORT_FORMAT: &str = "weir-report/2";
 
 /// A report as [`Report::to_json`] writes it, its fields in this order.
 #[derive(Serialize)]
@@ -391,6 +397,7 @@ struct Written<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     listed: Option<u64>,
     failed: &'a [Failure],
+    not_taken: &'a [NotTaken],
     #[serde(skip_serializing_if = "Option::is_none")]
     cursor: Option<&'a str>,
     complete: bool,
@@ -431,7 +438,7 @@ impl fmt::Display for ReportError {
 
 impl std::error::Error for ReportError {}
 
-/// The report `text` holds, a `weir-report/1` object as [`Report::to_json`]
+/// The report `text` holds, a `weir-report/2` object as [`Report::to_json`]
 /// writes it, read back into the report it was written from: the cursor
 /// kept is read as the run's last cursor too, all a report holds of it.
 /// An object naming another format, lacking a field, or holding one out
@@ -502,6 +509,11 @@ pub fn read_report(text: &str) -> Result<Report, ReportError> {
             })
         })
         .collect::<Result<Vec<Failure>, ReportError>>()?;
+    let not_taken = read_not_taken(required(&object, "not_taken", "not_taken")?, "not_taken")
+        .map_err(|malformed| ReportError {
+            field: malformed.field,
+            reason: malformed.reason,
+        })?;
     let cursor = optional_string(&object, "cursor", "cursor")?;
     let complete = match required(&object, "complete", "complete")? {
         Value::Bool(complete) => *complete,
@@ -513,6 +525,7 @@ pub fn read_report(text: &str) -> Result<Report, ReportError> {
         refused,
         listed,
         failed,
+        not_taken,
         last_cursor: cursor.clone(),
         complete,
         cursor,
@@ -608,6 +621,7 @@ pub fn take<L: AsRef<str>>(
             Ok(Line::Done(done)) => {
                 report.listed = Some(done.listed);
                 report.failed = done.failed;
+                report.not_taken = done.not_taken;
             }
             Ok(Line::Offer(offer)) => {
                 if taken_here.contains(&offer.key) || inbox.holds(&offer.key) {

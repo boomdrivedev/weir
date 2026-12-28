@@ -18,6 +18,19 @@ pub fn check(
 ) -> ::std::result::Result<(), ::weir_instance::Refused> {
     ::weir_instance::check(SCHEMA, name, args)
 }
+/// Builds the checker of `name`, `v<N>.<Name>`, as weir's one check
+/// builds it: it holds any number of values to the file and builds
+/// nothing more. The caller keeps it. A name of no event is refused.
+pub fn checker(
+    name: &str,
+) -> ::std::result::Result<::weir_instance::Checker, ::weir_instance::Refused> {
+    ::weir_instance::checker(SCHEMA, name)
+}
+/// The name `v<N>.<Name>` of each event marked skippable, by
+/// version and then by name: a reader that does not know one of
+/// these events may pass over it. Every other event is critical,
+/// and a reader that does not know it stops at it.
+pub const SKIPPABLE: &[&str] = &["v1.NoteArchived"];
 /// Each event of each version: `<Name>` in the lowest version that
 /// holds `<Name>`, and `V<N><Name>` in each later version `<N>`.
 #[derive(Clone, Debug)]
@@ -71,22 +84,71 @@ impl Event {
         };
         written.unwrap_or(::serde_json::Value::Null)
     }
-    /// Holds the event's arguments to its version.
+    /// Holds the event's arguments to its version. A writer makes its
+    /// event from JSON with `write`, which refuses a property that the
+    /// version lacks and names its place. It builds a checker for
+    /// this one event: for many events, call `check_by`.
     pub fn check(&self) -> ::std::result::Result<(), ::weir_instance::Refused> {
         self::check(self.name(), &self.args())
+    }
+    /// `check`, by the checker of the event's name that `checkers`
+    /// hold.
+    pub fn check_by(
+        &self,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<(), ::weir_instance::Refused> {
+        checkers.checker(self.name())?.check(&self.args())
     }
     /// Reads the event of `name`, which a store gave, from its
     /// arguments: leaves out each property that the event's version
     /// lacks, at any depth, and holds the rest to the version. A
     /// name of no event is refused, and so are arguments whose rest
-    /// the check refuses, as it refuses it. A writer holds its JSON
-    /// to `check` first, which refuses a property that this read
-    /// would leave out.
+    /// the check refuses, as it refuses it. A writer makes its event
+    /// with `write`, which refuses a property that this read would
+    /// leave out. It builds a checker for this one event: for many
+    /// events, call `read_by`.
     pub fn read(
         name: &str,
         args: ::serde_json::Value,
     ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
         let args = ::weir_instance::read(SCHEMA, name, args)?;
+        Event::typed(name, args)
+    }
+    /// `read`, by the checker of `name` that `checkers` hold.
+    pub fn read_by(
+        name: &str,
+        args: ::serde_json::Value,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        let args = checkers.checker(name)?.read(args)?;
+        Event::typed(name, args)
+    }
+    /// Makes the event of `name`, which a tool means to write, from
+    /// its arguments. It refuses a property that the event's version
+    /// lacks, at any depth, naming the place of each, and then what
+    /// the check refuses. It writes nothing. It builds a checker for
+    /// this one event: for many events, call `write_by`.
+    pub fn write(
+        name: &str,
+        args: ::serde_json::Value,
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        ::weir_instance::write(SCHEMA, name, &args)?;
+        Event::typed(name, args)
+    }
+    /// `write`, by the checker of `name` that `checkers` hold.
+    pub fn write_by(
+        name: &str,
+        args: ::serde_json::Value,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
+        checkers.checker(name)?.write(&args)?;
+        Event::typed(name, args)
+    }
+    /// The event of `name` from arguments that its version takes.
+    fn typed(
+        name: &str,
+        args: ::serde_json::Value,
+    ) -> ::std::result::Result<Event, ::weir_instance::Refused> {
         let unread = || ::weir_instance::Refused::Unread {
             name: name.to_string(),
         };
@@ -114,6 +176,8 @@ impl Event {
         }
     }
     /// LiveStore's input of the event, only once it passes its check.
+    /// It builds a checker for this one event: for many events, call
+    /// `input_by`.
     pub fn input(
         &self,
     ) -> ::std::result::Result<
@@ -121,19 +185,33 @@ impl Event {
         ::weir_instance::Refused,
     > {
         self.check()?;
-        Ok(
-            match self {
-                Event::NoteArchived(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::NoteWritten(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-                Event::V2NoteWritten(event) => {
-                    ::livestore_schema::EventInput::from(event.clone())
-                }
-            },
-        )
+        Ok(self.unchecked())
+    }
+    /// `input`, by the checker of the event's name that `checkers`
+    /// hold.
+    pub fn input_by(
+        &self,
+        checkers: &(impl ::weir_instance::Checkers + ?Sized),
+    ) -> ::std::result::Result<
+        ::livestore_schema::EventInput,
+        ::weir_instance::Refused,
+    > {
+        self.check_by(checkers)?;
+        Ok(self.unchecked())
+    }
+    /// LiveStore's input of the event, which passed its check.
+    fn unchecked(&self) -> ::livestore_schema::EventInput {
+        match self {
+            Event::NoteArchived(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::NoteWritten(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+            Event::V2NoteWritten(event) => {
+                ::livestore_schema::EventInput::from(event.clone())
+            }
+        }
     }
 }
 impl ::std::cmp::PartialEq for Event {

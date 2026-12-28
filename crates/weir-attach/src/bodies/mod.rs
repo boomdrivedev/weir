@@ -1,11 +1,14 @@
-// Written by `weir schema gen` from versions 1, 2, 3 and 4 of the schema of calls. Do not edit it by hand.
+// Written by `weir schema gen` from versions 1, 2, 3, 4, 5, 6 and 7 of the schema of calls. Do not edit it by hand.
 #![allow(dead_code, missing_docs, clippy::all, clippy::pedantic, clippy::nursery)]
 pub mod v1;
 pub mod v2;
 pub mod v3;
 pub mod v4;
+pub mod v5;
+pub mod v6;
+pub mod v7;
 /// The number of each version of the schema, in order.
-pub const VERSIONS: &[u32] = &[1, 2, 3, 4];
+pub const VERSIONS: &[u32] = &[1, 2, 3, 4, 5, 6, 7];
 /// The name `v<N>.<Name>` of each event or body, by version and
 /// then by name.
 pub const NAMES: &[&str] = &[
@@ -67,6 +70,79 @@ pub const NAMES: &[&str] = &[
     "v4.Refusal",
     "v4.SyncTokenAnswer",
     "v4.SyncTokenRequest",
+    "v5.AgentIdentityAnswer",
+    "v5.AgentIdentityRequest",
+    "v5.AttachAnswer",
+    "v5.AttachRequest",
+    "v5.FileDownloadsAnswer",
+    "v5.FileDownloadsRequest",
+    "v5.FileUploadsAnswer",
+    "v5.FileUploadsRequest",
+    "v5.FollowReleasesAnswer",
+    "v5.FollowReleasesRequest",
+    "v5.ForgeTokenAnswer",
+    "v5.ForgeTokenRequest",
+    "v5.JoinAnswer",
+    "v5.JoinRequest",
+    "v5.LocalLedgerAnswer",
+    "v5.LocalLedgerRequest",
+    "v5.MachineKeyAnswer",
+    "v5.MachineKeyRequest",
+    "v5.MemberKeyAnswer",
+    "v5.MemberKeyRequest",
+    "v5.Refusal",
+    "v5.SyncTokenAnswer",
+    "v5.SyncTokenRequest",
+    "v6.AgentIdentityAnswer",
+    "v6.AgentIdentityRequest",
+    "v6.AttachAnswer",
+    "v6.AttachRequest",
+    "v6.FileDownloadsAnswer",
+    "v6.FileDownloadsRequest",
+    "v6.FileUploadsAnswer",
+    "v6.FileUploadsRequest",
+    "v6.FollowReleasesAnswer",
+    "v6.FollowReleasesRequest",
+    "v6.ForgeTokenAnswer",
+    "v6.ForgeTokenRequest",
+    "v6.JoinAnswer",
+    "v6.JoinRequest",
+    "v6.LocalLedgerAnswer",
+    "v6.LocalLedgerRequest",
+    "v6.MachineKeyAnswer",
+    "v6.MachineKeyRequest",
+    "v6.MemberKeyAnswer",
+    "v6.MemberKeyRequest",
+    "v6.Refusal",
+    "v6.SyncTokenAnswer",
+    "v6.SyncTokenRequest",
+    "v7.AgentIdentityAnswer",
+    "v7.AgentIdentityRequest",
+    "v7.AttachAnswer",
+    "v7.AttachCodeAnswer",
+    "v7.AttachCodeRequest",
+    "v7.AttachRequest",
+    "v7.FileDownloadsAnswer",
+    "v7.FileDownloadsRequest",
+    "v7.FileUploadsAnswer",
+    "v7.FileUploadsRequest",
+    "v7.FollowReleasesAnswer",
+    "v7.FollowReleasesRequest",
+    "v7.ForgeTokenAnswer",
+    "v7.ForgeTokenRequest",
+    "v7.JoinAnswer",
+    "v7.JoinRequest",
+    "v7.LocalLedgerAnswer",
+    "v7.LocalLedgerRequest",
+    "v7.MachineKeyAnswer",
+    "v7.MachineKeyRequest",
+    "v7.MemberKeyAnswer",
+    "v7.MemberKeyRequest",
+    "v7.Refusal",
+    "v7.SignInCodeAnswer",
+    "v7.SignInCodeRequest",
+    "v7.SyncTokenAnswer",
+    "v7.SyncTokenRequest",
 ];
 /// The text of each version's files.
 const SCHEMA: &[::weir_instance::Version<'static>] = &[
@@ -74,6 +150,9 @@ const SCHEMA: &[::weir_instance::Version<'static>] = &[
     v2::SCHEMA,
     v3::SCHEMA,
     v4::SCHEMA,
+    v5::SCHEMA,
+    v6::SCHEMA,
+    v7::SCHEMA,
 ];
 /// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one
 /// check does: every limit and format of the file, with the
