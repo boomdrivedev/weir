@@ -389,8 +389,37 @@ fn a_head_of_another_key() {
         scene.object.sign_with(OTHER_SEED);
         let why = not_checked(scene.take().await);
         assert!(why.contains("signature"), "{why}");
+        assert!(why.contains(&format!("the key {}+", origin())), "{why}");
         assert_eq!(scene.kept(), Some(first), "the last head did not stay");
         assert_eq!(cloud(&scene.copy).head_refusal, None);
+        scene.end().await;
+    });
+}
+
+#[test]
+fn heads_by_an_earlier_key_and_then_by_the_later() {
+    runtime().block_on(async {
+        let mut scene = Scene::holding(1).await;
+        taken(scene.take().await);
+        // The cloud's key is replaced; the earlier one still counts until
+        // a head by the later one stands.
+        scene.object.serve_keys_of(&[OTHER_SEED, SEED]);
+        scene.put(1).await;
+        assert_eq!(taken(scene.take().await).0, 2);
+        scene.object.sign_with(OTHER_SEED);
+        scene.put(1).await;
+        let (size, before, third) = taken(scene.take().await);
+        assert_eq!((size, before), (3, Some(2)));
+        // A larger head by the earlier key comes after the later key's.
+        scene.object.sign_with(SEED);
+        scene.put(1).await;
+        let why = not_checked(scene.take().await);
+        assert!(why.contains("earlier key"), "{why}");
+        assert_eq!(scene.kept(), Some(third), "the last head did not stay");
+        assert_eq!(cloud(&scene.copy).head_refusal, None);
+        // The head that stood before goes on counting.
+        scene.object.head_at(Some(2));
+        assert_eq!(kept(scene.take().await), (3, 2));
         scene.end().await;
     });
 }

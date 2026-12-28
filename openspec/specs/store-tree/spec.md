@@ -101,6 +101,34 @@ A head key's verifier key under an origin SHALL be the origin, the hex of the fi
 - **WHEN** the key of the verifier key `PeterNeumann+c74f20a3+ARpc2QcUPDhMQegwxbzhKqiBfsVkmqq/LDE4izWy10TW` checks the signed note of golang.org/x/mod/sumdb/note's example
 - **THEN** its verifier key under `PeterNeumann` is that verifier key, and the note is signed by it and by no other key
 
+### Requirement: A cloud's served keys are read as one list
+
+weir SHALL read a cloud's served keys as one list, a line each, the current key first and each earlier one after it. Where a line does not read, weir SHALL refuse the whole text, naming the line by its number.
+
+#### Scenario: One key
+- **WHEN** the served text is one line, with or without its newline
+- **THEN** the list is that key, and a head by it counts
+
+#### Scenario: A line that does not read
+- **WHEN** the second line of the served text is empty or `no key`
+- **THEN** the whole text is refused, naming line 2
+
+### Requirement: A cloud's keys count in the ledger's own order
+
+Given the heads of one ledger in the ledger's order, of any store, weir SHALL answer for each whether it counts, and by which listed key. Once a head signed by a later key stands, no head after it SHALL count by an earlier key, and each head before it SHALL go on counting. A head by a key that the list does not hold SHALL count for nothing, naming that key, and SHALL end no key. weir SHALL read no time for this.
+
+#### Scenario: Heads by two keys in order
+- **WHEN** a ledger holds two heads by the earlier key and then two by the later
+- **THEN** each counts, by its own key
+
+#### Scenario: A head by the earlier key after one by the later
+- **WHEN** a ledger holds a head by the earlier key, one of another store by the later key, and then one by the earlier key
+- **THEN** the first two count, and the third counts for nothing, naming both keys
+
+#### Scenario: A head by a key that the list does not hold
+- **WHEN** a head by a third key comes before one by the earlier key
+- **THEN** the first counts for nothing, naming the third key by its name and key id, and the second counts
+
 ### Requirement: Each head is held to the events or tied to a head that holds
 
 A signed head SHALL hold where the store's chain gives its size and its root is the tree's there, and fail where its root is another. A head whose size the chain does not give SHALL hold where a consistency proof ties it, either way, to a head that holds, fail where such a proof fails, and be unproved where none ties it. The chain SHALL fail where no head that holds has its subtrees' root.
