@@ -73,6 +73,11 @@
 //! or its tests
 //! (a-reader-names-each-event-by-its-stores-generated-definition).
 //!
+//! The words of a refusal, of a stop and of a head that counts for nothing
+//! quote what an entry holds, each character that would steer a terminal or
+//! end a line written as its escape. The fields beside them hold it as the
+//! entry does, and so does each [`StoreHead`].
+//!
 //! From the read:
 //!
 //! - [`Teams`] gives the teams that stand at a moment, each with its
@@ -116,6 +121,7 @@ mod heads;
 mod keys;
 mod local;
 mod opening;
+mod plain;
 mod read;
 mod teams;
 

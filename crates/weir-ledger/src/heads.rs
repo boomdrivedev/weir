@@ -19,7 +19,7 @@
 //! entry as the key
 //! (a-signers-standing-is-read-where-its-acts-head-entered-the-ledger).
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
@@ -28,6 +28,7 @@ use weir_tree::{read_head, HeadKey};
 
 use crate::events::v1;
 use crate::keys::Keys;
+use crate::plain::Plain;
 
 /// The drive of a host's own store, whose heads only its host writes.
 pub(crate) const LOCAL: &str = "local";
@@ -179,6 +180,7 @@ pub struct Uncounted {
 
 impl fmt::Display for Uncounted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         let StoreHead {
             entry,
             store,
@@ -244,6 +246,7 @@ pub enum HeadFault {
 
 impl fmt::Display for HeadFault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         match self {
             HeadFault::NoHost => write!(f, "it names no host whose key would sign it"),
             HeadFault::Checkpoint { why } => write!(f, "its checkpoint does not read: {why}"),

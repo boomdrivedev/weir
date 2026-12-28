@@ -42,7 +42,7 @@
 //! The read keeps nothing after its call, and opens or writes nothing
 //! (no-crate-keeps-state-or-outlives-its-call).
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use ssh_key::PublicKey;
 use weir_attach::{CallLabels, HeadWords};
@@ -62,6 +62,7 @@ use crate::keys::{
     is_members_plain, Entry, Held, KeyFold, Part, PlainKeys, Principal, StandingKey,
 };
 use crate::local::{self, Known};
+use crate::plain::Plain;
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
@@ -104,6 +105,7 @@ pub struct Stop {
 
 impl fmt::Display for Stop {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         write!(
             f,
             "the read stopped before entry {}, `{}`, which weir's definition lacks",
@@ -297,6 +299,7 @@ impl Eq for Unread {}
 
 impl fmt::Display for Unread {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         match self {
             Unread::NoBackend { store } => write!(
                 f,
@@ -508,6 +511,7 @@ pub enum Fault {
 
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         match self {
             Fault::Refused(refused) => write!(f, "its check refuses it: {refused}"),
             Fault::Time { at } => write!(f, "its time `{at}` is no RFC 3339 time"),
