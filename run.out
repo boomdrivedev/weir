@@ -1,0 +1,731 @@
+_run_marks_that_do_not_read ... ok
+                    resident:test | test tests::restored::proof::an_object_short_of_the_ledgers_head ... ok
+                    resident:test | test tests::run::start_a_newer_run_raises_the_record ... ok
+                    resident:test | test tests::run::start_a_person_removes_the_record ... ok
+                    resident:test | test tests::run::start_a_prerelease_after_its_release_is_refused ... ok
+                    terminal:test | 
+                    terminal:test | running 69 tests
+                    terminal:test | test tests::clean::a_code_with_no_end ... ok
+                    resident:test | test tests::run::start_a_prerelease_and_its_release ... ok
+                    resident:test | test tests::run::start_a_run_of_no_version ... ok
+                    terminal:test | test tests::clean::any_text ... ok
+                    terminal:test | test tests::clean::each_end_of_a_line_is_one_space ... ok
+                    terminal:test | test tests::clean::each_mark_of_direction ... ok
+                    terminal:test | test tests::clean::other_characters_stay ... ok
+                    terminal:test | test tests::clean::words_that_would_steer_the_terminal ... ok
+                    terminal:test | test tests::command::a_command_over_two_lines ... ok
+                    terminal:test | test tests::command::a_command_with_no_label ... ok
+                    terminal:test | test tests::command::a_label_in_another_weight ... ok
+                    terminal:test | test tests::command::a_label_longer_than_the_line ... ok
+                    terminal:test | test tests::command::a_piece_longer_than_the_line ... ok
+                    resident:test | test tests::run::start_a_run_of_no_version_is_refused ... ok
+                    resident:test | test tests::run::start_a_state_folder_that_is_gone ... ok
+                    resident:test | test tests::run::start_an_older_run_is_refused ... ok
+                    terminal:test | test tests::clean::any_text_with_nothing_to_clean_stays ... ok
+                    terminal:test | test tests::command::labels_at_two_widths ... ok
+                    terminal:test | test tests::command::several_commands_on_one_line ... ok
+                    terminal:test | test tests::heading::a_heading_at_two_widths ... ok
+                    terminal:test | test tests::heading::a_heading_with_no_note ... ok
+                    terminal:test | test tests::heading::two_spaces_part_a_heading_from_its_note ... ok
+                    terminal:test | test tests::heading::words_in_each_weight ... ok
+                    terminal:test | test tests::item::a_list_for_a_script ... ok
+                    terminal:test | test tests::item::a_note_longer_than_half_of_the_line ... ok
+                    terminal:test | test tests::item::a_number_of_three_digits ... ok
+                    terminal:test | test tests::item::a_title_that_wraps ... ok
+                    terminal:test | test tests::item::a_word_that_would_run_under_the_note ... ok
+                    terminal:test | test tests::item::either_side_of_70_columns ... ok
+                    terminal:test | test tests::item::empty_words ... ok
+                    terminal:test | test tests::item::the_five_marks ... ok
+                    terminal:test | test tests::item::the_weights_of_a_list ... ok
+                    terminal:test | test tests::line::a_long_time ... ok
+                    terminal:test | test tests::line::a_run ... ok
+                    terminal:test | test tests::line::a_state_with_no_words ... ok
+                    terminal:test | test tests::line::words_that_wrap_behind_a_time ... ok
+                    terminal:test | test tests::live_line::a_first_word_longer_than_the_line ... ok
+                    terminal:test | test tests::live_line::a_narrow_terminal ... ok
+                    terminal:test | test tests::live_line::each_form ... ok
+                    terminal:test | test tests::live_line::words_from_outside ... ok
+                    terminal:test | test tests::look::a_width_under_20 ... ok
+                    terminal:test | test tests::look::each_cause_of_plain_output ... ok
+                    terminal:test | test tests::look::widths ... ok
+                    terminal:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                    terminal:test | test tests::names::four_libraries_and_no_other ... ok
+                    terminal:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                    terminal:test | test tests::pages::follow::narrow ... ok
+                    terminal:test | test tests::pages::follow::narrow_plain ... ok
+                    terminal:test | test tests::pages::follow::wide ... ok
+                    terminal:test | test tests::pages::follow::wide_plain ... ok
+                    terminal:test | test tests::pages::list::narrow ... ok
+                    terminal:test | test tests::pages::list::narrow_plain ... ok
+                    terminal:test | test tests::pages::list::wide ... ok
+                    terminal:test | test tests::pages::list::wide_plain ... ok
+                    terminal:test | test tests::pages::plan::narrow ... ok
+                    terminal:test | test tests::pages::plan::narrow_plain ... ok
+                    terminal:test | test tests::pages::plan::wide ... ok
+                    terminal:test | test tests::pages::plan::wide_plain ... ok
+                    terminal:test | test tests::print::a_closed_pipe_is_an_error ... ok
+                    terminal:test | test tests::print::color_reaches_a_terminal ... ok
+                    terminal:test | test tests::print::plain_holds_no_code ... ok
+                    terminal:test | test tests::screen::a_page_while_work_goes_on ... ok
+                    terminal:test | test tests::screen::both_ends ... ok
+                    terminal:test | test tests::screen::the_time_goes_on ... ok
+                    terminal:test | test tests::screen::where_it_shows ... ok
+                    terminal:test | test tests::wrap::a_name_with_hyphens ... ok
+                    terminal:test | test tests::wrap::a_style_ends_on_its_line ... ok
+                    terminal:test | test tests::wrap::a_wide_letter ... ok
+                    terminal:test | test tests::wrap::a_word_longer_than_the_line ... ok
+                    terminal:test | test tests::any_page::only_the_looks_codes ... ok
+                    terminal:test | test tests::wrap::the_codes_of_each_state_and_weight ... ok
+                    terminal:test | test tests::any_page::any_text_in_any_part ... ok
+                    terminal:test | test tests::command::any_command ... ok
+                    terminal:test | test tests::wrap::any_words ... ok
+                    terminal:test | 
+                    terminal:test | test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+                    terminal:test | 
+                     testing:lint |     Checking smallvec v1.16.4
+                     testing:lint |    Compiling libc v0.2.191
+                     testing:lint |    Compiling regex-syntax v0.8.11
+▮▮▮▮ terminal:test (6s 241ms, 3b6b472a)
+                    resident:test | test tests::restored::proof::a_synced_copy_restored ... ok
+▮▮▮▮ testing:test (683a5dd6)
+                     testing:lint |     Checking icu_normalizer v2.4.0
+                     testing:lint |     Checking parking_lot_core v0.9.12
+                    resident:test | test tests::run::start_each_record_that_does_not_read ... ok
+                    resident:test | test tests::run::start_the_mark_of_a_run_that_runs ... ok
+                    resident:test | test tests::run::stop_of_a_resident_killed_meanwhile ... ok
+                    resident:test | test tests::run::stop_that_waits_on_a_task ... ok
+                    resident:test | test tests::run::stop_with_a_log_that_does_not_take_the_line ... ok
+                    resident:test | test tests::serve::after::a_hello_and_its_answer ... ok
+                    resident:test | test tests::serve::after::a_listening_socket_that_the_tool_gives ... ok
+                     testing:test |     Blocking waiting for file lock on build directory
+                     testing:lint |     Checking parking_lot v0.12.5
+                     testing:lint |     Checking hyper v1.13.0
+                     testing:lint |     Checking idna_adapter v1.2.2
+                     signals:test | test pack::every_record_of_the_cases_passes_recfix ... ok
+                     signals:test | 
+                     signals:test | test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.11s
+                     signals:test | 
+                    resident:test | test tests::serve::after::a_log_that_does_not_read ... ok
+▮▮▮▮ signals:test (8s 54ms, ada7cac5)
+▮▮▮▮ tree:build-wasm (6a19d139)
+                     testing:lint |    Compiling regex-automata v0.4.18
+                     testing:lint |     Checking idna v1.1.0
+                     testing:lint |     Checking hyper-util v0.1.21
+                  tree:build-wasm |     Blocking waiting for file lock on build directory
+                     testing:lint |     Checking url v2.5.9
+                    resident:test | test tests::serve::after::a_long_log ... ok
+                     testing:lint |     Checking tower-http v0.6.11
+                    resident:test | test tests::serve::after::a_position_from_another_history ... ok
+                     testing:lint |    Compiling clang-sys v1.9.1
+                     testing:lint |     Checking hyper-rustls v0.27.10
+                    resident:test | test tests::serve::after::a_store_shut_and_opened_again ... ok
+                     testing:lint |     Checking referencing v0.60.1
+                     testing:lint |     Checking reqwest v0.13.5
+                     testing:lint |    Compiling regex v1.13.1
+                    resident:test | test tests::serve::after::a_store_that_is_not_served ... ok
+                    resident:test | test tests::serve::after::an_ask_before_the_hello ... ok
+                     testing:lint |     Checking tlog_tiles v0.2.0
+                     testing:lint |     Checking jsonschema v0.60.1
+                    resident:test | test tests::serve::after::an_event_that_waits_to_go ... ok
+                     testing:lint |     Checking weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-tree)
+                     testing:lint |    Compiling bindgen v0.72.1
+                    resident:test | test tests::serve::after::the_events_after_a_number ... ok
+                    resident:test | test tests::serve::after::two_stores_on_one_socket ... ok
+                    resident:test | test tests::serve::asks::a_panic_in_a_tools_ask ... ok
+                    resident:test | test tests::serve::asks::a_tool_with_no_asks_of_its_own ... ok
+                    resident:test | test tests::serve::asks::a_tools_own_ask ... ok
+                    resident:test | test tests::serve::asks::a_tools_own_socket ... ok
+                    resident:test | test tests::serve::commit::a_callers_commit_on_the_socket ... ok
+                    resident:test | test tests::serve::commit::a_commit_to_a_refused_restore ... ok
+                     testing:lint |     Checking weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-instance)
+                     testing:lint |     Checking weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-attach)
+                     testing:lint |    Compiling libsqlite3-sys v0.35.0
+                    resident:test | test tests::run::older_every_client_of_no_version ... ok
+                    resident:test | 2026-12-28T07:58:34Z weir_resident-72639c365eba24a1: the store notes_local is closed, as LiveStore shut it by itself: MaterializeError: the leader's materializer fails; it stays closed until the resident starts again
+                    resident:test | test tests::serve::commit::a_stopped_leader ... ok
+                    resident:test | test tests::serve::commit::a_token_in_a_refused_event ... ok
+                    resident:test | test tests::serve::commit::an_event_made_by_another ... ok
+                    resident:test | test tests::serve::commit::an_event_that_does_not_fit ... ok
+                    resident:test | test tests::serve::commit::the_numbers_of_a_commit_of_two ... ok
+                    resident:test | test tests::serve::connection::a_line_longer_than_the_longest ... ok
+                    resident:test | test tests::serve::connection::a_line_that_is_no_object ... ok
+                    resident:test | test tests::serve::connection::a_line_that_the_caller_does_not_take ... ok
+                    resident:test | test tests::serve::connection::a_process_of_another_user ... ok
+                    resident:test | test tests::serve::connection::a_process_of_the_residents_user ... ok
+                    resident:test | test tests::serve::connection::no_hello ... ok
+                    resident:test | test tests::serve::commit::a_leader_that_does_not_write ... ok
+                    resident:test | test tests::serve::follow::a_number_past_the_last_event ... ok
+                    resident:test | test tests::serve::follow::an_event_of_another_host_at_a_waiting_events_number ... ok
+                    resident:test | test tests::serve::follow::an_event_that_waits_to_go ... ok
+                     testing:lint |     Checking rusqlite v0.37.0
+                    resident:test | test tests::serve::follow::two_renumberings_in_a_row ... ok
+                    resident:test | test tests::run::older_every_older_client ... ok
+                    resident:test | test tests::serve::socket::a_file_in_the_sockets_place ... ok
+                    resident:test | test tests::serve::socket::a_resident_that_still_answers ... ok
+                    resident:test | test tests::serve::socket::a_socket_that_an_ended_resident_left ... ok
+                    resident:test | test tests::serve::socket::the_sockets_mode ... ok
+                    resident:test | test tests::serve::follow::waiting_events_that_the_object_takes ... ok
+                    resident:test | test tests::serve::stop::a_stop_as_a_commit_is_written ... ok
+                    resident:test | test tests::serve::socket::two_residents_that_start_at_once ... ok
+                    resident:test | test tests::serve::stop::a_stop_with_a_subscriber ... ok
+                    resident:test | test tests::serve::stop::a_store_that_is_dropped_under_a_subscriber ... ok
+                     testing:lint |     Checking livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                    resident:test | test tests::serve::stop::a_store_that_shuts_under_a_subscriber ... ok
+                    resident:test | test tests::serve::subscribe::a_subscriber_of_a_stopped_leader ... ok
+                    resident:test | 2026-12-28T07:58:36Z weir_resident-72639c365eba24a1: the store notes_local is closed, as LiveStore shut it by itself: MaterializeError: the leader's materializer fails; it stays closed until the resident starts again
+                    resident:test | test tests::serve::subscribe::a_subscriber_that_goes ... ok
+                     testing:lint |     Checking livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                    resident:test | test tests::serve::subscribe::a_subscriber_that_stops_reading ... ok
+                    resident:test | test tests::serve::subscribe::a_subscription_from_a_number ... ok
+                     testing:lint |     Checking livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                     testing:lint |     Checking livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                    resident:test | test tests::serve::subscribe::a_subscription_past_the_last_event ... ok
+                    resident:test | test tests::serve::subscribe::an_event_of_another_host_at_a_waiting_events_number ... ok
+                    resident:test | test tests::serve::subscribe::each_way_that_an_event_enters ... ok
+                    resident:test | test tests::serve::subscribe::two_subscribers ... ok
+                    resident:test | test tests::serve::subscribe::waiting_events_that_the_object_takes ... ok
+                    resident:test | test tests::serve::wire::a_hello_reads_back ... ok
+                    resident:test | test tests::serve::wire::asks_out_of_their_form ... ok
+                    resident:test | test tests::serve::wire::each_ask_reads_back ... ok
+                    resident:test | test tests::serve::wire::each_line_reads_back ... ok
+                    resident:test | test tests::settled::a_store_that_shuts_during_the_wait ... ok
+                    resident:test | test tests::settled::a_store_with_no_backend_settles_at_once ... ok
+                    resident:test | test tests::settled::an_event_that_comes_during_the_wait ... ok
+                    resident:test | test tests::settled::an_event_that_gets_a_later_number ... ok
+                    resident:test | test tests::run::start_any_order_of_runs ... ok
+                    resident:test | test tests::sync::a_cloud_served_on_this_machine ... ok
+                    resident:test | test tests::sync::a_cloud_that_refuses_the_ask ... ok
+▮▮▮▮ resident:test (running for 90s)
+                    resident:test | test tests::settled::events_that_the_object_has_not_taken ... ok
+                    resident:test | test tests::sync::a_cloud_that_refuses_the_hosts_key ... ok
+                    resident:test | test tests::sync::a_failure_that_is_not_the_clouds_refusal ... ok
+                    resident:test | test tests::sync::a_commit_to_a_synced_store_whose_leader_stops ... ok
+                    resident:test | test tests::sync::a_given_token_due ... ok
+                    resident:test | test tests::sync::a_given_token_of_another_store ... ok
+                    resident:test | 2026-12-28T07:58:38Z weir_resident-72639c365eba24a1: the store notes_7c9e6679-7425-40de-944b-e07fc1f90ae7 is closed, as LiveStore shut it by itself: MaterializeError: the leader's materializer fails; it stays closed until the resident starts again
+                    resident:test | test tests::serve::follow::any_log_followed ... ok
+                     testing:lint |     Checking weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-resident)
+                    resident:test | test tests::sync::a_reconnection_after_the_cloud_ends_the_socket ... ok
+                    resident:test | test tests::sync::a_refusal_an_hour_old ... ok
+                    resident:test | test tests::sync::a_pull_the_object_fails ... ok
+                    resident:test | test tests::sync::a_given_token_not_due ... ok
+                    resident:test | test tests::sync::a_sync_over_tls ... ok
+                    resident:test | test tests::sync::a_server_that_never_answers_the_upgrade ... ok
+                    resident:test | test tests::sync::a_token_ask_that_reaches_no_cloud ... ok
+                    resident:test | test tests::sync::a_tools_source_whose_ask_the_cloud_refuses ... ok
+                    resident:test | test tests::sync::a_token_given_and_its_upgrade_refused ... ok
+                    resident:test | test tests::sync::an_object_that_cannot_be_reached ... ok
+                    resident:test | test tests::sync::the_address_of_a_stores_sync ... ok
+                    resident:test | test tests::sync::the_first_connection ... ok
+                    resident:test | test tests::sync::the_ledgers_copys_first_connection ... ok
+                    resident:test | test tests::tasks::clock::moves_with_tokios_clock ... ok
+                    resident:test | test tests::tasks::core::a_panic_reaches_the_caller ... ok
+                    resident:test | test tests::tasks::core::holds_the_stop_until_it_answers ... ok
+                    resident:test | test tests::tasks::core_caught::gives_a_panic_back_as_its_words_and_the_next_call_runs ... ok
+                    resident:test | test tests::tasks::core_caught::holds_the_stop_until_it_answers ... ok
+                    resident:test | test tests::tasks::core_caught::says_where_a_panic_had_no_words ... ok
+                    resident:test | test tests::tasks::halted::a_core_call_that_waits_on_its_halt ... ok
+                    resident:test | test tests::tasks::halted::a_core_call_whose_caller_has_dropped ... ok
+                    resident:test | test tests::tasks::halted::a_stop_of_one_scope_halts_its_calls_alone ... ok
+                    resident:test | test tests::sync::a_store_shut_during_its_tokens_ask ... ok
+                    resident:test | test tests::tasks::runtime::runs_at_most_its_bound_of_core_calls ... ok
+                    resident:test | test tests::tasks::stop::a_core_call_that_ignores_its_halt ... ok
+                    resident:test | test tests::tasks::stop::a_task_that_ignores_its_stop ... ok
+                    resident:test | test tests::tasks::stop::ends_every_task_and_waits_for_each ... ok
+                    resident:test | test tests::tasks::stop::of_one_scope_ends_its_tasks_alone ... ok
+                    resident:test | test tests::tasks::stop::of_the_resident_ends_every_scope ... ok
+                    resident:test | test tests::version::order_a_bolts_prerelease ... ok
+                    resident:test | test tests::version::order_every_pair_of_versions ... ok
+                    resident:test | test tests::version::order_no_version_against_every_version ... ok
+                    resident:test | test tests::version::order_numbers_compared_in_order ... ok
+                    resident:test | test tests::version::order_texts_that_are_no_version ... ok
+                    resident:test | test tests::version::reach_a_newer_client ... ok
+                    resident:test | test tests::version::reach_clients_that_use_the_resident_as_it_is ... ok
+                    resident:test | test tests::version::reach_no_resident_answers_a_client_of_no_version ... ok
+                    resident:test | test tests::version::reach_no_resident_answers_a_client_of_the_newest_version ... ok
+                    resident:test | test tests::version::reach_no_resident_answers_an_older_client ... ok
+                    resident:test | test tests::version::reach_other_clients_that_take_over ... ok
+                    resident:test | test tests::version::record_a_record_written_and_read_again ... ok
+                    resident:test | test tests::version::record_records_that_do_not_read ... ok
+                    resident:test | test tests::wait::changed::sleeps_through_a_commit_about_another_thing ... ok
+                    resident:test | test tests::wait::changed::sleeps_through_another_waits_read ... ok
+                    resident:test | test tests::wait::changed::sleeps_through_reads_with_no_commit ... ok
+                    resident:test | test tests::wait::changed::wakes_at_once_for_a_commit_after_seen ... ok
+                    resident:test | test tests::wait::changed::wakes_on_a_commit_about_its_thing ... ok
+                    resident:test | test tests::wait::changed::wakes_sixty_times_in_an_idle_hour ... ok
+                    resident:test | test tests::wait::until::ends_saying_shut_when_the_store_shuts ... ok
+                    resident:test | test tests::wait::until::ends_saying_stopped_at_the_stop ... ok
+                    resident:test | test tests::wait::until::returns_at_once_where_the_fact_holds ... ok
+                    resident:test | test tests::wait::until::returns_once_a_commit_makes_the_fact_hold ... ok
+                     testing:lint |     Checking weir-testing v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-testing)
+                    resident:test | test tests::tasks::runtime::a_runtime_dropped_while_a_core_call_is_blocked ... ok
+                     testing:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.89s
+▮▮▮▮ testing:lint (13s 999ms, 94d935c9)
+▮▮▮▮ tree:format (aeef189c)
+                    resident:test | test tests::serve::stop::a_stop_as_a_tools_ask_runs_on ... ok
+                     testing:test |    Compiling smallvec v1.16.4
+                     testing:test |    Compiling libsqlite3-sys v0.35.0
+▮▮▮▮ tree:format (135ms, aeef189c)
+▮▮▮▮ tree:lint (ca7db67f)
+                     testing:test |    Compiling icu_normalizer v2.4.0
+                     testing:test |    Compiling parking_lot_core v0.9.12
+                     testing:test |    Compiling hyper v1.13.0
+                     testing:test |    Compiling parking_lot v0.12.5
+                        tree:lint |     Blocking waiting for file lock on build directory
+                     testing:test |    Compiling rusqlite v0.37.0
+                     testing:test |    Compiling idna_adapter v1.2.2
+                     testing:test |    Compiling hyper-util v0.1.21
+                     testing:test |    Compiling referencing v0.60.1
+                     testing:test |    Compiling idna v1.1.0
+                     testing:test |    Compiling hyper-rustls v0.27.10
+                     testing:test |    Compiling url v2.5.9
+                     testing:test |    Compiling tower-http v0.6.11
+                     testing:test |    Compiling tlog_tiles v0.2.0
+                     testing:test |    Compiling reqwest v0.13.5
+                     testing:test |    Compiling jsonschema v0.60.1
+                     testing:test |    Compiling livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                     testing:test |    Compiling weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-tree)
+                     testing:test |    Compiling livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                     testing:test |    Compiling livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                     testing:test |    Compiling livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+                    resident:test | test tests::sync::a_worker_that_refuses_the_ask ... ok
+                    resident:test | 
+                    resident:test | test result: ok. 618 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 53.55s
+                    resident:test | 
+                    resident:test |      Running tests/cloud.rs (target/debug/deps/cloud-b615ed99831640e8)
+                    resident:test | 
+                    resident:test | running 6 tests
+                    resident:test | test a_note_reaches_a_second_host ... ignored, needs the cloud in its local stage: cloud.sh runs it
+                    resident:test | test a_store_of_the_old_weir_opened_with_no_list_comes_back_whole ... ignored, needs the cloud in its local stage: cloud.sh runs it
+                    resident:test | test a_store_of_the_old_weir_puts_its_events_after_another_hosts ... ignored, needs the cloud in its local stage: cloud.sh runs it
+                    resident:test | test a_store_that_comes_back_puts_its_events_after_another_hosts ... ignored, needs the cloud in its local stage: cloud.sh runs it
+                    resident:test | test a_store_whose_name_comes_back_to_the_list_syncs_whole ... ignored, needs the cloud in its local stage: cloud.sh runs it
+                    resident:test | test an_event_that_the_cloud_refuses_is_named_and_the_host_goes_on ... ignored, needs the cloud in its local stage: cloud.sh runs it
+                    resident:test | 
+                    resident:test | test result: ok. 0 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 0.00s
+                    resident:test | 
+                    resident:test |      Running tests/end_to_end/main.rs (target/debug/deps/end_to_end-840435aed45376c0)
+                    resident:test | 
+                    resident:test | running 59 tests
+                    resident:test | test children::count::a_count_that_follows_the_children ... ok
+                    resident:test | test children::direct::a_call_runs_with_its_input_through_weir_bounded ... ok
+                    resident:test | test children::direct::a_dropped_child_ends_with_its_group ... ok
+                    resident:test | test children::direct::a_look_before_and_after_the_leader_ends ... ok
+                    resident:test | test children::direct::a_wait_that_is_halted ... ok
+                    resident:test | test children::direct::a_child_of_a_process_with_no_runtime_that_ignores_sigterm ... ok
+                    resident:test | test children::direct::a_wait_that_reaches_the_calls_limit ... ok
+                    resident:test | test children::end::a_child_that_ends_on_sigterm_ends_in_its_grace ... ok
+                    resident:test | test children::end::a_child_that_ignores_sigterm_is_killed_after_its_grace ... ok
+                    resident:test | test children::end::a_start_after_the_stop_is_refused ... ok
+                    resident:test | test children::end::a_stop_ends_each_child_and_removes_each_record ... ok
+                    resident:test | test children::halt::a_call_begun_with_its_halt_set ... ok
+                    resident:test | test children::halt::a_call_that_finds_no_place_within_its_limit ... ok
+                    resident:test | test children::halt::a_child_that_runs_past_its_limit ... ok
+                    resident:test | test children::direct::a_child_of_a_process_with_no_runtime_that_ends_on_sigterm ... ok
+                    resident:test | test children::halt::a_halt_during_a_residents_call ... ok
+                    resident:test | test children::halt::a_halt_during_the_wait_for_a_place ... ok
+                    resident:test | test children::halt::a_halt_during_a_call_of_a_process_with_no_runtime ... ok
+                    resident:test | test children::key::a_client_answered_while_the_keys_read_hangs ... ok
+                    resident:test | test children::direct::looks_past_the_calls_limit ... ok
+                    resident:test | test children::key::a_halt_during_a_read ... ok
+                    resident:test | test children::key::a_key_read_through_a_residents_children ... ok
+                    resident:test | test children::key::a_key_read_while_every_place_is_taken ... ok
+                    resident:test | test children::key::a_keys_output_is_a_pipe ... ok
+                    resident:test | test children::kit::a_forgotten_child_ends_with_the_kit ... ok
+                    resident:test | test children::key::a_read_begun_with_its_halt_set ... ok
+                    resident:test | test children::kit::a_grace_passes_only_when_the_test_moves_the_clock ... ok
+                    resident:test | test children::limit::a_start_that_finds_no_place_within_its_limit ... ok
+                    resident:test | test children::key::a_read_that_never_ends ... ok
+                    resident:test | test children::limit::a_third_child_waits_for_one_of_two_to_end ... ok
+                    resident:test | test children::limit::a_wait_for_a_place_counts_inside_the_limit ... ok
+                     testing:test |    Compiling weir-instance v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-instance)
+                     testing:test |    Compiling weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-attach)
+                    resident:test | test children::past_limit::a_child_that_never_ends_fails_its_test_at_its_limit ... ok
+                    resident:test | test children::direct::a_call_is_given_its_own_grace ... ok
+                    resident:test | test children::past_limit::a_start_once_a_kits_children_close_fails_at_its_record_and_runs_no_process ... ok
+                    resident:test | test children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_of_its_process ... ok
+                    resident:test | test children::run::a_call_answers_though_a_process_that_left_its_group_keeps_its_output ... ok
+                    resident:test | test children::run::a_core_call_runs_its_child_on_the_edge ... ok
+                    resident:test | test children::run::a_core_call_that_holds_the_whole_blocking_pool_gets_its_answer ... ok
+                    resident:test | test children::start::a_child_and_its_process_share_its_group ... ok
+                    resident:test | test children::start::a_child_whose_owner_task_drops_ends_with_its_whole_group ... ok
+                    resident:test | test children::start::a_dropped_child_ends_with_its_whole_group ... ok
+                    resident:test | test children::start::a_folder_that_takes_no_record_refuses_the_start ... ok
+                    resident:test | test children::start::a_running_child_holds_its_record ... ok
+                    resident:test | test children::start::a_state_folder_that_is_gone_takes_no_children ... ok
+                    resident:test | test children::start::what_is_left_of_a_group_ends_with_its_leader ... ok
+                    resident:test | test children::sweep::a_child_of_an_earlier_image_counts ... ok
+                    resident:test | test children::sweep::a_child_of_an_earlier_image_is_waited_on_again ... ok
+                    resident:test | test children::sweep::a_leftover_group_of_an_ended_owner_is_killed ... ok
+                    resident:test | test children::teardown::a_panic_ends_the_childs_group ... ok
+                    resident:test | test children::teardown::a_server_is_stopped_with_its_own_command ... ok
+                    resident:test | test hang::a_resident_that_hangs ... ignored, a helper of the test above, run by it alone
+                     testing:test |    Compiling weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-resident)
+                    resident:test | test children::past_limit::each_stop_command_left_runs_after_one_that_hangs_at_the_limit ... ok
+                    resident:test | test hang::a_resident_whose_store_closes ... ignored, a helper of the test above, run by it alone
+                    resident:test | test hang::a_resident_whose_store_closes_by_itself_says_so_and_goes_on ... ok
+                    resident:test | test helper::a_kits_test_that_blocks_its_thread ... ignored, a helper of the kit's limit's tests, run by those tests alone
+                    resident:test | test helper::a_server_in_a_session_of_its_own ... ignored, a helper of the children's tests, run by those tests alone
+                    resident:test | test children::past_limit::a_test_that_blocks_its_thread_fails_at_its_limit ... ok
+                    resident:test | test children::past_limit::a_test_that_blocks_its_thread_ends_each_kit_that_starts_a_child_as_the_process_ends ... ok
+                    resident:test |      Running tests/full_list.rs (target/debug/deps/full_list-dc44b8c2fc1ccdae)
+                    resident:test | test hang::a_resident_that_hangs_writes_its_line_and_ends ... ok
+                    resident:test | 
+                    resident:test | test result: ok. 55 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 7.60s
+                    resident:test | 
+                    resident:test | 
+                    resident:test | running 1 test
+                    resident:test | test this_process_reads_while_the_list_of_processes_is_full ... ok
+                    resident:test | 
+                    resident:test | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+                    resident:test | 
+                    resident:test |    Doc-tests weir_resident
+                    resident:test | 
+                    resident:test | running 7 tests
+                    resident:test | test crates/weir-resident/src/check.rs - check (line 32) - compile ... ok
+                    resident:test | test crates/weir-resident/src/check.rs - check (line 80) - compile fail ... ok
+                    resident:test | test crates/weir-resident/src/kit/queues.rs - kit::queues::FakeActs (line 23) ... ignored
+                    resident:test | test crates/weir-resident/src/queues/mod.rs - queues (line 65) ... ignored
+                    resident:test | test crates/weir-resident/src/check.rs - check (line 96) - compile fail ... ok
+                    resident:test | test crates/weir-resident/src/check.rs - check (line 48) - compile fail ... ok
+                    resident:test | test crates/weir-resident/src/check.rs - check (line 64) - compile fail ... ok
+                    resident:test | 
+                    resident:test | test result: ok. 5 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.44s
+                    resident:test | 
+▮▮▮▮ resident:test (1m 44s 984ms, 75377082)
+▮▮▮▮ tree:test (01f33f8d)
+                     testing:test |    Compiling weir-testing v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-testing)
+                        tree:test |     Blocking waiting for file lock on build directory
+                     testing:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 26.54s
+                     testing:test |      Running unittests src/lib.rs (target/debug/deps/weir_testing-5aa080fb00e18150)
+                  tree:build-wasm |    Compiling stable_deref_trait v1.2.1
+                  tree:build-wasm |    Compiling generic-array v0.14.7
+                  tree:build-wasm |    Compiling utf_types v1.0.0
+                  tree:build-wasm |    Compiling syn v3.0.9
+                  tree:build-wasm |    Compiling writeable v0.6.4
+                  tree:build-wasm |    Compiling litemap v0.8.3
+                  tree:build-wasm |    Compiling synstructure v0.14.0
+                  tree:build-wasm |    Compiling zerovec-derive v0.11.7
+                     testing:test | 
+                     testing:test | running 11 tests
+                     testing:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                     testing:test | test tests::manifests::a_dependency_on_the_crate_is_found ... ok
+                     testing:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                     testing:test | test tests::manifests::only_tests_take_the_crate ... ok
+                     testing:test | test tests::restart::fails::a_tool_that_forgets_a_request ... ok
+                     testing:test | test tests::restart::fails::a_tool_that_acts_as_it_decides ... ok
+                     testing:test | test tests::restart::fails::a_tool_that_forgets_an_unfinished_act ... ok
+                     testing:test | test tests::restart::fails::a_tool_that_ignores_the_news_of_its_start ... ok
+                     testing:test | test tests::restart::fails::a_tool_that_repeats_with_no_look ... ok
+                     testing:test | test tests::restart::passes::a_tool_that_knows_its_request ... ok
+                     testing:test | test tests::restart::passes::a_tool_that_passes_on_sync ... ok
+                     testing:test | 
+                     testing:test | test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+                     testing:test | 
+                  tree:build-wasm |    Compiling zerofrom-derive v0.1.8
+                  tree:build-wasm |    Compiling yoke-derive v0.8.4
+                  tree:build-wasm |    Compiling displaydoc v0.2.7
+▮▮▮▮ testing:test (27s 201ms, 683a5dd6)
+▮▮▮▮ weir:dist-cases (fb621f47)
+                  tree:build-wasm |    Compiling zerofrom v0.1.8
+                  tree:build-wasm |    Compiling utf8_iter v1.1.0
+                  tree:build-wasm |    Compiling icu_normalizer_data v2.4.0
+                  tree:build-wasm |    Compiling icu_properties_data v2.4.0
+                  tree:build-wasm |    Compiling serde_core v1.0.229
+                  tree:build-wasm |    Compiling crypto-common v0.1.7
+                  tree:build-wasm |    Compiling yoke v0.8.4
+                  tree:build-wasm |    Compiling block-buffer v0.10.4
+                  tree:build-wasm |    Compiling smallvec v1.16.4
+                  tree:build-wasm |    Compiling digest v0.10.7
+                  tree:build-wasm |    Compiling zmij v1.0.23
+                  tree:build-wasm |    Compiling serde v1.0.229
+                  tree:build-wasm |    Compiling serde_json v1.0.154
+                  tree:build-wasm |    Compiling sha2 v0.10.9
+                  tree:build-wasm |    Compiling thiserror v1.0.69
+                  tree:build-wasm |    Compiling zerovec v0.11.9
+                  tree:build-wasm |    Compiling zerotrie v0.2.5
+                  tree:build-wasm |    Compiling thiserror-impl v1.0.69
+                  tree:build-wasm |    Compiling curve25519-dalek v4.1.3
+                  tree:build-wasm |    Compiling tinystr v0.8.5
+                  tree:build-wasm |    Compiling potential_utf v0.1.6
+                  tree:build-wasm |    Compiling serde_derive v1.0.229
+                  tree:build-wasm |    Compiling icu_collections v2.4.0
+                  tree:build-wasm |    Compiling icu_locale_core v2.4.0
+                  tree:build-wasm |    Compiling zeroize v1.9.2
+                  tree:build-wasm |    Compiling subtle v2.6.1
+                  tree:build-wasm |    Compiling percent-encoding v2.3.2
+                  tree:build-wasm |    Compiling itoa v1.0.18
+                  tree:build-wasm |    Compiling memchr v2.8.3
+                  tree:build-wasm |    Compiling signature v2.2.0
+▮▮▮▮ tree:build-wasm (running for 30s)
+                  tree:build-wasm |    Compiling ed25519 v2.2.3
+                  tree:build-wasm |    Compiling icu_provider v2.4.0
+                  tree:build-wasm |    Compiling form_urlencoded v1.2.3
+                  tree:build-wasm |    Compiling icu_normalizer v2.4.0
+                  tree:build-wasm |    Compiling icu_properties v2.4.0
+                  tree:build-wasm |    Compiling base64 v0.21.7
+                  tree:build-wasm |    Compiling ed25519-dalek v2.2.0
+                  tree:build-wasm |    Compiling ryu-js v1.0.4
+                  tree:build-wasm |    Compiling serde_json_canonicalizer v0.4.1
+                  tree:build-wasm |    Compiling signed_note v0.2.0
+                  tree:build-wasm |    Compiling idna_adapter v1.2.2
+                  tree:build-wasm |    Compiling idna v1.1.0
+                  tree:build-wasm |    Compiling url v2.5.9
+                  tree:build-wasm |    Compiling tlog_tiles v0.2.0
+                  weir:dist-cases | dist-cases: dist.sh's answer holds in each of 13 cases
+▮▮▮▮ weir:dist-cases (7s 103ms, fb621f47)
+▮▮▮▮ weir:format (00ca4e5b)
+                  tree:build-wasm |    Compiling weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-tree)
+▮▮▮▮ weir:format (134ms, 00ca4e5b)
+▮▮▮▮ weir:lint (a197f142)
+                  tree:build-wasm |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 34.40s
+▮▮▮▮ tree:build-wasm (34s 461ms, 6a19d139)
+                        tree:lint |    Compiling generic-array v0.14.7
+                        tree:lint |     Checking zerofrom v0.1.8
+                        tree:lint |    Compiling serde_core v1.0.229
+                        tree:lint |     Checking smallvec v1.16.4
+                        weir:lint |     Blocking waiting for file lock on build directory
+▮▮▮▮ weir:test (625ff5ab)
+                        tree:lint |     Checking signature v2.2.0
+                        weir:test |     Blocking waiting for file lock on build directory
+                        tree:lint |     Checking block-buffer v0.10.4
+                        tree:lint |     Checking yoke v0.8.4
+                        tree:lint |     Checking crypto-common v0.1.7
+                        tree:lint |     Checking percent-encoding v2.3.2
+                        tree:lint |     Checking digest v0.10.7
+                        tree:lint |     Checking subtle v2.6.1
+                        tree:lint |     Checking zerovec v0.11.9
+                        tree:lint |     Checking zerotrie v0.2.5
+                        tree:lint |     Checking sha2 v0.10.9
+                        tree:lint |     Checking curve25519-dalek v4.1.3
+                        tree:lint |     Checking form_urlencoded v1.2.3
+                        tree:lint |     Checking tinystr v0.8.5
+                        tree:lint |     Checking potential_utf v0.1.6
+                        tree:lint |     Checking icu_collections v2.4.0
+                        tree:lint |     Checking ed25519 v2.2.3
+                        tree:lint |     Checking serde_json v1.0.154
+                        tree:lint |     Checking serde v1.0.229
+                        tree:lint |     Checking icu_locale_core v2.4.0
+                        tree:lint |     Checking thiserror v1.0.69
+                        tree:lint |     Checking ed25519-dalek v2.2.0
+                        tree:lint |     Checking signed_note v0.2.0
+                        tree:lint |     Checking serde_json_canonicalizer v0.4.1
+                        tree:lint |     Checking icu_provider v2.4.0
+                        tree:lint |     Checking icu_properties v2.4.0
+                        tree:lint |     Checking icu_normalizer v2.4.0
+                        tree:lint |     Checking idna_adapter v1.2.2
+                        tree:lint |     Checking idna v1.1.0
+                        tree:lint |     Checking url v2.5.9
+                        tree:lint |     Checking tlog_tiles v0.2.0
+                        tree:lint |     Checking weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-tree)
+                        tree:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.86s
+▮▮▮▮ tree:lint (27s 955ms, ca7db67f)
+                        tree:test |    Compiling zerofrom v0.1.8
+                        tree:test |    Compiling generic-array v0.14.7
+                        tree:test |    Compiling smallvec v1.16.4
+                        tree:test |    Compiling serde_core v1.0.229
+▮▮▮▮ words:format (d9a15907)
+▮▮▮▮ words:format (130ms, d9a15907)
+▮▮▮▮ words:test (7671d181)
+                        tree:test |    Compiling block-buffer v0.10.4
+                        tree:test |    Compiling crypto-common v0.1.7
+                        tree:test |    Compiling yoke v0.8.4
+                        tree:test |    Compiling digest v0.10.7
+                        tree:test |    Compiling percent-encoding v2.3.2
+                       words:test |     Blocking waiting for file lock on build directory
+                        tree:test |    Compiling signature v2.2.0
+                        tree:test |    Compiling sha2 v0.10.9
+                        tree:test |    Compiling zerovec v0.11.9
+                        tree:test |    Compiling zerotrie v0.2.5
+                        tree:test |    Compiling subtle v2.6.1
+                        tree:test |    Compiling curve25519-dalek v4.1.3
+                        tree:test |    Compiling tinystr v0.8.5
+                        tree:test |    Compiling potential_utf v0.1.6
+                        tree:test |    Compiling ed25519 v2.2.3
+                        tree:test |    Compiling icu_collections v2.4.0
+                        tree:test |    Compiling form_urlencoded v1.2.3
+                        tree:test |    Compiling icu_locale_core v2.4.0
+                        tree:test |    Compiling serde_json v1.0.154
+                        tree:test |    Compiling serde v1.0.229
+                        tree:test |    Compiling thiserror v1.0.69
+                        tree:test |    Compiling ed25519-dalek v2.2.0
+                        tree:test |    Compiling signed_note v0.2.0
+                        tree:test |    Compiling icu_provider v2.4.0
+                        tree:test |    Compiling serde_json_canonicalizer v0.4.1
+                        tree:test |    Compiling icu_properties v2.4.0
+                        tree:test |    Compiling icu_normalizer v2.4.0
+                        tree:test |    Compiling idna_adapter v1.2.2
+                        tree:test |    Compiling idna v1.1.0
+                        tree:test |    Compiling url v2.5.9
+                        tree:test |    Compiling tlog_tiles v0.2.0
+                        tree:test |    Compiling weir-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-tree)
+                        tree:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 20.91s
+                        tree:test |      Running unittests src/lib.rs (target/debug/deps/weir_tree-144a922e1eeaabc8)
+                        tree:test | 
+                        tree:test | running 35 tests
+                        tree:test | test tests::chain::chain_with_a_missing_event_fails_at_it ... ok
+                        tree:test | test tests::chain::chain_with_a_wrong_parent_fails_at_it ... ok
+                        tree:test | test tests::chain::chain_of_five_events_holds ... ok
+                        tree:test | test tests::document::document_with_a_member_of_no_form ... ok
+                        tree:test | test tests::chain::chain_root_at_each_size_is_rfc_9162s ... ok
+                        tree:test | test tests::document::document_with_only_a_whole_log ... ok
+                        tree:test | test tests::chain::chain_from_a_snapshot_holds_from_its_subtrees ... ok
+                        tree:test | test tests::edge::edge_keeps_the_largest_subtree_first ... ok
+                        tree:test | test tests::edge::full_tree_takes_no_leaf ... ok
+                        tree:test | test tests::edge::refused_with_its_words ... ok
+                        tree:test | test tests::heads::head_key_served_reads_only_its_form ... ok
+                        tree:test | test tests::edge::chain_to_a_full_tree_takes_no_leaf ... ok
+                        tree:test | test tests::heads::head_of_another_key_fails ... ok
+                        tree:test | test tests::heads::head_of_a_given_key_is_signed ... ok
+                        tree:test | test tests::heads::head_of_another_store_fails ... ok
+                        tree:test | test tests::heads::head_signed_note_reference_verifies ... ok
+                        tree:test | test tests::heads::head_verifier_key_is_the_clouds_vector ... ok
+                        tree:test | test tests::heads::head_with_no_checkpoint_fails ... ok
+                        tree:test | test tests::leaf::leaf_drops_a_field_more ... ok
+                        tree:test | test tests::leaf::leaf_of_no_arguments ... ok
+                        tree:test | test tests::leaf::leaf_of_arguments_in_another_order ... ok
+                        tree:test | test tests::leaf::leaf_of_the_claims_example ... ok
+                        tree:test | test tests::leaf::the_claims_example_leaf ... ok
+                        tree:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                        tree:test | test tests::proofs::proof_changed_consistency_hash_fails ... ok
+                        tree:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                        tree:test | test tests::edge::refused_unless_the_number_fits ... ok
+                        tree:test | test tests::proofs::proof_event_at_a_size_with_no_head_fails ... ok
+                        tree:test | test tests::proofs::proof_head_after_an_altered_event_fails ... ok
+                        tree:test | test tests::proofs::proof_earlier_head_holds_by_consistency ... ok
+                        tree:test | test tests::proofs::proof_event_held_alone_holds ... ok
+                        tree:test | test tests::proofs::proof_head_over_the_held_events_holds ... ok
+                        tree:test | test tests::proofs::proof_subtrees_that_no_head_gives_fail_the_chain ... ok
+                        tree:test | test tests::proofs::proof_head_with_no_proof_is_unproved ... ok
+                        weir:lint |    Compiling weir-git-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-git-tree)
+                        weir:lint |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir)
+                        tree:test |      Running tests/edge.rs (target/debug/deps/edge-3e0a05ce06861d85)
+                        tree:test | test tests::edge::edge_goes_on_from_any_size ... ok
+                        tree:test | 
+                        tree:test | test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s
+                        tree:test | 
+                        tree:test | 
+                        tree:test | running 2 tests
+                        tree:test | test a_tree_of_no_event ... ok
+                        tree:test | test one_event_at_a_time ... ok
+                        tree:test | 
+                        tree:test | test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+                        tree:test | 
+▮▮▮▮ tree:test (22s 853ms, 01f33f8d)
+▮▮▮▮ words:lint (1af99cce)
+                       words:lint |     Blocking waiting for file lock on build directory
+                        weir:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.63s
+▮▮▮▮ weir:lint (13s 762ms, a197f142)
+▮▮▮▮ schema-effect:lint-licenses (ba96d1ac)
+                        weir:test |    Compiling weir-git-tree v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-git-tree)
+      schema-effect:lint-licenses | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+      schema-effect:lint-licenses | check-licenses: each package the emitter bundles (1) has a licence on deny.toml's list
+▮▮▮▮ schema-effect:lint-licenses (264ms, ba96d1ac)
+▮▮▮▮ schema-effect:test (67d5e213)
+                        weir:test |    Compiling weir v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir)
+               schema-effect:test | ✔ writes the committed TypeScript of calls (4.028292ms)
+               schema-effect:test | ✔ writes each body as an Effect Schema (0.091333ms)
+               schema-effect:test | ✔ begins each file of calls with its comment (0.560958ms)
+               schema-effect:test | ✔ decodes each body's example and refuses each refused instance (2.832917ms)
+               schema-effect:test | ✔ writes the committed TypeScript (4.469083ms)
+               schema-effect:test | ✔ writes the type of each shared definition beside its const (1.347875ms)
+               schema-effect:test | ✔ writes each event as Events.synced (0.07475ms)
+               schema-effect:test | ✔ writes the permission map (0.297959ms)
+               schema-effect:test | ✔ writes the map of marks (0.291291ms)
+               schema-effect:test | ✔ begins each file with its comment (0.984792ms)
+               schema-effect:test | ✔ decodes each example and refuses each refused instance (3.195583ms)
+               schema-effect:test | ✔ reads each date-time as each end's check reads it (0.79275ms)
+               schema-effect:test | ✔ refuses a format it does not check (0.397875ms)
+               schema-effect:test | ✔ refuses an integer with no maximum (0.299917ms)
+               schema-effect:test | ✔ refuses an integer past what JavaScript holds (0.202167ms)
+               schema-effect:test | ✔ refuses an integer of a shared definition with no maximum, naming it (0.152792ms)
+               schema-effect:test | ℹ tests 16
+               schema-effect:test | ℹ suites 0
+               schema-effect:test | ℹ pass 16
+               schema-effect:test | ℹ fail 0
+               schema-effect:test | ℹ cancelled 0
+               schema-effect:test | ℹ skipped 0
+               schema-effect:test | ℹ todo 0
+               schema-effect:test | ℹ duration_ms 482.857583
+▮▮▮▮ schema-effect:test (672ms, 67d5e213)
+▮▮▮▮ schema-effect:typecheck (16247f98)
+          schema-effect:typecheck | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+▮▮▮▮ schema-effect:typecheck (537ms, 16247f98)
+▮▮▮▮ make-drives:typecheck (4fcbb42d)
+            make-drives:typecheck | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+▮▮▮▮ make-drives:typecheck (213ms, 4fcbb42d)
+▮▮▮▮ schema-effect:bundle (ad301316)
+             schema-effect:bundle | [WARN] Failed to replace env in config: ${NODE_AUTH_TOKEN} in .npmrc key "_authToken"
+             schema-effect:bundle | check-bundle: ../../crates/weir-schema/emitter/emit.mjs is a fresh bundle of the emitter
+             schema-effect:bundle | 
+             schema-effect:bundle |   ...ders/w3/xz7c6dtn6jddd5pmlm6wb4gc0000gn/T/tmp.vG9ge13qyz/emit.mjs  232.3kb
+             schema-effect:bundle | 
+             schema-effect:bundle | ⚡ Done in 28ms
+▮▮▮▮ schema-effect:bundle (397ms, ad301316)
+                        weir:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 15.65s
+                        weir:test |      Running tests/version.rs (target/debug/deps/version-71df0b70ed1355f3)
+                       words:test |    Compiling weir-words v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-words)
+                        weir:test | 
+                        weir:test | running 1 test
+                        weir:test | test the_program_names_its_tree ... ok
+                        weir:test | 
+                        weir:test | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+                        weir:test | 
+▮▮▮▮ weir:test (16s 524ms, 625ff5ab)
+                       words:test |     Finished `test` profile [unoptimized + debuginfo] target(s) in 11.74s
+                       words:test |      Running unittests src/lib.rs (target/debug/deps/weir_words-a30b0a57cbe033a5)
+                       words:lint |     Checking weir-words v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-words)
+                       words:test | 
+                       words:test | running 42 tests
+                       words:test | test tests::clean::a_secret_of_the_callers_own ... ok
+                       words:test | test tests::clean::a_known_folder_of_one_name ... ok
+                       words:test | test tests::clean::a_known_folder_behind_a_mark ... ok
+                       words:test | test tests::clean::a_path_and_a_secret_that_nobody_named ... ok
+                       words:test | test tests::clean::known_folders ... ok
+                       words:test | test tests::clean::words_that_no_round_cleans ... ok
+                       words:test | test tests::clean::words_with_nothing_to_clean ... ok
+                       words:test | test tests::find::a_digest_with_a_label_that_the_advice_names ... ok
+                       words:test | test tests::find::a_folder_of_one_name ... ok
+                       words:test | test tests::find::a_folder_wherever_it_stands ... ok
+                       words:test | test tests::find::a_mixed_run_alone ... ok
+                       words:test | test tests::find::a_place_as_a_refusal_shows_it ... ok
+                       words:test | test tests::find::a_secret_that_holds_a_time ... ok
+                       words:test | test tests::clean::many_paths_in_one_text ... ok
+                       words:test | test tests::find::blocks_of_private_keys ... ok
+                       words:test | test tests::find::form_of_the_first_secret ... ok
+                       words:test | test tests::find::line_of_a_path_and_of_a_mixed_run ... ok
+                       words:test | test tests::find::line_of_a_private_keys_block ... ok
+                       words:test | test tests::find::line_of_a_secret ... ok
+                       words:test | test tests::find::line_of_no_secret ... ok
+                       words:test | test tests::find::parts_of_a_name_in_written_words ... ok
+                       words:test | test tests::find::words_that_hold_a_path ... ok
+                       words:test | test tests::find::a_time_makes_no_secret_of_a_name ... ok
+                       words:test | test tests::find::words_that_hold_no_path ... ok
+                       words:test | test tests::find::words_that_hold_a_secret ... ok
+                       words:test | test tests::manifest::no_package ... ok
+                       words:test | test tests::names::a_tool_is_named_as_a_whole_word ... ok
+                       words:test | test tests::find::words_that_hold_no_secret ... ok
+                       words:test | test tests::repository::a_known_folder_of_one_name_in_a_name ... ok
+                       words:test | test tests::repository::a_name_that_holds_no_path ... ok
+                       words:test | test tests::repository::a_path_behind_two_slashes ... ok
+                       words:test | test tests::names::the_code_names_no_tool_of_the_family ... ok
+                       words:test | test tests::repository::a_path_opens_a_word_of_a_name ... ok
+                       words:test | test tests::repository::a_secret_in_a_name ... ok
+                       words:test | test tests::repository::a_token_inside_a_run ... ok
+                       words:test | test tests::clean::any_name_that_holds_a_folder_of_one_name ... ok
+                       words:test | test tests::repository::a_prefix_that_opens_ordinary_words ... ok
+                       words:test | test tests::repository::the_ten_cases ... ok
+                       words:test | test tests::repository::random_keys_of_url_safe_base64 ... ok
+                       words:lint |     Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.11s
+▮▮▮▮ words:lint (5s 225ms, 1af99cce)
+                       words:test | test tests::clean::any_words ... ok
+                       words:test | test tests::repository::any_name ... ok
+                       words:test | test tests::work::twice_the_words_take_twice_the_work ... ok
+                       words:test | 
+                       words:test | test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.05s
+                       words:test | 
+▮▮▮▮ words:test (14s 60ms, 7671d181)
+
+Tasks: 106 completed (13 cached), 1 failed
+ Time: 4m 42s 729ms
+

@@ -1,0 +1,153 @@
+--- stdout ---
+
+running 100 tests
+test tests::events::the_team_events ... ok
+test tests::events::version_4s_events ... ok
+test tests::events::each_version_is_stable ... FAILED
+test tests::examples::the_schemas_examples ... ok
+test tests::events::the_committed_rust ... ok
+test tests::first_key::a_first_key_signed_for_another_ledger ... ok
+test tests::first_key::a_first_key_that_another_key_signed ... ok
+test tests::first_key::a_signed_first_key_of_a_member_with_a_key ... ok
+test tests::first_key::a_first_key_signed_at_a_visit ... ok
+test tests::heads::a_hosts_own_store ... ok
+test tests::heads::a_head_that_holds_an_act ... ok
+test tests::heads::a_key_revoked_before_the_head ... ok
+test tests::heads::a_key_revoked_after_the_head ... ok
+test tests::heads::a_machines_plain_key_and_a_ledger_with_no_setting ... ok
+test tests::heads::a_key_that_the_member_never_held ... ok
+test tests::heads::a_stores_two_heads ... ok
+test tests::heads::an_act_that_no_head_holds_yet ... ok
+test tests::heads::no_head_yet_and_a_revoked_key ... ok
+test tests::heads::no_head_yet_and_a_standing_key ... ok
+test tests::heads::plain_keys_forbidden_after_the_head ... ok
+test tests::heads::no_head_yet_and_a_plain_key ... ok
+test tests::heads::plain_keys_forbidden_before_the_head ... ok
+test tests::keys::a_key_line_is_compared_by_its_key ... ok
+test tests::keys::a_head_that_is_not_its_entrys_digest ... ok
+test tests::keys::a_host_removed_by_a_member_with_no_signature ... ok
+test tests::keys::a_hosts_signed_registration_of_its_key ... ok
+test tests::keys::a_key_registered_for_a_second_member ... ok
+test tests::keys::a_possession_that_fails ... ok
+test tests::keys::a_machines_keys ... ok
+test tests::keys::a_revocation_of_a_key_never_held ... ok
+test tests::keys::a_second_first_key ... ok
+test tests::keys::a_signature_that_fails ... ok
+test tests::keys::a_statement_signed_by_another_key ... ok
+test tests::keys::a_signature_by_another_members_key ... ok
+test tests::keys::a_size_that_does_not_come_before_its_event ... ok
+test tests::keys::a_wrong_previous ... ok
+test tests::keys::keys_at_entries ... ok
+test tests::keys::holders_of_the_keys_at_entries ... ok
+test tests::keys::the_digests_of_a_copy ... ok
+test tests::member_keys::a_plain_key_is_of_version_4_alone ... ok
+test tests::names::a_tool_is_named_as_a_whole_word ... ok
+test tests::names::the_code_names_no_tool_of_the_family ... ok
+test tests::names::the_crates_files_read_for_tool_names ... ok
+test tests::member_keys::one_message_for_both_versions ... ok
+test tests::opening::a_host_writes_no_team_event ... ok
+test tests::member_keys::a_chain_over_two_versions ... ok
+test tests::opening::the_copy_names_the_tools_build ... ok
+test tests::opening::the_copy_of_an_account ... ok
+test tests::opening::the_makers_the_cloud_names ... ok
+test tests::opening::the_versions_the_cloud_speaks ... ok
+test tests::plain_keys::a_ledger_with_no_setting ... ok
+test tests::plain_keys::a_machines_plain_key_where_plain_keys_are_forbidden ... ok
+test tests::plain_keys::a_plain_key_registered_after_an_entry_that_forbids_it ... ok
+test tests::plain_keys::a_plain_key_registered_while_allowed ... ok
+test tests::plain_keys::a_plain_key_registered_with_no_setting ... ok
+test tests::plain_keys::a_plain_key_signs_a_later_key ... ok
+test tests::plain_keys::a_plain_key_signs_the_setting ... ok
+test tests::plain_keys::a_plain_key_under_each_setting ... ok
+test tests::plain_keys::a_setting_signed_over_another_setting ... ok
+test tests::plain_keys::a_plain_keys_possession_that_fails ... ok
+test tests::plain_keys::the_setting_at_entries ... ok
+test tests::plain_keys::the_settings_message ... ok
+test tests::read::a_copy_of_many_entries_builds_two_checkers ... ok
+test tests::plain_keys::a_setting_that_names_a_wrong_previous ... ok
+test tests::read::a_copy_opened_with_a_schema_of_the_tools_own ... ok
+test tests::read::a_copy_opened_through_weirs_opening ... ok
+test tests::read::a_copy_opened_with_no_host_toml ... ok
+test tests::read::a_copy_that_is_shut ... ok
+test tests::read::a_copy_with_no_team_event ... ok
+test tests::read::a_kept_head_that_the_copys_events_do_not_give ... ok
+test tests::read::a_key_event_of_the_hosts_own ... ok
+test tests::read::a_key_event_that_does_not_fold_refuses_the_teams ... ok
+test tests::opening::a_published_example_of_each_event ... ok
+test tests::read::a_synced_copy_with_no_head ... ok
+test tests::read::a_team_event_past_the_head ... ok
+test tests::read::a_team_event_with_a_property_that_weirs_definition_lacks ... ok
+test tests::read::keys_asked_past_the_head ... ok
+test tests::read::entries_pulled_past_the_head ... ok
+test tests::teams::a_fold_names_the_refused_entry ... ok
+test tests::teams::a_fold_of_many_entries_builds_two_checkers ... ok
+test tests::stop::an_event_that_weirs_definition_lacks ... ok
+test tests::teams::a_member_added_after_the_moment ... ok
+test tests::stop::teams_past_the_stop ... ok
+test tests::teams::a_member_added_twice ... ok
+test tests::teams::a_member_removed_who_is_not_on_the_team ... ok
+test tests::teams::a_member_removed_after_the_moment ... ok
+test tests::teams::a_name_that_no_team_holds ... ok
+test tests::teams::a_name_that_another_team_holds ... ok
+test tests::teams::a_team_made_after_the_moment ... ok
+test tests::teams::a_team_made_twice ... ok
+test tests::teams::a_removed_team_and_a_new_team_of_its_name ... ok
+test tests::teams::a_renamed_team ... ok
+test tests::teams::a_team_that_holds_no_member ... ok
+test tests::teams::a_team_with_members ... ok
+test tests::teams::an_event_of_a_removed_team ... ok
+test tests::teams::an_event_of_a_team_never_made ... ok
+test tests::teams::an_event_that_fails_its_check ... ok
+test tests::teams::the_readers_classes_of_events ... ok
+test tests::teams::any_sequence_of_team_events ... ok
+test tests::keys::any_sequence_of_keys_and_settings ... ok
+
+failures:
+
+---- tests::events::each_version_is_stable stdout ----
+
+thread 'tests::events::each_version_is_stable' (395855797) panicked at crates/weir-ledger/src/tests/events.rs:112:5:
+assertion `left == right` failed: the pinned copy's stores/ledger holds a version that is not marked stable: `main` takes the pin once production speaks the version
+  left: ["version 4, marked Some(Beta)"]
+ right: []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::events::each_version_is_stable
+
+test result: FAILED. 99 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.37s
+
+--- stderr ---
+    Blocking waiting for file lock on build directory
+   Compiling tokio v1.54.1
+   Compiling weir-sign v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-sign)
+   Compiling wait-timeout v0.2.1
+   Compiling rusty-fork v0.3.1
+   Compiling proptest v1.12.0
+   Compiling weir-drive-id v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-drive-id)
+   Compiling weir-capture v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-capture)
+   Compiling weir-delivery v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-delivery)
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper v1.13.0
+   Compiling tower v0.5.3
+   Compiling tokio-util v0.7.20
+   Compiling weir-bounded v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-bounded)
+   Compiling hyper-util v0.1.21
+   Compiling tower-http v0.6.11
+   Compiling livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling tokio-tungstenite v0.30.0
+   Compiling hyper-rustls v0.27.10
+   Compiling backon v1.7.0
+   Compiling reqwest v0.13.5
+   Compiling weir-branch v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-branch)
+   Compiling process-wrap v11.0.0
+   Compiling weir-schema v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-schema)
+   Compiling livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling weir-attach v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-attach)
+   Compiling livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling weir-resident v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-resident)
+   Compiling weir-ledger v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/weir/weir.git/sluice/.places/sluice+2Ftry+2Fbolt+2Fweirs-reader-knows-each-key-of-an-account+2F4/crates/weir-ledger)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.29s
+     Running unittests src/lib.rs (target/debug/deps/weir_ledger-70b701553596d500)
+error: test failed, to rerun pass `-p weir-ledger --lib`
