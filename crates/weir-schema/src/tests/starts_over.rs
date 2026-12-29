@@ -84,6 +84,60 @@ fn what_goes_changes_and_comes_and_every_other_file_as_it_was() {
     assert_eq!(after, wanted);
 }
 
+/// A set that holds no `marks.json`, as on `beta` and `stable`, gains none,
+/// one that the maker brings left out.
+#[test]
+fn a_set_with_no_marks_gains_none() {
+    let unmarked = || {
+        Tree::new()
+            .file("LICENSE", "a licence\n")
+            .file("stores/notes-host/v1/Kept.schema.json", event("a"))
+    };
+    let held = unmarked()
+        .file("stores/notes/v1/NoteWritten.schema.json", event("a"))
+        .file("stores/notes/v2/NoteWritten.schema.json", event("a"));
+    let with_marks = brought().file("stores/notes/marks.json", BETA);
+    let done = worked_out(held, "notes", with_marks).unwrap();
+    let line = "- 2026-12-29: stores/notes started over. Gone: its versions of before, 1, 2, \
+                last held at commit c0ffee. New: version 1.";
+    assert_eq!(
+        done.lines(),
+        [
+            "stores/notes starts over in the set: files that go: 1, that change: 1, that come: 2",
+            "goes: stores/notes/v2/NoteWritten.schema.json",
+            "changes: stores/notes/v1/NoteWritten.schema.json",
+            "comes: stores/notes/v1/NoteKept.schema.json",
+            "comes: stores/notes/v1/NoteMoved.schema.json",
+            "with no mark, as the set holds none: version 1",
+            &format!("started-over.md gains: {line}"),
+            "every other file stays byte for byte: 2",
+        ]
+    );
+    let paths: Vec<&str> = done.files().keys().map(String::as_str).collect();
+    assert_eq!(
+        paths,
+        [
+            "LICENSE",
+            "started-over.md",
+            "stores/notes-host/v1/Kept.schema.json",
+            "stores/notes/v1/NoteKept.schema.json",
+            "stores/notes/v1/NoteMoved.schema.json",
+            "stores/notes/v1/NoteWritten.schema.json",
+        ]
+    );
+
+    let as_brought = unmarked()
+        .file("stores/notes/v1/NoteWritten.schema.json", event("b"))
+        .file("stores/notes/v1/NoteKept.schema.json", event("a"))
+        .file("stores/notes/v1/NoteMoved.schema.json", event("b"));
+    let again = worked_out(as_brought, "notes", brought()).unwrap();
+    assert!(again.is_held());
+    assert_eq!(
+        again.lines(),
+        ["the set already holds stores/notes as the folder does, so nothing changes"]
+    );
+}
+
 #[test]
 fn a_second_store_adds_its_line_below_the_first() {
     let kept = "# Stores that started over\n\n- the first";

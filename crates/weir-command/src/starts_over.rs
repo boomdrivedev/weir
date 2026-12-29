@@ -9,7 +9,7 @@ use std::path::Path;
 
 use weir_schema::{Set, StartOver, StartOverError, StartOverRefusal};
 
-use crate::{branch_head, fetch_failed, print, repository_address, versions, Copy, Exit};
+use crate::{fetch_failed, print, repository_address, versions, Copy, Exit};
 
 /// Names on standard error, in one line, what could not be read.
 fn not_read(command: &str, why: &str, err: &mut dyn Write) -> Exit {
@@ -38,9 +38,8 @@ fn refused(command: &str, refusals: &[StartOverRefusal], err: &mut dyn Write) ->
 
 /// `weir schema compare --stable <set> --starts-over <store> <folder>`: what
 /// [`publish`] says of the same set, store and folder, on standard output,
-/// exit 0, and nothing written. `<set>` ending with `@main`, `@beta` or
-/// `@stable` is that branch of the repository before the last `@`; any other
-/// is a folder. Its refusals and its exits are [`publish`]'s.
+/// exit 0, and nothing written. `<set>` is a folder where one stands there,
+/// and else `<repository>@<branch>`, whichever the branch is. Its refusals and its exits are [`publish`]'s.
 pub(crate) fn say(
     set: &str,
     store: &str,
@@ -53,29 +52,63 @@ pub(crate) fn say(
         Ok(brought) => brought,
         Err(error) => return not_read(command, &error.to_string(), err),
     };
-    let read = match set.rsplit_once('@') {
-        Some((repository, branch @ ("main" | "beta" | "stable"))) => {
-            branch_head(repository, branch).map(|(head, name)| (head.set, name, head.commit))
-        }
-        _ => weir_schema::read_set(Path::new(set))
-            .map(|published| (published, set.to_string(), None))
-            .map_err(|error| error.to_string()),
-    };
-    let (published, name, commit) = match read {
-        Ok(read) => read,
-        Err(why) => return not_read(command, &why, err),
-    };
     let today = time::OffsetDateTime::now_utc().date();
-    match weir_schema::start_over(&published, &name, commit.as_deref(), store, &brought, today) {
-        Ok(said) => print(command, said.lines().into_iter(), out, err),
-        Err(refusals) => refused(command, &refusals, err),
+    let said = match set.rsplit_once('@') {
+        Some((repository, branch)) if !Path::new(set).is_dir() => {
+            let reached = repository_address(repository)
+                .and_then(|address| Ok((Copy::of(&address)?, address)));
+            let (copy, address) = match reached {
+                Ok(reached) => reached,
+                Err(why) => return not_read(command, &why, err),
+            };
+            match weir_schema::start_over_on(&copy.remote, branch, set, store, &brought, today) {
+                Ok((_, said)) => said,
+                Err(error) => return not_started(command, branch, &address, &error, err),
+            }
+        }
+        _ => {
+            let published = match weir_schema::read_set(Path::new(set)) {
+                Ok(published) => published,
+                Err(error) => return not_read(command, &error.to_string(), err),
+            };
+            match weir_schema::start_over(&published, set, None, store, &brought, today) {
+                Ok(said) => said,
+                Err(refusals) => return refused(command, &refusals, err),
+            }
+        }
+    };
+    print(command, said.lines().into_iter(), out, err)
+}
+
+/// Why a store did not start over on `branch` of the repository at
+/// `address`, on standard error: exit 2 where the branch could not be
+/// fetched or read, exit 1 for any other.
+fn not_started(
+    command: &str,
+    branch: &str,
+    address: &str,
+    error: &StartOverError,
+    err: &mut dyn Write,
+) -> Exit {
+    match error {
+        StartOverError::Refused(refusals) => refused(command, refusals, err),
+        StartOverError::Fetch(failure) => {
+            let branches: &[&str] = match branch {
+                "stable" => &["stable", "beta"],
+                _ => &[branch],
+            };
+            not_read(command, &fetch_failed(branches, address, failure), err)
+        }
+        StartOverError::Read(error) => not_read(command, &error.to_string(), err),
+        error => crate::failed(command, &error.to_string(), err),
     }
 }
 
-/// `weir schema publish --repository <repository> --branch main
+/// `weir schema publish --repository <repository> --branch <branch>
 /// --starts-over <store> --asked-by <who> <folder>`: says on standard output
 /// what goes, what changes, what comes and that every other file stays,
-/// then commits it onto `main`, and names the commit, exit 0; where `main`
+/// then commits it onto the branch, whichever it is, and names the commit,
+/// exit 0; where the branch
 /// already holds the store so, it says that and writes nothing, exit 0.
 /// Each file outside the store that would change, and why the ask or the
 /// write was refused, on standard error, exit 1; a folder it cannot read, a
@@ -83,6 +116,7 @@ pub(crate) fn say(
 /// in one line, exit 2.
 pub(crate) fn publish(
     repository: &str,
+    branch: &str,
     store: &str,
     who: &str,
     folder: &str,
@@ -104,7 +138,8 @@ pub(crate) fn publish(
     };
     let ask = weir_schema::StartOverAsk {
         store,
-        set: &format!("{repository}@main"),
+        branch,
+        set: &format!("{repository}@{branch}"),
         who,
         stale_after: std::time::Duration::from_secs(60),
         clock: &time::OffsetDateTime::now_utc,
@@ -118,16 +153,11 @@ pub(crate) fn publish(
     };
     match weir_schema::publish_start_over(&copy.remote, &brought, &ask, &mut say) {
         Ok(weir_schema::Published::Landed(commit)) => {
-            let line = format!("published onto main as {commit}");
+            let line = format!("published onto {branch} as {commit}");
             print(command, std::iter::once(line), out, err)
         }
         Ok(weir_schema::Published::Held { .. }) => Exit::Done,
-        Err(StartOverError::Refused(refusals)) => refused(command, &refusals, err),
-        Err(StartOverError::Fetch(failure)) => {
-            not_read(command, &fetch_failed(&["main"], &address, &failure), err)
-        }
-        Err(StartOverError::Read(error)) => not_read(command, &error.to_string(), err),
-        Err(error) => crate::failed(command, &error.to_string(), err),
+        Err(error) => not_started(command, branch, &address, &error, err),
     }
 }
 

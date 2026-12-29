@@ -27,12 +27,12 @@ const PUBLISHED: [(&str, &str); 6] = [
 const BROUGHT: [(&str, &str); 1] = [("stores/timber/v1/Declared.schema.json", OTHER)];
 
 /// The dry run.
-fn say(address: &str, folder: &Path) -> Output {
+fn say(address: &str, branch: &str, folder: &Path) -> Output {
     weir(&[
         "schema",
         "compare",
         "--stable",
-        &format!("{address}@main"),
+        &format!("{address}@{branch}"),
         "--starts-over",
         "timber",
         folder.to_str().unwrap(),
@@ -40,14 +40,14 @@ fn say(address: &str, folder: &Path) -> Output {
 }
 
 /// The write.
-fn publish(address: &str, folder: &Path) -> Output {
+fn publish(address: &str, branch: &str, folder: &Path) -> Output {
     weir(&[
         "schema",
         "publish",
         "--repository",
         address,
         "--branch",
-        "main",
+        branch,
         "--starts-over",
         "timber",
         "--asked-by",
@@ -64,7 +64,7 @@ fn the_dry_run_says_what_the_write_says_and_writes_nothing() {
     let folder = scratch.path().join("set");
     set_folder(&folder, &BROUGHT);
 
-    let dry = say(&address, &folder);
+    let dry = say(&address, "main", &folder);
 
     assert_eq!(text(&dry.stderr), "");
     assert_eq!(dry.status.code(), Some(0));
@@ -87,7 +87,7 @@ fn the_dry_run_says_what_the_write_says_and_writes_nothing() {
         "{said}"
     );
 
-    let written = publish(&address, &folder);
+    let written = publish(&address, "main", &folder);
 
     assert_eq!(text(&written.stderr), "");
     assert_eq!(written.status.code(), Some(0));
@@ -120,10 +120,10 @@ fn the_dry_run_says_what_the_write_says_and_writes_nothing() {
     );
     assert_eq!(
         git_out(&remote, &["log", "-1", "--format=%s", &commit]),
-        "start stores/timber over in the published set, marked beta"
+        "start stores/timber over in the published set"
     );
 
-    let again = publish(&address, &folder);
+    let again = publish(&address, "main", &folder);
 
     assert_eq!(
         text(&again.stdout),
@@ -148,8 +148,8 @@ fn a_store_not_named_that_would_change_is_refused_by_both() {
         &[("stores/notes/v1/NoteWritten.schema.json", OTHER)],
     );
     for (command, output) in [
-        ("schema compare", say(&address, &folder)),
-        ("schema publish", publish(&address, &folder)),
+        ("schema compare", say(&address, "main", &folder)),
+        ("schema publish", publish(&address, "main", &folder)),
     ] {
         assert_eq!(
             text(&output.stderr),
@@ -166,42 +166,131 @@ fn a_store_not_named_that_would_change_is_refused_by_both() {
     }
 }
 
+/// The published set as `beta` and `stable` hold it: no file marks a
+/// version.
+const UNMARKED: [(&str, &str); 4] = [
+    ("LICENSE", "a licence\n"),
+    ("stores/notes/v1/NoteWritten.schema.json", NOTE),
+    ("stores/timber/v1/Declared.schema.json", NOTE),
+    ("stores/timber/v2/Declared.schema.json", NOTE),
+];
+
 #[test]
-fn a_main_that_moved_after_it_was_said_is_not_written() {
+fn a_store_starts_over_on_beta_whose_set_holds_no_marks() {
     let scratch = tempfile::tempdir().unwrap();
     let (remote, address) = bare_remote(scratch.path());
-    land(&remote, "main", &PUBLISHED, LANDED);
+    let main = land(&remote, "main", &PUBLISHED, LANDED);
+    let a = land(&remote, "beta", &UNMARKED, LANDED);
     let folder = scratch.path().join("set");
     set_folder(&folder, &BROUGHT);
-    let brought = weir_schema::read_set(&folder).unwrap();
-    let ask = weir_schema::StartOverAsk {
-        store: "timber",
-        set: "main",
-        who: "a test",
-        stale_after: std::time::Duration::from_secs(60),
-        clock: &time::OffsetDateTime::now_utc,
-    };
-    let copy = weir_branch::Remote::new(scratch.path().join("copy"), &address);
-    let mut moved = None;
 
-    let refused = weir_schema::publish_start_over(&copy, &brought, &ask, &mut |_| {
-        moved = Some(land(
-            &remote,
-            "main",
-            &[("stores/notes/v1/NoteWritten.schema.json", OTHER)],
-            LANDED,
-        ));
-        Ok(())
-    })
-    .unwrap_err();
+    let dry = say(&address, "beta", &folder);
 
+    assert_eq!(text(&dry.stderr), "");
+    assert_eq!(dry.status.code(), Some(0));
+    assert_eq!(remote_tip(&remote, "beta"), Some(a.clone()));
+    let said = text(&dry.stdout);
     assert!(
-        refused
-            .to_string()
-            .ends_with("main moved after what goes, changes and comes was said, so run it again"),
-        "{refused}"
+        said.contains("\nwith no mark, as the set holds none: version 1\n"),
+        "{said}"
     );
-    assert_eq!(remote_tip(&remote, "main"), moved);
+
+    let written = publish(&address, "beta", &folder);
+
+    assert_eq!(text(&written.stderr), "");
+    assert_eq!(written.status.code(), Some(0));
+    let commit = remote_tip(&remote, "beta").unwrap();
+    assert_eq!(
+        text(&written.stdout),
+        format!("{said}published onto beta as {commit}\n")
+    );
+    assert_eq!(
+        git_out(
+            &remote,
+            &["diff", "--name-status", "--no-renames", &a, &commit]
+        ),
+        "A\tstarted-over.md\n\
+         M\tstores/timber/v1/Declared.schema.json\n\
+         D\tstores/timber/v2/Declared.schema.json"
+    );
+    assert_eq!(remote_tip(&remote, "main"), Some(main));
+}
+
+#[test]
+fn a_store_starts_over_on_stable_only_as_beta_held_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (remote, address) = bare_remote(scratch.path());
+    land(&remote, "beta", &UNMARKED, LANDED);
+    let a = land(&remote, "stable", &UNMARKED, LANDED);
+    let folder = scratch.path().join("set");
+    set_folder(&folder, &BROUGHT);
+    for (command, output) in [
+        ("schema compare", say(&address, "stable", &folder)),
+        ("schema publish", publish(&address, "stable", &folder)),
+    ] {
+        assert_eq!(
+            text(&output.stderr),
+            format!(
+                "weir {command}: stores/timber: version 1: no set of the beta branch held it \
+                 with these files\n"
+            )
+        );
+        assert_eq!(text(&output.stdout), "", "{command}");
+        assert_eq!(output.status.code(), Some(1), "{command}");
+        assert_eq!(remote_tip(&remote, "stable"), Some(a.clone()), "{command}");
+    }
+
+    assert_eq!(
+        publish(&address, "beta", &folder).status.code(),
+        Some(0),
+        "beta takes it first"
+    );
+    let written = publish(&address, "stable", &folder);
+
+    assert_eq!(text(&written.stderr), "");
+    assert_eq!(written.status.code(), Some(0));
+    assert_ne!(remote_tip(&remote, "stable"), Some(a));
+}
+
+#[test]
+fn a_branch_that_moved_after_it_was_said_is_not_written() {
+    for (branch, published) in [("main", &PUBLISHED[..]), ("beta", &UNMARKED[..])] {
+        let scratch = tempfile::tempdir().unwrap();
+        let (remote, address) = bare_remote(scratch.path());
+        land(&remote, branch, published, LANDED);
+        let folder = scratch.path().join("set");
+        set_folder(&folder, &BROUGHT);
+        let brought = weir_schema::read_set(&folder).unwrap();
+        let ask = weir_schema::StartOverAsk {
+            store: "timber",
+            branch,
+            set: branch,
+            who: "a test",
+            stale_after: std::time::Duration::from_secs(60),
+            clock: &time::OffsetDateTime::now_utc,
+        };
+        let copy = weir_branch::Remote::new(scratch.path().join("copy"), &address);
+        let mut moved = None;
+
+        let refused = weir_schema::publish_start_over(&copy, &brought, &ask, &mut |_| {
+            moved = Some(land(
+                &remote,
+                branch,
+                &[("stores/notes/v1/NoteWritten.schema.json", OTHER)],
+                LANDED,
+            ));
+            Ok(())
+        })
+        .unwrap_err();
+
+        assert!(
+            refused.to_string().ends_with(&format!(
+                "{branch} moved after what goes, changes and comes was said, so run it again"
+            )),
+            "{refused}"
+        );
+        assert_eq!(remote_tip(&remote, branch), moved, "{branch}");
+    }
 }
 
 /// A repository's check of `candidate` against the set in `pinned`, which
@@ -350,8 +439,6 @@ fn usage() {
     let with = |args: &[&'static str], more: &[&'static str]| [args, more].concat();
     let cases = [
         ("onto no branch", publish.to_vec()),
-        ("onto beta", with(&publish, &["--branch", "beta"])),
-        ("onto stable", with(&publish, &["--branch", "stable"])),
         (
             "with a version",
             with(&publish, &["--branch", "main", "--version", "v1.9.0"]),
