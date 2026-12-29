@@ -76,8 +76,8 @@
 //! (a-write-lands-only-on-the-tip-it-was-checked-on).
 //!
 //! Where its maker says so, one store starts over in the published set: its
-//! versions of before go, its new ones come in marked beta, every other
-//! file stays byte for byte, and the set keeps a line that says so
+//! versions of before go, its new ones come in, marked beta where the set
+//! holds marks, every other file stays byte for byte, and the set keeps a line that says so
 //! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
 #![deny(missing_docs)]
 
@@ -110,8 +110,8 @@ pub use set::{
 };
 pub use stable::{stable, Change, Changed, Grew, Growth, Stable};
 pub use starts_over::{
-    publish_start_over, start_over, store_path, StartOver, StartOverAsk, StartOverError,
-    StartOverRefusal, STARTED_OVER,
+    publish_start_over, start_over, start_over_on, store_path, StartOver, StartOverAsk,
+    StartOverError, StartOverRefusal, STARTED_OVER,
 };
 pub use typescript::typescript;
 

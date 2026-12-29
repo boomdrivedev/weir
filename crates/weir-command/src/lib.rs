@@ -44,7 +44,7 @@
 //! (no-record-of-weirs-holds-a-secret).
 //!
 //! `weir schema publish --starts-over <store>` starts one store over on the
-//! published set's `main`, and `weir schema compare --starts-over <store>`
+//! branch of the published set that `--branch` names, and `weir schema compare --starts-over <store>`
 //! says the same and writes nothing; `weir schema compare
 //! --starts-over-file <file> --pin <revision>` passes over a store that a
 //! repository's own file says starts over from that pin
@@ -104,7 +104,7 @@ fn usage() -> String {
          that changed other than by growth or went, and listing each growth\n  \
          weir schema compare --stable <set> --starts-over <store> <folder>\n      \
          say what weir schema publish --starts-over would do to the set <set>, a folder or\n      \
-         <repository>@main, file by file, and write nothing\n  \
+         <repository>@<branch>, file by file, and write nothing\n  \
          weir schema compare --stable <set> --starts-over-file <file> --pin <revision> <folder>\n      \
          compare as without them, but for each store that <file> says starts over from the\n      \
          pin <revision>, by a table [[starts-over]] of store and pin; where the pin is\n      \
@@ -114,12 +114,13 @@ fn usage() -> String {
          commit the set in <folder> onto the branch, naming the version and the digest of\n      \
          its index, onto stable only where each stable version only grew and some set of\n      \
          beta held each version\n  \
-         weir schema publish --repository <repository> --branch main --starts-over <store>\n      \
+         weir schema publish --repository <repository> --branch <branch> --starts-over <store>\n      \
          --asked-by <who> <folder>\n      \
-         start the store <store>, timber for stores/timber, over with its versions in <folder>,\n      \
-         each marked beta: say what goes, changes and comes, then commit it, every other file\n      \
-         as it is; <folder> may hold that store alone, and any other file in it must be as\n      \
-         published\n  \
+         start the store <store>, timber for stores/timber, over on the branch, whichever it\n      \
+         is, with its versions in <folder>, each marked beta where the set there holds a\n      \
+         marks.json: say what goes, changes and comes, then commit it, every other file as it\n      \
+         is; <folder> may hold that store alone, and any other file in it must be as\n      \
+         published; onto stable only where some set of beta held each version\n  \
          weir schema published --repository <repository> --branch <beta|stable> [--json]\n      \
          print the version that the branch's head names, or with --json one JSON object of\n      \
          its version, its index digest, its commit and the commit's time, each null where\n      \
@@ -718,7 +719,7 @@ fn set_branch(name: &str) -> Option<weir_schema::SetBranch> {
 /// exit 2.
 ///
 /// With `--starts-over <store>` it is [`starts_over::say`], and `<set>` may
-/// end with `@main`. With `--starts-over-file <file>` and `--pin
+/// end with any branch's name. With `--starts-over-file <file>` and `--pin
 /// <revision>`, each store that the file says starts over from that pin is
 /// not compared, where `<folder>` holds a version of it, and a line says so;
 /// an entry of another pin changes nothing, and a line says that too, on
@@ -822,8 +823,7 @@ fn branch_head(repository: &str, branch: &str) -> Result<(weir_schema::Head, Str
 /// read of the copy that fails, named in one line, exit 2.
 ///
 /// With `--starts-over <store>` it is [`starts_over::publish`], onto
-/// `main`, the one branch whose versions `marks.json` marks, and it takes
-/// neither `--version` nor `--index`.
+/// whichever branch `--branch` names, and it takes neither `--version` nor `--index`.
 fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "schema publish";
     let options = [
@@ -837,8 +837,8 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
     let Some((values, Some(folder))) = set_options(args, &options, true) else {
         return Exit::Usage;
     };
-    if let [Some(repository), Some("main"), None, None, Some(who), Some(store)] = values[..] {
-        return starts_over::publish(repository, store, who, folder, out, err);
+    if let [Some(repository), Some(branch), None, None, Some(who), Some(store)] = values[..] {
+        return starts_over::publish(repository, branch, store, who, folder, out, err);
     }
     let [Some(repository), Some(branch), Some(version), Some(index), Some(who), None] = values[..]
     else {

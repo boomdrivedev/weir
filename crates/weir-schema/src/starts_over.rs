@@ -1,5 +1,8 @@
 //! A store that starts over in the published set: its versions of before
-//! go, and its new ones come in as if for the first time, each marked beta.
+//! go, and its new ones come in as if for the first time, each marked beta
+//! where the set marks its versions in `marks.json` files, and with no mark
+//! where its branch alone is the mark
+//! (each-published-schema-holds-a-folder-for-each-version-and-its-marks).
 //! Every other file of the set stays byte for byte, since the new set is
 //! the published one with that store's folder replaced and nothing else
 //! taken from the folder its maker brings
@@ -20,7 +23,8 @@ use time::{Date, OffsetDateTime, UtcOffset};
 use weir_branch::{Ask, Files, Remote, Tip, WriteError, Written};
 
 use crate::marks::MARKS;
-use crate::set::{set_at, BranchError, Published, Set};
+use crate::set::{beta_check, set_at, BranchError, Head, NotHeld, Published, Set};
+use crate::tree::Tree;
 
 /// The file at the published set's root that keeps a line for each store
 /// that started over.
@@ -30,10 +34,6 @@ pub const STARTED_OVER: &str = "started-over.md";
 const HEADING: &str = "# Stores that started over\n\n\
     Each line names a store whose versions of before left this set, and when. \
     A reader whose pin is older finds them at the commit that the line names.\n\n";
-
-/// The branch of the published set that a store starts over on: the one
-/// whose `marks.json` files mark each version.
-const MAIN: &str = "main";
 
 /// The path in a set of the store named `store`, `stores/<store>`; `Err`
 /// says why it is no store's name.
@@ -65,8 +65,11 @@ pub struct StartOver {
     pub changes: Vec<String>,
     /// Each file that comes.
     pub comes: Vec<String>,
-    /// The number of each version the store then holds, each marked beta.
+    /// The number of each version the store then holds.
     pub versions: Vec<u32>,
+    /// Whether each of those versions is marked beta in the store's
+    /// `marks.json`: only where the set holds such a file.
+    pub marked: bool,
     /// How many files of the set stay byte for byte: every one outside the
     /// store's folder but [`STARTED_OVER`].
     pub stays: usize,
@@ -78,7 +81,7 @@ pub struct StartOver {
 
 impl StartOver {
     /// Whether the published set already holds the store as the maker
-    /// brings it, marked beta, so that nothing is to be written.
+    /// brings it, so that nothing is to be written.
     pub fn is_held(&self) -> bool {
         self.goes.is_empty() && self.changes.is_empty() && self.comes.is_empty()
     }
@@ -89,13 +92,15 @@ impl StartOver {
     }
 
     /// What happens, one line each: how many files go, change and come,
-    /// then each of them, the versions marked beta, the line that the set
-    /// keeps, and how many other files stay.
+    /// then each of them, the versions that the store then holds and whether
+    /// they are marked beta, the line that the set keeps, and how many other
+    /// files stay.
     pub fn lines(&self) -> Vec<String> {
         let StartOver { store, set, .. } = self;
         if self.is_held() {
             return vec![format!(
-                "{set} already holds {store} as the folder does, marked beta, so nothing changes"
+                "{set} already holds {store} as the folder does{}, so nothing changes",
+                marked_beta(self.marked)
             )];
         }
         let mut lines = vec![format!(
@@ -111,7 +116,12 @@ impl StartOver {
         ] {
             lines.extend(paths.iter().map(|path| format!("{word}: {path}")));
         }
-        lines.push(format!("marked beta: version {}", numbers(&self.versions)));
+        let mark = if self.marked {
+            "marked beta"
+        } else {
+            "with no mark, as the set holds none"
+        };
+        lines.push(format!("{mark}: version {}", numbers(&self.versions)));
         lines.push(format!("{STARTED_OVER} gains: {}", self.line));
         lines.push(format!(
             "every other file stays byte for byte: {}",
@@ -148,6 +158,9 @@ pub enum StartOverRefusal {
         /// The store that starts over.
         store: String,
     },
+    /// A version brought onto `stable` that no set of `beta` held
+    /// (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
+    NotHeld(NotHeld),
     /// A file is not UTF-8, and a branch's files are text.
     NotText {
         /// The file, by its path in the set.
@@ -172,6 +185,7 @@ impl fmt::Display for StartOverRefusal {
             StartOverRefusal::Other { path, would, store } => {
                 write!(f, "{path}: would {would}, and only {store} starts over")
             }
+            StartOverRefusal::NotHeld(not_held) => not_held.fmt(f),
             StartOverRefusal::NotText { path } => write!(f, "{path}: is not UTF-8"),
         }
     }
@@ -181,6 +195,22 @@ impl fmt::Display for StartOverRefusal {
 fn numbers(versions: &[u32]) -> String {
     let words: Vec<String> = versions.iter().map(ToString::to_string).collect();
     words.join(", ")
+}
+
+/// `, marked beta` where the versions are marked, and nothing where not.
+fn marked_beta(marked: bool) -> &'static str {
+    if marked {
+        ", marked beta"
+    } else {
+        ""
+    }
+}
+
+/// Whether a schema of `set` holds a `marks.json`.
+fn holds_marks(set: &Set) -> bool {
+    set.schemas()
+        .iter()
+        .any(|schema| set.tree().files_in(schema).contains_key(MARKS))
 }
 
 /// The marks of `versions`, each beta, as the cloud publishes a
@@ -237,9 +267,11 @@ fn others(published: &Set, store: &str, brought: &Set) -> Vec<StartOverRefusal> 
 /// Works out what happens where the store named `store` starts over in
 /// `published`, the published set that its caller calls `set` and that
 /// stands at the commit `at` where it is a branch's: the store's folder is
-/// replaced by the one in `brought`, each of its versions marked beta, and
-/// [`STARTED_OVER`] gains a line that names the store, the day `on` and
-/// the versions of before. It writes nothing.
+/// replaced by the one in `brought`, and [`STARTED_OVER`] gains a line that
+/// names the store, the day `on` and the versions of before. Where a schema
+/// of `published` holds a `marks.json`, the store's marks each of its
+/// versions beta; where none does, the store holds none either, one that
+/// `brought` holds left out. It writes nothing.
 ///
 /// `brought` may hold the store alone or any more of the set. Each file
 /// outside the store that it holds is held to the published one, and one
@@ -274,9 +306,14 @@ pub fn start_over(
     refusals = others(published, &store, brought);
 
     let was = published.tree().files_in(&store);
+    let marked = holds_marks(published);
     let marks = marks_of(&versions);
     let mut is = brought.tree().files_in(&store);
-    is.insert(MARKS, marks.as_bytes());
+    if marked {
+        is.insert(MARKS, marks.as_bytes());
+    } else {
+        is.remove(MARKS);
+    }
     let path = |below: &&str| format!("{store}/{below}");
     let goes: Vec<String> = was
         .keys()
@@ -321,8 +358,9 @@ pub fn start_over(
         .unwrap_or_default();
     let line = format!(
         "- {on}: {store} started over. Gone: its versions of before, {}{last}. \
-         New, marked beta: version {}.",
+         New{}: version {}.",
         numbers(&before),
+        marked_beta(marked),
         numbers(&versions)
     );
     let mut worked_out = StartOver {
@@ -332,6 +370,7 @@ pub fn start_over(
         changes,
         comes,
         versions,
+        marked,
         stays,
         line,
         files,
@@ -350,15 +389,60 @@ pub fn start_over(
     Ok(worked_out)
 }
 
-/// A start-over asked for: the store by its name, what its caller calls
-/// the repository's `main`, who asked, the age past which the writers'
+/// [`start_over`] worked out on the head of `branch` of the remote that
+/// `remote` reaches through its copy, which one fetch fills, and that head:
+/// what a caller that only asks says, and what [`publish_start_over`]
+/// writes. `set` is what the caller calls the branch. Onto `stable` it
+/// fetches `beta` too, and refuses each version brought that no set of
+/// `beta` held with the same files
+/// (a-schema-version-is-marked-stable-only-with-the-files-it-had-on-beta).
+pub fn start_over_on(
+    remote: &Remote,
+    branch: &str,
+    set: &str,
+    store: &str,
+    brought: &Set,
+    on: Date,
+) -> Result<(Head, StartOver), StartOverError> {
+    let names: &[&str] = match branch {
+        "stable" => &["stable", "beta"],
+        _ => &[branch],
+    };
+    remote.fetch(names, &[]).map_err(StartOverError::Fetch)?;
+    let head = set_at(&remote.branch(branch)).map_err(StartOverError::Read)?;
+    let at = head.commit.as_deref();
+    let worked_out = start_over(&head.set, &head.named(set), at, store, brought, on)
+        .map_err(StartOverError::Refused)?;
+    if branch == "stable" && !worked_out.is_held() {
+        let folder = format!("{}/", worked_out.store);
+        let of_store = worked_out
+            .files
+            .iter()
+            .filter(|(path, _)| path.starts_with(&folder))
+            .fold(Tree::new(), |tree, (path, text)| {
+                tree.file(path, text.as_str())
+            });
+        let not_held = beta_check(&Set::new(of_store), &remote.branch("beta"))
+            .map_err(StartOverError::Read)?;
+        if !not_held.is_empty() {
+            let refusals = not_held.into_iter().map(StartOverRefusal::NotHeld);
+            return Err(StartOverError::Refused(refusals.collect()));
+        }
+    }
+    Ok((head, worked_out))
+}
+
+/// A start-over asked for: the store by its name, the branch it starts
+/// over on, what its caller calls that branch, who asked, the age past which the writers'
 /// lock is stale, and the clock that the commit, the lock and the kept
 /// line are dated by
 /// (every-writes-commit-names-what-it-did-and-who-asked).
 pub struct StartOverAsk<'a> {
     /// The store's name, `timber` for `stores/timber`.
     pub store: &'a str,
-    /// What the caller calls the repository's `main`.
+    /// The branch of the published set, whichever it is.
+    pub branch: &'a str,
+    /// What the caller calls that branch.
     pub set: &'a str,
     /// Who asked.
     pub who: &'a str,
@@ -373,13 +457,13 @@ pub struct StartOverAsk<'a> {
 pub enum StartOverError {
     /// Each reason why the store does not start over.
     Refused(Vec<StartOverRefusal>),
-    /// The fetch of `main` into the copy failed.
+    /// The fetch of the branch into the copy failed.
     Fetch(weir_branch::Failure),
     /// The copy could not be read.
     Read(BranchError),
     /// What happens could not be said, so nothing was written.
     NotSaid(String),
-    /// The write did not land, a `main` that moved since it was read among
+    /// The write did not land, a branch that moved since it was read among
     /// the reasons.
     Write(Box<WriteError>),
 }
@@ -401,10 +485,10 @@ impl fmt::Display for StartOverError {
 
 impl std::error::Error for StartOverError {}
 
-/// Starts a store over on `main` of the remote that `remote` reaches
-/// through its copy. It fetches `main` once, works out [`start_over`] on
-/// its head and hands it to `say`; only once `say` has said it does it
-/// write, as one whole write of the shared-branch protocol. Where `main`
+/// Starts a store over on the branch that `ask` names, of the remote that
+/// `remote` reaches through its copy. It works out [`start_over_on`] that
+/// branch's head and hands it to `say`; only once `say` has said it does it
+/// write, as one whole write of the shared-branch protocol. Where the branch
 /// moved in between, what was said no longer holds, so the write is
 /// refused and nothing lands
 /// (a-write-lands-only-on-the-tip-it-was-checked-on). Where the set
@@ -417,7 +501,7 @@ pub fn publish_start_over(
     say: &mut dyn FnMut(&StartOver) -> Result<(), String>,
 ) -> Result<Published, StartOverError> {
     let path = store_path(ask.store).map_err(|why| refused_alone(StartOverRefusal::Name(why)))?;
-    let what = format!("start {path} over in the published set, marked beta");
+    let what = format!("start {path} over in the published set");
     let write = Ask {
         what: &what,
         who: ask.who,
@@ -427,18 +511,8 @@ pub fn publish_start_over(
     };
     let not_written = |error| StartOverError::Write(Box::new(error));
     write.check().map_err(not_written)?;
-    remote.fetch(&[MAIN], &[]).map_err(StartOverError::Fetch)?;
-    let branch = remote.branch(MAIN);
-    let head = set_at(&branch).map_err(StartOverError::Read)?;
-    let worked_out = start_over(
-        &head.set,
-        &head.named(ask.set),
-        head.commit.as_deref(),
-        ask.store,
-        brought,
-        (ask.clock)().to_offset(UtcOffset::UTC).date(),
-    )
-    .map_err(StartOverError::Refused)?;
+    let today = (ask.clock)().to_offset(UtcOffset::UTC).date();
+    let (head, worked_out) = start_over_on(remote, ask.branch, ask.set, ask.store, brought, today)?;
     say(&worked_out).map_err(StartOverError::NotSaid)?;
     if worked_out.is_held() {
         return Ok(Published::Held { at: head.commit });
@@ -448,11 +522,12 @@ pub fn publish_start_over(
             Ok(worked_out.files.clone())
         } else {
             Err(format!(
-                "{MAIN} moved after what goes, changes and comes was said, so run it again"
+                "{} moved after what goes, changes and comes was said, so run it again",
+                ask.branch
             ))
         }
     };
-    match weir_branch::write_whole(&branch, &write, form).map_err(not_written)? {
+    match weir_branch::write_whole(&remote.branch(ask.branch), &write, form).map_err(not_written)? {
         Written::Landed(landed) => Ok(Published::Landed(landed.commit)),
         Written::Nothing(nothing) => Ok(Published::Held { at: nothing.at }),
     }

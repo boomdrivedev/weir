@@ -227,11 +227,35 @@ With its differences, the set compare SHALL give each growth of each version of 
 
 ### Requirement: A store starts over where its maker says so
 
-weir SHALL start one named store over in a published set: the store's folder SHALL be replaced by the one its maker brings, with a `marks.json` that marks each of its versions beta, and every other file SHALL stay byte for byte. Every other change of a stable version SHALL be refused as before.
+weir SHALL start one named store over in a published set: the store's folder SHALL be replaced by the one its maker brings, and every other file SHALL stay byte for byte. Every other change of a stable version SHALL be refused as before.
 
 #### Scenario: What happens is worked out whole
 - **WHEN** the set holds versions 1 and 2 of `stores/notes`, and the maker brings a changed version 1 alone
 - **THEN** weir gives version 2's files as going, version 1's changed files and `marks.json` as changing, each new file of version 1 as coming, and the number of the other files, which stay
+
+### Requirement: A start-over marks versions only where the set holds marks
+
+Where a schema of the published set holds a `marks.json`, a start-over SHALL write the store's `marks.json`, which marks each of its versions beta. Where none does, it SHALL write no mark, and SHALL leave out a `marks.json` that the maker brings.
+
+#### Scenario: A set with marks
+- **WHEN** a store starts over on `main`, whose schemas each hold a `marks.json`
+- **THEN** the store's `marks.json` marks each version brought beta
+
+#### Scenario: A set with none
+- **WHEN** a store starts over on `beta`, whose set holds no `marks.json`, and the folder brought holds one for the store
+- **THEN** the set holds no `marks.json` afterwards
+
+### Requirement: A start-over onto stable takes only what beta held
+
+weir SHALL refuse a start-over onto the branch `stable` where no commit of `beta` held a version brought with the same files, naming the store and the version.
+
+#### Scenario: A version that no beta set held
+- **WHEN** a store starts over on `stable` with a version 1 that no commit of `beta` holds
+- **THEN** the start-over is refused, naming the store and version 1, and `stable` stands where it was
+
+#### Scenario: A version that beta held
+- **WHEN** the store has started over on `beta` with the same version 1, and then starts over on `stable`
+- **THEN** it lands on `stable`
 
 ### Requirement: The set keeps a line that a store started over
 
@@ -242,7 +266,7 @@ The file `started-over.md` at the set's root SHALL gain a line that names the st
 - **THEN** `started-over.md` holds a line that names `stores/notes`, `2026-12-29`, versions 1 and 2, and A
 
 #### Scenario: The store is as brought already
-- **WHEN** the set holds the store with the files brought, each version marked beta
+- **WHEN** the set holds the store with the files brought, each version marked beta where the set holds marks
 - **THEN** nothing changes, and `started-over.md` gains no line
 
 ### Requirement: A start-over changes no other file
@@ -259,8 +283,8 @@ weir SHALL refuse a start-over where the folder brought holds a file outside the
 
 ### Requirement: A start-over lands on the commit it was said of
 
-weir SHALL say what a start-over does before it writes, and land the write only on the commit of `main` that it was worked out on. Where `main` moved in between, it SHALL refuse the write.
+weir SHALL say what a start-over does before it writes, and land the write only on the commit that it was worked out on, of the branch that its caller names, whichever it is. Where that branch moved in between, it SHALL refuse the write.
 
-#### Scenario: main moves after it was said
-- **WHEN** another writer moves `main` once weir has said what goes, changes and comes
-- **THEN** the write is refused, and `main` stands where the other writer left it
+#### Scenario: The branch moves after it was said
+- **WHEN** a store starts over on `beta`, and another writer moves `beta` once weir has said what goes, changes and comes
+- **THEN** the write is refused, and `beta` stands where the other writer left it
