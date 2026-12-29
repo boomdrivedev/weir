@@ -150,6 +150,45 @@ fn the_events_refused() {
     );
 }
 
+/// A field within a field, named by both names with a dot between: the event
+/// passes where it is the principal, and where the event holds another there,
+/// or lacks either field, it names no maker of the principal's.
+#[test]
+fn a_maker_named_within_a_field() {
+    let spoken = Spoken {
+        makers: &[("v1.NoteWritten", "writtenBy.host")],
+        ..spoken()
+    };
+    let checked = |args: serde_json::Value| {
+        check(
+            &spoken,
+            &Fields::default(),
+            None,
+            CLIENT,
+            Some(HOST),
+            "v1.NoteWritten",
+            &args,
+        )
+    };
+    let own = json!({"id": "note-0a1b2c3d", "writtenBy": {"is": "host", "host": HOST}});
+    assert_eq!(checked(own), Ok(()));
+    for args in [
+        json!({"id": "note-0a1b2c3d", "writtenBy": {"is": "host", "host": ANOTHER}}),
+        json!({"id": "note-0a1b2c3d", "writtenBy": {"is": "cloud"}}),
+        json!({"id": "note-0a1b2c3d", "writtenBy": HOST}),
+        json!({"id": "note-0a1b2c3d", "host": HOST}),
+        json!({"id": "note-0a1b2c3d", "writtenBy.host": HOST}),
+    ] {
+        assert_eq!(
+            checked(args.clone()),
+            Err(Unfit::Maker {
+                field: "writtenBy.host".to_string()
+            }),
+            "{args}"
+        );
+    }
+}
+
 #[test]
 fn a_secret_in_a_property_that_the_version_lacks() {
     let mut args = json!({"id": "note-0a1b2c3d", "text": "Milk."});

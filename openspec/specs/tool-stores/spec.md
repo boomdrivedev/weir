@@ -111,7 +111,7 @@ The store's end SHALL wait at most 5 seconds for LiveStore to let the store's da
 
 ### Requirement: A tool opens its store with the store as the cloud speaks it
 
-A tool SHALL give, with its store's schema, the store as the cloud speaks it: the name `v<N>.<Name>` of each event that the cloud speaks, the store's builder of the checker of an event's version, and the field of each event that names its maker. weir SHALL check each commit to the store against it, and SHALL open no store without it.
+A tool SHALL give, with its store's schema, the store as the cloud speaks it: the name `v<N>.<Name>` of each event that the cloud speaks, the store's builder of the checker of an event's version, and the field of each event that names its maker, a field within a field by both names with a dot between. weir SHALL check each commit to the store against it, and SHALL open no store without it.
 
 #### Scenario: The test store as the cloud speaks it
 - **WHEN** a tool opens the test store with each event name of its generated Rust as spoken and the test store's generated builder of checkers, and commits `v1.NoteWritten` with the id `note-0a1b2c3d` and the text `Milk.`
