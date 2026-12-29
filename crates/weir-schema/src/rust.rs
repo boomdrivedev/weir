@@ -17,7 +17,9 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use serde_json::Value;
 use syn::punctuated::Punctuated;
-use typify::typespace::build::{EnumTagType, StructPropertySerde, Type, VariantDetails};
+use typify::typespace::build::{
+    EnumTagType, StructProperty, StructPropertySerde, Type, VariantDetails,
+};
 use typify::typespace::settings::{ContainerType, Settings};
 use typify::typespace::TypespaceTrait;
 use typify::{TypeId, TypeSpace, TypeSpacePatch, TypeSpaceSettings};
@@ -579,7 +581,10 @@ fn open_types(file: &mut syn::File) -> Result<(), GenerateError> {
 /// `impl ::livestore_schema::SchemaType` for each type typify writes but
 /// the events: a struct as `struct_` of its fields under their wire names,
 /// an enum of text as `literals`, a tagged enum as `union` of its
-/// variants' structs, and a newtype as its inner type.
+/// variants' structs, and a newtype as its inner type. typify tags a union
+/// whose objects hold beside the tag at most one property, the same in each,
+/// by the tag and that property, and any other union by the tag alone. The
+/// JSON of both is alike.
 fn schema_types(
     space: &TypeSpace,
     roots: &[TypeId],
@@ -596,6 +601,16 @@ fn schema_types(
     let wire = |rust_name: &str, serde: &StructPropertySerde| match serde {
         StructPropertySerde::Rename(name) => name.clone(),
         _ => rust_name.to_string(),
+    };
+    let fields = |properties: &[StructProperty<TypeId>]| -> Vec<TokenStream> {
+        properties
+            .iter()
+            .map(|property| {
+                let wire = wire(property.rust_name(), property.json_name());
+                let schema = field(property.type_id());
+                quote!((#wire, #schema))
+            })
+            .collect()
     };
     let mut seen = BTreeSet::new();
     let mut next: Vec<TypeId> = roots.to_vec();
@@ -614,11 +629,7 @@ fn schema_types(
                 if events.contains(name.as_str()) {
                     continue;
                 }
-                let fields = item.get_properties().iter().map(|property| {
-                    let wire = wire(property.rust_name(), property.json_name());
-                    let schema = field(property.type_id());
-                    quote!((#wire, #schema))
-                });
+                let fields = fields(item.get_properties());
                 quote!(::livestore_schema::value_schema::struct_([#(#fields),*]))
             }
             Type::Enum(item) => match item.get_tag_type() {
@@ -637,21 +648,34 @@ fn schema_types(
                 Some(EnumTagType::Internal { tag }) => {
                     let mut members = Vec::new();
                     for variant in item.get_variants() {
-                        let VariantDetails::Struct(properties) = variant.details() else {
-                            return Err(unexpected(&name));
+                        let fields = match variant.details() {
+                            VariantDetails::Unit => Vec::new(),
+                            VariantDetails::Struct(properties) => fields(properties),
+                            _ => return Err(unexpected(&name)),
                         };
-                        let value = variant.json_name();
-                        let fields = properties.iter().map(|property| {
-                            let wire = wire(property.rust_name(), property.json_name());
-                            let schema = field(property.type_id());
-                            quote!((#wire, #schema))
-                        });
-                        members.push(quote! {
-                            ::livestore_schema::value_schema::struct_([
-                                (#tag, ::livestore_schema::value_schema::literal(#value)),
-                                #(#fields),*
-                            ])
-                        });
+                        members.push(tagged(tag, variant.json_name(), &fields));
+                    }
+                    quote!(::livestore_schema::value_schema::union([#(#members),*]))
+                }
+                Some(EnumTagType::Adjacent { tag, content }) => {
+                    let mut members = Vec::new();
+                    for variant in item.get_variants() {
+                        let held = match variant.details() {
+                            VariantDetails::Unit => None,
+                            VariantDetails::Item(id) => Some(field(id)),
+                            VariantDetails::Struct(properties) => {
+                                let fields = fields(properties);
+                                Some(
+                                    quote!(::livestore_schema::value_schema::struct_([#(#fields),*])),
+                                )
+                            }
+                            VariantDetails::Tuple(_) => return Err(unexpected(&name)),
+                        };
+                        let fields: Vec<TokenStream> = held
+                            .map(|held| quote!((#content, #held)))
+                            .into_iter()
+                            .collect();
+                        members.push(tagged(tag, variant.json_name(), &fields));
                     }
                     quote!(::livestore_schema::value_schema::union([#(#members),*]))
                 }
@@ -677,6 +701,17 @@ fn schema_types(
     }
     let impls = impls.into_values();
     Ok(quote!(#(#impls)*))
+}
+
+/// The schema of an object of a union: its `tag`, which holds `value`, and
+/// its other `fields`.
+fn tagged(tag: &str, value: &str, fields: &[TokenStream]) -> TokenStream {
+    quote! {
+        ::livestore_schema::value_schema::struct_([
+            (#tag, ::livestore_schema::value_schema::literal(#value)),
+            #(#fields),*
+        ])
+    }
 }
 
 fn unexpected(name: &str) -> GenerateError {

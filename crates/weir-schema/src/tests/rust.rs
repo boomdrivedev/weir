@@ -209,3 +209,58 @@ fn only_a_stores_rust_builds_a_checker() {
         assert!(!calls.contains(call), "the Rust of calls has `{call}`");
     }
 }
+
+/// The generated `v1.rs`, its spaces and its commas taken out, of a store
+/// whose one event `Written` holds `by`, a union of `objects`.
+fn with_union(objects: &serde_json::Value) -> String {
+    let event = super::event_with(|schema| {
+        schema["required"] = serde_json::json!(["by"]);
+        schema["properties"] = serde_json::json!({"by": {"oneOf": objects}});
+    });
+    let tree = crate::Tree::new().file("v1/Written.schema.json", event);
+    rust(&super::accepted(&tree)).unwrap()["v1.rs"]
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != ',')
+        .collect()
+}
+
+/// An object of a union: its tag `is`, which holds `kind`, and each of
+/// `fields`, a text.
+fn kind(kind: &str, fields: &[&str]) -> serde_json::Value {
+    let mut properties = serde_json::json!({"is": {"const": kind}});
+    let mut required = vec!["is"];
+    for field in fields {
+        properties[*field] = serde_json::json!({"type": "string"});
+        required.push(field);
+    }
+    serde_json::json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": required,
+        "properties": properties
+    })
+}
+
+/// typify writes the first union tagged by its tag and its one other
+/// property, and the second by its tag alone.
+#[test]
+fn an_object_of_a_union_that_holds_its_tag_alone() {
+    let text = "<::std::string::Stringas::livestore_schema::SchemaType>::schema()";
+    let tag = |kind: &str| format!(r#"("is"::livestore_schema::value_schema::literal("{kind}"))"#);
+    let object = |held: &str| format!("::livestore_schema::value_schema::struct_([{held}])");
+    let cloud = object(&tag("cloud"));
+
+    let one = with_union(&serde_json::json!([
+        kind("cloud", &[]),
+        kind("host", &["host"])
+    ]));
+    let host = object(&format!(r#"{}("host"{text})"#, tag("host")));
+    assert!(one.contains(&format!("union([{cloud}{host}])")), "{one}");
+
+    let two = with_union(&serde_json::json!([
+        kind("cloud", &[]),
+        kind("host", &["host", "name"])
+    ]));
+    let host = object(&format!(r#"{}("host"{text})("name"{text})"#, tag("host")));
+    assert!(two.contains(&format!("union([{cloud}{host}])")), "{two}");
+}
