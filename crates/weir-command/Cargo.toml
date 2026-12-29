@@ -30,9 +30,11 @@ weir-resident = { path = "../weir-resident" }
 # The halt that the copy's reads of keys take.
 weir-bounded = { path = "../weir-bounded" }
 
-[dev-dependencies]
-# Reads the manifests of the workspace's crates.
+# The file that names the stores that start over, of weir schema compare,
+# and the tests' read of the manifests of the workspace's crates.
 toml.workspace = true
+
+[dev-dependencies]
 # The tests' store of drives' id keys names the key's type.
 weir-drive-id = { path = "../weir-drive-id" }
 

@@ -14,6 +14,7 @@ mod import;
 mod manifests;
 mod names;
 mod schema;
+mod starts_over;
 mod version;
 
 /// The example host's bank, taken in so that its tests run with the

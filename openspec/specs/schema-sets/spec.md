@@ -224,3 +224,35 @@ With its differences, the set compare SHALL give each growth of each version of 
 #### Scenario: Two schemas grown
 - **WHEN** the candidate's `stores/notes/v1` gained the event `NoteArchived`, and its `calls/host/v1` gained the shared definition `peer`, since the stable set
 - **THEN** the compare passes, and gives the definition `peer` of `calls/host` version 1, then the event `v1.NoteArchived` of `stores/notes`
+
+### Requirement: A store starts over where its maker says so
+
+weir SHALL start one named store over in a published set: the store's folder SHALL be replaced by the one its maker brings, with a `marks.json` that marks each of its versions beta, and every other file SHALL stay byte for byte. The file `started-over.md` at the set's root SHALL gain a line that names the store, the day in UTC, the versions of before and the last commit that held them. Where the set already holds the store so, weir SHALL write nothing. Every other change of a stable version SHALL be refused as before.
+
+#### Scenario: What happens is worked out whole
+- **WHEN** the set holds versions 1 and 2 of `stores/notes`, and the maker brings a changed version 1 alone
+- **THEN** weir gives version 2's files as going, version 1's changed files and `marks.json` as changing, each new file of version 1 as coming, and the number of the other files, which stay
+
+#### Scenario: The store is as brought already
+- **WHEN** the set holds the store with the files brought, each version marked beta
+- **THEN** nothing changes, and `started-over.md` gains no line
+
+### Requirement: A start-over changes no other file
+
+weir SHALL refuse a start-over where the folder brought holds a file outside the store that differs from the published one or that the set does not hold, or lacks a file of another schema that it holds, but for that schema's `marks.json`, naming each. A schema that the folder does not hold SHALL stay. weir SHALL refuse it too where the set or the folder holds no version of the store.
+
+#### Scenario: The folder holds the store alone
+- **WHEN** the folder holds `stores/notes` and nothing else
+- **THEN** the store starts over, and every other file of the set stays
+
+#### Scenario: Another store differs
+- **WHEN** the folder also holds a changed file of `stores/notes-host`
+- **THEN** the start-over is refused, naming that file
+
+### Requirement: A start-over lands on the commit it was said of
+
+weir SHALL say what a start-over does before it writes, and land the write only on the commit of `main` that it was worked out on. Where `main` moved in between, it SHALL refuse the write.
+
+#### Scenario: main moves after it was said
+- **WHEN** another writer moves `main` once weir has said what goes, changes and comes
+- **THEN** the write is refused, and `main` stands where the other writer left it
