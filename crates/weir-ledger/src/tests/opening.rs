@@ -19,11 +19,13 @@ use weir_resident::store::{open, CommitError, OpenStore};
 use weir_resident::sync::{Attached, Backend, Tokens};
 use weir_resident::tasks::Tasks;
 
+use super::keys::fault_at;
+use super::log::Log;
 use super::{
     at, build, examples_of, folders, ledger_schema, made, runtime, schema_of, team, ACCOUNT,
 };
 use crate::events::{self, v1, Event};
-use crate::{opening, schema, spoken};
+use crate::{opening, schema, spoken, Fault};
 
 /// The host that the tests' `host.toml` attaches to [`ACCOUNT`].
 const HOST: &str = "hst-21fe31dfa154a261626bf854046fd227";
@@ -254,6 +256,28 @@ fn a_host_writes_as_no_other() {
             );
             assert!(words.contains(&format!("`{field}`")), "{words}");
         }
+    });
+}
+
+/// The copy goes on past an event that its version does not take, and the
+/// read judges it.
+#[test]
+fn an_event_that_its_version_does_not_take() {
+    runtime().block_on(async {
+        let mut log = Log::new();
+        let mut args = made(&team(1), "release", &at("09:00"));
+        args.as_object_mut().unwrap().remove("name");
+        assert_eq!(log.push("v1.TeamMade", args), 1);
+        assert_eq!(log.nothing(), 2);
+        let scene = log.taken().await;
+        scene.tables_hold(2).await;
+        let (why, _) = fault_at(
+            &scene.read().expect_err("the read is refused"),
+            1,
+            "v1.TeamMade",
+        );
+        assert!(matches!(why, Fault::Refused(_)), "{why:?}");
+        scene.end().await;
     });
 }
 

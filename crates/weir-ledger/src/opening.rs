@@ -6,10 +6,11 @@
 //! the opening its `host.toml` where it has one, and opens it through
 //! `weir_resident::store::open`.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
-use livestore_schema::{Event, MaterializeError, Schema, SchemaBuilder};
-use serde::Deserialize as _;
+use livestore_schema::{value_schema, Event, EventDef, MaterializeError, Schema, SchemaBuilder};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use weir_resident::check::{Fault, Fields, OwnCheck, Spoken};
 use weir_resident::store::{Build, Folders, Opening};
@@ -166,47 +167,92 @@ pub fn spoken() -> Spoken {
     }
 }
 
+/// `$builder` with each `$event` and a materializer that writes nothing and
+/// reads none of the event's arguments. LiveStore reads the arguments as the
+/// event's type before it calls a materializer, and shuts the store where they
+/// are not of it. So each event is registered here with its own name and its
+/// own schema, over arguments of any form.
+macro_rules! each_writes_nothing {
+    ($builder:expr, $($event:ident),+ $(,)?) => {{
+        let builder: SchemaBuilder = $builder;
+        $(
+            let builder = {
+                /// The event's arguments as the log holds them.
+                #[derive(Serialize, Deserialize)]
+                #[serde(transparent)]
+                struct AsHeld(Value);
+
+                impl Event for AsHeld {
+                    const NAME: &'static str = <v1::$event as Event>::NAME;
+
+                    fn def() -> &'static EventDef<Self> {
+                        static DEF: LazyLock<EventDef<AsHeld>> =
+                            LazyLock::new(as_held::<v1::$event, AsHeld>);
+                        &DEF
+                    }
+                }
+
+                builder.materialize::<AsHeld, _>(|_, _| Ok::<(), MaterializeError>(()))
+            };
+        )+
+        builder
+    }};
+}
+
+/// The definition of the event `E`, its name, its schema and so the schema's
+/// hash that LiveStore keeps beside each event, over the arguments `A`.
+fn as_held<E: Event, A: Serialize + DeserializeOwned>() -> EventDef<A> {
+    let of = E::def();
+    EventDef::__derive(
+        E::NAME,
+        of.client_only,
+        of.schema.clone().unwrap_or_else(value_schema::any),
+        None,
+        &[],
+    )
+}
+
 /// The copy's LiveStore schema, not yet built: each event of the ledger's
 /// generated set, each with a materializer that writes
 /// nothing, and no table of the ledger's. The teams are read from the
 /// copy's log, which is the same in every tool's copy, and never from a
 /// table of weir's own
-/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account). The
+/// (the-ledgers-copy-opens-as-the-store-ledger-of-its-account). An event
+/// whose arguments its version does not take stays in the log and shuts no
+/// copy (no-event-stops-a-stores-tables): the read of the copy judges it, and
+/// names its entry. The
 /// opening adds the table `build` with the tool's build's name, so the
 /// copy's tables hold it and no other
 /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
 pub fn schema() -> SchemaBuilder {
-    let builder = Schema::builder();
-    let builder = nothing::<v1::DriveAccessGranted>(builder);
-    let builder = nothing::<v1::DriveAccessRemoved>(builder);
-    let builder = nothing::<v1::DriveRetired>(builder);
-    let builder = nothing::<v1::DriveRetirementAsked>(builder);
-    let builder = nothing::<v1::DriveStarted>(builder);
-    let builder = nothing::<v1::FirstKeyRegistered>(builder);
-    let builder = nothing::<v1::HeadWritten>(builder);
-    let builder = nothing::<v1::HostKeyRegistered>(builder);
-    let builder = nothing::<v1::HostKeyRevoked>(builder);
-    let builder = nothing::<v1::LocalDomainJoined>(builder);
-    let builder = nothing::<v1::LocalDomainMade>(builder);
-    let builder = nothing::<v1::LocalOwnerKeyRegistered>(builder);
-    let builder = nothing::<v1::LocalOwnerKeyRevoked>(builder);
-    let builder = nothing::<v1::MachineKeyRegistered>(builder);
-    let builder = nothing::<v1::MachineKeyRevoked>(builder);
-    let builder = nothing::<v1::MemberKeyRegistered>(builder);
-    let builder = nothing::<v1::MemberKeyRevoked>(builder);
-    let builder = nothing::<v1::PlainKeyPolicyChanged>(builder);
-    let builder = nothing::<v1::RoleGranted>(builder);
-    let builder = nothing::<v1::RoleRemoved>(builder);
-    let builder = nothing::<v1::TeamMade>(builder);
-    let builder = nothing::<v1::TeamMemberAdded>(builder);
-    let builder = nothing::<v1::TeamMemberRemoved>(builder);
-    let builder = nothing::<v1::TeamRemoved>(builder);
-    nothing::<v1::TeamRenamed>(builder)
-}
-
-/// `builder` with the event `E` and a materializer that writes nothing.
-fn nothing<E: Event>(builder: SchemaBuilder) -> SchemaBuilder {
-    builder.materialize::<E, _>(|_, _| Ok::<(), MaterializeError>(()))
+    each_writes_nothing!(
+        Schema::builder(),
+        DriveAccessGranted,
+        DriveAccessRemoved,
+        DriveRetired,
+        DriveRetirementAsked,
+        DriveStarted,
+        FirstKeyRegistered,
+        HeadWritten,
+        HostKeyRegistered,
+        HostKeyRevoked,
+        LocalDomainJoined,
+        LocalDomainMade,
+        LocalOwnerKeyRegistered,
+        LocalOwnerKeyRevoked,
+        MachineKeyRegistered,
+        MachineKeyRevoked,
+        MemberKeyRegistered,
+        MemberKeyRevoked,
+        PlainKeyPolicyChanged,
+        RoleGranted,
+        RoleRemoved,
+        TeamMade,
+        TeamMemberAdded,
+        TeamMemberRemoved,
+        TeamRemoved,
+        TeamRenamed,
+    )
 }
 
 /// The opening of the ledger's copy of the account `account`, with the
