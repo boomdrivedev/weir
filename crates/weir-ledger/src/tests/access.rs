@@ -188,6 +188,11 @@ fn passed(entry: u64, event: &str, why: AccessFault) -> PassedOver {
     }
 }
 
+/// Why a removal that names `n` as `is` ends nothing.
+fn no_grant(is: &'static str, n: u32) -> AccessFault {
+    AccessFault::NoGrant { is, to: member(n) }
+}
+
 #[test]
 fn entries_that_name_each_as_what_they_are() {
     runtime().block_on(async {
@@ -210,8 +215,7 @@ fn a_member_who_holds_no_role() {
     runtime().block_on(async {
         let (a, m1, m2) = (person(1), member(1), member(2));
         let mut log = ledger();
-        // One who never had a role, and one whose role was removed: the grant
-        // and the removal alike.
+        // One who never had a role, and one whose role was removed.
         log.access(&as_member(3), Some("viewer"), &m1, &a);
         log.access(&as_member(2), Some("viewer"), &m1, &a);
         log.remove_role(&m2, "member", &m1, &a);
@@ -227,7 +231,7 @@ fn a_member_who_holds_no_role() {
             [
                 passed(5, GRANTED, no_role(3)),
                 passed(8, GRANTED, no_role(2)),
-                passed(9, REMOVED, no_role(2)),
+                passed(9, REMOVED, no_grant("member", 2)),
             ]
         );
         assert_eq!(
@@ -243,19 +247,12 @@ fn a_guest_who_holds_a_role() {
         let (a, m1, m2) = (person(1), member(1), member(2));
         let mut log = ledger();
         log.access(&as_guest(2), Some("viewer"), &m1, &a);
-        log.access(&as_guest(2), None, &m1, &a);
         // Once their role is removed, the owner names them a guest on purpose.
         log.remove_role(&m2, "member", &m1, &a);
         log.access(&as_guest(2), Some("viewer"), &m1, &a);
-        let has_role = || AccessFault::HasRole { member: m2.clone() };
+        let has_role = AccessFault::HasRole { member: m2.clone() };
         let found = passed_over(&log).await;
-        assert_eq!(
-            found,
-            [
-                passed(5, GRANTED, has_role()),
-                passed(6, REMOVED, has_role()),
-            ]
-        );
+        assert_eq!(found, [passed(5, GRANTED, has_role)]);
         assert!(found[0].to_string().contains("so they are no guest"));
     });
 }
@@ -284,6 +281,154 @@ fn a_grant_signed_for_a_member_and_written_for_a_guest() {
                 "{passed:?}"
             );
         }
+    });
+}
+
+// A removal ends the grant exactly where a second one, after it, is passed
+// over for naming no grant.
+
+#[test]
+fn a_guests_grant_removed_once_they_hold_a_role() {
+    runtime().block_on(async {
+        let (a, m1, m3) = (person(1), member(1), member(3));
+        let mut log = ledger();
+        log.access(&as_guest(3), Some("reviewer"), &m1, &a);
+        log.grant(&m3, "viewer", &m1, &a);
+        // Named as what they are by now, and not as the grant names them.
+        log.access(&as_member(3), None, &m1, &a);
+        log.access(&as_guest(3), None, &m1, &a);
+        log.access(&as_guest(3), None, &m1, &a);
+        let found = passed_over(&log).await;
+        assert_eq!(
+            found,
+            [
+                passed(7, REMOVED, no_grant("member", 3)),
+                passed(9, REMOVED, no_grant("guest", 3)),
+            ]
+        );
+        assert_eq!(
+            found[1].to_string(),
+            format!("entry 9, `{REMOVED}`, counts for nothing: its drive grants nothing to the guest `{m3}`, so it ends nothing")
+        );
+    });
+}
+
+#[test]
+fn a_guests_grant_changed_once_they_hold_a_role() {
+    runtime().block_on(async {
+        let (a, m1) = (person(1), member(1));
+        let mut log = ledger();
+        log.access(&as_guest(3), Some("reviewer"), &m1, &a);
+        log.grant(&member(3), "viewer", &m1, &a);
+        // The grant is a member's from here on.
+        log.access(&as_member(3), Some("operator"), &m1, &a);
+        log.access(&as_guest(3), None, &m1, &a);
+        log.access(&as_member(3), None, &m1, &a);
+        log.access(&as_member(3), None, &m1, &a);
+        assert_eq!(
+            passed_over(&log).await,
+            [
+                passed(8, REMOVED, no_grant("guest", 3)),
+                passed(10, REMOVED, no_grant("member", 3)),
+            ]
+        );
+    });
+}
+
+#[test]
+fn a_members_grant_ended_with_their_role() {
+    runtime().block_on(async {
+        let (a, m1, m2) = (person(1), member(1), member(2));
+        let mut log = ledger();
+        log.access(&as_member(2), Some("operator"), &m1, &a);
+        log.remove_role(&m2, "member", &m1, &a);
+        log.access(&as_member(2), None, &m1, &a);
+        log.access(&as_guest(2), None, &m1, &a);
+        // A new role brings nothing back.
+        log.grant(&m2, "member", &m1, &a);
+        log.access(&as_member(2), None, &m1, &a);
+        assert_eq!(
+            passed_over(&log).await,
+            [
+                passed(7, REMOVED, no_grant("member", 2)),
+                passed(8, REMOVED, no_grant("guest", 2)),
+                passed(10, REMOVED, no_grant("member", 2)),
+            ]
+        );
+    });
+}
+
+#[test]
+fn a_guests_grant_ended_with_a_role_they_held_since() {
+    runtime().block_on(async {
+        let (a, m1, m3) = (person(1), member(1), member(3));
+        let mut log = ledger();
+        log.access(&as_guest(3), Some("reviewer"), &m1, &a);
+        log.grant(&m3, "viewer", &m1, &a);
+        log.remove_role(&m3, "viewer", &m1, &a);
+        log.access(&as_guest(3), None, &m1, &a);
+        assert_eq!(
+            passed_over(&log).await,
+            [passed(8, REMOVED, no_grant("guest", 3))]
+        );
+    });
+}
+
+#[test]
+fn a_removal_that_does_not_count_leaves_the_grant() {
+    runtime().block_on(async {
+        let (a, m1) = (person(1), member(1));
+        let mut log = ledger();
+        log.access(&as_guest(3), Some("reviewer"), &m1, &a);
+        // On another drive, and by a key that stands for nobody.
+        let mut args = log.access_args(&as_guest(3), None, &m1, &a);
+        args["drive"] = json!(DRIVE);
+        args["signature"] = json!(log.access_signed(&args, &a));
+        log.push(REMOVED, args);
+        log.access(&as_guest(3), None, &m1, &person(9));
+        log.access(&as_guest(3), None, &m1, &a);
+        let found = passed_over(&log).await;
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!(found[0], passed(6, REMOVED, no_grant("guest", 3)));
+        assert_eq!(found[1].entry, 7);
+        assert!(
+            matches!(found[1].why, AccessFault::Signature(_)),
+            "{:?}",
+            found[1]
+        );
+    });
+}
+
+/// The whole ledger that the cloud holds after each scenario of its
+/// requirement "A removal names its receiver as the standing grant does", with
+/// no removal that it refuses: every entry that it writes counts.
+#[test]
+fn a_ledger_that_the_cloud_writes() {
+    runtime().block_on(async {
+        let (a, m1, grace, alan) = (person(1), member(1), member(2), member(3));
+        let release = json!({"is": "team", "team": team(1)});
+        let mut log = ledger();
+        log.access(&release, Some("member"), &m1, &a);
+        // A guest's grant, ended once they hold a role.
+        log.access(&as_guest(3), Some("reviewer"), &m1, &a);
+        log.grant(&alan, "viewer", &m1, &a);
+        log.access(&as_guest(3), None, &m1, &a);
+        // A guest's grant, changed once they hold a role and ended as a
+        // member's.
+        log.remove_role(&alan, "viewer", &m1, &a);
+        log.access(&as_guest(3), Some("reviewer"), &m1, &a);
+        log.grant(&alan, "viewer", &m1, &a);
+        log.access(&as_member(3), Some("operator"), &m1, &a);
+        log.access(&as_member(3), None, &m1, &a);
+        // A member's grant, ended with their role, and one as a guest's, which
+        // a new role leaves and its removal ends.
+        log.access(&as_member(2), Some("operator"), &m1, &a);
+        log.remove_role(&grace, "member", &m1, &a);
+        log.access(&as_guest(2), Some("viewer"), &m1, &a);
+        log.grant(&grace, "member", &m1, &a);
+        log.access(&as_guest(2), None, &m1, &a);
+        log.access(&release, None, &m1, &a);
+        assert_eq!(passed_over(&log).await, []);
     });
 }
 

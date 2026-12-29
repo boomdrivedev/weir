@@ -114,8 +114,9 @@
 //!   a key says whether the setting forbids it there
 //!   (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
 //! - Each entry of a drive's access that counts for nothing, [`PassedOver`],
-//!   with why: the kind of person that its signer signed is not what the ledger
-//!   holds of them at its place, or its signature fails
+//!   with why: a grant whose signer signed a kind of person that is not what the
+//!   ledger holds of them at its place, a removal that names no grant that
+//!   stands there, or either whose signature fails
 //!   (a-drives-access-entry-is-signed-in-timber-grant-after-the-drives-last-access-event).
 //! - The store heads: each [`StoreHead`] as the ledger holds it, the first
 //!   one that holds an [`Act`], by its size and by the answer of the act's
