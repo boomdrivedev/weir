@@ -151,8 +151,8 @@ pub(crate) enum Class {
     /// A member's role given or ended, which the role fold reads, and whose
     /// end the team fold reads too.
     Role,
-    /// An entry of a drive's access, which the read holds to the roles and the
-    /// keys before it.
+    /// An entry of a drive's access, which the read holds to the roles, the
+    /// keys and the grants that stand before it.
     Access,
     /// A store's head, which the heads read.
     Head,

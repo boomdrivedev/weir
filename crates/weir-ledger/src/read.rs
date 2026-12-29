@@ -31,8 +31,9 @@
 //!    event goes to the team fold, a key event to the key fold, a signed first
 //!    key, a member's plain key and the account's setting of plain keys
 //!    among them, a member's role to the role fold, and a store's head to the
-//!    heads. An entry of a drive's access is held to the roles and the keys
-//!    before it, and one that fails is passed over with why
+//!    heads. An entry of a drive's access is held to the roles, the keys and
+//!    the grants that stand before it, and one that fails is passed over with
+//!    why
 //!    (a-drives-access-entry-is-signed-in-timber-grant-after-the-drives-last-access-event).
 //!    The first fault of any other kind refuses the whole read,
 //!    [`Unread::Entry`], so no team, no key and no head comes from a copy
@@ -60,7 +61,7 @@ use weir_tree::{leaf, TreeHash};
 /// A head's size and root, as weir-resident gives them.
 pub use weir_resident::ledger_head::HeadAt;
 
-use crate::access::PassedOver;
+use crate::access::{AccessFold, PassedOver};
 use crate::events::{self, Event};
 use crate::heads::{Act, Counted, StoreHead, Uncounted};
 use crate::keys::{
@@ -766,6 +767,7 @@ impl Ledger {
             _ => KeyFold::default(),
         };
         let mut roles = RoleFold::default();
+        let mut accesses = AccessFold::default();
         let mut heads = Vec::new();
         let mut uncounted = Vec::new();
         let mut passed_over = Vec::new();
@@ -814,13 +816,14 @@ impl Ledger {
                     let ended = role.ended();
                     roles.event(&keys, &entry, role).map_err(unread)?;
                     if let Some((at, member)) = ended {
+                        accesses.role_ended(&member);
                         teams
                             .step(at, Change::RoleEnded { member })
                             .map_err(unread)?;
                     }
                 }
                 Classed::Access(access) => {
-                    if let Err(why) = access.check(&roles, &keys, &entry) {
+                    if let Err(why) = accesses.event(&roles, &keys, &entry, &access) {
                         passed_over.push(PassedOver {
                             entry: event.number,
                             event: event.name.clone(),
@@ -950,9 +953,10 @@ impl Ledger {
     }
 
     /// Each entry of a drive's access, a grant or a removal, that counts for
-    /// nothing, in the ledger's order, with why: it names as a member a person
-    /// who holds no role at its place, or as a guest one who holds a role, or
-    /// its signature fails. weir gives no answer yet about who can see a drive
+    /// nothing, in the ledger's order, with why: a grant that names as a member a
+    /// person who holds no role at its place, or as a guest one who holds a
+    /// role, a removal that names no grant that stands there, by its kind and
+    /// its id, or either whose signature fails. weir gives no answer yet about who can see a drive
     /// (a-drives-access-entry-is-signed-in-timber-grant-after-the-drives-last-access-event).
     pub fn passed_over(&self) -> &[PassedOver] {
         &self.passed_over
