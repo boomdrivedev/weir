@@ -20,17 +20,28 @@
 //! (weir-attach-keeps-a-hosts-key-on-linux-beside-its-host-toml). Any other
 //! operating system keeps no secret. Each keep is read back before a tool
 //! relies on it, through [`keep_secret_and_read_back`].
+//!
+//! In the macOS keychain each keep and each read is one run of `security`
+//! through the child call that the caller gives ([`Runs`]), as a read of
+//! the host's key is: awaited, and ended at [`crate::KEY_READ_FOR`] or the
+//! caller's halt, so a locked keychain holds no tool up for ever. On Linux
+//! each run is waited on to its end.
 
 use std::fmt;
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::Arc;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use sha2::{Digest, Sha256};
+use weir_bounded::Halt;
 use zeroize::Zeroizing;
 
 use crate::key::{path_bytes, KeyError, SERVICE};
 use crate::keychain::Keychain;
+use crate::runs::Runs;
 use crate::systemd::SystemdCreds;
 
 /// The most bytes a secret holds. The macOS keychain keeps a secret in
@@ -193,27 +204,49 @@ impl fmt::Debug for Secret {
 /// keychain, or on Linux the user's `systemd-creds`. It is `Send` and
 /// `Sync`, as a [`crate::KeyStore`] is. Its methods are named apart from a
 /// key's, so a type that is both stores calls each with no qualified path.
+/// Each gives a boxed future, so a store stays a trait object.
 pub trait SecretStore: Send + Sync {
-    /// Keeps `secret` under `name`, replacing any secret already there.
-    fn keep_secret(&self, name: &SecretName, secret: &Secret) -> Result<(), KeyError>;
+    /// Keeps `secret` under `name`, replacing any secret already there. The
+    /// keychain's run ends at its limit, as [`KeyError::SecretMaybeKept`],
+    /// or at `halt`, as [`KeyError::Halted`]: after either, the secret may
+    /// have been kept or not, which the next keep or read finds out.
+    fn keep_secret<'a>(
+        &'a self,
+        name: &'a SecretName,
+        secret: &'a Secret,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<(), KeyError>> + Send + 'a>>;
 
     /// The secret kept under `name`. `Ok(None)` when there is none, which
-    /// is not an error.
-    fn read_secret(&self, name: &SecretName) -> Result<Option<Secret>, KeyError>;
+    /// is not an error. The keychain's run ends at its limit, as
+    /// [`KeyError::SecretNotRead`], or at `halt`, as [`KeyError::Halted`],
+    /// and neither says that there is none.
+    fn read_secret<'a>(
+        &'a self,
+        name: &'a SecretName,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<Secret>, KeyError>> + Send + 'a>>;
 }
 
 /// Keeps `secret` under `name` in `store`, then reads it back, and refuses
 /// where the store gives another secret or none, so a store that cuts or
-/// drops a secret is found before its tool relies on it.
-pub fn keep_secret_and_read_back(
+/// drops a secret is found before its tool relies on it. A read back that
+/// its limit ended leaves the keep unproven, so it fails as a keep's limit
+/// does, with [`KeyError::SecretMaybeKept`].
+pub async fn keep_secret_and_read_back(
     name: &SecretName,
     secret: &Secret,
     store: &dyn SecretStore,
+    halt: &Halt,
 ) -> Result<(), KeyError> {
-    store.keep_secret(name, secret)?;
-    match store.read_secret(name)? {
-        Some(read) if read == *secret => Ok(()),
-        _ => Err(KeyError::SecretNotGivenBack {
+    store.keep_secret(name, secret, halt).await?;
+    match store.read_secret(name, halt).await {
+        Ok(Some(read)) if read == *secret => Ok(()),
+        Err(KeyError::SecretNotRead { run, limit }) => {
+            Err(KeyError::SecretMaybeKept { run, limit })
+        }
+        Err(error) => Err(error),
+        Ok(_) => Err(KeyError::SecretNotGivenBack {
             folder: name.folder().to_path_buf(),
             tool: name.tool().to_string(),
             name: name.name().to_string(),
@@ -226,16 +259,18 @@ pub fn keep_secret_and_read_back(
 /// user's `systemd-creds` for `linux`, refused where it is older than
 /// systemd 256 or cannot be run. Any other operating system is refused by
 /// name, so no secret is ever kept anywhere else
-/// (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
-pub fn secret_store_for(os: &str) -> Result<Box<dyn SecretStore>, KeyError> {
+/// (the-hosts-key-is-kept-only-in-the-hosts-credential-store). The keychain
+/// keeps and reads each secret through `runs`, its caller's child call.
+pub fn secret_store_for(os: &str, runs: Arc<dyn Runs>) -> Result<Box<dyn SecretStore>, KeyError> {
     match os {
-        "macos" => Ok(Box::new(Keychain::default_keychain())),
+        "macos" => Ok(Box::new(Keychain::default_keychain().secrets(runs))),
         "linux" => Ok(Box::new(SystemdCreds::for_user()?)),
         other => Err(KeyError::NoStore(other.to_string())),
     }
 }
 
-/// The store of a tool's secrets for the operating system this runs on.
-pub fn secret_store() -> Result<Box<dyn SecretStore>, KeyError> {
-    secret_store_for(std::env::consts::OS)
+/// The store of a tool's secrets for the operating system this runs on, as
+/// [`secret_store_for`] gives it.
+pub fn secret_store(runs: Arc<dyn Runs>) -> Result<Box<dyn SecretStore>, KeyError> {
+    secret_store_for(std::env::consts::OS, runs)
 }

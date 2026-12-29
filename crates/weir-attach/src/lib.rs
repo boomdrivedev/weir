@@ -69,6 +69,9 @@
 //!   absolute path of the tool's folder, the tool's name and the secret's
 //!   name. It is given back under those three parts alone
 //!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+//!   In the macOS keychain it is kept and read through [`Runs`] too, within
+//!   the same limit, [`KEY_READ_FOR`]: past it the call fails, saying that
+//!   the keychain may be locked, and never that no secret is kept.
 //!   No file in the clear, error or debug form holds a byte of one
 //!   (no-record-of-weirs-holds-a-secret).
 //! - The crate makes eight version 7 calls to the cloud's Worker, each
@@ -227,13 +230,15 @@ pub use id_key::{
 };
 pub use joins::{forget_joined_id_keys, join_proofs, CannotJoin, DriveJoin};
 pub use key::{key_of, HostKey, KeyError, KeyName, SERVICE};
-pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys};
+pub use keychain::{
+    credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys, KeychainSecrets,
+};
 pub use make::make_drive;
 pub use origin::{Origin, OriginError};
 pub use registry_statement::{registry_statement, RegistryStatement};
 pub use relay_offer::{relay_offer, RelayOffer, SignedRelayOffer};
 pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
-pub use runs::{Runs, StoreEnd, StoreRun, KEY_READ_FOR};
+pub use runs::{Runs, StoreEnd, StoreInput, StoreRun, KEY_READ_FOR};
 pub use secret::{
     keep_secret_and_read_back, secret_store, secret_store_for, NamePart, Secret, SecretName,
     SecretStore, MOST_SECRET_BYTES,

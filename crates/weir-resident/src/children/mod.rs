@@ -13,7 +13,8 @@
 //! count of a resident's live children, which its idle check reads.
 //!
 //! [`Children`] is also the child call through which `weir-attach` reads
-//! the host's key ([`weir_attach::Runs`]).
+//! the host's key, and keeps and reads a tool's secret in the macOS
+//! keychain ([`weir_attach::Runs`]).
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;

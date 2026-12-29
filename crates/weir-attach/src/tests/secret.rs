@@ -4,13 +4,17 @@
 //! no-record-of-weirs-holds-a-secret). Each test's secret is fixed bytes
 //! that are no credential, or random bytes (no-credential-in-the-repository).
 
+use std::future::{ready, Future};
 use std::path::Path;
+use std::pin::Pin;
 
 use base64::Engine;
+use weir_bounded::Halt;
 
+use super::runs::{awaited, TestRuns};
 use crate::{
     keep_secret_and_read_back, secret_store_for, KeyError, NamePart, Secret, SecretName,
-    SecretStore, MOST_SECRET_BYTES,
+    SecretStore, KEY_READ_FOR, MOST_SECRET_BYTES,
 };
 
 /// The folder of the tool `example` that the spec's scenarios name.
@@ -22,6 +26,34 @@ pub(crate) const NO_CREDENTIAL: &[u8] = b"no credential: a test's fixed bytes";
 /// The secret `sign-in` of the tool `example` in `folder`.
 pub(crate) fn sign_in(folder: &Path) -> SecretName {
     SecretName::of(folder, "example", "sign-in").unwrap()
+}
+
+/// Keeps `secret` under `name` in `store`, with a halt never set.
+pub(crate) fn kept(
+    store: &dyn SecretStore,
+    name: &SecretName,
+    secret: &Secret,
+) -> Result<(), KeyError> {
+    awaited(store.keep_secret(name, secret, &Halt::default()))
+}
+
+/// The secret that `store` keeps under `name`, read with a halt never set.
+pub(crate) fn given(
+    store: &dyn SecretStore,
+    name: &SecretName,
+) -> Result<Option<Secret>, KeyError> {
+    awaited(store.read_secret(name, &Halt::default()))
+}
+
+/// Keeps `secret` under `name` in `store` and reads it back, with a halt
+/// never set.
+pub(crate) fn proven(
+    store: &dyn SecretStore,
+    name: &SecretName,
+    secret: &Secret,
+) -> Result<(), KeyError> {
+    let halt = Halt::default();
+    awaited(keep_secret_and_read_back(name, secret, store, &halt))
 }
 
 /// A secret of 2048 bytes that holds every byte value.
@@ -126,15 +158,24 @@ fn a_secrets_debug_form() {
 
 /// A store that keeps a secret without error but then gives whatever it
 /// was set up to give.
-struct LyingStore(Option<Secret>);
+struct LyingStore(Result<Option<Secret>, KeyError>);
 
 impl SecretStore for LyingStore {
-    fn keep_secret(&self, _: &SecretName, _: &Secret) -> Result<(), KeyError> {
-        Ok(())
+    fn keep_secret<'a>(
+        &'a self,
+        _: &'a SecretName,
+        _: &'a Secret,
+        _: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<(), KeyError>> + Send + 'a>> {
+        Box::pin(ready(Ok(())))
     }
 
-    fn read_secret(&self, _: &SecretName) -> Result<Option<Secret>, KeyError> {
-        Ok(self.0.clone())
+    fn read_secret<'a>(
+        &'a self,
+        _: &'a SecretName,
+        _: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<Secret>, KeyError>> + Send + 'a>> {
+        Box::pin(ready(self.0.clone()))
     }
 }
 
@@ -143,8 +184,8 @@ fn a_store_that_does_not_give_the_secret_back() {
     let name = sign_in(Path::new(FOLDER));
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
     let cut = Secret::new(NO_CREDENTIAL[..8].to_vec()).unwrap();
-    for store in [LyingStore(Some(cut)), LyingStore(None)] {
-        let error = keep_secret_and_read_back(&name, &secret, &store).unwrap_err();
+    for store in [LyingStore(Ok(Some(cut))), LyingStore(Ok(None))] {
+        let error = proven(&store, &name, &secret).unwrap_err();
         assert_eq!(
             error,
             KeyError::SecretNotGivenBack {
@@ -161,14 +202,27 @@ fn a_store_that_does_not_give_the_secret_back() {
             assert!(!said.contains(&encoding), "{said}");
         }
     }
-    let honest = LyingStore(Some(secret.clone()));
-    keep_secret_and_read_back(&name, &secret, &honest).unwrap();
+    let honest = LyingStore(Ok(Some(secret.clone())));
+    proven(&honest, &name, &secret).unwrap();
+}
+
+#[test]
+fn a_read_back_past_its_limit() {
+    let run = "security find-generic-password".to_string();
+    let limit = KEY_READ_FOR;
+    let silent = LyingStore(Err(KeyError::SecretNotRead {
+        run: run.clone(),
+        limit,
+    }));
+    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+    let error = proven(&silent, &sign_in(Path::new(FOLDER)), &secret).unwrap_err();
+    assert_eq!(error, KeyError::SecretMaybeKept { run, limit });
 }
 
 #[test]
 fn another_operating_system_keeps_no_secret() {
     let scratch = tempfile::tempdir().unwrap();
-    let Err(error) = secret_store_for("freebsd") else {
+    let Err(error) = secret_store_for("freebsd", TestRuns::real()) else {
         panic!("a store of secrets on freebsd");
     };
     assert_eq!(error, KeyError::NoStore("freebsd".into()));

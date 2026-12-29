@@ -1,17 +1,18 @@
 //! A resident's children as the child call through which `weir-attach`
-//! reads the host's key: each run is a child of the resident, with its
+//! reads the host's key, and keeps and reads a tool's secret in the macOS
+//! keychain: each run is a child of the resident, with its
 //! group, its record, its limit, its halt and its end at the stop
 //! (each-process-a-tool-starts-goes-through-weir-residents-child-call).
 //!
 //! A run takes no place under the tool's limit: a tool whose children fill
 //! it for hours still reads its key to sync.
 //!
-//! Its output is the key, so it comes through a pipe into memory that is
-//! wiped, and lies in no file, not even an unnamed temporary one
+//! Its input or its output may be a key or a secret, so each goes through a
+//! pipe, the output into memory that is wiped, and lies in no file, not even an unnamed temporary one
 //! (the-hosts-key-is-kept-only-in-the-hosts-credential-store). Every other
 //! run writes its output to a file, since a process that leaves the group
 //! and keeps a pipe would hold the call past its limit. Here the run's limit
-//! and its halt end the read of the pipe too, so none does
+//! and its halt end the use of the pipes too, so none does
 //! (no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 
 use std::future::Future;
@@ -19,9 +20,10 @@ use std::io;
 use std::pin::Pin;
 use std::process::{Command, Stdio};
 
-use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::process::ChildStdin;
 use tokio::time::Instant;
-use weir_attach::{Runs, StoreEnd, StoreRun};
+use weir_attach::{Runs, StoreEnd, StoreInput, StoreRun};
 use weir_bounded::{grouped, Halt, Stopped};
 use zeroize::Zeroizing;
 
@@ -37,7 +39,7 @@ impl Runs for Children {
         run: StoreRun,
         halt: &'a Halt,
     ) -> Pin<Box<dyn Future<Output = io::Result<StoreEnd>> + Send + 'a>> {
-        Box::pin(self.run_for_key(run, halt))
+        Box::pin(self.run_for_store(run, halt))
     }
 }
 
@@ -52,9 +54,10 @@ fn unrun(stopped: Stopped) -> StoreEnd {
 }
 
 impl Children {
-    /// Runs `run` beside the tool's limit, its output read from a pipe
-    /// beside the wait for its end, both to its limit or `halt`.
-    async fn run_for_key(&self, run: StoreRun, halt: &Halt) -> io::Result<StoreEnd> {
+    /// Runs `run` beside the tool's limit, its input written to a pipe and
+    /// its output read from one beside the wait for its end, all to its
+    /// limit or `halt`.
+    async fn run_for_store(&self, run: StoreRun, halt: &Halt) -> io::Result<StoreEnd> {
         let until = Instant::now().checked_add(run.limit);
         if halt.halted() {
             return Ok(unrun(Stopped::Halted));
@@ -62,7 +65,10 @@ impl Children {
         let mut command = Command::new(&run.program);
         command
             .args(&run.args)
-            .stdin(Stdio::null())
+            .stdin(match run.input {
+                Some(_) => Stdio::piped(),
+                None => Stdio::null(),
+            })
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         let call = Call::new(run.what, command, run.limit);
@@ -73,19 +79,28 @@ impl Children {
         let pipe = child.stdout().ok_or_else(|| {
             io::Error::other(format!("the output of the child `{}` is no pipe", run.what))
         })?;
-        let reads = grouped(kept_of(pipe, run.kept), owner::until(until), halt);
-        let (exit, read) = tokio::join!(child.wait_or_halt(halt), reads);
+        let gives = given_to(child.stdin(), run.input);
+        let pipes = async { tokio::join!(gives, kept_of(pipe, run.kept)) };
+        let pipes = grouped(pipes, owner::until(until), halt);
+        let (exit, piped) = tokio::join!(child.wait_or_halt(halt), pipes);
         let exit = exit?;
-        let (read, unread) = match read {
-            Ok(read) => (read, None),
-            Err(stopped) => (Ok(Default::default()), Some(stopped)),
+        let ((given, read), unread) = match piped {
+            Ok(piped) => (piped, None),
+            Err(stopped) => ((Ok(()), Ok(Default::default())), Some(stopped)),
         };
         // A run that was stopped gives no output that anyone reads, so what
         // its pipe said then matters to no one.
         let stopped = exit.stopped.or(unread);
         let (output, cut) = match stopped {
             Some(_) => Default::default(),
-            None => read?,
+            None => {
+                // A run that failed says why by its exit, whether or not it
+                // took its input.
+                if exit.status.success() {
+                    given?;
+                }
+                read?
+            }
         };
         Ok(StoreEnd {
             status: Some(exit.status),
@@ -93,6 +108,14 @@ impl Children {
             output,
             cut,
         })
+    }
+}
+
+/// Writes `input` to `pipe`, then closes it.
+async fn given_to(pipe: Option<ChildStdin>, input: Option<StoreInput>) -> io::Result<()> {
+    match (pipe, input) {
+        (Some(mut pipe), Some(input)) => pipe.write_all(input.as_bytes()).await,
+        _ => Ok(()),
     }
 }
 
