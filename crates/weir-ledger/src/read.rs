@@ -31,7 +31,10 @@
 //!    event goes to the team fold, a key event to the key fold, a signed first
 //!    key, a member's plain key and the account's setting of plain keys
 //!    among them, a member's role to the role fold, and a store's head to the
-//!    heads. The first fault of any kind refuses the whole read,
+//!    heads. An entry of a drive's access is held to the roles and the keys
+//!    before it, and one that fails is passed over with why
+//!    (a-drives-access-entry-is-signed-in-timber-grant-after-the-drives-last-access-event).
+//!    The first fault of any other kind refuses the whole read,
 //!    [`Unread::Entry`], so no team, no key and no head comes from a copy
 //!    whose events do not fold
 //!    (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
@@ -57,6 +60,7 @@ use weir_tree::{leaf, TreeHash};
 /// A head's size and root, as weir-resident gives them.
 pub use weir_resident::ledger_head::HeadAt;
 
+use crate::access::PassedOver;
 use crate::events::{self, Event};
 use crate::heads::{Act, Counted, StoreHead, Uncounted};
 use crate::keys::{
@@ -656,6 +660,7 @@ pub struct Ledger {
     keys: KeyFold,
     heads: Vec<StoreHead>,
     uncounted: Vec<Uncounted>,
+    passed_over: Vec<PassedOver>,
 }
 
 /// `sha256:` and the lowercase hex of `event`'s leaf in the ledger's tree,
@@ -763,6 +768,7 @@ impl Ledger {
         let mut roles = RoleFold::default();
         let mut heads = Vec::new();
         let mut uncounted = Vec::new();
+        let mut passed_over = Vec::new();
         let mut digests: Vec<String> = Vec::with_capacity(events.len());
         let mut stop = None;
         for event in events {
@@ -813,6 +819,15 @@ impl Ledger {
                             .map_err(unread)?;
                     }
                 }
+                Classed::Access(access) => {
+                    if let Err(why) = access.check(&roles, &keys, &entry) {
+                        passed_over.push(PassedOver {
+                            entry: event.number,
+                            event: event.name.clone(),
+                            why,
+                        });
+                    }
+                }
                 Classed::Key(_) | Classed::Domain(_) | Classed::Nothing => {}
             }
             digests.push(digest);
@@ -826,6 +841,7 @@ impl Ledger {
             keys,
             heads,
             uncounted,
+            passed_over,
         })
     }
 
@@ -931,6 +947,15 @@ impl Ledger {
     /// account's ledger gives none.
     pub fn uncounted(&self) -> &[Uncounted] {
         &self.uncounted
+    }
+
+    /// Each entry of a drive's access, a grant or a removal, that counts for
+    /// nothing, in the ledger's order, with why: it names as a member a person
+    /// who holds no role at its place, or as a guest one who holds a role, or
+    /// its signature fails. weir gives no answer yet about who can see a drive
+    /// (a-drives-access-entry-is-signed-in-timber-grant-after-the-drives-last-access-event).
+    pub fn passed_over(&self) -> &[PassedOver] {
+        &self.passed_over
     }
 
     /// The first head that the read counted that holds `act`, or none: of its

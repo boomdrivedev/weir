@@ -99,6 +99,8 @@ fn the_code_names_no_tool_of_the_family() {
         "src/keys.rs",
         "src/heads.rs",
         "src/local.rs",
+        "src/access.rs",
+        "src/tests/access.rs",
         "src/tests/examples.rs",
         "src/tests/first_key.rs",
         "src/tests/heads.rs",

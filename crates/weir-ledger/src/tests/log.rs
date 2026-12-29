@@ -1,8 +1,8 @@
 //! A test's ledger, built event by event as the kit's fake cloud writes it:
 //! each entry's digest, the leaf of the event as the fake cloud gives it,
 //! with its client and session; each principal's last key event and each
-//! member's last role event; each key event signed in `timber-key` and each
-//! role event in `timber-grant` by weir-sign's software keys, as a security
+//! member's last role event, and the last entry of a drive's access; each key event signed in `timber-key` and each
+//! role event and each entry of a drive's access in `timber-grant` by weir-sign's software keys, as a security
 //! key signs (person-signature, weir-sign's software keys); and each host's
 //! key signed by itself, as a host attaches. The
 //! messages are built here from the schema's lines, apart from the
@@ -25,7 +25,8 @@ use super::{at, member, taken_over, Scene, SIGNATURE};
 /// The namespace of every key event's signature.
 pub(crate) const NAMESPACE: &str = "timber-key";
 
-/// The namespace of every role event's signature.
+/// The namespace of the signature of every role event and every entry of a
+/// drive's access.
 pub(crate) const GRANTS: &str = "timber-grant";
 
 /// A host of the tests, `hst-` and 32 hex digits.
@@ -65,6 +66,13 @@ pub(crate) const SETTINGS: &str = "plain-keys";
 fn roles_of(member: &str) -> String {
     format!("roles {member}")
 }
+
+/// The drive whose access the tests' entries change.
+const ACCESS_DRIVE: &str = "0bc8f58a-dcdf-80a9-974d-000000000004";
+
+/// The chain of the entries of that drive's access, in the place of a
+/// principal's name.
+const ACCESS: &str = "drive access";
 
 /// The origin that the tests' statements bind.
 const ORIGIN: &str = "https://cloud.example";
@@ -360,6 +368,71 @@ impl Log {
         let previous = self.last_role(member).expect("a role event of the member");
         let args = self.remove_role_args(member, role, &previous, by, signer);
         self.push_role(member, "v1.RoleRemoved", args)
+    }
+
+    /// The signature by `signer` of the entry of a drive's access that `args`
+    /// hold: a grant, which has a role, or a removal.
+    pub(crate) fn access_signed(&self, args: &Value, signer: &SoftKey) -> String {
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+        let to = &args["to"];
+        let id = to.get("team").unwrap_or(&to["member"]);
+        let mut lines = vec![
+            "timber-grant/2".to_string(),
+            "drive-access-removed".to_string(),
+            self.domain(),
+            text(&args["drive"]),
+            text(&to["is"]),
+            text(id),
+        ];
+        if let Some(role) = args.get("role") {
+            lines[1] = "drive-access-granted".to_string();
+            lines.push(text(role));
+        }
+        lines.extend([text(&args["previous"]), text(&args["by"])]);
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        signer.sign(GRANTS, &message(&lines))
+    }
+
+    /// The arguments of a `v1.DriveAccessGranted` of `role` to `to`, or with no
+    /// role of a `v1.DriveAccessRemoved`, by the member `by`, after the drive's
+    /// last entry of its access, signed by `signer`.
+    pub(crate) fn access_args(
+        &self,
+        to: &Value,
+        role: Option<&str>,
+        by: &str,
+        signer: &SoftKey,
+    ) -> Value {
+        let mut args = json!({
+            "drive": ACCESS_DRIVE,
+            "to": to,
+            "by": by,
+            "at": at("09:40"),
+        });
+        if let Some(role) = role {
+            args["role"] = json!(role);
+        }
+        if let Some(previous) = self.last.get(ACCESS) {
+            args["previous"] = json!(previous);
+        }
+        args["signature"] = json!(self.access_signed(&args, signer));
+        args
+    }
+
+    /// Appends the entry of [`Log::access_args`].
+    pub(crate) fn access(
+        &mut self,
+        to: &Value,
+        role: Option<&str>,
+        by: &str,
+        signer: &SoftKey,
+    ) -> u64 {
+        let args = self.access_args(to, role, by, signer);
+        let name = match role {
+            Some(_) => "v1.DriveAccessGranted",
+            None => "v1.DriveAccessRemoved",
+        };
+        self.push_key(ACCESS, name, args)
     }
 
     /// The arguments of a `v1.PlainKeyPolicyChanged` to `setting` by the
