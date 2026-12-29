@@ -7,7 +7,7 @@ weir reads each team of an account's ledger, and the members of each team at a m
 
 ### Requirement: The ledger's events are the published schema's
 
-The ledger's events SHALL be the Rust that weir's generator writes from `stores/ledger` of the copy of the published schemas that weir's shell pins, its one version, committed in weir, and weir's check SHALL find them alike. The copy's marks SHALL list each version of the ledger that weir speaks, beta or stable, until an account outside our own holds data in Boomdrive (`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`). Once such an account holds data, each version that weir speaks SHALL be marked stable (`each-tool-offers-only-schema-versions-the-cloud-speaks`).
+The ledger's events SHALL be the Rust that weir's generator writes from `stores/ledger` of the copy of the published schemas that weir's shell pins, its one version, committed in weir, and weir's check SHALL find them alike.
 
 #### Scenario: The committed Rust
 - **WHEN** weir's check compares the Rust that the generator writes from `stores/ledger` of the pinned copy with the committed files
@@ -20,6 +20,10 @@ The ledger's events SHALL be the Rust that weir's generator writes from `stores/
 #### Scenario: The ledger's events
 - **WHEN** the names of the ledger's events in weir's Rust are read
 - **THEN** they are `DriveAccessGranted`, `DriveAccessRemoved`, `DriveRetired`, `DriveRetirementAsked`, `DriveStarted`, `FirstKeyRegistered`, `HeadWritten`, `HostKeyRegistered`, `HostKeyRevoked`, `LocalDomainJoined`, `LocalDomainMade`, `LocalOwnerKeyRegistered`, `LocalOwnerKeyRevoked`, `MachineKeyRegistered`, `MachineKeyRevoked`, `MemberKeyRegistered`, `MemberKeyRevoked`, `PlainKeyPolicyChanged`, `RoleGranted`, `RoleRemoved`, `TeamMade`, `TeamMemberAdded`, `TeamMemberRemoved`, `TeamRemoved` and `TeamRenamed` of version 1, each once, and no other
+
+### Requirement: The published set lists each version of the ledger that weir speaks
+
+The marks of `stores/ledger` of the pinned copy SHALL list each version of the ledger that weir speaks, beta or stable, until an account outside our own holds data in Boomdrive (`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`). Once such an account holds data, each version that weir speaks SHALL be marked stable (`each-tool-offers-only-schema-versions-the-cloud-speaks`).
 
 #### Scenario: Each spoken version is published
 - **WHEN** weir reads the marks of `stores/ledger` of the pinned copy
