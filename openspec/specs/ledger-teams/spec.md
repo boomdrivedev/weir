@@ -7,7 +7,7 @@ weir reads each team of an account's ledger, and the members of each team at a m
 
 ### Requirement: The ledger's events are the published schema's
 
-The ledger's events SHALL be the Rust that weir's generator writes from `stores/ledger` of the copy of the published schemas that weir's shell pins, its one version, committed in weir, and weir's check SHALL find them alike.
+The ledger's events SHALL be the Rust that weir's generator writes from `stores/ledger` of the copy of the published schemas that weir's shell pins, its one version, committed in weir, and weir's check SHALL find them alike. The copy's marks SHALL list each version of the ledger that weir speaks, beta or stable, until an account outside our own holds data in Boomdrive (`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`). Once such an account holds data, each version that weir speaks SHALL be marked stable (`each-tool-offers-only-schema-versions-the-cloud-speaks`).
 
 #### Scenario: The committed Rust
 - **WHEN** weir's check compares the Rust that the generator writes from `stores/ledger` of the pinned copy with the committed files
@@ -21,9 +21,9 @@ The ledger's events SHALL be the Rust that weir's generator writes from `stores/
 - **WHEN** the names of the ledger's events in weir's Rust are read
 - **THEN** they are `DriveAccessGranted`, `DriveAccessRemoved`, `DriveRetired`, `DriveRetirementAsked`, `DriveStarted`, `FirstKeyRegistered`, `HeadWritten`, `HostKeyRegistered`, `HostKeyRevoked`, `LocalDomainJoined`, `LocalDomainMade`, `LocalOwnerKeyRegistered`, `LocalOwnerKeyRevoked`, `MachineKeyRegistered`, `MachineKeyRevoked`, `MemberKeyRegistered`, `MemberKeyRevoked`, `PlainKeyPolicyChanged`, `RoleGranted`, `RoleRemoved`, `TeamMade`, `TeamMemberAdded`, `TeamMemberRemoved`, `TeamRemoved` and `TeamRenamed` of version 1, each once, and no other
 
-#### Scenario: Each version is stable
+#### Scenario: Each spoken version is published
 - **WHEN** weir reads the marks of `stores/ledger` of the pinned copy
-- **THEN** each version that it holds is marked stable, and weir's check names each one that is not
+- **THEN** they list each version that weir speaks, beta or stable, and weir's check names each one that they do not list
 
 ### Requirement: weir gives the opening of an account's ledger copy
 

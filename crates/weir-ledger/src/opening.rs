@@ -152,10 +152,9 @@ impl OwnCheck for NoCloud {
 /// Rust, the generated builder of the checker of an event, and each
 /// event's maker as the cloud's definition of the ledger names it. A test
 /// holds the names to each event of the pinned copy's `stores/ledger`, and
-/// a test of its own holds that copy's one version to the mark stable in
-/// its `marks.json`
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks,
-/// until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format,
+/// a test of its own holds that copy's `marks.json` to list each version
+/// spoken
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format,
 /// timbers-ledger-is-one-object-for-each-account,
 /// an-event-that-names-its-maker-is-pushed-by-its-maker,
 /// weir-residents-commit-checks-each-event-as-the-cloud-speaks-its-store).

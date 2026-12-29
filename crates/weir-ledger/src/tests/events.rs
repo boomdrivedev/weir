@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use weir_schema::{Form, Mark, Outputs};
+use weir_schema::{Form, Outputs};
 
 use super::{ledger_folder, ledger_schema};
 use crate::events;
@@ -75,21 +75,28 @@ fn the_ledgers_events() {
     );
 }
 
-/// Holds the pin to a set whose every version production speaks: it fails
-/// while the pinned copy marks a version beta, as a bolt may pin it, and so
-/// keeps that pin off `main`
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks).
+/// Each version that weir speaks is one that the pinned copy's
+/// `marks.json` lists, beta or stable: until an account outside our own
+/// holds data, `main` may pin a beta set
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format@f1f4d796bb82).
+/// Once such an account holds data, each version must be marked stable
+/// again (each-tool-offers-only-schema-versions-the-cloud-speaks).
 #[test]
-fn each_version_is_stable() {
-    let unstable: Vec<String> = ledger_schema()
-        .versions
+fn each_spoken_version_is_published() {
+    let schema = ledger_schema();
+    let unlisted: Vec<u32> = events::VERSIONS
         .iter()
-        .filter(|version| version.mark != Some(Mark::Stable))
-        .map(|version| format!("version {}, marked {:?}", version.number, version.mark))
+        .copied()
+        .filter(|spoken| {
+            !schema
+                .versions
+                .iter()
+                .any(|version| version.number == *spoken && version.mark.is_some())
+        })
         .collect();
     assert_eq!(
-        unstable,
-        Vec::<String>::new(),
-        "the pinned copy's stores/ledger holds a version that is not marked stable: `main` takes the pin once production speaks the version"
+        unlisted,
+        Vec::<u32>::new(),
+        "weir speaks a version that the marks of the pinned copy's stores/ledger do not list"
     );
 }

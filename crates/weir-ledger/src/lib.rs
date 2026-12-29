@@ -35,12 +35,12 @@
 //! with the account's id in place of a drive's, the copy's schema of each
 //! event and no table of the ledger's, and the ledger as the cloud speaks
 //! it, each event name of the generated Rust, which a test holds to the
-//! events of the pinned copy, whose versions a test of its own holds to
-//! the mark stable
+//! events of the pinned copy, whose marks a test of its own holds to list
+//! each version that weir speaks
 //! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
-//! each-tool-offers-only-schema-versions-the-cloud-speaks). The tool gives
-//! its build, and `weir-resident` adds the table `build` with the build's
-//! name
+//! until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+//! The tool gives its build, and `weir-resident` adds the table `build`
+//! with the build's name
 //! (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
 //!
 //! [`Ledger::read`] is the one read of a copy. It reads the copy's events
