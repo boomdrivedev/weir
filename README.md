@@ -64,7 +64,7 @@ public, and none knows which tool or host uses it. None keeps state but
 | `deny.toml` | the licenses that leave weir free, which the gate holds each crate and each package the emitter bundles to |
 | `CONTRIBUTING.md` | how a contribution comes in: its license and its sign-off |
 | `.config/timber.toml` | timber's policy for weir: the one component it releases, its three archives, two for Linux and one for macOS, and the task that builds each, the paths that version it, the prefix of its tags, its bump, its signers, the claims a version counts on and the release on GitHub that each version becomes |
-| `.config/sluice.toml` | the gate of `main` and of each bolt: the checks it requires, and for `main` each archive built on the pool on its own system |
+| `.config/sluice.toml` | the gate of `main` and of each bolt: the checks it requires, and for `main` each archive built on the pool on its own system, off since 28 December 2026 until GitHub's jobs can fetch moon's plugins |
 | `crates/weir/dist.sh` | the build of the `weir` command line's archive for one system, Linux or macOS, with the zig and the cargo-zigbuild `.prototools` lists |
 | `.github/workflows/` | sluice's pool, `sluice.yml` and `sluice-pr.yml`, whose run pushes each build's cache entry to timber's store, and `timber.yml`, timber's one workflow, which publishes each landing of `main` by timber's action |
 

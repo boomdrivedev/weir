@@ -145,6 +145,12 @@
 //!   for it
 //!   (a-host-signs-in-to-the-registry-with-its-key-and-a-job-with-githubs-token,
 //!   a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
+//! - The crate signs a host's offer of a terminal's relay, [`relay_offer`],
+//!   by which a page knows the computer that it speaks with. It forms the
+//!   signed bytes from the offer's fields, [`RelayOffer`], and gives the
+//!   host's public key and the signature. The caller makes the relay's key
+//!   and sends the offer; weir sends nothing for it
+//!   (a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach).
 //! - [`check_statement`] checks a host's signed statement of an attach, a
 //!   connect or a sync from its fields, with the first word that its
 //!   caller gives, as a ledger's entry carries it. Its context comes from
@@ -180,6 +186,7 @@ mod make;
 mod origin;
 mod policy;
 mod registry_statement;
+mod relay_offer;
 mod resolve;
 mod runs;
 mod secret;
@@ -225,6 +232,7 @@ pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, K
 pub use make::make_drive;
 pub use origin::{Origin, OriginError};
 pub use registry_statement::{registry_statement, RegistryStatement};
+pub use relay_offer::{relay_offer, RelayOffer, SignedRelayOffer};
 pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
 pub use runs::{Runs, StoreEnd, StoreRun, KEY_READ_FOR};
 pub use secret::{

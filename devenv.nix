@@ -250,6 +250,9 @@ in
   '';
 
   env.WEIR_PUBLISHED_SCHEMAS = "${inputs.schemas}";
+  # moon's maker is titon now, and moon's and proto's plugins come from there: each goes once the pinned tool asks titon by itself.
+  env.MOON_BUILTIN_REGISTRY_NAMESPACE = "titon";
+  env.PROTO_BUILTIN_REGISTRY_NAMESPACE = "titon";
 
   # rustup installs Rust first, with rust-toolchain.toml's components and
   # targets, which proto's own install leaves out. A task, not enterShell, so a

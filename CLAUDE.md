@@ -194,6 +194,8 @@ deneb's `macos-arm64`, and trusts the pool's signer `forge` beside
 `sessions`:
 the pool builds the archives, and its checks job pushes each build's
 cache entry to timber's store by `boomdrivedev/timber-action/push`. The
+three dist tasks are off in every gate since 28 December 2026, until a
+sluice that gives moon's plugins' new address runs in GitHub's jobs. The
 pool names its setup, `proto`, which sluice's action installs.
 `root:release` holds the two policies and the workflows to the spec
 `versioning`, and fails on any other file in the folder, and

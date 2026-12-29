@@ -10,6 +10,11 @@
 //! byte, so their words, the schema's examples among them, are the cloud's
 //! and not weir's own
 //! (weirs-code-names-no-tool-of-the-family-and-no-source@3e9d1926a474).
+//!
+//! It leaves out one more file, `tests/relay-vector.json`, for the same
+//! reason: it is the cloud's example of a relay, copied byte for byte, which
+//! `the_examples_offer` holds to its digest. A copy with other words would no
+//! longer be the example.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -55,6 +60,11 @@ fn this_file() -> PathBuf {
     crate_dir().join("src/tests/names.rs")
 }
 
+/// The copy of the cloud's example of a relay, whose words are the cloud's.
+fn relay_example() -> PathBuf {
+    crate_dir().join("tests/relay-vector.json")
+}
+
 /// Every file under `dir`, but those for which `skip` answers true and
 /// those under a folder for which it does.
 fn walk(dir: &Path, skip: &impl Fn(&Path) -> bool, found: &mut Vec<PathBuf>) {
@@ -72,13 +82,16 @@ fn walk(dir: &Path, skip: &impl Fn(&Path) -> bool, found: &mut Vec<PathBuf>) {
 }
 
 /// The files read for the names of the family's tools, with their text:
-/// each file of the crate but this one and those the generator writes.
+/// each file of the crate but this one, those the generator writes and the
+/// cloud's example of a relay.
 fn read_for_names() -> Vec<(PathBuf, String)> {
-    let (generated, this_file) = (generated(), this_file());
+    let (generated, this_file, example) = (generated(), this_file(), relay_example());
     let mut paths = Vec::new();
     walk(
         crate_dir(),
-        &|path: &Path| generated.iter().any(|folder| path == folder) || path == this_file,
+        &|path: &Path| {
+            generated.iter().any(|folder| path == folder) || path == this_file || path == example
+        },
         &mut paths,
     );
     paths
@@ -98,6 +111,7 @@ fn the_code_names_no_tool_of_the_family() {
         "src/sync_bodies.rs",
         "src/socket.rs",
         "src/registry_statement.rs",
+        "src/relay_offer.rs",
         "src/drives.rs",
         "src/resolve.rs",
         "src/id_key.rs",
@@ -105,6 +119,7 @@ fn the_code_names_no_tool_of_the_family() {
         "src/joins.rs",
         "src/tests/socket.rs",
         "src/tests/registry_statement.rs",
+        "src/tests/relay_offer.rs",
         "src/tests/drives.rs",
         "src/tests/resolve.rs",
         "src/tests/id_key.rs",
@@ -132,7 +147,7 @@ fn the_code_names_no_tool_of_the_family() {
 
 #[test]
 fn the_crates_files_read_for_tool_names() {
-    let (generated, this_file) = (generated(), this_file());
+    let (generated, this_file, example) = (generated(), this_file(), relay_example());
     let mut every = Vec::new();
     walk(crate_dir(), &|_: &Path| false, &mut every);
     for folder in &generated {
@@ -142,10 +157,15 @@ fn the_crates_files_read_for_tool_names() {
             folder.display()
         );
     }
+    assert!(
+        every.contains(&example),
+        "the crate holds no {}",
+        example.display()
+    );
     let under = |path: &PathBuf| generated.iter().any(|folder| path.starts_with(folder));
     let mut outside: Vec<PathBuf> = every
         .into_iter()
-        .filter(|path| !under(path) && *path != this_file)
+        .filter(|path| !under(path) && *path != this_file && *path != example)
         .collect();
     let mut read: Vec<PathBuf> = read_for_names().into_iter().map(|(path, _)| path).collect();
     assert!(
