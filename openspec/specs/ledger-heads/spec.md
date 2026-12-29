@@ -35,7 +35,7 @@ weir SHALL take a head only once its signed note verifies under a verifier that 
 
 ### Requirement: An earlier key opens no head after a later key's
 
-Where a head is signed by a key served after the first, weir SHALL take it only where no head signed by a later key stands before it: none of the `v1.HourlyHeadWritten` among the copy's events up to the head's size, and not the last head taken where it is the smaller. Otherwise the head SHALL not be taken, the last head SHALL stay, and the take SHALL fail, naming both keys. A last head taken by an earlier key SHALL stay the last head.
+Where a head is signed by a key served after the first, weir SHALL take it only where no head signed by a later key stands before it: none of the `v1.HeadWritten` among the copy's events up to the head's size, by the checkpoint's signature and whoever `writtenBy` names, and not the last head taken where it is the smaller. Otherwise the head SHALL not be taken, the last head SHALL stay, and the take SHALL fail, naming both keys. A last head taken by an earlier key SHALL stay the last head.
 
 #### Scenario: A cloud that replaced its key
 - **WHEN** the copy took the head at size 1 by the one key served, the fake cloud then serves a new key before that one, and answers a head at size 2 by the earlier key and then one at size 3 by the new key
@@ -45,8 +45,8 @@ Where a head is signed by a key served after the first, weir SHALL take it only 
 - **WHEN** the copy took the head at size 3 by the new key, and the fake cloud answers a head at size 4 by the earlier key
 - **THEN** no head is taken, the last head stays, and the take fails, naming the earlier key
 
-#### Scenario: An hourly head by the later key
-- **WHEN** the ledger's entry 3 is an hourly head by the later key, and the fake cloud answers a head by the earlier key at size 2 and then one at size 3
+#### Scenario: A store's head by the later key
+- **WHEN** the ledger's entry 3 is a store's head by the later key, and the fake cloud answers a head by the earlier key at size 2 and then one at size 3
 - **THEN** weir takes the head at size 2, and the take of the one at size 3 fails
 
 ### Requirement: A head is checked against the copy's synced events

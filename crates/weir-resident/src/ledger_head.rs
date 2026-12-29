@@ -20,7 +20,7 @@
 //!
 //! The cloud serves its current head key and each earlier one. A head by an
 //! earlier key is taken only where no head signed by a later key stands
-//! before it: neither an hourly head among the events that it covers, nor
+//! before it: neither a store's head among the events that it covers, nor
 //! the last head taken, where that is the smaller. The rule is the tree's
 //! crate's, [`weir_tree::HeadOrder`], and reads no time.
 //!
@@ -79,9 +79,9 @@ use crate::store::{OpenStore, LEDGER_CLASS};
 /// its signed note, byte for byte as the cloud signed it.
 pub const LEDGER_HEAD: &str = "ledger-head";
 
-/// The ledger's event of a store's head as its object in the cloud signed
-/// it, whose `checkpoint` is the head's signed note.
-const HOURLY_HEAD: &str = "v1.HourlyHeadWritten";
+/// The ledger's event of a store's head, whose `checkpoint` is the head's
+/// signed note, whether the store's object in the cloud wrote it or a host.
+const STORE_HEAD: &str = "v1.HeadWritten";
 
 /// A signed head of an account's ledger: its size, its root, and its signed
 /// note as the cloud signed it.
@@ -531,11 +531,12 @@ pub(crate) async fn take_within(
 }
 
 /// Whether `head`, of the copy's origin `origin`, still counts by its key,
-/// or the words why not: [`HeadKeys::order`] over each hourly head among
+/// or the words why not: [`HeadKeys::order`] over each store's head among
 /// the events of `events` that `head` covers, in the ledger's order, then
-/// `last` where it is the smaller, then `head`. An hourly head is read
+/// `last` where it is the smaller, then `head`. A store's head is read
 /// under the origin it names, since a cloud's one key signs the heads of
-/// every store.
+/// every store. Its signature alone says whether the cloud signed it, so
+/// one that a host's key signed ends no key, whoever `writtenBy` names.
 fn still_counts(
     keys: &HeadKeys,
     origin: &str,
@@ -544,11 +545,11 @@ fn still_counts(
     head: &LedgerHead,
 ) -> Result<(), String> {
     let mut order = keys.order();
-    let hourly = events
+    let heads = events
         .iter()
-        .filter(|event| event.number <= head.size && event.name == HOURLY_HEAD)
+        .filter(|event| event.number <= head.size && event.name == STORE_HEAD)
         .filter_map(|event| event.args["checkpoint"].as_str());
-    for note in hourly {
+    for note in heads {
         // One that counts for nothing ends no key.
         let _ = order.next(note, note.lines().next().unwrap_or_default());
     }
