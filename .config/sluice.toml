@@ -42,12 +42,9 @@ require = [
   "#check-static",
   "#check-fast",
   "#check-openspec",
-  # Off since 28 December 2026: GitHub's jobs can't fetch moon's plugins at
-  # their old address. They come back, all together, once a Sluice that gives
-  # the new address runs in those jobs.
-  # "weir:dist-x86_64-linux",
-  # "weir:dist-aarch64-linux",
-  # "weir:dist-aarch64-darwin",
+  "weir:dist-x86_64-linux",
+  "weir:dist-aarch64-linux",
+  "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
