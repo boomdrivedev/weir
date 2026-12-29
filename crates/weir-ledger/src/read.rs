@@ -7,10 +7,12 @@
 //! [`Ledger::read`] takes these steps, each answer of a later step resting
 //! on the earlier:
 //!
-//! 1. A copy with no backend answers that it has none, [`Unread::NoBackend`],
-//!    but for a computer's own ledger, the store of
-//!    [`LOCAL`](crate::LOCAL) whose first entry makes a local domain. Its
-//!    owner's signatures prove its entries, so it is read from its first
+//! 1. A copy with no backend answers that it has none, [`Unread::NoBackend`].
+//!    A computer's own ledger, the store of [`LOCAL`](crate::LOCAL), has none
+//!    either, and [`Ledger::read_local`] reads it, going on from here. Its
+//!    owner's signatures prove its entries, and nothing in them shows that its
+//!    end is there, so the caller says what it knows of the ledger, [`Known`].
+//!    It is read from its first
 //!    entry to its last with no head of a cloud, and any entry that no key
 //!    that stood for the owner there signed refuses the read, naming its
 //!    number, but for a store's head, which a machine's key signs and which
@@ -189,9 +191,16 @@ impl std::error::Error for Behind {}
 #[derive(Debug)]
 pub enum Unread {
     /// The copy has no backend, so it has taken no head and syncs no event
-    /// that a head proves, and it is no computer's own ledger, which its
-    /// owner's signatures would prove.
+    /// that a head proves. [`Ledger::read_local`] reads a computer's own
+    /// ledger, which has none.
     NoBackend {
+        /// The copy's store id.
+        store: String,
+    },
+    /// The copy given to [`Ledger::read_local`] is no computer's own ledger:
+    /// its store is not that of [`LOCAL`](crate::LOCAL), or it syncs with a
+    /// cloud.
+    NotLocal {
         /// The copy's store id.
         store: String,
     },
@@ -260,6 +269,7 @@ impl PartialEq for Unread {
     fn eq(&self, other: &Unread) -> bool {
         match (self, other) {
             (Unread::NoBackend { store: a }, Unread::NoBackend { store: b })
+            | (Unread::NotLocal { store: a }, Unread::NotLocal { store: b })
             | (Unread::NoHead { store: a }, Unread::NoHead { store: b }) => a == b,
             (Unread::Head(a), Unread::Head(b)) => format!("{a:?}") == format!("{b:?}"),
             (Unread::NoDomain { first: a }, Unread::NoDomain { first: b }) => a == b,
@@ -311,6 +321,10 @@ impl fmt::Display for Unread {
             Unread::NoBackend { store } => write!(
                 f,
                 "the ledger's copy `{store}` has no backend, so it has taken no head, and it answers no team, no key and no head"
+            ),
+            Unread::NotLocal { store } => write!(
+                f,
+                "the ledger's copy `{store}` is no computer's own ledger, so this read answers no team, no key and no head"
             ),
             Unread::NoHead { store } => write!(
                 f,
@@ -687,8 +701,27 @@ impl Ledger {
     /// of the ledger whatever schema the tool opened the copy with, and keeps
     /// none after it
     /// (no-crate-keeps-state-or-outlives-its-call).
+    ///
+    /// It reads no computer's own ledger, whose end no head shows:
+    /// [`Ledger::read_local`] does.
     pub fn read(copy: &OpenStore, words: &Words) -> Result<Ledger, Unread> {
         Ledger::read_by(copy, words, &HeldCheckers::new(events::checker))
+    }
+
+    /// The read of a computer's own ledger from its opened store `copy`, the
+    /// store of [`LOCAL`](crate::LOCAL) with no backend, for the one process
+    /// that holds it. The entries are judged as
+    /// [`read_entries`](Ledger::read_entries) judges them, by what the caller
+    /// says in `known`: a store whose last entries are gone, a key's
+    /// revocation among them, reads as whole to a caller that knows nothing.
+    pub fn read_local(copy: &OpenStore, known: &Known, words: &Words) -> Result<Ledger, Unread> {
+        if copy.id() != local::store_id() || *copy.backend() != Backend::None {
+            return Err(Unread::NotLocal {
+                store: copy.id().to_string(),
+            });
+        }
+        let entries = local::entries(copy).map_err(Unread::Head)?;
+        Ledger::read_entries(entries, known, words)
     }
 
     /// The read of a computer's own ledger from `entries`, all of them from
@@ -711,20 +744,9 @@ impl Ledger {
         known: &Known,
         words: &Words,
     ) -> Result<Ledger, Unread> {
-        let checkers = HeldCheckers::new(events::checker);
-        Ledger::local(entries, known, words, &checkers)
-    }
-
-    /// The judgment of a computer's own ledger, whichever way its `entries`
-    /// came.
-    fn local(
-        entries: Vec<weir_tree::Event>,
-        known: &Known,
-        words: &Words,
-        checkers: &HeldCheckers,
-    ) -> Result<Ledger, Unread> {
         let head = local::head_of(&entries, known)?;
-        Ledger::judged(TrustDomain::Local, head, entries, words, checkers)
+        let checkers = HeldCheckers::new(events::checker);
+        Ledger::judged(TrustDomain::Local, head, entries, words, &checkers)
     }
 
     /// [`Ledger::read`], by the checkers that `checkers` hold.
@@ -735,11 +757,7 @@ impl Ledger {
     ) -> Result<Ledger, Unread> {
         let store = copy.id().to_string();
         if *copy.backend() == Backend::None {
-            return match local::entries(copy) {
-                Ok(Some(entries)) => Ledger::local(entries, &Known::Nothing, words, checkers),
-                Ok(None) => Err(Unread::NoBackend { store }),
-                Err(error) => Err(Unread::Head(error)),
-            };
+            return Err(Unread::NoBackend { store });
         }
         match copy.under_ledger_head(words.head()) {
             Ok(Some(under)) => {

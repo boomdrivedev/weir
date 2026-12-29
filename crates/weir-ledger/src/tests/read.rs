@@ -29,7 +29,7 @@ use super::{
     Scene, ACCOUNT, SIGNATURE,
 };
 use crate::events::{self, v1, Event};
-use crate::{schema, spoken, At, Behind, Ledger, Principal, Teams, Unread};
+use crate::{schema, spoken, At, Behind, Known, Ledger, Principal, Teams, Unread};
 use weir_resident::kit::cloud::TOKEN;
 
 /// The ledger as a test commits to it: every event of the pinned copy,
@@ -163,6 +163,9 @@ fn a_synced_copy_with_no_head() {
             }
         );
         assert_nothing(&unread, &[STORE, "behind", "taken no head"]);
+        let unread = Ledger::read_local(&scene.copy, &Known::Nothing, &words())
+            .expect_err("a synced copy is no computer's own ledger");
+        assert_nothing(&unread, &[STORE, "no computer's own ledger"]);
         scene.end().await;
     });
 }

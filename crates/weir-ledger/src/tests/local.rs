@@ -194,15 +194,12 @@ impl Own {
         self.read_with(&words())
     }
 
-    /// The read of the copy with `words`, once the read of its entries gave
-    /// the same judgment, whole. A copy that is no computer's own ledger has
-    /// no second way in.
+    /// The read of the copy with `words` and nothing known, once the read of
+    /// its entries gave the same judgment, whole.
     pub(super) fn read_with(&self, words: &Words) -> Result<Ledger, Unread> {
-        let read = Ledger::read(&self.copy, words);
-        if !matches!(read, Err(Unread::NoBackend { .. })) {
-            let given = Ledger::read_entries(self.entries(), &Known::Nothing, words);
-            assert_eq!(format!("{given:?}"), format!("{read:?}"));
-        }
+        let read = Ledger::read_local(&self.copy, &Known::Nothing, words);
+        let given = Ledger::read_entries(self.entries(), &Known::Nothing, words);
+        assert_eq!(format!("{given:?}"), format!("{read:?}"));
         read
     }
 
@@ -217,11 +214,11 @@ impl Own {
         }
     }
 
-    /// Asserts that the read answers that the copy has no backend, as an
-    /// account's does.
+    /// Asserts that the read of an account's copy answers that this one has
+    /// no backend.
     pub(super) fn has_no_backend(&self) {
         assert_eq!(
-            self.read().expect_err("the ledger is refused"),
+            Ledger::read(&self.copy, &words()).expect_err("the ledger is refused"),
             Unread::NoBackend {
                 store: self.copy.id().to_string()
             }
@@ -329,15 +326,82 @@ fn an_accounts_copy_with_no_cloud() {
                 own.add(name, args).await;
             }
             own.has_no_backend();
+            let unread = Ledger::read_local(&own.copy, &Known::Nothing, &words())
+                .expect_err("an account's copy is refused");
+            let store = own.copy.id().to_string();
+            assert!(unread.to_string().contains(&store), "{unread}");
+            assert_eq!(unread, Unread::NotLocal { store });
             own.end().await;
         }
         // A computer's own store that an account's entry opens, and one that
         // holds none.
         let own = Own::empty(crate::LOCAL).await;
-        own.has_no_backend();
+        let first = |own: &Own| match own.read().expect_err("the ledger is refused") {
+            Unread::NoDomain { first } => first,
+            other => panic!("it is not refused for its first entry: {other:?}"),
+        };
+        assert_eq!(first(&own), None);
         own.add(accounts.0, accounts.1).await;
         own.add(local.0, local.1).await;
+        assert_eq!(first(&own).as_deref(), Some("v1.FirstKeyRegistered"));
+        own.end().await;
+    });
+}
+
+#[test]
+fn an_opened_store_whose_last_entries_are_gone() {
+    runtime().block_on(async {
+        let (a, b) = (plain(1), plain(2));
+        let mut own = Own::made(&a).await;
+        own.register(&b, &a).await;
+        // The ledger that the caller took goes on with the revocation of A,
+        // which the store does not hold.
+        let mut entries = own.entries();
+        entries.push(LogEntry {
+            number: 3,
+            parent: 2,
+            name: "v1.LocalOwnerKeyRevoked".to_string(),
+            args: own.change("owner-revoked", &a, &b),
+            ..entries[1].clone()
+        });
+        let whole =
+            Ledger::read_entries(entries, &Known::Nothing, &words()).expect("the ledger reads");
+        let held = |ledger: &Ledger| ledger.holder(&a.public_key(), At::Head).unwrap().value;
+        assert_eq!(held(&whole).expect("A was held").revoked, Some(3));
+        let last = |ledger: &Ledger| Known::Last {
+            domain: own.owner(),
+            head: ledger.head(),
+        };
+
+        // Nothing in the store shows the cut, so A stands to a caller that
+        // knows no more than the first entry.
+        for known in [Known::Nothing, Known::Domain(own.owner())] {
+            let cut = Ledger::read_local(&own.copy, &known, &words()).expect("the store reads");
+            assert_eq!(held(&cut).expect("A is held").revoked, None);
+            Ledger::read_local(&own.copy, &last(&cut), &words()).expect("the ledger goes on");
+        }
+        let known = last(&whole);
+        assert_eq!(
+            Ledger::read_local(&own.copy, &known, &words()).expect_err("the cut is refused"),
+            Unread::NotFromLast {
+                last: whole.head(),
+                size: 2,
+                root: None
+            }
+        );
+        // The read that asks its caller nothing gives nothing of the store.
         own.has_no_backend();
+
+        // A store with no entry left is no ledger that was never made.
+        let empty = Own::empty(crate::LOCAL).await;
+        assert_eq!(
+            Ledger::read_local(&empty.copy, &known, &words()).expect_err("the loss is refused"),
+            Unread::AnotherDomain {
+                pinned: own.owner(),
+                found: None
+            }
+        );
+        empty.end().await;
         own.end().await;
     });
 }

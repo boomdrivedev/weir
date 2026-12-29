@@ -51,7 +51,7 @@
 //! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took). A
 //! copy with no backend answers that it has none, and one that has taken
 //! no head answers behind. A computer's own ledger, opened as [`LOCAL`], has
-//! no cloud and is read all the same: its first entry makes a local domain,
+//! no cloud, and [`Ledger::read_local`] reads it: its first entry makes a local domain,
 //! and its owner's signatures prove that entry and each later one but a store's
 //! head, or the read is refused, naming the entry. It gives its owner, their keys and each
 //! machine's keys in the forms that an account's ledger gives, and
@@ -60,8 +60,9 @@
 //!
 //! One process holds a computer's own ledger, so every other tool asks that
 //! one for the entries and gives them to [`Ledger::read_entries`], each a
-//! [`LogEntry`], with what it knows of the ledger, [`Known`]. The two ways
-//! in share one judgment
+//! [`LogEntry`]. Nothing in the entries shows that the last of them are
+//! there, so either way the caller says what it knows of the ledger,
+//! [`Known`]. The two ways in share one judgment
 //! (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
 //!
 //! The read stops just before an event that weir's pinned definition lacks,

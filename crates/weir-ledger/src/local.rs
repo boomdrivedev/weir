@@ -18,7 +18,7 @@
 //! The ledger comes in two ways, as an opened store and as the list of
 //! entries that the store's one holder hands over, and one judgment takes
 //! both (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
-//! With a list, the caller says what it knows of the ledger, [`Known`], which
+//! Either way the caller says what it knows of the ledger, [`Known`], which
 //! shows another ledger, and an entry that was cut or changed since its last
 //! read.
 
@@ -36,7 +36,7 @@ use crate::read::{digest_of, Fault, Unread};
 
 /// What a computer's own ledger is opened with in place of an account's id,
 /// through [`opening`](crate::opening), so that its store is `ledger_local`.
-/// The one read reads that store alone without a cloud.
+/// [`Ledger::read_local`](crate::Ledger::read_local) reads that store alone.
 pub const LOCAL: &str = "local";
 
 /// What a caller knows of a computer's own ledger before it reads its entries
@@ -82,19 +82,17 @@ impl Known {
     }
 }
 
-/// The entries of `copy`, which has no backend, where it is a computer's own
-/// ledger, or none: its store is the ledger of [`LOCAL`], and its first entry
-/// makes a local domain. An account's copy is never one, whatever entries it
-/// holds.
-pub(crate) fn entries(copy: &OpenStore) -> Result<Option<Vec<Event>>, HeadError> {
-    if copy.id() != format!("{LEDGER}_{LOCAL}") {
-        return Ok(None);
-    }
-    let events = copy.history().map_err(|error| match error {
+/// The id of the store of a computer's own ledger, that of [`LOCAL`].
+pub(crate) fn store_id() -> String {
+    format!("{LEDGER}_{LOCAL}")
+}
+
+/// Every entry that `copy` holds.
+pub(crate) fn entries(copy: &OpenStore) -> Result<Vec<Event>, HeadError> {
+    copy.history().map_err(|error| match error {
         ReadError::Shut { store } => HeadError::Shut { store },
         ReadError::Log { store, why } => HeadError::Log { store, why },
-    })?;
-    Ok(makes_domain(&events).then_some(events))
+    })
 }
 
 /// Whether the first of `events` makes a local domain.
