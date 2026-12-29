@@ -377,7 +377,7 @@ impl Log {
         let to = &args["to"];
         let id = to.get("team").unwrap_or(&to["member"]);
         let mut lines = vec![
-            "timber-grant/2".to_string(),
+            "timber-grant/1".to_string(),
             "drive-access-removed".to_string(),
             self.domain(),
             text(&args["drive"]),

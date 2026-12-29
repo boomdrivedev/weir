@@ -19,11 +19,7 @@ use crate::events::v1;
 use crate::keys::{message, Entry, KeyFold};
 use crate::plain::Plain;
 use crate::read::Fault;
-use crate::roles::{RoleFold, NAMESPACE};
-
-/// The first line of the message of each entry of a drive's access, which the
-/// ledger's schema fixes. A message of version 1 named no kind.
-const VERSION: &str = "timber-grant/2";
+use crate::roles::{RoleFold, NAMESPACE, VERSION};
 
 /// An entry of a drive's access, as its version's check read it.
 #[derive(Debug, Clone)]
@@ -103,7 +99,7 @@ fn named(to: &v1::Grantee) -> [&str; 2] {
 }
 
 /// The message of a `v1.DriveAccessGranted` in the domain `domain`:
-/// `timber-grant/2`, `drive-access-granted`, the domain, the drive, the kind
+/// `timber-grant/1`, `drive-access-granted`, the domain, the drive, the kind
 /// of whom it names, their id, the role, the previous digest or an empty
 /// line, and the signer.
 pub(crate) fn granted_message(domain: &str, event: &v1::DriveAccessGranted) -> Vec<u8> {
@@ -122,7 +118,7 @@ pub(crate) fn granted_message(domain: &str, event: &v1::DriveAccessGranted) -> V
 }
 
 /// The message of a `v1.DriveAccessRemoved` in the domain `domain`:
-/// `timber-grant/2`, `drive-access-removed`, the domain, the drive, the kind
+/// `timber-grant/1`, `drive-access-removed`, the domain, the drive, the kind
 /// of whom it names, their id, the previous digest and the signer.
 pub(crate) fn removed_message(domain: &str, event: &v1::DriveAccessRemoved) -> Vec<u8> {
     let [is, id] = named(&event.to);

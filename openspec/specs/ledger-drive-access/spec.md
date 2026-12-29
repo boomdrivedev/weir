@@ -15,14 +15,14 @@ weir SHALL read whom a `v1.DriveAccessGranted` or a `v1.DriveAccessRemoved` name
 
 ### Requirement: A drive's access entry is checked as its signer signed it
 
-weir SHALL check the signature of each entry of a drive's access in the namespace `timber-grant`, under a security key or a passkey that stands for its `by` before the entry, over lines that each end in a newline: `timber-grant/2`; `drive-access-granted` or `drive-access-removed`; the domain's digest; the drive; `is` of `to`; the id that `to` names; a grant's role; the previous digest, or an empty line where a grant names none; and `by`.
+weir SHALL check the signature of each entry of a drive's access in the namespace `timber-grant`, under a security key or a passkey that stands for its `by` before the entry, over lines that each end in a newline: `timber-grant/1`; `drive-access-granted` or `drive-access-removed`; the domain's digest; the drive; `is` of `to`; the id that `to` names; a grant's role; the previous digest, or an empty line where a grant names none; and `by`.
 
 #### Scenario: The messages of the examples
 - **WHEN** weir builds the messages of the four examples of `v1.DriveAccessGranted` and the one of `v1.DriveAccessRemoved`, in the account's domain that the shared definitions name
 - **THEN** each equals the text that the cloud's test holds, and each signature verifies over it under the examples' key
 
 #### Scenario: Another message under an example's signature
-- **WHEN** the signature of an example is checked over its lines with no line for `is`, with `timber-grant/1` as the first line, or with another kind in `is`
+- **WHEN** the signature of an example is checked over its lines with no line for `is`, or with another kind in `is`
 - **THEN** it fails
 
 ### Requirement: An entry that names a person as what they are not is passed over

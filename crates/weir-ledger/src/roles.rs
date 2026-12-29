@@ -23,9 +23,9 @@ use crate::read::Fault;
 /// drive's access, which the ledger's schema fixes.
 pub(crate) const NAMESPACE: &str = "timber-grant";
 
-/// The first line of every role event's message, which the ledger's schema
-/// fixes.
-const VERSION: &str = "timber-grant/1";
+/// The first line of the message of every role event and every entry of a
+/// drive's access, which the ledger's schema fixes.
+pub(crate) const VERSION: &str = "timber-grant/1";
 
 /// A role event of the ledger, as its version's check read it.
 #[derive(Debug, Clone)]

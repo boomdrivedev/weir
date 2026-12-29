@@ -23,7 +23,7 @@ const DRIVE: &str = "0bc8f58a-dcdf-80a9-974d-71196d4a35ed";
 /// The owner who signs each of them.
 const OWNER: &str = "mbr-3f2b8c1e-5d4a-4e6b-9c7d-8a1f2e3d4c5b";
 /// The key that signs each of them.
-const KEY: &str = "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINc/DkMYC3AZHDZAETDXRrpkFWthmeBzwsGaD1YzhzfdAAAABHNzaDo=";
+const KEY: &str = "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIDpLtTYS3D2KvhHHljNkvCgsRPmtV6lylWLr9x5f9aINAAAABHNzaDo=";
 
 /// What the messages of the schema's examples hold beside the domain, the
 /// drive and the owner, in the order of the drive's chain, as the cloud's test
@@ -71,11 +71,11 @@ const EXAMPLES: [(&str, &str, &str, &[&str]); 5] = [
     ),
 ];
 
-/// The lines of an example's message with the first line `version` and the
-/// line of the kind `is`, or with no such line.
-fn text(version: &str, is: Option<&str>, example: usize) -> Vec<u8> {
+/// The lines of an example's message with the line of the kind `is`, or with
+/// no such line.
+fn text(is: Option<&str>, example: usize) -> Vec<u8> {
     let (kind, _, id, rest) = EXAMPLES[example];
-    let mut lines = vec![version, kind, DOMAIN, DRIVE];
+    let mut lines = vec!["timber-grant/1", kind, DOMAIN, DRIVE];
     lines.extend(is);
     lines.push(id);
     lines.extend(rest);
@@ -115,7 +115,7 @@ fn the_messages_of_the_examples() {
         let is = EXAMPLES[at].1;
         assert_eq!(
             String::from_utf8_lossy(message),
-            String::from_utf8_lossy(&text("timber-grant/2", Some(is), at)),
+            String::from_utf8_lossy(&text(Some(is), at)),
             "example {at}"
         );
         weir_sign::verify(GRANTS, &key, message, signature)
@@ -129,12 +129,7 @@ fn another_message_under_an_examples_signature() {
     for (at, (_, signature)) in built().iter().enumerate() {
         let is = EXAMPLES[at].1;
         let another = if is == "guest" { "member" } else { "guest" };
-        for message in [
-            text("timber-grant/1", None, at),
-            text("timber-grant/2", None, at),
-            text("timber-grant/1", Some(is), at),
-            text("timber-grant/2", Some(another), at),
-        ] {
+        for message in [text(None, at), text(Some(another), at)] {
             assert!(
                 weir_sign::verify(GRANTS, &key, &message, signature).is_err(),
                 "example {at} verifies over {}",
