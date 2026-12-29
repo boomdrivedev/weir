@@ -1,20 +1,25 @@
-//! The schema's examples of each signed key event, as weir builds their
-//! messages (ledger-keys, "weir builds each key event's message as the
-//! cloud does"): each example of the pinned copy is read through its
-//! version's check, its message built through the fold's own builder in
-//! the domain that its version's shared definitions name, and each
-//! signature and possession verified under the key that it carries.
-
-use std::path::Path;
+//! The schema's examples of each signed event of a key or a role, as weir
+//! builds their messages (ledger-keys, "weir builds each key event's message
+//! as the cloud does", and ledger-roles, "Each signed role event is checked
+//! as the cloud signs it"): each example that the committed Rust holds is read through
+//! its version's check, its message built through the fold's own builder in
+//! the domain that the shared definitions name, and each signature and
+//! possession verified under the key that it carries, a first key's own
+//! signature under the key that its event names.
 
 use serde_json::Value;
+use ssh_key::PublicKey;
 
-use super::ledger_folder;
-use crate::events::Event;
+use super::examples_of;
+use crate::events::{v1, Event};
 use crate::keys::{
-    holds_message, host_revoked_message, machine_registered_message, machine_revoked_message,
-    registered_message, revoked_message, KeyEvent,
+    first_key_message, holds_message, host_revoked_message, machine_registered_message,
+    machine_revoked_message, registered_message, revoked_message, KeyEvent,
 };
+use crate::local::{
+    made_message, owner_holds_message, owner_registered_message, owner_revoked_message, DomainEvent,
+};
+use crate::roles::{granted_message, removed_message, RoleEvent};
 use crate::teams::{change_of, Classed};
 
 /// Each digest `sha256:<64 hex>` that `text` names, in its order, each
@@ -33,105 +38,178 @@ fn digests(text: &str) -> Vec<String> {
     found
 }
 
-/// The JSON of `file` in the pinned copy's `stores/ledger`.
-fn read(folder: &Path, file: &str) -> Value {
-    let text = std::fs::read_to_string(folder.join(file)).expect("the pinned copy's file");
-    serde_json::from_str(&text).expect("a JSON file")
+/// The domains that the shared definitions name, in their order: the
+/// account's, then the local domain of an owner with security keys, then that
+/// of an owner with plain keys.
+fn domains() -> [String; 3] {
+    let shared: Value =
+        serde_json::from_str(v1::SCHEMA.shared.expect("shared definitions")).expect("a JSON file");
+    let mut named = digests(shared["$comment"].as_str().expect("a $comment")).into_iter();
+    std::array::from_fn(|_| named.next().expect("three domains"))
 }
 
-/// The domains that the shared definitions of `version` name: the
-/// account's first, and then a local domain's where it names one.
-fn domains(folder: &Path, version: u32) -> Vec<String> {
-    let shared = read(folder, &format!("v{version}/shared.schema.json"));
-    digests(shared["$comment"].as_str().expect("a $comment"))
-}
-
-/// Verifies `signature` over `message` in `timber-key` under the key that
-/// it carries, naming `what` where it fails.
-fn verifies(what: &str, signature: &str, message: &[u8]) {
+/// Verifies `signature` over `message` in `namespace` under the key that it
+/// carries, naming `what` where it fails.
+fn verifies(what: &str, namespace: &str, signature: &str, message: &[u8]) {
     let key = weir_sign::signing_key(signature).unwrap_or_else(|| panic!("{what} names no key"));
-    weir_sign::verify("timber-key", &key, message, signature)
+    weir_sign::verify(namespace, &key, message, signature)
         .unwrap_or_else(|refusal| panic!("{what} does not verify: {refusal}"));
 }
 
+/// Each example of the event `name`, with the words that name it.
+fn read(name: &str) -> Vec<(String, Classed)> {
+    let examples = examples_of(name);
+    assert!(!examples.is_empty(), "{name} has no example");
+    examples
+        .into_iter()
+        .enumerate()
+        .map(|(at, example)| {
+            let what = format!("{name}'s example {at}");
+            let event = Event::read(name, example)
+                .unwrap_or_else(|refused| panic!("{what} is refused: {refused}"));
+            (what, change_of(event))
+        })
+        .collect()
+}
+
 #[test]
-fn the_schemas_examples() {
-    let folder = ledger_folder();
-    let first = domains(&folder, 1);
-    let second = domains(&folder, 2);
-    assert_eq!(first.len(), 1, "{first:?}");
-    assert_eq!(second.len(), 2, "{second:?}");
-    assert_eq!(second[0], first[0], "version 2's account is version 1's");
-    let (account, local) = (&first[0], &second[1]);
-    let mut checked = 0;
+fn the_schemas_examples_of_keys() {
+    const KEYS: &str = "timber-key";
+    let [account, ..] = domains();
+    let account = &account;
+    let mut unsigned = 0;
     for name in [
+        "v1.FirstKeyRegistered",
         "v1.MemberKeyRegistered",
         "v1.MemberKeyRevoked",
         "v1.HostKeyRevoked",
-        "v2.MachineKeyRegistered",
-        "v2.MachineKeyRevoked",
+        "v1.MachineKeyRegistered",
+        "v1.MachineKeyRevoked",
     ] {
-        let (version, file) = name.split_once('.').unwrap();
-        let schema = read(&folder, &format!("{version}/{file}.schema.json"));
-        let examples = schema["examples"].as_array().expect("examples");
-        assert!(!examples.is_empty(), "{name} has no example");
-        for (at, example) in examples.iter().enumerate() {
-            let what = format!("{name}'s example {at}");
-            let event = Event::read(name, example.clone())
-                .unwrap_or_else(|refused| panic!("{what} is refused: {refused}"));
-            let Classed::Key(event) = change_of(event) else {
+        for (what, event) in read(name) {
+            let Classed::Key(event) = event else {
                 panic!("{what} is no key event");
             };
             match event {
+                KeyEvent::First(first) => match &first.vouched_by {
+                    v1::Voucher::SignIn { .. } => unsigned += 1,
+                    v1::Voucher::Passkey { signature, .. } => {
+                        let key = PublicKey::from_openssh(&first.key.0)
+                            .unwrap_or_else(|error| panic!("{what}'s key does not read: {error}"));
+                        let message = first_key_message(account, &first);
+                        weir_sign::verify(KEYS, &key, &message, &signature.0)
+                            .unwrap_or_else(|refusal| panic!("{what} does not verify: {refusal}"));
+                    }
+                },
                 KeyEvent::MemberRegistered(registered) => {
-                    verifies(
-                        &format!("{what}'s signature"),
-                        &registered.signature.0,
-                        &registered_message(account, &registered),
-                    );
-                    verifies(
-                        &format!("{what}'s possession"),
-                        &registered.possession.0,
-                        &holds_message(&registered),
-                    );
+                    let message = registered_message(account, &registered);
+                    verifies(&what, KEYS, &registered.signature.0, &message);
+                    let holds = holds_message(&registered);
+                    verifies(&what, KEYS, &registered.possession.0, &holds);
                 }
-                KeyEvent::MemberRevoked(revoked) => verifies(
-                    &what,
-                    &revoked.signature.0,
-                    &revoked_message(account, &revoked),
-                ),
+                KeyEvent::MemberRevoked(revoked) => {
+                    let message = revoked_message(account, &revoked);
+                    verifies(&what, KEYS, &revoked.signature.0, &message);
+                }
                 KeyEvent::HostRevoked(revoked) => {
-                    let Some(signature) = &revoked.signature else {
-                        assert!(revoked.by.0.starts_with("test-drives:"), "{what}");
-                        continue;
-                    };
-                    verifies(
-                        &what,
-                        &signature.0,
-                        &host_revoked_message(account, &revoked),
-                    );
+                    let message = host_revoked_message(account, &revoked);
+                    verifies(&what, KEYS, &revoked.removed_by.signature.0, &message);
                 }
                 KeyEvent::MachineRegistered(registered) => {
+                    // A local domain's owner is named by the domain's digest.
                     let domain = if registered.by.0.starts_with("mbr-") {
                         account
                     } else {
-                        local
+                        &registered.by.0
                     };
-                    verifies(
-                        &what,
-                        &registered.signature.0,
-                        &machine_registered_message(domain, &registered),
-                    );
+                    let message = machine_registered_message(domain, &registered);
+                    verifies(&what, KEYS, &registered.signature.0, &message);
                 }
-                KeyEvent::MachineRevoked(revoked) => verifies(
-                    &what,
-                    &revoked.signature.0,
-                    &machine_revoked_message(account, &revoked),
-                ),
+                KeyEvent::MachineRevoked(revoked) => {
+                    let message = machine_revoked_message(account, &revoked);
+                    verifies(&what, KEYS, &revoked.signature.0, &message);
+                }
                 other => panic!("{what} is not of its kind: {other:?}"),
             }
-            checked += 1;
         }
     }
-    assert_eq!(checked, 8, "each signed example");
+    assert_eq!(unsigned, 2, "the first keys that a sign-in vouches for");
+}
+
+#[test]
+fn the_schemas_examples_of_roles() {
+    const GRANTS: &str = "timber-grant";
+    let [account, ..] = domains();
+    let mut unsigned = 0;
+    for name in ["v1.RoleGranted", "v1.RoleRemoved"] {
+        for (what, event) in read(name) {
+            match event {
+                Classed::Role(RoleEvent::Granted(granted)) => match &granted.given_by {
+                    v1::Giver::Membership { .. } => unsigned += 1,
+                    v1::Giver::Member {
+                        member,
+                        previous,
+                        signature,
+                    } => {
+                        let message = granted_message(
+                            &account,
+                            &granted.member.0,
+                            &granted.role.0,
+                            previous.as_deref(),
+                            &member.0,
+                        );
+                        verifies(&what, GRANTS, &signature.0, &message);
+                    }
+                },
+                Classed::Role(RoleEvent::Removed(removed)) => {
+                    let message = removed_message(&account, &removed);
+                    verifies(&what, GRANTS, &removed.signature.0, &message);
+                }
+                other => panic!("{what} is no role event: {other:?}"),
+            }
+        }
+    }
+    assert_eq!(unsigned, 2, "the roles that a membership gives");
+}
+
+/// Each example of a local domain's events, in the domain of the owner whose
+/// key it is: a security key's or a plain key's.
+#[test]
+fn the_schemas_examples_of_a_local_domain() {
+    const KEYS: &str = "timber-key";
+    let [_, touched, plain] = domains();
+    let domain_of = |key: &v1::PersonKey| {
+        if key.0.starts_with("ssh-ed25519 ") {
+            &plain
+        } else {
+            &touched
+        }
+    };
+    for name in [
+        "v1.LocalDomainMade",
+        "v1.LocalOwnerKeyRegistered",
+        "v1.LocalOwnerKeyRevoked",
+    ] {
+        for (what, event) in read(name) {
+            let Classed::Domain(event) = event else {
+                panic!("{what} is no event of a local domain");
+            };
+            match event {
+                DomainEvent::Made(made) => {
+                    verifies(&what, KEYS, &made.signature.0, &made_message(&made));
+                }
+                DomainEvent::Registered(further) => {
+                    let domain = domain_of(&further.key);
+                    let message = owner_registered_message(domain, &further);
+                    verifies(&what, KEYS, &further.signature.0, &message);
+                    let holds = owner_holds_message(domain, &further.key.0);
+                    verifies(&what, KEYS, &further.possession.0, &holds);
+                }
+                DomainEvent::Revoked(revoked) => {
+                    let message = owner_revoked_message(domain_of(&revoked.key), &revoked);
+                    verifies(&what, KEYS, &revoked.signature.0, &message);
+                }
+            }
+        }
+    }
 }

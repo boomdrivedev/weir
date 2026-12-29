@@ -43,6 +43,13 @@
 //! remote through git's credential helpers alone, which its caller sets up
 //! (no-record-of-weirs-holds-a-secret).
 //!
+//! `weir schema publish --starts-over <store>` starts one store over on the
+//! branch of the published set that `--branch` names, and `weir schema compare --starts-over <store>`
+//! says the same and writes nothing; `weir schema compare
+//! --starts-over-file <file> --pin <revision>` passes over a store that a
+//! repository's own file says starts over from that pin
+//! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+//!
 //! `weir attachments copy --from <folder>` copies another folder's
 //! `host.toml` files, each with its keys, into the folder of the host's,
 //! for a host attached before its tools read that folder
@@ -56,6 +63,7 @@
 
 mod attachments;
 mod conform;
+mod starts_over;
 mod version;
 
 use std::io::{self, Write};
@@ -94,11 +102,25 @@ fn usage() -> String {
          hold each version of the stable set <set>, a folder or <repository>@beta or\n      \
          <repository>@stable, to the set in <folder>, where it only grows, naming each\n      \
          that changed other than by growth or went, and listing each growth\n  \
+         weir schema compare --stable <set> --starts-over <store> <folder>\n      \
+         say what weir schema publish --starts-over would do to the set <set>, a folder or\n      \
+         <repository>@<branch>, file by file, and write nothing\n  \
+         weir schema compare --stable <set> --starts-over-file <file> --pin <revision> <folder>\n      \
+         compare as without them, but for each store that <file> says starts over from the\n      \
+         pin <revision>, by a table [[starts-over]] of store and pin; where the pin is\n      \
+         another, the store is held as any other\n  \
          weir schema publish --repository <repository> --branch <beta|stable> --version <version>\n      \
          --index <digest> --asked-by <who> <folder>\n      \
          commit the set in <folder> onto the branch, naming the version and the digest of\n      \
          its index, onto stable only where each stable version only grew and some set of\n      \
          beta held each version\n  \
+         weir schema publish --repository <repository> --branch <branch> --starts-over <store>\n      \
+         --asked-by <who> <folder>\n      \
+         start the store <store>, timber for stores/timber, over on the branch, whichever it\n      \
+         is, with its versions in <folder>, each marked beta where the set there holds a\n      \
+         marks.json: say what goes, changes and comes, then commit it, every other file as it\n      \
+         is; <folder> may hold that store alone, and any other file in it must be as\n      \
+         published; onto stable only where some set of beta held each version\n  \
          weir schema published --repository <repository> --branch <beta|stable> [--json]\n      \
          print the version that the branch's head names, or with --json one JSON object of\n      \
          its version, its index digest, its commit and the commit's time, each null where\n      \
@@ -695,13 +717,26 @@ fn set_branch(name: &str) -> Option<weir_schema::SetBranch> {
 /// standard error, exit 1; a folder it cannot read, a repository it
 /// refuses, or a fetch or a read of the copy that fails, named in one line,
 /// exit 2.
+///
+/// With `--starts-over <store>` it is [`starts_over::say`], and `<set>` may
+/// end with any branch's name. With `--starts-over-file <file>` and `--pin
+/// <revision>`, each store that the file says starts over from that pin is
+/// not compared, where `<folder>` holds a version of it, and a line says so;
+/// an entry of another pin changes nothing, and a line says that too, on
+/// standard error where the compare fails.
 fn schema_compare(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "schema compare";
-    let Some((values, Some(folder))) = set_options(args, &["--stable"], true) else {
+    let options = ["--stable", "--starts-over", "--starts-over-file", "--pin"];
+    let Some((values, Some(folder))) = set_options(args, &options, true) else {
         return Exit::Usage;
     };
-    let [Some(stable)] = values[..] else {
-        return Exit::Usage;
+    let (stable, file) = match values[..] {
+        [Some(stable), None, None, None] => (stable, None),
+        [Some(stable), Some(store), None, None] => {
+            return starts_over::say(stable, store, folder, out, err)
+        }
+        [Some(stable), None, Some(file), Some(pin)] => (stable, Some((file, pin))),
+        _ => return Exit::Usage,
     };
     let not_read = |why: &str, err: &mut dyn Write| {
         let _ = writeln!(err, "weir {command}: {}", why.replace('\n', " "));
@@ -712,9 +747,9 @@ fn schema_compare(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
         Err(error) => return not_read(&error.to_string(), err),
     };
     let held = match stable.rsplit_once('@') {
-        Some((repository, branch @ ("beta" | "stable"))) => {
-            stable_head(repository, branch).map_err(|why| not_read(&why, err))
-        }
+        Some((repository, branch @ ("beta" | "stable"))) => branch_head(repository, branch)
+            .map(|(head, name)| (head.set, name))
+            .map_err(|why| not_read(&why, err)),
         _ => weir_schema::read_set(Path::new(stable))
             .map(|set| (set, stable.to_string()))
             .map_err(|error| not_read(&error.to_string(), err)),
@@ -723,29 +758,43 @@ fn schema_compare(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
         Ok(held) => held,
         Err(exit) => return exit,
     };
-    let compared = weir_schema::compare_sets(&stable, &name, &candidate);
+    let passed_over = match file {
+        Some((file, pin)) => match starts_over::passed_over(file, pin, &stable, &candidate) {
+            Ok(passed_over) => passed_over,
+            Err(why) => return not_read(&why, err),
+        },
+        None => starts_over::PassedOver::default(),
+    };
+    let compared = weir_schema::compare_sets_but(&stable, &name, &candidate, &passed_over.stores);
     if compared.changes.is_empty() {
-        let versions = match compared.versions.len() {
-            0 => "no version".to_string(),
-            1 => "1 version".to_string(),
-            n => format!("{n} versions"),
-        };
+        let versions = versions(compared.versions.len());
         let line = format!(
             "compared {versions} of the stable set {name}, and none changed other than by growth"
         );
         let grown = compared.grown.iter().map(ToString::to_string);
-        return print(command, std::iter::once(line).chain(grown), out, err);
+        let lines = std::iter::once(line).chain(grown).chain(passed_over.lines);
+        return print(command, lines, out, err);
     }
-    for change in &compared.changes {
-        let _ = writeln!(err, "weir {command}: {change}");
+    let changes = compared.changes.iter().map(ToString::to_string);
+    for line in changes.chain(passed_over.lines) {
+        let _ = writeln!(err, "weir {command}: {line}");
     }
     Exit::Failed
+}
+
+/// How many versions, in words.
+fn versions(count: usize) -> String {
+    match count {
+        0 => "no version".to_string(),
+        1 => "1 version".to_string(),
+        n => format!("{n} versions"),
+    }
 }
 
 /// The set at the head of `branch` of `repository`, fetched into a
 /// temporary copy in one call and read there, and its name: the
 /// repository, the branch and the head's commit.
-fn stable_head(repository: &str, branch: &str) -> Result<(weir_schema::Set, String), String> {
+fn branch_head(repository: &str, branch: &str) -> Result<(weir_schema::Head, String), String> {
     let address = repository_address(repository)?;
     let copy = Copy::of(&address)?;
     copy.remote
@@ -753,11 +802,8 @@ fn stable_head(repository: &str, branch: &str) -> Result<(weir_schema::Set, Stri
         .map_err(|failure| fetch_failed(&[branch], &address, &failure))?;
     let head =
         weir_schema::set_at(&copy.remote.branch(branch)).map_err(|error| error.to_string())?;
-    let name = match &head.commit {
-        Some(commit) => format!("{repository}@{branch} at {commit}"),
-        None => format!("{repository}@{branch}, which the remote does not hold"),
-    };
-    Ok((head.set, name))
+    let name = head.named(&format!("{repository}@{branch}"));
+    Ok((head, name))
 }
 
 /// `weir schema publish --repository <repository> --branch <beta|stable>
@@ -775,6 +821,9 @@ fn stable_head(repository: &str, branch: &str) -> Result<(weir_schema::Set, Stri
 /// why the set, the ask or the write was refused, on standard error, exit
 /// 1; a folder it cannot read, a repository it refuses, or a fetch or a
 /// read of the copy that fails, named in one line, exit 2.
+///
+/// With `--starts-over <store>` it is [`starts_over::publish`], onto
+/// whichever branch `--branch` names, and it takes neither `--version` nor `--index`.
 fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let command = "schema publish";
     let options = [
@@ -783,11 +832,16 @@ fn schema_publish(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> Ex
         "--version",
         "--index",
         "--asked-by",
+        "--starts-over",
     ];
     let Some((values, Some(folder))) = set_options(args, &options, true) else {
         return Exit::Usage;
     };
-    let [Some(repository), Some(branch), Some(version), Some(index), Some(who)] = values[..] else {
+    if let [Some(repository), Some(branch), None, None, Some(who), Some(store)] = values[..] {
+        return starts_over::publish(repository, branch, store, who, folder, out, err);
+    }
+    let [Some(repository), Some(branch), Some(version), Some(index), Some(who), None] = values[..]
+    else {
         return Exit::Usage;
     };
     let Some(branch) = set_branch(branch) else {

@@ -5,7 +5,13 @@ pub mod v1;
 pub const VERSIONS: &[u32] = &[1];
 /// The name `v<N>.<Name>` of each event or body, by version and
 /// then by name.
-pub const NAMES: &[&str] = &["v1.LedgerSnapshot", "v1.SnapshotAnswer"];
+pub const NAMES: &[&str] = &[
+    "v1.ConnectedHostsAnswer",
+    "v1.HostFacts",
+    "v1.LedgerSnapshot",
+    "v1.Refusal",
+    "v1.SnapshotAnswer",
+];
 /// The text of each version's files.
 const SCHEMA: &[::weir_instance::Version<'static>] = &[v1::SCHEMA];
 /// Holds `args` to the file of `name`, `v<N>.<Name>`, as weir's one

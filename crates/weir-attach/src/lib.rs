@@ -69,6 +69,9 @@
 //!   absolute path of the tool's folder, the tool's name and the secret's
 //!   name. It is given back under those three parts alone
 //!   (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
+//!   In the macOS keychain it is kept and read through [`Runs`] too, within
+//!   the same limit, [`KEY_READ_FOR`]: past it the call fails, saying that
+//!   the keychain may be locked, and never that no secret is kept.
 //!   No file in the clear, error or debug form holds a byte of one
 //!   (no-record-of-weirs-holds-a-secret).
 //! - The crate makes eight version 7 calls to the cloud's Worker, each
@@ -125,15 +128,16 @@
 //!   same facts.
 //! - The crate makes two more calls at the cloud's other doors, each a `GET`
 //!   at the cloud's origin that the host syncs with, under the sync token
-//!   call's policy: [`tree_head_key`], the read of the cloud's tree-head
-//!   key at `/.well-known/<word>/tree-head-key`, with no credential, and
+//!   call's policy: [`tree_head_keys`], the read of the cloud's tree-head
+//!   keys, the current one and each earlier one, at `/.well-known/<word>/tree-head-key`, with no credential, and
 //!   [`snapshot`], a store's snapshot ask at `/sync/snapshot`, on the
 //!   store's sync token, its answer read as `calls/sync`'s
 //!   `SnapshotAnswer`. The domain of each signed head's origin and the
 //!   word of the key's address are the caller's, as [`HeadWords`]
 //!   (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller).
-//!   weir checks no head here: a caller checks each with the key read and
-//!   the tree's crate, `weir_tree`.
+//!   weir checks no head here: a caller checks each with the keys read and
+//!   the tree's crate, `weir_tree`, whose list holds the rule of where an
+//!   earlier key stops counting.
 //! - The crate builds the signed upgrade for the host's version 1 socket,
 //!   once the host's key is read. The caller opens the socket; weir sends nothing for it.
 //! - The crate forms a host's registry statement, [`registry_statement`],
@@ -217,7 +221,7 @@ pub use error::{Call, CallError, Failure};
 pub use files::{StoreFile, FILES_PER_ASK};
 pub use folder::{FolderError, HostFolder};
 pub use follows::{follow_releases, ComponentReleases, FollowReleases, Head, Move, Notes, Release};
-pub use head_key::{tree_head_key, HeadWords};
+pub use head_key::{tree_head_keys, HeadWords};
 pub use host_facts::{
     change_host_facts, connected_hosts, ConnectedHost, ConnectedHostsAnswer, FactsRefusal,
     HostFacts, HOST_FACTS_BYTES,
@@ -226,14 +230,16 @@ pub use id_key::{
     id_key_store, id_key_store_for, IdKeyError, IdKeyName, IdKeyStore, ID_KEY_SERVICE,
 };
 pub use joins::{forget_joined_id_keys, join_proofs, CannotJoin, DriveJoin};
-pub use key::{key_of, HostKey, KeyError, KeyName, SERVICE};
-pub use keychain::{credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys};
+pub use key::{host_id_of, key_of, HostKey, KeyError, KeyName, SERVICE};
+pub use keychain::{
+    credential_store, credential_store_for, KeyStore, Keychain, KeychainKeys, KeychainSecrets,
+};
 pub use make::make_drive;
 pub use origin::{Origin, OriginError};
 pub use registry_statement::{registry_statement, RegistryStatement};
 pub use relay_offer::{relay_offer, RelayOffer, SignedRelayOffer};
 pub use resolve::{DriveAsk, DriveError, DriveFrom, TakenDrive};
-pub use runs::{Runs, StoreEnd, StoreRun, KEY_READ_FOR};
+pub use runs::{Runs, StoreEnd, StoreInput, StoreRun, KEY_READ_FOR};
 pub use secret::{
     keep_secret_and_read_back, secret_store, secret_store_for, NamePart, Secret, SecretName,
     SecretStore, MOST_SECRET_BYTES,

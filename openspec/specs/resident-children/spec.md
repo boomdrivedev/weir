@@ -75,7 +75,7 @@ Where a resident cancels its stop token, weir SHALL end each child that it owns,
 
 ### Requirement: The tool's limit holds its children
 
-weir SHALL run at most as many children at one time as the limit that the tool gives, the runs that read the host's key apart. A start beyond the limit SHALL wait until a child ends, until the call's own limit passes, or until the stop token is cancelled.
+weir SHALL run at most as many children at one time as the limit that the tool gives, the runs that read the host's key, and on macOS keep or read a tool's secret, apart. A start beyond the limit SHALL wait until a child ends, until the call's own limit passes, or until the stop token is cancelled.
 
 #### Scenario: A third child under a limit of two
 - **WHEN** a tool with a limit of 2 starts three children that each wait for a word on their input
@@ -243,7 +243,7 @@ A wait of a process with no runtime on a child that it started SHALL take the ca
 
 ### Requirement: The run of a credential's read takes no place
 
-weir SHALL run a child that reads the host's key beside the tool's limit on its children: the run SHALL wait for no place and SHALL take none, so that a tool whose children fill its limit still reads its key. The run SHALL have its group, its record, its limit, its halt and its end at the stop, as each child has.
+weir SHALL run a child that reads the host's key, or that on macOS keeps or reads a tool's secret, beside the tool's limit on its children: the run SHALL wait for no place and SHALL take none, so that a tool whose children fill its limit still reads its key. The run SHALL have its group, its record, its limit, its halt and its end at the stop, as each child has.
 
 #### Scenario: A key read while every place is taken
 - **WHEN** a tool with a limit of one child runs one, and reads its key

@@ -6,17 +6,23 @@
 //! A tool takes the head of an open copy of its account's ledger, the
 //! store [`LEDGER`](crate::store::LEDGER) whose backend is the cloud's
 //! object, through [`OpenStore::take_ledger_head`]. The take reads the last
-//! head it took, kept in the copy's folder; reads the cloud's head key and
+//! head it took, kept in the copy's folder; reads the cloud's head keys and
 //! asks the ledger's snapshot at the copy's cloud origin, on a sync token
 //! from the copy's own source by the rule of each upgrade; and checks the snapshot's checkpoint before the
 //! copy: its signed note verifies under the verifier that weir makes from
-//! the head's origin and the key served, its origin is the copy's,
+//! the head's origin and a key served, its origin is the copy's,
 //! `<domain>/Ledger/<store id>`, and its size is the snapshot's event
 //! (each-stores-log-is-proved-by-a-hash-tree). No call or setting takes a
 //! head unchecked. It then waits, for the shorter of the tool's bound and
 //! what is left of the take's limit, for the copy's leader to hold the
 //! object's events up to the larger of the two heads' sizes, reads the copy's synced events in the log's order, with no event
 //! of the host's own that waits to go, and judges the head.
+//!
+//! The cloud serves its current head key and each earlier one. A head by an
+//! earlier key is taken only where no head signed by a later key stands
+//! before it: neither a store's head among the events that it covers, nor
+//! the last head taken, where that is the smaller. The rule is the tree's
+//! crate's, [`weir_tree::HeadOrder`], and reads no time.
 //!
 //! The take's three calls and its wait for the copy are one wait to its
 //! client, so they run as one group, to one limit, weir-bounded's
@@ -33,8 +39,8 @@
 //! each root that the copy's events do not give. It computes the roots
 //! with the tree's crate, `weir_tree`, and never with a tree of its own
 //! (a-capability-is-built-once-in-the-context-responsible-for-it). The last
-//! head's signature is not checked again: it was checked when it was
-//! taken.
+//! head's signature was checked when it was taken: a take reads it again
+//! only to know its key's place, and fails for none of it.
 //!
 //! A tool reads the last head taken through [`OpenStore::ledger_head`],
 //! from the copy's folder as the take reads it, and the copy's synced
@@ -62,9 +68,9 @@ use std::time::Duration;
 
 use time::OffsetDateTime;
 use tokio::time::{sleep, Instant};
-use weir_attach::{snapshot, tree_head_key, CallError, HeadWords};
+use weir_attach::{snapshot, tree_head_keys, CallError, HeadWords};
 use weir_bounded::{grouped, Stopped, TRY_FOR};
-use weir_tree::{read_head, Event, TreeHash};
+use weir_tree::{read_head, Event, HeadKeys, TreeHash};
 
 use crate::restored::roots_of;
 use crate::store::{OpenStore, LEDGER_CLASS};
@@ -72,6 +78,10 @@ use crate::store::{OpenStore, LEDGER_CLASS};
 /// The file in the ledger copy's folder that keeps the last head taken:
 /// its signed note, byte for byte as the cloud signed it.
 pub const LEDGER_HEAD: &str = "ledger-head";
+
+/// The ledger's event of a store's head, whose `checkpoint` is the head's
+/// signed note, whether the store's object in the cloud wrote it or a host.
+const STORE_HEAD: &str = "v1.HeadWritten";
 
 /// A signed head of an account's ledger: its size, its root, and its signed
 /// note as the cloud signed it.
@@ -221,8 +231,9 @@ pub enum HeadError {
         limit: Duration,
     },
     /// The head that the cloud answered is not checked: its signed note
-    /// does not verify under the key served, its origin is not the
-    /// copy's, or its size is not its snapshot's event. No head was taken,
+    /// does not verify under a key served, a later key's head stands
+    /// before it, its origin is not the copy's, or its size is not its
+    /// snapshot's event. No head was taken,
     /// and the last head stays.
     NotChecked {
         /// The store's id.
@@ -230,7 +241,7 @@ pub enum HeadError {
         /// Why it is not checked.
         why: String,
     },
-    /// The read of the cloud's head key, the ask of a sync token or the
+    /// The read of the cloud's head keys, the ask of a sync token or the
     /// snapshot ask failed, so no head was taken and none refused. Boxed,
     /// so that a take's answer stays small.
     Call(Box<CallError>),
@@ -428,14 +439,14 @@ pub(crate) async fn take_within(
     // The last head taken, read before any call.
     let last = kept_head(store.folder(), &origin)?;
 
-    // The key and the snapshot, at the copy's cloud origin.
+    // The keys and the snapshot, at the copy's cloud origin.
     let calls = async {
-        let key = tree_head_key(side.origin, words, side.halt).await?;
+        let keys = tree_head_keys(side.origin, words, side.halt).await?;
         let token = side.source.token(&id, side.halt).await?;
         let answered = snapshot(side.origin, &token, side.halt).await?;
-        Ok::<_, CallError>((key, answered))
+        Ok::<_, CallError>((keys, answered))
     };
-    let (key, answered) = match grouped(calls, sleep(limit), side.halt).await {
+    let (keys, answered) = match grouped(calls, sleep(limit), side.halt).await {
         Ok(answered) => answered.map_err(|error| HeadError::Call(Box::new(error)))?,
         Err(Stopped::AtLimit) => return Err(HeadError::AtLimit { store: id, limit }),
         Err(Stopped::Halted) => return Err(HeadError::Shut { store: id }),
@@ -456,16 +467,10 @@ pub(crate) async fn take_within(
             "its origin is {named}, not the copy's {origin}"
         )));
     }
-    let read = read_head(note, &origin, &[key]);
-    let (Some(size), Some(root)) = (read.size, read.root) else {
-        let why = read.signed.err().unwrap_or_default();
-        return Err(not_checked(format!("it does not read as a head: {why}")));
-    };
-    if let Err(why) = read.signed {
-        return Err(not_checked(format!(
-            "its signature does not check under the key served: {why}"
-        )));
-    }
+    let signed = keys
+        .read(note, &origin)
+        .map_err(|why| not_checked(format!("it does not check under the keys served: {why}")))?;
+    let (size, root) = (signed.size, signed.root);
     if size != answered.event() {
         return Err(not_checked(format!(
             "its size is {size}, and its snapshot's event is {}",
@@ -498,6 +503,10 @@ pub(crate) async fn take_within(
         crate::store::ReadError::Log { store, why } => HeadError::Log { store, why },
     })?;
 
+    if signed.key != keys.current() {
+        still_counts(&keys, &origin, &events, last.as_ref(), &head).map_err(not_checked)?;
+    }
+
     match judged(&events, last.as_ref().map(LedgerHead::at), head.at()) {
         Judged::Taken => {
             keep_head(store.folder(), &head)?;
@@ -519,6 +528,35 @@ pub(crate) async fn take_within(
             Err(HeadError::Refused(Box::new(refusal)))
         }
     }
+}
+
+/// Whether `head`, of the copy's origin `origin`, still counts by its key,
+/// or the words why not: [`HeadKeys::order`] over each store's head among
+/// the events of `events` that `head` covers, in the ledger's order, then
+/// `last` where it is the smaller, then `head`. A store's head is read
+/// under the origin it names, since a cloud's one key signs the heads of
+/// every store. Its signature alone says whether the cloud signed it, so
+/// one that a host's key signed ends no key, whoever `writtenBy` names.
+fn still_counts(
+    keys: &HeadKeys,
+    origin: &str,
+    events: &[Event],
+    last: Option<&LedgerHead>,
+    head: &LedgerHead,
+) -> Result<(), String> {
+    let mut order = keys.order();
+    let heads = events
+        .iter()
+        .filter(|event| event.number <= head.size && event.name == STORE_HEAD)
+        .filter_map(|event| event.args["checkpoint"].as_str());
+    for note in heads {
+        // One that counts for nothing ends no key.
+        let _ = order.next(note, note.lines().next().unwrap_or_default());
+    }
+    if let Some(last) = last.filter(|last| last.size < head.size) {
+        let _ = order.next(&last.note, origin);
+    }
+    order.next(&head.note, origin).map(drop)
 }
 
 /// The last head that `store` took, as [`OpenStore::ledger_head`] gives

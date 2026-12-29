@@ -68,6 +68,30 @@ fn events_read_by_name() {
     });
 }
 
+/// tool-stores, "A tool reads its store's whole history".
+#[test]
+fn the_history_of_a_store_with_no_backend() {
+    let state = tempfile::tempdir().unwrap();
+    runtime().block_on(async {
+        let tasks = TaskTracker::new();
+        let store = notes(state.path(), &tasks).await;
+        store
+            .commit(vec![written(NOTE_1, "Milk."), written(NOTE_2, "Bread.")])
+            .await
+            .unwrap();
+        let read = store.history().unwrap();
+        let placed: Vec<(u64, u64, &str)> = read
+            .iter()
+            .map(|event| {
+                let id = event.args["id"].as_str().expect("an id");
+                (event.number, event.parent, id)
+            })
+            .collect();
+        assert_eq!(placed, [(1, 0, NOTE_1), (2, 1, NOTE_2)]);
+        store.shut().await.unwrap();
+    });
+}
+
 #[test]
 fn a_long_log() {
     let state = tempfile::tempdir().unwrap();

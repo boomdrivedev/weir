@@ -111,7 +111,7 @@ The store's end SHALL wait at most 5 seconds for LiveStore to let the store's da
 
 ### Requirement: A tool opens its store with the store as the cloud speaks it
 
-A tool SHALL give, with its store's schema, the store as the cloud speaks it: the name `v<N>.<Name>` of each event that the cloud speaks, the store's builder of the checker of an event's version, and the field of each event that names its maker. weir SHALL check each commit to the store against it, and SHALL open no store without it.
+A tool SHALL give, with its store's schema, the store as the cloud speaks it: the name `v<N>.<Name>` of each event that the cloud speaks, the store's builder of the checker of an event's version, and the field of each event that names its maker, a field within a field by both names with a dot between. weir SHALL check each commit to the store against it, and SHALL open no store without it.
 
 #### Scenario: The test store as the cloud speaks it
 - **WHEN** a tool opens the test store with each event name of its generated Rust as spoken and the test store's generated builder of checkers, and commits `v1.NoteWritten` with the id `note-0a1b2c3d` and the text `Milk.`
@@ -196,6 +196,14 @@ An open store SHALL give each event of its log whose name is one that its tool a
 #### Scenario: A store that is shut
 - **WHEN** a tool shuts `notes_local` and then asks it for `v1.NoteWritten`
 - **THEN** the read is refused, naming `notes_local`
+
+### Requirement: A tool reads its store's whole history
+
+An open store SHALL give its history, the events that its head counts, in the log's order, each with its number, its parent's, its name, its arguments, and the client and session that wrote it. A store with no backend SHALL give every event of its log. A store that is shut SHALL refuse the read, naming the store.
+
+#### Scenario: The history of a store with no backend
+- **WHEN** a tool commits `v1.NoteWritten` of `note-1` and of `note-2` to `notes_local`, and asks for its history
+- **THEN** it reads the two events, numbered 1 and 2, whose parents are 0 and 1
 
 ### Requirement: A tool gives its build at each opening of a store
 

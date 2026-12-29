@@ -55,7 +55,7 @@ When weir keeps a secret, it SHALL read the secret back from the store, and refu
 
 ### Requirement: On macOS a secret is kept and read through /usr/bin/security alone
 
-On macOS, weir SHALL keep and read a secret only by running `/usr/bin/security`, waited on to its end. The keychain item SHALL hold the secret in standard base64 with padding. weir SHALL pass the secret to `security` on its standard input, through `security -i`, and never on a command line. No file in the clear SHALL hold the secret.
+On macOS, weir SHALL keep and read a secret only by running `/usr/bin/security` through the child call that its caller gives, as a read of the host's key is run, and SHALL start no process of its own for either. The keychain item SHALL hold the secret in standard base64 with padding. weir SHALL pass the secret to `security` on its standard input, through `security -i`, and never on a command line. No file in the clear SHALL hold the secret.
 
 #### Scenario: A secret kept and read back
 - **WHEN** weir keeps a secret in a keychain made for the test, and reads the secret of the same three parts from it
@@ -68,6 +68,30 @@ On macOS, weir SHALL keep and read a secret only by running `/usr/bin/security`,
 #### Scenario: The secret on no command line
 - **WHEN** weir forms the run of `security` that keeps a secret
 - **THEN** its command line holds no byte of the secret, as its bytes, in hex or in base64, and its standard input holds the secret in base64
+
+### Requirement: On macOS a keep and a read of a secret end at their limit
+
+On macOS, each run that keeps a secret, reads it back or reads it SHALL end at the limit of a run for a read of the host's key, 10 seconds, its start included, or at its caller's halt. At either the run's whole group SHALL be ended and its process waited for, so that none is left.
+
+#### Scenario: The process of a run past its limit
+- **WHEN** a `security` that keeps or reads a secret never ends, and 10 seconds pass
+- **THEN** its process is gone
+
+### Requirement: A keychain that does not answer is never read as no secret
+
+On macOS, a run past its limit SHALL fail with an error of its own, which names the run and the limit and says that the keychain did not answer and may be locked. It SHALL never answer that no secret is kept. Where a keep or its read back passed the limit, the error SHALL say that the secret may have been kept or not.
+
+#### Scenario: A read that the keychain does not answer
+- **WHEN** a read's `security` never ends, and 10 seconds pass
+- **THEN** the read fails, naming `security find-generic-password` and `10s` and saying that the keychain may be locked
+
+#### Scenario: A keep that the keychain does not answer
+- **WHEN** a keep's `security` never ends, and 10 seconds pass
+- **THEN** the keep fails, saying that the keychain may be locked and that the secret may have been kept or not, and no read back is run
+
+#### Scenario: A read back that the keychain does not answer
+- **WHEN** a keep ends well and its read back passes its limit
+- **THEN** the keep fails, saying that the secret may have been kept or not
 
 ### Requirement: On macOS each line that security reads holds 4096 bytes or fewer
 

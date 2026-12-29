@@ -1,38 +1,35 @@
 //! Each principal's keys, read from the key events under the copy's head
 //! and checked again as every copy checks them (ledger-keys): the digests
 //! of a copy, the keys and holders at entries, the rule of the pure fold
-//! of key steps as one property test, and each refusal of an event that
+//! of key steps and settings as one property test, and each refusal of an event that
 //! does not fold (a-rule-over-every-input-is-one-property-test).
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine as _;
-use ed25519_dalek::{Signer as _, SigningKey};
+use ed25519_dalek::SigningKey;
 use proptest::prelude::*;
-use serde_json::json;
-use ssh_key::public::{Ed25519PublicKey, KeyData};
+use ssh_key::public::KeyData;
 use ssh_key::PublicKey;
 
 use serde_json::Value;
 
-use super::log::{host, line, line_of, person, plain, Log, CODE, NAMESPACE};
+use super::log::{host, host_key_args, host_line, host_seed, line, person, plain, Log, NAMESPACE};
 use super::{at, made, member, runtime, team};
 use crate::keys::{Change, Keys, Step};
-use crate::{At, Fault, Held, Part, Principal, StandingKey, Unread};
+use crate::{At, Fault, Held, Part, PlainKeys, Principal, StandingKey, Unread};
 
 /// The member `m<n>` as a principal.
-fn m(n: u32) -> Principal {
+pub(super) fn m(n: u32) -> Principal {
     Principal::Member(member(n))
 }
 
 /// Each of `keys` by its key data and its registration's entry.
-fn standing(keys: &[StandingKey]) -> Vec<(KeyData, u64)> {
+pub(super) fn standing(keys: &[StandingKey]) -> Vec<(KeyData, u64)> {
     keys.iter()
         .map(|standing| (standing.key.key_data().clone(), standing.registered))
         .collect()
 }
 
 /// The key data of `key`.
-fn data(key: &PublicKey) -> KeyData {
+pub(super) fn data(key: &PublicKey) -> KeyData {
     key.key_data().clone()
 }
 
@@ -104,6 +101,7 @@ fn holders_of_the_keys_at_entries() {
                 principal: m(1),
                 registered: 3,
                 revoked: None,
+                forbidden: false,
             })
         );
         assert_eq!(
@@ -112,6 +110,7 @@ fn holders_of_the_keys_at_entries() {
                 principal: m(1),
                 registered: 1,
                 revoked: Some(6),
+                forbidden: false,
             })
         );
         let never = person(9).public_key();
@@ -120,25 +119,33 @@ fn holders_of_the_keys_at_entries() {
     });
 }
 
-/// A drawn key step: its principal, its key and whether it revokes.
+/// A drawn step of the pure fold.
 #[derive(Debug, Clone)]
-struct Drawn {
-    principal: usize,
-    key: u8,
-    revokes: bool,
+enum Drawn {
+    /// A key step: its principal, its key and whether it revokes.
+    Key {
+        principal: usize,
+        key: u8,
+        revokes: bool,
+    },
+    /// A setting of plain keys, and whether it allows them.
+    Setting { allowed: bool },
 }
 
 fn drawn() -> impl Strategy<Value = Drawn> {
-    (0usize..3, 1u8..=4, proptest::bool::weighted(0.4)).prop_map(|(principal, key, revokes)| {
-        Drawn {
-            principal,
-            key,
-            revokes,
-        }
-    })
+    prop_oneof![
+        3 => (0usize..3, 1u8..=4, proptest::bool::weighted(0.4)).prop_map(
+            |(principal, key, revokes)| Drawn::Key {
+                principal,
+                key,
+                revokes,
+            }
+        ),
+        1 => any::<bool>().prop_map(|allowed| Drawn::Setting { allowed }),
+    ]
 }
 
-/// The principals that the property's steps draw from.
+/// The principals that the property's steps draw from, the member first.
 fn principals() -> [Principal; 3] {
     [
         m(1),
@@ -147,53 +154,98 @@ fn principals() -> [Principal; 3] {
     ]
 }
 
+/// The place of the member in [`principals`].
+const MEMBER: usize = 0;
+
+/// Whether the property's key `seed` is a plain key: 1 and 2 are, and 3 and
+/// 4 are security keys.
+fn is_plain(seed: u8) -> bool {
+    seed <= 2
+}
+
+/// The property's key `seed`.
+fn drawn_key(seed: u8) -> PublicKey {
+    if is_plain(seed) {
+        plain(seed).public_key()
+    } else {
+        person(seed).public_key()
+    }
+}
+
+/// The last of `settings`, each its entry and whether it allows plain keys,
+/// that comes before `entry`.
+fn setting_before(settings: &[(u64, bool)], entry: u64) -> PlainKeys {
+    match settings.iter().filter(|(at, _)| *at < entry).max() {
+        Some((at, true)) => PlainKeys::Allowed { entry: *at },
+        Some((at, false)) => PlainKeys::Forbidden { entry: Some(*at) },
+        None => PlainKeys::Forbidden { entry: None },
+    }
+}
+
 proptest! {
-    /// For every sequence of key steps, the fold refuses exactly a
-    /// registration of a key that it took before and a revocation of a key
-    /// that does not stand for its principal, and of the steps that it
-    /// takes, a key stands for its principal at an entry exactly where its
-    /// registration comes before the entry and no revocation of it does,
-    /// and its holder is the principal of its registration before the
-    /// entry, with its revocation before the entry.
+    /// For every sequence of key steps and settings, the fold refuses
+    /// exactly a registration of a key that it took before, a registration
+    /// of a member's plain key where the last setting before it is not
+    /// `allowed`, and a revocation of a key that does not stand for its
+    /// principal. Of the steps that it takes, a key stands for its principal
+    /// at an entry exactly where its registration comes before the entry and
+    /// no revocation of it does, its holder is the principal of its
+    /// registration before the entry, with its revocation before the entry,
+    /// and each is forbidden exactly where it is a member's plain key and
+    /// the last setting before the entry is not `allowed`.
     #[test]
-    fn any_sequence_of_key_events(steps in proptest::collection::vec(drawn(), 0..16)) {
+    fn any_sequence_of_keys_and_settings(steps in proptest::collection::vec(drawn(), 0..16)) {
         let principals = principals();
-        let key = |seed: u8| plain(seed).public_key();
         let mut keys = Keys::default();
-        // Each step taken: its entry, its principal, its key and whether it
-        // revokes.
+        // Each key step taken: its entry, its principal, its key and whether
+        // it revokes.
         let mut taken: Vec<(u64, usize, u8, bool)> = Vec::new();
+        // Each setting: its entry and whether it allows plain keys.
+        let mut settings: Vec<(u64, bool)> = Vec::new();
         for (at, step) in steps.iter().enumerate() {
             let entry = at as u64 + 1;
+            let (of, seed, revokes) = match step {
+                Drawn::Setting { allowed } => {
+                    keys.set(entry, *allowed);
+                    settings.push((entry, *allowed));
+                    continue;
+                }
+                Drawn::Key { principal, key, revokes } => (*principal, *key, *revokes),
+            };
             let registered = taken
                 .iter()
-                .find(|(_, _, of, revokes)| *of == step.key && !revokes);
-            let revoked = taken.iter().any(|(_, _, of, revokes)| *of == step.key && *revokes);
-            let refused_by_rule = if step.revokes {
-                !matches!(registered, Some((_, principal, _, _)) if *principal == step.principal)
-                    || revoked
+                .find(|(_, _, key, revokes)| *key == seed && !revokes);
+            let revoked = taken.iter().any(|(_, _, key, revokes)| *key == seed && *revokes);
+            let allowed = matches!(setting_before(&settings, entry), PlainKeys::Allowed { .. });
+            let refused_by_rule = if revokes {
+                !matches!(registered, Some((_, principal, _, _)) if *principal == of) || revoked
             } else {
-                registered.is_some()
+                registered.is_some() || (of == MEMBER && is_plain(seed) && !allowed)
             };
-            let change = if step.revokes {
+            let change = if revokes {
                 Change::Revoked
             } else {
                 Change::Registered { credential: None }
             };
             let folded = keys.step(Step {
                 entry,
-                principal: principals[step.principal].clone(),
-                key: key(step.key),
+                principal: principals[of].clone(),
+                key: drawn_key(seed),
                 change,
             });
             prop_assert_eq!(folded.is_err(), refused_by_rule, "step {}: {:?}", entry, step);
             if folded.is_ok() {
-                taken.push((entry, step.principal, step.key, step.revokes));
+                taken.push((entry, of, seed, revokes));
             }
         }
         for entry in 0..=steps.len() as u64 + 1 {
+            let setting = setting_before(&settings, entry);
+            prop_assert_eq!(keys.plain_keys(entry), setting);
+            let forbids = |of: usize, seed: u8| {
+                of == MEMBER && is_plain(seed) && !matches!(setting, PlainKeys::Allowed { .. })
+            };
             for (of, principal) in principals.iter().enumerate() {
-                let expected: Vec<(KeyData, u64)> = taken
+                let expected: Vec<StandingKey> = taken
                     .iter()
                     .filter(|(at, by, _, revokes)| *at < entry && *by == of && !revokes)
                     .filter(|(_, _, seed, _)| {
@@ -201,9 +253,14 @@ proptest! {
                             *revokes && *at < entry && *by == of && other == seed
                         })
                     })
-                    .map(|(at, _, seed, _)| (data(&key(*seed)), *at))
+                    .map(|(at, _, seed, _)| StandingKey {
+                        key: drawn_key(*seed),
+                        registered: *at,
+                        credential: None,
+                        forbidden: forbids(of, *seed),
+                    })
                     .collect();
-                prop_assert_eq!(standing(&keys.standing(principal, entry)), expected);
+                prop_assert_eq!(keys.standing(principal, entry), expected);
             }
             for seed in 1..=4u8 {
                 let registration = taken
@@ -216,8 +273,9 @@ proptest! {
                         .iter()
                         .find(|(at, _, of, revokes)| *of == seed && *revokes && *at < entry)
                         .map(|(at, _, _, _)| *at),
+                    forbidden: forbids(*by, seed),
                 });
-                prop_assert_eq!(keys.holder(&data(&key(seed)), entry), expected);
+                prop_assert_eq!(keys.holder(&data(&drawn_key(seed)), entry), expected);
             }
         }
     }
@@ -241,7 +299,7 @@ fn a_key_line_is_compared_by_its_key() {
 }
 
 /// The refusal of the read of a copy that took the head over `log`.
-async fn refusal(log: &Log) -> Unread {
+pub(super) async fn refusal(log: &Log) -> Unread {
     let scene = log.taken().await;
     let unread = scene.read().expect_err("the copy is refused whole");
     scene.end().await;
@@ -270,7 +328,7 @@ fn assert_entry(unread: &Unread, number: i64, event: &str, why: &Fault, named: &
     }
 }
 
-/// A `v3.TeamMade` of `release`, so that a refusal is seen to take the
+/// A `v1.TeamMade` of `release`, so that a refusal is seen to take the
 /// teams too.
 fn release() -> Value {
     made(&team(1), "release", &at("09:00"))
@@ -282,7 +340,7 @@ fn a_wrong_previous() {
         let (a, b) = (person(1), person(2));
         let mut log = Log::new();
         log.first_key(&member(1), &a);
-        log.push("v3.TeamMade", release());
+        log.push("v1.TeamMade", release());
         let (first, other) = (log.digest(1), log.digest(2));
         log.set_last(&member(1), &other);
         assert_eq!(log.member_key(&member(1), &b, &a), 3);
@@ -388,7 +446,7 @@ fn a_head_that_is_not_its_entrys_digest() {
         let mut args = log.machine_key_args("deploy", &plain(2), 2, &member(1), &a);
         let wrong = log.digest(1);
         args["head"] = Value::from(wrong.clone());
-        assert_eq!(log.push_key("deploy", "v2.MachineKeyRegistered", args), 3);
+        assert_eq!(log.push_key("deploy", "v1.MachineKeyRegistered", args), 3);
         let unread = refusal(&log).await;
         let why = Fault::MachineHead {
             size: 2,
@@ -397,7 +455,7 @@ fn a_head_that_is_not_its_entrys_digest() {
         assert_entry(
             &unread,
             3,
-            "v2.MachineKeyRegistered",
+            "v1.MachineKeyRegistered",
             &why,
             &["size 2", &wrong],
         );
@@ -413,19 +471,19 @@ fn a_size_that_does_not_come_before_its_event() {
         log.nothing();
         let mut args = log.machine_key_args("deploy", &plain(2), 2, &member(1), &a);
         args["size"] = Value::from(3);
-        assert_eq!(log.push_key("deploy", "v2.MachineKeyRegistered", args), 3);
+        assert_eq!(log.push_key("deploy", "v1.MachineKeyRegistered", args), 3);
         let unread = refusal(&log).await;
         let why = Fault::MachineHead {
             size: 3,
             head: log.digest(2),
         };
-        assert_entry(&unread, 3, "v2.MachineKeyRegistered", &why, &["size 3"]);
+        assert_entry(&unread, 3, "v1.MachineKeyRegistered", &why, &["size 3"]);
     });
 }
 
 /// The fault of `unread`, which refuses the entry `number` of `event`, and
 /// its words, which name the entry and the event.
-fn fault_at(unread: &Unread, number: i64, event: &str) -> (Fault, String) {
+pub(super) fn fault_at(unread: &Unread, number: i64, event: &str) -> (Fault, String) {
     let Unread::Entry {
         number: at,
         event: of,
@@ -482,19 +540,42 @@ fn a_signature_by_another_members_key() {
 }
 
 #[test]
-fn a_host_removed_by_a_member_with_no_signature() {
+fn a_host_removed_by_a_member() {
     runtime().block_on(async {
         let a = person(1);
-        let key = line(&plain(7));
         let mut log = Log::new();
         log.first_key(&member(1), &a);
-        log.host_key(&host(1), &key);
-        let args = log.revoke_host_key_args(&host(1), &key, &member(1), None);
+        log.host_key(&host(1), 7);
+        let args = log.revoke_host_key_args(&host(1), 7, &member(1), &a);
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRevoked", args), 3);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let held = ledger.holder(&plain(7).public_key(), At::Head).unwrap();
+        let held = held.value.expect("the host's key");
+        assert_eq!(
+            (held.principal, held.revoked),
+            (Principal::Host(host(1)), Some(3))
+        );
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_hosts_removal_that_another_key_signed() {
+    runtime().block_on(async {
+        let a = person(1);
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.host_key(&host(1), 7);
+        let args = log.revoke_host_key_args(&host(1), 7, &member(1), &person(2));
         assert_eq!(log.push_key(&host(1), "v1.HostKeyRevoked", args), 3);
         let unread = refusal(&log).await;
         let (why, words) = fault_at(&unread, 3, "v1.HostKeyRevoked");
-        assert_eq!(why, Fault::Unsigned { by: member(1) });
-        assert!(words.contains("unsigned"), "{words}");
+        assert!(
+            matches!(&why, Fault::Signature { part: Part::Signature, signer, .. } if *signer == member(1)),
+            "{why:?}"
+        );
+        assert!(words.contains("signature"), "{words}");
     });
 }
 
@@ -530,62 +611,14 @@ const RFC_8032_SECRET: [u8; 32] = [
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
 ];
 
-/// The origin that the tests' statements bind.
-const ORIGIN: &str = "https://cloud.example";
-
-/// The attach code's digest that the tests' attach statements bind.
-const CODE_DIGEST: &str = "sha256:85bd7254a391e33fcc25fb2d7a9a3db401ad257d0f107b2f77a73afb41abd7f9";
-
-/// The OpenSSH line of the Ed25519 key `key`.
-fn host_line(key: &SigningKey) -> String {
-    let data = KeyData::Ed25519(Ed25519PublicKey(key.verifying_key().to_bytes()));
-    line_of(&PublicKey::new(data, ""))
-}
-
-/// The `signed` of an attach of the host key `key` at [`ORIGIN`], signed by
-/// `signer` under the word `example`, its context built here byte by byte:
-/// `example.v1 attach`, then the origin, the code's digest and the key's
-/// 32 bytes, each after a NUL byte.
-fn attach_signed(key: &SigningKey, signer: &SigningKey) -> Value {
-    let mut context = b"example.v1 attach".to_vec();
-    for field in [
-        ORIGIN.as_bytes(),
-        CODE_DIGEST.as_bytes(),
-        key.verifying_key().as_bytes(),
-    ] {
-        context.push(0);
-        context.extend_from_slice(field);
-    }
-    let signature = URL_SAFE_NO_PAD.encode(signer.sign(&context).to_bytes());
-    json!({"call": "attach", "origin": ORIGIN, "digest": CODE_DIGEST, "signature": signature})
-}
-
-/// The arguments of a `v3.HostKeyRegistered` of `host`'s key `key`, signed
-/// as `signed`, after the host's last key event where it has one.
-fn signed_host_key(log: &Log, host: &str, key: &SigningKey, signed: Value) -> Value {
-    let mut args = json!({
-        "host": host,
-        "key": host_line(key),
-        "code": CODE,
-        "by": member(1),
-        "signed": signed,
-        "at": at("16:00"),
-    });
-    if log.has_key_events(host) {
-        args["previous"] = Value::from(log.last(host));
-    }
-    args
-}
-
 #[test]
-fn a_hosts_signed_registration_of_its_key() {
+fn a_hosts_registration_of_its_key() {
     runtime().block_on(async {
         let k = SigningKey::from_bytes(&RFC_8032_SECRET);
         let mut log = Log::new();
         log.first_key(&member(1), &person(1));
-        assert_eq!(log.host_key(&host(1), &host_line(&k)), 2);
-        let args = signed_host_key(&log, &host(1), &k, attach_signed(&k, &k));
-        assert_eq!(log.push_key(&host(1), "v3.HostKeyRegistered", args), 3);
+        let args = host_key_args(&host(1), &k, &k);
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRegistered", args), 2);
         let scene = log.taken().await;
         let ledger = scene.ledger();
         let keys = ledger
@@ -599,16 +632,33 @@ fn a_hosts_signed_registration_of_its_key() {
 }
 
 #[test]
+fn a_hosts_key_registered_again() {
+    runtime().block_on(async {
+        let k = SigningKey::from_bytes(&RFC_8032_SECRET);
+        let mut log = Log::new();
+        log.first_key(&member(1), &person(1));
+        let mut args = host_key_args(&host(1), &k, &k);
+        log.push_key(&host(1), "v1.HostKeyRegistered", args.clone());
+        args["previous"] = Value::from(log.last(&host(1)));
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRegistered", args), 3);
+        let why = Fault::HeldAlready {
+            key: host_line(&k),
+            holder: Principal::Host(host(1)),
+        };
+        assert_entry(&refusal(&log).await, 3, "v1.HostKeyRegistered", &why, &[]);
+    });
+}
+
+#[test]
 fn a_statement_signed_by_another_key() {
     runtime().block_on(async {
         let k = SigningKey::from_bytes(&RFC_8032_SECRET);
-        let other = SigningKey::from_bytes(&[9; 32]);
         let mut log = Log::new();
         log.first_key(&member(1), &person(1));
-        let args = signed_host_key(&log, &host(1), &k, attach_signed(&k, &other));
-        assert_eq!(log.push_key(&host(1), "v3.HostKeyRegistered", args), 2);
+        let args = host_key_args(&host(1), &k, &host_seed(9));
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRegistered", args), 2);
         let unread = refusal(&log).await;
-        let (why, words) = fault_at(&unread, 2, "v3.HostKeyRegistered");
+        let (why, words) = fault_at(&unread, 2, "v1.HostKeyRegistered");
         assert!(matches!(&why, Fault::Statement { .. }), "{why:?}");
         assert!(words.contains("statement"), "{words}");
     });

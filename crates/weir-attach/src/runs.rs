@@ -1,16 +1,18 @@
-//! The child call through which weir reads a host's key: its caller gives
-//! it, and weir starts no process of its own for the read
+//! The child call through which weir reads a host's key, and on macOS keeps
+//! and reads a tool's secret: its caller gives it, and weir starts no
+//! process of its own for any of them
 //! (each-process-a-tool-starts-goes-through-weir-residents-child-call).
 //! weir-resident's children are such a child call.
 //!
-//! The read is awaited, so it blocks no thread of its caller's runtime,
-//! and each run of it ends at [`KEY_READ_FOR`] or its caller's halt,
+//! Each is awaited, so it blocks no thread of its caller's runtime, and
+//! each run ends at [`KEY_READ_FOR`] or its caller's halt,
 //! whichever comes first, its whole group with it
 //! (no-wait-on-another-tool-holds-a-resident-past-its-bounds). The run's
-//! output, which is the key, comes back in memory that is wiped and lies in
+//! output, a key or a secret, comes back in memory that is wiped and lies in
 //! no file (the-hosts-key-is-kept-only-in-the-hosts-credential-store).
 
 use std::ffi::OsString;
+use std::fmt;
 use std::future::Future;
 use std::io;
 use std::path::PathBuf;
@@ -24,7 +26,8 @@ use zeroize::Zeroizing;
 use crate::key::KeyError;
 
 /// The most that one run for a read of the host's key may take, its start
-/// included. A read takes tens of milliseconds, and a resident may not wait
+/// included, and on macOS one run for a keep or a read of a tool's secret.
+/// A read takes tens of milliseconds, and a resident may not wait
 /// on a person at a locked keychain past its client's bound for a line.
 pub const KEY_READ_FOR: Duration = Duration::from_secs(10);
 
@@ -32,9 +35,32 @@ pub const KEY_READ_FOR: Duration = Duration::from_secs(10);
 /// hex digits and the end of their line, with room to spare.
 pub(crate) const KEY_KEPT: usize = 128;
 
-/// One run of the credential store's program for a read of the host's key.
-/// Its standard input and its standard error are `/dev/null`. It holds no
-/// secret.
+/// What a [`StoreRun`] reads on its standard input, which may hold a secret:
+/// it lies in memory that is wiped, and its debug form is `StoreInput(..)`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct StoreInput(Zeroizing<String>);
+
+impl StoreInput {
+    /// The input of `text`.
+    pub(crate) fn new(text: Zeroizing<String>) -> StoreInput {
+        StoreInput(text)
+    }
+
+    /// The input's bytes.
+    pub fn as_bytes(&self) -> &[u8] {
+        self.0.as_bytes()
+    }
+}
+
+impl fmt::Debug for StoreInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("StoreInput(..)")
+    }
+}
+
+/// One run of the credential store's program for a read of the host's key,
+/// or for a keep or a read of a tool's secret. Its standard error is
+/// `/dev/null`. Only its input may hold a secret.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoreRun {
     /// The word for the run, such as `systemd-creds decrypt`, which an
@@ -44,6 +70,9 @@ pub struct StoreRun {
     pub program: PathBuf,
     /// Its arguments.
     pub args: Vec<OsString>,
+    /// What it reads on its standard input, then the end of the input;
+    /// `/dev/null` where there is none.
+    pub input: Option<StoreInput>,
     /// The most that the run may take, its start included.
     pub limit: Duration,
     /// The most bytes of its standard output that the run keeps.
@@ -65,16 +94,18 @@ pub struct StoreEnd {
     pub cut: bool,
 }
 
-/// The child call that a caller gives for the read of a host's key.
+/// The child call that a caller gives for the runs of its credential store.
 ///
 /// An implementation runs the program in a process group of its own, to the
 /// run's limit or `halt`, whichever comes first, and ends the whole group at
 /// it. A run begun with its halt set starts no process and is said halted.
-/// It takes the output through a pipe into memory that is wiped, and writes
-/// none of it to a file, a record or a log.
+/// It gives the input and takes the output through pipes, the output into
+/// memory that is wiped, and writes none of either to a file, a record or a
+/// log.
 pub trait Runs: Send + Sync {
     /// Runs `run`, or gives why its program did not start or its output did
-    /// not read. The words of that error hold none of the output.
+    /// not read, or why the program did not take its input. The words of
+    /// that error hold none of the input or the output.
     fn run<'a>(
         &'a self,
         run: StoreRun,
@@ -99,12 +130,18 @@ impl StoreEnd {
     }
 
     /// The output of a run `what` that ended well, refused where it was cut
-    /// at `kept` bytes. The refusal holds none of it.
-    pub(crate) fn whole(self, what: &str, kept: usize) -> Result<Zeroizing<Vec<u8>>, KeyError> {
+    /// at `kept` bytes, as it then gave no `wanted`. The refusal holds none
+    /// of it.
+    pub(crate) fn whole(
+        self,
+        what: &str,
+        kept: usize,
+        wanted: &str,
+    ) -> Result<Zeroizing<Vec<u8>>, KeyError> {
         if self.cut {
             return Err(KeyError::Store {
                 run: what.to_string(),
-                why: format!("printed more than {kept} bytes, so it gave no host's key"),
+                why: format!("printed more than {kept} bytes, so it gave no {wanted}"),
             });
         }
         Ok(self.output)

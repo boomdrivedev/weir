@@ -12,7 +12,8 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
-  # The published schemas, at the commit that production speaks.
+  # The published schemas, at the set that holds the ledger in its one
+  # version, marked beta.
   schemas:
-    url: github:boomdrivedev/schemas/f3135766a4453a7ad47ccefc1886a829d7e2704b
+    url: github:boomdrivedev/schemas/d326e9eb8389e8da3bd0325f81b41a04ee493306
     flake: false

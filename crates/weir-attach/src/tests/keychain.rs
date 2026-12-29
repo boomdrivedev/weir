@@ -8,15 +8,17 @@
 
 use std::path::{Path, PathBuf};
 
-use weir_bounded::Halt;
+use weir_bounded::{Halt, Stopped};
 
 use super::id_key::{random_id_key, rfc_8032_id_key, FIRST_ID, OWN_HOST_TOML};
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
 #[cfg(target_os = "macos")]
 use super::runs::read;
 use super::runs::{awaited, TestRuns};
-use super::secret::{encodings, largest, sign_in, FOLDER, NO_CREDENTIAL};
-use crate::{credential_store_for, IdKeyName, KeyError, KeyName, Keychain, Secret, SecretName};
+use super::secret::{encodings, given, kept, largest, proven, sign_in, FOLDER, NO_CREDENTIAL};
+use crate::{
+    credential_store_for, IdKeyName, KeyError, KeyName, Keychain, Secret, SecretName, KEY_READ_FOR,
+};
 
 #[test]
 fn the_key_on_no_command_line() {
@@ -229,6 +231,87 @@ fn a_keychain_that_is_not_there() {
     assert_eq!(error, KeyError::NoKeychain(missing));
 }
 
+/// The words of a run past its limit say that the keychain may be locked,
+/// name the run and the limit, hold no byte of the secret, and never say
+/// that no secret is kept.
+fn says_no_answer(error: &KeyError, run: &str) {
+    let said = error.to_string();
+    for part in ["did not answer", "may be locked", run, "10s"] {
+        assert!(said.contains(part), "{said} names no {part}");
+    }
+    for part in ["no such", "no secret", "keeps no"] {
+        assert!(!said.contains(part), "{said}");
+    }
+    for encoding in encodings(NO_CREDENTIAL) {
+        assert!(!said.contains(&encoding), "{said}");
+    }
+}
+
+#[test]
+fn a_secrets_read_past_its_limit() {
+    let runs = TestRuns::stopped([Stopped::AtLimit]);
+    let store = Keychain::default_keychain().secrets(runs.clone());
+    let error = given(&store, &sign_in(Path::new(FOLDER))).unwrap_err();
+    let run = "security find-generic-password";
+    assert_eq!(
+        error,
+        KeyError::SecretNotRead {
+            run: run.into(),
+            limit: KEY_READ_FOR,
+        }
+    );
+    assert!(error.passes(), "the failure does not pass");
+    says_no_answer(&error, run);
+    let asked = runs.asked();
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert_eq!((asked[0].what, asked[0].limit), (run, KEY_READ_FOR));
+    assert_eq!(asked[0].input, None);
+}
+
+#[test]
+fn a_secrets_keep_past_its_limit() {
+    let runs = TestRuns::stopped([Stopped::AtLimit]);
+    let store = Keychain::default_keychain().secrets(runs.clone());
+    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+    let error = proven(&store, &sign_in(Path::new(FOLDER)), &secret).unwrap_err();
+    let run = "security add-generic-password";
+    assert_eq!(
+        error,
+        KeyError::SecretMaybeKept {
+            run: run.into(),
+            limit: KEY_READ_FOR,
+        }
+    );
+    assert!(error.passes(), "the failure does not pass");
+    says_no_answer(&error, run);
+    assert!(error.to_string().contains("kept or not"), "{error}");
+    let asked = runs.asked();
+    assert_eq!(asked.len(), 1, "a read followed the stopped keep");
+    assert_eq!((asked[0].what, asked[0].limit), (run, KEY_READ_FOR));
+    assert!(asked[0].input.is_some(), "the run was given no input");
+    let debug = format!("{asked:?}");
+    for encoding in encodings(NO_CREDENTIAL) {
+        assert!(!debug.contains(&encoding), "{debug}");
+    }
+}
+
+#[test]
+fn a_secrets_keep_and_read_halted() {
+    let runs = TestRuns::stopped([Stopped::Halted, Stopped::Halted]);
+    let store = Keychain::default_keychain().secrets(runs);
+    let name = sign_in(Path::new(FOLDER));
+    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+    let halted = |run: &str| KeyError::Halted { run: run.into() };
+    assert_eq!(
+        kept(&store, &name, &secret).unwrap_err(),
+        halted("security add-generic-password")
+    );
+    assert_eq!(
+        given(&store, &name).unwrap_err(),
+        halted("security find-generic-password")
+    );
+}
+
 /// A keychain made for a test in a scratch folder, with a random password
 /// given through `security -i`, and deleted when it drops. It never
 /// touches the login keychain.
@@ -315,49 +398,43 @@ fn no_key_kept_under_a_name() {
 #[test]
 fn a_secret_kept_and_read_back() {
     use super::secret::random;
-    use crate::SecretStore;
     let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
+    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
     let name = sign_in(Path::new(FOLDER));
     let secret = random(64);
-    store.keep_secret(&name, &secret).unwrap();
-    assert_eq!(store.read_secret(&name).unwrap(), Some(secret));
+    kept(&store, &name, &secret).unwrap();
+    assert_eq!(given(&store, &name).unwrap(), Some(secret));
     let another = random(64);
-    store.keep_secret(&name, &another).unwrap();
-    assert_eq!(store.read_secret(&name).unwrap(), Some(another));
+    kept(&store, &name, &another).unwrap();
+    assert_eq!(given(&store, &name).unwrap(), Some(another));
 }
 
 #[cfg(target_os = "macos")]
 #[test]
 fn no_secret_kept_under_a_name() {
-    use crate::SecretStore;
     let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
+    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
     let name = sign_in(Path::new("/Users/example/elsewhere"));
-    assert_eq!(store.read_secret(&name).unwrap(), None);
+    assert_eq!(given(&store, &name).unwrap(), None);
 }
 
 #[cfg(target_os = "macos")]
 #[test]
 fn the_largest_secret() {
-    use crate::{keep_secret_and_read_back, SecretStore};
     let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
+    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
     let name = sign_in(Path::new(FOLDER));
-    keep_secret_and_read_back(&name, &largest(), &store).unwrap();
-    assert_eq!(store.read_secret(&name).unwrap(), Some(largest()));
+    proven(&store, &name, &largest()).unwrap();
+    assert_eq!(given(&store, &name).unwrap(), Some(largest()));
 }
 
 #[cfg(target_os = "macos")]
 #[test]
 fn another_tool_another_name_and_another_folder() {
-    use crate::SecretStore;
     let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
+    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
-    store
-        .keep_secret(&sign_in(Path::new(FOLDER)), &secret)
-        .unwrap();
+    kept(&store, &sign_in(Path::new(FOLDER)), &secret).unwrap();
     let others = [
         (FOLDER, "other", "sign-in"),
         (FOLDER, "example", "sign-out"),
@@ -365,10 +442,10 @@ fn another_tool_another_name_and_another_folder() {
     ];
     for (folder, tool, name) in others {
         let name = SecretName::of(Path::new(folder), tool, name).unwrap();
-        assert_eq!((tool, store.read_secret(&name).unwrap()), (tool, None));
+        assert_eq!((tool, given(&store, &name).unwrap()), (tool, None));
     }
     assert_eq!(
-        store.read_secret(&sign_in(Path::new(FOLDER))).unwrap(),
+        given(&store, &sign_in(Path::new(FOLDER))).unwrap(),
         Some(secret)
     );
 }
@@ -376,20 +453,19 @@ fn another_tool_another_name_and_another_folder() {
 #[cfg(target_os = "macos")]
 #[test]
 fn a_secret_and_a_hosts_key_in_one_folder() {
-    use crate::{HostKey, KeyStore, SecretStore};
+    use crate::{HostKey, KeyStore};
     let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
-    let keys = store.keys(TestRuns::real());
+    let keychain_at = Keychain::at(&keychain.path);
+    let store = keychain_at.secrets(TestRuns::real());
+    let keys = keychain_at.keys(TestRuns::real());
     let key_name = KeyName::of(&Path::new(FOLDER).join("host.toml")).unwrap();
     let key = HostKey::make().unwrap();
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
     keys.keep(&key_name, &key).unwrap();
-    store
-        .keep_secret(&sign_in(Path::new(FOLDER)), &secret)
-        .unwrap();
+    kept(&store, &sign_in(Path::new(FOLDER)), &secret).unwrap();
     assert_eq!(read(&keys, &key_name).unwrap(), Some(key));
     assert_eq!(
-        store.read_secret(&sign_in(Path::new(FOLDER))).unwrap(),
+        given(&store, &sign_in(Path::new(FOLDER))).unwrap(),
         Some(secret)
     );
 }

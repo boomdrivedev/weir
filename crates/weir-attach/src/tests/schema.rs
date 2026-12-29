@@ -638,7 +638,16 @@ fn the_sync_version_is_stable() {
         .iter()
         .map(|body| body.name.as_str())
         .collect();
-    assert_eq!(bodies, ["LedgerSnapshot", "SnapshotAnswer"]);
+    assert_eq!(
+        bodies,
+        [
+            "ConnectedHostsAnswer",
+            "HostFacts",
+            "LedgerSnapshot",
+            "Refusal",
+            "SnapshotAnswer"
+        ]
+    );
 }
 
 #[test]

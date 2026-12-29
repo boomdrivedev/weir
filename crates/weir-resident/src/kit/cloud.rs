@@ -31,7 +31,7 @@
 //! It also answers plain `GET`s at its origin, as the cloud answers them
 //! (a-hosts-snapshot-ask-cuts-its-account-ledger, the cloud's): the head
 //! key's address, `/.well-known/<word>/tree-head-key`, with the served line
-//! of a test seed's key, and the snapshot ask, `/sync/snapshot?storeId=<id>`,
+//! of a test seed's key, or of several, and the snapshot ask, `/sync/snapshot?storeId=<id>`,
 //! with a snapshot at its log's size whose checkpoint is a head that the
 //! seed signs over its log under `example.dev/Ledger/<store id>`, through
 //! the tree's crate. The test can have it serve another seed's key, sign
@@ -233,8 +233,9 @@ pub enum Asked {
 
 /// What the object answers at its key's address and to a snapshot ask.
 struct Heads {
-    /// The seed whose key the key's address serves.
-    served: [u8; 32],
+    /// The seeds whose keys the key's address serves, a line each, in
+    /// order.
+    served: Vec<[u8; 32]>,
     /// The seed that signs each head.
     signer: [u8; 32],
     /// The store whose origin each head names, where it is not the store
@@ -259,7 +260,7 @@ struct Heads {
 impl Default for Heads {
     fn default() -> Heads {
         Heads {
-            served: SEED,
+            served: vec![SEED],
             signer: SEED,
             store: None,
             size: None,
@@ -618,7 +619,13 @@ impl Cloud {
 
     /// Serves the key of `seed` at the key's address.
     pub fn serve_key_of(&self, seed: [u8; 32]) {
-        self.state().heads.served = seed;
+        self.serve_keys_of(&[seed]);
+    }
+
+    /// Serves the key of each of `seeds` at the key's address, a line each,
+    /// the current one first.
+    pub fn serve_keys_of(&self, seeds: &[[u8; 32]]) {
+        self.state().heads.served = seeds.to_vec();
     }
 
     /// Signs each head with `seed`.
@@ -925,7 +932,12 @@ fn answered(state: &State, path: &str) -> (u16, &'static str, String) {
             None => (
                 200,
                 "text/plain",
-                format!("{}\n", served_line(state.heads.served)),
+                state
+                    .heads
+                    .served
+                    .iter()
+                    .map(|seed| format!("{}\n", served_line(*seed)))
+                    .collect(),
             ),
         };
     }

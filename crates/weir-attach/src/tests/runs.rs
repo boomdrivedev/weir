@@ -1,9 +1,9 @@
-//! The child call that the tests give a store of host keys: it runs the
+//! The child call that the tests give a store of host keys or of secrets: it runs the
 //! program and waits on it, or answers from a script and runs nothing.
 
 use std::collections::VecDeque;
 use std::future::Future;
-use std::io;
+use std::io::{self, Write as _};
 use std::pin::Pin;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -54,11 +54,20 @@ impl TestRuns {
                 cut: false,
             });
         }
-        let ended = Command::new(&run.program)
+        let mut child = Command::new(&run.program)
             .args(&run.args)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .output()?;
+            .spawn()?;
+        // The input is far smaller than a pipe's buffer, and the pipe closes
+        // before the wait.
+        let given = match (child.stdin.take(), &run.input) {
+            (Some(mut stdin), Some(input)) => stdin.write_all(input.as_bytes()),
+            _ => Ok(()),
+        };
+        let ended = child.wait_with_output()?;
+        given?;
         let mut output = Zeroizing::new(ended.stdout);
         let cut = output.len() > run.kept;
         output.truncate(run.kept);

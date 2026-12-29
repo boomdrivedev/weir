@@ -27,11 +27,15 @@ Each event SHALL be a public struct named `<Name>` in its version's module, whic
 
 ### Requirement: The Rust types carry each value's shape
 
-A text SHALL be `String`, an integer `i64`, a number `f64` and a boolean `bool`. A value or null, and a property that is not required, SHALL be an `Option`, and a property not required SHALL be left out of the JSON when it is `None`. An array SHALL be a `Vec`, a map a `BTreeMap` keyed by text, an `enum` an enum of its values, and a `oneOf` an enum tagged by its tag. A shared definition SHALL be a type of its own.
+A text SHALL be `String`, an integer `i64`, a number `f64` and a boolean `bool`. A value or null, and a property that is not required, SHALL be an `Option`, and a property not required SHALL be left out of the JSON when it is `None`. An array SHALL be a `Vec`, a map a `BTreeMap` keyed by text, an `enum` an enum of its values, and a `oneOf` an enum tagged by its tag, whose objects may hold the tag alone. A shared definition SHALL be a type of its own.
 
 #### Scenario: Each shape, both ways
 - **WHEN** weir's test reads each example instance of the test schema through the Rust type of its event and writes it back
 - **THEN** each instance comes back as the same JSON value
+
+#### Scenario: An object of a union that holds its tag alone
+- **WHEN** the generator writes the Rust of an event whose `by` is `{"is": "cloud"}` or `{"is": "host", "host": <text>}`
+- **THEN** the Rust gives LiveStore a union of an object that holds `is` alone and an object that holds `is` and `host`
 
 #### Scenario: A property not required, left out
 - **WHEN** the Rust type of an event writes a value whose property that is not required is `None`

@@ -195,8 +195,22 @@ impl fmt::Display for SetGrowth {
 /// weir-checks-and-publishes-each-schema-set,
 /// weir-schema-holds-each-stable-version-to-the-stable-release-its-caller-names).
 pub fn compare_sets(stable: &Set, name: &str, candidate: &Set) -> SetCompare {
+    compare_sets_but(stable, name, candidate, &[])
+}
+
+/// Holds `candidate` to `stable` as [`compare_sets`] does, but for each
+/// schema whose path is in `starts_over`: a store that its maker starts
+/// over, whose versions of before are not compared
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+pub fn compare_sets_but(
+    stable: &Set,
+    name: &str,
+    candidate: &Set,
+    starts_over: &[String],
+) -> SetCompare {
     let mut compared = SetCompare::default();
-    for schema in stable.schemas() {
+    let held = |schema: &&String| !starts_over.contains(schema);
+    for schema in stable.schemas().iter().filter(held) {
         let carried = stable.tree().subtree(schema);
         let now = candidate.tree().subtree(schema);
         let held = hold(&now, &carried, name);
@@ -228,6 +242,17 @@ pub struct Head {
     pub commit: Option<String>,
     /// The set at that commit.
     pub set: Set,
+}
+
+impl Head {
+    /// What a caller that calls the branch `branch` calls this set: the
+    /// branch and its commit, or that the remote holds no such branch.
+    pub fn named(&self, branch: &str) -> String {
+        match &self.commit {
+            Some(commit) => format!("{branch} at {commit}"),
+            None => format!("{branch}, which the remote does not hold"),
+        }
+    }
 }
 
 /// Why a branch's set, its history or its head's names could not be read
