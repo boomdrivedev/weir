@@ -51,7 +51,7 @@ pub enum Call {
     /// with the sign-in's secret as its body and no other credential.
     AttachCode,
     /// `GET /.well-known/<word>/tree-head-key`, the read of the cloud's
-    /// tree-head key, with no credential.
+    /// tree-head keys, with no credential.
     TreeHeadKey,
     /// `GET /sync/snapshot?storeId=<id>`, a store's snapshot ask, made on
     /// the store's sync token with no statement.

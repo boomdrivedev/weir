@@ -35,10 +35,10 @@ weir SHALL answer a read of a ledger copy that has taken no head as behind, nami
 
 ### Requirement: A copy with no backend answers that it has none
 
-weir SHALL answer a read of a ledger copy that has no backend by saying that the copy has no backend, naming the store. It SHALL give no team, no key and no head.
+weir SHALL answer a read of a ledger copy that has no backend, but for a computer's own ledger, which `ledger-local` gives, by saying that the copy has no backend, naming the store. It SHALL give no team, no key and no head.
 
 #### Scenario: A copy opened with no host.toml
-- **WHEN** a tool opens the copy of `acct-1` with no `host.toml`, commits a `v3.TeamMade` to it and reads it
+- **WHEN** a tool opens the copy of `acct-1` with no `host.toml`, commits a `v1.TeamMade` to it and reads it
 - **THEN** the read answers that `ledger_acct-1` has no backend, and gives no team, no key and no head
 
 ### Requirement: An entry asked past the head answers behind
@@ -58,7 +58,7 @@ Where the copy's log holds an event under the last head taken whose name weir's 
 - **THEN** the member's standing keys at entry 2 are A and are not stale, and at the head they are A, marked stale, naming entry 3 and `v9.NoteWritten`
 
 #### Scenario: Teams past the stop
-- **WHEN** the fake cloud writes an event of no team at entry 1, a `v3.TeamMade` of `release` at entry 2, a `v9.NoteWritten` at entry 3 and a `v3.TeamMemberAdded` of `m1` to `release` at entry 4, and the copy takes the head at size 4
+- **WHEN** the fake cloud writes an event of no team at entry 1, a `v1.TeamMade` of `release` at entry 2, a `v9.NoteWritten` at entry 3 and a `v1.TeamMemberAdded` of `m1` to `release` at entry 4, and the copy takes the head at size 4
 - **THEN** the read gives the team `release` with no member, and marks the read stale, naming entry 3 and `v9.NoteWritten`
 
 ### Requirement: A read of the ledger builds each event kind's checker once
@@ -72,3 +72,35 @@ One read of an account's ledger copy, and one fold of team events, SHALL each bu
 #### Scenario: A fold that refuses an entry
 - **WHEN** a tool folds team events of which one is refused by its event's check
 - **THEN** the fold is refused, naming the entry's number and its event, with the check's own refusal
+
+### Requirement: The words of a refusal steer no terminal
+
+The words that weir gives of a refusal, of a stop and of a store's head that counts for nothing SHALL hold no control character, no line's end and no mark of text direction. Where an entry holds one, the words SHALL give its escape. The fields beside the words SHALL hold it as the entry does.
+
+#### Scenario: An event's name that clears a terminal
+- **WHEN** the read stops at an entry whose event's name holds a terminal's code and a line's end, or refuses it
+- **THEN** the words are one line that names the event with each such character as its escape
+
+### Requirement: An event says who stands for it in one field
+
+weir SHALL judge a first key, a role's grant, a store's head and a host's key's revocation by the kind that its `vouchedBy`, `givenBy`, `writtenBy` or `removedBy` names in `is`, and by nothing that the event lacks. An event without that field, of a kind that is none, or without a property of its kind SHALL refuse the read. A property that the kind lacks SHALL change no judgment, one of another kind among them, and a commit of an event that holds one SHALL be refused.
+
+#### Scenario: An event that does not say who stands for it
+- **WHEN** an entry of one of the four events lacks its field, or the field lacks `is`
+- **THEN** the read is refused whole, naming the entry and its event, and a commit of the event is refused
+
+#### Scenario: An event whose kind is none
+- **WHEN** the field of one of the four events names the kind `script`
+- **THEN** the read is refused whole, naming the entry and its event, and a commit of the event is refused
+
+#### Scenario: An event that lacks a property of its kind
+- **WHEN** a first key of the kind `passkey`, a grant of the kind `member` or a removal of a host lacks its `signature`
+- **THEN** the read is refused whole, naming the entry and its event, and a commit of the event is refused
+
+#### Scenario: An event with a property that its kind lacks
+- **WHEN** one of the four events, whose field is right, holds in it a property `colour`, or a property of another kind such as a `signature` beside `sign_in` or a `host` beside `cloud`
+- **THEN** the read judges the event by its kind alone, and a commit of the event is refused
+
+#### Scenario: A wrong signature beside a property that its kind lacks
+- **WHEN** one of the signed kinds holds a signature that does not verify, and a property `colour`
+- **THEN** the read is refused whole, naming the entry and its signature

@@ -6,11 +6,11 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use weir_bounded::Halt;
-use weir_tree::HeadKey;
+use weir_tree::{HeadKey, HeadKeys};
 
 use super::calls::LIMIT;
 use super::worker::{Answer, Worker};
-use crate::head_key::tree_head_key_within;
+use crate::head_key::tree_head_keys_within;
 use crate::policy::Policy;
 use crate::{CallError, Failure, HeadWords, Origin};
 
@@ -66,14 +66,14 @@ fn served(kind: &str, body: &str) -> Answer {
 
 /// Reads the key from `worker` with the tests' words, under the family's
 /// policy and `halt`.
-async fn read_with(worker: &Worker, halt: &Halt) -> Result<HeadKey, CallError> {
+async fn read_with(worker: &Worker, halt: &Halt) -> Result<HeadKeys, CallError> {
     let origin = Origin::read(&worker.origin).unwrap();
-    tree_head_key_within(&origin, &words(), halt, LIMIT, &Policy::default()).await
+    tree_head_keys_within(&origin, &words(), halt, LIMIT, &Policy::default()).await
 }
 
 /// Reads the key from `worker` with the tests' words, under the family's
 /// policy.
-async fn read(worker: &Worker) -> Result<HeadKey, CallError> {
+async fn read(worker: &Worker) -> Result<HeadKeys, CallError> {
     read_with(worker, &Halt::default()).await
 }
 
@@ -81,7 +81,7 @@ async fn read(worker: &Worker) -> Result<HeadKey, CallError> {
 async fn the_key_served() {
     let worker = Worker::start(vec![served("text/plain", &format!("{LINE}\n"))]);
     let key = read(&worker).await.unwrap();
-    assert_eq!(key, HeadKey::served(LINE).unwrap());
+    assert_eq!(key, HeadKeys::served(LINE).unwrap());
     let requests = worker.requests();
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].method, "GET");
@@ -104,10 +104,43 @@ async fn a_key_served_as_json() {
     assert!(words.contains("the read of the tree-head key"), "{words}");
     assert!(words.contains("application/json"), "{words}");
     assert_eq!(worker.requests().len(), 1);
-    // Two lines are no key either.
-    let worker = Worker::start(vec![served("text/plain", &format!("{LINE}\n{LINE}\n"))]);
-    let words = read(&worker).await.unwrap_err().to_string();
-    assert!(words.contains("more than one line"), "{words}");
+}
+
+/// The served line of the key of the seed `seed`, 32 times one byte.
+fn line_of(seed: u8) -> String {
+    let key = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]).verifying_key();
+    STANDARD.encode([&[1u8][..], key.as_bytes()].concat())
+}
+
+#[tokio::test]
+async fn two_keys_served() {
+    let (current, earlier) = (line_of(9), line_of(7));
+    let worker = Worker::start(vec![served(
+        "text/plain",
+        &format!("{current}\n{earlier}\n"),
+    )]);
+    let keys = read(&worker).await.unwrap();
+    let of = |line: &str| HeadKey::served(line).unwrap();
+    assert_eq!(keys.keys(), [of(&current), of(&earlier)]);
+    assert_eq!(keys.current(), of(&current));
+}
+
+#[tokio::test]
+async fn a_line_that_does_not_read() {
+    for body in [
+        format!("{LINE}\nno key\n"),
+        format!("{LINE}\n\n"),
+        format!("{LINE}\n\n{}\n", line_of(7)),
+    ] {
+        let worker = Worker::start(vec![served("text/plain", &body)]);
+        let error = read(&worker).await.unwrap_err();
+        assert!(
+            matches!(error.failure(), Some(Failure::Unreadable(_))),
+            "{error:?}"
+        );
+        assert!(error.to_string().contains("its line 2: "), "{error}");
+        assert_eq!(worker.requests().len(), 1);
+    }
 }
 
 #[tokio::test]

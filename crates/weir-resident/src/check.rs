@@ -153,7 +153,9 @@ pub struct Spoken {
     pub checker: fn(&str) -> Result<Checker, Refused>,
     /// Each event that names its maker, by its full name `v<N>.<Name>`,
     /// with the field that names the maker, as the cloud names them for the
-    /// store (an-event-that-names-its-maker-is-pushed-by-its-maker).
+    /// store (an-event-that-names-its-maker-is-pushed-by-its-maker). A field
+    /// within a field is both names with a dot between, such as
+    /// `writtenBy.host`, and an event that lacks either names no maker.
     pub makers: &'static [(&'static str, &'static str)],
 }
 
@@ -390,7 +392,7 @@ pub enum Unfit {
     /// The field that names the event's maker holds no text equal to the
     /// store's principal.
     Maker {
-        /// The field's name.
+        /// The field, as [`Spoken::makers`] names it.
         field: String,
     },
     /// The tool's own check refuses the event.
@@ -543,7 +545,11 @@ impl Against<'_> {
             .find(|(event, _)| *event == name)
             .map(|(_, field)| *field);
         if let (Some(principal), Some(field)) = (principal, maker) {
-            if args.get(field).and_then(Value::as_str) != Some(principal) {
+            let named = field
+                .split('.')
+                .try_fold(args, |within, name| within.get(name))
+                .and_then(Value::as_str);
+            if named != Some(principal) {
                 return Err(Unfit::Maker {
                     field: field.to_string(),
                 });

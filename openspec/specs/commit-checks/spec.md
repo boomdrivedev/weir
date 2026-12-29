@@ -71,7 +71,7 @@ An event SHALL pass its name check only where its name is one of the event names
 
 ### Requirement: An event that names its maker names the store's principal
 
-A store's principal SHALL be the host that `host.toml` attaches as its backend in the cloud, or the principal of the sync that its tool gives. Where the tool names the field of an event that names its maker, and the store has a principal, the event SHALL pass its maker check only where that field is text equal to the principal. A store with no backend SHALL check no maker.
+A store's principal SHALL be the host that `host.toml` attaches as its backend in the cloud, or the principal of the sync that its tool gives. Where the tool names the field of an event that names its maker, and the store has a principal, the event SHALL pass its maker check only where that field is text equal to the principal. A field within a field SHALL be named by both names with a dot between. A store with no backend SHALL check no maker.
 
 #### Scenario: An event made by its host
 - **WHEN** a store synced as the host `hst-21fe31dfa154a261626bf854046fd227` commits an event whose maker's field names that host
@@ -84,6 +84,10 @@ A store's principal SHALL be the host that `host.toml` attaches as its backend i
 #### Scenario: An event with no maker
 - **WHEN** a store synced as a host commits an event that the tool names a maker's field for, and the event holds no text in that field
 - **THEN** weir refuses it, naming the field
+
+#### Scenario: A maker named within a field
+- **WHEN** a store synced as a host commits an event whose maker the tool names as `writtenBy.host`, and the event's `writtenBy` holds that host in `host`, holds another host there, or holds no `host`
+- **THEN** the first passes its maker check, and the others are refused, naming `writtenBy.host`
 
 #### Scenario: A store with no backend checks no maker
 - **WHEN** a store with no backend commits an event whose maker's field names any host

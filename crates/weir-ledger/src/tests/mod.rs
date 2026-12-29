@@ -9,11 +9,13 @@
 //! the real clock, as weir-resident's tests of a take do: a paused clock
 //! jumps past each try's limit while a socket's answer is on its way.
 
+use std::convert::Infallible;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::{json, Value};
+use ssh_key::PublicKey;
 use tempfile::TempDir;
 use weir_attach::{CallLabels, HeadWords};
 use weir_resident::health::SyncHealth;
@@ -24,16 +26,25 @@ use weir_resident::store::{open, Build, Folders, OpenStore};
 use weir_resident::tasks::Tasks;
 use weir_schema::{check_schema, read_schema, Form, Schema};
 
-use crate::{Ledger, Unread, Words};
+use crate::{Act, Answer, Counted, Ledger, Principal, StoreHead, Unread, Words};
 
 mod events;
 mod examples;
+mod first_key;
+mod forms;
 mod heads;
 mod keys;
+mod local;
+mod local_entries;
+mod local_heads;
 mod log;
 mod names;
 mod opening;
+mod plain_keys;
+mod plain_words;
 mod read;
+mod role_end;
+mod roles;
 mod stop;
 mod teams;
 
@@ -49,6 +60,29 @@ pub(crate) fn words() -> Words {
         HeadWords::new(DOMAIN, "example").unwrap(),
         CallLabels::new("example", "ExampleHost").unwrap(),
     )
+}
+
+/// The answer of a store whose own tree each head is of.
+fn own_tree(_: &StoreHead) -> Result<bool, Infallible> {
+    Ok(true)
+}
+
+/// The head that holds `act`, where each head is of its store's own tree.
+pub(crate) fn held_by(ledger: &Ledger, act: &Act) -> Answer<Option<StoreHead>> {
+    let Ok(answer) = ledger.holding(act, own_tree);
+    answer
+}
+
+/// Whether `key` stood for `principal` for `act`, where each head is of its
+/// store's own tree.
+pub(crate) fn stood(
+    ledger: &Ledger,
+    key: &PublicKey,
+    principal: &Principal,
+    act: &Act,
+) -> Answer<Counted> {
+    let Ok(answer) = ledger.counts(key, principal, act, own_tree);
+    answer
 }
 
 /// A test's scene: the kit's fake cloud, and the ledger copy of
@@ -224,6 +258,26 @@ pub(crate) fn ledger_schema() -> Schema {
     }
 }
 
+/// The schema of the event `name`, `v1.<Name>`, as the committed Rust holds
+/// its text.
+pub(crate) fn schema_of(name: &str) -> Value {
+    let (_, file) = name.split_once('.').expect("a version and a name");
+    let (_, text) = crate::events::v1::SCHEMA
+        .files
+        .iter()
+        .find(|(of, _)| *of == file)
+        .unwrap_or_else(|| panic!("the committed Rust holds no {name}"));
+    serde_json::from_str(text).expect("a JSON file")
+}
+
+/// Each example of the event `name`, as the committed Rust holds its schema.
+pub(crate) fn examples_of(name: &str) -> Vec<Value> {
+    schema_of(name)["examples"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
 /// The tests' account.
 pub(crate) const ACCOUNT: &str = "acct-1";
 
@@ -236,7 +290,7 @@ pub(crate) fn build() -> Build {
 pub(crate) const SIGNER: &str = "mbr-3f2b8c1e-5d4a-4e6b-9c7d-8a1f2e3d4c5b";
 
 /// An armored `sshsig` that each team event's check takes: the one of the
-/// schema's example of `v3.TeamMade`.
+/// schema's example of `v1.TeamMade`.
 pub(crate) const SIGNATURE: &str = "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgemlooD\nkS8DlzhCrFmjEMMeFq2dgiSuoqZz9wQcy/XnYAAAAEc3NoOgAAAAx0aW1iZXItZ3JhbnQA\nAAAAAAAABnNoYTUxMgAAAGcAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAABAlz\n+7igNRIJU8QMFMQLpNF9L4YALw/aHmthuuXVtnXw0XUC6kru7Tyi+FheV1wATHPtzpwZef\nGBKDWwZsCA20BgEAAAAB\n-----END SSH SIGNATURE-----\n";
 
 /// The team `n` of the tests, `team-` and a UUID in lower case.
@@ -259,7 +313,7 @@ pub(crate) fn at(hhmm: &str) -> String {
     format!("2026-12-14T{hhmm}:00Z")
 }
 
-/// The arguments of a `v3.TeamMade` of the team `team` named `name` at
+/// The arguments of a `v1.TeamMade` of the team `team` named `name` at
 /// `at`.
 pub(crate) fn made(team: &str, name: &str, at: &str) -> Value {
     json!({
@@ -290,7 +344,7 @@ pub(crate) fn runtime() -> tokio::runtime::Runtime {
         .expect("a runtime")
 }
 
-/// The arguments of a `v3.TeamRenamed` of the team `team` to `name` at
+/// The arguments of a `v1.TeamRenamed` of the team `team` to `name` at
 /// `at`.
 pub(crate) fn renamed(team: &str, name: &str, at: &str) -> Value {
     json!({
@@ -304,7 +358,7 @@ pub(crate) fn renamed(team: &str, name: &str, at: &str) -> Value {
     })
 }
 
-/// The arguments of a `v3.TeamMemberAdded` or a `v3.TeamMemberRemoved` of
+/// The arguments of a `v1.TeamMemberAdded` or a `v1.TeamMemberRemoved` of
 /// `member` on the team `team` at `at`.
 pub(crate) fn of_member(team: &str, member: &str, at: &str) -> Value {
     json!({
@@ -317,7 +371,7 @@ pub(crate) fn of_member(team: &str, member: &str, at: &str) -> Value {
     })
 }
 
-/// The arguments of a `v3.TeamRemoved` of the team `team` at `at`.
+/// The arguments of a `v1.TeamRemoved` of the team `team` at `at`.
 pub(crate) fn removed(team: &str, at: &str) -> Value {
     json!({
         "team": team,

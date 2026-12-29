@@ -23,12 +23,12 @@ use weir_resident::store::{open, OpenStore, Opening};
 use weir_resident::tasks::Tasks;
 use weir_tree::TreeHash;
 
-use super::log::{host, line, person, plain, Log, CODE, NAMESPACE};
+use super::log::{host, host_key_args, host_seed, person, plain, Log, NAMESPACE};
 use super::{
     at, build, folders, head_error, made, member, of_member, runtime, taken_over, team, words,
     Scene, ACCOUNT, SIGNATURE,
 };
-use crate::events::{self, v1, v3, Event};
+use crate::events::{self, v1, Event};
 use crate::{schema, spoken, At, Behind, Ledger, Principal, Teams, Unread};
 use weir_resident::kit::cloud::TOKEN;
 
@@ -68,11 +68,11 @@ fn input(name: &str, args: Value) -> EventInput {
 fn release_with_m1() -> Vec<(&'static str, Value)> {
     vec![
         (
-            <v3::TeamMade as Defined>::NAME,
+            <v1::TeamMade as Defined>::NAME,
             made(&team(1), "release", &at("09:00")),
         ),
         (
-            <v3::TeamMemberAdded as Defined>::NAME,
+            <v1::TeamMemberAdded as Defined>::NAME,
             of_member(&team(1), &member(1), &at("10:00")),
         ),
     ]
@@ -129,8 +129,8 @@ fn the_tools_own() -> SchemaBuilder {
             .column(Column::text("name"))
             .column(Column::text("args")),
     );
-    let builder = logged::<v3::TeamMade>(builder);
-    logged::<v3::TeamMemberAdded>(builder)
+    let builder = logged::<v1::TeamMade>(builder);
+    logged::<v1::TeamMemberAdded>(builder)
 }
 
 /// Asserts that `unread` gives no team, no key and no head: that it is a
@@ -251,12 +251,12 @@ fn a_copy_of_many_entries_builds_two_checkers() {
     }
     runtime().block_on(async {
         let mut entries = vec![(
-            <v3::TeamMade as Defined>::NAME,
+            <v1::TeamMade as Defined>::NAME,
             made(&team(1), "release", &at("09:00")),
         )];
         entries.extend((1..40).map(|n| {
             (
-                <v3::TeamMemberAdded as Defined>::NAME,
+                <v1::TeamMemberAdded as Defined>::NAME,
                 of_member(&team(1), &member(n), &at("10:00")),
             )
         }));
@@ -300,8 +300,8 @@ fn a_copy_opened_with_a_schema_of_the_tools_own() {
         assert_eq!(
             names,
             vec![
-                <v3::TeamMade as Defined>::NAME,
-                <v3::TeamMemberAdded as Defined>::NAME
+                <v1::TeamMade as Defined>::NAME,
+                <v1::TeamMemberAdded as Defined>::NAME
             ]
         );
         assert_release_with_m1(scene.ledger().teams());
@@ -406,8 +406,7 @@ fn a_key_event_of_the_hosts_own() {
         let (log, _) = four_entries();
         let scene = taken_over(log.from(1)[..3].to_vec()).await;
         scene.cloud.hold_pushes_of(TOKEN);
-        let key = line(&plain(7));
-        let registered = json!({"host": host(1), "key": key, "code": CODE, "at": at("14:00")});
+        let registered = host_key_args(&host(1), &host_seed(7), &host_seed(7));
         scene
             .copy
             .commit(vec![input(
