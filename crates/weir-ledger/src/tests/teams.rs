@@ -157,6 +157,10 @@ fn the_readers_classes_of_events() {
         ]
     );
     assert_eq!(of_class(Class::Role), ["v1.RoleGranted", "v1.RoleRemoved"]);
+    assert_eq!(
+        of_class(Class::Access),
+        ["v1.DriveAccessGranted", "v1.DriveAccessRemoved"]
+    );
     assert_eq!(of_class(Class::Head), ["v1.HeadWritten"]);
     assert_eq!(
         of_class(Class::Domain),
@@ -169,8 +173,6 @@ fn the_readers_classes_of_events() {
     assert_eq!(
         of_class(Class::Nothing),
         [
-            "v1.DriveAccessGranted",
-            "v1.DriveAccessRemoved",
             "v1.DriveRetired",
             "v1.DriveRetirementAsked",
             "v1.DriveStarted",
@@ -182,6 +184,7 @@ fn the_readers_classes_of_events() {
         Class::Key,
         Class::Domain,
         Class::Role,
+        Class::Access,
         Class::Head,
         Class::Nothing,
     ];

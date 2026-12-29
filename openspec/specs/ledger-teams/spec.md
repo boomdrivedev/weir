@@ -108,6 +108,7 @@ weir SHALL take a member off each team at the `v1.RoleRemoved` that ends their r
 #### Scenario: A member whose role ended and who has a role again
 - **WHEN** weir reads the ledger that the cloud's test reads too, in which `m2` has a role, is added to the team `release` that holds `m1`, is granted a drive, loses the role, is given a role again, and is then added to `release` and granted the drive again, that addition naming as its previous event `m2`'s first one
 - **THEN** the copy reads to its head, and `release` holds `m1` and `m2` before the role ended, `m1` alone from its end up to the second addition, and `m1` and `m2` from that addition on
+- **AND** weir passes over neither grant of the drive
 
 #### Scenario: A member on two teams
 - **WHEN** the role of `m1`, who is on `release` with `m2` and on `design` alone, ends at 11:00
@@ -183,14 +184,14 @@ weir SHALL refuse the whole read of a copy, giving no team, no key and no head, 
 
 ### Requirement: weir names each ledger event by the generated definition
 
-weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event, a key event, a local domain's event, a role event, a head event or an event that carries nothing for the teams, the keys, the roles or the heads, and SHALL read every event of the copy's log under the last head taken.
+weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event, a key event, a local domain's event, a role event, an entry of a drive's access, a head event or an event that carries nothing for the teams, the keys, the roles, the drives' access or the heads, and SHALL read every event of the copy's log under the last head taken.
 
 #### Scenario: The reader's classes of events
 - **WHEN** weir's classes of the ledger's events are held to the generated list of the ledger's event names
 - **THEN** each name of the list is in exactly one class, and no class holds a name that the list lacks
 - **AND** the team events are `v1.TeamMade`, `v1.TeamRenamed`, `v1.TeamMemberAdded`, `v1.TeamMemberRemoved` and `v1.TeamRemoved`
 - **AND** the key events are `v1.FirstKeyRegistered`, `v1.MemberKeyRegistered`, `v1.MemberKeyRevoked`, `v1.HostKeyRegistered`, `v1.HostKeyRevoked`, `v1.MachineKeyRegistered`, `v1.MachineKeyRevoked` and `v1.PlainKeyPolicyChanged`
-- **AND** the role events are `v1.RoleGranted` and `v1.RoleRemoved`, the one head event is `v1.HeadWritten`, the local domain's events are `v1.LocalDomainMade`, `v1.LocalOwnerKeyRegistered` and `v1.LocalOwnerKeyRevoked`, and every other event carries nothing
+- **AND** the role events are `v1.RoleGranted` and `v1.RoleRemoved`, the entries of a drive's access are `v1.DriveAccessGranted` and `v1.DriveAccessRemoved`, the one head event is `v1.HeadWritten`, the local domain's events are `v1.LocalDomainMade`, `v1.LocalOwnerKeyRegistered` and `v1.LocalOwnerKeyRevoked`, and every other event carries nothing
 
 ### Requirement: weir reads a ledger event past a property its definition lacks
 

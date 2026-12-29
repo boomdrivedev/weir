@@ -14,6 +14,7 @@
 //! Where who stands for an event decides whether it needs a proof, the event
 //! says so in one required field, a union: a first key's `vouchedBy`, a
 //! role's `givenBy`, a head's `writtenBy` and a removed host's `removedBy`.
+//! Whom a drive's access names is such a field too, `to`.
 //! The reader matches each kind by its name, reads no absence as a kind, and
 //! refuses a signature that is there and does not verify
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published,
@@ -73,7 +74,8 @@
 //! read: no team, no key and no head
 //! (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold). It
 //! names each event by the generated definition and classes each event of
-//! it as a team event, a key event, a member's role, a store's head or one
+//! it as a team event, a key event, a member's role, an entry of a drive's
+//! access, a store's head or one
 //! that carries nothing, so that a renamed or a new event of the ledger fails its build
 //! or its tests
 //! (a-reader-names-each-event-by-its-stores-generated-definition).
@@ -89,7 +91,7 @@
 //!   members by their member ids, found by the name that a file writes
 //!   after `@`. The end of a member's role takes them off each team. The
 //!   read answers no drive's grants
-//!   (the-end-of-a-members-role-ends-their-teams-and-grants,
+//!   (a-teams-member-holds-a-role-in-the-ledger,
 //!   weir-ledger-reads-each-teams-members-from-the-copys-log,
 //!   a-gate-counts-an-approval-only-from-its-teams).
 //! - The keys: the domain's digest, each [`Principal`]'s id, the keys that
@@ -111,6 +113,10 @@
 //!   key is registered only while the setting allows it, and each answer of
 //!   a key says whether the setting forbids it there
 //!   (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
+//! - Each entry of a drive's access that counts for nothing, [`PassedOver`],
+//!   with why: the kind of person that its signer signed is not what the ledger
+//!   holds of them at its place, or its signature fails
+//!   (a-drives-access-entry-is-signed-in-timber-grant-after-the-drives-last-access-event).
 //! - The store heads: each [`StoreHead`] as the ledger holds it, the first
 //!   one that holds an [`Act`], by its size and by the answer of the act's
 //!   store that the head is of its own tree, and whether an act's key counts
@@ -122,6 +128,7 @@
 //!   an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
 #![deny(missing_docs)]
 
+mod access;
 #[rustfmt::skip]
 #[path = "events/mod.rs"]
 mod events;
@@ -134,6 +141,7 @@ mod read;
 mod roles;
 mod teams;
 
+pub use access::{AccessFault, PassedOver};
 pub use heads::{Act, Counted, HeadFault, HeadWriter, StoreHead, Uncounted};
 pub use keys::{Held, Part, PlainKeys, Principal, StandingKey};
 pub use local::{Known, LOCAL};

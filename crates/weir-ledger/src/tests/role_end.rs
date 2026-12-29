@@ -1,10 +1,11 @@
 //! The end of a member's role in a ledger that the cloud's reader reads too
 //! (ledger-teams, "The end of a member's role takes them off each team"):
 //! `role_end.json` holds its entries, and what stands from each on. The test
-//! signs each role event and names each `previous`, which the file gives as
-//! the number of an entry. weir checks no signature of a team's or a
-//! drive's event, so those hold the schema's example, and it answers no
-//! drive's grants, so the file's `grants` are the cloud's test's to hold.
+//! signs each role event and each grant of a drive and names each `previous`,
+//! which the file gives as the number of an entry. weir checks no signature of
+//! a team's event or a drive's start, so those hold the schema's example, and
+//! it answers no drive's grants, so the file's `grants` are the cloud's test's
+//! to hold, and this one holds that no grant is passed over.
 
 use std::collections::BTreeSet;
 
@@ -76,8 +77,11 @@ fn write(log: &mut Log, entry: &Value) {
             if let Some(previous) = previous {
                 args["previous"] = json!(previous);
             }
-            args["signature"] = json!(SIGNATURE);
             args["at"] = entry["at"].clone();
+            args["signature"] = match name {
+                "v1.DriveAccessGranted" => json!(log.access_signed(&args, &owner)),
+                _ => json!(SIGNATURE),
+            };
             log.push(name, args)
         }
     };
@@ -122,6 +126,7 @@ fn a_member_whose_role_ended_and_who_has_a_role_again() {
         let ledger = scene.ledger();
         // The whole ledger reads.
         assert_eq!((ledger.head().size, ledger.stop()), (log.len(), None));
+        assert_eq!(ledger.passed_over(), []);
         for entry in entries {
             let moment = OffsetDateTime::parse(text(entry, "at"), &Rfc3339).unwrap();
             assert_stands(&ledger.teams().at(moment), entry);

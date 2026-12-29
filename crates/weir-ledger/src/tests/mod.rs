@@ -28,6 +28,7 @@ use weir_schema::{check_schema, read_schema, Form, Schema};
 
 use crate::{Act, Answer, Counted, Ledger, Principal, StoreHead, Unread, Words};
 
+mod access;
 mod events;
 mod examples;
 mod first_key;

@@ -7,24 +7,25 @@
 //! signature is in `timber-grant`, under a key that stands for its signer
 //! before the entry.
 //!
-//! The fold answers no role. weir holds no definition of the roles, so it
+//! The fold answers no role, and says only who holds one, for the entries of a
+//! drive's access. weir holds no definition of the roles, so it
 //! judges no signer's own role: that the signer's role grants roles, the
 //! ledger's object judged before it wrote the entry
 //! (a-role-changes-only-by-a-signer-whose-role-in-the-ledger-grants-roles).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::events::v1;
 use crate::keys::{message, Entry, KeyFold};
 use crate::read::Fault;
 
-/// The namespace of every role event's signature, which the ledger's schema
-/// fixes.
+/// The namespace of the signature of every role event and every entry of a
+/// drive's access, which the ledger's schema fixes.
 pub(crate) const NAMESPACE: &str = "timber-grant";
 
-/// The first line of every role event's message, which the ledger's schema
-/// fixes.
-const VERSION: &str = "timber-grant/1";
+/// The first line of the message of every role event and every entry of a
+/// drive's access, which the ledger's schema fixes.
+pub(crate) const VERSION: &str = "timber-grant/1";
 
 /// A role event of the ledger, as its version's check read it.
 #[derive(Debug, Clone)]
@@ -38,7 +39,7 @@ pub(crate) enum RoleEvent {
 impl RoleEvent {
     /// The time of the event and the member, where it ends their role, which
     /// takes them off each team
-    /// (the-end-of-a-members-role-ends-their-teams-and-grants).
+    /// (a-teams-member-holds-a-role-in-the-ledger).
     pub(crate) fn ended(&self) -> Option<(String, String)> {
         match self {
             RoleEvent::Granted(_) => None,
@@ -84,13 +85,20 @@ pub(crate) fn removed_message(domain: &str, event: &v1::RoleRemoved) -> Vec<u8> 
 }
 
 /// The role fold as the read walks the copy's events: the digest of each
-/// member's last role event.
+/// member's last role event, and the members who hold a role.
 #[derive(Debug, Default)]
 pub(crate) struct RoleFold {
     last: BTreeMap<String, String>,
+    holders: BTreeSet<String>,
 }
 
 impl RoleFold {
+    /// Whether `member` holds a role after the events read so far: their last
+    /// role event gives them one.
+    pub(crate) fn holds(&self, member: &str) -> bool {
+        self.holders.contains(member)
+    }
+
     /// Reads the role event `event` at `entry`, whose signer's keys are of
     /// `keys`, or refuses it with the first check that it fails: its place
     /// among its member's role events, and then its signature
@@ -134,6 +142,7 @@ impl RoleFold {
                         )?;
                     }
                 }
+                self.holders.insert(member.clone());
                 member
             }
             RoleEvent::Removed(removed) => {
@@ -145,6 +154,7 @@ impl RoleFold {
                     &removed_message(entry.domain, &removed),
                     entry.number,
                 )?;
+                self.holders.remove(&removed.member.0);
                 removed.member.0
             }
         };

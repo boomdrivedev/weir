@@ -13,7 +13,7 @@
 //! The entry that ends a member's role takes them off each team that they are
 //! on, with no team event, so each team's last event stays the one it was. A
 //! later role puts them on no team, and a later addition to one does
-//! (the-end-of-a-members-role-ends-their-teams-and-grants).
+//! (a-teams-member-holds-a-role-in-the-ledger).
 //!
 //! The one read, [`crate::Ledger::read`], gives the team events under the
 //! copy's last head taken to the team fold, each read through its
@@ -27,6 +27,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::access::AccessEvent;
 use crate::events::{self, v1, Event};
 use crate::keys::KeyEvent;
 use crate::local::DomainEvent;
@@ -82,7 +83,7 @@ pub(crate) enum Change {
         team: String,
     },
     /// The member's role ended, and with it their place on each team
-    /// (the-end-of-a-members-role-ends-their-teams-and-grants).
+    /// (a-teams-member-holds-a-role-in-the-ledger).
     RoleEnded {
         member: String,
     },
@@ -150,10 +151,13 @@ pub(crate) enum Class {
     /// A member's role given or ended, which the role fold reads, and whose
     /// end the team fold reads too.
     Role,
+    /// An entry of a drive's access, which the read holds to the roles and the
+    /// keys before it.
+    Access,
     /// A store's head, which the heads read.
     Head,
-    /// An event that carries nothing for the teams, the keys, the roles or
-    /// the heads.
+    /// An event that carries nothing for the teams, the keys, the roles, the
+    /// drives' access or the heads.
     Nothing,
 }
 
@@ -163,8 +167,8 @@ pub(crate) enum Class {
 /// event of the definition is classed before the reader builds and passes
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 pub(crate) const EVENTS: [(&str, Class); 25] = [
-    (<v1::DriveAccessGranted as Defined>::NAME, Class::Nothing),
-    (<v1::DriveAccessRemoved as Defined>::NAME, Class::Nothing),
+    (<v1::DriveAccessGranted as Defined>::NAME, Class::Access),
+    (<v1::DriveAccessRemoved as Defined>::NAME, Class::Access),
     (<v1::DriveRetired as Defined>::NAME, Class::Nothing),
     (<v1::DriveRetirementAsked as Defined>::NAME, Class::Nothing),
     (<v1::DriveStarted as Defined>::NAME, Class::Nothing),
@@ -224,8 +228,8 @@ pub(crate) fn team_events() -> Vec<&'static str> {
 }
 
 /// What one event of the ledger is to the read, by its class: a team
-/// event's time and change, a key event, a member's role, a store's head, or
-/// nothing.
+/// event's time and change, a key event, a member's role, an entry of a
+/// drive's access, a store's head, or nothing.
 #[derive(Debug, Clone)]
 pub(crate) enum Classed {
     /// A team event: its time, as the event holds it, and its change.
@@ -236,10 +240,12 @@ pub(crate) enum Classed {
     Domain(DomainEvent),
     /// A member's role given or ended.
     Role(RoleEvent),
+    /// An entry of a drive's access.
+    Access(AccessEvent),
     /// A store's head.
     Head(v1::HeadWritten),
-    /// An event that carries nothing for the teams, the keys, the roles or
-    /// the heads.
+    /// An event that carries nothing for the teams, the keys, the roles, the
+    /// drives' access or the heads.
     Nothing,
 }
 
@@ -284,7 +290,7 @@ impl Teams {
     /// rest held to the version's check, and folded in order. A
     /// `v1.RoleRemoved` takes its member off each team, so the caller gives
     /// those entries too
-    /// (the-end-of-a-members-role-ends-their-teams-and-grants). An entry of
+    /// (a-teams-member-holds-a-role-in-the-ledger). An entry of
     /// any other event is passed over, and no signature is checked. It
     /// computes no digest: the digests of [`Ledger::read`](crate::Ledger::read) are of the event as
     /// the log holds it. It refuses the whole copy with
@@ -354,8 +360,8 @@ impl Teams {
 }
 
 /// The step of `event` by its class: a team event's time and change, a
-/// key event, a member's role, a store's head, or nothing. It names each variant of the
-/// generated `Event` and no wildcard, so a renamed or a new event of the
+/// key event, a member's role, an entry of a drive's access, a store's head, or
+/// nothing. It names each variant of the generated `Event` and no wildcard, so a renamed or a new event of the
 /// definition fails the build until the reader classes it
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
 pub(crate) fn change_of(event: Event) -> Classed {
@@ -416,9 +422,9 @@ pub(crate) fn change_of(event: Event) -> Classed {
             Classed::Domain(DomainEvent::Registered(registered))
         }
         Event::LocalOwnerKeyRevoked(revoked) => Classed::Domain(DomainEvent::Revoked(revoked)),
+        Event::DriveAccessGranted(granted) => Classed::Access(AccessEvent::Granted(granted)),
+        Event::DriveAccessRemoved(removed) => Classed::Access(AccessEvent::Removed(removed)),
         Event::DriveStarted(_)
-        | Event::DriveAccessGranted(_)
-        | Event::DriveAccessRemoved(_)
         | Event::DriveRetired(_)
         | Event::DriveRetirementAsked(_)
         | Event::LocalDomainJoined(_) => Classed::Nothing,

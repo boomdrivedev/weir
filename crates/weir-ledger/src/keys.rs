@@ -943,8 +943,8 @@ impl KeyFold {
     }
 
     /// Holds the signature of an entry by `by` over `message` in `namespace`,
-    /// that of a key event or of a role, to a key
-    /// that stands for `by` before the entry `entry`.
+    /// that of a key event, of a role or of a drive's access, to a key that
+    /// stands for `by` before the entry `entry`.
     pub(crate) fn signed_as(
         &self,
         namespace: &str,
