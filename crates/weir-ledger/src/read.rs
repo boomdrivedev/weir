@@ -65,7 +65,7 @@ use crate::keys::{
 use crate::local::{self, Known};
 use crate::plain::Plain;
 use crate::roles::RoleFold;
-use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
+use crate::teams::{change_of, class_of, Change, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
 /// of (weir-attach-takes-the-calls-words-the-path-and-the-machine-from-its-caller):
@@ -804,7 +804,15 @@ impl Ledger {
                 }
                 _ if trust == TrustDomain::Local => return Err(unread(Fault::Unproved)),
                 Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
-                Classed::Role(role) => roles.event(&keys, &entry, role).map_err(unread)?,
+                Classed::Role(role) => {
+                    let ended = role.ended();
+                    roles.event(&keys, &entry, role).map_err(unread)?;
+                    if let Some((at, member)) = ended {
+                        teams
+                            .step(at, Change::RoleEnded { member })
+                            .map_err(unread)?;
+                    }
+                }
                 Classed::Key(_) | Classed::Domain(_) | Classed::Nothing => {}
             }
             digests.push(digest);
@@ -852,8 +860,8 @@ impl Ledger {
         self.domain.as_deref()
     }
 
-    /// The teams of the team events that the read counted: those under the
-    /// head, and before the stop where there is one
+    /// The teams of the team events and the ends of roles that the read
+    /// counted: those under the head, and before the stop where there is one
     /// (weir-ledger-reads-each-teams-members-from-the-copys-log).
     pub fn teams(&self) -> &Teams {
         &self.teams

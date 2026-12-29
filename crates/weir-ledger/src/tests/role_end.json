@@ -1,0 +1,220 @@
+{
+  "about": [
+    "One account's ledger, which the cloud's reader and weir's read alike: the end of a member's role ends their teams and their drive grants, and a later role brings none back.",
+    "Each entry has its event, its time and its fields but those that its writer computes: a key, a credential, a sign-in, a signature and `previous`.",
+    "`after` is the entry whose digest `previous` names, or null where the event names none.",
+    "`then` is what stands from the entry on: the members of the one team, or null where it is not made yet, and the grants on the one drive.",
+    "The cloud's test takes this file word for word: change it there and here together."
+  ],
+  "entries": [
+    {
+      "entry": 1,
+      "event": "v1.FirstKeyRegistered",
+      "at": "2026-12-14T09:00:00Z",
+      "args": {
+        "member": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": null,
+      "then": {
+        "team": null,
+        "grants": []
+      }
+    },
+    {
+      "entry": 2,
+      "event": "v1.RoleGranted",
+      "at": "2026-12-14T09:10:00Z",
+      "args": {
+        "member": "mbr-00000000-0000-4000-9000-000000000001",
+        "role": "owner",
+        "givenBy": {
+          "is": "membership"
+        }
+      },
+      "after": null,
+      "then": {
+        "team": null,
+        "grants": []
+      }
+    },
+    {
+      "entry": 3,
+      "event": "v1.RoleGranted",
+      "at": "2026-12-14T09:20:00Z",
+      "args": {
+        "member": "mbr-00000000-0000-4000-9000-000000000002",
+        "role": "member",
+        "givenBy": {
+          "is": "membership"
+        }
+      },
+      "after": null,
+      "then": {
+        "team": null,
+        "grants": []
+      }
+    },
+    {
+      "entry": 4,
+      "event": "v1.DriveStarted",
+      "at": "2026-12-14T09:30:00Z",
+      "args": {
+        "drive": "0bc8f58a-dcdf-80a9-974d-000000000001",
+        "member": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": null,
+      "then": {
+        "team": null,
+        "grants": []
+      }
+    },
+    {
+      "entry": 5,
+      "event": "v1.TeamMade",
+      "at": "2026-12-14T09:40:00Z",
+      "args": {
+        "team": "team-00000000-0000-4000-8000-000000000001",
+        "name": "release",
+        "description": "Ships each release",
+        "by": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": null,
+      "then": {
+        "team": [],
+        "grants": []
+      }
+    },
+    {
+      "entry": 6,
+      "event": "v1.TeamMemberAdded",
+      "at": "2026-12-14T09:50:00Z",
+      "args": {
+        "team": "team-00000000-0000-4000-8000-000000000001",
+        "member": "mbr-00000000-0000-4000-9000-000000000001",
+        "by": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": 5,
+      "then": {
+        "team": ["mbr-00000000-0000-4000-9000-000000000001"],
+        "grants": []
+      }
+    },
+    {
+      "entry": 7,
+      "event": "v1.TeamMemberAdded",
+      "at": "2026-12-14T10:00:00Z",
+      "args": {
+        "team": "team-00000000-0000-4000-8000-000000000001",
+        "member": "mbr-00000000-0000-4000-9000-000000000002",
+        "by": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": 6,
+      "then": {
+        "team": [
+          "mbr-00000000-0000-4000-9000-000000000001",
+          "mbr-00000000-0000-4000-9000-000000000002"
+        ],
+        "grants": []
+      }
+    },
+    {
+      "entry": 8,
+      "event": "v1.DriveAccessGranted",
+      "at": "2026-12-14T10:10:00Z",
+      "args": {
+        "drive": "0bc8f58a-dcdf-80a9-974d-000000000001",
+        "to": "mbr-00000000-0000-4000-9000-000000000002",
+        "role": "operator",
+        "by": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": null,
+      "then": {
+        "team": [
+          "mbr-00000000-0000-4000-9000-000000000001",
+          "mbr-00000000-0000-4000-9000-000000000002"
+        ],
+        "grants": [
+          {
+            "to": "mbr-00000000-0000-4000-9000-000000000002",
+            "role": "operator"
+          }
+        ]
+      }
+    },
+    {
+      "entry": 9,
+      "event": "v1.RoleRemoved",
+      "at": "2026-12-14T10:20:00Z",
+      "args": {
+        "member": "mbr-00000000-0000-4000-9000-000000000002",
+        "role": "member",
+        "by": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": 3,
+      "then": {
+        "team": ["mbr-00000000-0000-4000-9000-000000000001"],
+        "grants": []
+      }
+    },
+    {
+      "entry": 10,
+      "event": "v1.RoleGranted",
+      "at": "2026-12-14T10:30:00Z",
+      "args": {
+        "member": "mbr-00000000-0000-4000-9000-000000000002",
+        "role": "member",
+        "givenBy": {
+          "is": "member",
+          "member": "mbr-00000000-0000-4000-9000-000000000001"
+        }
+      },
+      "after": 9,
+      "then": {
+        "team": ["mbr-00000000-0000-4000-9000-000000000001"],
+        "grants": []
+      }
+    },
+    {
+      "entry": 11,
+      "event": "v1.TeamMemberAdded",
+      "at": "2026-12-14T10:40:00Z",
+      "args": {
+        "team": "team-00000000-0000-4000-8000-000000000001",
+        "member": "mbr-00000000-0000-4000-9000-000000000002",
+        "by": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": 7,
+      "then": {
+        "team": [
+          "mbr-00000000-0000-4000-9000-000000000001",
+          "mbr-00000000-0000-4000-9000-000000000002"
+        ],
+        "grants": []
+      }
+    },
+    {
+      "entry": 12,
+      "event": "v1.DriveAccessGranted",
+      "at": "2026-12-14T10:50:00Z",
+      "args": {
+        "drive": "0bc8f58a-dcdf-80a9-974d-000000000001",
+        "to": "mbr-00000000-0000-4000-9000-000000000002",
+        "role": "operator",
+        "by": "mbr-00000000-0000-4000-9000-000000000001"
+      },
+      "after": 8,
+      "then": {
+        "team": [
+          "mbr-00000000-0000-4000-9000-000000000001",
+          "mbr-00000000-0000-4000-9000-000000000002"
+        ],
+        "grants": [
+          {
+            "to": "mbr-00000000-0000-4000-9000-000000000002",
+            "role": "operator"
+          }
+        ]
+      }
+    }
+  ]
+}

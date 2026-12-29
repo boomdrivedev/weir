@@ -35,6 +35,18 @@ pub(crate) enum RoleEvent {
     Removed(v1::RoleRemoved),
 }
 
+impl RoleEvent {
+    /// The time of the event and the member, where it ends their role, which
+    /// takes them off each team
+    /// (the-end-of-a-members-role-ends-their-teams-and-grants).
+    pub(crate) fn ended(&self) -> Option<(String, String)> {
+        match self {
+            RoleEvent::Granted(_) => None,
+            RoleEvent::Removed(removed) => Some((removed.at.clone(), removed.member.0.clone())),
+        }
+    }
+}
+
 /// The message of a grant of `role` to `member` in the domain `domain`,
 /// signed by `signer`: `timber-grant/1`, `role-granted`, the domain, the
 /// member, the role, the previous digest or an empty line, and the signer.

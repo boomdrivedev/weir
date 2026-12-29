@@ -59,7 +59,7 @@ weir SHALL give the opening of an account's ledger copy: the store `ledger` with
 
 ### Requirement: weir reads the teams from the copy's log
 
-weir SHALL read the teams of an account's ledger from the team events of the copy's log under the last head that the copy took, in the log's order, through the one read that gives the copy's keys and heads, whatever schema the tool opened the copy with.
+weir SHALL read the teams of an account's ledger from the team events and the `v1.RoleRemoved` of the copy's log under the last head that the copy took, in the log's order, through the one read that gives the copy's keys and heads, whatever schema the tool opened the copy with.
 
 #### Scenario: A copy opened through weir's opening
 - **WHEN** the fake cloud writes a `TeamMade` of the team `release` and a `TeamMemberAdded` of the member `m1` to it, and the copy, opened through weir's opening, takes the head over both
@@ -79,7 +79,7 @@ weir SHALL read the teams of an account's ledger from the team events of the cop
 
 ### Requirement: The teams that stand at a moment
 
-The teams that stand at a moment SHALL be those that the copy's team events make, rename and fill, read in the log's order up to the first event written after the moment. An event written at the moment SHALL count. With no moment, every team event SHALL count.
+The teams that stand at a moment SHALL be those that the copy's team events make, rename and fill, and that the end of a member's role takes them off, read in the log's order up to the first of these events written after the moment. An event written at the moment SHALL count. With no moment, every one SHALL count.
 
 #### Scenario: A member added after the moment
 - **WHEN** the team `release` is made at 09:00, `m1` is added at 10:00 and `m2` at 11:00
@@ -95,11 +95,27 @@ The teams that stand at a moment SHALL be those that the copy's team events make
 
 ### Requirement: A member is on a team while their last change on it adds them
 
-A member SHALL be on a team at a moment where the team stands at it and the last event up to the moment that adds the member to the team or removes them from it adds them, for every sequence of team events that weir reads.
+A member SHALL be on a team at a moment where the team stands at it and the last event up to the moment that adds the member to the team, removes them from it or ends their role adds them, for every sequence of team events and ends of roles that weir reads.
 
 #### Scenario: Any sequence of team events
-- **WHEN** weir reads any sequence of team events that it does not refuse, at any moment
-- **THEN** each standing team's members are exactly the members whose last addition or removal on that team up to the moment is an addition
+- **WHEN** weir reads any sequence of team events and ends of roles that it does not refuse, at any moment
+- **THEN** each standing team's members are exactly the members whose last addition to that team up to the moment comes after their last removal from it and the last end of their role
+
+### Requirement: The end of a member's role takes them off each team
+
+weir SHALL take a member off each team at the `v1.RoleRemoved` that ends their role, by that entry alone. A later role SHALL put them on no team, and a later `v1.TeamMemberAdded` SHALL put them on its team again. What the entry changes SHALL count from it on, and what stood before it SHALL stand at each moment before it. The entry SHALL be no event of a team.
+
+#### Scenario: A member whose role ended and who has a role again
+- **WHEN** weir reads the ledger that the cloud's test reads too, in which `m2` has a role, is added to the team `release` that holds `m1`, is granted a drive, loses the role, is given a role again, and is then added to `release` and granted the drive again, that addition naming as its previous event `m2`'s first one
+- **THEN** the copy reads to its head, and `release` holds `m1` and `m2` before the role ended, `m1` alone from its end up to the second addition, and `m1` and `m2` from that addition on
+
+#### Scenario: A member on two teams
+- **WHEN** the role of `m1`, who is on `release` with `m2` and on `design` alone, ends at 11:00
+- **THEN** at 10:30 `m1` is on both, and at 11:00 `release` holds `m2` and `design` holds no member
+
+#### Scenario: A removal from a team after the role ended
+- **WHEN** a `v1.TeamMemberRemoved` takes `m1` off a team after the entry that ended `m1`'s role, with no addition between them
+- **THEN** weir reads no team, and its refusal names the entry and `m1`
 
 ### Requirement: A team is found by its name at the moment
 

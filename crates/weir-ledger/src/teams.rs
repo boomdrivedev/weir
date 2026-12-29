@@ -10,6 +10,11 @@
 //! that holds no member is told apart from a name that no team holds
 //! (a-gate-counts-an-approval-only-from-its-teams).
 //!
+//! The entry that ends a member's role takes them off each team that they are
+//! on, with no team event, so each team's last event stays the one it was. A
+//! later role puts them on no team, and a later addition to one does
+//! (the-end-of-a-members-role-ends-their-teams-and-grants).
+//!
 //! The one read, [`crate::Ledger::read`], gives the team events under the
 //! copy's last head taken to the team fold, each read through its
 //! version's check once, and the whole copy is refused where any event
@@ -33,24 +38,26 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_resident::check::HeldCheckers;
 
-/// The account's teams, read from the team events of the copy's log and
-/// found in order, from which the teams that stand at any moment are
-/// folded (weir-ledger-reads-each-teams-members-from-the-copys-log).
+/// The account's teams, read from the team events of the copy's log and the
+/// ends of its members' roles, and found in order, from which the teams that
+/// stand at any moment are folded
+/// (weir-ledger-reads-each-teams-members-from-the-copys-log).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Teams {
-    /// Each team event, in the log's order, with its time.
+    /// Each team event and each end of a role, in the log's order, with its
+    /// time.
     steps: Vec<Step>,
 }
 
-/// One team event that the read found in order: its time and what it
-/// changes.
+/// One team event or end of a role that the read found in order: its time
+/// and what it changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Step {
     at: OffsetDateTime,
     change: Change,
 }
 
-/// What a team event changes.
+/// What a team event or the end of a role changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Change {
     Made {
@@ -73,6 +80,11 @@ pub(crate) enum Change {
     },
     Removed {
         team: String,
+    },
+    /// The member's role ended, and with it their place on each team
+    /// (the-end-of-a-members-role-ends-their-teams-and-grants).
+    RoleEnded {
+        member: String,
     },
 }
 
@@ -135,7 +147,8 @@ pub(crate) enum Class {
     /// A local domain's own event, which the key fold of a local domain's
     /// ledger reads, and which carries nothing in an account's.
     Domain,
-    /// A member's role given or ended, which the role fold reads.
+    /// A member's role given or ended, which the role fold reads, and whose
+    /// end the team fold reads too.
     Role,
     /// A store's head, which the heads read.
     Head,
@@ -242,8 +255,8 @@ pub(crate) struct TeamFold {
 }
 
 impl TeamFold {
-    /// Folds the team event of time `at` and change `change`, or refuses
-    /// it where its time is no RFC 3339 time or it comes out of its team's
+    /// Folds the event of time `at` and change `change`, or refuses it
+    /// where its time is no RFC 3339 time or it comes out of its team's
     /// order (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
     pub(crate) fn step(&mut self, at: String, change: Change) -> Result<(), Fault> {
         let at =
@@ -268,9 +281,12 @@ impl Teams {
     /// in the log's order: each read through the generated `Event::read_by`,
     /// by checkers that the fold builds once for each event kind and then
     /// lets go, without each property that its version lacks and with the
-    /// rest held to the version's check, and folded in order. An entry of an event
-    /// that is no team event is passed over. It computes no digest: the
-    /// digests of [`Ledger::read`](crate::Ledger::read) are of the event as
+    /// rest held to the version's check, and folded in order. A
+    /// `v1.RoleRemoved` takes its member off each team, so the caller gives
+    /// those entries too
+    /// (the-end-of-a-members-role-ends-their-teams-and-grants). An entry of
+    /// any other event is passed over, and no signature is checked. It
+    /// computes no digest: the digests of [`Ledger::read`](crate::Ledger::read) are of the event as
     /// the log holds it. It refuses the whole copy with
     /// [`Unread::Entry`] at the first entry whose rest its check refuses or
     /// that comes out of its team's order: a make of a team made already,
@@ -301,17 +317,22 @@ impl Teams {
             };
             let event = Event::read_by(&name, args, checkers)
                 .map_err(|refused| unread(Fault::Refused(refused)))?;
-            let Classed::Team(at, change) = change_of(event) else {
-                continue;
+            let (at, change) = match change_of(event) {
+                Classed::Team(at, change) => (at, change),
+                Classed::Role(role) => match role.ended() {
+                    Some((at, member)) => (at, Change::RoleEnded { member }),
+                    None => continue,
+                },
+                _ => continue,
             };
             fold.step(at, change).map_err(unread)?;
         }
         Ok(fold.teams())
     }
 
-    /// The teams that stand at `moment`: the fold of the team events up to
-    /// the first whose time is after it, an event written at the moment
-    /// counting. The fold stops at that first event, so a time out of the
+    /// The teams that stand at `moment`: the fold of the team events and the
+    /// ends of roles up to the first whose time is after it, an event written
+    /// at the moment counting. The fold stops at that first event, so a time out of the
     /// log's order moves the boundary and never makes a fold that the read
     /// did not check (weir-ledger-reads-each-teams-members-from-the-copys-log).
     pub fn at(&self, moment: OffsetDateTime) -> Standing {
@@ -322,7 +343,7 @@ impl Teams {
         standing
     }
 
-    /// The teams that stand after every team event of the copy.
+    /// The teams that stand after every entry that the read counted.
     pub fn now(&self) -> Standing {
         let mut standing = Standing::default();
         for step in &self.steps {
@@ -481,6 +502,7 @@ impl Standing {
                 Ok(())
             }
             Change::Removed { team } => standing(team).map(|_| ()),
+            Change::RoleEnded { .. } => Ok(()),
         }
     }
 
@@ -524,6 +546,11 @@ impl Standing {
             }
             Change::Removed { team } => {
                 self.teams.remove(team);
+            }
+            Change::RoleEnded { member } => {
+                for team in self.teams.values_mut() {
+                    team.members.remove(member);
+                }
             }
         }
     }

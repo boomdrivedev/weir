@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use livestore_schema::Event as Defined;
-use serde_json::Value;
+use serde_json::{json, Value};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use weir_instance::{Checker, Refused};
 use weir_resident::check::HeldCheckers;
 
-use super::{at, made, member, of_member, removed, renamed, team};
+use super::{at, made, member, of_member, removed, renamed, team, PREVIOUS, SIGNATURE, SIGNER};
 use crate::events::{self, v1};
 use crate::teams::{of_class, team_events, Class, EVENTS};
 use crate::{Fault, Members, Teams, Unread};
@@ -84,6 +84,27 @@ fn remove(n: u32, hhmm: &str) -> (&'static str, Value) {
     (
         <v1::TeamRemoved as Defined>::NAME,
         removed(&team(n), &at(hhmm)),
+    )
+}
+
+/// The arguments of a `v1.RoleRemoved` that ends the role of `member` at
+/// `at`.
+fn role_removed(member: &str, at: &str) -> Value {
+    json!({
+        "member": member,
+        "role": "member",
+        "by": SIGNER,
+        "previous": PREVIOUS,
+        "signature": SIGNATURE,
+        "at": at,
+    })
+}
+
+/// A `v1.RoleRemoved` that ends the role of `member` at `hhmm`.
+fn end_role(member: &str, hhmm: &str) -> (&'static str, Value) {
+    (
+        <v1::RoleRemoved as Defined>::NAME,
+        role_removed(member, &at(hhmm)),
     )
 }
 
@@ -209,6 +230,54 @@ fn a_member_removed_after_the_moment() {
             id: team(1),
             name: "release".to_string()
         }
+    );
+}
+
+#[test]
+fn a_members_role_that_ends() {
+    let (m1, m2) = (member(1), member(2));
+    let teams = fold(vec![
+        make(1, "release", "09:00"),
+        make(2, "design", "09:00"),
+        add(1, &m1, "10:00"),
+        add(1, &m2, "10:00"),
+        add(2, &m1, "10:00"),
+        end_role(&m1, "11:00"),
+        add(1, &m1, "12:00"),
+    ]);
+    let before = teams.at(moment("10:30"));
+    assert_eq!(
+        before.members("release"),
+        Members::Members(set(&[&m1, &m2]))
+    );
+    assert_eq!(before.members("design"), Members::Members(set(&[&m1])));
+    let ended = teams.at(moment("11:00"));
+    assert_eq!(ended.members("release"), Members::Members(set(&[&m2])));
+    let empty = Members::NoMember {
+        id: team(2),
+        name: "design".to_string(),
+    };
+    assert_eq!(ended.members("design"), empty);
+    let now = teams.now();
+    assert_eq!(now.members("release"), Members::Members(set(&[&m1, &m2])));
+    assert_eq!(now.members("design"), empty);
+}
+
+#[test]
+fn a_member_removed_after_their_role_ended() {
+    let m1 = member(1);
+    let refusal = refusal(vec![
+        make(1, "release", "09:00"),
+        add(1, &m1, "10:00"),
+        end_role(&m1, "11:00"),
+        take(1, &m1, "12:00"),
+    ]);
+    assert_refused(
+        &refusal,
+        4,
+        <v1::TeamMemberRemoved as Defined>::NAME,
+        &Fault::NotOnTeam { member: m1.clone() },
+        &[&m1],
     );
 }
 
@@ -458,7 +527,7 @@ fn a_member_removed_who_is_not_on_the_team() {
     );
 }
 
-/// What a step of a generated sequence asks: its kind, of five, its team,
+/// What a step of a generated sequence asks: its kind, of six, its team,
 /// its member and its name, each an index into the few the test holds,
 /// and the minutes after the step before.
 type Asked = (u8, usize, usize, usize, i64);
@@ -472,7 +541,7 @@ fn minutes_in(minutes: i64) -> String {
     at(&format!("{:02}:{:02}", minutes / 60, minutes % 60))
 }
 
-/// A sequence of team events that the fold takes, built from `asked`: each
+/// A sequence of team events and ends of roles that the fold takes, built from `asked`: each
 /// step that would come in its team's order, at rising times, with each
 /// step that would not passed over. It gives the entries and each team
 /// event's time in minutes after 09:00.
@@ -523,6 +592,15 @@ fn sequence(asked: &[Asked]) -> (Vec<(&'static str, Value)>, Vec<i64>) {
                     removed(&team(t as u32), &at),
                 )
             }
+            5 => {
+                for (_, on) in standing.values_mut() {
+                    on.remove(&m);
+                }
+                (
+                    <v1::RoleRemoved as Defined>::NAME,
+                    role_removed(&member(m as u32), &at),
+                )
+            }
             _ => continue,
         };
         minutes += after;
@@ -539,13 +617,18 @@ fn made_of(t: usize, n: usize, at: &str) -> Value {
 }
 
 /// The teams that stand after `events`, each by its id with the members
-/// whose last addition or removal on it is an addition: the rule, folded
-/// apart from the reader.
+/// whose last addition to it comes after their last removal from it and the
+/// last end of their role: the rule, folded apart from the reader.
 fn by_the_rule(events: &[(&str, Value)]) -> BTreeMap<String, BTreeSet<String>> {
     let mut teams: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut last: BTreeMap<(String, String), bool> = BTreeMap::new();
     let text = |args: &Value, field: &str| args[field].as_str().unwrap().to_string();
     for (name, args) in events {
+        if *name == <v1::RoleRemoved as Defined>::NAME {
+            let ended = text(args, "member");
+            last.retain(|(_, member), _| *member != ended);
+            continue;
+        }
         let id = text(args, "team");
         match *name {
             <v1::TeamMade as Defined>::NAME => {
@@ -575,7 +658,7 @@ proptest::proptest! {
     #[test]
     fn any_sequence_of_team_events(
         asked in proptest::collection::vec(
-            (0u8..5, 0usize..3, 0usize..4, 0usize..4, 0i64..3),
+            (0u8..6, 0usize..3, 0usize..4, 0usize..4, 0i64..3),
             0..40,
         ),
         moments in proptest::collection::vec(-3i64..90, 1..6),

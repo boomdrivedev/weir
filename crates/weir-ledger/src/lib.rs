@@ -87,8 +87,10 @@
 //!
 //! - [`Teams`] gives the teams that stand at a moment, each with its
 //!   members by their member ids, found by the name that a file writes
-//!   after `@`
-//!   (weir-ledger-reads-each-teams-members-from-the-copys-log,
+//!   after `@`. The end of a member's role takes them off each team. The
+//!   read answers no drive's grants
+//!   (the-end-of-a-members-role-ends-their-teams-and-grants,
+//!   weir-ledger-reads-each-teams-members-from-the-copys-log,
 //!   a-gate-counts-an-approval-only-from-its-teams).
 //! - The keys: the domain's digest, each [`Principal`]'s id, the keys that
 //!   stand for a principal at an entry and a key's holder. Each key event
