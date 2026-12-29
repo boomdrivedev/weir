@@ -281,8 +281,28 @@ pub enum KeyError {
         /// The limit it ran to, [`crate::KEY_READ_FOR`].
         limit: Duration,
     },
-    /// A run for a read of the host's key was ended by its caller's halt,
-    /// or was not begun, as the halt was set before it.
+    /// On macOS, a run that reads a tool's secret was still going at its
+    /// limit, and was ended: the keychain did not answer, and may be locked.
+    /// It says nothing of whether a secret is kept, so a caller makes no new
+    /// one on it. The failure passes, so a later read may succeed.
+    SecretNotRead {
+        /// The run, `security find-generic-password`.
+        run: String,
+        /// The limit it ran to, [`crate::KEY_READ_FOR`].
+        limit: Duration,
+    },
+    /// On macOS, a run that keeps a tool's secret, or that reads it back,
+    /// was still going at its limit, and was ended: the keychain did not
+    /// answer, and may be locked. The secret may have been kept or not,
+    /// which the next keep or read finds out.
+    SecretMaybeKept {
+        /// The run, such as `security add-generic-password`.
+        run: String,
+        /// The limit it ran to, [`crate::KEY_READ_FOR`].
+        limit: Duration,
+    },
+    /// A run for a read of the host's key, or for a keep or a read of a
+    /// tool's secret, was ended by its caller's halt, or was not begun, as the halt was set before it.
     Halted {
         /// The run, such as `systemd-creds decrypt`.
         run: String,
@@ -290,10 +310,16 @@ pub enum KeyError {
 }
 
 impl KeyError {
-    /// Whether the failure passes, so that a later read may succeed: a read
-    /// stopped at its limit or by its caller's halt.
+    /// Whether the failure passes, so that a later read or keep may
+    /// succeed: one stopped at its limit or by its caller's halt.
     pub(crate) fn passes(&self) -> bool {
-        matches!(self, KeyError::Stopped { .. } | KeyError::Halted { .. })
+        matches!(
+            self,
+            KeyError::Stopped { .. }
+                | KeyError::SecretNotRead { .. }
+                | KeyError::SecretMaybeKept { .. }
+                | KeyError::Halted { .. }
+        )
     }
 }
 
@@ -334,6 +360,16 @@ impl fmt::Display for KeyError {
             KeyError::Stopped { run, limit } => write!(
                 f,
                 "{run} was still going after {}, the most a read of the host's key may take, and was stopped",
+                span(*limit)
+            ),
+            KeyError::SecretNotRead { run, limit } => write!(
+                f,
+                "the keychain did not answer {run} within {}, and the run was ended: the keychain may be locked, and whether it keeps the tool's secret is not known",
+                span(*limit)
+            ),
+            KeyError::SecretMaybeKept { run, limit } => write!(
+                f,
+                "the keychain did not answer {run} within {}, and the run was ended: the keychain may be locked, and the tool's secret may have been kept or not, which the next keep or read finds out",
                 span(*limit)
             ),
             KeyError::Halted { run } => write!(f, "{run} was stopped as its caller asked"),

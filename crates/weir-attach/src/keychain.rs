@@ -3,7 +3,7 @@
 //! macOS's own `/usr/bin/security`
 //! (the-hosts-key-is-read-through-macos-own-security). The keychain keeps a
 //! tool's secret beside the key, as a [`crate::SecretStore`], through the
-//! same runs: the item's service is `weir-attach.<tool>.<name>`, its
+//! same program: the item's service is `weir-attach.<tool>.<name>`, its
 //! account the digest of the tool's folder, and it holds the secret in
 //! standard base64 with padding
 //! (weir-attach-keeps-a-tools-secret-under-its-folder-its-tool-and-its-name).
@@ -28,12 +28,14 @@
 //! An error names the run and its exit status, never any of its input or
 //! output.
 //!
-//! The host's key is read through the child call that its caller gives
-//! ([`Runs`]), awaited, to its limit or its caller's halt, so the read
-//! blocks no thread of a resident's runtime
+//! The host's key is read, and a tool's secret kept and read, through the
+//! child call that the caller gives ([`Runs`]), awaited, to one limit or
+//! the caller's halt, so a locked keychain holds none of them for ever and
+//! none blocks a thread of a resident's runtime
 //! (no-wait-on-another-tool-holds-a-resident-past-its-bounds): a store of
-//! host keys is made with that child call, by [`Keychain::keys`]. Every
-//! other run, the key's keep among them, is waited on until it ends,
+//! host keys is made with that child call, by [`Keychain::keys`], and one of
+//! tools' secrets by [`Keychain::secrets`]. Every other run, the key's keep
+//! and an id key's runs, is waited on until it ends,
 //! without a thread (no-crate-keeps-state-or-outlives-its-call).
 
 use std::ffi::OsString;
@@ -50,7 +52,7 @@ use zeroize::Zeroizing;
 
 use crate::id_key::{IdKeyName, IdKeyStore};
 use crate::key::{HostKey, KeyError, KeyName};
-use crate::runs::{Runs, StoreRun, KEY_KEPT, KEY_READ_FOR};
+use crate::runs::{Runs, StoreEnd, StoreInput, StoreRun, KEY_KEPT, KEY_READ_FOR};
 use crate::secret::{Secret, SecretName, SecretStore, MOST_SECRET_BYTES};
 use crate::systemd::SystemdCreds;
 
@@ -66,6 +68,11 @@ const NOT_FOUND: i32 = 44;
 /// whole as one command. It cuts a longer line and runs the rest as a
 /// second command.
 const LINE: usize = 4096;
+
+/// The most of a run's output that a read of a tool's secret keeps: the
+/// base64 of the largest secret and the end of its line, 2733 bytes, with
+/// room to spare.
+const SECRET_KEPT: usize = 4096;
 
 /// The run that keeps an item.
 const ADD: &str = "security add-generic-password";
@@ -154,6 +161,15 @@ impl Keychain {
     /// through `runs`, its caller's child call.
     pub fn keys(&self, runs: Arc<dyn Runs>) -> KeychainKeys {
         KeychainKeys {
+            keychain: self.clone(),
+            runs,
+        }
+    }
+
+    /// The store of tools' secrets in this keychain, which keeps and reads
+    /// each secret through `runs`, its caller's child call.
+    pub fn secrets(&self, runs: Arc<dyn Runs>) -> KeychainSecrets {
+        KeychainSecrets {
             keychain: self.clone(),
             runs,
         }
@@ -393,6 +409,45 @@ impl Keychain {
     }
 }
 
+/// `security` run as `what` on `args`, with `input` on its standard input,
+/// through `runs`, the caller's child call, to [`KEY_READ_FOR`] or `halt`:
+/// its end, with at most `kept` bytes of its output, or `None` where it
+/// ends with [`NOT_FOUND`]. A read of the host's key, and a keep and a read
+/// of a tool's secret, each run so.
+async fn bounded(
+    runs: &dyn Runs,
+    what: &'static str,
+    args: Vec<OsString>,
+    input: Option<StoreInput>,
+    kept: usize,
+    halt: &Halt,
+) -> Result<Option<StoreEnd>, KeyError> {
+    let run = StoreRun {
+        what,
+        program: PathBuf::from(SECURITY),
+        args,
+        input,
+        limit: KEY_READ_FOR,
+        kept,
+    };
+    let failed = |why: String| KeyError::Store {
+        run: what.to_string(),
+        why,
+    };
+    let end = runs
+        .run(run, halt)
+        .await
+        .map_err(|error| failed(format!("could not be run: {}", error.kind())))?;
+    let status = end.exit(what, KEY_READ_FOR)?;
+    if status.code() == Some(NOT_FOUND) {
+        return Ok(None);
+    }
+    if !status.success() {
+        return Err(failed(format!("ended with {status}")));
+    }
+    Ok(Some(end))
+}
+
 /// The store of host keys in a macOS keychain, made by [`Keychain::keys`].
 #[derive(Clone)]
 pub struct KeychainKeys {
@@ -404,36 +459,19 @@ impl KeychainKeys {
     /// The key kept under `name`, read by one run through the store's child
     /// call.
     async fn read_key(&self, name: &KeyName, halt: &Halt) -> Result<Option<HostKey>, KeyError> {
-        let run = StoreRun {
-            what: FIND,
-            program: PathBuf::from(SECURITY),
-            args: self.keychain.read_run(name)?,
-            limit: KEY_READ_FOR,
-            kept: KEY_KEPT,
-        };
-        let failed = |why: String| KeyError::Store {
-            run: FIND.to_string(),
-            why,
-        };
-        let end = self
-            .runs
-            .run(run, halt)
-            .await
-            .map_err(|error| failed(format!("could not be run: {}", error.kind())))?;
-        let status = end.exit(FIND, KEY_READ_FOR)?;
-        if status.code() == Some(NOT_FOUND) {
+        let args = self.keychain.read_run(name)?;
+        let runs = self.runs.as_ref();
+        let Some(end) = bounded(runs, FIND, args, None, KEY_KEPT, halt).await? else {
             return Ok(None);
-        }
-        if !status.success() {
-            return Err(failed(format!("ended with {status}")));
-        }
-        let output = end.whole(FIND, KEY_KEPT)?;
+        };
+        let output = end.whole(FIND, KEY_KEPT, "host's key")?;
         let text = std::str::from_utf8(&output).ok();
         match text.and_then(HostKey::from_hex) {
             Some(key) => Ok(Some(key)),
-            None => Err(failed(
-                "gave an item that is not a host's key of 64 hex digits".to_string(),
-            )),
+            None => Err(KeyError::Store {
+                run: FIND.to_string(),
+                why: "gave an item that is not a host's key of 64 hex digits".to_string(),
+            }),
         }
     }
 }
@@ -453,16 +491,45 @@ impl KeyStore for KeychainKeys {
     }
 }
 
-impl SecretStore for Keychain {
-    fn keep_secret(&self, name: &SecretName, secret: &Secret) -> Result<(), KeyError> {
-        let (args, input) = self.keep_secret_run(name, secret)?;
-        self.add(&args, &input)
+/// The store of tools' secrets in a macOS keychain, made by
+/// [`Keychain::secrets`].
+#[derive(Clone)]
+pub struct KeychainSecrets {
+    keychain: Keychain,
+    runs: Arc<dyn Runs>,
+}
+
+impl KeychainSecrets {
+    /// Keeps `secret` under `name` by one run through the store's child
+    /// call. A run that its limit ended may have kept it or not.
+    async fn keep(&self, name: &SecretName, secret: &Secret, halt: &Halt) -> Result<(), KeyError> {
+        let (args, input) = self.keychain.keep_secret_run(name, secret)?;
+        let input = Some(StoreInput::new(input));
+        match bounded(self.runs.as_ref(), ADD, args, input, 0, halt).await {
+            Ok(Some(_)) => Ok(()),
+            Ok(None) => Err(KeyError::Store {
+                run: ADD.to_string(),
+                why: format!("ended with exit status: {NOT_FOUND}"),
+            }),
+            Err(KeyError::Stopped { run, limit }) => Err(KeyError::SecretMaybeKept { run, limit }),
+            Err(error) => Err(error),
+        }
     }
 
-    fn read_secret(&self, name: &SecretName) -> Result<Option<Secret>, KeyError> {
-        let Some(output) = self.find(&self.read_secret_run(name)?)? else {
-            return Ok(None);
+    /// The secret kept under `name`, read by one run through the store's
+    /// child call. A run that its limit ended is no answer that none is
+    /// kept.
+    async fn read(&self, name: &SecretName, halt: &Halt) -> Result<Option<Secret>, KeyError> {
+        let args = self.keychain.read_secret_run(name)?;
+        let end = match bounded(self.runs.as_ref(), FIND, args, None, SECRET_KEPT, halt).await {
+            Ok(Some(end)) => end,
+            Ok(None) => return Ok(None),
+            Err(KeyError::Stopped { run, limit }) => {
+                return Err(KeyError::SecretNotRead { run, limit })
+            }
+            Err(error) => return Err(error),
         };
+        let output = end.whole(FIND, SECRET_KEPT, "tool's secret")?;
         match Secret::from_base64(&output) {
             Some(secret) => Ok(Some(secret)),
             None => Err(KeyError::Store {
@@ -472,6 +539,25 @@ impl SecretStore for Keychain {
                 ),
             }),
         }
+    }
+}
+
+impl SecretStore for KeychainSecrets {
+    fn keep_secret<'a>(
+        &'a self,
+        name: &'a SecretName,
+        secret: &'a Secret,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<(), KeyError>> + Send + 'a>> {
+        Box::pin(self.keep(name, secret, halt))
+    }
+
+    fn read_secret<'a>(
+        &'a self,
+        name: &'a SecretName,
+        halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<Secret>, KeyError>> + Send + 'a>> {
+        Box::pin(self.read(name, halt))
     }
 }
 

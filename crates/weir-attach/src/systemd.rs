@@ -123,6 +123,7 @@ impl SystemdCreds {
             what: VERSION,
             program: program.clone(),
             args: vec![OsString::from("--version")],
+            input: None,
             limit: KEY_READ_FOR,
             kept: VERSION_KEPT,
         };
@@ -307,6 +308,7 @@ impl SystemdKeys {
             what: DECRYPT,
             program: self.creds.program.clone(),
             args,
+            input: None,
             limit: KEY_READ_FOR,
             kept: KEY_KEPT,
         };
@@ -323,7 +325,7 @@ impl SystemdKeys {
         if !status.success() {
             return Err(failed(format!("ended with {status}")));
         }
-        let output = end.whole(DECRYPT, KEY_KEPT)?;
+        let output = end.whole(DECRYPT, KEY_KEPT, "host's key")?;
         let text = std::str::from_utf8(&output).ok();
         match text.and_then(HostKey::from_hex) {
             Some(key) => Ok(Some(key)),
@@ -350,13 +352,9 @@ impl KeyStore for SystemdKeys {
     }
 }
 
-impl SecretStore for SystemdCreds {
-    fn keep_secret(&self, name: &SecretName, secret: &Secret) -> Result<(), KeyError> {
-        let folder = SystemdCreds::secret_folder(name);
-        self.encrypt(&folder, &name.credential(), secret.as_bytes())
-    }
-
-    fn read_secret(&self, name: &SecretName) -> Result<Option<Secret>, KeyError> {
+impl SystemdCreds {
+    /// The secret kept under `name`, its run waited on to its end.
+    fn secret(&self, name: &SecretName) -> Result<Option<Secret>, KeyError> {
         let folder = SystemdCreds::secret_folder(name);
         let Some(output) = self.decrypt(&folder, &name.credential())? else {
             return Ok(None);
@@ -370,6 +368,30 @@ impl SecretStore for SystemdCreds {
                 ),
             }),
         }
+    }
+}
+
+/// Each run is waited on to its end on the caller's thread, with no limit,
+/// and reads no halt.
+impl SecretStore for SystemdCreds {
+    fn keep_secret<'a>(
+        &'a self,
+        name: &'a SecretName,
+        secret: &'a Secret,
+        _halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<(), KeyError>> + Send + 'a>> {
+        Box::pin(async move {
+            let folder = SystemdCreds::secret_folder(name);
+            self.encrypt(&folder, &name.credential(), secret.as_bytes())
+        })
+    }
+
+    fn read_secret<'a>(
+        &'a self,
+        name: &'a SecretName,
+        _halt: &'a Halt,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<Secret>, KeyError>> + Send + 'a>> {
+        Box::pin(async move { self.secret(name) })
     }
 }
 

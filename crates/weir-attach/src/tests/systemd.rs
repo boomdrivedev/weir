@@ -23,10 +23,10 @@ use base64::Engine;
 use super::id_key::{random_id_key, rfc_8032_id_key};
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
 use super::runs::{awaited, read, TestRuns};
-use super::secret::{encodings, largest, random, sign_in, NO_CREDENTIAL};
+use super::secret::{encodings, given, kept, largest, proven, random, sign_in, NO_CREDENTIAL};
 use crate::{
-    keep_secret_and_read_back, HostKey, IdKeyName, IdKeyStore, KeyError, KeyName, KeyStore, Secret,
-    SecretName, SecretStore, SystemdCreds, SystemdKeys,
+    HostKey, IdKeyName, IdKeyStore, KeyError, KeyName, KeyStore, Secret, SecretName, SystemdCreds,
+    SystemdKeys,
 };
 use weir_bounded::Halt;
 use weir_drive_id::DriveIdKey;
@@ -338,13 +338,13 @@ fn a_secret_kept_and_read_back() {
     let (one, two) = (host.store(), host.store());
     let name = host.secret_name();
     let secret = random(64);
-    one.keep_secret(&name, &secret).unwrap();
-    assert_eq!(one.read_secret(&name).unwrap(), Some(secret.clone()));
-    assert_eq!(two.read_secret(&name).unwrap(), Some(secret));
+    kept(&one, &name, &secret).unwrap();
+    assert_eq!(given(&one, &name).unwrap(), Some(secret.clone()));
+    assert_eq!(given(&two, &name).unwrap(), Some(secret));
     let another = random(64);
-    two.keep_secret(&name, &another).unwrap();
-    assert_eq!(one.read_secret(&name).unwrap(), Some(another.clone()));
-    assert_eq!(two.read_secret(&name).unwrap(), Some(another));
+    kept(&two, &name, &another).unwrap();
+    assert_eq!(given(&one, &name).unwrap(), Some(another.clone()));
+    assert_eq!(given(&two, &name).unwrap(), Some(another));
 }
 
 #[test]
@@ -353,8 +353,8 @@ fn a_secrets_credential_and_its_place() {
     let name = host.secret_name();
     let store = host.store();
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
-    store.keep_secret(&name, &secret).unwrap();
-    assert_eq!(store.read_secret(&name).unwrap(), Some(secret));
+    kept(&store, &name, &secret).unwrap();
+    assert_eq!(given(&store, &name).unwrap(), Some(secret));
     let folder = host.folder().join("credstore.encrypted");
     let file = folder.join("weir-attach.example.sign-in");
     assert!(file.is_file(), "no credential at {}", file.display());
@@ -377,8 +377,8 @@ fn the_secret_on_no_command_line_and_in_no_clear_file() {
         let host = Host::new();
         let name = host.secret_name();
         let store = host.store();
-        store.keep_secret(&name, &secret).unwrap();
-        assert_eq!(store.read_secret(&name).unwrap(), Some(secret.clone()));
+        kept(&store, &name, &secret).unwrap();
+        assert_eq!(given(&store, &name).unwrap(), Some(secret.clone()));
         assert_eq!(host.stdin(), secret.as_bytes(), "encrypt reads the bytes");
         let calls = host.calls();
         for encoding in encodings(secret.as_bytes()) {
@@ -407,7 +407,7 @@ fn the_secret_on_no_command_line_and_in_no_clear_file() {
 #[test]
 fn no_secret_kept_under_a_name() {
     let host = Host::new();
-    assert_eq!(host.store().read_secret(&host.secret_name()).unwrap(), None);
+    assert_eq!(given(&host.store(), &host.secret_name()).unwrap(), None);
     assert_eq!(host.calls(), "--version\n");
     assert!(!host.folder().exists(), "a read made a folder");
 }
@@ -415,13 +415,13 @@ fn no_secret_kept_under_a_name() {
 #[test]
 fn a_credential_that_is_no_secret() {
     let words = "wxyz".repeat(512) + "w";
-    for given in [words.as_bytes(), b""] {
+    for bytes in [words.as_bytes(), b""] {
         let host = Host::new();
         let name = host.secret_name();
         let folder = host.folder().join("credstore.encrypted");
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join(name.credential()), sealed(given)).unwrap();
-        let error = host.store().read_secret(&name).unwrap_err();
+        std::fs::write(folder.join(name.credential()), sealed(bytes)).unwrap();
+        let error = given(&host.store(), &name).unwrap_err();
         assert_eq!(
             error,
             KeyError::Store {
@@ -454,11 +454,8 @@ fn an_old_systemd_keeps_no_secret() {
 fn the_largest_secret() {
     let host = Host::new();
     let store = host.store();
-    keep_secret_and_read_back(&host.secret_name(), &largest(), &store).unwrap();
-    assert_eq!(
-        store.read_secret(&host.secret_name()).unwrap(),
-        Some(largest())
-    );
+    proven(&store, &host.secret_name(), &largest()).unwrap();
+    assert_eq!(given(&store, &host.secret_name()).unwrap(), Some(largest()));
     assert_eq!(host.stdin(), largest().as_bytes());
 }
 
@@ -467,7 +464,7 @@ fn another_tool_another_name_and_another_folder() {
     let host = Host::new();
     let store = host.store();
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
-    store.keep_secret(&host.secret_name(), &secret).unwrap();
+    kept(&store, &host.secret_name(), &secret).unwrap();
     let other = host.scratch.path().join("config").join("other");
     let others = [
         (host.folder(), "other", "sign-in"),
@@ -476,13 +473,10 @@ fn another_tool_another_name_and_another_folder() {
     ];
     for (folder, tool, name) in others {
         let name = SecretName::of(&folder, tool, name).unwrap();
-        assert_eq!((tool, store.read_secret(&name).unwrap()), (tool, None));
+        assert_eq!((tool, given(&store, &name).unwrap()), (tool, None));
     }
     assert!(!other.exists(), "a read made a folder");
-    assert_eq!(
-        store.read_secret(&host.secret_name()).unwrap(),
-        Some(secret)
-    );
+    assert_eq!(given(&store, &host.secret_name()).unwrap(), Some(secret));
 }
 
 #[test]
@@ -492,12 +486,9 @@ fn a_secret_and_a_hosts_key_in_one_folder() {
     let key = HostKey::make().unwrap();
     let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
     keys.keep(&host.name(), &key).unwrap();
-    store.keep_secret(&host.secret_name(), &secret).unwrap();
+    kept(&store, &host.secret_name(), &secret).unwrap();
     assert_eq!(read(&keys, &host.name()).unwrap(), Some(key));
-    assert_eq!(
-        store.read_secret(&host.secret_name()).unwrap(),
-        Some(secret)
-    );
+    assert_eq!(given(&store, &host.secret_name()).unwrap(), Some(secret));
     let files = files_under(&host.folder().join("credstore.encrypted"));
     assert_eq!(files.len(), 2, "{files:?}");
 }
