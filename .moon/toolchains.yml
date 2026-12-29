@@ -6,6 +6,10 @@ proto:
 
 rust:
   versionFromPrototools: true
+  # For a pool, which has no devenv shell: the release that the pinned moon asks
+  # for, at its maker's new address. It goes with devenv.nix's
+  # MOON_BUILTIN_REGISTRY_NAMESPACE, and until then moves with moon's pin.
+  plugin: 'registry://ghcr.io/titon/rust_toolchain:1.0.11'
 
 # No JavaScript toolchain: the TypeScript part's tasks run the shell's Node and
 # pnpm, and root:install installs the packages, so an install that fails fails
