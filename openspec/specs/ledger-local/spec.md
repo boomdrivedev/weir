@@ -28,7 +28,7 @@ weir SHALL read a computer's own ledger from the list of its entries, each with 
 
 ### Requirement: The entries go on from the caller's last read
 
-A caller of the read from entries SHALL say which of three it knows: nothing, the digest of the first entry that a policy pins, or that digest with the size and the root that it last took. No value SHALL stand for one that the caller left out. weir SHALL refuse the read where the first entry has another digest, naming both, and where the first entries, to that size, do not give that root, saying whether the end was cut or an entry was changed.
+A caller of the read, from an opened store or from entries, SHALL say which of three it knows: nothing, the digest of the first entry that a policy pins, or that digest with the size and the root that it last took. No value SHALL stand for one that the caller left out. weir SHALL refuse the read where the first entry has another digest, naming both, and where the first entries, to that size, do not give that root, saying whether the end was cut or an entry was changed.
 
 #### Scenario: A ledger that grew
 - **WHEN** a caller took a ledger at size 2, and gives its size, its root and its first entry's digest with the three entries that the ledger holds now
@@ -41,6 +41,11 @@ A caller of the read from entries SHALL say which of three it knows: nothing, th
 #### Scenario: A cut end that the caller cannot know of
 - **WHEN** a caller that knows nothing, or the first entry's digest alone, is given the first two entries of a ledger of three
 - **THEN** the read is given at size 2, since nothing that the caller gave shows the cut
+
+#### Scenario: An opened store whose last entries are gone
+- **WHEN** a caller took a ledger at size 3, whose entry 3 revokes the owner's key A, and opens its store with entries 1 and 2 alone, or with none
+- **THEN** the read is refused, naming size 3 and that the end was cut, or that no entry was given
+- **AND** the read of an account's copy, given that store, answers that `ledger_local` has no backend
 
 #### Scenario: An entry changed since the last read
 - **WHEN** the time of entry 2, which no signature covers, is changed after the caller took the ledger at size 2
@@ -140,11 +145,12 @@ Each owner's key event but the first SHALL name the digest of the owner's last o
 
 ### Requirement: An account's ledger never counts by itself
 
-weir SHALL answer that a copy with no backend has none where its store is an account's, whatever entries it holds, and where its first entry makes no local domain. An account's entry behind a local domain's first entry SHALL refuse the read, naming its number.
+weir SHALL answer that an account's copy with no backend has none, whatever entries it holds. The read of a computer's own ledger SHALL refuse the copy of an account and a copy that has a backend, naming the store, and a store whose first entry makes no local domain, naming that entry or that there is none. An account's entry behind a local domain's first entry SHALL refuse the read, naming its number.
 
 #### Scenario: An account's copy with no cloud
 - **WHEN** the copy of `acct-1` has no backend, and holds an account's entry alone, with a local domain's first entry in front of it or behind it, or a local domain's first entry alone
 - **THEN** each read answers that `ledger_acct-1` has no backend, and gives no team, no key and no head
+- **AND** the read of a computer's own ledger refuses it, naming `ledger_acct-1`
 
 #### Scenario: A local domain's first entry in front of an account's entries
 - **WHEN** `ledger_local` holds a local domain's first entry at entry 1 and an account's entry at entry 2

@@ -35,7 +35,7 @@ weir SHALL answer a read of a ledger copy that has taken no head as behind, nami
 
 ### Requirement: A copy with no backend answers that it has none
 
-weir SHALL answer a read of a ledger copy that has no backend, but for a computer's own ledger, which `ledger-local` gives, by saying that the copy has no backend, naming the store. It SHALL give no team, no key and no head.
+weir SHALL answer a read of a ledger copy that has no backend by saying that the copy has no backend, naming the store. It SHALL give no team, no key and no head. A computer's own ledger, whose end no head shows, SHALL be read by the read of `ledger-local` alone.
 
 #### Scenario: A copy opened with no host.toml
 - **WHEN** a tool opens the copy of `acct-1` with no `host.toml`, commits a `v1.TeamMade` to it and reads it
