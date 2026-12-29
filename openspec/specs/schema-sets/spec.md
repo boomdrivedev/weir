@@ -227,11 +227,19 @@ With its differences, the set compare SHALL give each growth of each version of 
 
 ### Requirement: A store starts over where its maker says so
 
-weir SHALL start one named store over in a published set: the store's folder SHALL be replaced by the one its maker brings, with a `marks.json` that marks each of its versions beta, and every other file SHALL stay byte for byte. The file `started-over.md` at the set's root SHALL gain a line that names the store, the day in UTC, the versions of before and the last commit that held them. Where the set already holds the store so, weir SHALL write nothing. Every other change of a stable version SHALL be refused as before.
+weir SHALL start one named store over in a published set: the store's folder SHALL be replaced by the one its maker brings, with a `marks.json` that marks each of its versions beta, and every other file SHALL stay byte for byte. Every other change of a stable version SHALL be refused as before.
 
 #### Scenario: What happens is worked out whole
 - **WHEN** the set holds versions 1 and 2 of `stores/notes`, and the maker brings a changed version 1 alone
 - **THEN** weir gives version 2's files as going, version 1's changed files and `marks.json` as changing, each new file of version 1 as coming, and the number of the other files, which stay
+
+### Requirement: The set keeps a line that a store started over
+
+The file `started-over.md` at the set's root SHALL gain a line that names the store, the day in UTC, the versions of before and the last commit that held them. Where the set already holds the store as its maker brings it, weir SHALL write nothing.
+
+#### Scenario: A reader with an older pin
+- **WHEN** `stores/notes`, versions 1 and 2, starts over on 29 December 2026 in the set at the commit A
+- **THEN** `started-over.md` holds a line that names `stores/notes`, `2026-12-29`, versions 1 and 2, and A
 
 #### Scenario: The store is as brought already
 - **WHEN** the set holds the store with the files brought, each version marked beta

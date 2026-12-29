@@ -283,7 +283,7 @@ Without `--json`, `weir schema published --repository <repository> --branch <bra
 
 ### Requirement: weir schema publish --starts-over starts one store over
 
-`weir schema publish --repository <repository> --branch main --starts-over <store> --asked-by <who> <folder>` SHALL start `stores/<store>` over on the repository's `main` with its versions in `<folder>`. It SHALL write on standard output what goes, changes and comes, file by file, the versions marked beta, the line that the set keeps and how many other files stay, before it writes, then the commit, and exit 0. It SHALL write one line on standard error for each refusal and exit 1. It SHALL take no other branch, no `--version` and no `--index`.
+`weir schema publish --repository <repository> --branch main --starts-over <store> --asked-by <who> <folder>` SHALL start `stores/<store>` over on the repository's `main` with its versions in `<folder>`. It SHALL say on standard output what goes, changes and comes, file by file, before it writes, then name the commit, and exit 0. It SHALL name each refusal on standard error and exit 1. It SHALL take no other branch.
 
 #### Scenario: A store started over
 - **WHEN** the remote's `main` holds `stores/timber` versions 1 and 2, `<folder>` holds another `stores/timber/v1` alone, and the command runs with `--starts-over timber`
@@ -307,7 +307,7 @@ Without `--json`, `weir schema published --repository <repository> --branch <bra
 
 ### Requirement: A repository's file passes a store over for one pin
 
-`weir schema compare --stable <set> --starts-over-file <file> --pin <revision> <folder>` SHALL run the set compare, but SHALL NOT compare a store that `<file>` says starts over from the pin `<revision>`, where `<folder>` holds a version of it, and SHALL write a line that says so. `<file>` is TOML of `[[starts-over]]` tables, each of exactly `store`, a store's name, and `pin`, a commit's whole id. A store whose entry names another pin SHALL be held as any other, and a line SHALL say that the entry can go. A file or a pin of another form SHALL be named on standard error, exit 2.
+`weir schema compare --stable <set> --starts-over-file <file> --pin <revision> <folder>` SHALL run the set compare, but SHALL NOT compare a store that `<file>` says starts over from the pin `<revision>`, where `<folder>` holds a version of it, and SHALL say so. A store whose entry names another pin SHALL be held as any other, and a line SHALL say that the entry can go.
 
 #### Scenario: The pin the store starts over from
 - **WHEN** `<file>` names `timber` and the pin P, `<folder>`'s `stores/timber` changed other than by growth, and the command runs with `--pin P`
@@ -320,6 +320,14 @@ Without `--json`, `weir schema published --repository <repository> --branch <bra
 #### Scenario: The store went
 - **WHEN** `<folder>` holds no version of `stores/timber`, and the command runs with `--pin P`
 - **THEN** it names each version that went on standard error, and exits 1
+
+### Requirement: The file of stores that start over has one form
+
+The file that `--starts-over-file` names SHALL be TOML of `[[starts-over]]` tables alone, each of exactly `store`, a store's name, and `pin`, a commit's whole id. A file of another form, and a `--pin` that is no commit's whole id, SHALL be named on standard error, and the command SHALL exit 2.
+
+#### Scenario: A pin that is a branch's name
+- **WHEN** an entry of the file holds `pin = "main"`
+- **THEN** the command names the file and `main` on standard error, and exits 2
 
 ### Requirement: Each run leaves no copy behind
 
