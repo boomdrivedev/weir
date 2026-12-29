@@ -57,6 +57,14 @@ weir SHALL give the opening of an account's ledger copy: the store `ledger` with
 - **WHEN** a tool commits each example that the ledger's schema holds to a copy opened through weir's opening with no `host.toml`
 - **THEN** the copy takes each, and the event with no example is `v1.PlainKeyPolicyChanged` alone
 
+### Requirement: No event shuts the ledger's copy
+
+Where the ledger holds an event whose arguments its version does not take, the copy that weir's opening opens SHALL stay open, keep the event in its log and go on syncing. The read SHALL judge the event.
+
+#### Scenario: An event that its version does not take
+- **WHEN** the fake cloud writes a `v1.TeamMade` with no `name` and then a `v1.DriveStarted`, and a synced copy opened through weir's opening pulls both and takes the head at size 2
+- **THEN** the copy stays open and holds both events, and the read is refused whole, naming entry 1 and `v1.TeamMade`
+
 ### Requirement: weir reads the teams from the copy's log
 
 weir SHALL read the teams of an account's ledger from the team events and the `v1.RoleRemoved` of the copy's log under the last head that the copy took, in the log's order, through the one read that gives the copy's keys and heads, whatever schema the tool opened the copy with.
