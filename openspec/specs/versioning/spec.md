@@ -258,14 +258,14 @@ no key but `require`
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-release-token-not-passed`, whose step's credentials are the secret `TIMBER_CREDENTIALS` alone
 - **THEN** its answer names the workflow and the line `weir-releases=${{ github.token }}` that it does not hold, and exits 1
 
-### Requirement: Main's gate builds each archive on its own system
+### Requirement: Main's gate sends each archive to its own system
 
-`.config/sluice.toml`'s `[branches.main]` SHALL require `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` beside `#check-static`, `#check-fast` and `#check-openspec`, send each task by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions`.
+`.config/sluice.toml`'s `[branches.main]` SHALL require `#check-static`, `#check-fast` and `#check-openspec`, send each of `weir:dist-x86_64-linux`, `weir:dist-aarch64-linux` and `weir:dist-aarch64-darwin` by `systems_for` to its own system alone, `linux-x64`, `linux-arm64` and `pool-macos-arm64`, the pool's Mac, and trust `forge` beside `sessions`.
 
 #### Scenario: The gate as it lands
 
 - **WHEN** `root:release` reads the tree's `.config/sluice.toml`
-- **THEN** it passes, and its line says that main builds the three archives, each on its own system on the pool
+- **THEN** it passes, and its line says that main sends each of the three archives to its own system on the pool
 
 #### Scenario: No gate policy
 
@@ -286,6 +286,15 @@ no key but `require`
 
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-gate-that-trusts-no-pool`, whose main trusts `sessions` alone
 - **THEN** its answer names the gate policy, main and `forge`, whose verdicts of the archives it would not count, and exits 1
+
+### Requirement: Main's gate builds the archives while GitHub's jobs can start
+
+`[branches.main]` SHALL require the three dist tasks, except from 28 December 2026 until a sluice that gives moon's plugins' new address runs in GitHub's jobs. `check-release.sh` SHALL pass whether or not main requires them.
+
+#### Scenario: A gate that builds no archive
+
+- **WHEN** `root:release` reads the tree's `.config/sluice.toml`, whose main requires no dist task
+- **THEN** it passes, and exits 0
 
 ### Requirement: A merge into a bolt waits for no slow test and no archive
 
