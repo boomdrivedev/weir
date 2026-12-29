@@ -197,6 +197,14 @@ An open store SHALL give each event of its log whose name is one that its tool a
 - **WHEN** a tool shuts `notes_local` and then asks it for `v1.NoteWritten`
 - **THEN** the read is refused, naming `notes_local`
 
+### Requirement: A tool reads its store's whole history
+
+An open store SHALL give its history, the events that its head counts, in the log's order, each with its number, its parent's, its name, its arguments, and the client and session that wrote it. A store with no backend SHALL give every event of its log. A store that is shut SHALL refuse the read, naming the store.
+
+#### Scenario: The history of a store with no backend
+- **WHEN** a tool commits `v1.NoteWritten` of `note-1` and of `note-2` to `notes_local`, and asks for its history
+- **THEN** it reads the two events, numbered 1 and 2, whose parents are 0 and 1
+
 ### Requirement: A tool gives its build at each opening of a store
 
 A tool SHALL give weir its build at each opening of a store: its revision and what built it, the two parts of its `--version` line. The build's name SHALL be `revision <revision>, built by <built by>`. weir SHALL refuse a build whose revision or whose built by is empty, or holds a `'` or a control character, naming the build, before it makes a folder or takes a lock.

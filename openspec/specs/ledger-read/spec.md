@@ -35,7 +35,7 @@ weir SHALL answer a read of a ledger copy that has taken no head as behind, nami
 
 ### Requirement: A copy with no backend answers that it has none
 
-weir SHALL answer a read of a ledger copy that has no backend by saying that the copy has no backend, naming the store. It SHALL give no team, no key and no head.
+weir SHALL answer a read of a ledger copy that has no backend, but for a computer's own ledger, which `ledger-local` gives, by saying that the copy has no backend, naming the store. It SHALL give no team, no key and no head.
 
 #### Scenario: A copy opened with no host.toml
 - **WHEN** a tool opens the copy of `acct-1` with no `host.toml`, commits a `v3.TeamMade` to it and reads it
@@ -72,3 +72,11 @@ One read of an account's ledger copy, and one fold of team events, SHALL each bu
 #### Scenario: A fold that refuses an entry
 - **WHEN** a tool folds team events of which one is refused by its event's check
 - **THEN** the fold is refused, naming the entry's number and its event, with the check's own refusal
+
+### Requirement: The words of a refusal steer no terminal
+
+The words that weir gives of a refusal, of a stop and of a store's head that counts for nothing SHALL hold no control character, no line's end and no mark of text direction. Where an entry holds one, the words SHALL give its escape. The fields beside the words SHALL hold it as the entry does.
+
+#### Scenario: An event's name that clears a terminal
+- **WHEN** the read stops at an entry whose event's name holds a terminal's code and a line's end, or refuses it
+- **THEN** the words are one line that names the event with each such character as its escape

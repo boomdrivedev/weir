@@ -9,6 +9,10 @@
 //! consistency proof to a head that holds, and each event held alone tied
 //! by an inclusion proof to a head that holds.
 //!
+//! A cloud's served keys are read together, as [`HeadKeys`], and
+//! [`HeadOrder`] says which of them counts for each head of a ledger, by
+//! the ledger's own order.
+//!
 //! A tool that keeps a store's log grows the store's tree from the same
 //! edge, one event at a time: [`RightEdge`] takes the size and the hashes
 //! that the tool kept and the next event's leaf, and gives the hashes to
@@ -33,6 +37,10 @@ use sha2::{Digest as _, Sha256};
 use signed_note::{Note, NoteError, StandardVerifier, Verifier, VerifierList};
 
 use tlog_tiles::Checkpoint;
+
+mod head_keys;
+
+pub use head_keys::{HeadKeys, HeadOrder, SignedHead};
 
 /// A store's document: the store's id, its object's class, its run of
 /// events in their order, the text of each signed head, and, where it
@@ -489,6 +497,21 @@ impl HeadKey {
     pub fn verifier_key(&self, origin: &str) -> String {
         signed_note::new_ed25519_verifier_key(origin, &self.0)
     }
+
+    /// The line that serves this key, as [`HeadKey::served`] reads it.
+    fn line(&self) -> String {
+        STANDARD.encode(self.typed())
+    }
+
+    /// The key id of this key under `origin`, as a signed note names it.
+    fn id(&self, origin: &str) -> u32 {
+        signed_note::key_id(origin, &self.typed())
+    }
+
+    /// The byte 1, Ed25519's, and the key's 32 bytes.
+    fn typed(&self) -> Vec<u8> {
+        [&[1][..], self.0.as_bytes()].concat()
+    }
 }
 
 /// A head read: its checkpoint's size and root, where it reads as a
@@ -510,39 +533,69 @@ pub struct HeadRead {
 /// or a checkpoint of another origin is not signed, naming why, and
 /// neither is one that no key of `keys` signed under `origin`.
 pub fn read_head(text: &str, origin: &str, keys: &[HeadKey]) -> HeadRead {
-    let not = |size, root, why: String| HeadRead {
-        size,
-        root,
-        signed: Err(why),
+    match checkpoint_of(text, origin) {
+        Ok((note, size, root)) => HeadRead {
+            size: Some(size),
+            root: Some(root),
+            signed: signed_by(&note, origin, keys),
+        },
+        Err(NoHead { size, root, why }) => HeadRead {
+            size,
+            root,
+            signed: Err(why),
+        },
+    }
+}
+
+/// A text that is no head of its origin: its checkpoint's size and root,
+/// where it reads as a checkpoint, and why.
+struct NoHead {
+    size: Option<u64>,
+    root: Option<TreeHash>,
+    why: String,
+}
+
+/// `text` as a signed note of a checkpoint of `origin`, with the
+/// checkpoint's size and root, its signatures not checked.
+fn checkpoint_of(text: &str, origin: &str) -> Result<(Note, u64, TreeHash), NoHead> {
+    let unread = |why: String| NoHead {
+        size: None,
+        root: None,
+        why,
     };
-    let note = match Note::from_bytes(text.as_bytes()) {
-        Ok(note) => note,
-        Err(e) => return not(None, None, format!("it is no signed note: {e}")),
-    };
-    let checkpoint = match Checkpoint::from_bytes(note.text()) {
-        Ok(checkpoint) => checkpoint,
-        Err(e) => return not(None, None, format!("it is no checkpoint: {e}")),
-    };
-    let size = Some(checkpoint.size());
-    let root = Some(TreeHash::from(*checkpoint.hash()));
+    let note = Note::from_bytes(text.as_bytes())
+        .map_err(|e| unread(format!("it is no signed note: {e}")))?;
+    let checkpoint = Checkpoint::from_bytes(note.text())
+        .map_err(|e| unread(format!("it is no checkpoint: {e}")))?;
+    let size = checkpoint.size();
+    let root = TreeHash::from(*checkpoint.hash());
     if checkpoint.origin() != origin {
-        let why = format!(
-            "its origin is {}, not its store's {origin}",
-            checkpoint.origin()
-        );
-        return not(size, root, why);
+        return Err(NoHead {
+            size: Some(size),
+            root: Some(root),
+            why: format!(
+                "its origin is {}, not its store's {origin}",
+                checkpoint.origin()
+            ),
+        });
     }
-    HeadRead {
-        size,
-        root,
-        signed: signed_by(&note, origin, keys),
-    }
+    Ok((note, size, root))
 }
 
 /// Whether one of `keys` signed `note` under the key name `origin`; the
 /// words why where none did, or where a signature under a given key's
 /// name and id does not verify.
 fn signed_by(note: &Note, origin: &str, keys: &[HeadKey]) -> Result<(), String> {
+    if signer_ids(note, origin, keys)?.is_empty() {
+        return Err("no head key that the trusted root gives signed it".into());
+    }
+    Ok(())
+}
+
+/// The key id of each of `keys` that signed `note` under the key name
+/// `origin`, none where none did; the words why where a signature under a
+/// given key's name and id does not verify.
+fn signer_ids(note: &Note, origin: &str, keys: &[HeadKey]) -> Result<Vec<u32>, String> {
     let mut verifiers: Vec<Box<dyn Verifier>> = Vec::new();
     let mut seen: Vec<HeadKey> = Vec::new();
     for key in keys {
@@ -555,10 +608,8 @@ fn signed_by(note: &Note, origin: &str, keys: &[HeadKey]) -> Result<(), String> 
         verifiers.push(Box::new(verifier));
     }
     match note.verify(&VerifierList::new(verifiers)) {
-        Ok(_) => Ok(()),
-        Err(NoteError::UnverifiedNote) => {
-            Err("no head key that the trusted root gives signed it".into())
-        }
+        Ok((verified, _)) => Ok(verified.iter().map(|signature| signature.id()).collect()),
+        Err(NoteError::UnverifiedNote) => Ok(Vec::new()),
         Err(e) => Err(format!("its signature does not verify: {e}")),
     }
 }

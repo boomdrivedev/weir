@@ -33,10 +33,23 @@ pub(crate) fn person(seed: u8) -> SoftKey {
     SoftKey::new(Made::EcdsaSk, seed)
 }
 
-/// A plain `ssh-ed25519` key from `seed`, a machine's or a host's key.
+/// A plain `ssh-ed25519` key from `seed`, a machine's, a host's or a
+/// member's key.
 pub(crate) fn plain(seed: u8) -> SoftKey {
     SoftKey::new(Made::Plain, seed)
 }
+
+/// A passkey from `seed`, a member's key.
+pub(crate) fn passkey(seed: u8) -> SoftKey {
+    SoftKey::new(Made::Passkey, seed)
+}
+
+/// The credential id of the tests' passkeys.
+pub(crate) const CREDENTIAL: &str = "credential-1";
+
+/// The chain of a test's settings of plain keys, in the place of a
+/// principal's name.
+pub(crate) const SETTINGS: &str = "plain-keys";
 
 /// `key`'s OpenSSH line, with no comment.
 pub(crate) fn line_of(key: &PublicKey) -> String {
@@ -57,7 +70,8 @@ pub(crate) fn message(lines: &[&str]) -> Vec<u8> {
 }
 
 /// A test's ledger: its events, each `(name, args)` in the log's order, and
-/// the digest of each principal's last key event, by its id or name.
+/// the digest of each principal's last key event, by its id or name, and of
+/// the last setting of plain keys, by [`SETTINGS`].
 #[derive(Debug, Default)]
 pub(crate) struct Log {
     events: Vec<(&'static str, Value)>,
@@ -157,7 +171,7 @@ impl Log {
             "v1.FirstKeyRegistered",
             json!({
                 "member": member,
-                "credential": "credential-1",
+                "credential": CREDENTIAL,
                 "key": line(key),
                 "signedIn": at("08:00"),
                 "at": at("09:00"),
@@ -165,7 +179,71 @@ impl Log {
         )
     }
 
-    /// The arguments of a `v1.MemberKeyRegistered` of `member`'s new key
+    /// The arguments of a `v4.FirstKeySigned` of `member`'s passkey `key`,
+    /// signed by `signer` over the domain's digest `domain`.
+    pub(crate) fn first_key_signed_args(
+        member: &str,
+        key: &SoftKey,
+        domain: &str,
+        signer: &SoftKey,
+    ) -> Value {
+        let signed = message(&["timber-key/1", "first-key", domain, member]);
+        json!({
+            "member": member,
+            "credential": CREDENTIAL,
+            "key": line(key),
+            "signedIn": at("08:00"),
+            "signature": signer.sign(NAMESPACE, &signed),
+            "at": at("09:00"),
+        })
+    }
+
+    /// Appends a `v4.FirstKeySigned` of `member`'s passkey `key`, signed by
+    /// it over this ledger's domain.
+    pub(crate) fn first_key_signed(&mut self, member: &str, key: &SoftKey) -> u64 {
+        let args = Log::first_key_signed_args(member, key, &self.domain(), key);
+        self.push_key(member, "v4.FirstKeySigned", args)
+    }
+
+    /// The arguments of a `v4.PlainKeyPolicyChanged` to `setting` by the
+    /// member `by`, which names `previous`, signed by `signer`.
+    pub(crate) fn plain_keys_args(
+        &self,
+        setting: &str,
+        previous: Option<&str>,
+        by: &str,
+        signer: &SoftKey,
+    ) -> Value {
+        let signed = message(&[
+            "timber-key/1",
+            "plain-keys",
+            &self.domain(),
+            setting,
+            previous.unwrap_or_default(),
+            by,
+        ]);
+        let mut args = json!({
+            "setting": setting,
+            "by": by,
+            "signature": signer.sign(NAMESPACE, &signed),
+            "at": at("09:30"),
+        });
+        if let Some(previous) = previous {
+            args["previous"] = json!(previous);
+        }
+        args
+    }
+
+    /// Appends a `v4.PlainKeyPolicyChanged` to `setting` by the member `by`,
+    /// after the last setting where there is one, signed by `signer`.
+    pub(crate) fn plain_keys(&mut self, setting: &str, by: &str, signer: &SoftKey) -> u64 {
+        let previous = self.last.get(SETTINGS).cloned();
+        let args = self.plain_keys_args(setting, previous.as_deref(), by, signer);
+        self.push_key(SETTINGS, "v4.PlainKeyPolicyChanged", args)
+    }
+
+    /// The arguments of a `MemberKeyRegistered`, of version 1 or 4, of
+    /// `member`'s new key
     /// `key`, after its last key event, signed by `signer` and held by
     /// `key`.
     pub(crate) fn member_key_args(&self, member: &str, key: &SoftKey, signer: &SoftKey) -> Value {
@@ -197,8 +275,15 @@ impl Log {
         self.push_key(member, "v1.MemberKeyRegistered", args)
     }
 
-    /// The arguments of a `v1.MemberKeyRevoked` of `member`'s key `key` by
-    /// the member `by`, signed by `signer`.
+    /// Appends a `v4.MemberKeyRegistered` of `member`'s new key `key`, which
+    /// may be a plain key, signed by `signer`.
+    pub(crate) fn member_key_v4(&mut self, member: &str, key: &SoftKey, signer: &SoftKey) -> u64 {
+        let args = self.member_key_args(member, key, signer);
+        self.push_key(member, "v4.MemberKeyRegistered", args)
+    }
+
+    /// The arguments of a `MemberKeyRevoked`, of version 1 or 4, of
+    /// `member`'s key `key` by the member `by`, signed by `signer`.
     pub(crate) fn revoke_member_key_args(
         &self,
         member: &str,
@@ -236,6 +321,18 @@ impl Log {
     ) -> u64 {
         let args = self.revoke_member_key_args(member, &key.public_key(), member, signer);
         self.push_key(member, "v1.MemberKeyRevoked", args)
+    }
+
+    /// Appends a `v4.MemberKeyRevoked` of `member`'s key `key`, which may be
+    /// a plain key, by `member`, signed by `signer`.
+    pub(crate) fn revoke_member_key_v4(
+        &mut self,
+        member: &str,
+        key: &SoftKey,
+        signer: &SoftKey,
+    ) -> u64 {
+        let args = self.revoke_member_key_args(member, &key.public_key(), member, signer);
+        self.push_key(member, "v4.MemberKeyRevoked", args)
     }
 
     /// The arguments of a `v2.MachineKeyRegistered` of `machine`'s key

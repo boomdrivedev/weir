@@ -1,7 +1,7 @@
 //! Each principal's keys, read from the key events under the copy's head
 //! and checked again as every copy checks them (ledger-keys): the digests
 //! of a copy, the keys and holders at entries, the rule of the pure fold
-//! of key steps as one property test, and each refusal of an event that
+//! of key steps and settings as one property test, and each refusal of an event that
 //! does not fold (a-rule-over-every-input-is-one-property-test).
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -17,22 +17,22 @@ use serde_json::Value;
 use super::log::{host, line, line_of, person, plain, Log, CODE, NAMESPACE};
 use super::{at, made, member, runtime, team};
 use crate::keys::{Change, Keys, Step};
-use crate::{At, Fault, Held, Part, Principal, StandingKey, Unread};
+use crate::{At, Fault, Held, Part, PlainKeys, Principal, StandingKey, Unread};
 
 /// The member `m<n>` as a principal.
-fn m(n: u32) -> Principal {
+pub(super) fn m(n: u32) -> Principal {
     Principal::Member(member(n))
 }
 
 /// Each of `keys` by its key data and its registration's entry.
-fn standing(keys: &[StandingKey]) -> Vec<(KeyData, u64)> {
+pub(super) fn standing(keys: &[StandingKey]) -> Vec<(KeyData, u64)> {
     keys.iter()
         .map(|standing| (standing.key.key_data().clone(), standing.registered))
         .collect()
 }
 
 /// The key data of `key`.
-fn data(key: &PublicKey) -> KeyData {
+pub(super) fn data(key: &PublicKey) -> KeyData {
     key.key_data().clone()
 }
 
@@ -104,6 +104,7 @@ fn holders_of_the_keys_at_entries() {
                 principal: m(1),
                 registered: 3,
                 revoked: None,
+                forbidden: false,
             })
         );
         assert_eq!(
@@ -112,6 +113,7 @@ fn holders_of_the_keys_at_entries() {
                 principal: m(1),
                 registered: 1,
                 revoked: Some(6),
+                forbidden: false,
             })
         );
         let never = person(9).public_key();
@@ -120,25 +122,33 @@ fn holders_of_the_keys_at_entries() {
     });
 }
 
-/// A drawn key step: its principal, its key and whether it revokes.
+/// A drawn step of the pure fold.
 #[derive(Debug, Clone)]
-struct Drawn {
-    principal: usize,
-    key: u8,
-    revokes: bool,
+enum Drawn {
+    /// A key step: its principal, its key and whether it revokes.
+    Key {
+        principal: usize,
+        key: u8,
+        revokes: bool,
+    },
+    /// A setting of plain keys, and whether it allows them.
+    Setting { allowed: bool },
 }
 
 fn drawn() -> impl Strategy<Value = Drawn> {
-    (0usize..3, 1u8..=4, proptest::bool::weighted(0.4)).prop_map(|(principal, key, revokes)| {
-        Drawn {
-            principal,
-            key,
-            revokes,
-        }
-    })
+    prop_oneof![
+        3 => (0usize..3, 1u8..=4, proptest::bool::weighted(0.4)).prop_map(
+            |(principal, key, revokes)| Drawn::Key {
+                principal,
+                key,
+                revokes,
+            }
+        ),
+        1 => any::<bool>().prop_map(|allowed| Drawn::Setting { allowed }),
+    ]
 }
 
-/// The principals that the property's steps draw from.
+/// The principals that the property's steps draw from, the member first.
 fn principals() -> [Principal; 3] {
     [
         m(1),
@@ -147,53 +157,98 @@ fn principals() -> [Principal; 3] {
     ]
 }
 
+/// The place of the member in [`principals`].
+const MEMBER: usize = 0;
+
+/// Whether the property's key `seed` is a plain key: 1 and 2 are, and 3 and
+/// 4 are security keys.
+fn is_plain(seed: u8) -> bool {
+    seed <= 2
+}
+
+/// The property's key `seed`.
+fn drawn_key(seed: u8) -> PublicKey {
+    if is_plain(seed) {
+        plain(seed).public_key()
+    } else {
+        person(seed).public_key()
+    }
+}
+
+/// The last of `settings`, each its entry and whether it allows plain keys,
+/// that comes before `entry`.
+fn setting_before(settings: &[(u64, bool)], entry: u64) -> PlainKeys {
+    match settings.iter().filter(|(at, _)| *at < entry).max() {
+        Some((at, true)) => PlainKeys::Allowed { entry: *at },
+        Some((at, false)) => PlainKeys::Forbidden { entry: Some(*at) },
+        None => PlainKeys::Forbidden { entry: None },
+    }
+}
+
 proptest! {
-    /// For every sequence of key steps, the fold refuses exactly a
-    /// registration of a key that it took before and a revocation of a key
-    /// that does not stand for its principal, and of the steps that it
-    /// takes, a key stands for its principal at an entry exactly where its
-    /// registration comes before the entry and no revocation of it does,
-    /// and its holder is the principal of its registration before the
-    /// entry, with its revocation before the entry.
+    /// For every sequence of key steps and settings, the fold refuses
+    /// exactly a registration of a key that it took before, a registration
+    /// of a member's plain key where the last setting before it is not
+    /// `allowed`, and a revocation of a key that does not stand for its
+    /// principal. Of the steps that it takes, a key stands for its principal
+    /// at an entry exactly where its registration comes before the entry and
+    /// no revocation of it does, its holder is the principal of its
+    /// registration before the entry, with its revocation before the entry,
+    /// and each is forbidden exactly where it is a member's plain key and
+    /// the last setting before the entry is not `allowed`.
     #[test]
-    fn any_sequence_of_key_events(steps in proptest::collection::vec(drawn(), 0..16)) {
+    fn any_sequence_of_keys_and_settings(steps in proptest::collection::vec(drawn(), 0..16)) {
         let principals = principals();
-        let key = |seed: u8| plain(seed).public_key();
         let mut keys = Keys::default();
-        // Each step taken: its entry, its principal, its key and whether it
-        // revokes.
+        // Each key step taken: its entry, its principal, its key and whether
+        // it revokes.
         let mut taken: Vec<(u64, usize, u8, bool)> = Vec::new();
+        // Each setting: its entry and whether it allows plain keys.
+        let mut settings: Vec<(u64, bool)> = Vec::new();
         for (at, step) in steps.iter().enumerate() {
             let entry = at as u64 + 1;
+            let (of, seed, revokes) = match step {
+                Drawn::Setting { allowed } => {
+                    keys.set(entry, *allowed);
+                    settings.push((entry, *allowed));
+                    continue;
+                }
+                Drawn::Key { principal, key, revokes } => (*principal, *key, *revokes),
+            };
             let registered = taken
                 .iter()
-                .find(|(_, _, of, revokes)| *of == step.key && !revokes);
-            let revoked = taken.iter().any(|(_, _, of, revokes)| *of == step.key && *revokes);
-            let refused_by_rule = if step.revokes {
-                !matches!(registered, Some((_, principal, _, _)) if *principal == step.principal)
-                    || revoked
+                .find(|(_, _, key, revokes)| *key == seed && !revokes);
+            let revoked = taken.iter().any(|(_, _, key, revokes)| *key == seed && *revokes);
+            let allowed = matches!(setting_before(&settings, entry), PlainKeys::Allowed { .. });
+            let refused_by_rule = if revokes {
+                !matches!(registered, Some((_, principal, _, _)) if *principal == of) || revoked
             } else {
-                registered.is_some()
+                registered.is_some() || (of == MEMBER && is_plain(seed) && !allowed)
             };
-            let change = if step.revokes {
+            let change = if revokes {
                 Change::Revoked
             } else {
                 Change::Registered { credential: None }
             };
             let folded = keys.step(Step {
                 entry,
-                principal: principals[step.principal].clone(),
-                key: key(step.key),
+                principal: principals[of].clone(),
+                key: drawn_key(seed),
                 change,
             });
             prop_assert_eq!(folded.is_err(), refused_by_rule, "step {}: {:?}", entry, step);
             if folded.is_ok() {
-                taken.push((entry, step.principal, step.key, step.revokes));
+                taken.push((entry, of, seed, revokes));
             }
         }
         for entry in 0..=steps.len() as u64 + 1 {
+            let setting = setting_before(&settings, entry);
+            prop_assert_eq!(keys.plain_keys(entry), setting);
+            let forbids = |of: usize, seed: u8| {
+                of == MEMBER && is_plain(seed) && !matches!(setting, PlainKeys::Allowed { .. })
+            };
             for (of, principal) in principals.iter().enumerate() {
-                let expected: Vec<(KeyData, u64)> = taken
+                let expected: Vec<StandingKey> = taken
                     .iter()
                     .filter(|(at, by, _, revokes)| *at < entry && *by == of && !revokes)
                     .filter(|(_, _, seed, _)| {
@@ -201,9 +256,14 @@ proptest! {
                             *revokes && *at < entry && *by == of && other == seed
                         })
                     })
-                    .map(|(at, _, seed, _)| (data(&key(*seed)), *at))
+                    .map(|(at, _, seed, _)| StandingKey {
+                        key: drawn_key(*seed),
+                        registered: *at,
+                        credential: None,
+                        forbidden: forbids(of, *seed),
+                    })
                     .collect();
-                prop_assert_eq!(standing(&keys.standing(principal, entry)), expected);
+                prop_assert_eq!(keys.standing(principal, entry), expected);
             }
             for seed in 1..=4u8 {
                 let registration = taken
@@ -216,8 +276,9 @@ proptest! {
                         .iter()
                         .find(|(at, _, of, revokes)| *of == seed && *revokes && *at < entry)
                         .map(|(at, _, _, _)| *at),
+                    forbidden: forbids(*by, seed),
                 });
-                prop_assert_eq!(keys.holder(&data(&key(seed)), entry), expected);
+                prop_assert_eq!(keys.holder(&data(&drawn_key(seed)), entry), expected);
             }
         }
     }
@@ -241,7 +302,7 @@ fn a_key_line_is_compared_by_its_key() {
 }
 
 /// The refusal of the read of a copy that took the head over `log`.
-async fn refusal(log: &Log) -> Unread {
+pub(super) async fn refusal(log: &Log) -> Unread {
     let scene = log.taken().await;
     let unread = scene.read().expect_err("the copy is refused whole");
     scene.end().await;
@@ -425,7 +486,7 @@ fn a_size_that_does_not_come_before_its_event() {
 
 /// The fault of `unread`, which refuses the entry `number` of `event`, and
 /// its words, which name the entry and the event.
-fn fault_at(unread: &Unread, number: i64, event: &str) -> (Fault, String) {
+pub(super) fn fault_at(unread: &Unread, number: i64, event: &str) -> (Fault, String) {
     let Unread::Entry {
         number: at,
         event: of,

@@ -1,4 +1,4 @@
-//! The words of the cloud's heads and the read of its tree-head key.
+//! The words of the cloud's heads and the read of its tree-head keys.
 //!
 //! The domain of each signed head's origin and the word of the head key's
 //! address name the family's distribution, so weir takes both from its
@@ -7,24 +7,26 @@
 //! weirs-code-names-no-tool-of-the-family-and-no-source). [`HeadWords`]
 //! checks their form before any call.
 //!
-//! [`tree_head_key`] reads the cloud's one tree-head key at
+//! [`tree_head_keys`] reads the cloud's tree-head keys at
 //! `<origin>/.well-known/<word>/tree-head-key`, at the origin that the host
 //! syncs with, so over the connection the host syncs by, with no
-//! credential. Its answer is one line, the base64 of the byte 1 and the
-//! key's 32 bytes, which [`weir_tree::HeadKey::served`] reads. The read
+//! credential. Its answer is a line for each key that the cloud has signed
+//! heads with, the current one first and each earlier one after it, which
+//! [`HeadKeys::served`] reads whole or refuses whole. Where an earlier key
+//! stops counting is the list's own rule, [`weir_tree::HeadOrder`]. The read
 //! is async on its caller's tokio runtime, each try within the family's
 //! limit and its caller's halt, and it tries again under the sync token
 //! call's policy after a busy answer and a try that reached no cloud
 //! (weir-attach-calls-the-worker-with-reqwest-under-one-retry-policy,
 //! no-try-of-weirs-call-to-a-remote-runs-past-the-familys-limit,
 //! every-call-to-a-remote-runs-under-one-retry-policy). Any other status
-//! ends it at once, naming the status. weir keeps nothing of the key past
+//! ends it at once, naming the status. weir keeps nothing of the keys past
 //! the call (no-crate-keeps-state-or-outlives-its-call).
 
 use std::time::Duration;
 
 use weir_bounded::{Halt, TRY_FOR};
-use weir_tree::HeadKey;
+use weir_tree::HeadKeys;
 
 use crate::calls::{fetched, fetched_status, Answered, Fetch};
 use crate::error::{Call, CallError, Failure};
@@ -96,36 +98,37 @@ impl HeadWords {
     }
 }
 
-/// The cloud's tree-head key, read at `origin`, the cloud's origin that the
+/// The cloud's tree-head keys, read at `origin`, the cloud's origin that the
 /// host syncs with, at the address that `words` gives, with no credential.
-/// A 200 answer of type `text/plain` whose body is one line, with or
-/// without its newline, gives the key that the line writes; any other 200
-/// fails as unreadable, naming why. The read tries again under the sync
+/// A 200 answer of type `text/plain` whose body is one line or several, a
+/// key each, with or without the last newline, gives the keys in the
+/// answer's order, the current one first; any other 200 fails as
+/// unreadable, naming why, and the line where a line does not read. The read tries again under the sync
 /// token call's policy, and ends at `halt`.
-pub async fn tree_head_key(
+pub async fn tree_head_keys(
     origin: &Origin,
     words: &HeadWords,
     halt: &Halt,
-) -> Result<HeadKey, CallError> {
-    tree_head_key_within(origin, words, halt, TRY_FOR, &Policy::default()).await
+) -> Result<HeadKeys, CallError> {
+    tree_head_keys_within(origin, words, halt, TRY_FOR, &Policy::default()).await
 }
 
-/// [`tree_head_key`] with each try's timeout set to `limit` and its policy
+/// [`tree_head_keys`] with each try's timeout set to `limit` and its policy
 /// `policy`, so a test can use shorter ones.
-pub(crate) async fn tree_head_key_within(
+pub(crate) async fn tree_head_keys_within(
     origin: &Origin,
     words: &HeadWords,
     halt: &Halt,
     limit: Duration,
     policy: &Policy,
-) -> Result<HeadKey, CallError> {
+) -> Result<HeadKeys, CallError> {
     let fetch = Fetch::new(Call::TreeHeadKey, origin, &words.key_path(), None, limit)?;
-    fetched(fetch, key_of_answer, halt, Some(policy)).await
+    fetched(fetch, keys_of_answer, halt, Some(policy)).await
 }
 
-/// The key in a try's answer: a 200 of type `text/plain` whose body is one
-/// line, the base64 of the byte 1 and the key's 32 bytes.
-fn key_of_answer(answered: &Answered) -> Result<HeadKey, Failure> {
+/// The keys in a try's answer: a 200 of type `text/plain` whose body is a
+/// line for each, the base64 of the byte 1 and the key's 32 bytes.
+fn keys_of_answer(answered: &Answered) -> Result<HeadKeys, Failure> {
     fetched_status(answered)?;
     let unreadable = |why: String| Failure::Unreadable(why);
     let kind = answered.content_type().unwrap_or_default();
@@ -139,11 +142,5 @@ fn key_of_answer(answered: &Answered) -> Result<HeadKey, Failure> {
     }
     let text = std::str::from_utf8(answered.bytes())
         .map_err(|_| unreadable("its 200 answer is not UTF-8 text".into()))?;
-    let line = text.strip_suffix('\n').unwrap_or(text);
-    if line.contains(['\n', '\r']) {
-        return Err(unreadable(
-            "its 200 answer holds more than one line, and the key is one".into(),
-        ));
-    }
-    HeadKey::served(line).map_err(unreadable)
+    HeadKeys::served(text).map_err(unreadable)
 }

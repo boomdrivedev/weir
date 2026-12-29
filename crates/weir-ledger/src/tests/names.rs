@@ -98,10 +98,17 @@ fn the_code_names_no_tool_of_the_family() {
         "src/read.rs",
         "src/keys.rs",
         "src/heads.rs",
+        "src/local.rs",
         "src/tests/examples.rs",
+        "src/tests/first_key.rs",
         "src/tests/heads.rs",
         "src/tests/keys.rs",
+        "src/tests/local.rs",
+        "src/tests/local_entries.rs",
+        "src/tests/local_heads.rs",
         "src/tests/log.rs",
+        "src/tests/member_keys.rs",
+        "src/tests/plain_keys.rs",
         "src/tests/stop.rs",
     ] {
         assert!(

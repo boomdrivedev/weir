@@ -7,7 +7,7 @@ A host's take of its account ledger's signed head: the snapshot ask of the ledge
 
 ### Requirement: Only the ledger's synced copy takes a head
 
-weir SHALL take a ledger head only for an open copy of an account's ledger whose backend is the cloud's object. It SHALL ask the snapshot at the copy's cloud origin on a sync token from the copy's own source, and read the head key at that origin at each take. Any other store SHALL be refused, naming it, with no request.
+weir SHALL take a ledger head only for an open copy of an account's ledger whose backend is the cloud's object. It SHALL ask the snapshot at the copy's cloud origin on a sync token from the copy's own source, and read the head keys at that origin at each take. Any other store SHALL be refused, naming it, with no request.
 
 #### Scenario: A store that is not the ledger's copy
 - **WHEN** a tool asks a head of a store of a drive, or of a ledger copy with no backend
@@ -19,11 +19,11 @@ weir SHALL take a ledger head only for an open copy of an account's ledger whose
 
 ### Requirement: No head is taken unchecked
 
-weir SHALL take a head only once its signed note verifies under the verifier that weir makes from the head's origin and the key served, and its checkpoint's origin is the copy's, `<domain>/Ledger/<store id>`, and its size is the snapshot's event. A head that fails any of these SHALL not be taken, the last head SHALL stay, and the take SHALL fail, naming why. No call or setting SHALL take a head without these checks.
+weir SHALL take a head only once its signed note verifies under a verifier that weir makes from the head's origin and a key served, and its checkpoint's origin is the copy's, `<domain>/Ledger/<store id>`, and its size is the snapshot's event. A head that fails any of these SHALL not be taken, the last head SHALL stay, and the take SHALL fail, naming why. No call or setting SHALL take a head without these checks.
 
 #### Scenario: A head of another key
 - **WHEN** the fake cloud serves one key and answers a head that another key signed
-- **THEN** no head is taken, the last head stays, and the take fails, naming the signature
+- **THEN** no head is taken, the last head stays, and the take fails, naming the signature and the key that it names
 
 #### Scenario: A head of another store
 - **WHEN** the fake cloud answers the ask of `ledger_acct-1` with a head that the served key signed under the origin of `ledger_acct-2`
@@ -33,9 +33,25 @@ weir SHALL take a head only once its signed note verifies under the verifier tha
 - **WHEN** the fake cloud answers a snapshot at event 3 whose checkpoint is a head at size 2
 - **THEN** no head is taken, and the take fails, naming both numbers
 
+### Requirement: An earlier key opens no head after a later key's
+
+Where a head is signed by a key served after the first, weir SHALL take it only where no head signed by a later key stands before it: none of the `v1.HourlyHeadWritten` among the copy's events up to the head's size, and not the last head taken where it is the smaller. Otherwise the head SHALL not be taken, the last head SHALL stay, and the take SHALL fail, naming both keys. A last head taken by an earlier key SHALL stay the last head.
+
+#### Scenario: A cloud that replaced its key
+- **WHEN** the copy took the head at size 1 by the one key served, the fake cloud then serves a new key before that one, and answers a head at size 2 by the earlier key and then one at size 3 by the new key
+- **THEN** weir takes both heads
+
+#### Scenario: A larger head by the earlier key
+- **WHEN** the copy took the head at size 3 by the new key, and the fake cloud answers a head at size 4 by the earlier key
+- **THEN** no head is taken, the last head stays, and the take fails, naming the earlier key
+
+#### Scenario: An hourly head by the later key
+- **WHEN** the ledger's entry 3 is an hourly head by the later key, and the fake cloud answers a head by the earlier key at size 2 and then one at size 3
+- **THEN** weir takes the head at size 2, and the take of the one at size 3 fails
+
 ### Requirement: A head is checked against the copy's synced events
 
-weir SHALL compute the tree's root over the copy's first n synced events, n the new head's size, and over its first m, m the last head's size, in the ledger's order, each event's leaf as the tree's crate makes it. It SHALL leave out each event of the copy that its object has not taken. The last head's signature SHALL not be checked again.
+weir SHALL compute the tree's root over the copy's first n synced events, n the new head's size, and over its first m, m the last head's size, in the ledger's order, each event's leaf as the tree's crate makes it. It SHALL leave out each event of the copy that its object has not taken. No take SHALL fail because the last head's signature no longer checks.
 
 #### Scenario: An event of the host's own that waits
 - **WHEN** the copy holds the object's events 1 to 3 and an event of its own that waits to go, and the fake cloud answers a head at size 3 over the object's events
@@ -115,7 +131,7 @@ weir SHALL keep the last head taken, its signed note as the cloud signed it, in 
 
 ### Requirement: A take with no snapshot or a failed call takes nothing
 
-Where the cloud keeps no snapshot of the ledger, weir SHALL take no head and keep the last head. Where the snapshot ask or the key's read fails, weir SHALL take no head, refuse none and keep the last head, and the take SHALL fail with the call's error.
+Where the cloud keeps no snapshot of the ledger, weir SHALL take no head and keep the last head. Where the snapshot ask or the keys' read fails, weir SHALL take no head, refuse none and keep the last head, and the take SHALL fail with the call's error.
 
 #### Scenario: No snapshot
 - **WHEN** the fake cloud answers the ledger's ask with no snapshot
@@ -163,7 +179,7 @@ With the last head taken, weir SHALL give each of the copy's synced events up to
 
 ### Requirement: A take of a head runs as one group
 
-weir SHALL run a take's read of the head key, its ask of a sync token, its snapshot ask and its wait for the copy as one group, to one limit of `weir-bounded`'s `TRY_FOR` and to the store's shut. Where the limit passes during the calls, the take SHALL fail, naming the store and the limit. Where the store shuts first, it SHALL fail, saying that the store is shut. Either way it SHALL take no head, refuse none and keep the last head.
+weir SHALL run a take's read of the head keys, its ask of a sync token, its snapshot ask and its wait for the copy as one group, to one limit of `weir-bounded`'s `TRY_FOR` and to the store's shut. Where the limit passes during the calls, the take SHALL fail, naming the store and the limit. Where the store shuts first, it SHALL fail, saying that the store is shut. Either way it SHALL take no head, refuse none and keep the last head.
 
 #### Scenario: A snapshot ask that is never answered
 - **WHEN** the fake cloud answers the head key, takes the snapshot ask and never answers it, and the take's group has a limit of 1 second, each call's own being 30

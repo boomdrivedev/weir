@@ -1,12 +1,24 @@
 //! The one read of an account's ledger copy, bounded by the last head that
-//! the copy took (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
+//! the copy took, and of a computer's own ledger, proved by its owner's
+//! signatures (weir-reads-the-hosts-copy-of-the-ledger-for-every-tool,
 //! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took,
 //! a-key-event-counts-only-with-its-domains-proof).
 //!
 //! [`Ledger::read`] takes these steps, each answer of a later step resting
 //! on the earlier:
 //!
-//! 1. A copy with no backend answers that it has none, [`Unread::NoBackend`].
+//! 1. A copy with no backend answers that it has none, [`Unread::NoBackend`],
+//!    but for a computer's own ledger, the store of
+//!    [`LOCAL`](crate::LOCAL) whose first entry makes a local domain. Its
+//!    owner's signatures prove its entries, so it is read from its first
+//!    entry to its last with no head of a cloud, and any entry that no key
+//!    that stood for the owner there signed refuses the read, naming its
+//!    number, but for a store's head, which a machine's key signs and which
+//!    counts for nothing where it is not so proved (a-key-event-counts-only-with-its-domains-proof,
+//!    a-local-trust-domain-holds-one-person-its-owner).
+//!    [`Ledger::read_entries`] takes such a ledger as the list of its entries
+//!    in place of the store, and goes on from here by the same code
+//!    (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
 //! 2. It reads the copy's events under its last head taken through
 //!    weir-resident, which holds them to the head's root again: a copy that
 //!    has taken no head answers behind, [`Unread::NoHead`], and
@@ -16,20 +28,21 @@
 //!    (each-event-is-critical-unless-its-schema-marks-it-skippable). Any
 //!    other event is read without each property that its version lacks, the
 //!    rest held to the version's check, and classed: a team
-//!    event goes to the team fold, a key event to the key fold and a store's
-//!    head to the heads. The first fault of any kind refuses the whole read,
+//!    event goes to the team fold, a key event to the key fold, a signed first
+//!    key, a member's plain key and the account's setting of plain keys
+//!    among them, and a store's head to the heads. The first fault of any kind refuses the whole read,
 //!    [`Unread::Entry`], so no team, no key and no head comes from a copy
 //!    whose events do not fold
 //!    (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
-//! 4. It answers from the folds. Each answer about keys or heads names the
-//!    head, as an [`Answer`]; a question asked at an entry past it answers
+//! 4. It answers from the folds. Each answer about keys, the setting of
+//!    plain keys or heads names the head, as an [`Answer`]; a question asked at an entry past it answers
 //!    [`Behind`], and one that needs an entry at or past a stop is marked
 //!    stale (a-gate-check-fails-what-it-cannot-read).
 //!
 //! The read keeps nothing after its call, and opens or writes nothing
 //! (no-crate-keeps-state-or-outlives-its-call).
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use ssh_key::PublicKey;
 use weir_attach::{CallLabels, HeadWords};
@@ -38,14 +51,18 @@ use weir_resident::check::HeldCheckers;
 use weir_resident::ledger_head::HeadError;
 use weir_resident::store::OpenStore;
 use weir_resident::sync::Backend;
-use weir_tree::leaf;
+use weir_tree::{leaf, TreeHash};
 
 /// A head's size and root, as weir-resident gives them.
 pub use weir_resident::ledger_head::HeadAt;
 
 use crate::events::{self, Event};
-use crate::heads::{Act, Counted, StoreHead};
-use crate::keys::{Entry, Held, KeyFold, Part, Principal, StandingKey};
+use crate::heads::{Act, Counted, StoreHead, Uncounted};
+use crate::keys::{
+    is_members_plain, Entry, Held, KeyFold, Part, PlainKeys, Principal, StandingKey,
+};
+use crate::local::{self, Known};
+use crate::plain::Plain;
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
@@ -88,6 +105,7 @@ pub struct Stop {
 
 impl fmt::Display for Stop {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         write!(
             f,
             "the read stopped before entry {}, `{}`, which weir's definition lacks",
@@ -106,6 +124,19 @@ pub enum At {
     Head,
 }
 
+/// Which kind of trust domain's ledger was read, and so whose word its
+/// answers go by, as a tool can say to a person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustDomain {
+    /// An account's: the head that the account's cloud signed proves each
+    /// entry.
+    Account,
+    /// A computer's own, with no cloud: the signatures of its one person, its
+    /// owner, prove each entry. Nothing outside the computer signs its head,
+    /// which is the size and the root of the entries that it holds.
+    Local,
+}
+
 /// An answer of the read, which names the head that it was read up to, and
 /// the stop where the answer needs an entry at or past it
 /// (a-gate-check-fails-what-it-cannot-read).
@@ -114,6 +145,8 @@ pub struct Answer<T> {
     /// The answer, of the entries that it is asked of, and before the stop
     /// where there is one.
     pub value: T,
+    /// Which kind of trust domain's ledger it was read from.
+    pub trust: TrustDomain,
     /// The head that the read counted up to.
     pub head: HeadAt,
     /// The stop, where the answer needs an entry at or past it, so that it
@@ -149,7 +182,8 @@ impl std::error::Error for Behind {}
 #[derive(Debug)]
 pub enum Unread {
     /// The copy has no backend, so it has taken no head and syncs no event
-    /// that a head proves.
+    /// that a head proves, and it is no computer's own ledger, which its
+    /// owner's signatures would prove.
     NoBackend {
         /// The copy's store id.
         store: String,
@@ -164,6 +198,30 @@ pub enum Unread {
     /// its events do not give the head, its kept head does not read, or the
     /// copy is shut.
     Head(HeadError),
+    /// The entries given are no computer's own ledger: there is none, or the
+    /// first makes no local domain.
+    NoDomain {
+        /// The first entry's event, or none where no entry was given.
+        first: Option<String>,
+    },
+    /// The first entry is another than the one that the caller pinned, so
+    /// this is another ledger.
+    AnotherDomain {
+        /// The digest that the caller pinned.
+        pinned: String,
+        /// The digest of the first entry given, or none where no entry was.
+        found: Option<String>,
+    },
+    /// The first entries, to the size that the caller last took, do not give
+    /// the root that it took there: an entry was cut or changed since.
+    NotFromLast {
+        /// The size and the root that the caller last took.
+        last: HeadAt,
+        /// The number of the entries given.
+        size: u64,
+        /// Their root at the size of `last`, or none where they are fewer.
+        root: Option<TreeHash>,
+    },
     /// The entry's event fails its version's check, fails a check of the
     /// keys, or comes out of order.
     Entry {
@@ -176,6 +234,17 @@ pub enum Unread {
     },
 }
 
+impl Unread {
+    /// The refusal of the entry `event`, for `why`.
+    pub(crate) fn entry(event: &weir_tree::Event, why: Fault) -> Unread {
+        Unread::Entry {
+            number: i64::try_from(event.number).unwrap_or(i64::MAX),
+            event: event.name.clone(),
+            why,
+        }
+    }
+}
+
 impl PartialEq for Unread {
     /// Two refusals are equal where each part is. weir-resident's refusal
     /// holds a call's error, which has no equality of its own, so two of
@@ -186,6 +255,29 @@ impl PartialEq for Unread {
             (Unread::NoBackend { store: a }, Unread::NoBackend { store: b })
             | (Unread::NoHead { store: a }, Unread::NoHead { store: b }) => a == b,
             (Unread::Head(a), Unread::Head(b)) => format!("{a:?}") == format!("{b:?}"),
+            (Unread::NoDomain { first: a }, Unread::NoDomain { first: b }) => a == b,
+            (
+                Unread::AnotherDomain {
+                    pinned: a,
+                    found: f,
+                },
+                Unread::AnotherDomain {
+                    pinned: b,
+                    found: g,
+                },
+            ) => a == b && f == g,
+            (
+                Unread::NotFromLast {
+                    last: a,
+                    size: s,
+                    root: r,
+                },
+                Unread::NotFromLast {
+                    last: b,
+                    size: t,
+                    root: q,
+                },
+            ) => a == b && s == t && r == q,
             (
                 Unread::Entry {
                     number: a,
@@ -207,6 +299,7 @@ impl Eq for Unread {}
 
 impl fmt::Display for Unread {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         match self {
             Unread::NoBackend { store } => write!(
                 f,
@@ -220,6 +313,35 @@ impl fmt::Display for Unread {
                 f,
                 "the ledger's copy answers no team, no key and no head: {error}"
             ),
+            Unread::NoDomain { first: None } => {
+                write!(f, "no entry was given, so there is no ledger to read")
+            }
+            Unread::NoDomain { first: Some(first) } => write!(
+                f,
+                "the entries are no computer's own ledger, as the first, `{first}`, makes no local domain"
+            ),
+            Unread::AnotherDomain { pinned, found } => {
+                write!(f, "the ledger is another than the one pinned: its first entry was `{pinned}`, and ")?;
+                match found {
+                    Some(found) => write!(f, "it is `{found}`"),
+                    None => write!(f, "no entry was given"),
+                }
+            }
+            Unread::NotFromLast { last, size, root } => {
+                write!(
+                    f,
+                    "the ledger does not go on from its last read, at size {} with the root {}: ",
+                    last.size, last.root
+                )?;
+                match root {
+                    Some(root) => write!(
+                        f,
+                        "an entry up to {} was changed, as they give the root {root} there",
+                        last.size
+                    ),
+                    None => write!(f, "its end was cut, as {size} entries were given"),
+                }
+            }
             Unread::Entry { number, event, why } => write!(
                 f,
                 "the ledger's copy answers no team, no key and no head, as its entry `{number}`, `{event}`, does not fold: {why}"
@@ -303,6 +425,27 @@ pub enum Fault {
         /// The principal it names.
         principal: Principal,
     },
+    /// A registration of a member's plain key where the account's setting
+    /// forbids plain keys
+    /// (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
+    PlainForbidden {
+        /// The key, as OpenSSH writes it, with no comment.
+        key: String,
+        /// The member it was registered for.
+        member: String,
+        /// The entry of the setting that forbids it, or none where no
+        /// setting comes before the registration.
+        entry: Option<u64>,
+    },
+    /// A setting of plain keys that does not follow the one before it: it
+    /// names a previous digest other than the last setting's.
+    Setting {
+        /// The previous digest that the setting names, or none.
+        named: Option<String>,
+        /// The digest of the ledger's last setting, or none where it has
+        /// none.
+        last: Option<String>,
+    },
     /// A machine event whose `size` does not come before its own entry, or
     /// whose `head` is not the digest of the entry `size`.
     MachineHead {
@@ -311,8 +454,9 @@ pub enum Fault {
         /// The head it names.
         head: String,
     },
-    /// A `timber-key` signature that fails, or that no key that stands for
-    /// its signer before the entry made.
+    /// A `timber-key` signature that fails, that no key that stands for its
+    /// signer before the entry made, or that needs a touch and was made by
+    /// a plain key.
     Signature {
         /// Which of the event's signatures.
         part: Part,
@@ -331,6 +475,31 @@ pub enum Fault {
         /// Why it fails.
         why: String,
     },
+    /// An entry of a local domain's ledger of a kind that no signature of
+    /// its owner proves.
+    Unproved,
+    /// An entry of a local domain's ledger that comes after a gap: the entry
+    /// `next` is nowhere in the ledger.
+    Gap {
+        /// The number of the first entry that is missing.
+        next: u64,
+    },
+    /// An entry of a local domain's ledger whose number an entry before it has.
+    Twice,
+    /// An entry of a local domain's ledger that stands in the place of
+    /// another.
+    Order {
+        /// The number of the entry that belongs there.
+        next: u64,
+    },
+    /// An entry of a local domain's ledger that names as its parent another
+    /// entry than the one before it.
+    Parent {
+        /// The parent that it names.
+        parent: u64,
+        /// The number of the entry before it, 0 for the first.
+        last: u64,
+    },
     /// A key whose OpenSSH line does not read.
     KeyLine {
         /// The line, as the event holds it.
@@ -342,6 +511,7 @@ pub enum Fault {
 
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let f = &mut Plain(f);
         match self {
             Fault::Refused(refused) => write!(f, "its check refuses it: {refused}"),
             Fault::Time { at } => write!(f, "its time `{at}` is no RFC 3339 time"),
@@ -381,6 +551,26 @@ impl fmt::Display for Fault {
             Fault::NotHeld { key, principal } => {
                 write!(f, "its key `{key}` does not stand for {principal}")
             }
+            Fault::PlainForbidden { key, member, entry } => {
+                write!(
+                    f,
+                    "its key `{key}` is a plain key of the member `{member}`, and "
+                )?;
+                match entry {
+                    Some(entry) => write!(f, "entry {entry} forbids plain keys"),
+                    None => write!(f, "no entry allows plain keys"),
+                }
+            }
+            Fault::Setting { named, last } => {
+                match named {
+                    Some(named) => write!(f, "it names the previous setting `{named}`, and ")?,
+                    None => write!(f, "it names no previous setting, and ")?,
+                }
+                match last {
+                    Some(last) => write!(f, "the ledger's last setting is `{last}`"),
+                    None => write!(f, "the ledger holds no setting before it"),
+                }
+            }
             Fault::MachineHead { size, head } => write!(
                 f,
                 "its size {size} and its head `{head}` name no entry before it whose digest is that head"
@@ -392,6 +582,16 @@ impl fmt::Display for Fault {
                 write!(f, "its removal by the member `{by}` is unsigned")
             }
             Fault::Statement { why } => write!(f, "its statement fails: {why}"),
+            Fault::Unproved => write!(f, "no signature of the domain's owner proves it"),
+            Fault::Gap { next } => write!(f, "it comes after a gap: entry {next} is missing"),
+            Fault::Twice => write!(f, "an entry before it has the same number"),
+            Fault::Order { next } => {
+                write!(f, "it is out of order: entry {next} belongs in its place")
+            }
+            Fault::Parent { parent, last } => write!(
+                f,
+                "it names the parent {parent}, and the entry before it is {last}"
+            ),
             Fault::KeyLine { line, why } => write!(f, "its key `{line}` does not read: {why}"),
         }
     }
@@ -403,12 +603,14 @@ impl fmt::Display for Fault {
 /// may move on after it (no-crate-keeps-state-or-outlives-its-call).
 #[derive(Debug, Clone)]
 pub struct Ledger {
+    trust: TrustDomain,
     head: HeadAt,
     stop: Option<Stop>,
     domain: Option<String>,
     teams: Teams,
     keys: KeyFold,
     heads: Vec<StoreHead>,
+    uncounted: Vec<Uncounted>,
 }
 
 /// `sha256:` and the lowercase hex of `event`'s leaf in the ledger's tree,
@@ -438,6 +640,42 @@ impl Ledger {
         Ledger::read_by(copy, words, &HeldCheckers::new(events::checker))
     }
 
+    /// The read of a computer's own ledger from `entries`, all of them from
+    /// the first in the ledger's order, as the one holder of its store hands
+    /// them over. They are judged by the same code as an opened store's: an
+    /// owner's signature proves each, or it refuses the read, and a store's
+    /// head that no machine's key proves is given as [`Uncounted`].
+    ///
+    /// Nothing outside the entries proves that they are whole, so the caller
+    /// says in `known` what it knows of the ledger, and the read is refused
+    /// where the entries do not go on from there. Of a read that it takes, the
+    /// caller keeps [`Ledger::domain`] and [`Ledger::head`], and gives them as
+    /// [`Known::Last`] at the next.
+    ///
+    /// It reaches no network, no file and no process. The holder's answer
+    /// around the entries is its own form, which its caller reads
+    /// (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
+    pub fn read_entries(
+        entries: Vec<weir_tree::Event>,
+        known: &Known,
+        words: &Words,
+    ) -> Result<Ledger, Unread> {
+        let checkers = HeldCheckers::new(events::checker);
+        Ledger::local(entries, known, words, &checkers)
+    }
+
+    /// The judgment of a computer's own ledger, whichever way its `entries`
+    /// came.
+    fn local(
+        entries: Vec<weir_tree::Event>,
+        known: &Known,
+        words: &Words,
+        checkers: &HeldCheckers,
+    ) -> Result<Ledger, Unread> {
+        let head = local::head_of(&entries, known)?;
+        Ledger::judged(TrustDomain::Local, head, entries, words, checkers)
+    }
+
     /// [`Ledger::read`], by the checkers that `checkers` hold.
     pub(crate) fn read_by(
         copy: &OpenStore,
@@ -446,21 +684,42 @@ impl Ledger {
     ) -> Result<Ledger, Unread> {
         let store = copy.id().to_string();
         if *copy.backend() == Backend::None {
-            return Err(Unread::NoBackend { store });
+            return match local::entries(copy) {
+                Ok(Some(entries)) => Ledger::local(entries, &Known::Nothing, words, checkers),
+                Ok(None) => Err(Unread::NoBackend { store }),
+                Err(error) => Err(Unread::Head(error)),
+            };
         }
-        let under = match copy.under_ledger_head(words.head()) {
-            Ok(Some(under)) => under,
-            Ok(None) => return Err(Unread::NoHead { store }),
-            Err(error) => return Err(Unread::Head(error)),
-        };
-        let head = under.head.at();
-        let domain = under.events.first().map(digest_of);
+        match copy.under_ledger_head(words.head()) {
+            Ok(Some(under)) => {
+                let head = under.head.at();
+                Ledger::judged(TrustDomain::Account, head, under.events, words, checkers)
+            }
+            Ok(None) => Err(Unread::NoHead { store }),
+            Err(error) => Err(Unread::Head(error)),
+        }
+    }
+
+    /// The walk of `events`, every entry under `head` in the ledger's order,
+    /// of the kind of trust domain `trust`.
+    fn judged(
+        trust: TrustDomain,
+        head: HeadAt,
+        events: Vec<weir_tree::Event>,
+        words: &Words,
+        checkers: &HeldCheckers,
+    ) -> Result<Ledger, Unread> {
+        let domain = events.first().map(digest_of);
         let mut teams = TeamFold::default();
-        let mut keys = KeyFold::default();
+        let mut keys = match (trust, &domain) {
+            (TrustDomain::Local, Some(domain)) => KeyFold::local(domain),
+            _ => KeyFold::default(),
+        };
         let mut heads = Vec::new();
-        let mut digests: Vec<String> = Vec::with_capacity(under.events.len());
+        let mut uncounted = Vec::new();
+        let mut digests: Vec<String> = Vec::with_capacity(events.len());
         let mut stop = None;
-        for event in under.events {
+        for event in events {
             if class_of(&event.name).is_none() {
                 stop = Some(Stop {
                     number: event.number,
@@ -468,40 +727,65 @@ impl Ledger {
                 });
                 break;
             }
-            let number = i64::try_from(event.number).unwrap_or(i64::MAX);
-            let unread = |why: Fault| Unread::Entry {
-                number,
-                event: event.name.clone(),
-                why,
-            };
+            let unread = |why: Fault| Unread::entry(&event, why);
             let digest = digest_of(&event);
             let read = Event::read_by(&event.name, event.args.clone(), checkers)
                 .map_err(|refused| unread(Fault::Refused(refused)))?;
+            let entry = Entry {
+                number: event.number,
+                digest: &digest,
+                before: &digests,
+                domain: domain.as_deref().unwrap_or_default(),
+                calls: words.calls(),
+            };
             match change_of(read) {
-                Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
-                Classed::Key(key) => {
-                    let entry = Entry {
-                        number: event.number,
-                        digest: &digest,
-                        before: &digests,
-                        domain: domain.as_deref().unwrap_or_default(),
-                        calls: words.calls(),
-                    };
+                Classed::Domain(change) if trust == TrustDomain::Local => {
+                    keys.domain_event(&entry, change).map_err(unread)?;
+                }
+                Classed::Key(key) if trust == TrustDomain::Account || key.is_machines() => {
                     keys.event(&entry, key).map_err(unread)?;
                 }
-                Classed::Head(written) => heads.push(StoreHead::of(event.number, written)),
-                Classed::Nothing => {}
+                Classed::Head(written) => {
+                    let head = StoreHead::of(event.number, written);
+                    let proved = match trust {
+                        TrustDomain::Account => Ok(()),
+                        TrustDomain::Local => head.proved(words.head().domain(), keys.keys()),
+                    };
+                    match proved {
+                        Ok(()) => heads.push(head),
+                        Err(why) => uncounted.push(Uncounted { head, why }),
+                    }
+                }
+                _ if trust == TrustDomain::Local => return Err(unread(Fault::Unproved)),
+                Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
+                Classed::Key(_) | Classed::Domain(_) | Classed::Nothing => {}
             }
             digests.push(digest);
         }
         Ok(Ledger {
+            trust,
             head,
             stop,
             domain,
             teams: teams.teams(),
             keys,
             heads,
+            uncounted,
         })
+    }
+
+    /// Which kind of trust domain's ledger was read, an account's or a
+    /// computer's own.
+    pub fn trust(&self) -> TrustDomain {
+        self.trust
+    }
+
+    /// The owner of a computer's own ledger, whose id is the domain's
+    /// digest, or none for an account's ledger, which names no one person.
+    pub fn owner(&self) -> Option<Principal> {
+        self.keys
+            .owner()
+            .map(|owner| Principal::Member(owner.to_string()))
     }
 
     /// The head that the read counted up to: its size and its root.
@@ -547,6 +831,7 @@ impl Ledger {
     fn answer<T>(&self, value: T, stale: Option<Stop>) -> Answer<T> {
         Answer {
             value,
+            trust: self.trust,
             head: self.head,
             stale,
         }
@@ -560,48 +845,94 @@ impl Ledger {
 
     /// The keys that stand for `principal` at `at`: each registered for it
     /// before the entry and not revoked before it, with its registration's
-    /// entry and a passkey's credential, in the order of their
-    /// registrations, or behind where `at` is past the head.
+    /// entry, a passkey's credential and whether the account's setting
+    /// before the entry forbids it, in the order of their registrations, or
+    /// behind where `at` is past the head.
     pub fn keys(&self, principal: &Principal, at: At) -> Result<Answer<Vec<StandingKey>>, Behind> {
         let (before, stale) = self.before(at)?;
         Ok(self.answer(self.keys.keys().standing(principal, before), stale))
     }
 
+    /// The account's setting of persons' plain SSH keys at `at`: that of the
+    /// last setting before the entry, or forbidden with no entry where none
+    /// comes before it, or behind where `at` is past the head. It is read
+    /// at an entry, and never by a time
+    /// (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
+    pub fn plain_keys(&self, at: At) -> Result<Answer<PlainKeys>, Behind> {
+        let (before, stale) = self.before(at)?;
+        Ok(self.answer(self.keys.keys().plain_keys(before), stale))
+    }
+
     /// Each store's head that the read counted, in the ledger's order, as
     /// the ledger holds it (each-store-writes-its-signed-head-into-the-ledger).
+    /// Of a computer's own ledger, each is proved by the key of a machine that
+    /// the ledger held at the head's entry.
     pub fn heads(&self) -> &[StoreHead] {
         &self.heads
     }
 
-    /// The first head that the read counted that holds `act`: of its store
-    /// and its drive, and of its host for the drive `local`, with a size of
-    /// at least its number, or none. A head found is exact, since no later
-    /// entry comes before it; none found is stale where the read stopped.
-    pub fn holding(&self, act: &Act) -> Answer<Option<StoreHead>> {
-        let held = self.heads.iter().find(|head| head.holds(act)).cloned();
+    /// Each store's head of a computer's own ledger that counts for nothing,
+    /// in the ledger's order, with why. None of them holds an act. An
+    /// account's ledger gives none.
+    pub fn uncounted(&self) -> &[Uncounted] {
+        &self.uncounted
+    }
+
+    /// The first head that the read counted that holds `act`, or none: of its
+    /// store and its drive, of its host for the drive `local`, of a size of at
+    /// least its number, and of the store's own tree. The ledger holds no
+    /// store's tree, so `own` answers the last: whether the store that holds
+    /// the act, as it lies now, has the head's root at the head's size. It is
+    /// asked of each head that reaches the act, in the ledger's order, until
+    /// one is the store's own, and a store that cannot tell is its error,
+    /// which this gives. A head found is exact, since no later entry comes
+    /// before it; none found is stale where the read stopped.
+    pub fn holding<E>(
+        &self,
+        act: &Act,
+        mut own: impl FnMut(&StoreHead) -> Result<bool, E>,
+    ) -> Result<Answer<Option<StoreHead>>, E> {
+        let mut held = None;
+        for head in self.heads.iter().filter(|head| head.reaches(act)) {
+            if own(head)? {
+                held = Some(head.clone());
+                break;
+            }
+        }
         let stale = if held.is_some() {
             None
         } else {
             self.stop.clone()
         };
-        self.answer(held, stale)
+        Ok(self.answer(held, stale))
     }
 
     /// Whether `key` stood for `principal` for `act`
-    /// (an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
+    /// (an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation,
+    /// a-signers-standing-is-read-where-its-acts-head-entered-the-ledger).
     /// With E the entry of the first head that holds the act, it is for
-    /// good at E where the key was registered for the principal before E
-    /// and no revocation of it comes before E, revoked where one does, and
-    /// never held where no registration of it for the principal comes
+    /// good at E where the key was registered for the principal before E,
+    /// no revocation of it comes before E and the setting before E does not
+    /// forbid it, revoked where a revocation does, forbidden where the key
+    /// is a member's plain key and the setting before E forbids plain keys,
+    /// and never held where no registration of it for the principal comes
     /// before E: a registration after E never counts the act, since its
     /// head entered the ledger before the key. With no head that holds the
     /// act, it is on the host only where the key stands for the principal
-    /// at the head, revoked where its revocation comes under the head, and
-    /// never held otherwise, and never for good.
-    pub fn counts(&self, key: &PublicKey, principal: &Principal, act: &Act) -> Answer<Counted> {
+    /// at the head and the setting there does not forbid it, forbidden where
+    /// it does, revoked where its revocation comes under the head, and never
+    /// held otherwise, and never for good. `own` answers which heads are of
+    /// the store's own tree, as for [`Ledger::holding`].
+    pub fn counts<E>(
+        &self,
+        key: &PublicKey,
+        principal: &Principal,
+        act: &Act,
+        own: impl FnMut(&StoreHead) -> Result<bool, E>,
+    ) -> Result<Answer<Counted>, E> {
         let keys = self.keys.keys();
         let data = key.key_data();
-        let holding = self.holding(act);
+        let holding = self.holding(act, own)?;
         let (before, stale) = match &holding.value {
             Some(head) => (head.entry, holding.stale),
             None => (self.head.size.saturating_add(1), self.stop.clone()),
@@ -612,17 +943,21 @@ impl Ledger {
         let counted = match (registered, keys.revoked_before(data, principal, before)) {
             (None, _) => Counted::NeverHeld,
             (Some(_), Some(revoked)) => Counted::Revoked { entry: revoked },
-            (Some(_), None) => match holding.value {
-                Some(head) => Counted::ForGood { entry: head.entry },
-                None => Counted::HostOnly,
+            (Some(_), None) => match (keys.plain_keys(before), holding.value) {
+                (PlainKeys::Forbidden { entry }, _) if is_members_plain(principal, key) => {
+                    Counted::Forbidden { entry }
+                }
+                (_, Some(head)) => Counted::ForGood { entry: head.entry },
+                (_, None) => Counted::HostOnly,
             },
         };
-        self.answer(counted, stale)
+        Ok(self.answer(counted, stale))
     }
 
     /// The holder of `key` at `at`: the one principal that the ledger
-    /// registered it for before the entry, with its registration's entry
-    /// and its revocation's where one comes before the entry, found by the
+    /// registered it for before the entry, with its registration's entry,
+    /// its revocation's where one comes before the entry and whether the
+    /// account's setting before the entry forbids the key, found by the
     /// key asked and never by a key that a signature carries, or none, or
     /// behind where `at` is past the head.
     pub fn holder(&self, key: &PublicKey, at: At) -> Result<Answer<Option<Held>>, Behind> {

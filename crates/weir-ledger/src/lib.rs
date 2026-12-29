@@ -29,7 +29,8 @@
 //! with the account's id in place of a drive's, the copy's schema of each
 //! event and no table of the ledger's, and the ledger as the cloud speaks
 //! it, each event name of the generated Rust, which a test holds to the
-//! events of the versions that the pinned copy marks stable
+//! events of the pinned copy, whose versions a test of its own holds to
+//! the mark stable
 //! (the-ledgers-copy-opens-as-the-store-ledger-of-its-account,
 //! each-tool-offers-only-schema-versions-the-cloud-speaks). The tool gives
 //! its build, and `weir-resident` adds the table `build` with the build's
@@ -43,9 +44,23 @@
 //! (a-key-event-counts-only-with-its-domains-proof,
 //! a-host-takes-a-ledger-head-only-when-it-extends-the-last-it-took). A
 //! copy with no backend answers that it has none, and one that has taken
-//! no head answers behind. The read stops just before an event that weir's
-//! pinned definition lacks, and marks each answer that needs that entry or
-//! a later one stale, naming it
+//! no head answers behind. A computer's own ledger, opened as [`LOCAL`], has
+//! no cloud and is read all the same: its first entry makes a local domain,
+//! and its owner's signatures prove that entry and each later one but a store's
+//! head, or the read is refused, naming the entry. It gives its owner, their keys and each
+//! machine's keys in the forms that an account's ledger gives, and
+//! [`TrustDomain`] says which of the two was read
+//! (a-local-trust-domain-holds-one-person-its-owner).
+//!
+//! One process holds a computer's own ledger, so every other tool asks that
+//! one for the entries and gives them to [`Ledger::read_entries`], each a
+//! [`LogEntry`], with what it knows of the ledger, [`Known`]. The two ways
+//! in share one judgment
+//! (a-tool-asks-timber-for-a-hosts-own-ledger-and-checks-each-entry-itself).
+//!
+//! The read stops just before an event that weir's pinned definition lacks,
+//! and marks each answer that needs that entry or a later one stale, naming
+//! it
 //! (each-event-is-critical-unless-its-schema-marks-it-skippable). A
 //! question asked at an entry past the head answers [`Behind`]
 //! (a-gate-check-fails-what-it-cannot-read). One event that fails its
@@ -57,6 +72,11 @@
 //! nothing, so that a renamed or a new event of the ledger fails its build
 //! or its tests
 //! (a-reader-names-each-event-by-its-stores-generated-definition).
+//!
+//! The words of a refusal, of a stop and of a head that counts for nothing
+//! quote what an entry holds, each character that would steer a terminal or
+//! end a line written as its escape. The fields beside them hold it as the
+//! entry does, and so does each [`StoreHead`].
 //!
 //! From the read:
 //!
@@ -70,14 +90,27 @@
 //!   is checked again as every copy checks it: its principal's chain, no
 //!   key registered twice, a revocation of a key that stands, a machine
 //!   event's head, each `timber-key` signature under a key that stands for
-//!   its signer, through `weir-sign`, and a host's signed registration,
-//!   through `weir-attach`'s check of a host's statement
+//!   its signer and that a touch signs with, through `weir-sign`, a signed
+//!   first key's under that key itself over this ledger's domain, and a
+//!   host's signed registration, through `weir-attach`'s check of a host's
+//!   statement
 //!   (each-principals-key-events-form-their-own-chain,
 //!   a-key-the-ledger-has-held-is-never-registered-in-it-again,
-//!   who-signed-is-read-from-the-key).
+//!   who-signed-is-read-from-the-key,
+//!   the-cloud-writes-a-first-key-only-at-a-sign-in,
+//!   a-person-signs-each-act-with-the-key-itself).
+//! - The account's setting of persons' plain SSH keys at an entry,
+//!   [`PlainKeys`]: forbidden until an owner allows them. A member's plain
+//!   key is registered only while the setting allows it, and each answer of
+//!   a key says whether the setting forbids it there
+//!   (an-accounts-ledger-forbids-a-persons-plain-ssh-key-until-an-owner-allows-it).
 //! - The store heads: each [`StoreHead`] as the ledger holds it, the first
-//!   one that holds an [`Act`], and whether an act's key counts for good,
-//!   [`Counted`]
+//!   one that holds an [`Act`], by its size and by the answer of the act's
+//!   store that the head is of its own tree, and whether an act's key counts
+//!   for good, [`Counted`], which a member's plain key does only where the setting
+//!   allows it. In a computer's own ledger a head counts only by the key of a
+//!   machine that the ledger held for the head's host at its entry, and each
+//!   other head is given as [`Uncounted`], with why
 //!   (each-store-writes-its-signed-head-into-the-ledger,
 //!   an-act-counts-for-good-once-its-head-is-in-the-ledger-before-any-revocation).
 #![deny(missing_docs)]
@@ -87,15 +120,24 @@
 mod events;
 mod heads;
 mod keys;
+mod local;
 mod opening;
+mod plain;
 mod read;
 mod teams;
 
-pub use heads::{Act, Counted, StoreHead};
-pub use keys::{Held, Part, Principal, StandingKey};
+pub use heads::{Act, Counted, HeadFault, StoreHead, Uncounted};
+pub use keys::{Held, Part, PlainKeys, Principal, StandingKey};
+pub use local::{Known, LOCAL};
 pub use opening::{fields, opening, schema, spoken};
-pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, Unread, Words};
+pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, TrustDomain, Unread, Words};
 pub use teams::{Members, Standing, Team, Teams};
+/// An entry of a ledger as its log holds it, and as its JSON gives it: its
+/// `number`, `parent`, `name`, `args`, `client` and `session`. Its digest and
+/// the ledger's root cover all six.
+pub use weir_tree::Event as LogEntry;
+/// The root of a [`HeadAt`], which a tool keeps as its text.
+pub use weir_tree::TreeHash;
 
 #[cfg(test)]
 mod tests;

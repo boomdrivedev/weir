@@ -1,7 +1,7 @@
 # sync-calls Specification
 
 ## Purpose
-A host's calls at the cloud's sync door and its head key: the snapshot ask on a store's sync token, the change of what the host says of itself to a store and the read of the hosts connected to it, the read of the cloud's tree-head key over the connection that the host syncs by, the words of the cloud's heads that the caller gives, and the bodies of `calls/sync` that weir's generator writes.
+A host's calls at the cloud's sync door and its head key: the snapshot ask on a store's sync token, the change of what the host says of itself to a store and the read of the hosts connected to it, the read of the cloud's tree-head keys over the connection that the host syncs by, the words of the cloud's heads that the caller gives, and the bodies of `calls/sync` that weir's generator writes.
 
 ## Requirements
 
@@ -17,17 +17,21 @@ weir SHALL take from its caller the domain of each signed head's origin and the 
 - **WHEN** a caller gives the domain `example.dev/x`, or the word `Example`
 - **THEN** weir refuses it before any call, naming the domain or the word
 
-### Requirement: The head key is read at the cloud's origin
+### Requirement: The head keys are read at the cloud's origin
 
-weir SHALL read the cloud's tree-head key with `GET <origin>/.well-known/<word>/tree-head-key`, at the cloud's origin that the host syncs with, and SHALL send no credential with it. A 200 answer whose type is `text/plain` and whose body is one line, the base64 of the byte 1 and an Ed25519 public key of 32 bytes, with or without its newline, SHALL give that key.
+weir SHALL read the cloud's tree-head keys with `GET <origin>/.well-known/<word>/tree-head-key`, at the cloud's origin that the host syncs with, and SHALL send no credential with it. A 200 answer whose type is `text/plain` and whose body is one line or several, each the base64 of the byte 1 and an Ed25519 public key of 32 bytes, with or without the last newline, SHALL give those keys in their order: the current key first, each earlier one after it. A key written twice SHALL keep its first place.
 
 #### Scenario: The key served
 - **WHEN** the fake cloud answers the key's address 200, `text/plain`, with the line `AX8jjWR1nVV/kJTZiZ+he/POZnBVf/C63yeHFy4zT9Pi` and its newline
 - **THEN** weir gives the key of that line, and the one request reached `/.well-known/example/tree-head-key` with no `Authorization`
 
+#### Scenario: Two keys served
+- **WHEN** the fake cloud answers the key's address 200, `text/plain`, with the lines of two keys
+- **THEN** weir gives both keys, the first as the current one
+
 ### Requirement: A key that does not read fails its read
 
-weir SHALL fail the key's read, naming why, where the answer is 200 and its type is not `text/plain`, its body holds more than one line, or its line is not the base64 of the byte 1 and 32 bytes. An answer of another status but 429, 502, 503 and 504 SHALL end the read at once, naming the status.
+weir SHALL fail the keys' read, naming why, where the answer is 200 and its type is not `text/plain`, or a line of its body is not the base64 of the byte 1 and an Ed25519 public key of 32 bytes. For such a line it SHALL give no key of the answer, and name the line by its number. An answer of another status but 429, 502, 503 and 504 SHALL end the read at once, naming the status.
 
 #### Scenario: A key served as JSON
 - **WHEN** the fake cloud answers the key's address 200 with `application/json`
@@ -36,6 +40,10 @@ weir SHALL fail the key's read, naming why, where the answer is 200 and its type
 #### Scenario: A key of 31 bytes
 - **WHEN** the fake cloud answers the key's address 200, `text/plain`, with the base64 of the byte 1 and 31 bytes
 - **THEN** the read fails, naming the key's length
+
+#### Scenario: A line that does not read
+- **WHEN** the fake cloud answers the key's address 200, `text/plain`, with a key's line and then `no key`
+- **THEN** the read fails, naming line 2, and gives no key
 
 #### Scenario: No key at the address
 - **WHEN** the fake cloud answers the key's address 404
@@ -99,7 +107,7 @@ No error and no debug form of a snapshot ask or of its answer SHALL hold its syn
 
 ### Requirement: A host's facts are spelled as the calls spell them
 
-weir SHALL give a host's facts, the hosts connected to a store and the cloud's refusal of facts as types of its own, whose JSON is that of `HostFacts`, `ConnectedHostsAnswer` and `Refusal` of the calls `sync`. The types are written by hand while the pinned copy of the published schemas holds none of the three forms.
+weir SHALL give a host's facts, the hosts connected to a store and the cloud's refusal of facts as types of its own, whose JSON is that of `HostFacts`, `ConnectedHostsAnswer` and `Refusal` of the calls `sync`. The types are written by hand, and weir's check SHALL hold them to the examples of the three forms.
 
 #### Scenario: The examples of the forms
 - **WHEN** weir reads each example of the three forms and writes it back
