@@ -39,6 +39,7 @@ mod origin;
 mod policy;
 mod refusals;
 mod registry_statement;
+mod relay_offer;
 mod resolve;
 mod retry;
 mod runs;

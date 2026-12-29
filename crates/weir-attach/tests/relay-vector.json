@@ -1,0 +1,69 @@
+{
+  "note": "One whole relay of version 10, made once by WebCrypto. Every private key here was made for this file and signs nothing else.",
+  "origin": "https://app.boomdrive.dev",
+  "domain": "sha256:a92e142112e5e189df790658e9a7094512b766a041e65d465a47225b52b6c42b",
+  "host": "hst-64dfb8de2770836a868155e657baef9f",
+  "hostKey": "BbAJnkaZiKCJzm-c_kA2wua4aku7yqUVt6JAfYl6aVE",
+  "memberKey": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBGGnfvz9IIRZrArEvTrgtpM+k+sKveHKc7iZqXVBd+F7gSTrpzxMxCRVn3Gy+dqgLEpjk/zkgaLqof1DC+aBQFYAAAARYXBwLmJvb21kcml2ZS5kZXY=",
+  "private": {
+    "host": "3PeDv3gqzxbULQV6HNFqk_izXKlzA0OWlRws5dk_R5A",
+    "tab": "E5NwoHHtgfoFQDuHSbf3eGppUT9t0XvCFd7yOxOULqM",
+    "relay": "3224W5QbQEEfiBx8uPb6QBy1Midd77dUDxkQhGkTgTY"
+  },
+  "asked": {
+    "relay": "6b1f0a52-3c7e-4d18-9f24-8a5de0b7c613",
+    "drive": "0bc8f58a-dcdf-80a9-974d-71196d4a35ed",
+    "place": "0af7651916cd43dd8448eb211c80319c",
+    "member": "mbr-6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8",
+    "key": "BG0QThqtASCOYbPdklXbP3MSHEWN36BFfxUe6tzAtIshHV-KUtfWFs9JfWNUwqNieg2SrqUVsV8p6ZhuLOBPSn8",
+    "nonce": "slmhOkIatgEEN2-mxslJcA",
+    "touched_at": "2026-12-28T20:15:00Z",
+    "touch": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAIwAAAAic2stZWNkc2Etc2hhMi1uaXN0cDI1NkBvcGVuc3NoLmNvbQ\nAAAAhuaXN0cDI1NgAAAEEEYad+/P0ghFmsCsS9OuC2kz6T6wq94cpzuJmpdUF34XuBJOun\nPEzEJFWfcbL52qAsSmOT/OSBouqh/UML5oFAVgAAABFhcHAuYm9vbWRyaXZlLmRldgAAAA\nlib29tZHJpdmUAAAAAAAAABnNoYTUxMgAAAYwAAAArd2ViYXV0aG4tc2stZWNkc2Etc2hh\nMi1uaXN0cDI1NkBvcGVuc3NoLmNvbQAAAEkAAAAhAJr22rOdrRrnyNTuMg7tZ6hcmyKIYv\nGHXRjQbflqo/nWAAAAICA9zSUkCP3kwHH009JnEP+JvAaFy+GEftDfE2R6v1FBBQAAAAAA\nAAAZaHR0cHM6Ly9hcHAuYm9vbWRyaXZlLmRldgAAAOZ7InR5cGUiOiJ3ZWJhdXRobi5nZX\nQiLCJjaGFsbGVuZ2UiOiJVMU5JVTBsSEFBQUFDV0p2YjIxa2NtbDJaUUFBQUFBQUFBQUdj\nMmhoTlRFeUFBQUFRTG9hYkxoTEliUWk4RXZYa0xJNzJ1ZndRYVBqemlNOXM2bEdYQXZ4R1\ngzd1AzcGlSdTJMdFl2UU1IY2JIZmx1blpHSGVPUXVZdlRVem9BMUp4TkRvU3MiLCJvcmln\naW4iOiJodHRwczovL2FwcC5ib29tZHJpdmUuZGV2IiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ\nAAAAA=\n-----END SSH SIGNATURE-----\n",
+    "wake": false
+  },
+  "offered": {
+    "relay": "6b1f0a52-3c7e-4d18-9f24-8a5de0b7c613",
+    "key": "BA8L69sDpjOobs820ZniOGfyDRhvYyAI8uXo0JpSsv1EmJ6b-jQSCwMTSzcmzY-NRmwtejLIWtEtP9eHPHkT7Bo",
+    "ends_at": "2026-12-29T04:15:00Z",
+    "signature": "1ZC_WcD1fZ8xi8m3XLN-g3mq0gURVfG9UzdykPuGqijvHvoaLz24NQ_27U8urRPOucA1gec5L7Ke9H_2jZkjCg"
+  },
+  "touchMessage": "boomdrive/1\nterminal-opened\nsha256:a92e142112e5e189df790658e9a7094512b766a041e65d465a47225b52b6c42b\n0bc8f58a-dcdf-80a9-974d-71196d4a35ed\nmbr-6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8\nBG0QThqtASCOYbPdklXbP3MSHEWN36BFfxUe6tzAtIshHV-KUtfWFs9JfWNUwqNieg2SrqUVsV8p6ZhuLOBPSn8\n2026-12-28T20:15:00Z\n",
+  "offerContext": "626f6f6d64726976652e7631207465726d696e616c2072656c61790068747470733a2f2f6170702e626f6f6d64726976652e6465760036623166306135322d336337652d346431382d396632342d3861356465306237633631330030626338663538612d646364662d383061392d393734642d373131393664346133356564003061663736353139313663643433646438343438656232313163383033313963006d62722d36663164326333622d346135652d346636302d383137322d39336134623563366437653800046d104e1aad01208e61b3dd9255db3f73121c458ddfa0457f151eeadcc0b48b211d5f8a52d7d616cf497d6354c2a3627a0d92aea515b15f29e9986e2ce04f4a7f00b259a13a421ab60104376fa6c6c949700005b0099e469988a089ce6f9cfe4036c2e6b86a4bbbcaa515b7a2407d897a695100040f0bebdb03a633a86ecf36d199e23867f20d186f632008f2e5e8d09a52b2fd44989e9bfa34120b03134b3726cd8f8d466c2d7a32c85ad12d3fd7873c7913ec1a00323032362d31322d32395430343a31353a30305a",
+  "shared": "e0c4c3e8b49f6234d134855af503deb9a517fa8ee5c952b1fab1c7142ee757cb",
+  "screenKey": "ed8fb5e7df1d070ec8b1ae8dee8ec2edacfb34f13b065b3a31382fe78d3beec6",
+  "keysKey": "4cacb46ec835be85e943bdfe5689c25be28543cfee7c1fbb548de4fec50bc1d3",
+  "screens": [
+    {
+      "relay": "6b1f0a52-3c7e-4d18-9f24-8a5de0b7c613",
+      "number": 0,
+      "sealed": "KQ1_lXuPIRzOG6UFCfwKMcRV-STi_MvddTPHbuoxRcseCljv69_dAEgYYOfDOMcq3IYfHIrwf0TepKvgA-Jq-n-3aPci3IUQDAcxid1-UYBoQ3L43PPOmbBqf1j3PqpOG1jJ1zjgiykuSnW79yUUHL_-elzYdQ",
+      "line": "{\"screen\":\"\\u001b[1mWhich branch?\\u001b[0m\\n> \",\"columns\":120,\"rows\":40,\"cursor\":{\"column\":2,\"row\":1}}"
+    },
+    {
+      "relay": "6b1f0a52-3c7e-4d18-9f24-8a5de0b7c613",
+      "number": 1,
+      "sealed": "CM7EMSRmAN3tFwaDncYAVtnLLhCWtyVRi86gGxbek50dANL-iNB9LzlIluQV2HVwnIrn8CydkQ",
+      "line": "{\"untyped\":\"f13 is no key flume names\"}"
+    }
+  ],
+  "keys": [
+    {
+      "relay": "6b1f0a52-3c7e-4d18-9f24-8a5de0b7c613",
+      "number": 0,
+      "sealed": "_XdcppD3feEvjwuXFXFDt1A_APQnSS7RQ0qFAQzt2w",
+      "line": "{\"text\":\"main\"}"
+    },
+    {
+      "relay": "6b1f0a52-3c7e-4d18-9f24-8a5de0b7c613",
+      "number": 1,
+      "sealed": "THp-PJALOFMY5WeH28aA7RD0BW2Jn77Ixv2QVNFZqRS4hw",
+      "line": "{\"keys\":[\"enter\"]}"
+    },
+    {
+      "relay": "6b1f0a52-3c7e-4d18-9f24-8a5de0b7c613",
+      "number": 2,
+      "sealed": "UAdupoNoWbFDv_MWUc5xK_y05MUEEDhYgMw",
+      "line": "{\"seen\":0}"
+    }
+  ]
+}
