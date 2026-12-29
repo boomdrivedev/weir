@@ -271,7 +271,7 @@ Without `--json`, `weir schema published --repository <repository> --branch <bra
 
 ### Requirement: The schema set commands' usage
 
-`weir schema compare`, `weir schema publish` and `weir schema published` SHALL print the usage on standard error and exit 2 where an option they need or the folder is missing, an option they do not take is given, or the branch is neither `beta` nor `stable`. A folder that cannot be read, and a fetch that fails, SHALL be named on standard error, and the command SHALL exit 2.
+`weir schema compare`, `weir schema publish` and `weir schema published` SHALL print the usage on standard error and exit 2 where an option they need or the folder is missing, an option they do not take is given, or the branch is neither `beta` nor `stable`, but for the `main` that `weir schema publish --starts-over` takes. A folder that cannot be read, and a fetch that fails, SHALL be named on standard error, and the command SHALL exit 2.
 
 #### Scenario: Options missing or not taken
 - **WHEN** `weir schema compare <candidate>` runs with no `--stable`, `weir schema published --repository boomdrivedev/schemas` runs with no `--branch`, and `weir schema published --repository boomdrivedev/schemas --branch main` runs
@@ -280,6 +280,54 @@ Without `--json`, `weir schema published --repository <repository> --branch <bra
 #### Scenario: A remote that cannot be fetched
 - **WHEN** `weir schema published --repository file://<missing> --branch beta` runs, where no repository is at `<missing>`
 - **THEN** it writes one line on standard error naming the fetch and `file://<missing>`, and exits 2
+
+### Requirement: weir schema publish --starts-over starts one store over
+
+`weir schema publish --repository <repository> --branch main --starts-over <store> --asked-by <who> <folder>` SHALL start `stores/<store>` over on the repository's `main` with its versions in `<folder>`. It SHALL say on standard output what goes, changes and comes, file by file, before it writes, then name the commit, and exit 0. It SHALL name each refusal on standard error and exit 1. It SHALL take no other branch.
+
+#### Scenario: A store started over
+- **WHEN** the remote's `main` holds `stores/timber` versions 1 and 2, `<folder>` holds another `stores/timber/v1` alone, and the command runs with `--starts-over timber`
+- **THEN** `main` holds one new commit that drops version 2, changes version 1, marks it beta and adds a line to `started-over.md`, and no other file of the set changes
+
+#### Scenario: A store that is not named would change
+- **WHEN** `<folder>` also holds a `stores/notes/v1/NoteWritten.schema.json` that differs from the published one
+- **THEN** it names that file on standard error, `main` stands where it was, and the command exits 1
+
+#### Scenario: Another branch
+- **WHEN** the command runs with `--branch stable` or `--branch beta`
+- **THEN** it prints the usage on standard error, calls no remote, and exits 2
+
+### Requirement: weir schema compare --starts-over is the dry run
+
+`weir schema compare --stable <set> --starts-over <store> <folder>` SHALL write what `weir schema publish --starts-over` says of the same set, store and folder before it writes, with the same refusals and exits, and write nothing to either. Its `<set>` MAY end with `@main`, which names that branch of the repository before the `@`.
+
+#### Scenario: The dry run and the write
+- **WHEN** the dry run against `<repository>@main` and then the publish run on one day over the same folder
+- **THEN** the dry run leaves `main` where it was, and the publish writes the same lines, then the line that names its commit
+
+### Requirement: A repository's file passes a store over for one pin
+
+`weir schema compare --stable <set> --starts-over-file <file> --pin <revision> <folder>` SHALL run the set compare, but SHALL NOT compare a store that `<file>` says starts over from the pin `<revision>`, where `<folder>` holds a version of it, and SHALL say so. A store whose entry names another pin SHALL be held as any other, and a line SHALL say that the entry can go.
+
+#### Scenario: The pin the store starts over from
+- **WHEN** `<file>` names `timber` and the pin P, `<folder>`'s `stores/timber` changed other than by growth, and the command runs with `--pin P`
+- **THEN** it writes that `stores/timber` starts over, holds every other schema to growth, and exits 0
+
+#### Scenario: The pin has moved
+- **WHEN** the same command runs with `--pin Q`
+- **THEN** it names each change of `stores/timber` on standard error, and exits 1
+
+#### Scenario: The store went
+- **WHEN** `<folder>` holds no version of `stores/timber`, and the command runs with `--pin P`
+- **THEN** it names each version that went on standard error, and exits 1
+
+### Requirement: The file of stores that start over has one form
+
+The file that `--starts-over-file` names SHALL be TOML of `[[starts-over]]` tables alone, each of exactly `store`, a store's name, and `pin`, a commit's whole id. A file of another form, and a `--pin` that is no commit's whole id, SHALL be named on standard error, and the command SHALL exit 2.
+
+#### Scenario: A pin that is a branch's name
+- **WHEN** an entry of the file holds `pin = "main"`
+- **THEN** the command names the file and `main` on standard error, and exits 2
 
 ### Requirement: Each run leaves no copy behind
 

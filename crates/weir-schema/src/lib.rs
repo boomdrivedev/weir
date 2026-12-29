@@ -74,6 +74,11 @@
 //! (weir-checks-and-publishes-each-schema-set), and onto `stable` runs the
 //! set compare and the beta check on the tip it lands on
 //! (a-write-lands-only-on-the-tip-it-was-checked-on).
+//!
+//! Where its maker says so, one store starts over in the published set: its
+//! versions of before go, its new ones come in marked beta, every other
+//! file stays byte for byte, and the set keeps a line that says so
+//! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
 #![deny(missing_docs)]
 
 mod check;
@@ -86,6 +91,7 @@ mod release;
 mod rust;
 mod set;
 mod stable;
+mod starts_over;
 mod tree;
 mod typescript;
 
@@ -98,11 +104,15 @@ pub use document::documents;
 pub use marks::Mark;
 pub use rust::rust;
 pub use set::{
-    beta_check, compare_sets, publish, published, read_set, set_at, BranchError, Head, NotHeld,
-    Publication, PublishAsk, PublishError, Published, Set, SetBranch, SetChange, SetCompare,
-    SetGrowth,
+    beta_check, compare_sets, compare_sets_but, publish, published, read_set, set_at, BranchError,
+    Head, NotHeld, Publication, PublishAsk, PublishError, Published, Set, SetBranch, SetChange,
+    SetCompare, SetGrowth,
 };
 pub use stable::{stable, Change, Changed, Grew, Growth, Stable};
+pub use starts_over::{
+    publish_start_over, start_over, store_path, StartOver, StartOverAsk, StartOverError,
+    StartOverRefusal, STARTED_OVER,
+};
 pub use typescript::typescript;
 
 /// The files the generator writes into one folder: each file's contents by

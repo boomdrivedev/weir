@@ -13,7 +13,7 @@ use std::path::Path;
 
 use super::common::{git, weir};
 
-fn text(bytes: &[u8]) -> &str {
+pub(super) fn text(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).unwrap()
 }
 
@@ -324,11 +324,11 @@ fn stable_a_revision_the_repository_does_not_hold() {
 
 // The schema set commands
 
-const NOTE: &str = "{\"type\": \"object\"}\n";
-const OTHER: &str = "{\"type\": \"string\"}\n";
+pub(super) const NOTE: &str = "{\"type\": \"object\"}\n";
+pub(super) const OTHER: &str = "{\"type\": \"string\"}\n";
 
 /// A folder at `dir` holding `files`, each path with its text.
-fn set_folder(dir: &Path, files: &[(&str, &str)]) {
+pub(super) fn set_folder(dir: &Path, files: &[(&str, &str)]) {
     for (path, text) in files {
         let path = dir.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -744,7 +744,7 @@ fn githubs_repository() {
 }
 
 /// A bare repository at `remote.git` in `scratch`, and its address.
-fn bare_remote(scratch: &Path) -> (std::path::PathBuf, String) {
+pub(super) fn bare_remote(scratch: &Path) -> (std::path::PathBuf, String) {
     git(scratch, &["init", "-q", "--bare", "remote.git"]);
     let remote = scratch.join("remote.git");
     let address = format!("file://{}", remote.display());
@@ -754,7 +754,7 @@ fn bare_remote(scratch: &Path) -> (std::path::PathBuf, String) {
 /// Lands `files` on `branch` of the bare repository `remote` as one whole
 /// write whose message is `what`, as another machine would; gives the
 /// commit.
-fn land(remote: &Path, branch: &str, files: &[(&str, &str)], what: &str) -> String {
+pub(super) fn land(remote: &Path, branch: &str, files: &[(&str, &str)], what: &str) -> String {
     land_by(remote, branch, files, what, &time::OffsetDateTime::now_utc)
 }
 
@@ -856,7 +856,7 @@ fn compare_a_remote_with_no_stable_branch() {
 }
 
 /// What git printed in the bare repository `remote`, trimmed.
-fn git_out(remote: &Path, args: &[&str]) -> String {
+pub(super) fn git_out(remote: &Path, args: &[&str]) -> String {
     let mut command = std::process::Command::new("git");
     command.arg("--git-dir").arg(remote).args(args);
     for name in [
@@ -875,7 +875,7 @@ fn git_out(remote: &Path, args: &[&str]) -> String {
 }
 
 /// The commit `branch` of `remote` stands at, or none.
-fn remote_tip(remote: &Path, branch: &str) -> Option<String> {
+pub(super) fn remote_tip(remote: &Path, branch: &str) -> Option<String> {
     let listed = git_out(
         remote,
         &[
