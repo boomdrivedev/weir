@@ -34,19 +34,17 @@ use crate::plain::Plain;
 /// The drive of a host's own store, whose heads only its host writes.
 pub(crate) const LOCAL: &str = "local";
 
-/// A head event of the ledger, as its version's check read it.
-#[derive(Debug, Clone)]
-pub(crate) enum HeadEvent {
-    /// A `v1.HeadWritten`: a store's head as the host that keeps it wrote
-    /// it.
-    Written(v1::HeadWritten),
-    /// A `v1.HourlyHeadWritten`: a store's head as its object in the cloud
-    /// wrote it.
-    Hourly(v1::HourlyHeadWritten),
+/// Who wrote a store's head, as its event's `writtenBy` says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HeadWriter {
+    /// The store's object in the cloud.
+    Cloud,
+    /// The tool that keeps the store on a host, by the host's id.
+    Host(String),
 }
 
 /// A store's signed head as the ledger holds it: its entry, its store, its
-/// drive, the host that wrote it where the event names one, its size, its
+/// drive, who wrote it, its size, its
 /// root and its checkpoint, each as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreHead {
@@ -56,9 +54,8 @@ pub struct StoreHead {
     pub store: String,
     /// The store's drive, or `local` for a host's own.
     pub drive: String,
-    /// The host that wrote it, where a `v1.HeadWritten` names one; none for
-    /// a `v1.HourlyHeadWritten`, which the store's object wrote.
-    pub host: Option<String>,
+    /// Who wrote it.
+    pub writer: HeadWriter,
     /// The size of the store's tree at the head.
     pub size: u64,
     /// The store's tree's root at that size, in base64, as written.
@@ -68,28 +65,19 @@ pub struct StoreHead {
 }
 
 impl StoreHead {
-    /// The store's head that `event` at `entry` holds.
-    pub(crate) fn of(entry: u64, event: HeadEvent) -> StoreHead {
-        let size = |size: i64| u64::try_from(size).unwrap_or_default();
-        match event {
-            HeadEvent::Written(written) => StoreHead {
-                entry,
-                store: written.store.0,
-                drive: written.drive.0,
-                host: Some(written.host.0),
-                size: size(written.size),
-                root: written.root.0,
-                checkpoint: written.checkpoint,
+    /// The store's head that `written` at `entry` holds.
+    pub(crate) fn of(entry: u64, written: v1::HeadWritten) -> StoreHead {
+        StoreHead {
+            entry,
+            store: written.store.0,
+            drive: written.drive.0,
+            writer: match written.written_by {
+                v1::HeadWriter::Cloud => HeadWriter::Cloud,
+                v1::HeadWriter::Host(host) => HeadWriter::Host(host.0),
             },
-            HeadEvent::Hourly(hourly) => StoreHead {
-                entry,
-                store: hourly.store.0,
-                drive: hourly.drive.0,
-                host: None,
-                size: size(hourly.size),
-                root: hourly.root.0,
-                checkpoint: hourly.checkpoint,
-            },
+            size: u64::try_from(written.size).unwrap_or_default(),
+            root: written.root.0,
+            checkpoint: written.checkpoint,
         }
     }
 
@@ -100,7 +88,11 @@ impl StoreHead {
     /// tree too, which the store alone answers
     /// ([`Ledger::holding`](crate::Ledger::holding)).
     pub fn reaches(&self, act: &Act) -> bool {
-        let of_host = act.drive != LOCAL || self.host.as_deref() == Some(act.host.as_str());
+        let of_host = act.drive != LOCAL
+            || match &self.writer {
+                HeadWriter::Cloud => false,
+                HeadWriter::Host(host) => *host == act.host,
+            };
         let of_size = (1..=self.size).contains(&act.number);
         self.store == act.store && self.drive == act.drive && of_host && of_size
     }
@@ -126,7 +118,10 @@ impl StoreHead {
     /// it that the ledger held at the head's entry for a machine and whose
     /// host is the head's; or why it counts for nothing.
     pub(crate) fn proved(&self, domain: &str, keys: &Keys) -> Result<(), HeadFault> {
-        let host = self.host.as_deref().ok_or(HeadFault::NoHost)?;
+        let host = match &self.writer {
+            HeadWriter::Cloud => return Err(HeadFault::ByCloud),
+            HeadWriter::Host(host) => host.as_str(),
+        };
         let origin = self.origin(domain, host);
         let read = read_head(&self.checkpoint, &origin, &[]);
         let (Some(size), Some(root)) = (read.size, read.root) else {
@@ -204,9 +199,9 @@ impl fmt::Display for Uncounted {
 /// Why a store's head in a computer's own ledger counts for nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HeadFault {
-    /// The event names no host, as a `v1.HourlyHeadWritten`, which a store's
-    /// object in a cloud writes.
-    NoHost,
+    /// The event names the cloud as the head's writer, and a computer's own
+    /// ledger has none.
+    ByCloud,
     /// Its checkpoint is no checkpoint in a signed note.
     Checkpoint {
         /// Why it does not read.
@@ -253,7 +248,10 @@ impl fmt::Display for HeadFault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let f = &mut Plain(f);
         match self {
-            HeadFault::NoHost => write!(f, "it names no host whose key would sign it"),
+            HeadFault::ByCloud => write!(
+                f,
+                "it names the cloud as its writer, and a computer's own ledger has none"
+            ),
             HeadFault::Checkpoint { why } => write!(f, "its checkpoint does not read: {why}"),
             HeadFault::Origin { named, origin } => write!(
                 f,

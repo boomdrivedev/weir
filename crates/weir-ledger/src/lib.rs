@@ -9,8 +9,13 @@
 //!
 //! The ledger's events are Rust that weir's generator writes from
 //! `stores/ledger` of the published schemas at the commit weir pins, whose
-//! folder weir's shell names in `WEIR_PUBLISHED_SCHEMAS`, every version
-//! that it holds
+//! folder weir's shell names in `WEIR_PUBLISHED_SCHEMAS`, its one version
+//! (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+//! Where who stands for an event decides whether it needs a proof, the event
+//! says so in one required field, a union: a first key's `vouchedBy`, a
+//! role's `givenBy`, a head's `writtenBy` and a removed host's `removedBy`.
+//! The reader matches each kind by its name, reads no absence as a kind, and
+//! refuses a signature that is there and does not verify
 //! (each-schema-the-cloud-reads-is-defined-in-the-cloud-and-published,
 //! weir-pins-the-published-schemas-as-an-input-of-its-shell,
 //! each-stores-events-have-one-schema-and-one-generator).
@@ -68,8 +73,8 @@
 //! read: no team, no key and no head
 //! (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold). It
 //! names each event by the generated definition and classes each event of
-//! it as a team event, a key event, a store's head or one that carries
-//! nothing, so that a renamed or a new event of the ledger fails its build
+//! it as a team event, a key event, a member's role, a store's head or one
+//! that carries nothing, so that a renamed or a new event of the ledger fails its build
 //! or its tests
 //! (a-reader-names-each-event-by-its-stores-generated-definition).
 //!
@@ -124,12 +129,13 @@ mod local;
 mod opening;
 mod plain;
 mod read;
+mod roles;
 mod teams;
 
-pub use heads::{Act, Counted, HeadFault, StoreHead, Uncounted};
+pub use heads::{Act, Counted, HeadFault, HeadWriter, StoreHead, Uncounted};
 pub use keys::{Held, Part, PlainKeys, Principal, StandingKey};
 pub use local::{Known, LOCAL};
-pub use opening::{fields, opening, schema, spoken};
+pub use opening::{fields, local_fields, opening, schema, spoken};
 pub use read::{Answer, At, Behind, Fault, HeadAt, Ledger, Stop, TrustDomain, Unread, Words};
 pub use teams::{Members, Standing, Team, Teams};
 /// An entry of a ledger as its log holds it, and as its JSON gives it: its

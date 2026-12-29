@@ -65,10 +65,10 @@ fn teams_past_the_stop() {
     runtime().block_on(async {
         let mut log = Log::new();
         log.nothing();
-        log.push("v3.TeamMade", made(&team(1), "release", &at("09:00")));
+        log.push("v1.TeamMade", made(&team(1), "release", &at("09:00")));
         log.push(NOTE_WRITTEN, note_written());
         log.push(
-            "v3.TeamMemberAdded",
+            "v1.TeamMemberAdded",
             of_member(&team(1), &member(1), &at("10:00")),
         );
         let scene = log.taken().await;

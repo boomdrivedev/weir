@@ -4,17 +4,14 @@
 //! of key steps and settings as one property test, and each refusal of an event that
 //! does not fold (a-rule-over-every-input-is-one-property-test).
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine as _;
-use ed25519_dalek::{Signer as _, SigningKey};
+use ed25519_dalek::SigningKey;
 use proptest::prelude::*;
-use serde_json::json;
-use ssh_key::public::{Ed25519PublicKey, KeyData};
+use ssh_key::public::KeyData;
 use ssh_key::PublicKey;
 
 use serde_json::Value;
 
-use super::log::{host, line, line_of, person, plain, Log, CODE, NAMESPACE};
+use super::log::{host, host_key_args, host_line, host_seed, line, person, plain, Log, NAMESPACE};
 use super::{at, made, member, runtime, team};
 use crate::keys::{Change, Keys, Step};
 use crate::{At, Fault, Held, Part, PlainKeys, Principal, StandingKey, Unread};
@@ -331,7 +328,7 @@ fn assert_entry(unread: &Unread, number: i64, event: &str, why: &Fault, named: &
     }
 }
 
-/// A `v3.TeamMade` of `release`, so that a refusal is seen to take the
+/// A `v1.TeamMade` of `release`, so that a refusal is seen to take the
 /// teams too.
 fn release() -> Value {
     made(&team(1), "release", &at("09:00"))
@@ -343,7 +340,7 @@ fn a_wrong_previous() {
         let (a, b) = (person(1), person(2));
         let mut log = Log::new();
         log.first_key(&member(1), &a);
-        log.push("v3.TeamMade", release());
+        log.push("v1.TeamMade", release());
         let (first, other) = (log.digest(1), log.digest(2));
         log.set_last(&member(1), &other);
         assert_eq!(log.member_key(&member(1), &b, &a), 3);
@@ -449,7 +446,7 @@ fn a_head_that_is_not_its_entrys_digest() {
         let mut args = log.machine_key_args("deploy", &plain(2), 2, &member(1), &a);
         let wrong = log.digest(1);
         args["head"] = Value::from(wrong.clone());
-        assert_eq!(log.push_key("deploy", "v2.MachineKeyRegistered", args), 3);
+        assert_eq!(log.push_key("deploy", "v1.MachineKeyRegistered", args), 3);
         let unread = refusal(&log).await;
         let why = Fault::MachineHead {
             size: 2,
@@ -458,7 +455,7 @@ fn a_head_that_is_not_its_entrys_digest() {
         assert_entry(
             &unread,
             3,
-            "v2.MachineKeyRegistered",
+            "v1.MachineKeyRegistered",
             &why,
             &["size 2", &wrong],
         );
@@ -474,13 +471,13 @@ fn a_size_that_does_not_come_before_its_event() {
         log.nothing();
         let mut args = log.machine_key_args("deploy", &plain(2), 2, &member(1), &a);
         args["size"] = Value::from(3);
-        assert_eq!(log.push_key("deploy", "v2.MachineKeyRegistered", args), 3);
+        assert_eq!(log.push_key("deploy", "v1.MachineKeyRegistered", args), 3);
         let unread = refusal(&log).await;
         let why = Fault::MachineHead {
             size: 3,
             head: log.digest(2),
         };
-        assert_entry(&unread, 3, "v2.MachineKeyRegistered", &why, &["size 3"]);
+        assert_entry(&unread, 3, "v1.MachineKeyRegistered", &why, &["size 3"]);
     });
 }
 
@@ -543,19 +540,42 @@ fn a_signature_by_another_members_key() {
 }
 
 #[test]
-fn a_host_removed_by_a_member_with_no_signature() {
+fn a_host_removed_by_a_member() {
     runtime().block_on(async {
         let a = person(1);
-        let key = line(&plain(7));
         let mut log = Log::new();
         log.first_key(&member(1), &a);
-        log.host_key(&host(1), &key);
-        let args = log.revoke_host_key_args(&host(1), &key, &member(1), None);
+        log.host_key(&host(1), 7);
+        let args = log.revoke_host_key_args(&host(1), 7, &member(1), &a);
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRevoked", args), 3);
+        let scene = log.taken().await;
+        let ledger = scene.ledger();
+        let held = ledger.holder(&plain(7).public_key(), At::Head).unwrap();
+        let held = held.value.expect("the host's key");
+        assert_eq!(
+            (held.principal, held.revoked),
+            (Principal::Host(host(1)), Some(3))
+        );
+        scene.end().await;
+    });
+}
+
+#[test]
+fn a_hosts_removal_that_another_key_signed() {
+    runtime().block_on(async {
+        let a = person(1);
+        let mut log = Log::new();
+        log.first_key(&member(1), &a);
+        log.host_key(&host(1), 7);
+        let args = log.revoke_host_key_args(&host(1), 7, &member(1), &person(2));
         assert_eq!(log.push_key(&host(1), "v1.HostKeyRevoked", args), 3);
         let unread = refusal(&log).await;
         let (why, words) = fault_at(&unread, 3, "v1.HostKeyRevoked");
-        assert_eq!(why, Fault::Unsigned { by: member(1) });
-        assert!(words.contains("unsigned"), "{words}");
+        assert!(
+            matches!(&why, Fault::Signature { part: Part::Signature, signer, .. } if *signer == member(1)),
+            "{why:?}"
+        );
+        assert!(words.contains("signature"), "{words}");
     });
 }
 
@@ -591,62 +611,14 @@ const RFC_8032_SECRET: [u8; 32] = [
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
 ];
 
-/// The origin that the tests' statements bind.
-const ORIGIN: &str = "https://cloud.example";
-
-/// The attach code's digest that the tests' attach statements bind.
-const CODE_DIGEST: &str = "sha256:85bd7254a391e33fcc25fb2d7a9a3db401ad257d0f107b2f77a73afb41abd7f9";
-
-/// The OpenSSH line of the Ed25519 key `key`.
-fn host_line(key: &SigningKey) -> String {
-    let data = KeyData::Ed25519(Ed25519PublicKey(key.verifying_key().to_bytes()));
-    line_of(&PublicKey::new(data, ""))
-}
-
-/// The `signed` of an attach of the host key `key` at [`ORIGIN`], signed by
-/// `signer` under the word `example`, its context built here byte by byte:
-/// `example.v1 attach`, then the origin, the code's digest and the key's
-/// 32 bytes, each after a NUL byte.
-fn attach_signed(key: &SigningKey, signer: &SigningKey) -> Value {
-    let mut context = b"example.v1 attach".to_vec();
-    for field in [
-        ORIGIN.as_bytes(),
-        CODE_DIGEST.as_bytes(),
-        key.verifying_key().as_bytes(),
-    ] {
-        context.push(0);
-        context.extend_from_slice(field);
-    }
-    let signature = URL_SAFE_NO_PAD.encode(signer.sign(&context).to_bytes());
-    json!({"call": "attach", "origin": ORIGIN, "digest": CODE_DIGEST, "signature": signature})
-}
-
-/// The arguments of a `v3.HostKeyRegistered` of `host`'s key `key`, signed
-/// as `signed`, after the host's last key event where it has one.
-fn signed_host_key(log: &Log, host: &str, key: &SigningKey, signed: Value) -> Value {
-    let mut args = json!({
-        "host": host,
-        "key": host_line(key),
-        "code": CODE,
-        "by": member(1),
-        "signed": signed,
-        "at": at("16:00"),
-    });
-    if log.has_key_events(host) {
-        args["previous"] = Value::from(log.last(host));
-    }
-    args
-}
-
 #[test]
-fn a_hosts_signed_registration_of_its_key() {
+fn a_hosts_registration_of_its_key() {
     runtime().block_on(async {
         let k = SigningKey::from_bytes(&RFC_8032_SECRET);
         let mut log = Log::new();
         log.first_key(&member(1), &person(1));
-        assert_eq!(log.host_key(&host(1), &host_line(&k)), 2);
-        let args = signed_host_key(&log, &host(1), &k, attach_signed(&k, &k));
-        assert_eq!(log.push_key(&host(1), "v3.HostKeyRegistered", args), 3);
+        let args = host_key_args(&host(1), &k, &k);
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRegistered", args), 2);
         let scene = log.taken().await;
         let ledger = scene.ledger();
         let keys = ledger
@@ -660,16 +632,33 @@ fn a_hosts_signed_registration_of_its_key() {
 }
 
 #[test]
+fn a_hosts_key_registered_again() {
+    runtime().block_on(async {
+        let k = SigningKey::from_bytes(&RFC_8032_SECRET);
+        let mut log = Log::new();
+        log.first_key(&member(1), &person(1));
+        let mut args = host_key_args(&host(1), &k, &k);
+        log.push_key(&host(1), "v1.HostKeyRegistered", args.clone());
+        args["previous"] = Value::from(log.last(&host(1)));
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRegistered", args), 3);
+        let why = Fault::HeldAlready {
+            key: host_line(&k),
+            holder: Principal::Host(host(1)),
+        };
+        assert_entry(&refusal(&log).await, 3, "v1.HostKeyRegistered", &why, &[]);
+    });
+}
+
+#[test]
 fn a_statement_signed_by_another_key() {
     runtime().block_on(async {
         let k = SigningKey::from_bytes(&RFC_8032_SECRET);
-        let other = SigningKey::from_bytes(&[9; 32]);
         let mut log = Log::new();
         log.first_key(&member(1), &person(1));
-        let args = signed_host_key(&log, &host(1), &k, attach_signed(&k, &other));
-        assert_eq!(log.push_key(&host(1), "v3.HostKeyRegistered", args), 2);
+        let args = host_key_args(&host(1), &k, &host_seed(9));
+        assert_eq!(log.push_key(&host(1), "v1.HostKeyRegistered", args), 2);
         let unread = refusal(&log).await;
-        let (why, words) = fault_at(&unread, 2, "v3.HostKeyRegistered");
+        let (why, words) = fault_at(&unread, 2, "v1.HostKeyRegistered");
         assert!(matches!(&why, Fault::Statement { .. }), "{why:?}");
         assert!(words.contains("statement"), "{words}");
     });

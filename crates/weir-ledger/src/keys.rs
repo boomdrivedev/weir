@@ -20,9 +20,11 @@
 //! weir-attach's check of a host's statement. A member's signature needs a
 //! touch, whatever the setting, so a member's plain key signs no key event
 //! and no setting; a new plain key's own `possession` alone is made by it
-//! (a-person-signs-each-act-with-the-key-itself). A signed first key is
-//! checked under its own key over this ledger's domain: the cloud alone
-//! checked that the key stands for the member in another ledger
+//! (a-person-signs-each-act-with-the-key-itself). A first key says in
+//! `vouchedBy` what stands for it. The member's sign-in does only within ten
+//! minutes before the entry, and the key's own signature is checked under
+//! that key over this ledger's domain: the cloud alone checked that the key
+//! stands for the member in another ledger
 //! (the-cloud-writes-a-first-key-only-at-a-sign-in).
 //! Keys are compared by their key data, read from the OpenSSH line, never
 //! by the comment. In a local domain's ledger the one person is its owner, who
@@ -33,15 +35,17 @@
 //! judged it before it wrote the event, and the read counts only events
 //! under a head.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use ssh_key::public::KeyData;
 use ssh_key::PublicKey;
+use time::format_description::well_known::Rfc3339;
+use time::{Duration, OffsetDateTime};
 use weir_attach::{check_statement, CallLabels, Statement};
 use weir_sign::Touch;
 
-use crate::events::{v1, v2, v3, v4};
+use crate::events::v1;
 use crate::read::Fault;
 
 /// The namespace of every key event's signature, which the ledger's schema
@@ -52,9 +56,10 @@ pub(crate) const NAMESPACE: &str = "timber-key";
 /// fixes.
 pub(crate) const VERSION: &str = "timber-key/1";
 
-/// The principal of a reset of a stage's test drives, which removes a host
-/// with no signature.
-const RESET: &str = "test-drives:";
+/// The most that a first key's sign-in may come before its entry, where the
+/// sign-in alone vouches for the key
+/// (the-cloud-writes-a-first-key-only-at-a-sign-in).
+const SIGN_IN_LASTS: Duration = Duration::minutes(10);
 
 /// Whose key it is: a member by their id, a machine by its name, or a host
 /// by its id, each as its key events name it.
@@ -396,114 +401,26 @@ pub(crate) fn key_of(line: &str) -> Result<PublicKey, Fault> {
     Ok(key)
 }
 
-/// A member's later key registered, of version 1 or 4, whose fields and
-/// messages are the same.
-#[derive(Debug, Clone)]
-pub(crate) struct MemberKeyRegistered {
-    /// The member, by their id.
-    pub(crate) member: String,
-    /// The new key's OpenSSH line.
-    pub(crate) key: String,
-    /// A passkey's credential id, where the key is a passkey.
-    pub(crate) credential: Option<String>,
-    /// The digest of the member's previous key event.
-    pub(crate) previous: String,
-    /// The entry's signature, by a key that stands for the member.
-    pub(crate) signature: String,
-    /// The new key's own signature.
-    pub(crate) possession: String,
-}
-
-impl From<v1::MemberKeyRegistered> for MemberKeyRegistered {
-    fn from(event: v1::MemberKeyRegistered) -> MemberKeyRegistered {
-        MemberKeyRegistered {
-            member: event.member.0,
-            key: event.key.0,
-            credential: event.credential.map(|credential| credential.0),
-            previous: event.previous.0,
-            signature: event.signature.0,
-            possession: event.possession.0,
-        }
-    }
-}
-
-impl From<v4::MemberKeyRegistered> for MemberKeyRegistered {
-    fn from(event: v4::MemberKeyRegistered) -> MemberKeyRegistered {
-        MemberKeyRegistered {
-            member: event.member.0,
-            key: event.key.0,
-            credential: event.credential.map(|credential| credential.0),
-            previous: event.previous.0,
-            signature: event.signature.0,
-            possession: event.possession.0,
-        }
-    }
-}
-
-/// A member's key revoked, of version 1 or 4, whose fields and message are
-/// the same.
-#[derive(Debug, Clone)]
-pub(crate) struct MemberKeyRevoked {
-    /// The member, by their id.
-    pub(crate) member: String,
-    /// The revoked key's OpenSSH line.
-    pub(crate) key: String,
-    /// The member who revoked it, by their id.
-    pub(crate) by: String,
-    /// The digest of the member's previous key event.
-    pub(crate) previous: String,
-    /// The entry's signature, by a key that stands for `by`.
-    pub(crate) signature: String,
-}
-
-impl From<v1::MemberKeyRevoked> for MemberKeyRevoked {
-    fn from(event: v1::MemberKeyRevoked) -> MemberKeyRevoked {
-        MemberKeyRevoked {
-            member: event.member.0,
-            key: event.key.0,
-            by: event.by.0,
-            previous: event.previous.0,
-            signature: event.signature.0,
-        }
-    }
-}
-
-impl From<v4::MemberKeyRevoked> for MemberKeyRevoked {
-    fn from(event: v4::MemberKeyRevoked) -> MemberKeyRevoked {
-        MemberKeyRevoked {
-            member: event.member.0,
-            key: event.key.0,
-            by: event.by.0,
-            previous: event.previous.0,
-            signature: event.signature.0,
-        }
-    }
-}
-
 /// A key event of the ledger, as its version's check read it.
 #[derive(Debug, Clone)]
 pub(crate) enum KeyEvent {
-    /// A member's first key, at their sign-in.
+    /// A member's first key, which their sign-in or the key itself vouches
+    /// for.
     First(v1::FirstKeyRegistered),
-    /// A member's first key in this ledger, which the key itself signed at a
-    /// visit.
-    FirstSigned(v4::FirstKeySigned),
     /// A member's later key.
-    MemberRegistered(MemberKeyRegistered),
+    MemberRegistered(v1::MemberKeyRegistered),
     /// A member's key revoked.
-    MemberRevoked(MemberKeyRevoked),
+    MemberRevoked(v1::MemberKeyRevoked),
     /// The account's setting of persons' plain SSH keys, signed by an owner.
-    PlainKeysSet(v4::PlainKeyPolicyChanged),
-    /// A host's key, at its attach.
+    PlainKeysSet(v1::PlainKeyPolicyChanged),
+    /// A host's key, registered and signed by the host's own key.
     HostRegistered(v1::HostKeyRegistered),
     /// A host's key revoked, at its removal.
     HostRevoked(v1::HostKeyRevoked),
     /// A machine's key, signed by an owner.
-    MachineRegistered(v2::MachineKeyRegistered),
+    MachineRegistered(v1::MachineKeyRegistered),
     /// A machine's key revoked, signed by an owner.
-    MachineRevoked(v2::MachineKeyRevoked),
-    /// A host's key registered and signed by the host's own key.
-    HostSigned(v3::HostKeyRegistered),
+    MachineRevoked(v1::MachineKeyRevoked),
 }
 
 impl KeyEvent {
@@ -528,19 +445,19 @@ pub(crate) fn message(lines: &[&str]) -> Vec<u8> {
     bytes
 }
 
-/// The message of a `v4.FirstKeySigned` in the domain `domain`:
+/// The message of a first key's own signature in the domain `domain`:
 /// `timber-key/1`, `first-key`, the domain and the member.
-pub(crate) fn first_key_message(domain: &str, event: &v4::FirstKeySigned) -> Vec<u8> {
+pub(crate) fn first_key_message(domain: &str, event: &v1::FirstKeyRegistered) -> Vec<u8> {
     message(&[VERSION, "first-key", domain, &event.member.0])
 }
 
-/// The message of a `v4.PlainKeyPolicyChanged` in the domain `domain`:
+/// The message of a `v1.PlainKeyPolicyChanged` in the domain `domain`:
 /// `timber-key/1`, `plain-keys`, the domain, the setting, the previous
 /// digest or an empty line, and the signer.
-pub(crate) fn plain_keys_message(domain: &str, event: &v4::PlainKeyPolicyChanged) -> Vec<u8> {
+pub(crate) fn plain_keys_message(domain: &str, event: &v1::PlainKeyPolicyChanged) -> Vec<u8> {
     let setting = match event.setting {
-        v4::PlainKeyPolicyChangedSetting::Allowed => "allowed",
-        v4::PlainKeyPolicyChangedSetting::Forbidden => "forbidden",
+        v1::PlainKeyPolicyChangedSetting::Allowed => "allowed",
+        v1::PlainKeyPolicyChangedSetting::Forbidden => "forbidden",
     };
     let previous = event.previous.as_ref().map_or("", |previous| &previous.0);
     message(&[
@@ -556,46 +473,49 @@ pub(crate) fn plain_keys_message(domain: &str, event: &v4::PlainKeyPolicyChanged
 /// The message of a `MemberKeyRegistered`'s `signature` in the domain
 /// `domain`: `timber-key/1`, `registered`, the domain, the member, the
 /// key, the credential or an empty line, and the previous digest.
-pub(crate) fn registered_message(domain: &str, event: &MemberKeyRegistered) -> Vec<u8> {
+pub(crate) fn registered_message(domain: &str, event: &v1::MemberKeyRegistered) -> Vec<u8> {
     message(&[
         VERSION,
         "registered",
         domain,
-        &event.member,
-        &event.key,
-        event.credential.as_deref().unwrap_or_default(),
-        &event.previous,
+        &event.member.0,
+        &event.key.0,
+        event
+            .credential
+            .as_ref()
+            .map_or("", |credential| &credential.0),
+        &event.previous.0,
     ])
 }
 
 /// The message of a `MemberKeyRegistered`'s `possession`:
 /// `timber-key/1`, `holds`, the member and the key.
-pub(crate) fn holds_message(event: &MemberKeyRegistered) -> Vec<u8> {
-    message(&[VERSION, "holds", &event.member, &event.key])
+pub(crate) fn holds_message(event: &v1::MemberKeyRegistered) -> Vec<u8> {
+    message(&[VERSION, "holds", &event.member.0, &event.key.0])
 }
 
 /// The message of a `MemberKeyRevoked` in the domain `domain`:
 /// `timber-key/1`, `revoked`, the domain, the member, the key, the previous
 /// digest and the revoker.
-pub(crate) fn revoked_message(domain: &str, event: &MemberKeyRevoked) -> Vec<u8> {
+pub(crate) fn revoked_message(domain: &str, event: &v1::MemberKeyRevoked) -> Vec<u8> {
     message(&[
         VERSION,
         "revoked",
         domain,
-        &event.member,
-        &event.key,
-        &event.previous,
-        &event.by,
+        &event.member.0,
+        &event.key.0,
+        &event.previous.0,
+        &event.by.0,
     ])
 }
 
-/// The message of a `v2.MachineKeyRegistered` in the domain `domain`:
+/// The message of a `v1.MachineKeyRegistered` in the domain `domain`:
 /// `timber-key/1`, `machine-registered`, the domain, the machine, the key,
 /// the KMS key or an empty line, the previous digest or an empty line, the
 /// size, the head and the signer.
 pub(crate) fn machine_registered_message(
     domain: &str,
-    event: &v2::MachineKeyRegistered,
+    event: &v1::MachineKeyRegistered,
 ) -> Vec<u8> {
     let kms = event.kms.as_ref().map_or("", |kms| &kms.0);
     let previous = event.previous.as_ref().map_or("", |previous| &previous.0);
@@ -614,10 +534,10 @@ pub(crate) fn machine_registered_message(
     ])
 }
 
-/// The message of a `v2.MachineKeyRevoked` in the domain `domain`:
+/// The message of a `v1.MachineKeyRevoked` in the domain `domain`:
 /// `timber-key/1`, `machine-revoked`, the domain, the machine, the key,
 /// the previous digest, the size, the head and the signer.
-pub(crate) fn machine_revoked_message(domain: &str, event: &v2::MachineKeyRevoked) -> Vec<u8> {
+pub(crate) fn machine_revoked_message(domain: &str, event: &v1::MachineKeyRevoked) -> Vec<u8> {
     let size = event.size.0.to_string();
     message(&[
         VERSION,
@@ -636,6 +556,9 @@ pub(crate) fn machine_revoked_message(domain: &str, event: &v2::MachineKeyRevoke
 /// `timber-key/1`, `host-revoked`, the domain, the host, the key, the
 /// previous digest and the member who removed it.
 pub(crate) fn host_revoked_message(domain: &str, event: &v1::HostKeyRevoked) -> Vec<u8> {
+    let member = match event.removed_by.is {
+        v1::RemoverIs::Member => &event.removed_by.member.0,
+    };
     message(&[
         VERSION,
         "host-revoked",
@@ -643,14 +566,14 @@ pub(crate) fn host_revoked_message(domain: &str, event: &v1::HostKeyRevoked) -> 
         &event.host.0,
         &event.key.0,
         &event.previous.0,
-        &event.by.0,
+        member,
     ])
 }
 
 /// The statement of a host's signed registration, and its signature.
-fn statement_of(signed: &v3::Signed) -> (Statement, &str) {
+fn statement_of(signed: &v1::Signed) -> (Statement, &str) {
     match signed {
-        v3::Signed::Attach {
+        v1::Signed::Attach {
             digest,
             origin,
             signature,
@@ -661,7 +584,7 @@ fn statement_of(signed: &v3::Signed) -> (Statement, &str) {
             },
             &signature.0,
         ),
-        v3::Signed::Connect {
+        v1::Signed::Connect {
             nonce,
             origin,
             signature,
@@ -674,7 +597,7 @@ fn statement_of(signed: &v3::Signed) -> (Statement, &str) {
             },
             &signature.0,
         ),
-        v3::Signed::Sync {
+        v1::Signed::Sync {
             nonce,
             origin,
             signature,
@@ -701,16 +624,13 @@ struct Chain {
 }
 
 /// The key fold as the read walks the copy's events: each principal's
-/// chain, the digest of the last setting of plain keys, the pure fold of key
-/// steps, and each host key that a
-/// `v1.HostKeyRegistered` registered and no `v3.HostKeyRegistered` has
-/// signed yet.
+/// chain, the digest of the last setting of plain keys and the pure fold of
+/// key steps.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct KeyFold {
     chains: BTreeMap<Principal, Chain>,
     setting: Option<String>,
     keys: Keys,
-    unsigned: BTreeSet<KeyData>,
     /// The owner's id, the domain's digest, where the ledger is a local
     /// domain's.
     owner: Option<String>,
@@ -777,29 +697,20 @@ impl KeyFold {
                 let member = Principal::Member(first.member.0.clone());
                 self.chain(&member, None, true, entry)?;
                 let key = key_of(&first.key.0)?;
-                self.keys.step(Step {
-                    entry: entry.number,
-                    principal: member,
-                    key,
-                    change: Change::Registered {
-                        credential: Some(first.credential.0.clone()),
-                    },
-                })
-            }
-            KeyEvent::FirstSigned(first) => {
-                let member = Principal::Member(first.member.0.clone());
-                self.chain(&member, None, true, entry)?;
-                let key = key_of(&first.key.0)?;
-                touched(
-                    &key,
-                    &first_key_message(entry.domain, &first),
-                    &first.signature.0,
-                )
-                .map_err(|why| Fault::Signature {
-                    part: Part::Signature,
-                    signer: first.member.0.clone(),
-                    why,
-                })?;
+                match &first.vouched_by {
+                    v1::Voucher::SignIn { signed_in } => fresh(signed_in, &first.at)?,
+                    v1::Voucher::Passkey { signature, .. } => touched(
+                        NAMESPACE,
+                        &key,
+                        &first_key_message(entry.domain, &first),
+                        &signature.0,
+                    )
+                    .map_err(|why| Fault::Signature {
+                        part: Part::Signature,
+                        signer: first.member.0.clone(),
+                        why,
+                    })?,
+                }
                 self.keys.step(Step {
                     entry: entry.number,
                     principal: member,
@@ -818,24 +729,26 @@ impl KeyFold {
                     });
                 }
                 self.signed_as(
+                    NAMESPACE,
                     &changed.by.0,
                     &changed.signature.0,
                     &plain_keys_message(entry.domain, &changed),
                     entry.number,
                 )?;
                 self.setting = Some(entry.digest.to_string());
-                let allowed = matches!(changed.setting, v4::PlainKeyPolicyChangedSetting::Allowed);
+                let allowed = matches!(changed.setting, v1::PlainKeyPolicyChangedSetting::Allowed);
                 self.keys.set(entry.number, allowed);
                 Ok(())
             }
             KeyEvent::MemberRegistered(registered) => {
-                let member = Principal::Member(registered.member.clone());
-                self.chain(&member, Some(&registered.previous), false, entry)?;
-                let key = key_of(&registered.key)?;
+                let member = Principal::Member(registered.member.0.clone());
+                self.chain(&member, Some(&registered.previous.0), false, entry)?;
+                let key = key_of(&registered.key.0)?;
                 self.signed_by(
+                    NAMESPACE,
                     &member,
-                    &registered.member,
-                    &registered.signature,
+                    &registered.member.0,
+                    &registered.signature.0,
                     &registered_message(entry.domain, &registered),
                     entry.number,
                 )?;
@@ -843,11 +756,11 @@ impl KeyFold {
                     NAMESPACE,
                     &key,
                     &holds_message(&registered),
-                    &registered.possession,
+                    &registered.possession.0,
                 )
                 .map_err(|refusal| Fault::Signature {
                     part: Part::Possession,
-                    signer: registered.member.clone(),
+                    signer: registered.member.0.clone(),
                     why: refusal.to_string(),
                 })?;
                 self.keys.step(Step {
@@ -855,17 +768,18 @@ impl KeyFold {
                     principal: member,
                     key,
                     change: Change::Registered {
-                        credential: registered.credential,
+                        credential: registered.credential.map(|credential| credential.0),
                     },
                 })
             }
             KeyEvent::MemberRevoked(revoked) => {
-                let member = Principal::Member(revoked.member.clone());
-                self.chain(&member, Some(&revoked.previous), false, entry)?;
-                let key = key_of(&revoked.key)?;
+                let member = Principal::Member(revoked.member.0.clone());
+                self.chain(&member, Some(&revoked.previous.0), false, entry)?;
+                let key = key_of(&revoked.key.0)?;
                 self.signed_as(
-                    &revoked.by,
-                    &revoked.signature,
+                    NAMESPACE,
+                    &revoked.by.0,
+                    &revoked.signature.0,
                     &revoked_message(entry.domain, &revoked),
                     entry.number,
                 )?;
@@ -879,32 +793,39 @@ impl KeyFold {
                     .map(|previous| previous.0.as_str());
                 self.chain(&host, previous, previous.is_none(), entry)?;
                 let key = key_of(&registered.key.0)?;
-                let data = key.key_data().clone();
+                let bytes =
+                    key.key_data()
+                        .ed25519()
+                        .map(|key| key.0)
+                        .ok_or_else(|| Fault::KeyLine {
+                            line: registered.key.0.clone(),
+                            why: "it is no Ed25519 key".to_string(),
+                        })?;
+                let (statement, signature) = statement_of(&registered.signed);
+                check_statement(entry.calls, &bytes, &statement, signature).map_err(|refused| {
+                    Fault::Statement {
+                        why: refused.to_string(),
+                    }
+                })?;
                 self.keys.step(Step {
                     entry: entry.number,
                     principal: host,
                     key,
                     change: Change::Registered { credential: None },
-                })?;
-                self.unsigned.insert(data);
-                Ok(())
+                })
             }
             KeyEvent::HostRevoked(revoked) => {
                 let host = Principal::Host(revoked.host.0.clone());
                 self.chain(&host, Some(&revoked.previous.0), false, entry)?;
                 let key = key_of(&revoked.key.0)?;
-                if !revoked.by.0.starts_with(RESET) {
-                    let Some(signature) = &revoked.signature else {
-                        return Err(Fault::Unsigned {
-                            by: revoked.by.0.clone(),
-                        });
-                    };
-                    self.signed_as(
-                        &revoked.by.0,
-                        &signature.0,
+                match revoked.removed_by.is {
+                    v1::RemoverIs::Member => self.signed_as(
+                        NAMESPACE,
+                        &revoked.removed_by.member.0,
+                        &revoked.removed_by.signature.0,
                         &host_revoked_message(entry.domain, &revoked),
                         entry.number,
-                    )?;
+                    )?,
                 }
                 self.revoke(entry, host, key)
             }
@@ -918,6 +839,7 @@ impl KeyFold {
                 machine_head(entry, registered.size.0, &registered.head.0)?;
                 let key = key_of(&registered.key.0)?;
                 self.signed_as(
+                    NAMESPACE,
                     &registered.by.0,
                     &registered.signature.0,
                     &machine_registered_message(entry.domain, &registered),
@@ -936,47 +858,13 @@ impl KeyFold {
                 machine_head(entry, revoked.size.0, &revoked.head.0)?;
                 let key = key_of(&revoked.key.0)?;
                 self.signed_as(
+                    NAMESPACE,
                     &revoked.by.0,
                     &revoked.signature.0,
                     &machine_revoked_message(entry.domain, &revoked),
                     entry.number,
                 )?;
                 self.revoke(entry, machine, key)
-            }
-            KeyEvent::HostSigned(signed) => {
-                let host = Principal::Host(signed.host.0.clone());
-                let previous = signed.previous.as_ref().map(|previous| previous.0.as_str());
-                self.chain(&host, previous, previous.is_none(), entry)?;
-                let key = key_of(&signed.key.0)?;
-                let bytes =
-                    key.key_data()
-                        .ed25519()
-                        .map(|key| key.0)
-                        .ok_or_else(|| Fault::KeyLine {
-                            line: signed.key.0.clone(),
-                            why: "it is no Ed25519 key".to_string(),
-                        })?;
-                let (statement, signature) = statement_of(&signed.signed);
-                check_statement(entry.calls, &bytes, &statement, signature).map_err(|refused| {
-                    Fault::Statement {
-                        why: refused.to_string(),
-                    }
-                })?;
-                let data = key.key_data().clone();
-                let stands = self
-                    .keys
-                    .standing(&host, entry.number)
-                    .iter()
-                    .any(|standing| *standing.key.key_data() == data);
-                if stands && self.unsigned.remove(&data) {
-                    return Ok(());
-                }
-                self.keys.step(Step {
-                    entry: entry.number,
-                    principal: host,
-                    key,
-                    change: Change::Registered { credential: None },
-                })
             }
         }
     }
@@ -1017,7 +905,7 @@ impl KeyFold {
         Ok(())
     }
 
-    /// Holds a key event's or a setting's `signature` over `message` to a
+    /// Holds an entry's `signature` over `message` in `namespace` to a
     /// key that stands for `principal`, named `signer`, before the entry
     /// `entry`: the key that the signature carries must be one of them, the
     /// signature must verify under it, and in an account's ledger a touch
@@ -1026,6 +914,7 @@ impl KeyFold {
     /// a-person-signs-each-act-with-the-key-itself).
     fn signed_by(
         &self,
+        namespace: &str,
         principal: &Principal,
         signer: &str,
         signature: &str,
@@ -1046,17 +935,19 @@ impl KeyFold {
             .find(|standing| standing.key.key_data() == carried.key_data())
             .ok_or_else(|| fault(format!("no key that stands for {principal} signed it")))?;
         if self.owner.is_some() {
-            return weir_sign::verify(NAMESPACE, &standing.key, message, signature)
+            return weir_sign::verify(namespace, &standing.key, message, signature)
                 .map(|_| ())
                 .map_err(|refusal| fault(refusal.to_string()));
         }
-        touched(&standing.key, message, signature).map_err(fault)
+        touched(namespace, &standing.key, message, signature).map_err(fault)
     }
 
-    /// Holds the signature of a key event by `by` over `message` to a key
+    /// Holds the signature of an entry by `by` over `message` in `namespace`,
+    /// that of a key event or of a role, to a key
     /// that stands for `by` before the entry `entry`.
     pub(crate) fn signed_as(
         &self,
+        namespace: &str,
         by: &str,
         signature: &str,
         message: &[u8],
@@ -1069,7 +960,7 @@ impl KeyFold {
                 why: format!("the ledger holds no key of `{by}`"),
             });
         };
-        self.signed_by(&signer, by, signature, message, entry)
+        self.signed_by(namespace, &signer, by, signature, message, entry)
     }
 
     /// The revocation of `key` for `principal` at `entry`.
@@ -1079,7 +970,6 @@ impl KeyFold {
         principal: Principal,
         key: PublicKey,
     ) -> Result<(), Fault> {
-        self.unsigned.remove(key.key_data());
         self.keys.step(Step {
             entry: entry.number,
             principal,
@@ -1099,10 +989,34 @@ impl KeyFold {
     }
 }
 
-/// Holds `signature` over `message` to `key` and to a touch: it verifies
+/// Holds a first key's sign-in at `signed_in` to come at most
+/// [`SIGN_IN_LASTS`] before its entry was written, `at`. It reads the two
+/// times of the entry, and no clock
+/// (the-cloud-writes-a-first-key-only-at-a-sign-in).
+fn fresh(signed_in: &str, at: &str) -> Result<(), Fault> {
+    let time = |text: &str| {
+        OffsetDateTime::parse(text, &Rfc3339).map_err(|_| Fault::Time {
+            at: text.to_string(),
+        })
+    };
+    if time(at)? - time(signed_in)? > SIGN_IN_LASTS {
+        return Err(Fault::SignInOld {
+            signed_in: signed_in.to_string(),
+            at: at.to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Holds `signature` over `message` in `namespace` to `key` and to a touch: it verifies
 /// under the key, and the key is a security key or a passkey, or why not.
-fn touched(key: &PublicKey, message: &[u8], signature: &str) -> Result<(), String> {
-    match weir_sign::verify(NAMESPACE, key, message, signature) {
+fn touched(
+    namespace: &str,
+    key: &PublicKey,
+    message: &[u8],
+    signature: &str,
+) -> Result<(), String> {
+    match weir_sign::verify(namespace, key, message, signature) {
         Ok(Touch::Yes) => Ok(()),
         Ok(Touch::No) => Err("a plain key made it, so no touch signed it".to_string()),
         Err(refusal) => Err(refusal.to_string()),

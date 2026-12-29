@@ -30,7 +30,8 @@
 //!    rest held to the version's check, and classed: a team
 //!    event goes to the team fold, a key event to the key fold, a signed first
 //!    key, a member's plain key and the account's setting of plain keys
-//!    among them, and a store's head to the heads. The first fault of any kind refuses the whole read,
+//!    among them, a member's role to the role fold, and a store's head to the
+//!    heads. The first fault of any kind refuses the whole read,
 //!    [`Unread::Entry`], so no team, no key and no head comes from a copy
 //!    whose events do not fold
 //!    (weir-gives-nothing-from-a-ledger-copy-whose-events-do-not-fold).
@@ -63,6 +64,7 @@ use crate::keys::{
 };
 use crate::local::{self, Known};
 use crate::plain::Plain;
+use crate::roles::RoleFold;
 use crate::teams::{change_of, class_of, Classed, TeamFold, Teams};
 
 /// The two words that the read takes from its tool, and weir names neither
@@ -454,7 +456,7 @@ pub enum Fault {
         /// The head it names.
         head: String,
     },
-    /// A `timber-key` signature that fails, that no key that stands for its
+    /// A person's signature, in `timber-key` or `timber-grant`, that fails, that no key that stands for its
     /// signer before the entry made, or that needs a touch and was made by
     /// a plain key.
     Signature {
@@ -465,10 +467,34 @@ pub enum Fault {
         /// Why it fails.
         why: String,
     },
-    /// A host's removal by a member that carries no signature.
-    Unsigned {
-        /// The member who removed it.
-        by: String,
+    /// A first key that the member's sign-in alone vouches for, written more
+    /// than ten minutes after that sign-in
+    /// (the-cloud-writes-a-first-key-only-at-a-sign-in).
+    SignInOld {
+        /// The time of the sign-in, as the event holds it.
+        signed_in: String,
+        /// The time of the entry, as the event holds it.
+        at: String,
+    },
+    /// A role that a membership gives to a member who has a role event
+    /// already, a removal among them
+    /// (the-cloud-writes-a-first-role-only-where-the-ledger-holds-no-role-of-the-member).
+    FirstRole {
+        /// The member whose role it is.
+        member: String,
+        /// The digest of the member's last role event.
+        last: String,
+    },
+    /// A signed role event that does not follow its member's last one: it
+    /// names a previous digest other than that one's.
+    RoleChain {
+        /// The member whose role it is.
+        member: String,
+        /// The previous digest that the event names, or none.
+        named: Option<String>,
+        /// The digest of the member's last role event, or none where they
+        /// have none.
+        last: Option<String>,
     },
     /// A host's signed registration whose statement fails its check.
     Statement {
@@ -578,8 +604,27 @@ impl fmt::Display for Fault {
             Fault::Signature { part, signer, why } => {
                 write!(f, "its {part} by `{signer}` fails: {why}")
             }
-            Fault::Unsigned { by } => {
-                write!(f, "its removal by the member `{by}` is unsigned")
+            Fault::SignInOld { signed_in, at } => write!(
+                f,
+                "the sign-in at `{signed_in}` that vouches for it is more than ten minutes before it was written, at `{at}`"
+            ),
+            Fault::FirstRole { member, last } => write!(
+                f,
+                "a membership gives only a first role, and the member `{member}` has role events already, the last `{last}`"
+            ),
+            Fault::RoleChain {
+                member,
+                named,
+                last,
+            } => {
+                match named {
+                    Some(named) => write!(f, "it names the previous role event `{named}`, and ")?,
+                    None => write!(f, "it names no previous role event, and ")?,
+                }
+                match last {
+                    Some(last) => write!(f, "the last role event of the member `{member}` is `{last}`"),
+                    None => write!(f, "the member `{member}` has no role event"),
+                }
             }
             Fault::Statement { why } => write!(f, "its statement fails: {why}"),
             Fault::Unproved => write!(f, "no signature of the domain's owner proves it"),
@@ -715,6 +760,7 @@ impl Ledger {
             (TrustDomain::Local, Some(domain)) => KeyFold::local(domain),
             _ => KeyFold::default(),
         };
+        let mut roles = RoleFold::default();
         let mut heads = Vec::new();
         let mut uncounted = Vec::new();
         let mut digests: Vec<String> = Vec::with_capacity(events.len());
@@ -758,6 +804,7 @@ impl Ledger {
                 }
                 _ if trust == TrustDomain::Local => return Err(unread(Fault::Unproved)),
                 Classed::Team(at, change) => teams.step(at, change).map_err(unread)?,
+                Classed::Role(role) => roles.event(&keys, &entry, role).map_err(unread)?,
                 Classed::Key(_) | Classed::Domain(_) | Classed::Nothing => {}
             }
             digests.push(digest);

@@ -11,6 +11,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use livestore_schema::Event as Defined;
+use serde_json::{json, Value};
 use weir_attach::{write_attachment, Attachment, Call, CallError, Failure, Origin, SyncToken};
 use weir_bounded::Halt;
 use weir_resident::check::Unfit;
@@ -18,8 +19,10 @@ use weir_resident::store::{open, CommitError, OpenStore};
 use weir_resident::sync::{Attached, Backend, Tokens};
 use weir_resident::tasks::Tasks;
 
-use super::{at, build, folders, ledger_folder, ledger_schema, made, runtime, team, ACCOUNT};
-use crate::events::{self, v3, Event};
+use super::{
+    at, build, examples_of, folders, ledger_schema, made, runtime, schema_of, team, ACCOUNT,
+};
+use crate::events::{self, v1, Event};
 use crate::{opening, schema, spoken};
 
 /// The host that the tests' `host.toml` attaches to [`ACCOUNT`].
@@ -94,7 +97,7 @@ fn the_copy_of_an_account() {
 }
 
 #[test]
-fn the_versions_the_cloud_speaks() {
+fn the_events_the_cloud_speaks() {
     let pinned: BTreeSet<String> = ledger_schema()
         .versions
         .iter()
@@ -118,102 +121,139 @@ fn the_makers_the_cloud_names() {
     assert_eq!(
         named,
         [
-            ("v1.HeadWritten", "host"),
+            ("v1.HeadWritten", "writtenBy.host"),
             ("v1.DriveStarted", "member"),
             ("v1.FirstKeyRegistered", "member"),
-            ("v1.FirstRoleRegistered", "member"),
+            ("v1.LocalDomainJoined", "member"),
             ("v1.MemberKeyRegistered", "member"),
-            ("v3.LocalDomainJoined", "member"),
-            ("v4.FirstKeySigned", "member"),
-            ("v4.MemberKeyRegistered", "member"),
+            ("v1.RoleGranted", "givenBy.member"),
             ("v1.MemberKeyRevoked", "by"),
-            ("v1.RoleGranted", "by"),
             ("v1.RoleRemoved", "by"),
-            ("v2.MachineKeyRegistered", "by"),
-            ("v2.MachineKeyRevoked", "by"),
-            ("v3.DriveAccessGranted", "by"),
-            ("v3.DriveAccessRemoved", "by"),
-            ("v3.DriveRetired", "by"),
-            ("v3.DriveRetirementAsked", "by"),
-            ("v3.TeamMade", "by"),
-            ("v3.TeamMemberAdded", "by"),
-            ("v3.TeamMemberRemoved", "by"),
-            ("v3.TeamRemoved", "by"),
-            ("v3.TeamRenamed", "by"),
-            ("v4.MemberKeyRevoked", "by"),
-            ("v4.PlainKeyPolicyChanged", "by"),
-            ("v4.RoleGranted", "by"),
+            ("v1.MachineKeyRegistered", "by"),
+            ("v1.MachineKeyRevoked", "by"),
+            ("v1.PlainKeyPolicyChanged", "by"),
+            ("v1.DriveAccessGranted", "by"),
+            ("v1.DriveAccessRemoved", "by"),
+            ("v1.DriveRetired", "by"),
+            ("v1.DriveRetirementAsked", "by"),
+            ("v1.TeamMade", "by"),
+            ("v1.TeamMemberAdded", "by"),
+            ("v1.TeamMemberRemoved", "by"),
+            ("v1.TeamRemoved", "by"),
+            ("v1.TeamRenamed", "by"),
         ]
     );
-    let schema = ledger_schema();
     for (event, field) in named {
-        let file = schema
-            .versions
-            .iter()
-            .flat_map(|version| {
-                version
-                    .events
-                    .iter()
-                    .map(move |file| (format!("v{}.{}", version.number, file.name), file))
-            })
-            .find(|(name, _)| name == event)
-            .map(|(_, file)| file)
-            .unwrap_or_else(|| panic!("the pinned copy holds no {event}"));
-        let required = file.schema["required"]
-            .as_array()
-            .unwrap_or_else(|| panic!("{event} requires no field"));
-        assert!(
-            required.iter().any(|name| name == field),
-            "{event} does not require {field}: {required:?}"
-        );
+        let schema = schema_of(event);
+        let (outer, inner) = field.split_once('.').unwrap_or((field, ""));
+        let requires = |of: &Value, name: &str| {
+            let required = of["required"].as_array().expect("a required list");
+            required.iter().any(|required| required == name)
+        };
+        assert!(requires(&schema, outer), "{event} does not require {outer}");
+        if inner.is_empty() {
+            continue;
+        }
+        // The field is one kind's alone: an event of the other kind names no
+        // maker.
+        let shared: Value =
+            serde_json::from_str(events::v1::SCHEMA.shared.expect("shared")).expect("a JSON file");
+        let name = schema["properties"][outer]["$ref"]
+            .as_str()
+            .and_then(|of| of.rsplit('/').next())
+            .expect("a shared definition");
+        let kinds = shared["$defs"][name]["oneOf"].as_array().expect("a union");
+        let naming = kinds.iter().filter(|kind| requires(kind, inner)).count();
+        assert_eq!((kinds.len(), naming), (2, 1), "{event}'s {field}");
+    }
+}
+
+/// Why the copy of [`ACCOUNT`], attached as [`HOST`], refuses the commit of
+/// the event `name` with `args`, and its words.
+async fn refused_of_the_host(name: &str, args: Value) -> (Unfit, String) {
+    let state = tempfile::tempdir().unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+    let tasks = Tasks::new();
+    let mut attached = opening(&folders(state.path()), ACCOUNT, build());
+    attached.attached = Some(Attached {
+        host_toml: host_toml(scratch.path()),
+        tokens: Arc::new(Refusing),
+    });
+    let copy = open(attached, tasks.tracker(), tasks.token().clone())
+        .await
+        .expect("the copy opens");
+    assert!(
+        matches!(copy.backend(), Backend::Cloud { host, .. } if host == HOST),
+        "{:?}",
+        copy.backend()
+    );
+    let input = Event::read(name, args)
+        .and_then(|event| event.input())
+        .expect("the event passes its check");
+    let refusal = copy
+        .commit(vec![input])
+        .await
+        .expect_err("the commit is refused");
+    let words = refusal.to_string();
+    assert_eq!(copy.events(events::NAMES).unwrap(), vec![]);
+    copy.shut().await.unwrap();
+    match refusal {
+        CommitError::Unfit { why, .. } => (why, words),
+        other => panic!("{other:?}"),
     }
 }
 
 #[test]
 fn a_host_writes_no_team_event() {
-    let state = tempfile::tempdir().unwrap();
-    let scratch = tempfile::tempdir().unwrap();
-    let path = host_toml(scratch.path());
     runtime().block_on(async {
-        let tasks = Tasks::new();
-        let mut attached = opening(&folders(state.path()), ACCOUNT, build());
-        attached.attached = Some(Attached {
-            host_toml: path,
-            tokens: Arc::new(Refusing),
-        });
-        let copy = open(attached, tasks.tracker(), tasks.token().clone())
-            .await
-            .expect("the copy opens");
-        assert!(
-            matches!(copy.backend(), Backend::Cloud { host, .. } if host == HOST),
-            "{:?}",
-            copy.backend()
-        );
-        let made = Event::read(
-            <v3::TeamMade as Defined>::NAME,
-            made(&team(1), "release", &at("09:00")),
-        )
-        .expect("the event passes its check")
-        .input()
-        .expect("its input");
-        let refusal = copy
-            .commit(vec![made])
-            .await
-            .expect_err("the commit is refused");
-        match &refusal {
-            CommitError::Unfit { why, .. } => assert_eq!(
-                why,
-                &Unfit::Maker {
-                    field: "by".to_string()
-                }
-            ),
-            other => panic!("{other:?}"),
-        }
-        let words = refusal.to_string();
+        let made = made(&team(1), "release", &at("09:00"));
+        let (why, words) = refused_of_the_host(<v1::TeamMade as Defined>::NAME, made).await;
+        let field = "by".to_string();
+        assert_eq!(why, Unfit::Maker { field });
         assert!(words.contains("`by`"), "{words}");
         assert!(!words.contains(HOST), "{words}");
-        assert_eq!(copy.events(events::NAMES).unwrap(), vec![]);
-        copy.shut().await.unwrap();
+    });
+}
+
+/// A head that names the cloud or another host as its writer, and a role that
+/// a membership gives, each committed as a host's own.
+#[test]
+fn a_host_writes_as_no_other() {
+    let head = |written_by: Value| {
+        let mut head = examples_of("v1.HeadWritten").remove(0);
+        head["writtenBy"] = written_by;
+        head
+    };
+    let other = format!("hst-{}", "0".repeat(32));
+    let role = json!({
+        "member": super::member(1),
+        "role": "owner",
+        "givenBy": {"is": "membership", "signedIn": at("08:55")},
+        "at": at("09:00"),
+    });
+    runtime().block_on(async {
+        for (name, args, field) in [
+            (
+                "v1.HeadWritten",
+                head(json!({"is": "cloud"})),
+                "writtenBy.host",
+            ),
+            (
+                "v1.HeadWritten",
+                head(json!({"is": "host", "host": other})),
+                "writtenBy.host",
+            ),
+            ("v1.RoleGranted", role, "givenBy.member"),
+        ] {
+            let (why, words) = refused_of_the_host(name, args).await;
+            assert_eq!(
+                why,
+                Unfit::Maker {
+                    field: field.to_string()
+                }
+            );
+            assert!(words.contains(&format!("`{field}`")), "{words}");
+        }
     });
 }
 
@@ -251,8 +291,8 @@ fn the_copy_names_the_tools_build() {
 }
 
 /// Each example of the pinned definition, whose keys and signatures are real
-/// ones, is taken by a copy that weir's opening opened, and the events with
-/// no example are those that only a touch signs.
+/// ones, is taken by a copy that weir's opening opened, and the event with
+/// no example is one that only a touch signs.
 #[test]
 fn a_published_example_of_each_event() {
     let state = tempfile::tempdir().unwrap();
@@ -261,14 +301,11 @@ fn a_published_example_of_each_event() {
         let copy = copy_of(state.path(), &tasks).await;
         let mut without = Vec::new();
         for name in events::NAMES {
-            let (version, file) = name.split_once('.').expect("a version and a name");
-            let path = ledger_folder().join(format!("{version}/{file}.schema.json"));
-            let text = std::fs::read_to_string(&path).expect("the event's schema");
-            let schema: serde_json::Value = serde_json::from_str(&text).expect("a JSON file");
-            let Some(examples) = schema["examples"].as_array().filter(|all| !all.is_empty()) else {
+            let examples = examples_of(name);
+            if examples.is_empty() {
                 without.push(*name);
                 continue;
-            };
+            }
             for (at, example) in examples.iter().enumerate() {
                 let input = Event::read(name, example.clone())
                     .and_then(|event| event.input())
@@ -278,13 +315,6 @@ fn a_published_example_of_each_event() {
                     .unwrap_or_else(|refused| panic!("{name}'s example {at}: {refused}"));
             }
         }
-        assert_eq!(
-            without,
-            [
-                "v4.MemberKeyRegistered",
-                "v4.MemberKeyRevoked",
-                "v4.PlainKeyPolicyChanged"
-            ]
-        );
+        assert_eq!(without, ["v1.PlainKeyPolicyChanged"]);
     });
 }

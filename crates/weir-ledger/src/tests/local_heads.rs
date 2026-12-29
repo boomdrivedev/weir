@@ -9,14 +9,17 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use serde_json::{json, Value};
 use weir_attach::{host_id_of, CallLabels, HeadWords};
+use weir_resident::check::Unfit;
 use weir_resident::kit::cloud::{head_note, DOMAIN};
+use weir_resident::store::CommitError;
 use weir_sign::soft::SoftKey;
 use weir_tree::TreeHash;
 
 use super::local::{Own, MACHINE};
 use super::log::{line, message, plain, NAMESPACE};
-use super::{at, held_by, ledger_folder, runtime, stood};
-use crate::{Act, Counted, HeadFault, Ledger, Words};
+use super::{at, examples_of, held_by, runtime, stood, words};
+use crate::events::Event;
+use crate::{Act, Counted, HeadFault, Known, Ledger, Words};
 
 /// The store of the tests' heads.
 const STORE: &str = "notes";
@@ -41,7 +44,7 @@ fn head(store: &str, drive: &str, host: &str, size: u64, root: u8, checkpoint: &
     json!({
         "store": store,
         "drive": drive,
-        "host": host,
+        "writtenBy": {"is": "host", "host": host},
         "size": size,
         "root": STANDARD.encode([root; 32]),
         "checkpoint": checkpoint,
@@ -70,7 +73,7 @@ impl Own {
     /// Registers the machine's key, signed by the owner's key `signer`.
     async fn host_key(&self, signer: &SoftKey) -> u64 {
         let args = self.machine(&plain(HOST), &self.owner(), signer);
-        self.add("v2.MachineKeyRegistered", args).await
+        self.add("v1.MachineKeyRegistered", args).await
     }
 
     /// Revokes the machine's key, registered at the entry `registered`, signed
@@ -100,7 +103,7 @@ impl Own {
             "signature": signer.sign(NAMESPACE, &signed),
             "at": at("13:00"),
         });
-        self.add("v2.MachineKeyRevoked", args).await
+        self.add("v1.MachineKeyRevoked", args).await
     }
 
     /// Adds the head `args`, and gives its entry.
@@ -126,11 +129,8 @@ fn uncounted(ledger: &Ledger) -> Vec<(u64, HeadFault)> {
 /// The domain of the origins in the published schema's example of a
 /// `v1.HeadWritten`.
 fn published_domain() -> String {
-    let file = ledger_folder().join("v1/HeadWritten.schema.json");
-    let schema: Value =
-        serde_json::from_str(&std::fs::read_to_string(file).expect("the schema's file"))
-            .expect("a JSON file");
-    let checkpoint = schema["examples"][0]["checkpoint"]
+    let examples = examples_of("v1.HeadWritten");
+    let checkpoint = examples[0]["checkpoint"]
         .as_str()
         .expect("an example's checkpoint");
     let (domain, _) = checkpoint.split_once('/').expect("an origin");
@@ -269,7 +269,7 @@ fn a_head_by_another_hosts_key() {
         let own = Own::made(&a).await;
         assert_eq!(own.host_key(&a).await, 2);
         let args = own.machine_named("build", &plain(6), &own.owner(), &a);
-        assert_eq!(own.add("v2.MachineKeyRegistered", args).await, 3);
+        assert_eq!(own.add("v1.MachineKeyRegistered", args).await, 3);
         assert_eq!(own.head(written(&host_of(HOST), 2, 6)).await, 4);
         let ledger = own.read().expect("the ledger reads");
         let another = HeadFault::AnotherHost {
@@ -301,10 +301,7 @@ fn a_head_whose_checkpoint_does_not_prove_it() {
         own.head(of(&note(&own_origin, 4, 9))).await;
         own.head(of(&head_note(&own_origin, 4, TreeHash([3; 32]), [8; 32])))
             .await;
-        let mut hourly = of(&note(&own_origin, 4, 3));
-        hourly.as_object_mut().unwrap().remove("host");
-        assert_eq!(own.add("v1.HourlyHeadWritten", hourly).await, 8);
-        assert_eq!(own.head(of(&note(&own_origin, 4, 3))).await, 9);
+        assert_eq!(own.head(of(&note(&own_origin, 4, 3))).await, 8);
 
         let ledger = own.read().expect("the ledger reads");
         let found = uncounted(&ledger);
@@ -330,10 +327,55 @@ fn a_head_whose_checkpoint_does_not_prove_it() {
                     }
                 ),
                 (7, HeadFault::NoKey),
-                (8, HeadFault::NoHost),
             ]
         );
-        assert_eq!(counted(&ledger), [9]);
+        assert_eq!(counted(&ledger), [8]);
+        own.end().await;
+    });
+}
+
+/// A head that names the cloud as its writer: no copy of a computer's own
+/// ledger takes it, and one that such a ledger holds all the same holds no
+/// act, though the machine's key signed it.
+#[test]
+fn a_head_by_the_cloud_in_a_computers_own_ledger() {
+    runtime().block_on(async {
+        let a = plain(1);
+        let own = Own::made(&a).await;
+        own.host_key(&a).await;
+        let mut clouds = written(&host_of(HOST), 2, HOST);
+        clouds["writtenBy"] = json!({"is": "cloud"});
+        let input = Event::read("v1.HeadWritten", clouds.clone())
+            .and_then(|event| event.input())
+            .expect("the event passes its version's check");
+        let refusal = own
+            .copy
+            .commit(vec![input])
+            .await
+            .expect_err("the commit is refused");
+        assert!(
+            matches!(
+                &refusal,
+                CommitError::Unfit {
+                    why: Unfit::Own {
+                        field: "/writtenBy/is",
+                        ..
+                    },
+                    ..
+                }
+            ),
+            "{refusal:?}"
+        );
+        assert_eq!(own.head(written(&host_of(HOST), 2, HOST)).await, 3);
+        let mut entries = own.entries();
+        entries[2].args = clouds;
+        let ledger =
+            Ledger::read_entries(entries, &Known::Nothing, &words()).expect("the ledger reads");
+        assert_eq!(uncounted(&ledger), [(3, HeadFault::ByCloud)]);
+        assert_eq!(counted(&ledger), Vec::<u64>::new());
+        assert_eq!(held_by(&ledger, &act(1)).value, None);
+        let said = ledger.uncounted()[0].to_string();
+        assert!(said.contains("the cloud"), "{said}");
         own.end().await;
     });
 }

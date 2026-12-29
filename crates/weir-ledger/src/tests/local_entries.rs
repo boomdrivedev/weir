@@ -19,7 +19,7 @@ async fn three() -> Vec<LogEntry> {
     let mut own = Own::made(&a).await;
     own.register(&b, &a).await;
     let args = own.machine(&plain(3), &own.owner(), &b);
-    assert_eq!(own.add("v2.MachineKeyRegistered", args).await, 3);
+    assert_eq!(own.add("v1.MachineKeyRegistered", args).await, 3);
     let entries = own.entries();
     own.end().await;
     entries
@@ -293,15 +293,15 @@ fn entries_that_are_no_computers_own_ledger() {
     };
     let a = plain(1);
     let entries = vec![
-        entry(1, "v3.TeamMade", made(&team(1), "release", &at("09:00"))),
-        entry(2, "v4.LocalDomainMade", first(&a, &a)),
+        entry(1, "v1.TeamMade", made(&team(1), "release", &at("09:00"))),
+        entry(2, "v1.LocalDomainMade", first(&a, &a)),
     ];
     let unread = read(entries).expect_err("an account's ledger is refused");
     assert_eq!(
         unread,
         Unread::NoDomain {
-            first: Some("v3.TeamMade".to_string())
+            first: Some("v1.TeamMade".to_string())
         }
     );
-    assert!(unread.to_string().contains("v3.TeamMade"), "{unread}");
+    assert!(unread.to_string().contains("v1.TeamMade"), "{unread}");
 }

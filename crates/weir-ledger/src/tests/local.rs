@@ -12,7 +12,7 @@ use weir_resident::tasks::Tasks;
 use weir_sign::soft::SoftKey;
 
 use super::keys::{data, standing};
-use super::log::{host, line, message, person, plain, Log, CREDENTIAL, NAMESPACE};
+use super::log::{host, host_key_args, host_seed, line, message, person, plain, Log, NAMESPACE};
 use super::{
     at, build, folders, made, member, runtime, stood, team, words, ACCOUNT, PREVIOUS, SIGNATURE,
 };
@@ -55,7 +55,7 @@ impl Own {
     /// A computer's own ledger whose first entry `key` makes and signs.
     pub(super) async fn made(key: &SoftKey) -> Own {
         let mut own = Own::empty(crate::LOCAL).await;
-        own.add_owners("v4.LocalDomainMade", first(key, key)).await;
+        own.add_owners("v1.LocalDomainMade", first(key, key)).await;
         own
     }
 
@@ -135,13 +135,13 @@ impl Own {
     /// Registers the owner's further key `key`, signed by `signer`.
     pub(super) async fn register(&mut self, key: &SoftKey, signer: &SoftKey) -> u64 {
         let args = self.further(key, signer, key);
-        self.add_owners("v4.LocalOwnerKeyRegistered", args).await
+        self.add_owners("v1.LocalOwnerKeyRegistered", args).await
     }
 
     /// Revokes the owner's key `key`, signed by `signer`.
     pub(super) async fn revoke(&mut self, key: &SoftKey, signer: &SoftKey) -> u64 {
         let args = self.change("owner-revoked", key, signer);
-        self.add_owners("v4.LocalOwnerKeyRevoked", args).await
+        self.add_owners("v1.LocalOwnerKeyRevoked", args).await
     }
 
     /// The arguments of the first registration of [`MACHINE`]'s key `key`,
@@ -241,15 +241,10 @@ pub(super) fn first(key: &SoftKey, signer: &SoftKey) -> Value {
     json!({"key": line(key), "signature": signer.sign(NAMESPACE, &signed), "at": at})
 }
 
-/// The arguments of an account's first key, which carries no signature.
+/// The arguments of an account's first key, for which a sign-in alone stands.
 fn accounts_first_key() -> Value {
-    json!({
-        "member": member(1),
-        "credential": CREDENTIAL,
-        "key": line(&person(9)),
-        "signedIn": at("08:00"),
-        "at": at("09:00"),
-    })
+    let vouched_by = json!({"is": "sign_in", "signedIn": at("08:55")});
+    Log::first_key_args(&member(1), &person(9), vouched_by)
 }
 
 /// Whether `why` is of the signature `part`.
@@ -264,7 +259,7 @@ fn a_computers_own_ledger() {
         let mut own = Own::made(&a).await;
         assert_eq!(own.register(&b, &a).await, 2);
         let args = own.machine(&d, &own.owner(), &b);
-        assert_eq!(own.add("v2.MachineKeyRegistered", args).await, 3);
+        assert_eq!(own.add("v1.MachineKeyRegistered", args).await, 3);
         assert_eq!(own.revoke(&a, &b).await, 4);
         let ledger = own.read().expect("the ledger reads");
         let owner = own.principal();
@@ -322,7 +317,7 @@ fn an_accounts_copy_with_no_cloud() {
     runtime().block_on(async {
         let a = plain(1);
         let accounts = ("v1.FirstKeyRegistered", accounts_first_key());
-        let local = ("v4.LocalDomainMade", first(&a, &a));
+        let local = ("v1.LocalDomainMade", first(&a, &a));
         for entries in [
             vec![accounts.clone()],
             vec![local.clone(), accounts.clone()],
@@ -353,7 +348,7 @@ fn a_local_domains_first_entry_in_front_of_an_accounts_entries() {
         let a = plain(1);
         for (name, args) in [
             ("v1.FirstKeyRegistered", accounts_first_key()),
-            ("v3.TeamMade", made(&team(1), "release", &at("09:00"))),
+            ("v1.TeamMade", made(&team(1), "release", &at("09:00"))),
             (
                 "v1.DriveStarted",
                 json!({
@@ -365,11 +360,15 @@ fn a_local_domains_first_entry_in_front_of_an_accounts_entries() {
             ),
             (
                 "v1.HostKeyRegistered",
+                host_key_args(&host(1), &host_seed(4), &host_seed(4)),
+            ),
+            (
+                "v1.RoleGranted",
                 json!({
-                    "host": host(1),
-                    "key": line(&plain(4)),
-                    "code": super::log::CODE,
-                    "at": at("14:00"),
+                    "member": member(1),
+                    "role": "owner",
+                    "givenBy": {"is": "membership", "signedIn": at("08:55")},
+                    "at": at("09:10"),
                 }),
             ),
         ] {
@@ -390,7 +389,7 @@ fn an_entry_signed_by_a_key_revoked_before_it() {
         assert_eq!(own.revoke(&a, &b).await, 3);
         own.read().expect("the ledger reads up to the revocation");
         let args = own.machine(&plain(3), &own.owner(), &a);
-        assert_eq!(own.add("v2.MachineKeyRegistered", args).await, 4);
+        assert_eq!(own.add("v1.MachineKeyRegistered", args).await, 4);
         let why = own.refused_at(4);
         assert!(of_part(&why, Part::Signature), "{why:?}");
         own.end().await;
@@ -416,7 +415,7 @@ fn an_owner_who_revokes_their_last_key() {
 fn a_first_entry_that_another_key_signed() {
     runtime().block_on(async {
         let own = Own::empty(crate::LOCAL).await;
-        own.add("v4.LocalDomainMade", first(&plain(1), &plain(2)))
+        own.add("v1.LocalDomainMade", first(&plain(1), &plain(2)))
             .await;
         let why = own.refused_at(1);
         assert!(of_part(&why, Part::Signature), "{why:?}");
@@ -429,7 +428,7 @@ fn a_second_first_entry() {
     runtime().block_on(async {
         let own = Own::made(&plain(1)).await;
         let other = plain(2);
-        own.add("v4.LocalDomainMade", first(&other, &other)).await;
+        own.add("v1.LocalDomainMade", first(&other, &other)).await;
         assert!(matches!(own.refused_at(2), Fault::Chain { .. }));
         own.end().await;
     });
@@ -443,7 +442,7 @@ async fn further_key_refused(
     let (a, b, other) = (plain(1), plain(2), plain(3));
     let own = Own::made(&a).await;
     let args = args(&own, &a, &b, &other);
-    assert_eq!(own.add("v4.LocalOwnerKeyRegistered", args).await, 2);
+    assert_eq!(own.add("v1.LocalOwnerKeyRegistered", args).await, 2);
     let why = own.refused_at(2);
     own.end().await;
     why
@@ -479,7 +478,7 @@ fn a_machines_key_that_a_member_signs_for() {
         let a = plain(1);
         let own = Own::made(&a).await;
         let args = own.machine(&plain(3), &member(1), &a);
-        own.add("v2.MachineKeyRegistered", args).await;
+        own.add("v1.MachineKeyRegistered", args).await;
         let why = own.refused_at(2);
         assert!(of_part(&why, Part::Signature), "{why:?}");
         own.end().await;
@@ -492,7 +491,7 @@ fn a_local_domains_entry_in_an_accounts_ledger() {
         let a = plain(1);
         let mut log = Log::new();
         log.first_key(&member(1), &person(9));
-        log.push("v4.LocalDomainMade", first(&a, &a));
+        log.push("v1.LocalDomainMade", first(&a, &a));
         let scene = log.taken().await;
         let ledger = scene.ledger();
         assert_eq!(ledger.trust(), TrustDomain::Account);

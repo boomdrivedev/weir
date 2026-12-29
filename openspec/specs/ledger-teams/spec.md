@@ -7,19 +7,19 @@ weir reads each team of an account's ledger, and the members of each team at a m
 
 ### Requirement: The ledger's events are the published schema's
 
-The ledger's events SHALL be the Rust that weir's generator writes from `stores/ledger` of the copy of the published schemas that weir's shell pins, every version that it holds, committed in weir, and weir's check SHALL find them alike.
+The ledger's events SHALL be the Rust that weir's generator writes from `stores/ledger` of the copy of the published schemas that weir's shell pins, its one version, committed in weir, and weir's check SHALL find them alike.
 
 #### Scenario: The committed Rust
 - **WHEN** weir's check compares the Rust that the generator writes from `stores/ledger` of the pinned copy with the committed files
 - **THEN** it finds no difference
 
-#### Scenario: The team events
+#### Scenario: The ledger's one version
 - **WHEN** weir reads `stores/ledger` of the pinned copy
-- **THEN** it holds versions 1 to 4, and version 3 holds the team events `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`, and the events `DriveAccessGranted`, `DriveAccessRemoved`, `DriveRetired`, `DriveRetirementAsked`, `HostKeyRegistered` and `LocalDomainJoined`, and no other
+- **THEN** it holds version 1 alone
 
-#### Scenario: Version 4's events
-- **WHEN** weir reads `stores/ledger` of the pinned copy
-- **THEN** version 4 holds `FirstKeySigned`, `LocalDomainMade`, `LocalOwnerKeyRegistered`, `LocalOwnerKeyRevoked`, `MemberKeyRegistered`, `MemberKeyRevoked`, `PlainKeyPolicyChanged` and `RoleGranted`, and no other
+#### Scenario: The ledger's events
+- **WHEN** the names of the ledger's events in weir's Rust are read
+- **THEN** they are `DriveAccessGranted`, `DriveAccessRemoved`, `DriveRetired`, `DriveRetirementAsked`, `DriveStarted`, `FirstKeyRegistered`, `HeadWritten`, `HostKeyRegistered`, `HostKeyRevoked`, `LocalDomainJoined`, `LocalDomainMade`, `LocalOwnerKeyRegistered`, `LocalOwnerKeyRevoked`, `MachineKeyRegistered`, `MachineKeyRevoked`, `MemberKeyRegistered`, `MemberKeyRevoked`, `PlainKeyPolicyChanged`, `RoleGranted`, `RoleRemoved`, `TeamMade`, `TeamMemberAdded`, `TeamMemberRemoved`, `TeamRemoved` and `TeamRenamed` of version 1, each once, and no other
 
 #### Scenario: Each version is stable
 - **WHEN** weir reads the marks of `stores/ledger` of the pinned copy
@@ -33,25 +33,29 @@ weir SHALL give the opening of an account's ledger copy: the store `ledger` with
 - **WHEN** a tool opens weir's opening of the copy of `acct-1` in scratch folders, with no `host.toml`
 - **THEN** the store's id is `ledger_acct-1`, and it has no backend
 
-#### Scenario: The versions the cloud speaks
+#### Scenario: The events the cloud speaks
 - **WHEN** the opening's spoken event names are compared with the pinned copy's `stores/ledger`
-- **THEN** they are the names of each event of each version that the copy holds, version 4's eight among them, and no other
+- **THEN** they are the names of each event of the version that the copy holds, and no other
 
 #### Scenario: The makers the cloud names
 - **WHEN** the opening's makers are read
-- **THEN** they are `host` of `v1.HeadWritten`; `member` of `v1.DriveStarted`, `v1.FirstKeyRegistered`, `v1.FirstRoleRegistered`, `v1.MemberKeyRegistered`, `v3.LocalDomainJoined`, `v4.FirstKeySigned` and `v4.MemberKeyRegistered`; and `by` of `v1.MemberKeyRevoked`, `v1.RoleGranted`, `v1.RoleRemoved`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked`, `v3.DriveAccessGranted`, `v3.DriveAccessRemoved`, `v3.DriveRetired`, `v3.DriveRetirementAsked`, `v3.TeamMade`, `v3.TeamMemberAdded`, `v3.TeamMemberRemoved`, `v3.TeamRemoved`, `v3.TeamRenamed`, `v4.MemberKeyRevoked`, `v4.PlainKeyPolicyChanged` and `v4.RoleGranted`; no other event; and each field is one that its event's schema in the pinned copy requires
+- **THEN** they are `host` in the `writtenBy` of `v1.HeadWritten`; `member` of `v1.DriveStarted`, `v1.FirstKeyRegistered`, `v1.LocalDomainJoined` and `v1.MemberKeyRegistered`; `member` in the `givenBy` of `v1.RoleGranted`; and `by` of `v1.MemberKeyRevoked`, `v1.RoleRemoved`, `v1.MachineKeyRegistered`, `v1.MachineKeyRevoked`, `v1.PlainKeyPolicyChanged`, `v1.DriveAccessGranted`, `v1.DriveAccessRemoved`, `v1.DriveRetired`, `v1.DriveRetirementAsked`, `v1.TeamMade`, `v1.TeamMemberAdded`, `v1.TeamMemberRemoved`, `v1.TeamRemoved` and `v1.TeamRenamed`; no other event; and each field is one that its event's schema requires, `host` and `givenBy`'s `member` in one kind of their union alone
 
 #### Scenario: A host writes no team event
-- **WHEN** a tool commits a `v3.TeamMade` that a member signed to a copy opened through weir's opening with a `host.toml` that attaches the host to the account, so that the copy syncs as the host
+- **WHEN** a tool commits a `v1.TeamMade` that a member signed to a copy opened through weir's opening with a `host.toml` that attaches the host to the account, so that the copy syncs as the host
 - **THEN** the commit is refused, naming the field `by`, which names the event's maker and does not name the host, and the copy's log holds no event
+
+#### Scenario: A host that writes as another
+- **WHEN** a tool commits to such a copy a `v1.HeadWritten` whose `writtenBy` is the cloud or another host, or a `v1.RoleGranted` that a membership gives
+- **THEN** the commit is refused, naming the field `writtenBy.host` or `givenBy.member`, and the copy's log holds no event
 
 #### Scenario: The copy names the tool's build
 - **WHEN** a tool opens weir's opening of the copy of `acct-1` with the revision `a1` built by `b1`
 - **THEN** the copy's tables hold `build` with no row, whose column `name` has the default `revision a1, built by b1`, and no table of the ledger's
 
 #### Scenario: A published example of each event
-- **WHEN** a tool commits each example that the pinned copy's `stores/ledger` holds to a copy opened through weir's opening with no `host.toml`
-- **THEN** the copy takes each, and the events with no example are `v4.MemberKeyRegistered`, `v4.MemberKeyRevoked` and `v4.PlainKeyPolicyChanged` alone
+- **WHEN** a tool commits each example that the ledger's schema holds to a copy opened through weir's opening with no `host.toml`
+- **THEN** the copy takes each, and the event with no example is `v1.PlainKeyPolicyChanged` alone
 
 ### Requirement: weir reads the teams from the copy's log
 
@@ -130,8 +134,8 @@ weir SHALL answer a team's members at a moment by the team's name: the member id
 weir SHALL refuse the whole read of a copy, giving no team, no key and no head, where an event under the last head taken fails its version's check, fails a check of the keys or comes out of order. It SHALL name the entry's number, its event and why. A team event is out of order at a make of a team id already made, an event of a team not made or removed, a name that another standing team holds, an addition of a member on the team, and a removal of one not on it.
 
 #### Scenario: An event that fails its check
-- **WHEN** the copy's log holds a `v3.TeamMade` whose team is not of the form `team-<uuid>`
-- **THEN** weir reads no team, and its refusal names the entry's number and `v3.TeamMade`
+- **WHEN** the copy's log holds a `v1.TeamMade` whose team is not of the form `team-<uuid>`
+- **THEN** weir reads no team, and its refusal names the entry's number and `v1.TeamMade`
 
 #### Scenario: An event of a team never made
 - **WHEN** the copy's log holds a `TeamMemberAdded` to a team that no `TeamMade` made
@@ -163,19 +167,19 @@ weir SHALL refuse the whole read of a copy, giving no team, no key and no head, 
 
 ### Requirement: weir names each ledger event by the generated definition
 
-weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event, a key event, a local domain's event, a head event or an event that carries nothing for the teams, the keys or the heads, and SHALL read every event of the copy's log under the last head taken.
+weir SHALL take the name of each ledger event that it reads from the Rust that weir's generator writes from `stores/ledger`, never from a name that it spells. weir SHALL class each event of that Rust as a team event, a key event, a local domain's event, a role event, a head event or an event that carries nothing for the teams, the keys, the roles or the heads, and SHALL read every event of the copy's log under the last head taken.
 
 #### Scenario: The reader's classes of events
-- **WHEN** weir's classes of the ledger's events are held to the generated list of the ledger's event names, and to the events of version 3 of the pinned copy's `stores/ledger`
+- **WHEN** weir's classes of the ledger's events are held to the generated list of the ledger's event names
 - **THEN** each name of the list is in exactly one class, and no class holds a name that the list lacks
-- **AND** the team events are version 3's `TeamMade`, `TeamRenamed`, `TeamMemberAdded`, `TeamMemberRemoved` and `TeamRemoved`
-- **AND** the key events are `v1.FirstKeyRegistered`, `v1.MemberKeyRegistered`, `v1.MemberKeyRevoked`, `v1.HostKeyRegistered`, `v1.HostKeyRevoked`, `v2.MachineKeyRegistered`, `v2.MachineKeyRevoked`, `v3.HostKeyRegistered`, `v4.FirstKeySigned`, `v4.MemberKeyRegistered`, `v4.MemberKeyRevoked` and `v4.PlainKeyPolicyChanged`
-- **AND** the head events are `v1.HeadWritten` and `v1.HourlyHeadWritten`, and the local domain's events are `LocalDomainMade`, `LocalOwnerKeyRegistered` and `LocalOwnerKeyRevoked` of versions 2 and 4, and every other event carries nothing, `v4.RoleGranted` among them
+- **AND** the team events are `v1.TeamMade`, `v1.TeamRenamed`, `v1.TeamMemberAdded`, `v1.TeamMemberRemoved` and `v1.TeamRemoved`
+- **AND** the key events are `v1.FirstKeyRegistered`, `v1.MemberKeyRegistered`, `v1.MemberKeyRevoked`, `v1.HostKeyRegistered`, `v1.HostKeyRevoked`, `v1.MachineKeyRegistered`, `v1.MachineKeyRevoked` and `v1.PlainKeyPolicyChanged`
+- **AND** the role events are `v1.RoleGranted` and `v1.RoleRemoved`, the one head event is `v1.HeadWritten`, the local domain's events are `v1.LocalDomainMade`, `v1.LocalOwnerKeyRegistered` and `v1.LocalOwnerKeyRevoked`, and every other event carries nothing
 
 ### Requirement: weir reads a ledger event past a property its definition lacks
 
 Where an event under the last head that the copy took holds a property that weir's pinned definition lacks, weir SHALL hold the copy's events to the head with the property in place, and SHALL read the event without it. The read SHALL not refuse the copy, stop or mark an answer stale for the property.
 
 #### Scenario: A team event with a property that weir's definition lacks
-- **WHEN** the fake cloud writes a `v3.TeamMade` of the team `release` with a property `colour` that weir's definition lacks and a `v3.TeamMemberAdded` of `m1` to it, and the copy takes the head over both
+- **WHEN** the fake cloud writes a `v1.TeamMade` of the team `release` with a property `colour` that weir's definition lacks and a `v1.TeamMemberAdded` of `m1` to it, and the copy takes the head over both
 - **THEN** weir reads one team, `release`, whose members are `m1`, and the read is not stale

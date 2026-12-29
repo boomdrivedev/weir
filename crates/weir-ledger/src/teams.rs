@@ -22,11 +22,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::events::{self, v1, v2, v3, v4, Event};
-use crate::heads::HeadEvent;
+use crate::events::{self, v1, Event};
 use crate::keys::KeyEvent;
 use crate::local::DomainEvent;
 use crate::read::{Fault, Unread};
+use crate::roles::RoleEvent;
 use livestore_schema::Event as Defined;
 use serde_json::Value;
 use time::format_description::well_known::Rfc3339;
@@ -135,10 +135,12 @@ pub(crate) enum Class {
     /// A local domain's own event, which the key fold of a local domain's
     /// ledger reads, and which carries nothing in an account's.
     Domain,
+    /// A member's role given or ended, which the role fold reads.
+    Role,
     /// A store's head, which the heads read.
     Head,
-    /// An event that carries nothing for the teams, the keys or the
-    /// heads.
+    /// An event that carries nothing for the teams, the keys, the roles or
+    /// the heads.
     Nothing,
 }
 
@@ -147,48 +149,35 @@ pub(crate) enum Class {
 /// fails the build here, and a test holds the table to that list, so a new
 /// event of the definition is classed before the reader builds and passes
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
-pub(crate) const EVENTS: [(&str, Class); 35] = [
+pub(crate) const EVENTS: [(&str, Class); 25] = [
+    (<v1::DriveAccessGranted as Defined>::NAME, Class::Nothing),
+    (<v1::DriveAccessRemoved as Defined>::NAME, Class::Nothing),
+    (<v1::DriveRetired as Defined>::NAME, Class::Nothing),
+    (<v1::DriveRetirementAsked as Defined>::NAME, Class::Nothing),
     (<v1::DriveStarted as Defined>::NAME, Class::Nothing),
     (<v1::FirstKeyRegistered as Defined>::NAME, Class::Key),
-    (<v1::FirstRoleRegistered as Defined>::NAME, Class::Nothing),
     (<v1::HeadWritten as Defined>::NAME, Class::Head),
     (<v1::HostKeyRegistered as Defined>::NAME, Class::Key),
     (<v1::HostKeyRevoked as Defined>::NAME, Class::Key),
-    (<v1::HourlyHeadWritten as Defined>::NAME, Class::Head),
+    (<v1::LocalDomainJoined as Defined>::NAME, Class::Nothing),
+    (<v1::LocalDomainMade as Defined>::NAME, Class::Domain),
+    (
+        <v1::LocalOwnerKeyRegistered as Defined>::NAME,
+        Class::Domain,
+    ),
+    (<v1::LocalOwnerKeyRevoked as Defined>::NAME, Class::Domain),
+    (<v1::MachineKeyRegistered as Defined>::NAME, Class::Key),
+    (<v1::MachineKeyRevoked as Defined>::NAME, Class::Key),
     (<v1::MemberKeyRegistered as Defined>::NAME, Class::Key),
     (<v1::MemberKeyRevoked as Defined>::NAME, Class::Key),
-    (<v1::RoleGranted as Defined>::NAME, Class::Nothing),
-    (<v1::RoleRemoved as Defined>::NAME, Class::Nothing),
-    (<v2::LocalDomainMade as Defined>::NAME, Class::Domain),
-    (
-        <v2::LocalOwnerKeyRegistered as Defined>::NAME,
-        Class::Domain,
-    ),
-    (<v2::LocalOwnerKeyRevoked as Defined>::NAME, Class::Domain),
-    (<v2::MachineKeyRegistered as Defined>::NAME, Class::Key),
-    (<v2::MachineKeyRevoked as Defined>::NAME, Class::Key),
-    (<v3::DriveAccessGranted as Defined>::NAME, Class::Nothing),
-    (<v3::DriveAccessRemoved as Defined>::NAME, Class::Nothing),
-    (<v3::DriveRetired as Defined>::NAME, Class::Nothing),
-    (<v3::DriveRetirementAsked as Defined>::NAME, Class::Nothing),
-    (<v3::HostKeyRegistered as Defined>::NAME, Class::Key),
-    (<v3::LocalDomainJoined as Defined>::NAME, Class::Nothing),
-    (<v3::TeamMade as Defined>::NAME, Class::Team),
-    (<v3::TeamMemberAdded as Defined>::NAME, Class::Team),
-    (<v3::TeamMemberRemoved as Defined>::NAME, Class::Team),
-    (<v3::TeamRemoved as Defined>::NAME, Class::Team),
-    (<v3::TeamRenamed as Defined>::NAME, Class::Team),
-    (<v4::FirstKeySigned as Defined>::NAME, Class::Key),
-    (<v4::LocalDomainMade as Defined>::NAME, Class::Domain),
-    (
-        <v4::LocalOwnerKeyRegistered as Defined>::NAME,
-        Class::Domain,
-    ),
-    (<v4::LocalOwnerKeyRevoked as Defined>::NAME, Class::Domain),
-    (<v4::MemberKeyRegistered as Defined>::NAME, Class::Key),
-    (<v4::MemberKeyRevoked as Defined>::NAME, Class::Key),
-    (<v4::PlainKeyPolicyChanged as Defined>::NAME, Class::Key),
-    (<v4::RoleGranted as Defined>::NAME, Class::Nothing),
+    (<v1::PlainKeyPolicyChanged as Defined>::NAME, Class::Key),
+    (<v1::RoleGranted as Defined>::NAME, Class::Role),
+    (<v1::RoleRemoved as Defined>::NAME, Class::Role),
+    (<v1::TeamMade as Defined>::NAME, Class::Team),
+    (<v1::TeamMemberAdded as Defined>::NAME, Class::Team),
+    (<v1::TeamMemberRemoved as Defined>::NAME, Class::Team),
+    (<v1::TeamRemoved as Defined>::NAME, Class::Team),
+    (<v1::TeamRenamed as Defined>::NAME, Class::Team),
 ];
 
 /// The class of the event named `name`, or none where weir's pinned
@@ -222,7 +211,8 @@ pub(crate) fn team_events() -> Vec<&'static str> {
 }
 
 /// What one event of the ledger is to the read, by its class: a team
-/// event's time and change, a key event, a store's head, or nothing.
+/// event's time and change, a key event, a member's role, a store's head, or
+/// nothing.
 #[derive(Debug, Clone)]
 pub(crate) enum Classed {
     /// A team event: its time, as the event holds it, and its change.
@@ -231,10 +221,12 @@ pub(crate) enum Classed {
     Key(KeyEvent),
     /// A local domain's own event.
     Domain(DomainEvent),
+    /// A member's role given or ended.
+    Role(RoleEvent),
     /// A store's head.
-    Head(HeadEvent),
-    /// An event that carries nothing for the teams, the keys or the
-    /// heads.
+    Head(v1::HeadWritten),
+    /// An event that carries nothing for the teams, the keys, the roles or
+    /// the heads.
     Nothing,
 }
 
@@ -341,7 +333,7 @@ impl Teams {
 }
 
 /// The step of `event` by its class: a team event's time and change, a
-/// key event, a store's head, or nothing. It names each variant of the
+/// key event, a member's role, a store's head, or nothing. It names each variant of the
 /// generated `Event` and no wildcard, so a renamed or a new event of the
 /// definition fails the build until the reader classes it
 /// (a-reader-names-each-event-by-its-stores-generated-definition).
@@ -385,40 +377,30 @@ pub(crate) fn change_of(event: Event) -> Classed {
         ),
         Event::FirstKeyRegistered(first) => Classed::Key(KeyEvent::First(first)),
         Event::MemberKeyRegistered(registered) => {
-            Classed::Key(KeyEvent::MemberRegistered(registered.into()))
+            Classed::Key(KeyEvent::MemberRegistered(registered))
         }
-        Event::MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked.into())),
+        Event::MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked)),
+        Event::PlainKeyPolicyChanged(changed) => Classed::Key(KeyEvent::PlainKeysSet(changed)),
         Event::HostKeyRegistered(registered) => Classed::Key(KeyEvent::HostRegistered(registered)),
         Event::HostKeyRevoked(revoked) => Classed::Key(KeyEvent::HostRevoked(revoked)),
         Event::MachineKeyRegistered(registered) => {
             Classed::Key(KeyEvent::MachineRegistered(registered))
         }
         Event::MachineKeyRevoked(revoked) => Classed::Key(KeyEvent::MachineRevoked(revoked)),
-        Event::FirstKeySigned(first) => Classed::Key(KeyEvent::FirstSigned(first)),
-        Event::V4MemberKeyRegistered(registered) => {
-            Classed::Key(KeyEvent::MemberRegistered(registered.into()))
+        Event::RoleGranted(granted) => Classed::Role(RoleEvent::Granted(granted)),
+        Event::RoleRemoved(removed) => Classed::Role(RoleEvent::Removed(removed)),
+        Event::HeadWritten(written) => Classed::Head(written),
+        Event::LocalDomainMade(made) => Classed::Domain(DomainEvent::Made(made)),
+        Event::LocalOwnerKeyRegistered(registered) => {
+            Classed::Domain(DomainEvent::Registered(registered))
         }
-        Event::V4MemberKeyRevoked(revoked) => Classed::Key(KeyEvent::MemberRevoked(revoked.into())),
-        Event::PlainKeyPolicyChanged(changed) => Classed::Key(KeyEvent::PlainKeysSet(changed)),
-        Event::V3HostKeyRegistered(signed) => Classed::Key(KeyEvent::HostSigned(signed)),
-        Event::HeadWritten(written) => Classed::Head(HeadEvent::Written(written)),
-        Event::HourlyHeadWritten(hourly) => Classed::Head(HeadEvent::Hourly(hourly)),
-        Event::LocalDomainMade(made) => Classed::Domain(made.into()),
-        Event::LocalOwnerKeyRegistered(registered) => Classed::Domain(registered.into()),
-        Event::LocalOwnerKeyRevoked(revoked) => Classed::Domain(revoked.into()),
-        Event::V4LocalDomainMade(made) => Classed::Domain(made.into()),
-        Event::V4LocalOwnerKeyRegistered(registered) => Classed::Domain(registered.into()),
-        Event::V4LocalOwnerKeyRevoked(revoked) => Classed::Domain(revoked.into()),
+        Event::LocalOwnerKeyRevoked(revoked) => Classed::Domain(DomainEvent::Revoked(revoked)),
         Event::DriveStarted(_)
-        | Event::FirstRoleRegistered(_)
-        | Event::RoleGranted(_)
-        | Event::RoleRemoved(_)
         | Event::DriveAccessGranted(_)
         | Event::DriveAccessRemoved(_)
         | Event::DriveRetired(_)
         | Event::DriveRetirementAsked(_)
-        | Event::LocalDomainJoined(_)
-        | Event::V4RoleGranted(_) => Classed::Nothing,
+        | Event::LocalDomainJoined(_) => Classed::Nothing,
     }
 }
 

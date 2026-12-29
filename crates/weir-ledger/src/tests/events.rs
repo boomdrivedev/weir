@@ -1,6 +1,6 @@
 //! The ledger's events are the published schema's: the Rust that weir's
-//! generator writes from `stores/ledger` of the pinned copy, every version
-//! that it holds, committed in the crate (ledger-teams, "The ledger's
+//! generator writes from `stores/ledger` of the pinned copy, its one version,
+//! committed in the crate (ledger-teams, "The ledger's
 //! events are the published schema's"). The tests read the pinned copy,
 //! and fail outside weir's shell.
 
@@ -29,72 +29,50 @@ fn the_committed_rust() {
 }
 
 #[test]
-fn the_team_events() {
+fn the_ledgers_one_version() {
     let schema = ledger_schema();
     let versions: Vec<u32> = schema
         .versions
         .iter()
         .map(|version| version.number)
         .collect();
-    assert_eq!(versions, vec![1, 2, 3, 4]);
-    let third: Vec<&str> = schema.versions[2]
-        .events
-        .iter()
-        .map(|event| event.name.as_str())
-        .collect();
-    assert_eq!(
-        third,
-        vec![
-            "DriveAccessGranted",
-            "DriveAccessRemoved",
-            "DriveRetired",
-            "DriveRetirementAsked",
-            "HostKeyRegistered",
-            "LocalDomainJoined",
-            "TeamMade",
-            "TeamMemberAdded",
-            "TeamMemberRemoved",
-            "TeamRemoved",
-            "TeamRenamed"
-        ]
-    );
-    assert_eq!(events::VERSIONS, &[1, 2, 3, 4]);
-    for name in third {
-        let full = format!("v3.{name}");
-        assert!(events::NAMES.contains(&full.as_str()), "{full}");
-    }
+    assert_eq!(versions, events::VERSIONS);
+    assert_eq!(events::VERSIONS, &[1]);
 }
 
+/// The ledger holds each event once.
 #[test]
-fn version_4s_events() {
-    let schema = ledger_schema();
-    let fourth = schema
-        .versions
-        .iter()
-        .find(|version| version.number == 4)
-        .expect("the pinned copy holds version 4");
-    let named: Vec<&str> = fourth
-        .events
-        .iter()
-        .map(|event| event.name.as_str())
-        .collect();
+fn the_ledgers_events() {
     assert_eq!(
-        named,
-        [
-            "FirstKeySigned",
-            "LocalDomainMade",
-            "LocalOwnerKeyRegistered",
-            "LocalOwnerKeyRevoked",
-            "MemberKeyRegistered",
-            "MemberKeyRevoked",
-            "PlainKeyPolicyChanged",
-            "RoleGranted"
+        events::NAMES,
+        &[
+            "v1.DriveAccessGranted",
+            "v1.DriveAccessRemoved",
+            "v1.DriveRetired",
+            "v1.DriveRetirementAsked",
+            "v1.DriveStarted",
+            "v1.FirstKeyRegistered",
+            "v1.HeadWritten",
+            "v1.HostKeyRegistered",
+            "v1.HostKeyRevoked",
+            "v1.LocalDomainJoined",
+            "v1.LocalDomainMade",
+            "v1.LocalOwnerKeyRegistered",
+            "v1.LocalOwnerKeyRevoked",
+            "v1.MachineKeyRegistered",
+            "v1.MachineKeyRevoked",
+            "v1.MemberKeyRegistered",
+            "v1.MemberKeyRevoked",
+            "v1.PlainKeyPolicyChanged",
+            "v1.RoleGranted",
+            "v1.RoleRemoved",
+            "v1.TeamMade",
+            "v1.TeamMemberAdded",
+            "v1.TeamMemberRemoved",
+            "v1.TeamRemoved",
+            "v1.TeamRenamed",
         ]
     );
-    for name in named {
-        let full = format!("v4.{name}");
-        assert!(events::NAMES.contains(&full.as_str()), "{full}");
-    }
 }
 
 /// Holds the pin to a set whose every version production speaks: it fails

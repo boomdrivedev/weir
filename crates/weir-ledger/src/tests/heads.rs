@@ -17,7 +17,7 @@ use weir_tree::TreeHash;
 
 use super::log::{host, person, plain, Log};
 use super::{at, held_by, member, runtime, stood, taken_over, words, Scene, STEP};
-use crate::{Act, Counted, Ledger, Principal, StoreHead};
+use crate::{Act, Counted, HeadWriter, Ledger, Principal, StoreHead};
 
 /// The drive of the tests' store, D.
 const DRIVE: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -43,7 +43,7 @@ fn written(drive: &str, host: &str, size: u64) -> Value {
     json!({
         "store": STORE,
         "drive": drive,
-        "host": host,
+        "writtenBy": {"is": "host", "host": host},
         "size": size,
         "root": root(1),
         "checkpoint": checkpoint(size),
@@ -51,11 +51,12 @@ fn written(drive: &str, host: &str, size: u64) -> Value {
     })
 }
 
-/// A `v1.HourlyHeadWritten` of `notes` of D at `size`.
-fn hourly(size: u64) -> Value {
+/// A `v1.HeadWritten` of `notes` of D by the cloud at `size`.
+fn clouds(size: u64) -> Value {
     json!({
         "store": STORE,
         "drive": DRIVE,
+        "writtenBy": {"is": "cloud"},
         "size": size,
         "root": root(2),
         "checkpoint": checkpoint(size),
@@ -74,7 +75,7 @@ fn act(number: u64) -> Act {
 }
 
 /// The ledger of "A store's two heads": a `v1.HeadWritten` of `notes` of D
-/// at size 4 at entry 3 and a `v1.HourlyHeadWritten` of it at size 9 at
+/// at size 4 at entry 3 and one of it by the cloud at size 9 at
 /// entry 5, with events of no key and no head between them.
 fn two_heads() -> Log {
     let mut log = Log::new();
@@ -82,7 +83,7 @@ fn two_heads() -> Log {
     log.nothing();
     assert_eq!(log.push("v1.HeadWritten", written(DRIVE, &host(1), 4)), 3);
     log.nothing();
-    assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+    assert_eq!(log.push("v1.HeadWritten", clouds(9)), 5);
     log
 }
 
@@ -98,7 +99,7 @@ fn a_stores_two_heads() {
                     entry: 3,
                     store: STORE.to_string(),
                     drive: DRIVE.to_string(),
-                    host: Some(host(1)),
+                    writer: HeadWriter::Host(host(1)),
                     size: 4,
                     root: root(1),
                     checkpoint: checkpoint(4),
@@ -107,7 +108,7 @@ fn a_stores_two_heads() {
                     entry: 5,
                     store: STORE.to_string(),
                     drive: DRIVE.to_string(),
-                    host: None,
+                    writer: HeadWriter::Cloud,
                     size: 9,
                     root: root(2),
                     checkpoint: checkpoint(9),
@@ -118,27 +119,27 @@ fn a_stores_two_heads() {
     });
 }
 
-/// A `v1.HourlyHeadWritten` of `notes` of D at `size`, whose checkpoint
+/// A `v1.HeadWritten` of `notes` of D by the cloud at `size`, whose checkpoint
 /// `seed` signed.
-fn hourly_by(size: u64, seed: [u8; 32]) -> (&'static str, Value) {
-    let mut head = hourly(size);
+fn clouds_by(size: u64, seed: [u8; 32]) -> (&'static str, Value) {
+    let mut head = clouds(size);
     let origin = format!("example.dev/Notes/{STORE}_{DRIVE}");
     head["checkpoint"] = json!(head_note(&origin, size, TreeHash([2; 32]), seed));
-    ("v1.HourlyHeadWritten", head)
+    ("v1.HeadWritten", head)
 }
 
 /// The ledger's own order says where the earlier key stops: its head over
-/// the entries before the later key's first hourly head is taken, and its
+/// the entries before the later key's first head is taken, and its
 /// head over that entry is not.
 #[test]
-fn a_ledger_head_by_an_earlier_key_after_an_hourly_head_by_the_later() {
+fn a_ledger_head_by_an_earlier_key_after_a_head_by_the_later() {
     runtime().block_on(async {
         let scene = Scene::new().await;
         scene.cloud.serve_keys_of(&[OTHER_SEED, SEED]);
         scene.write(vec![
-            hourly_by(1, SEED),
-            hourly_by(2, SEED),
-            hourly_by(3, OTHER_SEED),
+            clouds_by(1, SEED),
+            clouds_by(2, SEED),
+            clouds_by(3, OTHER_SEED),
         ]);
         scene.holds(3).await;
         scene.cloud.head_at(Some(2));
@@ -281,6 +282,12 @@ fn a_hosts_own_store() {
             host: host(1),
             ..on_another_host
         };
+        let by_the_cloud = StoreHead {
+            writer: HeadWriter::Cloud,
+            ..ledger.heads()[0].clone()
+        };
+        assert!(ledger.heads()[0].reaches(&on_its_host));
+        assert!(!by_the_cloud.reaches(&on_its_host));
         assert_eq!(
             held_by(&ledger, &on_its_host).value.map(|head| head.entry),
             Some(2)
@@ -296,7 +303,7 @@ fn m1() -> Principal {
 
 /// The ledger of a member's first key K at entry 1 and a later key B at
 /// entry 2, with K revoked by B's signature at the entry `revoked`, and
-/// the `v1.HourlyHeadWritten` of `notes` of D at size 9 at entry 5, events
+/// the head of `notes` of D by the cloud at size 9 at entry 5, events
 /// of no key filling the other entries; and K.
 fn revoked_at(revoked: u64) -> (Log, SoftKey) {
     let (k, b) = (person(1), person(2));
@@ -307,7 +314,7 @@ fn revoked_at(revoked: u64) -> (Log, SoftKey) {
         if entry == revoked {
             log.revoke_member_key(&member(1), &k, &b);
         } else if entry == 5 {
-            log.push("v1.HourlyHeadWritten", hourly(9));
+            log.push("v1.HeadWritten", clouds(9));
         } else {
             log.nothing();
         }
@@ -348,7 +355,7 @@ fn a_key_that_the_member_never_held() {
         log.first_key(&member(2), &k);
         log.nothing();
         log.nothing();
-        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+        assert_eq!(log.push("v1.HeadWritten", clouds(9)), 5);
         let scene = log.taken().await;
         let counted = stood(&scene.ledger(), &k.public_key(), &m1(), &act(7));
         assert_eq!(counted.value, Counted::NeverHeld);
@@ -388,7 +395,7 @@ fn with_plain_key() -> Log {
     let mut log = Log::new();
     log.first_key(&member(1), &a);
     log.plain_keys("allowed", &member(1), &a);
-    assert_eq!(log.member_key_v4(&member(1), &plain(2), &a), 3);
+    assert_eq!(log.member_key(&member(1), &plain(2), &a), 3);
     log
 }
 
@@ -398,7 +405,7 @@ fn plain_keys_forbidden_before_the_head() {
         let (a, p) = (person(1), plain(2));
         let mut log = with_plain_key();
         assert_eq!(log.plain_keys("forbidden", &member(1), &a), 4);
-        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+        assert_eq!(log.push("v1.HeadWritten", clouds(9)), 5);
         let scene = log.taken().await;
         let ledger = scene.ledger();
         let counted = |key: &SoftKey| stood(&ledger, &key.public_key(), &m1(), &act(7)).value;
@@ -413,7 +420,7 @@ fn plain_keys_forbidden_after_the_head() {
     runtime().block_on(async {
         let mut log = with_plain_key();
         log.nothing();
-        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 5);
+        assert_eq!(log.push("v1.HeadWritten", clouds(9)), 5);
         assert_eq!(log.plain_keys("forbidden", &member(1), &person(1)), 6);
         let scene = log.taken().await;
         let counted = stood(&scene.ledger(), &plain(2).public_key(), &m1(), &act(7));
@@ -429,7 +436,7 @@ fn a_machines_plain_key_and_a_ledger_with_no_setting() {
         let mut log = Log::new();
         log.first_key(&member(1), &a);
         log.machine_key("deploy", &d, 1, &member(1), &a);
-        assert_eq!(log.push("v1.HourlyHeadWritten", hourly(9)), 3);
+        assert_eq!(log.push("v1.HeadWritten", clouds(9)), 3);
         let scene = log.taken().await;
         let deploy = Principal::Machine("deploy".to_string());
         let counted = stood(&scene.ledger(), &d.public_key(), &deploy, &act(7));

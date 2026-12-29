@@ -10,7 +10,7 @@ use ssh_key::PublicKey;
 use super::keys::{data, fault_at, m, refusal, standing};
 use super::log::{host, line, message, person, plain, Log, NAMESPACE, SETTINGS};
 use super::{member, runtime, PREVIOUS};
-use crate::events::v4;
+use crate::events::v1;
 use crate::keys::plain_keys_message;
 use crate::{At, Fault, Part, PlainKeys, Principal};
 
@@ -28,7 +28,7 @@ fn allowed() -> Log {
 /// at entry 3.
 fn with_plain_key() -> Log {
     let mut log = allowed();
-    assert_eq!(log.member_key_v4(&member(1), &plain(2), &person(1)), 3);
+    assert_eq!(log.member_key(&member(1), &plain(2), &person(1)), 3);
     log
 }
 
@@ -81,8 +81,8 @@ fn a_setting_that_names_a_wrong_previous() {
             let mut log = allowed();
             let last = log.last(SETTINGS);
             let args = log.plain_keys_args("forbidden", named, &member(1), &person(1));
-            log.push_key(SETTINGS, "v4.PlainKeyPolicyChanged", args);
-            let (why, words) = fault_at(&refusal(&log).await, 3, "v4.PlainKeyPolicyChanged");
+            log.push_key(SETTINGS, "v1.PlainKeyPolicyChanged", args);
+            let (why, words) = fault_at(&refusal(&log).await, 3, "v1.PlainKeyPolicyChanged");
             assert_eq!(
                 why,
                 Fault::Setting {
@@ -107,8 +107,8 @@ fn a_setting_signed_over_another_setting() {
         log.first_key(&member(1), &a);
         let mut args = log.plain_keys_args("forbidden", None, &member(1), &a);
         args["setting"] = Value::from("allowed");
-        log.push_key(SETTINGS, "v4.PlainKeyPolicyChanged", args);
-        let (why, words) = fault_at(&refusal(&log).await, 2, "v4.PlainKeyPolicyChanged");
+        log.push_key(SETTINGS, "v1.PlainKeyPolicyChanged", args);
+        let (why, words) = fault_at(&refusal(&log).await, 2, "v1.PlainKeyPolicyChanged");
         assert!(
             matches!(&why, Fault::Signature { part: Part::Signature, signer, .. } if *signer == member(1)),
             "{why:?}"
@@ -120,12 +120,12 @@ fn a_setting_signed_over_another_setting() {
 #[test]
 fn the_settings_message() {
     let domain = format!("sha256:{}", "d".repeat(64));
-    let setting = |previous: Option<&str>| v4::PlainKeyPolicyChanged {
+    let setting = |previous: Option<&str>| v1::PlainKeyPolicyChanged {
         at: super::at("09:30"),
-        by: v4::Member(member(1)),
-        previous: previous.map(|previous| v4::Digest(previous.to_string())),
-        setting: v4::PlainKeyPolicyChangedSetting::Allowed,
-        signature: v4::Sshsig(String::new()),
+        by: v1::Member(member(1)),
+        previous: previous.map(|previous| v1::Digest(previous.to_string())),
+        setting: v1::PlainKeyPolicyChangedSetting::Allowed,
+        signature: v1::Sshsig(String::new()),
     };
     let lines = |previous: &str| {
         message(&[
@@ -150,7 +150,7 @@ fn a_plain_key_registered_while_allowed() {
         let (a, p) = (person(1), plain(2));
         let mut log = with_plain_key();
         assert_eq!(log.plain_keys("forbidden", &member(1), &a), 4);
-        assert_eq!(log.revoke_member_key_v4(&member(1), &p, &a), 5);
+        assert_eq!(log.revoke_member_key(&member(1), &p, &a), 5);
         let scene = log.taken().await;
         let ledger = scene.ledger();
         let (a, p) = (data(&a.public_key()), data(&p.public_key()));
@@ -166,7 +166,7 @@ fn a_plain_key_registered_while_allowed() {
 /// registration of `m1`'s plain key of the seed 2 that the setting at
 /// `entry` forbids, and that its words hold `named`.
 async fn assert_forbidden(log: &Log, number: i64, entry: Option<u64>, named: &str) {
-    let (why, words) = fault_at(&refusal(log).await, number, "v4.MemberKeyRegistered");
+    let (why, words) = fault_at(&refusal(log).await, number, "v1.MemberKeyRegistered");
     let key = line(&plain(2));
     assert_eq!(
         why,
@@ -187,7 +187,7 @@ fn a_plain_key_registered_with_no_setting() {
         let a = person(1);
         let mut log = Log::new();
         log.first_key(&member(1), &a);
-        assert_eq!(log.member_key_v4(&member(1), &plain(2), &a), 2);
+        assert_eq!(log.member_key(&member(1), &plain(2), &a), 2);
         assert_forbidden(&log, 2, None, "no entry allows plain keys").await;
     });
 }
@@ -198,7 +198,7 @@ fn a_plain_key_registered_after_an_entry_that_forbids_it() {
         let a = person(1);
         let mut log = allowed();
         assert_eq!(log.plain_keys("forbidden", &member(1), &a), 3);
-        assert_eq!(log.member_key_v4(&member(1), &plain(2), &a), 4);
+        assert_eq!(log.member_key(&member(1), &plain(2), &a), 4);
         assert_forbidden(&log, 4, Some(3), "entry 3 forbids plain keys").await;
     });
 }
@@ -210,7 +210,7 @@ fn a_machines_plain_key_where_plain_keys_are_forbidden() {
         let mut log = Log::new();
         log.first_key(&member(1), &a);
         log.machine_key("deploy", &d, 1, &member(1), &a);
-        log.host_key(&host(1), &line(&h));
+        log.host_key(&host(1), 3);
         let scene = log.taken().await;
         let ledger = scene.ledger();
         for (principal, key, entry) in [
@@ -242,8 +242,8 @@ async fn assert_untouched(log: &Log, event: &str) {
 fn a_plain_key_signs_a_later_key() {
     runtime().block_on(async {
         let mut log = with_plain_key();
-        log.member_key_v4(&member(1), &person(3), &plain(2));
-        assert_untouched(&log, "v4.MemberKeyRegistered").await;
+        log.member_key(&member(1), &person(3), &plain(2));
+        assert_untouched(&log, "v1.MemberKeyRegistered").await;
     });
 }
 
@@ -252,7 +252,7 @@ fn a_plain_key_signs_the_setting() {
     runtime().block_on(async {
         let mut log = with_plain_key();
         log.plain_keys("forbidden", &member(1), &plain(2));
-        assert_untouched(&log, "v4.PlainKeyPolicyChanged").await;
+        assert_untouched(&log, "v1.PlainKeyPolicyChanged").await;
     });
 }
 
@@ -264,8 +264,8 @@ fn a_plain_keys_possession_that_fails() {
         let mut args = log.member_key_args(&member(1), &p, &a);
         let holds = message(&["timber-key/1", "holds", &member(1), &line(&p)]);
         args["possession"] = Value::from(a.sign(NAMESPACE, &holds));
-        log.push_key(&member(1), "v4.MemberKeyRegistered", args);
-        let (why, words) = fault_at(&refusal(&log).await, 3, "v4.MemberKeyRegistered");
+        log.push_key(&member(1), "v1.MemberKeyRegistered", args);
+        let (why, words) = fault_at(&refusal(&log).await, 3, "v1.MemberKeyRegistered");
         assert!(
             matches!(
                 &why,

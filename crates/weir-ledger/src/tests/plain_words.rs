@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use super::local::first;
 use super::log::plain;
 use super::words;
-use crate::{Fault, HeadFault, Known, Ledger, LogEntry, StoreHead, Uncounted, Unread};
+use crate::{Fault, HeadFault, HeadWriter, Known, Ledger, LogEntry, StoreHead, Uncounted, Unread};
 
 /// A name that clears a terminal, ends its line and turns the text after it.
 const STEERS: &str = "v9.Note\u{1b}[2J\r\n\u{9b}1m\u{2028}\u{202e}Written";
@@ -36,7 +36,7 @@ fn the_words_of_an_entry_steer_no_terminal() {
     let read = |entries| Ledger::read_entries(entries, &Known::Nothing, &words());
     let a = plain(1);
     let ledger = read(vec![
-        entry(1, "v4.LocalDomainMade", first(&a, &a)),
+        entry(1, "v1.LocalDomainMade", first(&a, &a)),
         entry(2, STEERS, json!({})),
     ])
     .expect("the read stops before entry 2");
@@ -56,7 +56,7 @@ fn the_words_of_an_entry_steer_no_terminal() {
     shown(&why.to_string());
     let unread = Unread::Entry {
         number: 2,
-        event: "v4.LocalOwnerKeyRegistered".to_string(),
+        event: "v1.LocalOwnerKeyRegistered".to_string(),
         why,
     };
     shown(&unread.to_string());
@@ -73,7 +73,7 @@ fn the_words_of_a_head_that_counts_for_nothing_steer_no_terminal() {
         entry: 3,
         store: "notes".to_string(),
         drive: "d1".to_string(),
-        host: None,
+        writer: HeadWriter::Cloud,
         size: 1,
         root: String::new(),
         checkpoint: STEERS.to_string(),

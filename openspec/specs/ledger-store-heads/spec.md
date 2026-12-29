@@ -7,11 +7,11 @@ Each store's signed heads, as the ledger orders them: an account's under the cop
 
 ### Requirement: The read gives each store's heads as the ledger holds them
 
-weir SHALL read each `v1.HeadWritten` and `v1.HourlyHeadWritten` under the last head taken as a store's head, with its entry, store, drive, size, root and checkpoint, and with its host where the event names one, each as the ledger holds it. weir SHALL read no store's tree, and check no checkpoint's signature in an account's ledger. In a computer's own ledger, the heads that the read gives SHALL be those that `ledger-local` counts, and the other requirements here SHALL hold of those alone.
+weir SHALL read each `v1.HeadWritten` under the last head taken as a store's head, with its entry, store, drive, size, root and checkpoint, and with its writer, the cloud or a host, as `writtenBy` says, each as the ledger holds it. weir SHALL read no store's tree, and check no checkpoint's signature in an account's ledger. In a computer's own ledger, the heads that the read gives SHALL be those that `ledger-local` counts, and the other requirements here SHALL hold of those alone.
 
 #### Scenario: A store's two heads
-- **WHEN** the fake cloud writes a `v1.HeadWritten` of `notes` of the drive D at size 4 at entry 3 and a `v1.HourlyHeadWritten` of it at size 9 at entry 5, each with a checkpoint that no key signed, and the copy takes the head at size 5
-- **THEN** the read gives both heads, each with its entry, size, root and checkpoint as written, and refuses neither
+- **WHEN** the fake cloud writes a `v1.HeadWritten` of `notes` of the drive D by the host H1 at size 4 at entry 3 and one by the cloud at size 9 at entry 5, each with a checkpoint that no key signed, and the copy takes the head at size 5
+- **THEN** the read gives both heads, each with its entry, writer, size, root and checkpoint as written, and refuses neither
 
 ### Requirement: The first head that holds an act
 
