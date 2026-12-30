@@ -13,9 +13,7 @@ systems = ["macos-arm64"]
 [branches."bolt/*"]
 require = [
   "#check-static",
-  # A bolt's slow tests run elsewhere before it goes to main, and main still
-  # asks for them.
-  # "#check-fast",
+  "#check-fast",
   "#check-openspec",
   "weir:dist-x86_64-linux",
   "weir:dist-aarch64-linux",
@@ -29,7 +27,9 @@ flaky = "fail"
 timeout = "20m"
 remote = "origin"
 
+# A bolt's tests run at GitHub, in devenv's shell. main's run on deneb.
 [branches."bolt/*".systems_for]
+"#check-fast" = ["linux-x64"]
 "weir:dist-x86_64-linux" = ["linux-x64"]
 "weir:dist-aarch64-linux" = ["linux-arm64"]
 "weir:dist-aarch64-darwin" = ["pool-macos-arm64"]
@@ -79,9 +79,17 @@ signer = "forge"
 runners = { pool-macos-arm64 = "macos-15", linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
 setup = "proto"
 
+# The tests read tools and schemas that only devenv.nix pins, so their machines
+# have devenv, and the archives' machines install no Nix.
+[pools.forge-devenv]
+github = { workflow = ".github/workflows/sluice.yml", action = "b82aaa5baf80ff032b1fff0ff209e8b90b35089d" } # sluice-03e7f72
+signer = "forge"
+runners = { linux-x64 = "ubuntu-24.04" }
+setup = "devenv"
+
 [place]
 "#check-static" = ["hosts"]
-"#check-fast" = ["hosts"]
+"#check-fast" = ["hosts", "forge-devenv"]
 "#check-openspec" = ["hosts"]
 "weir:dist-x86_64-linux" = ["forge"]
 "weir:dist-aarch64-linux" = ["forge"]
