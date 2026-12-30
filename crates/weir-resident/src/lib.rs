@@ -189,6 +189,11 @@
 //!   a resident that builds its own from its first store
 //!   (a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
+//! - **An event that its type does not read** ([`passing`]): a tool
+//!   registers each event of its store's schema by [`materialize!`], so that
+//!   one with a missing or mistyped field writes no row and shuts no store,
+//!   and the open store names each event of its log that its version does not
+//!   take (no-event-stops-a-stores-tables).
 //! - **A store that closed by itself** ([`closed`]): where LiveStore shuts a
 //!   store, as where a materializer fails, weir shuts it too, writes one line
 //!   with the cause, and ends that store's turns and requests with it. The
@@ -245,6 +250,7 @@ pub mod hosts;
 pub mod kit;
 pub mod ledger_head;
 pub mod log;
+pub mod passing;
 pub mod queues;
 pub mod registry;
 pub mod registry_statement;

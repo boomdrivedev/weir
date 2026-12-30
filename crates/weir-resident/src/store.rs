@@ -712,6 +712,20 @@ pub struct Logged {
     pub args: Value,
 }
 
+/// An event of a store's log that its version does not take, as
+/// [`OpenStore::not_taken`] names it. It holds no argument of the event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotTaken {
+    /// The event's number in the store's log, LiveStore's global sequence
+    /// number.
+    pub number: i64,
+    /// The event's name, `v<N>.<Name>`.
+    pub name: String,
+    /// Why its version does not take it: each place that fails, with the
+    /// keyword that it fails.
+    pub why: Refused,
+}
+
 /// Why a store did not give the events of its log. Each variant names the
 /// store.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -785,7 +799,9 @@ pub struct Opening {
     /// a-store-syncs-with-its-object-while-host-toml-names-its-drive).
     pub drive: String,
     /// The store's schema in LiveStore's form, not yet built: its events,
-    /// its tables and each event's materializer. weir adds the table
+    /// its tables and each event's materializer, registered by
+    /// [`materialize!`](crate::materialize!), so that an event that its type
+    /// does not read shuts no store. weir adds the table
     /// [`BUILD_TABLE`] to it at the opening, and builds it
     /// (a-copy-names-its-build-by-the-default-of-an-empty-build-table).
     pub schema: SchemaBuilder,
@@ -2245,6 +2261,33 @@ impl OpenStore {
                 return Ok(read);
             }
         }
+    }
+
+    /// Each event of the store's log that the cloud speaks for the store and
+    /// whose version does not take its arguments, in the log's order, with
+    /// why, so that a tool can show it (no-event-stops-a-stores-tables). A
+    /// property that the version lacks is no fault
+    /// (a-reader-ignores-properties-its-pinned-set-lacks). An event with a
+    /// field missing or of another type wrote no row, where its tool
+    /// registered it by [`materialize!`](crate::materialize!). One that only
+    /// fails a limit, such as a pattern, is named too, though its type reads
+    /// it and its materializer got it.
+    ///
+    /// It reads the log as [`OpenStore::events`] does, by the store's own
+    /// checkers, and is refused as that is.
+    pub fn not_taken(&self) -> Result<Vec<NotTaken>, ReadError> {
+        let judged = self.events(self.spoken.names)?.into_iter();
+        Ok(judged
+            .filter_map(|event| {
+                let checker = self.checkers.checker(&event.name);
+                let why = checker.and_then(|by| by.read(event.args)).err()?;
+                Some(NotTaken {
+                    number: event.number,
+                    name: event.name,
+                    why,
+                })
+            })
+            .collect())
     }
 
     /// Takes the head of the account's ledger copy that this store is: the

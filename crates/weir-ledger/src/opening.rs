@@ -6,11 +6,10 @@
 //! the opening its `host.toml` where it has one, and opens it through
 //! `weir_resident::store::open`.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
-use livestore_schema::{value_schema, Event, EventDef, MaterializeError, Schema, SchemaBuilder};
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use livestore_schema::{Event, MaterializeError, Schema, SchemaBuilder};
+use serde::Deserialize as _;
 use serde_json::Value;
 use weir_resident::check::{Fault, Fields, OwnCheck, Spoken};
 use weir_resident::store::{Build, Folders, Opening};
@@ -166,49 +165,19 @@ pub fn spoken() -> Spoken {
     }
 }
 
-/// `$builder` with each `$event` and a materializer that writes nothing and
-/// reads none of the event's arguments. LiveStore reads the arguments as the
-/// event's type before it calls a materializer, and shuts the store where they
-/// are not of it. So each event is registered here with its own name and its
-/// own schema, over arguments of any form.
+/// `$builder` with each `$event` and a materializer that writes nothing,
+/// registered by weir-resident's `materialize!`, so that an event whose
+/// arguments its version does not take shuts no copy.
 macro_rules! each_writes_nothing {
     ($builder:expr, $($event:ident),+ $(,)?) => {{
         let builder: SchemaBuilder = $builder;
         $(
-            let builder = {
-                /// The event's arguments as the log holds them.
-                #[derive(Serialize, Deserialize)]
-                #[serde(transparent)]
-                struct AsHeld(Value);
-
-                impl Event for AsHeld {
-                    const NAME: &'static str = <v1::$event as Event>::NAME;
-
-                    fn def() -> &'static EventDef<Self> {
-                        static DEF: LazyLock<EventDef<AsHeld>> =
-                            LazyLock::new(as_held::<v1::$event, AsHeld>);
-                        &DEF
-                    }
-                }
-
-                builder.materialize::<AsHeld, _>(|_, _| Ok::<(), MaterializeError>(()))
-            };
+            let builder = weir_resident::materialize!(builder, v1::$event, |_, _| {
+                Ok::<(), MaterializeError>(())
+            });
         )+
         builder
     }};
-}
-
-/// The definition of the event `E`, its name, its schema and so the schema's
-/// hash that LiveStore keeps beside each event, over the arguments `A`.
-fn as_held<E: Event, A: Serialize + DeserializeOwned>() -> EventDef<A> {
-    let of = E::def();
-    EventDef::__derive(
-        E::NAME,
-        of.client_only,
-        of.schema.clone().unwrap_or_else(value_schema::any),
-        None,
-        &[],
-    )
 }
 
 /// The copy's LiveStore schema, not yet built: each event of the ledger's
