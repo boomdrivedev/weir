@@ -71,6 +71,12 @@ impl Scene {
     /// variables and an inherited file, until its resident says what it
     /// holds. The resident serves `serves`.
     fn new(serves: Serves) -> Scene {
+        Scene::with(serves, |_, _| ())
+    }
+
+    /// [`Scene::new`], with the waker's command and the scratch folder given
+    /// to `more` before the waker starts.
+    fn with(serves: Serves, more: impl FnOnce(&mut Command, &Path)) -> Scene {
         let folder = tempfile::tempdir().unwrap();
         let at = folder.path();
         std::fs::create_dir(at.join("home")).unwrap();
@@ -90,6 +96,7 @@ impl Scene {
         if serves == Serves::Run {
             waker.env(SEALED, "yes");
         }
+        more(&mut waker, at);
         // SAFETY: the hook calls only setsid and dup2, each safe between a
         // fork and an exec. The file lives until the waker has started.
         unsafe {
@@ -171,8 +178,58 @@ fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
     assert_eq!(getpgid(Some(pid)), Ok(pid), "its group is not its own");
     assert!(scene.read("state/log").contains("the resident's own line"));
 
+    let by = scene.read("by");
+    match by.strip_prefix("in the scope ") {
+        Some(unit) => {
+            let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).unwrap();
+            assert!(cgroup.trim_end().ends_with(unit), "{cgroup}");
+        }
+        None if cfg!(target_os = "linux") => assert!(by.contains("with no scope"), "{by}"),
+        None => assert_eq!(by, "in a session of its own"),
+    }
+
     scene.end_waker();
     assert!(runs(scene.resident), "the resident ended with its waker");
+    assert!(scene.answers(), "the resident answers no more");
+    scene.stop();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_resident_starts_with_no_scope_where_no_service_manager_runs() {
+    let mut scene = Scene::with(Serves::Computer, |waker, folder| {
+        let runtime = folder.join("runtime");
+        std::fs::create_dir(&runtime).unwrap();
+        waker.env("XDG_RUNTIME_DIR", runtime);
+    });
+    assert!(
+        scene
+            .read("by")
+            .ends_with("no service manager of the user runs"),
+        "{}",
+        scene.read("by")
+    );
+    scene.end_waker();
+    assert!(scene.answers(), "the resident answers no more");
+    scene.stop();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_resident_starts_with_no_scope_where_the_service_manager_gives_none() {
+    let mut scene = Scene::with(Serves::Computer, |waker, folder| {
+        // A manager's socket that no manager answers on.
+        let runtime = folder.join("runtime");
+        std::fs::create_dir_all(runtime.join("systemd")).unwrap();
+        File::create(runtime.join("systemd/private")).unwrap();
+        waker.env("XDG_RUNTIME_DIR", runtime);
+    });
+    assert!(
+        scene.read("by").contains("with no scope"),
+        "{}",
+        scene.read("by")
+    );
+    scene.end_waker();
     assert!(scene.answers(), "the resident answers no more");
     scene.stop();
 }
@@ -187,6 +244,7 @@ fn a_resident_of_a_run_keeps_all_of_the_run() {
             home(scene.folder.path()).display()
         )
     );
+    assert_eq!(scene.read("by"), "in the run that woke it");
     let pid = Pid::from_raw(scene.resident as i32);
     let waker = Pid::from_raw(scene.waker.id() as i32);
     assert_eq!(getsid(Some(pid)), Ok(waker), "it left the run's session");
@@ -213,6 +271,7 @@ fn a_waker() {
         },
     })
     .unwrap();
+    std::fs::write(folder.join("by"), woken.held().to_string()).unwrap();
     std::fs::write(folder.join("woken.part"), woken.pid().to_string()).unwrap();
     std::fs::rename(folder.join("woken.part"), folder.join("woken")).unwrap();
     std::thread::sleep(kit::LIMIT);

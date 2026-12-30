@@ -25,6 +25,22 @@ weir SHALL start a resident of the whole computer in a session of its own, in th
 - **WHEN** a command wakes a resident, and the command's group and session are killed
 - **THEN** the resident runs on and answers
 
+### Requirement: A resident of the computer has a scope of its own on Linux
+
+On Linux, where the user's service manager runs, weir SHALL start a resident of the whole computer in a scope of its own, waiting at most 5 seconds for it. Where no such manager runs, or it gives no scope, weir SHALL start the resident without one, and the wake's answer SHALL say so and why.
+
+#### Scenario: A service manager that runs
+- **WHEN** a command on Linux wakes a resident, and the user's service manager runs
+- **THEN** the resident's cgroup is the scope that the answer names
+
+#### Scenario: No service manager
+- **WHEN** a command on Linux wakes a resident, and no service manager of the user runs
+- **THEN** the resident runs in a session of its own, and the answer says that no service manager of the user runs
+
+#### Scenario: A service manager that gives no scope
+- **WHEN** a command on Linux wakes a resident, and the user's service manager does not answer
+- **THEN** the resident runs in a session of its own, and the answer says that it has no scope and why
+
 ### Requirement: A resident of a run keeps all of the run
 
 A tool SHALL say with each wake whether the resident serves the whole computer or one run, and weir SHALL NOT guess it from a path. weir SHALL give a resident of a run the run's whole environment, and leave it in the run's session with the files that the run holds open, in a process group of its own.

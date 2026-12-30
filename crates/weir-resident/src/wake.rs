@@ -9,6 +9,11 @@
 //! of a check or of an agent never comes along, and the resident neither
 //! ends with that run nor lives on with its keys.
 //!
+//! On Linux a cgroup holds a process whatever its session and environment,
+//! so there the resident starts in a scope of its own of the user's service
+//! manager. Where none runs, or it gives no scope, the resident starts
+//! without, and the answer says so ([`Held`]).
+//!
 //! A resident that serves a run's own sealed home or scratch belongs to
 //! that run, and its caller says so ([`Serves::Run`]): it keeps the run's
 //! whole environment, session and files, so that whatever ends the run
@@ -19,6 +24,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
+use std::fmt;
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::fd::RawFd;
@@ -26,6 +32,7 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::{Duration, Instant};
 
 /// The variables that any resident needs, each given where the waker has it:
 /// the home, the user, the path, the language, the temporary folder and the
@@ -56,6 +63,16 @@ const ANY: &[&str] = &[
 
 /// What macOS itself gives each process of a user: the encoding of its text.
 const MACOS: &str = "__CF_USER_TEXT_ENCODING";
+
+/// The variable of the folder where the user's service manager answers.
+const RUNTIME: &str = "XDG_RUNTIME_DIR";
+
+/// How long a wake waits for the service manager to take the resident into
+/// its scope.
+const SCOPE: Duration = Duration::from_secs(5);
+
+/// The pause between two looks at whether it has.
+const LOOK: Duration = Duration::from_millis(10);
 
 /// What a resident serves, which says whose it is. The caller says it, and
 /// weir guesses it from no path.
@@ -94,12 +111,49 @@ pub struct Wake<'a> {
 #[derive(Debug)]
 pub struct Woken {
     child: Child,
+    held: Held,
+}
+
+/// What a woken resident runs in, apart from its waker or with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Held {
+    /// The run that woke it, whose resident it is.
+    Run,
+    /// A session of its own, on a system with no cgroups.
+    Session,
+    /// A session of its own in the scope of this name, on Linux.
+    Scope(String),
+    /// A session of its own on Linux, in the cgroup of its waker, for the
+    /// reason given: what ends that cgroup ends the resident.
+    NoScope(String),
+}
+
+impl fmt::Display for Held {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Held::Run => f.write_str("in the run that woke it"),
+            Held::Session => f.write_str("in a session of its own"),
+            Held::Scope(unit) => write!(f, "in the scope {unit}"),
+            Held::NoScope(why) => {
+                write!(
+                    f,
+                    "in a session of its own, with no scope of its own: {why}"
+                )
+            }
+        }
+    }
 }
 
 impl Woken {
     /// The resident's process id.
     pub fn pid(&self) -> u32 {
         self.child.id()
+    }
+
+    /// What the resident runs in. A tool tells its user of a
+    /// [`Held::NoScope`].
+    pub fn held(&self) -> &Held {
+        &self.held
     }
 
     /// How the resident ended, where it has: none while it runs. A waker
@@ -111,7 +165,7 @@ impl Woken {
 }
 
 /// Wakes the resident `wake` and returns once its program has started,
-/// waiting for no answer of it. The resident starts in the home folder, or
+/// waiting for no answer of it, and on Linux at most 5 seconds for its scope. The resident starts in the home folder, or
 /// in its state folder where there is no home folder.
 ///
 /// Fails, naming the path, where the program is not a file by its whole path,
@@ -128,10 +182,87 @@ pub fn wake(wake: &Wake) -> io::Result<Woken> {
         Serves::Run => std::env::vars_os().collect(),
     };
     let log = opened(&wake.state.join(wake.log))?;
+    let held = match wake.serves {
+        Serves::Run => Held::Run,
+        Serves::Computer if cfg!(target_os = "linux") => match scoped(wake, &given, &log) {
+            Ok((child, unit)) => {
+                let held = Held::Scope(unit);
+                return Ok(Woken { child, held });
+            }
+            Err(why) => Held::NoScope(why),
+        },
+        Serves::Computer => Held::Session,
+    };
     let mut command = Command::new(wake.program);
     command.args(wake.args);
-    let child = started(command, wake, &given, &log)?;
-    Ok(Woken { child })
+    let child =
+        started(command, wake, &given, &log).map_err(|error| unwoken(wake.program, error))?;
+    Ok(Woken { child, held })
+}
+
+/// Starts the resident `wake` in a new scope of the user's service manager,
+/// and gives it with the scope's name once it is in the scope, or the words
+/// of why it is in none, with nothing left running. `systemd-run` has the
+/// manager put its own process in the scope and then becomes the resident's
+/// program, so the resident has the number of the process started here.
+fn scoped(
+    wake: &Wake,
+    given: &BTreeMap<OsString, OsString>,
+    log: &File,
+) -> Result<(Child, String), String> {
+    let runtime = match given.get(OsStr::new(RUNTIME)) {
+        Some(folder) => PathBuf::from(folder),
+        None => PathBuf::from(format!("/run/user/{}", nix::unistd::getuid())),
+    };
+    if !runtime.join("systemd/private").exists() {
+        return Err("no service manager of the user runs".to_string());
+    }
+    let mut given = given.clone();
+    given.insert(RUNTIME.into(), runtime.into());
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
+    let unit = format!("weir-resident-{:016x}.scope", u64::from_ne_bytes(random));
+    let mut command = Command::new("systemd-run");
+    command
+        .args(["--user", "--scope", "--quiet", "--collect", "--unit", &unit])
+        .arg("--")
+        .arg(wake.program)
+        .args(wake.args);
+    let mut child = started(command, wake, &given, log)
+        .map_err(|error| format!("systemd-run did not start: {error}"))?;
+    let cgroup = format!("/proc/{}/cgroup", child.id());
+    let until = Instant::now() + SCOPE;
+    loop {
+        if std::fs::read_to_string(&cgroup).is_ok_and(|cgroup| in_scope(&cgroup, &unit)) {
+            return Ok((child, unit));
+        }
+        match child.try_wait() {
+            Ok(None) if Instant::now() < until => std::thread::sleep(LOOK),
+            Ok(Some(status)) => {
+                return Err(format!(
+                    "systemd-run ended with no scope, {status}, and the log holds its words"
+                ))
+            }
+            Ok(None) | Err(_) => {
+                // The process is this one's own child, not yet waited on, so
+                // its number is still its own.
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "the service manager gave no scope within {}s",
+                    SCOPE.as_secs()
+                ));
+            }
+        }
+    }
+}
+
+/// Whether `cgroup`, a process's file of that name in `/proc`, says that the
+/// process is in the scope `unit` itself.
+pub(crate) fn in_scope(cgroup: &str, unit: &str) -> bool {
+    cgroup
+        .lines()
+        .any(|line| line.rsplit_once('/').is_some_and(|(_, last)| last == unit))
 }
 
 /// Starts `command` as the resident `wake`, with the variables `given`
@@ -153,7 +284,7 @@ fn started(
         .stderr(log.try_clone()?);
     if wake.serves == Serves::Run {
         command.process_group(0);
-        return spawned(command, wake);
+        return command.spawn();
     }
     let files = open_files();
     // SAFETY: the hook calls only setsid and fcntl, each safe between a
@@ -168,14 +299,7 @@ fn started(
             Ok(())
         });
     }
-    spawned(command, wake)
-}
-
-/// Spawns `command`, the resident `wake`.
-fn spawned(mut command: Command, wake: &Wake) -> io::Result<Child> {
-    command
-        .spawn()
-        .map_err(|error| unwoken(wake.program, error))
+    command.spawn()
 }
 
 /// The environment of a resident of the computer, built up from none: of
