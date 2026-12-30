@@ -9,6 +9,11 @@
 //! of a check or of an agent never comes along, and the resident neither
 //! ends with that run nor lives on with its keys.
 //!
+//! A resident that serves a run's own sealed home or scratch belongs to
+//! that run, and its caller says so ([`Serves::Run`]): it keeps the run's
+//! whole environment, session and files, so that whatever ends the run
+//! ends the resident too.
+//!
 //! The resident is no child in the sense of [`crate::children`]: it is not
 //! recorded, no sweep ends it, and it outlives its waker.
 
@@ -52,6 +57,19 @@ const ANY: &[&str] = &[
 /// What macOS itself gives each process of a user: the encoding of its text.
 const MACOS: &str = "__CF_USER_TEXT_ENCODING";
 
+/// What a resident serves, which says whose it is. The caller says it, and
+/// weir guesses it from no path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Serves {
+    /// The user's whole computer: the resident holds nothing of its waker,
+    /// and outlives it.
+    Computer,
+    /// One run, as a test whose state folder lies in its own scratch: the
+    /// resident keeps the run's whole environment, its session and the files
+    /// that it holds open, and ends with it. It leads a group of its own.
+    Run,
+}
+
 /// A resident to wake, as its tool gives it.
 #[derive(Clone, Copy, Debug)]
 pub struct Wake<'a> {
@@ -66,7 +84,10 @@ pub struct Wake<'a> {
     pub log: &'a Path,
     /// The names of the variables that this tool's resident needs beside
     /// those that any resident needs. One that the waker lacks is not given.
+    /// A resident of a run is given every one that the run has.
     pub needs: &'a [&'a str],
+    /// What the resident serves.
+    pub serves: Serves,
 }
 
 /// A resident that was woken. It runs on where this drops.
@@ -102,7 +123,10 @@ pub fn wake(wake: &Wake) -> io::Result<Woken> {
             io::Error::new(io::ErrorKind::NotFound, "it is no file by its whole path"),
         ));
     }
-    let given = given(std::env::vars_os(), wake.needs);
+    let given = match wake.serves {
+        Serves::Computer => given(std::env::vars_os(), wake.needs),
+        Serves::Run => std::env::vars_os().collect(),
+    };
     let log = opened(&wake.state.join(wake.log))?;
     let mut command = Command::new(wake.program);
     command.args(wake.args);
@@ -127,6 +151,10 @@ fn started(
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log.try_clone()?);
+    if wake.serves == Serves::Run {
+        command.process_group(0);
+        return spawned(command, wake);
+    }
     let files = open_files();
     // SAFETY: the hook calls only setsid and fcntl, each safe between a
     // fork and an exec, and allocates nothing.
@@ -140,6 +168,11 @@ fn started(
             Ok(())
         });
     }
+    spawned(command, wake)
+}
+
+/// Spawns `command`, the resident `wake`.
+fn spawned(mut command: Command, wake: &Wake) -> io::Result<Child> {
     command
         .spawn()
         .map_err(|error| unwoken(wake.program, error))

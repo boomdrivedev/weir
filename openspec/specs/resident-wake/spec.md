@@ -25,6 +25,14 @@ weir SHALL start a resident of the whole computer in a session of its own, in th
 - **WHEN** a command wakes a resident, and the command's group and session are killed
 - **THEN** the resident runs on and answers
 
+### Requirement: A resident of a run keeps all of the run
+
+A tool SHALL say with each wake whether the resident serves the whole computer or one run, and weir SHALL NOT guess it from a path. weir SHALL give a resident of a run the run's whole environment, and leave it in the run's session with the files that the run holds open, in a process group of its own.
+
+#### Scenario: A sealed resident
+- **WHEN** a run with a mark, a port and a made-up key wakes a resident of the run
+- **THEN** the resident holds the mark, the port and the key, in the run's session
+
 ### Requirement: A resident that cannot start is named
 
 Where the resident's program is no file by its whole path, its log does not open, or its program does not start, the wake SHALL fail and name the path. weir SHALL make no state folder.

@@ -13,12 +13,15 @@ use std::process::{Child, Command, Stdio};
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::{getpgid, getsid, setsid, Pid};
 use weir_resident::kit;
-use weir_resident::wake::{wake, Wake};
+use weir_resident::wake::{wake, Serves, Wake};
 
 use crate::support::{appears, ended, runs};
 
 /// The variable that names the scratch folder of the waker.
 const WAKES: &str = "WEIR_RESIDENT_TEST_WAKES";
+
+/// The variable under which the waker wakes a resident of its run.
+const SEALED: &str = "WEIR_RESIDENT_TEST_SEALED";
 
 /// The test that the test binary runs as the waker.
 const WAKER: &str = "wake::a_waker";
@@ -66,8 +69,8 @@ struct Scene {
 impl Scene {
     /// Runs the waker as the leader of a session of its own, with the run's
     /// variables and an inherited file, until its resident says what it
-    /// holds.
-    fn new() -> Scene {
+    /// holds. The resident serves `serves`.
+    fn new(serves: Serves) -> Scene {
         let folder = tempfile::tempdir().unwrap();
         let at = folder.path();
         std::fs::create_dir(at.join("home")).unwrap();
@@ -84,6 +87,9 @@ impl Scene {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        if serves == Serves::Run {
+            waker.env(SEALED, "yes");
+        }
         // SAFETY: the hook calls only setsid and dup2, each safe between a
         // fork and an exec. The file lives until the waker has started.
         unsafe {
@@ -151,7 +157,7 @@ fn home(folder: &Path) -> PathBuf {
 
 #[test]
 fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
-    let mut scene = Scene::new();
+    let mut scene = Scene::new(Serves::Computer);
     let held = scene.read("held");
     assert_eq!(
         held,
@@ -172,6 +178,23 @@ fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
 }
 
 #[test]
+fn a_resident_of_a_run_keeps_all_of_the_run() {
+    let scene = Scene::new(Serves::Run);
+    assert_eq!(
+        scene.read("held"),
+        format!(
+            "mark=run-7\nport=4242\nkey=a-made-up-key\nneeded=needed\nfile=held\nfolder={}\n",
+            home(scene.folder.path()).display()
+        )
+    );
+    let pid = Pid::from_raw(scene.resident as i32);
+    let waker = Pid::from_raw(scene.waker.id() as i32);
+    assert_eq!(getsid(Some(pid)), Ok(waker), "it left the run's session");
+    assert_eq!(getpgid(Some(pid)), Ok(pid), "its group is not its own");
+    scene.stop();
+}
+
+#[test]
 #[ignore = "a helper of the tests above, run by them alone"]
 fn a_waker() {
     let Some(folder) = std::env::var_os(WAKES).map(PathBuf::from) else {
@@ -184,6 +207,10 @@ fn a_waker() {
         state: &folder.join("state"),
         log: Path::new("log"),
         needs: &[NEEDED.0],
+        serves: match std::env::var_os(SEALED) {
+            Some(_) => Serves::Run,
+            None => Serves::Computer,
+        },
     })
     .unwrap();
     std::fs::write(folder.join("woken.part"), woken.pid().to_string()).unwrap();
@@ -201,6 +228,7 @@ fn a_program_that_is_not_there_is_named() {
         state: state.path(),
         log: Path::new("log"),
         needs: &[],
+        serves: Serves::Computer,
     })
     .unwrap_err();
     assert!(
