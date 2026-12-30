@@ -182,6 +182,12 @@
 //!   task (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
+//! - **The wake** ([`wake`]): the one call by which a command starts its
+//!   tool's resident where none answers. A resident of the whole computer
+//!   belongs to the computer, whoever woke it: it starts in a session of its
+//!   own, in the home folder, with the variables that any resident needs and
+//!   those that the tool names, and no other
+//!   (the-service-manager-starts-each-resident).
 //! - **The end of a hang** (`hang`): a thread outside the runtime ends the
 //!   process, with one line that names what stood still, where the runtime
 //!   or one turn of a queue stands still for 60 seconds. No tool calls or
@@ -226,8 +232,9 @@
 //!   a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach,
 //!   no-record-of-weirs-holds-a-secret).
 //!
-//! A restart in place, the folder of the socket and a client's start of its
-//! resident stay each tool's: they call the version and the run. A tool's
+//! A restart in place, the folder of the socket and a client's choice to wake
+//! its resident stay each tool's: they call the version, the run and the
+//! wake. A tool's
 //! socket code calls the registry statement too: it reads the ask and
 //! writes the answer in a form of the tool's
 //! (residents-speak-json-lines-over-a-unix-socket).
@@ -263,6 +270,7 @@ pub mod sync;
 pub mod tasks;
 pub mod version;
 pub mod wait;
+pub mod wake;
 
 #[cfg(test)]
 mod tests;

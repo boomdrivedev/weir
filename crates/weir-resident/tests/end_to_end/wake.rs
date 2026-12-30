@@ -1,0 +1,211 @@
+//! A resident that a command wakes belongs to the computer, and holds
+//! nothing of the command that woke it (resident-wake). The test binary runs
+//! again as the waker, in a session of its own, and wakes a script that
+//! stands in for a tool's resident. The script ends by itself once the
+//! test's scratch folder goes, so no end of a test leaves it.
+
+use std::fs::File;
+use std::os::fd::AsRawFd as _;
+use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+use nix::sys::signal::{killpg, Signal};
+use nix::unistd::{getpgid, getsid, setsid, Pid};
+use weir_resident::kit;
+use weir_resident::wake::{wake, Wake};
+
+use crate::support::{appears, ended, runs};
+
+/// The variable that names the scratch folder of the waker.
+const WAKES: &str = "WEIR_RESIDENT_TEST_WAKES";
+
+/// The test that the test binary runs as the waker.
+const WAKER: &str = "wake::a_waker";
+
+/// The variables of the waker's run: a mark, a port and a made-up key.
+const OF_THE_RUN: [(&str, &str); 3] = [
+    ("WEIR_RESIDENT_TEST_MARK", "run-7"),
+    ("WEIR_RESIDENT_TEST_PORT", "4242"),
+    ("WEIR_RESIDENT_TEST_KEY", "a-made-up-key"),
+];
+
+/// The variable that the tool names, and its value.
+const NEEDED: (&str, &str) = ("WEIR_RESIDENT_TEST_NEEDED", "needed");
+
+/// The number under which the waker holds a file that it inherited.
+const INHERITED: i32 = 9;
+
+/// The resident, with the scratch folder as `$1`: it writes what it holds,
+/// then answers each `ask` until `stop` is there or the folder goes.
+const RESIDENT: &str = r#"
+cd_at=$(pwd -P)
+{
+  echo "mark=${WEIR_RESIDENT_TEST_MARK-none}"
+  echo "port=${WEIR_RESIDENT_TEST_PORT-none}"
+  echo "key=${WEIR_RESIDENT_TEST_KEY-none}"
+  echo "needed=${WEIR_RESIDENT_TEST_NEEDED-none}"
+  if ( : >&9 ) 2>/dev/null; then echo "file=held"; else echo "file=none"; fi
+  echo "folder=$cd_at"
+} > "$1/held.part"
+mv "$1/held.part" "$1/held"
+echo "the resident's own line"
+while [ -d "$1" ] && [ ! -e "$1/stop" ]; do
+  if [ -e "$1/ask" ]; then rm "$1/ask"; : > "$1/answer"; fi
+  sleep 0.05
+done
+"#;
+
+/// A waker with its resident, in a scratch folder.
+struct Scene {
+    waker: Child,
+    resident: u32,
+    folder: tempfile::TempDir,
+}
+
+impl Scene {
+    /// Runs the waker as the leader of a session of its own, with the run's
+    /// variables and an inherited file, until its resident says what it
+    /// holds.
+    fn new() -> Scene {
+        let folder = tempfile::tempdir().unwrap();
+        let at = folder.path();
+        std::fs::create_dir(at.join("home")).unwrap();
+        std::fs::create_dir(at.join("state")).unwrap();
+        std::fs::write(at.join("resident.sh"), RESIDENT).unwrap();
+        let inherited = File::create(at.join("inherited")).unwrap();
+        let mut waker = Command::new(std::env::current_exe().unwrap());
+        waker
+            .args(["--exact", WAKER, "--ignored", "--test-threads=1", "-q"])
+            .env(WAKES, at)
+            .env("HOME", at.join("home"))
+            .envs(OF_THE_RUN)
+            .env(NEEDED.0, NEEDED.1)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // SAFETY: the hook calls only setsid and dup2, each safe between a
+        // fork and an exec. The file lives until the waker has started.
+        unsafe {
+            let inherited = inherited.as_raw_fd();
+            waker.pre_exec(move || {
+                setsid()?;
+                match libc::dup2(inherited, INHERITED) {
+                    -1 => Err(std::io::Error::last_os_error()),
+                    _ => Ok(()),
+                }
+            });
+        }
+        let mut scene = Scene {
+            waker: waker.spawn().unwrap(),
+            resident: 0,
+            folder,
+        };
+        assert!(appears(&scene.file("woken")), "the waker woke no resident");
+        scene.resident = scene.read("woken").parse().unwrap();
+        assert!(appears(&scene.file("held")), "the resident does not run");
+        scene
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    fn read(&self, name: &str) -> String {
+        std::fs::read_to_string(self.file(name)).unwrap()
+    }
+
+    /// Ends the waker's group, which is its whole session, by the number of
+    /// the waker that this test started.
+    fn end_waker(&mut self) {
+        let _ = killpg(Pid::from_raw(self.waker.id() as i32), Signal::SIGKILL);
+        let _ = self.waker.wait();
+    }
+
+    /// Whether the resident answers an ask made now.
+    fn answers(&self) -> bool {
+        std::fs::write(self.file("ask"), "").unwrap();
+        appears(&self.file("answer"))
+    }
+
+    /// Has the resident end by itself, and waits for it.
+    fn stop(self) {
+        std::fs::write(self.file("stop"), "").unwrap();
+        assert!(ended(self.resident), "the resident still runs");
+    }
+}
+
+impl Drop for Scene {
+    fn drop(&mut self) {
+        // A waker that was waited on has given its number back.
+        if matches!(self.waker.try_wait(), Ok(None)) {
+            self.end_waker();
+        }
+    }
+}
+
+/// The whole path of the home folder of the scene in `folder`.
+fn home(folder: &Path) -> PathBuf {
+    folder.join("home").canonicalize().unwrap()
+}
+
+#[test]
+fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
+    let mut scene = Scene::new();
+    let held = scene.read("held");
+    assert_eq!(
+        held,
+        format!(
+            "mark=none\nport=none\nkey=none\nneeded=needed\nfile=none\nfolder={}\n",
+            home(scene.folder.path()).display()
+        )
+    );
+    let pid = Pid::from_raw(scene.resident as i32);
+    assert_eq!(getsid(Some(pid)), Ok(pid), "its session is not its own");
+    assert_eq!(getpgid(Some(pid)), Ok(pid), "its group is not its own");
+    assert!(scene.read("state/log").contains("the resident's own line"));
+
+    scene.end_waker();
+    assert!(runs(scene.resident), "the resident ended with its waker");
+    assert!(scene.answers(), "the resident answers no more");
+    scene.stop();
+}
+
+#[test]
+#[ignore = "a helper of the tests above, run by them alone"]
+fn a_waker() {
+    let Some(folder) = std::env::var_os(WAKES).map(PathBuf::from) else {
+        return;
+    };
+    let script = folder.join("resident.sh");
+    let woken = wake(&Wake {
+        program: Path::new("/bin/sh"),
+        args: &[script.as_os_str(), folder.as_os_str()],
+        state: &folder.join("state"),
+        log: Path::new("log"),
+        needs: &[NEEDED.0],
+    })
+    .unwrap();
+    std::fs::write(folder.join("woken.part"), woken.pid().to_string()).unwrap();
+    std::fs::rename(folder.join("woken.part"), folder.join("woken")).unwrap();
+    std::thread::sleep(kit::LIMIT);
+}
+
+#[test]
+fn a_program_that_is_not_there_is_named() {
+    let state = tempfile::tempdir().unwrap();
+    let program = state.path().join("absent");
+    let refused = wake(&Wake {
+        program: &program,
+        args: &[],
+        state: state.path(),
+        log: Path::new("log"),
+        needs: &[],
+    })
+    .unwrap_err();
+    assert!(
+        refused.to_string().contains(&program.display().to_string()),
+        "{refused}"
+    );
+    assert!(!state.path().join("log").exists(), "a log was made");
+}

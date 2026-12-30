@@ -7,3 +7,4 @@ mod children;
 mod hang;
 mod helper;
 mod support;
+mod wake;
