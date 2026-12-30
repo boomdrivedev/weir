@@ -33,6 +33,9 @@ and no archive (the person, 2026-12-18: "It just seems ridiculous to
 write an OpenSpec change for what amounts to one tiny config version
 fix").
 
+**The drawing.** `structure/weir.c4` draws what runs in weir and what it keeps.
+A box or an arrow changes in the commit that changes its code.
+
 ## Rules
 
 **Rules.** weir's rules and decisions are claims in Boom, and this
