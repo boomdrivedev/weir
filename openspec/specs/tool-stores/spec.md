@@ -265,6 +265,30 @@ Where a store's object gives an event that holds a property that the tool's sche
 - **WHEN** the fake cloud writes `v1.NoteWritten` with a property `mood` that the test store's schema lacks and then a second `v1.NoteWritten` without it, and a tool opens a copy of the store
 - **THEN** the copy's tables hold both notes, and its log holds the first event with its `mood`
 
+### Requirement: An event that its type does not read shuts no store
+
+Where a tool registers an event by weir's `materialize!` and the store's log holds one whose arguments the event's type does not read, since a field is missing or of another type, the store SHALL write no row for it, keep it in its log as it came, and go on with the next event and with its sync. The event SHALL keep its name and its schema's hash in LiveStore. A materializer that fails on an event that its type reads SHALL still shut the store.
+
+#### Scenario: Events with a missing and a mistyped field
+- **WHEN** the fake cloud writes a `v1.NoteWritten` with no `text`, one whose `text` is a number and then a good one, and a tool opens a copy of the store
+- **THEN** the copy stays open, its tables hold the good note alone, and its log holds the three events as the cloud wrote them
+
+#### Scenario: A new build over such a log
+- **WHEN** a tool opens that copy again with a new build, and the cloud answers no pull
+- **THEN** the copy opens, and its tables hold the good note alone
+
+### Requirement: A store names each event that its version does not take
+
+An open store SHALL give each event of its log whose name the cloud speaks and whose arguments its version refuses, in the log's order, with its number, its name, and each place and keyword that fails, and no value of it. A property that the version lacks SHALL be no fault. A store that is shut SHALL refuse the read, naming the store.
+
+#### Scenario: The two that do not read
+- **WHEN** a copy's log holds a `v1.NoteWritten` with no `text`, one whose `text` is a number, and a good one with a property that its version lacks
+- **THEN** the store names the first with the keyword `required` and the second with `/text` and the keyword `type`, and not the third
+
+#### Scenario: A store that is shut
+- **WHEN** a tool shuts the copy and then asks which events its version does not take
+- **THEN** the read is refused, naming the copy
+
 ### Requirement: A tool that takes a new set reads what its older set lacked
 
 Where a tool opens a store with a new build whose schema gives an event a property that the build before lacked, the opening SHALL build the store's tables again from its log, so that they hold the property of each event that the log holds with it, those taken before the new build among them.
