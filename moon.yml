@@ -77,6 +77,14 @@ tasks:
     inputs: ['/openspec/**/*', '@group(ignored)', '/devenv.nix', '/devenv.yaml', '/devenv.lock']
     tags: [check-openspec]
     options: {runFromWorkspaceRoot: true}
+  # The drawing in structure/, its references and its format, with the shared part
+  # that devenv.lock pins. In check-static alone: it runs in the repository's
+  # shell, and GitHub's machines have no LikeC4.
+  lint-structure:
+    script: 'check-structure'
+    inputs: ['/structure/**/*', '/devenv.nix', '/devenv.lock']
+    tags: [check-static]
+    options: {runFromWorkspaceRoot: true}
   # timber's policy, the gate's and the workflows, against the spec versioning.
   release:
     command: 'sh check-release.sh'

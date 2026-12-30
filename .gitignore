@@ -11,3 +11,4 @@ devenv.local.nix
 node_modules/
 /crates/weir/dist/
 /.claude/settings.local.json
+/.structure/
