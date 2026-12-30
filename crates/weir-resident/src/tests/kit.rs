@@ -55,6 +55,52 @@ mod base {
     }
 }
 
+mod end {
+    use std::sync::mpsc;
+
+    use super::*;
+
+    #[test]
+    fn waits_for_a_call_that_still_writes_in_the_state_folder() {
+        let (wrote, written) = mpsc::channel();
+        let folder = kit::run(Setup::default(), |kit| async move {
+            let state = kit.state().to_path_buf();
+            let (begun, begins) = tokio::sync::oneshot::channel();
+            let folder = state.clone();
+            // Not one of the kit's tasks, for which the end waits by itself.
+            tokio::task::spawn_blocking(move || {
+                let mut begun = Some(begun);
+                for number in 0..20 {
+                    let file = folder.join(format!("file-{number}"));
+                    let _ = wrote.send(std::fs::write(file, "a late write"));
+                    if let Some(begun) = begun.take() {
+                        let _ = begun.send(());
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            });
+            begins.await.unwrap();
+            state
+        });
+        let written: Vec<_> = written.iter().collect();
+        assert_eq!(written.len(), 20);
+        assert!(written.iter().all(Result::is_ok), "{written:?}");
+        assert!(!folder.exists(), "{} is still there", folder.display());
+    }
+
+    #[test]
+    fn names_what_is_still_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = folder.path();
+        assert!(kit::left(at).is_empty());
+        std::fs::create_dir_all(at.join("stores/kit_local")).unwrap();
+        std::fs::create_dir(at.join("empty")).unwrap();
+        std::fs::write(at.join("stores/kit_local/log"), "").unwrap();
+        std::fs::write(at.join("a-file"), "").unwrap();
+        assert_eq!(kit::left(at), ["a-file", "empty", "stores/kit_local/log"]);
+    }
+}
+
 mod store {
     use super::*;
     use crate::check::{Fields, Unfit};

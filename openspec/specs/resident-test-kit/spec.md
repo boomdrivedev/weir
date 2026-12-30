@@ -25,6 +25,18 @@ A kit SHALL give its test a data folder and a state folder of its own, each made
 - **WHEN** a kit's test writes a file in the kit's data folder
 - **THEN** the file is there for the test, and the folder is gone after the kit's end
 
+### Requirement: A kit's folder goes once nothing writes in it
+
+At its end after a test that returned, a kit SHALL wait for each call that still runs on its blocking pool, at most 5 seconds on the system's clock, before it removes the state folder. Where the folder does not go, the test SHALL fail, naming each file that is still there by its path in the folder.
+
+#### Scenario: A call that still writes
+- **WHEN** a kit's test returns while a call on the blocking pool still writes files in the state folder
+- **THEN** each write of the call succeeds, and the folder is then gone
+
+#### Scenario: A file that stays
+- **WHEN** a kit's state folder still holds `a-file` and `stores/kit_local/log`
+- **THEN** the kit names the two by those paths
+
 ### Requirement: A kit opens a store for its test
 
 A kit SHALL open a store of the schema that the test gives, with the store as the cloud speaks it that the test gives beside it, and the kit's own build, the revision `kit` built by `the kit`, with the kit's data folder and state folder, for the drive `local`, through the same opening that a tool takes, so that the store lies in the kit's data folder. The store SHALL never sync, and SHALL shut at the kit's end.
