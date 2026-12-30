@@ -17,9 +17,11 @@ require = [
   # asks for them.
   # "#check-fast",
   "#check-openspec",
-  "weir:dist-x86_64-linux",
-  "weir:dist-aarch64-linux",
-  "weir:dist-aarch64-darwin",
+  # Off since 30 December 2026, until GitHub's jobs run the Sluice that deneb
+  # runs. Then they come back here, all together.
+  # "weir:dist-x86_64-linux",
+  # "weir:dist-aarch64-linux",
+  # "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
@@ -39,9 +41,11 @@ require = [
   "#check-static",
   "#check-fast",
   "#check-openspec",
-  "weir:dist-x86_64-linux",
-  "weir:dist-aarch64-linux",
-  "weir:dist-aarch64-darwin",
+  # Off since 30 December 2026, until GitHub's jobs run the Sluice that deneb
+  # runs. Then they come back here, all together.
+  # "weir:dist-x86_64-linux",
+  # "weir:dist-aarch64-linux",
+  # "weir:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
