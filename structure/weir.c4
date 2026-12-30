@@ -18,7 +18,7 @@ model {
       }
     }
     // No program of its own: it runs inside each tool that builds it in.
-    library = container 'Shared crates' {
+    library = component 'Shared crates' {
       description 'Run inside each tool'
       metadata {
         paths [
@@ -69,6 +69,7 @@ model {
         paths ['crates/weir-signals/src/layout.rs', 'crates/weir-branch/src/write.rs']
       }
     }
+    you -[calls]-> command 'runs'
     command -[calls]-> library 'calls'
     command -[calls]-> github 'publishes schemas to'
     library -[calls]-> stores 'writes'
