@@ -239,6 +239,35 @@
 //! writes the answer in a form of the tool's
 //! (residents-speak-json-lines-over-a-unix-socket).
 //!
+//! # How a tool wakes its resident
+//!
+//! A command of a tool that changes something, and that no resident answers,
+//! wakes the resident with one call and then asks its socket again. A
+//! resident that serves the whole computer holds nothing of that command; a
+//! test, or a run with a sealed home, says [`wake::Serves::Run`], and its
+//! resident ends with it:
+//!
+//! ```no_run
+//! # fn main() -> std::io::Result<()> {
+//! use std::path::Path;
+//! use weir_resident::wake::{wake, Held, Serves, Wake};
+//!
+//! let woken = wake(&Wake {
+//!     name: "tool host",
+//!     program: &std::env::current_exe()?,
+//!     args: &["host".as_ref()],
+//!     state: Path::new("/home/someone/.local/state/tool"),
+//!     log: Path::new("host.log"),
+//!     needs: &["TOOL_CONFIG"],
+//!     serves: Serves::Computer,
+//! })?;
+//! if let Held::NoScope(_) = woken.held() {
+//!     eprintln!("the resident runs {}", woken.held());
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! The crate names no tool: the tool gives its store's name, its data
 //! folder and its state folder, its schema and the store as the cloud
 //! speaks it, its build, its queries, its commands, its limits, the path
