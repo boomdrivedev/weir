@@ -49,9 +49,17 @@ A tool SHALL say with each wake whether the resident serves the whole computer o
 - **WHEN** a run with a mark, a port and a made-up key wakes a resident of the run
 - **THEN** the resident holds the mark, the port and the key, in the run's session
 
+### Requirement: A resident's log says who woke it and what it was given
+
+Before it starts a resident, weir SHALL write one line to the resident's log, in the form of each line that weir writes there: `woken by `, the name of the waker's program with no folder, `, given ` and the names of the variables that the resident is given. The line SHALL hold no value of a variable. weir SHALL make a log that is not there for its user alone.
+
+#### Scenario: The line of a wake
+- **WHEN** the program `tool` wakes the resident `tool host`, which is given `HOME` and `SERVICE_API_KEY`
+- **THEN** the log's next line ends with `tool host: woken by tool, given HOME, SERVICE_API_KEY`, and holds neither value
+
 ### Requirement: A resident that cannot start is named
 
-Where the resident's program is no file by its whole path, its log does not open, or its program does not start, the wake SHALL fail and name the path. weir SHALL make no state folder.
+Where the resident's program is no file by its whole path, its log does not open or takes no line, or its program does not start, the wake SHALL fail and name the path. weir SHALL make no state folder.
 
 #### Scenario: A program that is not there
 - **WHEN** a tool wakes a resident whose program is not there

@@ -19,6 +19,10 @@
 //! whole environment, session and files, so that whatever ends the run
 //! ends the resident too.
 //!
+//! The resident's log says before the resident's first word which program
+//! woke it and which variables it was given, by their names and never their
+//! values (no-record-of-weirs-holds-a-secret).
+//!
 //! The resident is no child in the sense of [`crate::children`]: it is not
 //! recorded, no sweep ends it, and it outlives its waker.
 
@@ -33,6 +37,9 @@ use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
+
+use crate::run::{program, write_line};
+use crate::tasks::Clock;
 
 /// The variables that any resident needs, each given where the waker has it:
 /// the home, the user, the path, the language, the temporary folder and the
@@ -90,6 +97,9 @@ pub enum Serves {
 /// A resident to wake, as its tool gives it.
 #[derive(Clone, Copy, Debug)]
 pub struct Wake<'a> {
+    /// The resident's name, as its run gives it to
+    /// [`Run::start`](crate::run::Run::start), for the line in its log.
+    pub name: &'a str,
     /// The resident's program, by its whole path.
     pub program: &'a Path,
     /// The program's arguments.
@@ -181,7 +191,11 @@ pub fn wake(wake: &Wake) -> io::Result<Woken> {
         Serves::Computer => given(std::env::vars_os(), wake.needs),
         Serves::Run => std::env::vars_os().collect(),
     };
-    let log = opened(&wake.state.join(wake.log))?;
+    let file = wake.state.join(wake.log);
+    let mut log = opened(&file).map_err(|error| unlogged(&file, error))?;
+    let by = program().unwrap_or_else(|| "a program with no name".to_string());
+    write_line(&mut log, Clock::system(), wake.name, &words(&by, &given))
+        .map_err(|error| unlogged(&file, error))?;
     let held = match wake.serves {
         Serves::Run => Held::Run,
         Serves::Computer if cfg!(target_os = "linux") => match scoped(wake, &given, &log) {
@@ -210,15 +224,10 @@ fn scoped(
     given: &BTreeMap<OsString, OsString>,
     log: &File,
 ) -> Result<(Child, String), String> {
-    let runtime = match given.get(OsStr::new(RUNTIME)) {
-        Some(folder) => PathBuf::from(folder),
-        None => PathBuf::from(format!("/run/user/{}", nix::unistd::getuid())),
-    };
-    if !runtime.join("systemd/private").exists() {
+    let runtime = given.get(OsStr::new(RUNTIME)).map(Path::new);
+    if !runtime.is_some_and(|runtime| runtime.join("systemd/private").exists()) {
         return Err("no service manager of the user runs".to_string());
     }
-    let mut given = given.clone();
-    given.insert(RUNTIME.into(), runtime.into());
     let mut random = [0; 8];
     getrandom::fill(&mut random).map_err(|error| error.to_string())?;
     let unit = format!("weir-resident-{:016x}.scope", u64::from_ne_bytes(random));
@@ -228,7 +237,7 @@ fn scoped(
         .arg("--")
         .arg(wake.program)
         .args(wake.args);
-    let mut child = started(command, wake, &given, log)
+    let mut child = started(command, wake, given, log)
         .map_err(|error| format!("systemd-run did not start: {error}"))?;
     let cgroup = format!("/proc/{}/cgroup", child.id());
     let until = Instant::now() + SCOPE;
@@ -304,8 +313,8 @@ fn started(
 
 /// The environment of a resident of the computer, built up from none: of
 /// `whole`, the waker's, the variables that any resident needs and those
-/// that `needs` names, and the home folder of the user where `whole` names
-/// none.
+/// that `needs` names. Where `whole` names no home folder, and on Linux no
+/// folder of the user's service manager, it holds the system's own.
 pub(crate) fn given(
     whole: impl IntoIterator<Item = (OsString, OsString)>,
     needs: &[&str],
@@ -320,6 +329,12 @@ pub(crate) fn given(
     if !given.contains_key(OsStr::new("HOME")) {
         if let Some(home) = std::env::home_dir() {
             given.insert("HOME".into(), home.into());
+        }
+    }
+    if cfg!(target_os = "linux") && !given.contains_key(OsStr::new(RUNTIME)) {
+        let runtime = PathBuf::from(format!("/run/user/{}", nix::unistd::getuid()));
+        if runtime.is_dir() {
+            given.insert(RUNTIME.into(), runtime.into());
         }
     }
     given
@@ -347,10 +362,19 @@ fn opened(file: &Path) -> io::Result<File> {
         .create(true)
         .mode(0o600)
         .open(file)
-        .map_err(|error| {
-            let words = format!("the resident's log {}: {error}", file.display());
-            io::Error::new(error.kind(), words)
-        })
+}
+
+/// The error of a resident's log `file` that does not open or takes no line.
+fn unlogged(file: &Path, error: io::Error) -> io::Error {
+    let words = format!("the resident's log {}: {error}", file.display());
+    io::Error::new(error.kind(), words)
+}
+
+/// The words of the log for a resident that the program `by` wakes with the
+/// variables `given`: their names alone.
+pub(crate) fn words(by: &str, given: &BTreeMap<OsString, OsString>) -> String {
+    let names: Vec<_> = given.keys().map(|name| name.to_string_lossy()).collect();
+    format!("woken by {by}, given {}", names.join(", "))
 }
 
 /// The error of a resident whose program `program` did not start.

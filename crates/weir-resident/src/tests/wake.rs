@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 
-use crate::wake::{given, in_scope};
+use crate::wake::{given, in_scope, words};
 
 /// The environment of the pairs `pairs`.
 fn environment(pairs: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
@@ -23,6 +23,7 @@ fn a_resident_of_the_computer_is_given_what_it_needs_and_nothing_else() {
         ("TMPDIR", "/tmp/someone"),
         ("TOOL_CLOUD", "https://cloud.example"),
         ("USER", "someone"),
+        ("XDG_RUNTIME_DIR", "/run/user/7"),
         ("XDG_STATE_HOME", "/home/someone/state"),
     ];
     let mut whole = environment(&needed);
@@ -56,4 +57,13 @@ fn a_process_is_in_a_scope_only_where_its_cgroup_is_the_scopes_own() {
     for (cgroup, held) in cases {
         assert_eq!(in_scope(&cgroup, unit), held, "{cgroup}");
     }
+}
+
+#[test]
+fn the_logs_words_name_each_variable_and_no_value() {
+    let given = environment(&[("SERVICE_API_KEY", "a made-up key"), ("HOME", "/home/x")]);
+    assert_eq!(
+        words("tool", &BTreeMap::from_iter(given)),
+        "woken by tool, given HOME, SERVICE_API_KEY"
+    );
 }

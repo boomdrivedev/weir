@@ -106,11 +106,16 @@ fn tells_stderr(taken: bool, words: &str) {
     if taken && !io::stderr().is_terminal() {
         return;
     }
-    let program = std::env::current_exe().ok();
-    let name = program.as_deref().and_then(Path::file_name);
-    let name = name.map_or("resident".into(), |name| name.to_string_lossy());
+    let name = program().unwrap_or_else(|| "resident".to_string());
     // Nothing is left that could take the line.
     let _ = write_line(&mut io::stderr(), Clock::system(), &name, words);
+}
+
+/// The name of this process's program, with no folder: none where the system
+/// does not say it.
+pub(crate) fn program() -> Option<String> {
+    let program = std::env::current_exe().ok()?;
+    Some(program.file_name()?.to_string_lossy().into_owned())
 }
 
 impl fmt::Debug for Run {
@@ -566,7 +571,12 @@ fn refuse(log: &mut dyn Write, clock: Clock, name: &str, refused: version::Refus
 /// Writes one line to `log`: the time of `clock` in UTC to the second, a
 /// space, the resident's name `name`, `: ` and `words`, each line break a
 /// space, with one write and a flush.
-fn write_line(log: &mut dyn Write, clock: Clock, name: &str, words: &str) -> io::Result<()> {
+pub(crate) fn write_line(
+    log: &mut dyn Write,
+    clock: Clock,
+    name: &str,
+    words: &str,
+) -> io::Result<()> {
     let line = format!(
         "{} {}: {}\n",
         utc(clock.now()),

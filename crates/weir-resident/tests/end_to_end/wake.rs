@@ -15,7 +15,7 @@ use nix::unistd::{getpgid, getsid, setsid, Pid};
 use weir_resident::kit;
 use weir_resident::wake::{wake, Serves, Wake};
 
-use crate::support::{appears, ended, runs};
+use crate::support::{appears, ended, runs, LOOK};
 
 /// The variable that names the scratch folder of the waker.
 const WAKES: &str = "WEIR_RESIDENT_TEST_WAKES";
@@ -29,7 +29,7 @@ const WAKER: &str = "wake::a_waker";
 /// The variables of the waker's run: a mark, a port and a made-up key.
 const OF_THE_RUN: [(&str, &str); 3] = [
     ("WEIR_RESIDENT_TEST_MARK", "run-7"),
-    ("WEIR_RESIDENT_TEST_PORT", "4242"),
+    ("WEIR_RESIDENT_TEST_PORT", "port-4242"),
     ("WEIR_RESIDENT_TEST_KEY", "a-made-up-key"),
 ];
 
@@ -128,6 +128,37 @@ impl Scene {
         std::fs::read_to_string(self.file(name)).unwrap()
     }
 
+    /// The names of the variables that the first line of the resident's log
+    /// says it was given. Holds the log to that line and the resident's own,
+    /// with the waker's program and no value of the run.
+    fn logged(&self) -> Vec<String> {
+        assert!(appears(&self.file("held")));
+        let log = loop {
+            let log = self.read("state/log");
+            if log.lines().count() >= 2 {
+                break log;
+            }
+            std::thread::sleep(LOOK);
+        };
+        for (_, value) in OF_THE_RUN {
+            assert!(!log.contains(value), "{log}");
+        }
+        let (first, own) = log.split_once('\n').unwrap();
+        assert_eq!(own, "the resident's own line\n");
+        let exe = std::env::current_exe().unwrap();
+        let by = exe.file_name().unwrap().to_str().unwrap();
+        let (at, words) = first.split_once(' ').unwrap();
+        assert!(at.ends_with('Z'), "{first}");
+        let names = words
+            .strip_prefix(&format!("tool host: woken by {by}, given "))
+            .unwrap_or_else(|| panic!("{first}"));
+        let names: Vec<String> = names.split(", ").map(str::to_string).collect();
+        for name in ["HOME", NEEDED.0] {
+            assert!(names.contains(&name.to_string()), "{first}");
+        }
+        names
+    }
+
     /// Ends the waker's group, which is its whole session, by the number of
     /// the waker that this test started.
     fn end_waker(&mut self) {
@@ -176,7 +207,10 @@ fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
     let pid = Pid::from_raw(scene.resident as i32);
     assert_eq!(getsid(Some(pid)), Ok(pid), "its session is not its own");
     assert_eq!(getpgid(Some(pid)), Ok(pid), "its group is not its own");
-    assert!(scene.read("state/log").contains("the resident's own line"));
+    let named = scene.logged();
+    for (name, _) in OF_THE_RUN {
+        assert!(!named.contains(&name.to_string()), "{named:?}");
+    }
 
     let by = scene.read("by");
     match by.strip_prefix("in the scope ") {
@@ -240,11 +274,15 @@ fn a_resident_of_a_run_keeps_all_of_the_run() {
     assert_eq!(
         scene.read("held"),
         format!(
-            "mark=run-7\nport=4242\nkey=a-made-up-key\nneeded=needed\nfile=held\nfolder={}\n",
+            "mark=run-7\nport=port-4242\nkey=a-made-up-key\nneeded=needed\nfile=held\nfolder={}\n",
             home(scene.folder.path()).display()
         )
     );
     assert_eq!(scene.read("by"), "in the run that woke it");
+    let named = scene.logged();
+    for (name, _) in OF_THE_RUN {
+        assert!(named.contains(&name.to_string()), "{named:?}");
+    }
     let pid = Pid::from_raw(scene.resident as i32);
     let waker = Pid::from_raw(scene.waker.id() as i32);
     assert_eq!(getsid(Some(pid)), Ok(waker), "it left the run's session");
@@ -260,6 +298,7 @@ fn a_waker() {
     };
     let script = folder.join("resident.sh");
     let woken = wake(&Wake {
+        name: "tool host",
         program: Path::new("/bin/sh"),
         args: &[script.as_os_str(), folder.as_os_str()],
         state: &folder.join("state"),
@@ -282,6 +321,7 @@ fn a_program_that_is_not_there_is_named() {
     let state = tempfile::tempdir().unwrap();
     let program = state.path().join("absent");
     let refused = wake(&Wake {
+        name: "tool host",
         program: &program,
         args: &[],
         state: state.path(),
