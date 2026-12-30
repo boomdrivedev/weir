@@ -7,11 +7,15 @@ How a command of a tool starts the tool's resident where none answers, so that a
 
 ### Requirement: A resident of the computer is given only what it needs
 
-weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the path, the language, the temporary folder, the XDG folders, on macOS the user's text encoding, and those that the resident's tool names, and no other. A file that the waker inherited open SHALL NOT pass to the resident.
+weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the path, the language, the temporary folder, the XDG folders, on macOS the user's text encoding, and those that the resident's tool names, and no other. weir SHALL refuse a variable that the tool names and whose value is a key or a token, naming the variable alone. A file that the waker holds open SHALL NOT pass to the resident.
 
 #### Scenario: A resident woken from within a run
 - **WHEN** a run with a mark, a port, a made-up key and an inherited open file wakes a resident whose tool names one variable that the run has
 - **THEN** the resident holds the named variable, and neither the mark, the port, the key nor the file
+
+#### Scenario: A named variable that holds a key
+- **WHEN** a tool names the variable `TOOL_KEY`, whose value is a token
+- **THEN** the wake fails, naming `TOOL_KEY` and not its value, and starts no resident
 
 #### Scenario: A named variable that the waker lacks
 - **WHEN** a tool names a variable that the waker does not have
@@ -19,27 +23,39 @@ weir SHALL build the environment of a resident of the whole computer up from non
 
 ### Requirement: A resident of the computer outlives its waker
 
-weir SHALL start a resident of the whole computer in a session of its own, in the user's home folder, or in the tool's state folder where there is no home folder, with its output and its errors after what its log holds. weir SHALL wait for no answer of the resident.
+weir SHALL start a resident of the whole computer in a process group of its own, outside its waker's session, in the user's home folder, or in the tool's state folder where there is no home folder, with its output and its errors after what its log holds. weir SHALL wait for no answer of the resident.
 
 #### Scenario: A waker whose session ends
 - **WHEN** a command wakes a resident, and the command's group and session are killed
 - **THEN** the resident runs on and answers
 
-### Requirement: A resident of the computer has a scope of its own on Linux
+### Requirement: The service manager starts a resident of the computer
 
-On Linux, where the user's service manager runs, weir SHALL start a resident of the whole computer in a scope of its own, waiting at most 5 seconds for it. Where no such manager runs, or it gives no scope, weir SHALL start the resident without one, and the wake's answer SHALL say so and why.
+weir SHALL have the user's service manager start a resident of the whole computer, so that it never descends from its waker: launchd on a Mac, in the domain `gui/<uid>`, else `user/<uid>`, and the user's systemd on Linux. Each ask SHALL end within 5 seconds. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. A file that weir writes for it SHALL be gone as the wake returns.
 
-#### Scenario: A service manager that runs
-- **WHEN** a command on Linux wakes a resident, and the user's service manager runs
-- **THEN** the resident's cgroup is the scope that the answer names
+#### Scenario: A service manager that answers
+- **WHEN** a command wakes a resident, and the user's service manager takes it
+- **THEN** the answer names the resident's job, and the resident's parent is not the command
 
-#### Scenario: No service manager
-- **WHEN** a command on Linux wakes a resident, and no service manager of the user runs
-- **THEN** the resident runs in a session of its own, and the answer says that no service manager of the user runs
+### Requirement: Two wakes at once are one resident
 
-#### Scenario: A service manager that gives no scope
-- **WHEN** a command on Linux wakes a resident, and the user's service manager does not answer
-- **THEN** the resident runs in a session of its own, and the answer says that it has no scope and why
+The job's label SHALL be one for each resident's name and state folder. Where the job runs, a wake SHALL answer with its process and start none. Where it stands and has ended, a wake SHALL load it anew, with the program that the wake gives.
+
+#### Scenario: Two commands at once
+- **WHEN** two commands wake the resident of one state folder at once, and the service manager takes it
+- **THEN** both answers name one process
+
+#### Scenario: A resident that has ended
+- **WHEN** a resident has ended, and a command wakes it
+- **THEN** a new process starts under the same label
+
+### Requirement: A resident that no service manager takes says so
+
+Where no service manager of the user runs, or it refuses, as from within a sandbox, weir SHALL start the resident of the whole computer as the waker's child, in a session of its own, and the wake's answer SHALL say so and why.
+
+#### Scenario: A service manager that cannot be asked
+- **WHEN** a command wakes a resident, and the service manager's program does not start
+- **THEN** the resident runs, and the answer says that no service manager started it, and why
 
 ### Requirement: A resident of a run keeps all of the run
 

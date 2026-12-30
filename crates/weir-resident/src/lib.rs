@@ -184,8 +184,8 @@
 //!   the-service-manager-starts-each-resident).
 //! - **The wake** ([`wake`]): the one call by which a command starts its
 //!   tool's resident where none answers. A resident of the whole computer
-//!   belongs to the computer, whoever woke it: it starts in a session of its
-//!   own, in the home folder, with the variables that any resident needs and
+//!   belongs to the computer, whoever woke it: the user's service
+//!   manager starts it, so that it descends from no command, with the variables that any resident needs and
 //!   those that the tool names, and no other
 //!   (the-service-manager-starts-each-resident).
 //! - **The end of a hang** (`hang`): a thread outside the runtime ends the
@@ -261,8 +261,8 @@
 //!     needs: &["TOOL_CONFIG"],
 //!     serves: Serves::Computer,
 //! })?;
-//! if let Held::NoScope(_) = woken.held() {
-//!     eprintln!("the resident runs {}", woken.held());
+//! if let Held::NoManager(_) = woken.held() {
+//!     eprintln!("the resident started {}", woken.held());
 //! }
 //! # Ok(())
 //! # }

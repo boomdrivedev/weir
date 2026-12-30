@@ -2,7 +2,8 @@
 //! nothing of the command that woke it (resident-wake). The test binary runs
 //! again as the waker, in a session of its own, and wakes a script that
 //! stands in for a tool's resident. The script ends by itself once the
-//! test's scratch folder goes, so no end of a test leaves it.
+//! test's scratch folder goes, so no end of a test leaves it. Its job's label
+//! holds the scratch folder's own number, and a test removes that job alone.
 
 use std::fs::File;
 use std::os::fd::AsRawFd as _;
@@ -13,9 +14,9 @@ use std::process::{Child, Command, Stdio};
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::{getpgid, getsid, setsid, Pid};
 use weir_resident::kit;
-use weir_resident::wake::{wake, Serves, Wake};
+use weir_resident::wake::{wake, Held, Serves, Wake};
 
-use crate::support::{appears, ended, runs, LOOK};
+use crate::support::{appears, ended, parent, runs, LOOK};
 
 /// The variable that names the scratch folder of the waker.
 const WAKES: &str = "WEIR_RESIDENT_TEST_WAKES";
@@ -71,12 +72,6 @@ impl Scene {
     /// variables and an inherited file, until its resident says what it
     /// holds. The resident serves `serves`.
     fn new(serves: Serves) -> Scene {
-        Scene::with(serves, |_, _| ())
-    }
-
-    /// [`Scene::new`], with the waker's command and the scratch folder given
-    /// to `more` before the waker starts.
-    fn with(serves: Serves, more: impl FnOnce(&mut Command, &Path)) -> Scene {
         let folder = tempfile::tempdir().unwrap();
         let at = folder.path();
         std::fs::create_dir(at.join("home")).unwrap();
@@ -96,7 +91,6 @@ impl Scene {
         if serves == Serves::Run {
             waker.env(SEALED, "yes");
         }
-        more(&mut waker, at);
         // SAFETY: the hook calls only setsid and dup2, each safe between a
         // fork and an exec. The file lives until the waker has started.
         unsafe {
@@ -185,6 +179,25 @@ impl Drop for Scene {
         if matches!(self.waker.try_wait(), Ok(None)) {
             self.end_waker();
         }
+        if let Ok(by) = std::fs::read_to_string(self.file("by")) {
+            remove_job(&by);
+        }
+    }
+}
+
+/// Removes the job that `by`, the words of a wake's answer, names. launchd
+/// keeps a job whose process ended, and systemd keeps none.
+fn remove_job(by: &str) {
+    let label = by.strip_prefix("as the service ");
+    let Some(label) = label.filter(|_| cfg!(target_os = "macos")) else {
+        return;
+    };
+    let user = nix::unistd::getuid();
+    for domain in [format!("gui/{user}"), format!("user/{user}")] {
+        let _ = Command::new("/bin/launchctl")
+            .args(["bootout", &format!("{domain}/{label}")])
+            .stderr(Stdio::null())
+            .status();
     }
 }
 
@@ -205,21 +218,20 @@ fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
         )
     );
     let pid = Pid::from_raw(scene.resident as i32);
-    assert_eq!(getsid(Some(pid)), Ok(pid), "its session is not its own");
     assert_eq!(getpgid(Some(pid)), Ok(pid), "its group is not its own");
+    let waker = Pid::from_raw(scene.waker.id() as i32);
+    assert_ne!(getsid(Some(pid)), Ok(waker), "it is in the waker's session");
     let named = scene.logged();
     for (name, _) in OF_THE_RUN {
         assert!(!named.contains(&name.to_string()), "{named:?}");
     }
 
+    // The waker runs still, so a child of its would name it as its parent.
     let by = scene.read("by");
-    match by.strip_prefix("in the scope ") {
-        Some(unit) => {
-            let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).unwrap();
-            assert!(cgroup.trim_end().ends_with(unit), "{cgroup}");
-        }
-        None if cfg!(target_os = "linux") => assert!(by.contains("with no scope"), "{by}"),
-        None => assert_eq!(by, "in a session of its own"),
+    if by.starts_with("as the service ") {
+        assert_ne!(parent(scene.resident), Some(scene.waker.id()), "{by}");
+    } else {
+        assert!(by.contains("by no service manager: "), "{by}");
     }
 
     scene.end_waker();
@@ -228,44 +240,87 @@ fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
     scene.stop();
 }
 
-#[cfg(target_os = "linux")]
-#[test]
-fn a_resident_starts_with_no_scope_where_no_service_manager_runs() {
-    let mut scene = Scene::with(Serves::Computer, |waker, folder| {
-        let runtime = folder.join("runtime");
-        std::fs::create_dir(&runtime).unwrap();
-        waker.env("XDG_RUNTIME_DIR", runtime);
-    });
-    assert!(
-        scene
-            .read("by")
-            .ends_with("no service manager of the user runs"),
-        "{}",
-        scene.read("by")
-    );
-    scene.end_waker();
-    assert!(scene.answers(), "the resident answers no more");
-    scene.stop();
+/// A script that stands in for a resident: it writes its process id, then
+/// runs until `stop` is there or the folder `$1` goes.
+const LASTS: &str = r#"
+echo "$$" >> "$1/started"
+while [ -d "$1" ] && [ ! -e "$1/stop" ]; do sleep 0.05; done
+"#;
+
+/// Removes the job of the label that it holds as it drops.
+struct Jobs(Vec<String>);
+
+impl Drop for Jobs {
+    fn drop(&mut self) {
+        for by in &self.0 {
+            remove_job(by);
+        }
+    }
 }
 
-#[cfg(target_os = "linux")]
 #[test]
-fn a_resident_starts_with_no_scope_where_the_service_manager_gives_none() {
-    let mut scene = Scene::with(Serves::Computer, |waker, folder| {
-        // A manager's socket that no manager answers on.
-        let runtime = folder.join("runtime");
-        std::fs::create_dir_all(runtime.join("systemd")).unwrap();
-        File::create(runtime.join("systemd/private")).unwrap();
-        waker.env("XDG_RUNTIME_DIR", runtime);
+fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
+    // Before the folder, so that it drops after it.
+    let mut jobs = Jobs(Vec::new());
+    let folder = tempfile::tempdir().unwrap();
+    let at = folder.path();
+    std::fs::write(at.join("resident.sh"), LASTS).unwrap();
+    std::fs::create_dir(at.join("state")).unwrap();
+    let wakes = || {
+        let script = at.join("resident.sh");
+        wake(&Wake {
+            name: "tool host",
+            program: Path::new("/bin/sh"),
+            args: &[script.as_os_str(), at.as_os_str()],
+            state: &at.join("state"),
+            log: Path::new("log"),
+            needs: &[],
+            serves: Serves::Computer,
+        })
+        .unwrap()
+    };
+    let (mut one, mut other) = std::thread::scope(|scope| {
+        let one = scope.spawn(wakes);
+        let other = scope.spawn(wakes);
+        (one.join().unwrap(), other.join().unwrap())
     });
-    assert!(
-        scene.read("by").contains("with no scope"),
-        "{}",
-        scene.read("by")
-    );
-    scene.end_waker();
-    assert!(scene.answers(), "the resident answers no more");
-    scene.stop();
+    jobs.0.push(one.held().to_string());
+    jobs.0.push(other.held().to_string());
+    let managed = [&one, &other].map(|woken| matches!(woken.held(), Held::Service(_)));
+    if managed == [true, true] {
+        assert_eq!(one.pid(), other.pid());
+        assert_eq!(one.held(), other.held());
+    }
+    // launchd's job file goes with the wake.
+    let left = std::fs::read_dir(at.join("state")).unwrap();
+    for entry in left {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        assert!(!name.ends_with(".plist"), "{name}");
+    }
+    assert!(one.runs().unwrap());
+    std::fs::write(at.join("stop"), "").unwrap();
+    while one.runs().unwrap() || other.runs().unwrap() {
+        std::thread::sleep(LOOK);
+    }
+    if managed != [true, true] {
+        // No service manager answers here, so no job is there to start again.
+        return;
+    }
+    let started = || std::fs::read_to_string(at.join("started")).unwrap();
+    assert_eq!(started(), format!("{}\n", one.pid()));
+    std::fs::remove_file(at.join("stop")).unwrap();
+    let mut again = wakes();
+    jobs.0.push(again.held().to_string());
+    assert_ne!(again.pid(), one.pid());
+    assert_eq!(again.held(), one.held());
+    while started().lines().count() < 2 {
+        std::thread::sleep(LOOK);
+    }
+    assert_eq!(started(), format!("{}\n{}\n", one.pid(), again.pid()));
+    std::fs::write(at.join("stop"), "").unwrap();
+    while again.runs().unwrap() {
+        std::thread::sleep(LOOK);
+    }
 }
 
 #[test]
