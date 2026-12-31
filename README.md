@@ -78,7 +78,10 @@ A landing on `main` that changes `Cargo.toml`, `Cargo.lock`, `crates/`,
 `pack/`, `rust-toolchain.toml` or `.prototools` is a version of weir,
 `v<x.y.z>`, which timber's publish names and tags on the landed commit.
 `.config/timber.toml` declares it, and no file of the tree names a
-version. Each version carries `weir-x86_64-linux.tar.gz`,
+version. No gate runs the tests that ask the computer's own service
+manager, since it refuses a sandbox: before a release that changes how a
+resident is woken, run `moon run resident:test-manager` on a Mac and on
+Linux, outside of `sluice exec`. Each version carries `weir-x86_64-linux.tar.gz`,
 `weir-aarch64-linux.tar.gz` and `weir-aarch64-darwin.tar.gz`, the `weir`
 command line for Linux and for a Mac, and becomes a release on weir's
 GitHub page that holds the three. The gate of `main` builds and tests
