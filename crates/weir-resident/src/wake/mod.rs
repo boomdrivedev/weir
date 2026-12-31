@@ -53,7 +53,7 @@ use crate::tasks::Clock;
 
 pub(crate) mod manager;
 
-use manager::{Job, Manager, Programs, Unstarted};
+use manager::{Job, Manager, Programs, Service, Unstarted};
 
 /// The variables that any resident needs, each given where the waker has it:
 /// the home, the user, the path, the language and the XDG folders. Its
@@ -89,6 +89,10 @@ const TEMPORARY: &str = "TMPDIR";
 
 /// The variable of the folder where the user's service manager answers.
 const RUNTIME: &str = "XDG_RUNTIME_DIR";
+
+/// The words of a log's line between the variables that a resident was given
+/// and those that the service manager gives each service of the user's.
+const BESIDE: &str = ", and by the service manager ";
 
 /// The pause between two looks at whether an earlier resident has ended.
 const LOOK: Duration = Duration::from_millis(50);
@@ -168,8 +172,10 @@ enum Process {
 pub enum Held {
     /// The run that woke it, whose resident it is.
     Run,
-    /// The user's service manager, as the job of this label: launchd's on a
-    /// Mac, and a service of systemd's on Linux.
+    /// The user's service manager, as this job: on a Mac launchd's, by its
+    /// domain and its label, as `gui/501/<label>`, or `user/501/<label>` where
+    /// the user has no session at the screen, in which the keychain does not
+    /// open by itself; and a service of systemd's on Linux, by its label.
     Service(String),
     /// The command that woke it, in a session of its own, since the user has
     /// no service manager, as the words say: what ends all that the command
@@ -309,7 +315,7 @@ pub(crate) fn woken(
     let log = opened(&file).map_err(|error| unlogged(&file, error))?;
     let held = match wake.serves {
         Serves::Run => {
-            told(&log, &file, wake, &given)?;
+            told(&log, &file, wake, &given, &[])?;
             Held::Run
         }
         Serves::Computer => match managed(wake, &given, &log, &file, programs) {
@@ -317,7 +323,7 @@ pub(crate) fn woken(
             Err(why @ (Unstarted::Refused(_) | Unstarted::Failed(_))) => return Err(why.into()),
             Err(Unstarted::Absent(why)) => {
                 past_ending(wake.state, Instant::now() + manager::WAKE, || Ok(None))?;
-                told(&log, &file, wake, &given)?;
+                told(&log, &file, wake, &given, &[])?;
                 Held::NoManager(why)
             }
         },
@@ -343,10 +349,11 @@ fn managed(
         wake.state,
         given,
     )?;
-    let pid = match past_ending(wake.state, manager.until, || manager.running())? {
-        Some(pid) => pid,
+    let service = match past_ending(wake.state, manager.until, || manager.running())? {
+        Some(service) => service,
         None => {
-            told(log, file, wake, given)?;
+            let place = manager.place()?;
+            told(log, file, wake, given, &place.adds)?;
             let folder = std::path::absolute(folder(wake, given))?;
             let job = Job {
                 program: wake.program,
@@ -356,7 +363,7 @@ fn managed(
                 log: file,
                 children: wake.children,
             };
-            manager.start(&job).inspect_err(|why| {
+            manager.start(&job, &place).inspect_err(|why| {
                 let why = match why {
                     Unstarted::Absent(why) | Unstarted::Refused(why) => why.clone(),
                     Unstarted::Failed(error) => error.to_string(),
@@ -367,12 +374,12 @@ fn managed(
         }
     };
     Ok(Woken {
-        process: Process::Managed(pid),
-        held: Held::Service(manager.label.clone()),
+        process: Process::Managed(service.pid),
+        held: Held::Service(service.name),
     })
 }
 
-/// The process that `managed` gives, the service manager's job where it runs,
+/// What `managed` gives, the service manager's job where it runs,
 /// once no resident of the state folder `state` is one that ends. Such a
 /// resident answers nobody any more and holds its stores until its process
 /// goes, so it is no answer to a wake, and the next one could not start beside
@@ -380,14 +387,15 @@ fn managed(
 fn past_ending(
     state: &Path,
     until: Instant,
-    managed: impl Fn() -> Result<Option<u32>, Unstarted>,
-) -> Result<Option<u32>, Unstarted> {
+    managed: impl Fn() -> Result<Option<Service>, Unstarted>,
+) -> Result<Option<Service>, Unstarted> {
     loop {
         let runs = managed()?;
         // The manager's word counts too: this process may see no process of
         // the computer's, as in a sandbox of Linux.
         let ends = ending(state).filter(|ending| {
-            runs == Some(ending.pid) || Running.started(ending.pid) == Started::At(ending.start)
+            runs.as_ref().is_some_and(|runs| runs.pid == ending.pid)
+                || Running.started(ending.pid) == Started::At(ending.start)
         });
         let Some(ends) = ends else {
             return Ok(runs);
@@ -401,15 +409,17 @@ fn past_ending(
 }
 
 /// Writes to the log `log`, whose file is `file`, who wakes the resident
-/// `wake` and which variables of `given` it is given.
+/// `wake`, which variables of `given` it is given, and which of `adds` the
+/// service manager gives it beside them.
 fn told(
     log: &File,
     file: &Path,
     wake: &Wake,
     given: &BTreeMap<OsString, OsString>,
+    adds: &[String],
 ) -> io::Result<()> {
     let by = program().unwrap_or_else(|| "a program with no name".to_string());
-    noted(log, file, wake, &words(&by, given))
+    noted(log, file, wake, &words(&by, given, adds))
 }
 
 /// Writes the line `words` of the resident `wake` to the log `log`, whose
@@ -581,10 +591,18 @@ fn unlogged(file: &Path, error: io::Error) -> io::Error {
 }
 
 /// The words of the log for a resident that the program `by` wakes with the
-/// variables `given`: their names alone.
-pub(crate) fn words(by: &str, given: &BTreeMap<OsString, OsString>) -> String {
+/// variables `given`, beside which the service manager gives it `adds`: their
+/// names alone.
+pub(crate) fn words(by: &str, given: &BTreeMap<OsString, OsString>, adds: &[String]) -> String {
     let names: Vec<_> = given.keys().map(|name| name.to_string_lossy()).collect();
-    format!("woken by {by}, given {}", names.join(", "))
+    let mut words = format!("woken by {by}, given {}", names.join(", "));
+    // A variable of the job's own goes before the service manager's.
+    let mut adds = adds.to_vec();
+    adds.retain(|name| !given.contains_key(OsStr::new(name)));
+    if !adds.is_empty() {
+        words.push_str(&format!("{BESIDE}{}", adds.join(", ")));
+    }
+    words
 }
 
 /// The error of a resident whose program `program` did not start.

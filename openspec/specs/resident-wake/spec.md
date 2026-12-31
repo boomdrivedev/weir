@@ -39,11 +39,19 @@ weir SHALL start a resident of the whole computer in a process group of its own,
 
 ### Requirement: The service manager starts a resident of the computer
 
-weir SHALL have the user's service manager start a resident of the whole computer, so that it never descends from its waker: launchd on a Mac, in the domain `gui/<uid>`, else `user/<uid>`, and the user's systemd on Linux. Each ask SHALL end within 5 seconds, and all of one wake within 30. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. A file that weir writes for it SHALL be gone as the wake returns.
+weir SHALL have the user's service manager start a resident of the whole computer, so that it never descends from its waker: launchd on a Mac, in the domain `gui/<uid>`, or in `user/<uid>` only where the user has no `gui/<uid>`, and the user's systemd on Linux.
 
 #### Scenario: A service manager that answers
 - **WHEN** a command wakes a resident, and the user's service manager takes it
 - **THEN** the answer names the resident's job, and the resident's parent is not the command
+
+### Requirement: A wake's job is for one start and leaves nothing
+
+Each ask SHALL end within 5 seconds, and all of one wake within 30. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. A file that weir writes for it SHALL be gone as the wake returns.
+
+#### Scenario: What a wake leaves
+- **WHEN** a wake has returned
+- **THEN** no file that weir wrote for the service manager is in the tool's state folder
 
 ### Requirement: A tool says whether its resident's children outlive it
 
@@ -113,13 +121,19 @@ A tool SHALL say with each wake whether the resident serves the whole computer o
 
 ### Requirement: A resident's log says who woke it and what it was given
 
-Before it starts a resident, weir SHALL write one line to the resident's log, in the form of each line that weir writes there: `woken by `, the name of the waker's program with no folder, `, given ` and the names of the variables that the resident is given. The line SHALL hold no value of a variable. weir SHALL make a log that is not there for its user alone.
-
-Where the service manager then does not start the resident, the next line SHALL say `started no resident: ` and why.
+Before it starts a resident, weir SHALL write one line to the resident's log, in the form of each line that weir writes there: `woken by `, the name of the waker's program with no folder, `, given ` and the names of the variables that the resident is given, then, where the service manager gives each of its services others, `, and by the service manager ` and their names. The line SHALL hold no value of a variable. weir SHALL make a log that is not there for its user alone.
 
 #### Scenario: The line of a wake
 - **WHEN** the program `tool` wakes the resident `tool host`, which is given `HOME` and `SERVICE_API_KEY`
 - **THEN** the log's next line ends with `tool host: woken by tool, given HOME, SERVICE_API_KEY`, and holds neither value
+
+### Requirement: The log says that no resident started
+
+Where the service manager does not start a resident whose wake the log names, weir SHALL write `started no resident: ` and why as the next line.
+
+#### Scenario: A job that is refused
+- **WHEN** the line of a wake is written, and the service manager then refuses the job
+- **THEN** the log's next line says that no resident started, with the service manager's words
 
 ### Requirement: A resident that cannot start is named
 

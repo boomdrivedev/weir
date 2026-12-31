@@ -162,6 +162,9 @@ impl Scene {
         let names = words
             .strip_prefix(&format!("tool host: woken by {by}, given "))
             .unwrap_or_else(|| panic!("{first}"));
+        let (names, _) = names
+            .split_once(", and by the service manager ")
+            .unwrap_or((names, ""));
         let names: Vec<String> = names.split(", ").map(str::to_string).collect();
         for name in ["HOME", NEEDED.0] {
             assert!(names.contains(&name.to_string()), "{first}");
@@ -209,12 +212,12 @@ fn remove_job(by: &str) {
         return;
     };
     let user = nix::unistd::getuid();
-    for domain in [format!("gui/{user}"), format!("user/{user}")] {
-        let _ = Command::new("/bin/launchctl")
-            .args(["bootout", &format!("{domain}/{label}")])
-            .stderr(Stdio::null())
-            .status();
-    }
+    // The answer names its domain too.
+    assert!(label.contains(&format!("/{user}/")), "{label}");
+    let _ = Command::new("/bin/launchctl")
+        .args(["bootout", label])
+        .stderr(Stdio::null())
+        .status();
 }
 
 /// The whole path of the home folder of the scene in `folder`.

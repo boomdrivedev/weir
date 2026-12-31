@@ -10,7 +10,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::children::sweep::{Processes as _, Running, Started};
-use crate::wake::manager::{label, literal, pid_of, plist, unit, Job, Programs};
+use crate::wake::manager::{
+    label, literal, pid_of, plist, set_in_launchd, set_in_systemd, unit, Job, Programs,
+};
 use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
 /// The environment of the pairs `pairs`.
@@ -322,9 +324,26 @@ fn a_service_manager_that_cannot_be_asked_is_a_failure_and_no_resident_starts() 
 
 #[test]
 fn the_logs_words_name_each_variable_and_no_value() {
-    let given = environment(&[("SERVICE_API_KEY", "a made-up key"), ("HOME", "/home/x")]);
+    let given = BTreeMap::from_iter(environment(&[
+        ("SERVICE_API_KEY", "a made-up key"),
+        ("HOME", "/home/x"),
+    ]));
     assert_eq!(
-        words("tool", &BTreeMap::from_iter(given)),
+        words("tool", &given, &[]),
         "woken by tool, given HOME, SERVICE_API_KEY"
     );
+    let adds = ["HOME", "SSH_AUTH_SOCK"].map(str::to_string);
+    assert_eq!(
+        words("tool", &given, &adds),
+        "woken by tool, given HOME, SERVICE_API_KEY, and by the service manager SSH_AUTH_SOCK"
+    );
+}
+
+#[test]
+fn the_service_managers_own_variables_are_read_by_their_names() {
+    let printed = "gui/7 = {\n\ttype = login\n\tenvironment = {\n\t\tPATH => /bin\n\t\tA_KEY => a b => c\n\t}\n\n\tservices = {\n\t\tNOT => one\n\t}\n}\n";
+    assert_eq!(set_in_launchd(printed), ["PATH", "A_KEY"]);
+    assert_eq!(set_in_launchd("gui/7 = {\n}\n"), [""; 0]);
+    let printed = "LANG=C\nA_KEY=$'a\\nb=c'\nno variable\n";
+    assert_eq!(set_in_systemd(printed), ["LANG", "A_KEY"]);
 }

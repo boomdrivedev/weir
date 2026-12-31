@@ -84,6 +84,11 @@ fn failed(words: impl Into<String>) -> Unstarted {
     Unstarted::Failed(io::Error::other(words.into()))
 }
 
+/// The failure of a resident that is gone right after its start.
+fn ended_at_once() -> Unstarted {
+    failed("the resident ended as it started, or its program could not be run")
+}
+
 /// The system's own programs.
 pub(crate) const SYSTEM: Programs = Programs {
     launchctl: "/bin/launchctl",
@@ -99,6 +104,23 @@ pub(crate) struct Job<'a> {
     pub folder: &'a Path,
     pub log: &'a Path,
     pub children: Children,
+}
+
+/// A resident that runs as the service manager's.
+pub(crate) struct Service {
+    pub pid: u32,
+    /// Its job: on a Mac the label after the domain that holds it, and on
+    /// Linux the label.
+    pub name: String,
+}
+
+/// Where the service manager starts a resident.
+pub(crate) struct Place {
+    /// launchd's domain, and empty on Linux.
+    domain: String,
+    /// The names of the variables that the service manager's own session
+    /// holds, which it gives to each of its services beside a job's.
+    pub adds: Vec<String>,
 }
 
 /// The service manager's hold of one resident, for one wake at a time.
@@ -138,12 +160,13 @@ impl<'a> Manager<'a> {
         })
     }
 
-    /// The process id of the resident where its job runs.
-    pub(crate) fn running(&self) -> Result<Option<u32>, Unstarted> {
+    /// The resident where its job runs.
+    pub(crate) fn running(&self) -> Result<Option<Service>, Unstarted> {
         if cfg!(target_os = "macos") {
             for domain in domains() {
                 if let Some(Some(pid)) = self.stands(&domain)? {
-                    return Ok(Some(pid));
+                    let name = format!("{domain}/{}", self.label);
+                    return Ok(Some(Service { pid, name }));
                 }
             }
             return Ok(None);
@@ -155,14 +178,45 @@ impl<'a> Manager<'a> {
                     .arg(format!("{}.service", self.label)),
             )?
             .map_err(Unstarted::Refused)?;
-        Ok(number(&shown).filter(|pid| *pid != 0))
+        let pid = number(&shown).filter(|pid| *pid != 0);
+        Ok(pid.map(|pid| Service {
+            pid,
+            name: self.label.clone(),
+        }))
     }
 
-    /// Has the service manager start `job`, and gives the resident's process
-    /// id.
-    pub(crate) fn start(&self, job: &Job) -> Result<u32, Unstarted> {
+    /// Where the service manager starts a resident now. On a Mac that is the
+    /// session of the user's own screen, where the user's keychain opens as
+    /// for them, and the user's own domain only where they have no such
+    /// session, as over SSH.
+    pub(crate) fn place(&self) -> Result<Place, Unstarted> {
         if cfg!(target_os = "macos") {
-            self.launchd(job)
+            let [screen, user] = domains();
+            let (domain, printed) = match self.launchctl(&["print", &screen])? {
+                Ok(printed) => (screen, printed),
+                Err(_) => {
+                    let printed = self.launchctl(&["print", &user])?;
+                    // One that does not say refuses the job too.
+                    (user, printed.unwrap_or_default())
+                }
+            };
+            let adds = set_in_launchd(&printed);
+            return Ok(Place { domain, adds });
+        }
+        let mut command = Command::new(self.programs.systemctl);
+        let printed = self
+            .ask(command.args(["--user", "show-environment"]))?
+            .map_err(Unstarted::Refused)?;
+        Ok(Place {
+            domain: String::new(),
+            adds: set_in_systemd(&printed),
+        })
+    }
+
+    /// Has the service manager start `job` at `place`.
+    pub(crate) fn start(&self, job: &Job, place: &Place) -> Result<Service, Unstarted> {
+        if cfg!(target_os = "macos") {
+            self.launchd(job, &place.domain)
         } else {
             self.systemd(job)
         }
@@ -181,12 +235,10 @@ impl<'a> Manager<'a> {
         self.ask(Command::new(self.programs.launchctl).args(args))
     }
 
-    /// [`Manager::start`] through launchd: in the session of the user's own
-    /// screen, where the user's keychain opens as for them, else in the
-    /// user's, as over SSH. launchd refuses to load a job for any process in
-    /// a sandbox, whatever else that sandbox allows. No job is left where
-    /// this fails.
-    fn launchd(&self, job: &Job) -> Result<u32, Unstarted> {
+    /// [`Manager::start`] through launchd, in `domain`. launchd refuses to load
+    /// a job for any process in a sandbox, whatever else that sandbox allows.
+    /// No job is left where this fails.
+    fn launchd(&self, job: &Job, domain: &str) -> Result<Service, Unstarted> {
         for domain in domains() {
             // A resident of an earlier wake that has ended: its job may name
             // another version's program.
@@ -196,47 +248,42 @@ impl<'a> Manager<'a> {
         }
         // The file is this user's alone, and goes as soon as launchd has read
         // it.
+        let file = self.file(&plist(&self.label, job).map_err(failed)?)?;
+        let path = file.path().to_str();
+        let path = path.ok_or_else(|| failed("the state folder is no text"))?;
+        let target = format!("{domain}/{}", self.label);
+        match self.launchctl(&["bootstrap", domain, path]) {
+            Ok(Ok(_)) => {}
+            Ok(Err(why)) => return Err(Unstarted::Refused(format!("{domain}: {why}"))),
+            Err(why) => {
+                self.remove(domain);
+                return Err(why);
+            }
+        }
+        // The job runs only by this ask, which gives the number of the
+        // process that it started.
+        let started = self
+            .launchctl(&["kickstart", "-p", &target])
+            .and_then(|ended| ended.map_err(failed))
+            .and_then(|printed| {
+                let words = || format!("launchd gave no process id: {}", one_line(printed.trim()));
+                number(&printed).ok_or_else(|| failed(words()))
+            });
+        if started.is_err() {
+            self.remove(domain);
+        }
+        let name = target;
+        started.map(|pid| Service { pid, name })
+    }
+
+    /// A file of this user's alone that holds `text`, in the state folder.
+    fn file(&self, text: &str) -> io::Result<tempfile::NamedTempFile> {
         let mut file = tempfile::Builder::new()
             .prefix(".weir-")
             .suffix(".plist")
             .tempfile_in(&self.state)?;
-        file.write_all(plist(&self.label, job).map_err(failed)?.as_bytes())?;
-        let path = file.path().to_str();
-        let path = path.ok_or_else(|| failed("the state folder is no text"))?;
-        let mut refused = Vec::new();
-        for domain in domains() {
-            match self.launchctl(&["bootstrap", &domain, path]) {
-                Ok(Ok(_)) => {}
-                Ok(Err(why)) => {
-                    refused.push(format!("{domain}: {why}"));
-                    continue;
-                }
-                Err(why) => {
-                    self.remove(&domain);
-                    return Err(why);
-                }
-            }
-            // The job runs only by this ask, which gives the number of the
-            // process that it started.
-            let target = format!("{domain}/{}", self.label);
-            let started = self.launchctl(&["kickstart", "-p", &target]);
-            return match started {
-                Ok(Ok(printed)) => number(&printed).ok_or_else(|| {
-                    self.remove(&domain);
-                    let printed = one_line(printed.trim());
-                    failed(format!("launchd gave no process id: {printed}"))
-                }),
-                Ok(Err(why)) => {
-                    self.remove(&domain);
-                    Err(failed(why))
-                }
-                Err(why) => {
-                    self.remove(&domain);
-                    Err(why)
-                }
-            };
-        }
-        Err(Unstarted::Refused(refused.join("; ")))
+        file.write_all(text.as_bytes())?;
+        Ok(file)
     }
 
     /// Removes the resident's job from `domain`, by its own label.
@@ -251,7 +298,7 @@ impl<'a> Manager<'a> {
     /// own, which goes once the resident has ended. Each variable goes by
     /// its name, so that no argument holds a value. No service is left where
     /// this fails.
-    fn systemd(&self, job: &Job) -> Result<u32, Unstarted> {
+    fn systemd(&self, job: &Job) -> Result<Service, Unstarted> {
         let mut command = Command::new(self.programs.systemd_run);
         command.args(unit(&self.label, job));
         // The manager answered this process a moment ago, so it refuses none
@@ -260,7 +307,7 @@ impl<'a> Manager<'a> {
             .ask(&mut command)
             .and_then(|ended| ended.map_err(failed))
             .and_then(|_| self.running())
-            .and_then(|pid| pid.ok_or_else(|| failed("the resident ended as it started")));
+            .and_then(|service| service.ok_or_else(ended_at_once));
         if started.is_err() {
             // One whose ask was cut short can start its service still.
             let mut command = Command::new(self.programs.systemctl);
@@ -375,6 +422,29 @@ pub(crate) fn label(name: &str, state: &Path) -> String {
         hash = (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3);
     }
     format!("weir-resident.{name}.{hash:016x}")
+}
+
+/// The names of the variables of a domain that `launchctl print` gives.
+pub(crate) fn set_in_launchd(printed: &str) -> Vec<String> {
+    // The domain's own parts stand one tab in, and what each holds two.
+    let lines = printed
+        .lines()
+        .skip_while(|line| *line != "\tenvironment = {");
+    let held = lines.skip(1).take_while(|line| *line != "\t}");
+    let names = held.filter_map(|line| line.strip_prefix("\t\t")?.split_once(" => "));
+    names.filter_map(|(name, _)| variable(name)).collect()
+}
+
+/// The names of the variables that `systemctl show-environment` gives.
+pub(crate) fn set_in_systemd(printed: &str) -> Vec<String> {
+    let names = printed.lines().filter_map(|line| line.split_once('='));
+    names.filter_map(|(name, _)| variable(name)).collect()
+}
+
+/// `name` where it is a variable's, so that no part of a value passes for one.
+fn variable(name: &str) -> Option<String> {
+    let whole = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    whole.then(|| name.to_string())
 }
 
 /// The process id that `launchctl print` gives of a job that runs.
