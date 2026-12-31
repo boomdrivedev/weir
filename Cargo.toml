@@ -176,6 +176,8 @@ jiff = "0.2"
 # Schema, exactly this release so a tool's lock and weir's write the same
 # bytes, and with no macro, as weir calls it as a library.
 typify = { version = "=0.10.2", default-features = false }
+# The words of a name, as typify splits and joins them in a type's name.
+heck = "0.5"
 # The JSON Schema model typify reads, at typify's version.
 schemars = "0.8.22"
 # Lays out typify's tokens and weir's own as source with no rustfmt on the

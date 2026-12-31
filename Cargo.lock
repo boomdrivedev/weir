@@ -3914,6 +3914,7 @@ dependencies = [
 name = "weir-schema"
 version = "0.0.0"
 dependencies = [
+ "heck",
  "jsonschema 0.60.1",
  "livestore-schema",
  "prettyplease",
