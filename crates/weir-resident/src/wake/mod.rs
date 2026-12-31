@@ -131,7 +131,8 @@ pub struct Wake<'a> {
     pub name: &'a str,
     /// The resident's program, by its whole path.
     pub program: &'a Path,
-    /// The program's arguments.
+    /// The program's arguments, none of which holds a key or a token for a
+    /// resident of the computer.
     pub args: &'a [&'a OsStr],
     /// The tool's state folder, which stands: weir never makes it.
     pub state: &'a Path,
@@ -276,8 +277,8 @@ impl Woken {
 /// Is [`Unwoken::Refused`] where the user's service manager is there and
 /// refuses. Fails, naming the path, where the program is not a file by its whole path,
 /// where the log does not open, or where the program does not start; and
-/// naming the variable, where one that the tool names for a resident of the
-/// computer holds a key or a token. Where it does not succeed, it leaves no
+/// naming the variable or the argument, where one that the tool names for a
+/// resident of the computer holds a key or a token. Where it does not succeed, it leaves no
 /// resident that it started.
 pub fn wake(wake: &Wake) -> Result<Woken, Unwoken> {
     woken(wake, std::env::vars_os(), Some(manager::SYSTEM))
@@ -309,7 +310,7 @@ pub(crate) fn woken(
         Serves::Run => whole.into_iter().collect(),
     };
     if wake.serves == Serves::Computer {
-        no_key(&given, wake.needs)?;
+        no_key(&given, wake.needs, wake.args)?;
     }
     let file = std::path::absolute(wake.state.join(wake.log))?;
     let log = opened(&file).map_err(|error| unlogged(&file, error))?;
@@ -428,30 +429,71 @@ fn noted(mut log: &File, file: &Path, wake: &Wake, words: &str) -> io::Result<()
     write_line(&mut log, Clock::system(), wake.name, words).map_err(|error| unlogged(file, error))
 }
 
-/// Refuses a variable of `given` that `needs` names and whose value is a key
-/// or a token, naming the variable and never the value. A path passes, since
-/// a folder's name can look like one.
-pub(crate) fn no_key(given: &BTreeMap<OsString, OsString>, needs: &[&str]) -> io::Result<()> {
-    for name in needs {
-        let Some(value) = given.get(OsStr::new(name)) else {
-            continue;
-        };
-        let forms: &[SecretForm] = match Path::new(value).is_absolute() {
-            true => &[SecretForm::PrivateKey, SecretForm::Token],
-            false => &[
-                SecretForm::PrivateKey,
-                SecretForm::Token,
-                SecretForm::MixedRun,
-            ],
-        };
-        if let Some((_, form)) = weir_words::first_secret(&value.to_string_lossy(), forms) {
-            let words = format!(
-                "the variable {name} holds {form}, which a resident of the computer is not given"
-            );
+/// Refuses a variable of `given` that `needs` names, or an argument of `args`,
+/// that holds a key or a token, naming it and never its value: the service
+/// manager shows both to each process of the user.
+pub(crate) fn no_key(
+    given: &BTreeMap<OsString, OsString>,
+    needs: &[&str],
+    args: &[&OsStr],
+) -> io::Result<()> {
+    let needed = needs.iter().filter_map(|name| {
+        let value = given.get(OsStr::new(name))?;
+        Some((format!("the variable {name}"), value.as_os_str()))
+    });
+    let args = args
+        .iter()
+        .enumerate()
+        .map(|(at, arg)| (format!("the argument {}", at + 1), *arg));
+    for (what, value) in needed.chain(args) {
+        if let Some(held) = key_in(&value.to_string_lossy()) {
+            let words =
+                format!("{what} holds {held}, which a resident of the computer is not given");
             return Err(io::Error::new(io::ErrorKind::InvalidInput, words));
         }
     }
     Ok(())
+}
+
+/// The least hexadecimal digits in a row that count as a key: 128 bits. The
+/// parts of a UUID are shorter.
+const HEXADECIMAL: usize = 32;
+
+/// The key or the token that `value` holds, in words, or none. weir's one set
+/// of patterns passes a run of hexadecimal digits, since an event may name a
+/// commit. No resident needs one from its waker, so here it counts. A path
+/// passes both, since a folder's name can look like a key.
+fn key_in(value: &str) -> Option<String> {
+    // The value of an argument such as `--config=/a/path`.
+    let own = match value.split_once('=') {
+        Some((name, own)) if name.starts_with('-') => own,
+        _ => value,
+    };
+    let path = Path::new(own).is_absolute();
+    let mut forms = vec![SecretForm::PrivateKey, SecretForm::Token];
+    if !path {
+        forms.push(SecretForm::MixedRun);
+    }
+    if let Some((_, form)) = weir_words::first_secret(value, &forms) {
+        return Some(form.to_string());
+    }
+    if holds_password(value) {
+        return Some("an address with a password".to_string());
+    }
+    let mut runs = own.split(|c: char| !c.is_ascii_hexdigit());
+    (!path && runs.any(|run| run.len() >= HEXADECIMAL))
+        .then(|| "a long run of hexadecimal digits".to_string())
+}
+
+/// Whether `value` holds an address such as `https://user:password@host`.
+fn holds_password(value: &str) -> bool {
+    value.split("://").skip(1).any(|rest| {
+        let ends = |c: char| matches!(c, '/' | '?' | '#') || c.is_whitespace();
+        let host = rest.split(ends).next().unwrap_or_default();
+        host.rsplit_once('@')
+            .and_then(|(user, _)| user.split_once(':'))
+            .is_some_and(|(_, password)| !password.is_empty())
+    })
 }
 
 /// The folder in which the resident `wake` starts: the home folder that

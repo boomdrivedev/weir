@@ -7,19 +7,27 @@ How a command of a tool starts the tool's resident where none answers, so that a
 
 ### Requirement: A resident of the computer is given only what it needs
 
-weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the path, the language, the XDG folders, on macOS the user's text encoding, and those that the resident's tool names, and no other. weir SHALL refuse a variable that the tool names and whose value is a key or a token, naming the variable alone. A file that the waker holds open SHALL NOT pass to the resident.
+weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the path, the language, the XDG folders, on macOS the user's text encoding, and those that the resident's tool names, and no other. A file that the waker holds open SHALL NOT pass to the resident.
 
 #### Scenario: A resident woken from within a run
 - **WHEN** a run with a mark, a port, a made-up key and an inherited open file wakes a resident whose tool names one variable that the run has
 - **THEN** the resident holds the named variable, and neither the mark, the port, the key nor the file
 
+#### Scenario: A named variable that the waker lacks
+- **WHEN** a tool names a variable that the waker does not have
+- **THEN** the resident is given no such variable
+
+### Requirement: A resident of the computer is given no key
+
+weir SHALL refuse to wake a resident of the whole computer where a variable that its tool names, or one of the program's arguments, holds a private key, a token, a long run of mixed characters, 32 hexadecimal digits in a row, or an address with a password, and SHALL name the variable or the argument's place and never its value. The two forms of a long run SHALL pass in an absolute path.
+
 #### Scenario: A named variable that holds a key
 - **WHEN** a tool names the variable `TOOL_KEY`, whose value is a token
 - **THEN** the wake fails, naming `TOOL_KEY` and not its value, and starts no resident
 
-#### Scenario: A named variable that the waker lacks
-- **WHEN** a tool names a variable that the waker does not have
-- **THEN** the resident is given no such variable
+#### Scenario: An argument that holds a key
+- **WHEN** a tool wakes a resident whose second argument is `--token=` and 40 hexadecimal digits
+- **THEN** the wake fails, naming the argument 2 and not its value
 
 ### Requirement: A resident's temporary folder is the user's own
 

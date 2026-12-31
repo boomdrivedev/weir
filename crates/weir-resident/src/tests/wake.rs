@@ -146,8 +146,8 @@ fn a_key_that_the_tool_names_is_refused_and_not_said() {
         ("TOOL_CONFIG", "/home/someone/tool.toml"),
         ("TOOL_KEY", &key),
     ]));
-    no_key(&given, &["TOOL_CLOUD", "TOOL_CONFIG", "TOOL_ABSENT"]).unwrap();
-    let refused = no_key(&given, &["TOOL_CLOUD", "TOOL_KEY"]).unwrap_err();
+    no_key(&given, &["TOOL_CLOUD", "TOOL_CONFIG", "TOOL_ABSENT"], &[]).unwrap();
+    let refused = no_key(&given, &["TOOL_CLOUD", "TOOL_KEY"], &[]).unwrap_err();
     let refused = refused.to_string();
     assert!(refused.contains("TOOL_KEY"), "{refused}");
     assert!(!refused.contains(&key), "{refused}");
@@ -183,6 +183,39 @@ fn listened(runtime: &Path) -> (UnixListener, Vec<(OsString, OsString)>) {
         .collect();
     whole.push(("XDG_RUNTIME_DIR".into(), runtime.into()));
     (listener, whole)
+}
+
+#[test]
+fn an_argument_or_a_value_of_any_form_of_key_is_refused() {
+    let hexadecimal = "0a1b2c3d".repeat(5);
+    let keys = [
+        hexadecimal.clone(),
+        format!("--token={hexadecimal}"),
+        "https://someone:a-word@cloud.example/x".to_string(),
+        format!("ghp_{}", "a1B2".repeat(9)),
+    ];
+    for key in &keys {
+        let refused = no_key(&BTreeMap::new(), &[], &["host".as_ref(), key.as_ref()]);
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains("the argument 2"), "{refused}");
+        let given = BTreeMap::from_iter(environment(&[("TOOL_KEY", key)]));
+        let named = no_key(&given, &["TOOL_KEY"], &[]).unwrap_err().to_string();
+        for words in [refused, named] {
+            assert!(!words.contains(key), "{words}");
+            assert!(!words.contains("a-word"), "{words}");
+        }
+    }
+    let in_a_path = format!("--config=/a/{hexadecimal}/tool.toml");
+    for plain in [
+        "host",
+        "--drive=1f0e9d8c-7b6a-5f4e-8d3c-2b1a0f9e8d7c",
+        "https://cloud.example:8443/a@b",
+        "https://someone@cloud.example",
+        &in_a_path,
+    ] {
+        let passed = no_key(&BTreeMap::new(), &[], &[plain.as_ref()]);
+        assert!(passed.is_ok(), "{plain}: {passed:?}");
+    }
 }
 
 #[test]
