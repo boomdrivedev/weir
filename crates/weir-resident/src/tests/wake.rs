@@ -8,11 +8,12 @@ use std::ffi::{OsStr, OsString};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use crate::children::sweep::{Processes as _, Running, Started};
 use crate::wake::manager::{
-    label, listens, literal, plist, runs, set_in_launchd, set_in_systemd, standing, unit, Job,
-    Programs, Service, Stands, Unstarted,
+    goes, label, listens, literal, looked, plist, runs, set_in_launchd, set_in_systemd, standing,
+    unit, Job, Programs, Service, Stands, Unstarted, SYSTEM,
 };
 use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
@@ -311,6 +312,7 @@ fn a_service_manager_that_refuses_has_no_resident_start() {
         launchctl: "false",
         systemd_run: "false",
         systemctl: "false",
+        ..SYSTEM
     };
     let refused = woken(&started_in(state.path(), &echo()), whole, Some(refuses)).unwrap_err();
     let Unwoken::Refused(why) = &refused else {
@@ -348,6 +350,7 @@ fn a_sandbox_that_hides_the_service_managers_socket_has_no_resident_start() {
         launchctl: "false",
         systemd_run: "true",
         systemctl: "true",
+        ..SYSTEM
     };
     let refused = woken(&started_in(state.path(), &echo()), whole, Some(programs)).unwrap_err();
     assert!(matches!(refused, Unwoken::Refused(_)), "{refused}");
@@ -356,21 +359,65 @@ fn a_sandbox_that_hides_the_service_managers_socket_has_no_resident_start() {
     assert!(!log.starts_with("started\n"), "{log}");
 }
 
-/// What a wake answers where a script stands in for launchctl, and how many
-/// loads of the job it was asked for. The last job stands in the state `state`
-/// for `looks` looks at it, and stays past each ask to take it away. A load is
-/// refused while that job stands, and each load where `sandbox` says so, in the
-/// same words, as launchd does. The process that the script names as the
-/// started one is this test's.
+/// launchctl's words where launchd does not let a process take a job away.
+const STAYS: &str = "1: Operation not permitted";
+
+/// launchctl's words where launchd takes a job away and is not done yet.
+const GOES: &str = "36: Operation now in progress";
+
+#[test]
+fn a_job_stays_only_where_launchd_refuses_to_take_it_away() {
+    let refused = |why: &str| Ok(Err(format!("launchctl ended with exit status: {why}")));
+    assert!(goes(&Ok(Ok(String::new()))));
+    assert!(goes(&refused(GOES)));
+    assert!(goes(&Err(late())));
+    assert!(!goes(&refused(STAYS)));
+}
+
+/// An ask that did not end in time.
+fn late() -> Unstarted {
+    Unstarted::Failed(std::io::ErrorKind::TimedOut.into())
+}
+
+#[test]
+fn a_look_that_does_not_end_in_time_is_asked_once_more() {
+    let asks = |answers: Vec<Result<u32, Unstarted>>| {
+        let mut answers = answers.into_iter();
+        let answer = looked(|| answers.next().expect("one look too many"));
+        (answer, answers.len())
+    };
+    let (answer, left) = asks(vec![Err(late()), Ok(7)]);
+    assert!(matches!(answer, Ok(7)), "{answer:?}");
+    assert_eq!(left, 0);
+    let (answer, left) = asks(vec![Err(late()), Err(late()), Ok(7)]);
+    assert!(matches!(answer, Err(Unstarted::Failed(_))), "{answer:?}");
+    assert_eq!(left, 1);
+    // Any other answer stands.
+    for first in [Ok(1), Err(Unstarted::Refused("no".to_string()))] {
+        let (_, left) = asks(vec![first, Ok(7)]);
+        assert_eq!(left, 1);
+    }
+}
+
+/// The process id that a wake answers with where a script stands in for
+/// launchctl, and how many loads of the job it was asked for. The last job
+/// stands in the state `state` for `looks` looks at it, and launchctl fails
+/// each ask to take it away in the words `kept`. A load is refused while that
+/// job stands, and each load where `sandbox` says so, in the same words, as
+/// launchd does. The process that the script names as the started one is this
+/// test's.
 #[cfg(target_os = "macos")]
-fn loaded(
-    state: &str,
-    looks: usize,
-    sandbox: bool,
-) -> (Result<crate::wake::Woken, Unwoken>, usize) {
+fn loaded(state: &str, looks: usize, kept: &str, sandbox: bool) -> (Result<u32, Unwoken>, usize) {
     use std::os::unix::fs::PermissionsExt as _;
     let folder = tempfile::tempdir().unwrap();
     let script = folder.path().join("launchctl");
+    // launchd shows a process of a job that ends, and none of one that has
+    // ended: a job with a process that does not end is an answer to a wake.
+    let pid = if state.starts_with("SIG") {
+        r"\tpid = 1\n"
+    } else {
+        ""
+    };
     let text = format!(
         r#"#!/bin/sh
 at="${{0%/*}}"
@@ -379,10 +426,10 @@ case "$1 $2" in
   "print gui/"*weir-resident*)
     echo look >> "$at/looks"
     [ "$seen" -lt {looks} ] || exit 113
-    printf 'gui/7/job = {{\n\tstate = {state}\n\tpid = 1\n}}\n' ;;
+    printf 'gui/7/job = {{\n\tstate = {state}\n{pid}}}\n' ;;
   "print "*weir-resident*) exit 113 ;;
   "bootout "*)
-    echo "Boot-out failed: 1: Operation not permitted" >&2
+    echo "Boot-out failed: {kept}" >&2
     exit 1 ;;
   "bootstrap "*)
     echo load >> "$at/loads"
@@ -401,6 +448,10 @@ esac
         launchctl: Box::leak(script.to_str().unwrap().into()),
         systemd_run: "false",
         systemctl: "false",
+        // A Mac can take seconds to start a script that it has not run before,
+        // and these tests ask nothing about a slow answer.
+        ask: Duration::from_secs(60),
+        wake: Duration::from_secs(300),
     };
     let state = tempfile::tempdir().unwrap();
     let answer = woken(
@@ -408,17 +459,25 @@ esac
         std::env::vars_os(),
         Some(programs),
     );
-    let loads = std::fs::read_to_string(folder.path().join("loads")).unwrap();
-    (answer, loads.lines().count())
+    // The script makes the file at the first load.
+    let loads = match std::fs::read_to_string(folder.path().join("loads")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => 0,
+        loads => loads.unwrap().lines().count(),
+    };
+    (answer.map(|woken| woken.pid()), loads)
 }
 
 #[test]
 #[cfg(target_os = "macos")]
 fn a_job_is_loaded_once_launchd_has_cleared_the_last_one() {
-    let (woken, loads) = loaded("SIGTERMed", 4, false);
-    // The process that ends is no answer.
-    assert_eq!(woken.unwrap().pid(), std::process::id());
-    assert_eq!(loads, 1);
+    // One ends already, and one is taken away by this wake's ask, which
+    // launchctl fails while launchd is not done.
+    for (state, kept) in [("SIGTERMed", STAYS), ("not running", GOES)] {
+        let (woken, loads) = loaded(state, 4, kept, false);
+        assert_eq!(loads, 1, "{state}: {woken:?}");
+        // The process that ends is no answer.
+        assert_eq!(woken.unwrap(), std::process::id());
+    }
 }
 
 #[test]
@@ -427,9 +486,9 @@ fn a_job_that_launchd_refuses_with_none_to_clear_is_refused_for_good() {
     // None stands, one ends first, and one stays that this process may not
     // take away.
     for (state, looks) in [("", 0), ("SIGTERMed", 4), ("not running", usize::MAX >> 1)] {
-        let (woken, loads) = loaded(state, looks, true);
+        let (woken, loads) = loaded(state, looks, STAYS, true);
         let Err(Unwoken::Refused(why)) = &woken else {
-            panic!("{state}: {woken:?}");
+            panic!("{state}: {loads} loads, {woken:?}");
         };
         assert!(why.contains("Input/output error"), "{why}");
         assert_eq!(loads, 1, "{state}");
@@ -446,6 +505,7 @@ fn a_resident_runs_where_its_service_manager_says_so() {
         launchctl: "false",
         systemd_run: "false",
         systemctl,
+        ..SYSTEM
     };
     let mut child = Command::new("/bin/cat")
         .stdin(Stdio::piped())
@@ -476,6 +536,8 @@ fn a_wake_whose_service_manager_stands_still_fails_and_leaves_no_resident() {
         launchctl: "yes",
         systemd_run: "yes",
         systemctl: "yes",
+        ask: Duration::from_secs(1),
+        ..SYSTEM
     };
     let failed = woken(&started_in(state.path(), &echo()), whole, Some(stands)).unwrap_err();
     assert!(matches!(failed, Unwoken::Failed(_)), "{failed}");
@@ -496,6 +558,7 @@ fn a_service_manager_that_cannot_be_asked_is_a_failure_and_no_resident_starts() 
         launchctl: "/absent/launchctl",
         systemd_run: "/absent/systemd-run",
         systemctl: "/absent/systemctl",
+        ..SYSTEM
     };
     let failed = woken(&started_in(state.path(), &echo()), whole, Some(absent)).unwrap_err();
     assert!(matches!(failed, Unwoken::Failed(_)), "{failed}");

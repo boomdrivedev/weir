@@ -54,7 +54,10 @@ const JOB: &str = "wake.plist";
 /// The program that a process of launchd's runs until it runs its job's.
 const LAUNCHES: &str = "/usr/libexec/xpcproxy";
 
-/// The programs that ask a service manager.
+/// What launchctl says where launchd takes a job away and is not done yet.
+const GOES: &str = "Operation now in progress";
+
+/// The programs that ask a service manager, and how long they may take.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Programs {
     /// launchd's, on a Mac.
@@ -63,6 +66,10 @@ pub(crate) struct Programs {
     pub systemd_run: &'static str,
     /// systemd's that reads a unit, on Linux.
     pub systemctl: &'static str,
+    /// How long each ask may run.
+    pub ask: Duration,
+    /// How long the asks of one wake may take together.
+    pub wake: Duration,
 }
 
 /// Why the service manager started no resident.
@@ -98,11 +105,13 @@ fn ended_at_once() -> Unstarted {
     failed("the resident ended as it started, or its program could not be run")
 }
 
-/// The system's own programs.
+/// The system's own programs, to the bounds of a wake.
 pub(crate) const SYSTEM: Programs = Programs {
     launchctl: "/bin/launchctl",
     systemd_run: "systemd-run",
     systemctl: "systemctl",
+    ask: ASK,
+    wake: WAKE,
 };
 
 /// What a job starts, each path whole.
@@ -167,7 +176,7 @@ impl<'a> Manager<'a> {
             given,
             label: label(name, &state),
             state,
-            until: Instant::now() + WAKE,
+            until: Instant::now() + programs.wake,
             _turn: turn,
         })
     }
@@ -183,7 +192,7 @@ impl<'a> Manager<'a> {
             }
             return Ok(None);
         }
-        let pid = main_pid(self.programs, self.given, &self.label, self.left()?)?;
+        let pid = looked(|| main_pid(self.programs, self.given, &self.label, self.left()?))?;
         Ok(pid.map(|pid| Service {
             pid,
             name: self.label.clone(),
@@ -197,10 +206,10 @@ impl<'a> Manager<'a> {
     pub(crate) fn place(&self) -> Result<Place, Unstarted> {
         if cfg!(target_os = "macos") {
             let [screen, user] = domains();
-            let (domain, printed) = match self.launchctl(&["print", &screen])? {
+            let (domain, printed) = match self.printed(&screen)? {
                 Ok(printed) => (screen, printed),
                 Err(_) => {
-                    let printed = self.launchctl(&["print", &user])?;
+                    let printed = self.printed(&user)?;
                     // One that does not say refuses the job too.
                     (user, printed.unwrap_or_default())
                 }
@@ -209,9 +218,8 @@ impl<'a> Manager<'a> {
             return Ok(Place { domain, adds });
         }
         let mut command = Command::new(self.programs.systemctl);
-        let printed = self
-            .ask(command.args(["--user", "show-environment"]))?
-            .map_err(Unstarted::Refused)?;
+        command.args(["--user", "show-environment"]);
+        let printed = looked(|| self.ask(&mut command))?.map_err(Unstarted::Refused)?;
         Ok(Place {
             domain: String::new(),
             adds: set_in_systemd(&printed),
@@ -229,8 +237,13 @@ impl<'a> Manager<'a> {
 
     /// How the job stands in `domain`, and none where launchd shows none there.
     fn stands(&self, domain: &str) -> Result<Option<Stands>, Unstarted> {
-        let printed = self.launchctl(&["print", &format!("{domain}/{}", self.label)])?;
+        let printed = self.printed(&format!("{domain}/{}", self.label))?;
         Ok(printed.ok().map(|printed| standing(&printed)))
+    }
+
+    /// What launchd shows of `target`, or its words where it shows none.
+    fn printed(&self, target: &str) -> Result<Result<String, String>, Unstarted> {
+        looked(|| self.launchctl(&["print", target]))
     }
 
     /// Runs `launchctl` with `args`: what it printed, or its words where it
@@ -254,7 +267,7 @@ impl<'a> Manager<'a> {
             Ok(Ok(_)) => {}
             Ok(Err(why)) => return Err(Unstarted::Refused(format!("{domain}: {why}"))),
             Err(why) => {
-                self.remove(domain);
+                let _ = self.remove(domain);
                 return Err(why);
             }
         }
@@ -269,7 +282,7 @@ impl<'a> Manager<'a> {
             })
             .and_then(|pid| self.launched(pid).map(|()| pid));
         if started.is_err() {
-            self.remove(domain);
+            let _ = self.remove(domain);
         }
         let name = target;
         started.map(|pid| Service { pid, name })
@@ -309,7 +322,7 @@ impl<'a> Manager<'a> {
                     Some(Stands::Ends) => true,
                     // A resident of an earlier wake that has ended: its job may
                     // name another version's program.
-                    Some(Stands::Runs(_) | Stands::Idle) => self.remove(&domain),
+                    Some(Stands::Runs(_) | Stands::Idle) => goes(&self.remove(&domain)),
                 };
             }
             if !clears {
@@ -319,12 +332,13 @@ impl<'a> Manager<'a> {
         }
     }
 
-    /// Removes the resident's job from `domain`, by its own label, and says
-    /// whether launchd takes it away, which can go on past this.
-    fn remove(&self, domain: &str) -> bool {
+    /// Asks launchd to take the resident's job away from `domain`, by its own
+    /// label, which can go on past this. It runs past the wake's bound too, so
+    /// that a wake that fails leaves no job.
+    fn remove(&self, domain: &str) -> Result<Result<String, String>, Unstarted> {
         let mut command = Command::new(self.programs.launchctl);
         command.args(["bootout", &format!("{domain}/{}", self.label)]);
-        matches!(asked(&mut command, self.given, ASK), Ok(Ok(_)))
+        asked(&mut command, self.given, self.programs.ask)
     }
 
     /// [`Manager::start`] through the user's systemd, in a service of its
@@ -347,12 +361,12 @@ impl<'a> Manager<'a> {
             command
                 .args(["--user", "--no-block", "stop"])
                 .arg(format!("{}.service", self.label));
-            let _ = asked(&mut command, self.given, ASK);
+            let _ = asked(&mut command, self.given, self.programs.ask);
         }
         started
     }
 
-    /// [`asked`], at most [`ASK`] and within this wake's [`WAKE`].
+    /// [`asked`], within the bounds of one ask and of this wake.
     fn ask(&self, command: &mut Command) -> Result<Result<String, String>, Unstarted> {
         asked(command, self.given, self.left()?)
     }
@@ -361,10 +375,11 @@ impl<'a> Manager<'a> {
     fn left(&self) -> Result<Duration, Unstarted> {
         let left = self.until.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            let words = format!("the wake did not end within {}s", WAKE.as_secs());
+            let bound = self.programs.wake.as_secs();
+            let words = format!("the wake did not end within {bound}s");
             return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
         }
-        Ok(ASK.min(left))
+        Ok(self.programs.ask.min(left))
     }
 }
 
@@ -396,10 +411,31 @@ pub(crate) fn runs(
     if cfg!(target_os = "macos") {
         return Ok(!matches!(Running.started(service.pid), Started::Gone));
     }
-    match main_pid(programs, given, &service.name, ASK) {
+    match main_pid(programs, given, &service.name, programs.ask) {
         Ok(pid) => Ok(pid == Some(service.pid)),
         Err(Unstarted::Failed(error)) => Err(error),
         Err(Unstarted::Absent(why) | Unstarted::Refused(why)) => Err(io::Error::other(why)),
+    }
+}
+
+/// What `look` gives, an ask that changes nothing, asked once more where it did
+/// not end in time: on a busy computer one answer can be slow and the next one
+/// not, and a wake fails for want of either.
+pub(crate) fn looked<T>(mut look: impl FnMut() -> Result<T, Unstarted>) -> Result<T, Unstarted> {
+    match look() {
+        Err(Unstarted::Failed(error)) if error.kind() == io::ErrorKind::TimedOut => look(),
+        answer => answer,
+    }
+}
+
+/// Whether launchd may still take a job away, by its answer `removed` to the
+/// ask to do so. An ask that did not end in time says nothing against it, and
+/// launchd refuses a load until the job is gone. Any other refusal says that
+/// the job stays.
+pub(crate) fn goes(removed: &Result<Result<String, String>, Unstarted>) -> bool {
+    match removed {
+        Ok(Ok(_)) | Err(_) => true,
+        Ok(Err(why)) => why.contains(GOES),
     }
 }
 

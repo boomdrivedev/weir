@@ -59,11 +59,15 @@ weir SHALL have the user's service manager start a resident of the whole compute
 
 ### Requirement: A wake's job is for one start and leaves nothing
 
-Each ask SHALL end within 5 seconds, and all of one wake within 30. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. The service manager SHALL drop the job as the resident ends. A file that weir writes for it SHALL be gone as the wake returns, and one that a killed wake left SHALL be gone after the next.
+Each ask SHALL end within 5 seconds, and all of one wake within 30. A look, an ask that changes nothing, that does not end in time SHALL be asked once more. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. The service manager SHALL drop the job as the resident ends. A file that weir writes for it SHALL be gone as the wake returns, and one that a killed wake left SHALL be gone after the next.
 
 #### Scenario: What a wake leaves
 - **WHEN** a wake has returned
 - **THEN** no file that weir wrote for the service manager is in the tool's state folder
+
+#### Scenario: One slow answer
+- **WHEN** a look at the service manager does not end within 5 seconds, and the same look then answers
+- **THEN** the wake goes on with that answer
 
 #### Scenario: A resident that has ended
 - **WHEN** a resident that launchd started ends
@@ -93,11 +97,15 @@ A wake that waits for another's end SHALL wait longer than that one can take.
 
 ### Requirement: A wake waits until launchd has cleared the last job
 
-launchd refuses a job while it still ends the last one of its label, in the words of a refusal for good. So on a Mac weir SHALL look at the label first. Where a job there ends, the wake SHALL NOT answer with it, and SHALL wait within its bound until launchd shows none. Then weir SHALL load the new job once, and SHALL answer a load that launchd refuses with the refusal.
+launchd refuses a job while it still ends the last one of its label, in the words of a refusal for good. So on a Mac weir SHALL look at the label first. Where a job there ends, or launchd takes it away, the wake SHALL NOT answer with it, and SHALL wait within its bound until launchd shows none. Then weir SHALL load the new job once, and SHALL answer a load that launchd refuses with the refusal.
 
 #### Scenario: A last job that is still cleared away
 - **WHEN** launchd shows the last job as `SIGTERMed`, and a command wakes the resident
 - **THEN** the wake loads the new job once launchd shows none, and answers with the new resident
+
+#### Scenario: A last job that launchd is slow to take away
+- **WHEN** a wake asks launchd to take an ended job away, and launchctl says `Operation now in progress` or does not end in time
+- **THEN** the wake loads the new job once launchd shows none, and does not answer with a refusal before
 
 #### Scenario: A refusal with no job there
 - **WHEN** launchd shows no job at the label and refuses the load
@@ -149,7 +157,7 @@ On Linux weir SHALL take the user to have no service manager only where the path
 
 ### Requirement: A service manager that refuses has no resident start
 
-Where the user's service manager is there and refuses, as launchd refuses each command in a sandbox, weir SHALL start no resident, and SHALL answer with the refusal and its words, apart from a failure and from an absent service manager. Where asking the service manager fails or does not end in time, the wake SHALL fail, take its job away and start no other resident.
+Where the user's service manager is there and refuses, as launchd refuses each command in a sandbox, weir SHALL start no resident, and SHALL answer with the refusal and its words, apart from a failure and from an absent service manager. Where asking the service manager fails or does not end in time, and a look not at the second try either, the wake SHALL fail, take its job away and start no other resident.
 
 #### Scenario: A command in a sandbox
 - **WHEN** a command wakes a resident, and the service manager refuses its job
