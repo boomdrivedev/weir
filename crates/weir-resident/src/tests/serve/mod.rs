@@ -3,6 +3,7 @@
 
 mod after;
 mod asks;
+mod client;
 mod commit;
 mod connection;
 mod follow;

@@ -31,6 +31,7 @@ mod check;
 mod checked;
 mod checkers;
 mod children;
+mod client;
 mod commit;
 #[cfg(feature = "kit")]
 mod commit_at;

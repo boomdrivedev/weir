@@ -223,6 +223,13 @@
 //!   no-record-of-weirs-holds-a-secret,
 //!   no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 //!
+//! - **The client** ([`client`]): a command's asks of its resident over that
+//!   socket. Where the resident ends in the middle, the client waits for the
+//!   next one, asks a read once more, and looks for a commit's events by their
+//!   ids before it sends them again
+//!   (a-residents-core-stays-synchronous-behind-a-tokio-edge,
+//!   the-service-manager-starts-each-resident).
+//!
 //! - **The registry statement** ([`registry_statement`]): the statement
 //!   with which a program signs its host in to the cloud's registry, which
 //!   `weir-attach` forms with the host's key, for each ask that a tool's
@@ -290,6 +297,7 @@
 
 pub mod check;
 pub mod children;
+pub mod client;
 pub mod closed;
 mod hang;
 pub mod health;
