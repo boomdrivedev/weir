@@ -9,7 +9,7 @@ use std::os::unix::net::UnixListener;
 use std::path::Path;
 
 use crate::wake::manager::{label, literal, pid_of, plist, Job, Programs};
-use crate::wake::{given, no_key, woken, words, Held, Serves, Unwoken, Wake};
+use crate::wake::{given, no_key, temporary, woken, words, Held, Serves, Unwoken, Wake};
 
 /// The environment of the pairs `pairs`.
 fn environment(pairs: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
@@ -25,7 +25,6 @@ fn a_resident_of_the_computer_is_given_what_it_needs_and_nothing_else() {
         ("HOME", "/home/someone"),
         ("LANG", "en_US.UTF-8"),
         ("PATH", "/usr/bin:/bin"),
-        ("TMPDIR", "/tmp/someone"),
         ("TOOL_CLOUD", "https://cloud.example"),
         ("USER", "someone"),
         ("XDG_RUNTIME_DIR", "/run/user/7"),
@@ -38,12 +37,19 @@ fn a_resident_of_the_computer_is_given_what_it_needs_and_nothing_else() {
         ("CI", "true"),
         ("PATHS", "/elsewhere"),
         ("SERVICE_API_KEY", "a made-up key"),
+        ("TMPDIR", "/scratch/of/the/run"),
         (crate::children::OWNER, "1:2:/a/folder"),
     ]));
-    assert_eq!(
-        given(whole, &["TOOL_CLOUD", "TOOL_ABSENT"]),
-        BTreeMap::from_iter(environment(&needed))
-    );
+    let mut held = BTreeMap::from_iter(environment(&needed));
+    held.extend(temporary().map(|folder| ("TMPDIR".into(), folder)));
+    assert_eq!(given(whole, &["TOOL_CLOUD", "TOOL_ABSENT", "TMPDIR"]), held);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_residents_temporary_folder_is_the_users_own() {
+    let folder = temporary().expect("macOS gives each user one");
+    assert!(Path::new(&folder).is_dir(), "{folder:?}");
 }
 
 /// What the two texts of a job's file hold: a program with arguments that its

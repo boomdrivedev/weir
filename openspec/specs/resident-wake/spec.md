@@ -7,7 +7,7 @@ How a command of a tool starts the tool's resident where none answers, so that a
 
 ### Requirement: A resident of the computer is given only what it needs
 
-weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the path, the language, the temporary folder, the XDG folders, on macOS the user's text encoding, and those that the resident's tool names, and no other. weir SHALL refuse a variable that the tool names and whose value is a key or a token, naming the variable alone. A file that the waker holds open SHALL NOT pass to the resident.
+weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the path, the language, the XDG folders, on macOS the user's text encoding, and those that the resident's tool names, and no other. weir SHALL refuse a variable that the tool names and whose value is a key or a token, naming the variable alone. A file that the waker holds open SHALL NOT pass to the resident.
 
 #### Scenario: A resident woken from within a run
 - **WHEN** a run with a mark, a port, a made-up key and an inherited open file wakes a resident whose tool names one variable that the run has
@@ -20,6 +20,14 @@ weir SHALL build the environment of a resident of the whole computer up from non
 #### Scenario: A named variable that the waker lacks
 - **WHEN** a tool names a variable that the waker does not have
 - **THEN** the resident is given no such variable
+
+### Requirement: A resident's temporary folder is the user's own
+
+weir SHALL give a resident of the whole computer no temporary folder of its waker's, also where the resident's tool names its variable, since a run's folder goes with the run. On macOS weir SHALL give it the folder that the system gives the user, and elsewhere none, so that a program takes the system's.
+
+#### Scenario: A waker with a scratch of its own
+- **WHEN** a run whose `TMPDIR` is its own scratch wakes a resident
+- **THEN** the resident's `TMPDIR` is the user's own on macOS, and is not set elsewhere
 
 ### Requirement: A resident of the computer outlives its waker
 

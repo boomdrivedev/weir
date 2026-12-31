@@ -55,8 +55,8 @@ pub(crate) mod manager;
 use manager::{Job, Manager, Programs, Unstarted};
 
 /// The variables that any resident needs, each given where the waker has it:
-/// the home, the user, the path, the language, the temporary folder and the
-/// XDG folders.
+/// the home, the user, the path, the language and the XDG folders. Its
+/// temporary folder is the user's own ([`temporary`]).
 const ANY: &[&str] = &[
     "HOME",
     "USER",
@@ -71,7 +71,6 @@ const ANY: &[&str] = &[
     "LC_MONETARY",
     "LC_NUMERIC",
     "LC_TIME",
-    "TMPDIR",
     "XDG_CACHE_HOME",
     "XDG_CONFIG_DIRS",
     "XDG_CONFIG_HOME",
@@ -83,6 +82,9 @@ const ANY: &[&str] = &[
 
 /// What macOS itself gives each process of a user: the encoding of its text.
 const MACOS: &str = "__CF_USER_TEXT_ENCODING";
+
+/// The variable of the temporary folder.
+const TEMPORARY: &str = "TMPDIR";
 
 /// The variable of the folder where the user's service manager answers.
 const RUNTIME: &str = "XDG_RUNTIME_DIR";
@@ -425,7 +427,9 @@ fn started(wake: &Wake, given: &BTreeMap<OsString, OsString>, log: &File) -> io:
 /// The environment of a resident of the computer, built up from none: of
 /// `whole`, the waker's, the variables that any resident needs and those
 /// that `needs` names. Where `whole` names no home folder, and on Linux no
-/// folder of the user's service manager, it holds the system's own.
+/// folder of the user's service manager, it holds the system's own. Its
+/// temporary folder is never the waker's, even where `needs` names it: a run's
+/// goes with the run, and each child call of the resident needs one.
 pub(crate) fn given(
     whole: impl IntoIterator<Item = (OsString, OsString)>,
     needs: &[&str],
@@ -437,6 +441,10 @@ pub(crate) fn given(
                 || (cfg!(target_os = "macos") && name == MACOS)
         })
         .collect();
+    given.remove(OsStr::new(TEMPORARY));
+    if let Some(folder) = temporary() {
+        given.insert(TEMPORARY.into(), folder);
+    }
     if !given.contains_key(OsStr::new("HOME")) {
         if let Some(home) = std::env::home_dir() {
             given.insert("HOME".into(), home.into());
@@ -449,6 +457,35 @@ pub(crate) fn given(
         }
     }
     given
+}
+
+/// The user's own temporary folder, as macOS gives it to each of the user's
+/// sessions.
+#[cfg(target_os = "macos")]
+pub(crate) fn temporary() -> Option<OsString> {
+    use std::os::unix::ffi::OsStringExt as _;
+    let mut path = vec![0_u8; 1024];
+    // SAFETY: the call writes at most the length that it is given to `path`.
+    let length = unsafe {
+        nix::libc::confstr(
+            nix::libc::_CS_DARWIN_USER_TEMP_DIR,
+            path.as_mut_ptr().cast(),
+            path.len(),
+        )
+    };
+    // The length counts the zero that ends the path, and is 0 for no answer.
+    path.truncate(
+        length
+            .checked_sub(1)
+            .filter(|length| *length < path.len())?,
+    );
+    (!path.is_empty()).then(|| OsString::from_vec(path))
+}
+
+/// None: elsewhere a program with no such variable takes the system's.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn temporary() -> Option<OsString> {
+    None
 }
 
 /// The files that this process holds open past its standard three. One that
