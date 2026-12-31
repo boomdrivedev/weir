@@ -44,6 +44,41 @@ pub const FILE: &str = "run";
 /// (every-record-names-its-format-and-major).
 pub const FORMAT: &str = "weir-run/1";
 
+/// How many files a resident may hold open at once, where its hard limit
+/// allows it. launchd gives each service 256, which the stores of a few drives
+/// and their callers' connections fill.
+const FILES: u64 = 65_536;
+
+/// The soft limit of open files that a process of the limits `soft` and `hard`
+/// takes: none where its own is enough already, or can go no higher.
+pub(crate) fn files_for(soft: u64, hard: u64) -> Option<u64> {
+    let files = FILES.min(hard);
+    (soft < files).then_some(files)
+}
+
+/// Raises this process's soft limit of open files, as [`files_for`] says. Each
+/// process that it starts from now on has the limit too.
+fn raise_files() -> io::Result<()> {
+    use nix::libc::{getrlimit, rlimit, setrlimit, RLIMIT_NOFILE};
+    let mut limit = rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: the call writes one `rlimit` to `limit`.
+    if unsafe { getrlimit(RLIMIT_NOFILE, &raw mut limit) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let Some(files) = files_for(limit.rlim_cur, limit.rlim_max) else {
+        return Ok(());
+    };
+    limit.rlim_cur = files;
+    // SAFETY: the call reads one `rlimit` from `limit`.
+    match unsafe { setrlimit(RLIMIT_NOFILE, &raw const limit) } {
+        0 => Ok(()),
+        _ => Err(io::Error::last_os_error()),
+    }
+}
+
 /// The file in [`version::FOLDER`] that names the process of a run that has
 /// begun its end, until the next run starts: that process answers no client
 /// any more, though it can still run for as long as its tasks take to stop.
@@ -193,6 +228,10 @@ impl Run {
     ///    process id, its version where it has one, and its start time, and
     ///    takes away the file of the last run's end, `resident/ending`.
     ///
+    /// It then raises the process's soft limit of open files to 65,536, or to
+    /// its hard limit where that is less, however the resident was started. It
+    /// writes a line where the system refuses that, and the run goes on.
+    ///
     /// It makes `resident/` in a state folder that stands, and never makes
     /// the state folder.
     pub fn start(
@@ -256,6 +295,10 @@ impl Run {
             clock,
             log: Mutex::new(log),
         });
+        if let Err(error) = raise_files() {
+            let words = format!("could not raise its limit of open files: {error}");
+            last.line(&words).map_err(StartError::Log)?;
+        }
         *RUN.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(&last);
         Ok(Run {
             last,

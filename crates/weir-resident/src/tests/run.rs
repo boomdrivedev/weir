@@ -22,7 +22,7 @@ use time::OffsetDateTime;
 
 use crate::children::sweep::{this, Running};
 use crate::kit::{self, Setup};
-use crate::run::{ending, Ask, EndError, Refused, Run, StartError, Why};
+use crate::run::{ending, files_for, Ask, EndError, Refused, Run, StartError, Why};
 use crate::tasks::{Clock, Tasks};
 use crate::version::{reach, Newest, Reach, Version};
 
@@ -441,6 +441,15 @@ fn end_a_lines_form() {
 
 /// The bound of each stop, on the test's clock.
 const WITHIN: Duration = Duration::from_secs(15);
+
+#[test]
+fn start_the_limit_of_open_files_goes_up_and_never_down() {
+    assert_eq!(files_for(256, u64::MAX), Some(65_536));
+    assert_eq!(files_for(256, 4096), Some(4096));
+    assert_eq!(files_for(65_536, u64::MAX), None);
+    assert_eq!(files_for(1_048_576, u64::MAX), None);
+    assert_eq!(files_for(1024, 1024), None);
+}
 
 #[test]
 fn end_names_the_process_until_the_next_start() {
