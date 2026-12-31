@@ -11,8 +11,8 @@ use std::process::{Command, Stdio};
 
 use crate::children::sweep::{Processes as _, Running, Started};
 use crate::wake::manager::{
-    label, listens, literal, pid_of, plist, runs, set_in_launchd, set_in_systemd, unit, Job,
-    Programs, Service, Unstarted,
+    label, listens, literal, plist, runs, set_in_launchd, set_in_systemd, standing, unit, Job,
+    Programs, Service, Stands, Unstarted,
 };
 use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
@@ -126,11 +126,13 @@ fn a_label_is_one_for_each_tool_and_state_folder() {
 }
 
 #[test]
-fn a_jobs_process_id_is_its_own_and_not_that_of_a_part() {
+fn a_job_stands_as_its_own_lines_say_and_not_those_of_a_part() {
     let runs = "gui/7/job = {\n\tstate = running\n\tpid = 4242\n}\n";
     let ended = "gui/7/job = {\n\tstate = not running\n\tpart = {\n\t\tpid = 7\n\t}\n}\n";
-    assert_eq!(pid_of(runs), Some(4242));
-    assert_eq!(pid_of(ended), None);
+    let ends = "gui/7/job = {\n\tstate = SIGTERMed\n\tpid = 4242\n}\n";
+    assert_eq!(standing(runs), Stands::Runs(4242));
+    assert_eq!(standing(ended), Stands::Idle);
+    assert_eq!(standing(ends), Stands::Ends);
 }
 
 #[test]
@@ -354,23 +356,38 @@ fn a_sandbox_that_hides_the_service_managers_socket_has_no_resident_start() {
     assert!(!log.starts_with("started\n"), "{log}");
 }
 
-/// What a wake answers where a script stands in for launchctl and refuses the
-/// first two loads of the job in the words `why`, and how many loads it was
-/// asked for. The process that it names as the started one is this test's.
+/// What a wake answers where a script stands in for launchctl, and how many
+/// loads of the job it was asked for. The last job stands in the state `state`
+/// for `looks` looks at it, and stays past each ask to take it away. A load is
+/// refused while that job stands, and each load where `sandbox` says so, in the
+/// same words, as launchd does. The process that the script names as the
+/// started one is this test's.
 #[cfg(target_os = "macos")]
-fn loaded(why: &str) -> (Result<crate::wake::Woken, Unwoken>, usize) {
+fn loaded(
+    state: &str,
+    looks: usize,
+    sandbox: bool,
+) -> (Result<crate::wake::Woken, Unwoken>, usize) {
     use std::os::unix::fs::PermissionsExt as _;
     let folder = tempfile::tempdir().unwrap();
     let script = folder.path().join("launchctl");
     let text = format!(
         r#"#!/bin/sh
 at="${{0%/*}}"
+seen=$(/usr/bin/wc -l < "$at/looks")
 case "$1 $2" in
+  "print gui/"*weir-resident*)
+    echo look >> "$at/looks"
+    [ "$seen" -lt {looks} ] || exit 113
+    printf 'gui/7/job = {{\n\tstate = {state}\n\tpid = 1\n}}\n' ;;
   "print "*weir-resident*) exit 113 ;;
+  "bootout "*)
+    echo "Boot-out failed: 1: Operation not permitted" >&2
+    exit 1 ;;
   "bootstrap "*)
     echo load >> "$at/loads"
-    if [ "$(/usr/bin/wc -l < "$at/loads")" -lt 3 ]; then
-      echo "{why}" >&2
+    if {sandbox} || [ "$seen" -lt {looks} ]; then
+      echo "Bootstrap failed: 5: Input/output error" >&2
       exit 5
     fi ;;
   "kickstart "*) echo "$PPID" ;;
@@ -378,6 +395,7 @@ esac
 "#
     );
     std::fs::write(&script, text).unwrap();
+    std::fs::write(folder.path().join("looks"), "").unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
     let programs = Programs {
         launchctl: Box::leak(script.to_str().unwrap().into()),
@@ -396,18 +414,26 @@ esac
 
 #[test]
 #[cfg(target_os = "macos")]
-fn a_job_is_loaded_again_while_launchd_clears_the_last_one() {
-    let (woken, loads) = loaded("Bootstrap failed: 37: Operation already in progress");
+fn a_job_is_loaded_once_launchd_has_cleared_the_last_one() {
+    let (woken, loads) = loaded("SIGTERMed", 4, false);
+    // The process that ends is no answer.
     assert_eq!(woken.unwrap().pid(), std::process::id());
-    assert_eq!(loads, 3);
+    assert_eq!(loads, 1);
 }
 
 #[test]
 #[cfg(target_os = "macos")]
-fn a_job_that_launchd_refuses_is_loaded_once() {
-    let (woken, loads) = loaded("Bootstrap failed: 5: Input/output error");
-    assert!(matches!(woken, Err(Unwoken::Refused(_))), "{woken:?}");
-    assert_eq!(loads, 1);
+fn a_job_that_launchd_refuses_with_none_to_clear_is_refused_for_good() {
+    // None stands, one ends first, and one stays that this process may not
+    // take away.
+    for (state, looks) in [("", 0), ("SIGTERMed", 4), ("not running", usize::MAX >> 1)] {
+        let (woken, loads) = loaded(state, looks, true);
+        let Err(Unwoken::Refused(why)) = &woken else {
+            panic!("{state}: {woken:?}");
+        };
+        assert!(why.contains("Input/output error"), "{why}");
+        assert_eq!(loads, 1, "{state}");
+    }
 }
 
 #[test]

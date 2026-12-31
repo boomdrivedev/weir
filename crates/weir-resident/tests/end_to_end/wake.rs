@@ -422,6 +422,37 @@ mod managed {
         assert!(dropped(&job), "the ended resident's job stands");
     }
 
+    /// A script that stands in for a resident that works on for a while once it
+    /// is told to end, and else lasts as [`LASTS`].
+    #[cfg(target_os = "macos")]
+    const LINGERS: &str = r#"
+trap 'sleep 2; exit 0' TERM
+echo "$$" >> "$1/started"
+while [ -d "$1" ] && [ ! -e "$1/stop" ]; do sleep 0.05; done
+"#;
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    #[ignore = "asks the real service manager, which refuses a sandbox"]
+    fn a_resident_that_launchd_still_ends_is_waited_for_and_the_next_one_starts() {
+        let (job, folder, script) = scratch(LINGERS);
+        let at = folder.path();
+        let wakes = || managed(wakes(at, &script, Children::EndWithIt));
+        let one = wakes();
+        let Held::Service(name) = one.held() else {
+            unreachable!("managed() saw it");
+        };
+        assert!(appears(&at.join("started")));
+        assert!(asks("/bin/launchctl", &["bootout", name]).0);
+        assert!(runs(one.pid()), "it ended at once, so this shows nothing");
+        let mut next = wakes();
+        assert_ne!(next.pid(), one.pid());
+        assert!(!runs(one.pid()), "two residents run");
+        std::fs::write(at.join("stop"), "").unwrap();
+        waits_for(&mut next);
+        assert!(dropped(&job), "the ended resident's job stands");
+    }
+
     /// A script that stands in for a resident that starts a terminal: it
     /// writes the terminal's process id and ends once `stop` is there. The
     /// terminal ends by itself once the folder `$1` goes.

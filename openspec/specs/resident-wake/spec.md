@@ -81,7 +81,7 @@ A tool SHALL say with each wake whether the processes that its resident started 
 
 The job's label SHALL be one for each resident's name and state folder. Where the job runs, a wake SHALL answer with its process and start none. Where it stands and has ended, a wake SHALL load it anew, with the program that the wake gives.
 
-A wake that waits for another's end SHALL wait longer than that one can take. Where launchd still clears the last job away, a wake SHALL load the new one again until launchd takes it, within the wake's bound, and SHALL NOT answer with a refusal.
+A wake that waits for another's end SHALL wait longer than that one can take.
 
 #### Scenario: Two commands at once
 - **WHEN** two commands wake the resident of one state folder at once, and the service manager takes it
@@ -91,9 +91,17 @@ A wake that waits for another's end SHALL wait longer than that one can take. Wh
 - **WHEN** a resident has ended, and a command wakes it
 - **THEN** a new process starts under the same label
 
+### Requirement: A wake waits until launchd has cleared the last job
+
+launchd refuses a job while it still ends the last one of its label, in the words of a refusal for good. So on a Mac weir SHALL look at the label first. Where a job there ends, the wake SHALL NOT answer with it, and SHALL wait within its bound until launchd shows none. Then weir SHALL load the new job once, and SHALL answer a load that launchd refuses with the refusal.
+
 #### Scenario: A last job that is still cleared away
-- **WHEN** launchd refuses the first load of a job, saying that an operation is in progress, and takes a later one
-- **THEN** the wake answers with the new resident
+- **WHEN** launchd shows the last job as `SIGTERMed`, and a command wakes the resident
+- **THEN** the wake loads the new job once launchd shows none, and answers with the new resident
+
+#### Scenario: A refusal with no job there
+- **WHEN** launchd shows no job at the label and refuses the load
+- **THEN** the wake loads the job no second time, starts no resident, and answers with the refusal
 
 ### Requirement: A resident that ends is no answer to a wake
 

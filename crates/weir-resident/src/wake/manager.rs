@@ -172,11 +172,11 @@ impl<'a> Manager<'a> {
         })
     }
 
-    /// The resident where its job runs.
+    /// The resident where its job runs, and none where launchd ends it.
     pub(crate) fn running(&self) -> Result<Option<Service>, Unstarted> {
         if cfg!(target_os = "macos") {
             for domain in domains() {
-                if let Some(Some(pid)) = self.stands(&domain)? {
+                if let Some(Stands::Runs(pid)) = self.stands(&domain)? {
                     let name = format!("{domain}/{}", self.label);
                     return Ok(Some(Service { pid, name }));
                 }
@@ -227,11 +227,10 @@ impl<'a> Manager<'a> {
         }
     }
 
-    /// Whether the job stands in `domain`, with its process id where it
-    /// runs.
-    fn stands(&self, domain: &str) -> Result<Option<Option<u32>>, Unstarted> {
+    /// How the job stands in `domain`, and none where launchd shows none there.
+    fn stands(&self, domain: &str) -> Result<Option<Stands>, Unstarted> {
         let printed = self.launchctl(&["print", &format!("{domain}/{}", self.label)])?;
-        Ok(printed.ok().map(|printed| pid_of(&printed)))
+        Ok(printed.ok().map(|printed| standing(&printed)))
     }
 
     /// Runs `launchctl` with `args`: what it printed, or its words where it
@@ -250,25 +249,13 @@ impl<'a> Manager<'a> {
         let path = file.0.to_str();
         let path = path.ok_or_else(|| failed("the state folder is no text"))?;
         let target = format!("{domain}/{}", self.label);
-        loop {
-            let mut clears = false;
-            for domain in domains() {
-                // A resident of an earlier wake that has ended: its job may
-                // name another version's program.
-                if self.stands(&domain)?.is_some() {
-                    clears |= self.remove(&domain);
-                }
-            }
-            match self.launchctl(&["bootstrap", domain, path]) {
-                Ok(Ok(_)) => break,
-                // launchd takes no job of a label whose last one it still
-                // clears away. The bound of the wake ends this.
-                Ok(Err(why)) if clears || in_progress(&why) => std::thread::sleep(super::LOOK),
-                Ok(Err(why)) => return Err(Unstarted::Refused(format!("{domain}: {why}"))),
-                Err(why) => {
-                    self.remove(domain);
-                    return Err(why);
-                }
+        self.cleared()?;
+        match self.launchctl(&["bootstrap", domain, path]) {
+            Ok(Ok(_)) => {}
+            Ok(Err(why)) => return Err(Unstarted::Refused(format!("{domain}: {why}"))),
+            Err(why) => {
+                self.remove(domain);
+                return Err(why);
             }
         }
         // The job runs only by this ask, which gives the number of the
@@ -307,17 +294,37 @@ impl<'a> Manager<'a> {
         }
     }
 
+    /// Returns once launchd holds no job of the resident's, or one that it does
+    /// not let this process take away. launchd refuses a job while it still
+    /// clears the last one of its label, in the words with which it refuses a
+    /// process in a sandbox, so only a look tells the two apart: a load after
+    /// this that is refused is refused for good. The bound of the wake ends
+    /// this.
+    fn cleared(&self) -> Result<(), Unstarted> {
+        loop {
+            let mut clears = false;
+            for domain in domains() {
+                clears |= match self.stands(&domain)? {
+                    None => false,
+                    Some(Stands::Ends) => true,
+                    // A resident of an earlier wake that has ended: its job may
+                    // name another version's program.
+                    Some(Stands::Runs(_) | Stands::Idle) => self.remove(&domain),
+                };
+            }
+            if !clears {
+                return Ok(());
+            }
+            std::thread::sleep(super::LOOK);
+        }
+    }
+
     /// Removes the resident's job from `domain`, by its own label, and says
     /// whether launchd takes it away, which can go on past this.
     fn remove(&self, domain: &str) -> bool {
-        // Where it stays, the next bootstrap is refused and says so.
         let mut command = Command::new(self.programs.launchctl);
         command.args(["bootout", &format!("{domain}/{}", self.label)]);
-        match asked(&mut command, self.given, ASK) {
-            Ok(Ok(_)) => true,
-            Ok(Err(why)) => in_progress(&why),
-            Err(_) => false,
-        }
+        matches!(asked(&mut command, self.given, ASK), Ok(Ok(_)))
     }
 
     /// [`Manager::start`] through the user's systemd, in a service of its
@@ -489,12 +496,6 @@ pub(crate) fn listens(runtime: Option<&Path>) -> Result<(), Unstarted> {
     }
 }
 
-/// Whether launchd refuses in the words `why` since it is still at work on the
-/// job, as `37: Operation already in progress`.
-fn in_progress(why: &str) -> bool {
-    why.contains("in progress")
-}
-
 /// launchd's domains of the user: that of the user's own screen, then the
 /// user's.
 fn domains() -> [String; 2] {
@@ -567,13 +568,28 @@ fn variable(name: &str) -> Option<String> {
     whole.then(|| name.to_string())
 }
 
-/// The process id that `launchctl print` gives of a job that runs.
-pub(crate) fn pid_of(printed: &str) -> Option<u32> {
+/// How a job stands in launchd.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Stands {
+    /// It runs, as this process.
+    Runs(u32),
+    /// launchd has told its process to end, and waits for that.
+    Ends,
+    /// It has no process.
+    Idle,
+}
+
+/// How the job stands of which `launchctl print` gives `printed`.
+pub(crate) fn standing(printed: &str) -> Stands {
     // A job's own lines stand one tab in, and those of its parts deeper.
-    let pid = printed
-        .lines()
-        .find_map(|line| line.strip_prefix("\tpid = "));
-    pid.and_then(number)
+    let own = |name: &str| printed.lines().find_map(|line| line.strip_prefix(name));
+    // Such a state is named for the signal that launchd sent, as `SIGTERMed`,
+    // and the process still has its number.
+    if own("\tstate = ").is_some_and(|state| state.starts_with("SIG")) {
+        return Stands::Ends;
+    }
+    let pid = own("\tpid = ").and_then(number);
+    pid.map_or(Stands::Idle, Stands::Runs)
 }
 
 /// The number that `printed` is.
