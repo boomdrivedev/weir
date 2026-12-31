@@ -543,11 +543,13 @@ fn a_wake_whose_service_manager_stands_still_fails_and_leaves_no_resident() {
     let state = tempfile::tempdir().unwrap();
     let runtime = tempfile::tempdir().unwrap();
     let (_listener, whole) = listened(runtime.path());
-    // `yes` stands in for a manager's program that never ends.
+    // It is a file of the tree: one that the test writes can still be open for
+    // writing in a child of another test, and Linux then refuses to run it.
+    let program = concat!(env!("CARGO_MANIFEST_DIR"), "/src/tests/stands_still.sh");
     let stands = Programs {
-        launchctl: "yes",
-        systemd_run: "yes",
-        systemctl: "yes",
+        launchctl: program,
+        systemd_run: program,
+        systemctl: program,
         ask: Duration::from_secs(1),
         ..SYSTEM
     };

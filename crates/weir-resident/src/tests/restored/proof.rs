@@ -9,8 +9,10 @@
 //! "A synced store's proof pulls its object's events and takes none", "A
 //! synced store whose proof fails is refused"); and a proof that does not
 //! reach the object tries again on LiveStore's backoff until it does or
-//! the store shuts, on tokio's paused clock ("A proof that does not reach
-//! the object is tried again").
+//! the store shuts ("A proof that does not reach the object is tried
+//! again"). Each test waits out that backoff on the real clock: a paused one
+//! runs ahead of a real connection to the object, and ends a wait for it
+//! before it has opened.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +20,7 @@ use std::time::Duration;
 use serde_json::json;
 use weir_tree::TreeHash;
 
-use super::{paused, upstream, within, Backup, Synced, COPY, STEP};
+use super::{upstream, within, Backup, Synced, COPY, STEP};
 use crate::kit::cloud::Asked;
 use crate::ledger_head::HeadAt;
 use crate::restored::{RestoreRefusal, Unproved};
@@ -242,7 +244,7 @@ fn an_object_short_of_the_ledgers_head() {
 
 #[test]
 fn a_proof_tried_again() {
-    paused().block_on(async {
+    runtime().block_on(async {
         let mut synced = Synced::new().await;
         restored(&mut synced, 3, 2, false).await;
         synced.object.refuse_upgrades_of(COPY, 2, 503);
@@ -267,7 +269,7 @@ fn a_proof_tried_again() {
 
 #[test]
 fn a_store_shut_while_its_proof_waits() {
-    paused().block_on(async {
+    runtime().block_on(async {
         let mut synced = Synced::new().await;
         restored(&mut synced, 3, 2, false).await;
         synced.object.refuse_upgrades_of(COPY, usize::MAX, 503);
