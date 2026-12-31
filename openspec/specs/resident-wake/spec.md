@@ -81,7 +81,7 @@ A tool SHALL say with each wake whether the processes that its resident started 
 
 The job's label SHALL be one for each resident's name and state folder. Where the job runs, a wake SHALL answer with its process and start none. Where it stands and has ended, a wake SHALL load it anew, with the program that the wake gives.
 
-A wake that waits for another's end SHALL wait longer than that one can take.
+A wake that waits for another's end SHALL wait longer than that one can take. Where launchd still clears the last job away, a wake SHALL load the new one again until launchd takes it, within the wake's bound, and SHALL NOT answer with a refusal.
 
 #### Scenario: Two commands at once
 - **WHEN** two commands wake the resident of one state folder at once, and the service manager takes it
@@ -90,6 +90,10 @@ A wake that waits for another's end SHALL wait longer than that one can take.
 #### Scenario: A resident that has ended
 - **WHEN** a resident has ended, and a command wakes it
 - **THEN** a new process starts under the same label
+
+#### Scenario: A last job that is still cleared away
+- **WHEN** launchd refuses the first load of a job, saying that an operation is in progress, and takes a later one
+- **THEN** the wake answers with the new resident
 
 ### Requirement: A resident that ends is no answer to a wake
 

@@ -244,25 +244,31 @@ impl<'a> Manager<'a> {
     /// a job for any process in a sandbox, whatever else that sandbox allows.
     /// No job is left where this fails.
     fn launchd(&self, job: &Job, domain: &str) -> Result<Service, Unstarted> {
-        for domain in domains() {
-            // A resident of an earlier wake that has ended: its job may name
-            // another version's program.
-            if self.stands(&domain)?.is_some() {
-                self.remove(&domain);
-            }
-        }
         // The file is this user's alone, and goes as soon as launchd has read
         // it.
         let file = Written::of(&self.state, &plist(&self.label, job).map_err(failed)?)?;
         let path = file.0.to_str();
         let path = path.ok_or_else(|| failed("the state folder is no text"))?;
         let target = format!("{domain}/{}", self.label);
-        match self.launchctl(&["bootstrap", domain, path]) {
-            Ok(Ok(_)) => {}
-            Ok(Err(why)) => return Err(Unstarted::Refused(format!("{domain}: {why}"))),
-            Err(why) => {
-                self.remove(domain);
-                return Err(why);
+        loop {
+            let mut clears = false;
+            for domain in domains() {
+                // A resident of an earlier wake that has ended: its job may
+                // name another version's program.
+                if self.stands(&domain)?.is_some() {
+                    clears |= self.remove(&domain);
+                }
+            }
+            match self.launchctl(&["bootstrap", domain, path]) {
+                Ok(Ok(_)) => break,
+                // launchd takes no job of a label whose last one it still
+                // clears away. The bound of the wake ends this.
+                Ok(Err(why)) if clears || in_progress(&why) => std::thread::sleep(super::LOOK),
+                Ok(Err(why)) => return Err(Unstarted::Refused(format!("{domain}: {why}"))),
+                Err(why) => {
+                    self.remove(domain);
+                    return Err(why);
+                }
             }
         }
         // The job runs only by this ask, which gives the number of the
@@ -301,12 +307,17 @@ impl<'a> Manager<'a> {
         }
     }
 
-    /// Removes the resident's job from `domain`, by its own label.
-    fn remove(&self, domain: &str) {
+    /// Removes the resident's job from `domain`, by its own label, and says
+    /// whether launchd takes it away, which can go on past this.
+    fn remove(&self, domain: &str) -> bool {
         // Where it stays, the next bootstrap is refused and says so.
         let mut command = Command::new(self.programs.launchctl);
         command.args(["bootout", &format!("{domain}/{}", self.label)]);
-        let _ = asked(&mut command, self.given, ASK);
+        match asked(&mut command, self.given, ASK) {
+            Ok(Ok(_)) => true,
+            Ok(Err(why)) => in_progress(&why),
+            Err(_) => false,
+        }
     }
 
     /// [`Manager::start`] through the user's systemd, in a service of its
@@ -477,6 +488,12 @@ pub(crate) fn listens(runtime: Option<&Path>) -> Result<(), Unstarted> {
             _ => Unstarted::Failed(error),
         }),
     }
+}
+
+/// Whether launchd refuses in the words `why` since it is still at work on the
+/// job, as `37: Operation already in progress`.
+fn in_progress(why: &str) -> bool {
+    why.contains("in progress")
 }
 
 /// launchd's domains of the user: that of the user's own screen, then the

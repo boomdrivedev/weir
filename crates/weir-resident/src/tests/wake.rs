@@ -354,6 +354,62 @@ fn a_sandbox_that_hides_the_service_managers_socket_has_no_resident_start() {
     assert!(!log.starts_with("started\n"), "{log}");
 }
 
+/// What a wake answers where a script stands in for launchctl and refuses the
+/// first two loads of the job in the words `why`, and how many loads it was
+/// asked for. The process that it names as the started one is this test's.
+#[cfg(target_os = "macos")]
+fn loaded(why: &str) -> (Result<crate::wake::Woken, Unwoken>, usize) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let folder = tempfile::tempdir().unwrap();
+    let script = folder.path().join("launchctl");
+    let text = format!(
+        r#"#!/bin/sh
+at="${{0%/*}}"
+case "$1 $2" in
+  "print "*weir-resident*) exit 113 ;;
+  "bootstrap "*)
+    echo load >> "$at/loads"
+    if [ "$(/usr/bin/wc -l < "$at/loads")" -lt 3 ]; then
+      echo "{why}" >&2
+      exit 5
+    fi ;;
+  "kickstart "*) echo "$PPID" ;;
+esac
+"#
+    );
+    std::fs::write(&script, text).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let programs = Programs {
+        launchctl: Box::leak(script.to_str().unwrap().into()),
+        systemd_run: "false",
+        systemctl: "false",
+    };
+    let state = tempfile::tempdir().unwrap();
+    let answer = woken(
+        &started_in(state.path(), &echo()),
+        std::env::vars_os(),
+        Some(programs),
+    );
+    let loads = std::fs::read_to_string(folder.path().join("loads")).unwrap();
+    (answer, loads.lines().count())
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn a_job_is_loaded_again_while_launchd_clears_the_last_one() {
+    let (woken, loads) = loaded("Bootstrap failed: 37: Operation already in progress");
+    assert_eq!(woken.unwrap().pid(), std::process::id());
+    assert_eq!(loads, 3);
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn a_job_that_launchd_refuses_is_loaded_once() {
+    let (woken, loads) = loaded("Bootstrap failed: 5: Input/output error");
+    assert!(matches!(woken, Err(Unwoken::Refused(_))), "{woken:?}");
+    assert_eq!(loads, 1);
+}
+
 #[test]
 fn a_resident_runs_where_its_service_manager_says_so() {
     let folder = tempfile::tempdir().unwrap();
