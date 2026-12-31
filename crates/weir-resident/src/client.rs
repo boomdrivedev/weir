@@ -15,10 +15,15 @@
 //!   resident can have written it before it ended. The client looks in the
 //!   store for the ids that the events hold, and sends them again only where
 //!   the store holds none, and only onto the last event of that look: where
-//!   any event came since, the store refuses and the client looks again.
+//!   any event came since, the store refuses and the client looks again. What
+//!   the client can't know, it says as [`Unanswered::Unknown`], and any other
+//!   failure of a commit means that the store holds none of its events.
 //! - **A change of the tool's own** ([`Client::once`]) is asked one time. Where
 //!   the resident ended in the middle of it, the tool looks for the change's
 //!   event by its id.
+//!
+//! The next resident can be of another version. A client asks nothing of one
+//! that is older than the one that ended, or that speaks other lines.
 //!
 //! ```no_run
 //! # fn main() -> Result<(), weir_resident::client::Unanswered> {
@@ -38,7 +43,7 @@
 //! # }
 //! ```
 
-use std::collections::HashMap;
+use std::cell::Cell;
 use std::fmt;
 use std::io::{self, BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixStream;
@@ -49,6 +54,7 @@ use serde::{Deserialize as _, Serialize};
 use serde_json::Value;
 
 use crate::serve::wire::{Ask, At, CallerHello, Code, Event, Line, NewEvent, Refusal};
+use crate::version::{older, Version};
 
 /// The pause between two looks for the next resident.
 const LOOK: Duration = Duration::from_millis(20);
@@ -110,11 +116,28 @@ pub enum Unanswered {
     Ended,
     /// The resident did not answer in time. It may still do what was asked.
     Late,
-    /// The resident refused the ask.
+    /// The resident refused the ask, and did nothing of it.
     Refused(Refusal),
     /// It is not known whether the store holds the commit's events, for the
-    /// reason given. [`Client::taken`] says it once a resident answers.
+    /// reason given, so the caller does not commit them again.
+    /// [`Client::taken`] says it once a resident answers.
     Unknown(Box<Unanswered>),
+    /// The next resident is older than the one that ended, so nothing was
+    /// asked of it: the service that starts it needs an update.
+    Older {
+        /// The version of the resident that ended.
+        ended: String,
+        /// The version of the next one.
+        next: String,
+    },
+    /// The next resident speaks other lines than the one that ended, so nothing
+    /// was asked of it: the program that asks needs an update.
+    Changed {
+        /// The version of the resident that ended.
+        ended: String,
+        /// The version of the next one.
+        next: String,
+    },
     /// The ask or a line of the answer is not in its form, as the words say.
     Unread(String),
     /// The operating system refused a step.
@@ -131,6 +154,16 @@ impl fmt::Display for Unanswered {
             Unanswered::Unknown(why) => {
                 write!(f, "it is not known whether the events are written: {why}")
             }
+            Unanswered::Older { ended, next } => write!(
+                f,
+                "the resident that answers is {next}, older than {ended}, which ran before it: \
+                 update the service that starts it"
+            ),
+            Unanswered::Changed { ended, next } => write!(
+                f,
+                "the resident is now {next}, which speaks other lines than {ended}: \
+                 run the ask again with the new version"
+            ),
             Unanswered::Unread(why) => f.write_str(why),
             Unanswered::Failed(error) => write!(f, "the resident could not be asked: {error}"),
         }
@@ -143,18 +176,25 @@ impl Client {
     /// Asks `ask`, which changes nothing, and gives the lines of its answer up
     /// to the first that `ends` it. A line `refused` in weir's form is
     /// [`Unanswered::Refused`]. Where the resident ends in the middle, it is
-    /// asked once more, and the lines are those of the second answer alone.
+    /// asked once more, and the lines are those of the second answer alone. A
+    /// commit is no read, so it is not asked: [`Client::commit`] takes it.
     pub fn read(
         &self,
         ask: &Value,
         ends: impl Fn(&Value) -> bool,
     ) -> Result<Vec<Value>, Unanswered> {
-        self.twice(|talk| talk.lines(ask, &ends))
+        if ask.get("op").and_then(Value::as_str) == Some("commit") {
+            let why = "a commit is no read, which can be asked twice";
+            return Err(Unanswered::Unread(why.to_string()));
+        }
+        let ask = |talk: &mut Talk| talk.lines(ask, &ends);
+        self.twice(ask, ask)
     }
 
     /// Asks `ask`, which can change something, one time, and gives the lines of
-    /// its answer as [`Client::read`] does. On [`Unanswered::Ended`] and
-    /// [`Unanswered::Late`] the change can have been made.
+    /// its answer as [`Client::read`] does. On [`Unanswered::Ended`],
+    /// [`Unanswered::Late`] and [`Unanswered::Unknown`] the change can have
+    /// been made.
     pub fn once(
         &self,
         ask: &Value,
@@ -166,25 +206,28 @@ impl Client {
     /// The events of `store` after the number `after`, and where its log ends.
     /// Where the resident ends in the middle, it is asked once more.
     pub fn after(&self, store: &str, after: u64) -> Result<(Vec<Event>, At), Unanswered> {
-        self.twice(|talk| talk.events(store, after, |_| true))
+        let ask = |talk: &mut Talk| talk.events(store, after, |_| true);
+        self.twice(ask, ask)
     }
 
     /// Commits the events of `commit` as one, and gives their numbers. Where
     /// the resident ends in the middle, the events are looked for in the store
     /// by their ids, and sent again only where it holds none of them.
+    ///
+    /// Is [`Unanswered::Unknown`] wherever the store may hold the events or
+    /// take them still. On any other failure it holds none of them.
     pub fn commit(&self, commit: &Commit) -> Result<Vec<u64>, Unanswered> {
         let ids = commit.ids()?;
-        match self
-            .reach()
-            .and_then(|mut talk| talk.commit(commit, commit.last))
-        {
-            Err(Unanswered::Ended) => {}
-            Err(Unanswered::Late) => return Err(Unanswered::Unknown(Box::new(Unanswered::Late))),
-            answered => return answered,
-        }
-        self.next(|talk| talk.commit_unless_taken(commit, &ids))
-            .map_err(|why| Unanswered::Unknown(Box::new(why)))?
-            .map_err(Unanswered::Refused)
+        let open = Cell::new(false);
+        self.twice(
+            |talk| talk.send_commit(commit, commit.last, &open),
+            |talk| talk.commit_unless_taken(commit, &ids, &open),
+        )
+        .map_err(|why| match why {
+            why @ Unanswered::Unknown(_) => why,
+            why if open.get() => Unanswered::Unknown(Box::new(why)),
+            why => why,
+        })
     }
 
     /// The numbers of the events of `commit` where the store holds them, or
@@ -192,21 +235,43 @@ impl Client {
     /// middle, it is asked once more.
     pub fn taken(&self, commit: &Commit) -> Result<Option<Vec<u64>>, Unanswered> {
         let ids = commit.ids()?;
-        self.twice(|talk| Ok(talk.look(commit, &ids)?.0))
+        let ask = |talk: &mut Talk| Ok(talk.look(commit, &ids)?.0);
+        self.twice(ask, ask)
     }
 
-    /// The answer to the read `ask`, asked once more where the resident ended
-    /// in the middle.
-    fn twice<T>(&self, ask: impl Fn(&mut Talk) -> Result<T, Unanswered>) -> Result<T, Unanswered> {
-        match self.reach().and_then(|mut talk| ask(&mut talk)) {
-            Err(Unanswered::Ended) => self.next(ask),
+    /// The answer to `first`, or that of the next resident to `then` where this
+    /// one ended in the middle or serves the store no more.
+    fn twice<T>(
+        &self,
+        first: impl FnOnce(&mut Talk) -> Result<T, Unanswered>,
+        then: impl Fn(&mut Talk) -> Result<T, Unanswered>,
+    ) -> Result<T, Unanswered> {
+        let mut talk = match self.reach() {
+            Err(Unanswered::Ended) => return self.next(None, false, then),
+            reached => reached?,
+        };
+        let answered = first(&mut talk);
+        // An ending resident waits for its connections to go.
+        let Talk { lines, said } = talk;
+        drop(lines);
+        match answered {
+            Err(Unanswered::Ended) => self.next(Some(&said), false, then),
+            Err(Unanswered::Refused(why)) if why.code == Code::Unserved => {
+                self.next(Some(&said), true, then)
+            }
             answered => answered,
         }
     }
 
     /// The answer of the next resident to `ask`, once one answers and serves
-    /// the store that `ask` names.
-    fn next<T>(&self, ask: impl Fn(&mut Talk) -> Result<T, Unanswered>) -> Result<T, Unanswered> {
+    /// the store that `ask` names. `ended` is what the last one said of itself.
+    /// An answer that is cut short is asked `again` one time.
+    fn next<T>(
+        &self,
+        ended: Option<&Said>,
+        mut again: bool,
+        ask: impl Fn(&mut Talk) -> Result<T, Unanswered>,
+    ) -> Result<T, Unanswered> {
         let until = Instant::now() + self.next;
         loop {
             // A connection that ends before its hello is answered is one that
@@ -214,11 +279,12 @@ impl Client {
             let (waits, answered) = match self.reach() {
                 Err(Unanswered::Absent(_) | Unanswered::Ended) => (true, Err(Unanswered::Ended)),
                 Err(why) => (false, Err(why)),
-                Ok(mut talk) => match ask(&mut talk) {
-                    // It opens its stores still.
+                Ok(mut talk) => match talk.said.follows(ended).and_then(|()| ask(&mut talk)) {
+                    // It opens its stores still, or has shut them as it ends.
                     Err(Unanswered::Refused(why)) => {
                         (why.code == Code::Unserved, Err(Unanswered::Refused(why)))
                     }
+                    Err(Unanswered::Ended) => (std::mem::take(&mut again), Err(Unanswered::Ended)),
                     answered => (false, answered),
                 },
             };
@@ -245,10 +311,12 @@ impl Client {
                 io::ErrorKind::InvalidInput => Unanswered::Ended,
                 _ => Unanswered::Failed(error),
             })?;
-        let mut talk = Talk(BufReader::new(stream));
+        let mut talk = Talk {
+            lines: BufReader::new(stream),
+            said: Said::default(),
+        };
         talk.say(&self.hello)?;
-        // The form of a tool's own hello is the tool's.
-        talk.hear()?;
+        talk.said = Said::of(&talk.hear()?);
         Ok(talk)
     }
 }
@@ -274,8 +342,59 @@ impl Commit<'_> {
     }
 }
 
-/// A connection to the resident.
-struct Talk(BufReader<UnixStream>);
+/// What a resident's hello says of it. The form of a tool's own hello is the
+/// tool's, so each part that is not in weir's form is none.
+#[derive(Default)]
+struct Said {
+    version: Option<Version>,
+    /// The versions of the tool's own protocol and of weir's three asks.
+    speaks: [Option<u64>; 2],
+}
+
+impl Said {
+    /// What the hello `line` says.
+    fn of(line: &Value) -> Said {
+        let hello = line.get("hello");
+        let field = |name: &str| hello.and_then(|hello| hello.get(name));
+        Said {
+            version: field("version")
+                .and_then(Value::as_str)
+                .and_then(Version::parse),
+            speaks: ["protocol", "stores"].map(|name| field(name).and_then(Value::as_u64)),
+        }
+    }
+
+    /// Whether this resident can be asked what the one that `ended` was, where
+    /// that one said something of itself.
+    fn follows(&self, ended: Option<&Said>) -> Result<(), Unanswered> {
+        let Some(ended) = ended else {
+            return Ok(());
+        };
+        let named = |said: &Said| match &said.version {
+            Some(version) => version.to_string(),
+            None => "of no version".to_string(),
+        };
+        if older(self.version.as_ref(), ended.version.as_ref()) {
+            return Err(Unanswered::Older {
+                ended: named(ended),
+                next: named(self),
+            });
+        }
+        if self.speaks != ended.speaks {
+            return Err(Unanswered::Changed {
+                ended: named(ended),
+                next: named(self),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// A connection to the resident, and what the resident said of itself.
+struct Talk {
+    lines: BufReader<UnixStream>,
+    said: Said,
+}
 
 impl Talk {
     /// Sends `line` as one line.
@@ -283,19 +402,23 @@ impl Talk {
         let mut line = serde_json::to_vec(line)
             .map_err(|_| Unanswered::Unread("the ask is not JSON".to_string()))?;
         line.push(b'\n');
-        self.0.get_mut().write_all(&line).map_err(cut)
+        self.lines.get_mut().write_all(&line).map_err(cut)
     }
 
     /// The next line of the answer, unless it refuses the ask.
     fn hear(&mut self) -> Result<Value, Unanswered> {
         let mut line = Vec::new();
-        self.0.read_until(b'\n', &mut line).map_err(cut)?;
+        self.lines.read_until(b'\n', &mut line).map_err(cut)?;
         if !line.ends_with(b"\n") {
             return Err(Unanswered::Ended);
         }
         let line: Value = serde_json::from_slice(&line)
             .map_err(|_| Unanswered::Unread("a line of the answer is not JSON".to_string()))?;
         match line.get("refused").map(Refusal::deserialize) {
+            // The one refusal of an ask that may still be done.
+            Some(Ok(refusal)) if refusal.code == Code::Unheld => {
+                Err(Unanswered::Unknown(Box::new(Unanswered::Refused(refusal))))
+            }
             Some(Ok(refusal)) => Err(Unanswered::Refused(refusal)),
             _ => Ok(line),
         }
@@ -361,57 +484,98 @@ impl Talk {
         }
     }
 
+    /// [`Talk::commit`], which leaves `open` set where the store may hold the
+    /// events, or take them still, though the answer does not say so.
+    fn send_commit(
+        &mut self,
+        commit: &Commit,
+        last: Option<u64>,
+        open: &Cell<bool>,
+    ) -> Result<Vec<u64>, Unanswered> {
+        open.set(true);
+        let answered = self.commit(commit, last);
+        open.set(match &answered {
+            Ok(_) => false,
+            // A store that shuts or stops as it is given the events is refused
+            // so too, and can have written them.
+            Err(Unanswered::Refused(why)) => {
+                matches!(why.code, Code::Unheld | Code::Unserved | Code::Stopped)
+            }
+            Err(_) => true,
+        });
+        answered
+    }
+
     /// The numbers of the events of `commit`, whose ids are `ids`, where the
-    /// store holds them, and where its log ends.
+    /// store holds them, and where its log ends. An event that holds one of the
+    /// ids and is not the commit's is no answer, and no reason to commit.
     fn look(
         &mut self,
         commit: &Commit,
         ids: &[String],
     ) -> Result<(Option<Vec<u64>>, At), Unanswered> {
-        let id = |event: &Event| (commit.id)(&event.name, &event.args);
-        let ours = |event: &Event| id(event).is_some_and(|id| ids.contains(&id));
+        let place = |event: &Event| {
+            let id = (commit.id)(&event.name, &event.args)?;
+            ids.iter().position(|own| *own == id)
+        };
+        let ours = |event: &Event| place(event).is_some();
         let (events, at) = self.events(commit.store, commit.since, ours)?;
-        let numbers: HashMap<_, _> = events
-            .iter()
-            .filter_map(|event| Some((id(event)?, event.number)))
-            .collect();
+        let mut held = vec![None; ids.len()];
+        let mut other = None;
+        for event in &events {
+            let Some(place) = place(event) else {
+                continue;
+            };
+            let own = &commit.events[place];
+            if own.name == event.name && own.args == event.args {
+                held[place] = Some(event.number);
+            } else {
+                other = Some(place + 1);
+            }
+        }
+        let numbers: Vec<u64> = held.iter().flatten().copied().collect();
+        if numbers.len() == ids.len() {
+            return Ok((Some(numbers), at));
+        }
+        if let Some(place) = other {
+            return Err(Unanswered::Unread(format!(
+                "the store holds another event with the id of the event {place} of the commit"
+            )));
+        }
         if numbers.is_empty() {
             return Ok((None, at));
         }
-        let held: Option<Vec<u64>> = ids.iter().map(|id| numbers.get(id).copied()).collect();
-        match held {
-            Some(held) => Ok((Some(held), at)),
-            None => Err(Unanswered::Unread(
-                "the store holds some of the commit's ids and not the others".to_string(),
-            )),
-        }
+        Err(Unanswered::Unread(
+            "the store holds some of the commit's ids and not the others".to_string(),
+        ))
     }
 
     /// The numbers of the events of `commit`, whose ids are `ids`: those that
-    /// the store holds them at, or those that it writes them at now, or its
-    /// refusal to write them.
+    /// the store holds them at, or those that it writes them at now. Sets
+    /// `open` as [`Talk::send_commit`] does.
     fn commit_unless_taken(
         &mut self,
         commit: &Commit,
         ids: &[String],
-    ) -> Result<Result<Vec<u64>, Refusal>, Unanswered> {
+        open: &Cell<bool>,
+    ) -> Result<Vec<u64>, Unanswered> {
         let mut sent = 0;
         loop {
             let (taken, at) = self.look(commit, ids)?;
             if let Some(numbers) = taken {
-                return Ok(Ok(numbers));
+                return Ok(numbers);
             }
-            match self.commit(commit, Some(commit.last.unwrap_or(at.last))) {
+            let last = Some(commit.last.unwrap_or(at.last));
+            match self.send_commit(commit, last, open) {
                 Err(Unanswered::Refused(refusal)) if refusal.code == Code::Moved => {
                     // What came can be the commit's own events, written as the
                     // look ended, so the next look says.
                     sent += 1;
                     if sent > SENDS || (commit.last.is_some() && sent > 1) {
-                        return Ok(Err(refusal));
+                        return Err(Unanswered::Refused(refusal));
                     }
                 }
-                Err(Unanswered::Refused(refusal)) => return Ok(Err(refusal)),
-                answered => return answered.map(Ok),
+                answered => return answered,
             }
         }
     }

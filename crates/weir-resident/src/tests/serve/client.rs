@@ -2,6 +2,8 @@
 //! (resident-client, "A commit whose resident ended is looked for by its
 //! events' ids").
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 use super::super::runtime;
@@ -49,6 +51,11 @@ fn a_client_commits_and_finds_its_events_by_their_ids() {
             let (events, at) = client.after("notes_local", 1).unwrap();
             let numbers: Vec<u64> = events.iter().map(|event| event.number).collect();
             assert_eq!((numbers, at.last), (vec![2, 3], 3));
+            // The wait for a resident that serves the store.
+            let client = Client {
+                next: Duration::from_millis(50),
+                ..client
+            };
             match client.after("other_local", 0) {
                 Err(Unanswered::Refused(refusal)) => assert_eq!(refusal.code, Code::Unserved),
                 other => panic!("{other:?}"),

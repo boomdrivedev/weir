@@ -19,15 +19,39 @@ Where a resident ends before its answer to a read does, weir's client SHALL ask 
 
 ### Requirement: A client waits for the next resident and starts none
 
-A client that saw its resident end SHALL wait for the next one, for the time that its tool gives, and for that resident to serve the store that the ask names. A client that finds no resident at its first ask SHALL say so at once. weir's client SHALL start no resident.
+A client that saw its resident end, or that is told that its store is not served, SHALL wait for the next one, for the time that its tool gives, and for that resident to serve the store that the ask names. A client that finds no resident at its first ask SHALL say so at once. weir's client SHALL start no resident.
 
 #### Scenario: A next resident that comes later
 - **WHEN** a resident ends in the middle of a read, and the next one listens a moment later and opens its store after that
 - **THEN** the client gets the next one's answer
 
+#### Scenario: A store that an ending resident has shut
+- **WHEN** a client's first read is refused as `unserved`, and the next resident serves the store a moment later
+- **THEN** the client gets the next one's answer
+
 #### Scenario: No resident
 - **WHEN** a client asks, and no resident answers on the socket
 - **THEN** it says at once that none answers
+
+### Requirement: A next resident of another version is asked only where it can be
+
+Where the next resident's hello gives an older version than that of the one that ended, weir's client SHALL ask nothing of it, and SHALL name both versions and say to update the service. Where it gives another version of the tool's protocol or of weir's asks, the client SHALL ask nothing of it and name both versions. It SHALL ask any other.
+
+#### Scenario: An older next resident
+- **WHEN** a resident of `1.3.0` ends in the middle of a read, and the next one is of `1.2.0`
+- **THEN** the client fails, naming both versions, and has not asked the read again
+
+#### Scenario: A newer next resident
+- **WHEN** a resident of `1.3.0` ends in the middle of a read, and the next one is of `1.4.0` and speaks the same lines
+- **THEN** the client gets the next one's answer
+
+### Requirement: A commit is never asked as a read
+
+weir's client SHALL refuse a `commit` that a tool asks as a read, and ask nothing, since a read can be asked twice.
+
+#### Scenario: A commit given as a read
+- **WHEN** a tool reads with an ask whose `op` is `commit`
+- **THEN** the client refuses it, and no resident gets it
 
 ### Requirement: A commit whose resident ended is looked for by its events' ids
 
@@ -45,13 +69,29 @@ Where a resident ends before it answers a commit, weir's client SHALL look in th
 - **WHEN** the look finds none of the events, and the store refuses the commit as `moved`
 - **THEN** the client looks again before it sends anything
 
+### Requirement: An event of the commit is known by all of it
+
+weir's client SHALL take an event of the store for the commit's only where its id, its name and its arguments are the commit's. Where another event holds one of the ids, the client SHALL send nothing and say that it is not known whether the events are written.
+
+#### Scenario: Another event with the id
+- **WHEN** a resident ends before it answers a commit of the note `n2`, and the store holds another event with the id `n2`
+- **THEN** the client gives no number and sends nothing more
+
 ### Requirement: A commit that cannot be known is said so
 
-Where a commit's resident ended or did not answer in time, and no look tells whether the store holds its events, weir's client SHALL say that this is not known. A tool SHALL be able to look for a commit's events later. weir's client SHALL send no commit of which an event holds no id, or the id of another of its events.
+Where the store may hold a commit's events or take them still, weir's client SHALL say that this is not known, and never that the commit is refused: where its resident ended or was late, where it is refused as `unheld` or `stopped`, or as `unserved` with no next resident that serves the store, or where its answer does not read. On any other failure the store SHALL hold none of them. A tool SHALL be able to look for a commit's events later.
+
+#### Scenario: A leader that did not say in time
+- **WHEN** a resident refuses a commit as `unheld`, at the first send or at one after a look
+- **THEN** the client says that it is not known whether the events are written, and sends nothing more
 
 #### Scenario: No next resident
 - **WHEN** a resident ends before it answers a commit, and no next one comes in time
 - **THEN** the client says that it is not known whether the events are written
+
+### Requirement: Each event of a commit holds an id of its own
+
+weir's client SHALL send no commit of which an event holds no id, or the id of another of its events.
 
 #### Scenario: An event with no id
 - **WHEN** a tool commits two events, and the second holds no id

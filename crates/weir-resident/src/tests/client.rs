@@ -36,10 +36,15 @@ fn resident(path: &Path, talks: Vec<Talk>) -> JoinHandle<Vec<Vec<Value>>> {
 /// The asks of the next connection of `listener`, which gets the answers of
 /// `talk`.
 fn heard(listener: &UnixListener, talk: Talk) -> Vec<Value> {
+    heard_by(listener, json!({"version": "1.3.0"}), talk)
+}
+
+/// [`heard`] by a resident that says `hello` of itself.
+fn heard_by(listener: &UnixListener, hello: Value, talk: Talk) -> Vec<Value> {
     let (stream, _) = listener.accept().unwrap();
     let mut lines = BufReader::new(stream);
     let mut asks = Vec::new();
-    let hello = vec![json!({"hello": {"version": "1.3.0"}})];
+    let hello = vec![json!({"hello": hello})];
     for answer in std::iter::once(hello).chain(talk) {
         let mut ask = String::new();
         lines.read_line(&mut ask).unwrap();
@@ -89,6 +94,11 @@ fn at(last: u64) -> Value {
 /// The refusal of a commit since the log ends at `last`.
 fn moved(last: u64) -> Value {
     json!({"refused": {"code": "moved", "why": "it moved", "last": last}})
+}
+
+/// The refusal with `code`.
+fn refused(code: &str) -> Value {
+    json!({"refused": {"code": code, "why": "not now"}})
 }
 
 /// The event that writes the note `id`.
@@ -175,13 +185,104 @@ fn a_read_waits_for_the_next_resident_and_for_its_store() {
         drop(first);
         std::fs::remove_file(&path).unwrap();
         std::thread::sleep(Duration::from_millis(100));
-        let unserved = json!({"refused": {"code": "unserved", "why": "not yet"}});
-        let talks = vec![vec![vec![unserved]], vec![vec![event(1, "n1"), at(1)]]];
+        let talks = vec![
+            vec![vec![refused("unserved")]],
+            vec![vec![event(1, "n1"), at(1)]],
+        ];
         resident(&path, talks).join().unwrap()
     });
     let (events, _) = client.after("notes_local", 0).unwrap();
     assert_eq!(ids(&events), [(1, "n1")]);
     assert_eq!(residents.join().unwrap(), [[after(0)], [after(0)]]);
+}
+
+#[test]
+fn a_read_of_a_store_that_an_ending_resident_has_shut_waits_for_the_next() {
+    let (_folder, client) = client();
+    // The second connection is to the resident that ends still, and is cut.
+    let resident = resident(
+        &client.path,
+        vec![
+            vec![vec![refused("unserved")]],
+            vec![vec![]],
+            vec![vec![event(1, "n1"), at(1)]],
+        ],
+    );
+    let (events, _) = client.after("notes_local", 0).unwrap();
+    assert_eq!(ids(&events), [(1, "n1")]);
+    assert_eq!(resident.join().unwrap().len(), 3);
+}
+
+#[test]
+fn a_store_that_no_resident_serves_is_refused_once_the_wait_ends() {
+    let (_folder, mut client) = client();
+    client.next = Duration::ZERO;
+    let unserved = || vec![vec![refused("unserved")]];
+    let resident = resident(&client.path, vec![unserved(), unserved()]);
+    match client.after("notes_local", 0) {
+        Err(Unanswered::Refused(refusal)) => assert_eq!(refusal.code, Code::Unserved),
+        other => panic!("{other:?}"),
+    }
+    resident.join().unwrap();
+}
+
+#[test]
+fn a_commit_is_no_read() {
+    let (_folder, client) = client();
+    // No resident listens, so an ask would be answered `Absent`.
+    let asked = client.read(&sent(&note("n2"), None), |_| true);
+    assert!(matches!(asked, Err(Unanswered::Unread(_))), "{asked:?}");
+}
+
+/// What a client gets whose resident says `ended` of itself and ends in the
+/// middle, and whose next one says `next`, with the asks that this one heard.
+fn after_one_of(ended: Value, next: Value) -> (Result<usize, Unanswered>, usize) {
+    let (_folder, client) = client();
+    let listener = UnixListener::bind(&client.path).unwrap();
+    let residents = std::thread::spawn(move || {
+        heard_by(&listener, ended, vec![vec![event(1, "n1")]]);
+        let (stream, _) = listener.accept().unwrap();
+        let mut lines = BufReader::new(stream);
+        let mut ask = String::new();
+        lines.read_line(&mut ask).unwrap();
+        let hello = json!({"hello": next});
+        lines
+            .get_mut()
+            .write_all(format!("{hello}\n").as_bytes())
+            .unwrap();
+        ask.clear();
+        if lines.read_line(&mut ask).unwrap() == 0 {
+            return 0;
+        }
+        let answer = format!("{}\n{}\n", event(1, "n1"), at(1));
+        lines.get_mut().write_all(answer.as_bytes()).unwrap();
+        1
+    });
+    let answered = client.after("notes_local", 0);
+    let asks = residents.join().unwrap();
+    (answered.map(|(events, _)| events.len()), asks)
+}
+
+#[test]
+fn a_next_resident_of_another_version_is_asked_only_where_it_can_be() {
+    let hello = |version: &str, stores: u32| json!({"version": version, "stores": stores});
+    let (newer, asks) = after_one_of(hello("1.3.0", 1), hello("1.4.0", 1));
+    assert_eq!((newer.unwrap(), asks), (1, 1));
+
+    let (older, asks) = after_one_of(hello("1.3.0", 1), hello("1.2.0", 1));
+    let older = older.unwrap_err();
+    assert!(matches!(older, Unanswered::Older { .. }), "{older:?}");
+    let words = older.to_string();
+    assert!(
+        words.contains("1.2.0") && words.contains("1.3.0"),
+        "{words}"
+    );
+    assert_eq!(asks, 0);
+
+    let (changed, asks) = after_one_of(hello("1.3.0", 1), hello("2.0.0", 2));
+    let changed = changed.unwrap_err();
+    assert!(matches!(changed, Unanswered::Changed { .. }), "{changed:?}");
+    assert_eq!(asks, 0);
 }
 
 #[test]
@@ -272,6 +373,90 @@ fn a_commit_that_no_next_resident_answers_is_not_known() {
         other => panic!("{other:?}"),
     }
     assert_eq!(resident.join().unwrap().len(), 1);
+}
+
+#[test]
+fn a_commit_that_may_still_be_written_is_not_known_and_never_refused() {
+    let events = [note("n2")];
+    // At the first send, and at the send after a look.
+    let first = vec![vec![vec![refused("unheld")]]];
+    let second = vec![vec![vec![]], vec![vec![at(1)], vec![refused("unheld")]]];
+    for talks in [first, second] {
+        let (_folder, client) = client();
+        let residents = talks.len();
+        let resident = resident(&client.path, talks);
+        match client.commit(&commit(&events, None)) {
+            Err(Unanswered::Unknown(why)) => match *why {
+                Unanswered::Refused(refusal) => assert_eq!(refusal.code, Code::Unheld),
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(resident.join().unwrap().len(), residents);
+    }
+}
+
+#[test]
+fn a_commit_that_a_stopped_leader_or_a_strange_answer_ends_is_not_known() {
+    let events = [note("n2")];
+    for answer in [refused("stopped"), at(1)] {
+        let (_folder, client) = client();
+        let resident = resident(&client.path, vec![vec![vec![answer]]]);
+        let unknown = client.commit(&commit(&events, None));
+        assert!(
+            matches!(unknown, Err(Unanswered::Unknown(_))),
+            "{unknown:?}"
+        );
+        resident.join().unwrap();
+    }
+}
+
+#[test]
+fn a_commit_that_the_store_refuses_is_refused() {
+    let (_folder, client) = client();
+    let resident = resident(&client.path, vec![vec![vec![refused("busy")]]]);
+    let events = [note("n2")];
+    match client.commit(&commit(&events, None)) {
+        Err(Unanswered::Refused(refusal)) => assert_eq!(refusal.code, Code::Busy),
+        other => panic!("{other:?}"),
+    }
+    resident.join().unwrap();
+}
+
+#[test]
+fn a_commit_to_a_store_that_shuts_is_looked_for_at_the_next_resident() {
+    let (_folder, client) = client();
+    let resident = resident(
+        &client.path,
+        vec![
+            vec![vec![refused("unserved")]],
+            vec![vec![event(2, "n2"), at(2)]],
+        ],
+    );
+    let events = [note("n2")];
+    assert_eq!(client.commit(&commit(&events, None)).unwrap(), [2]);
+    assert_eq!(resident.join().unwrap()[1], [after(1)]);
+}
+
+#[test]
+fn another_event_with_the_id_is_not_the_commits() {
+    let mut other_text = event(2, "n2");
+    other_text["event"]["args"]["text"] = "Bread.".into();
+    let mut other_name = event(2, "n2");
+    other_name["event"]["name"] = "v1.NoteArchived".into();
+    for other in [other_text, other_name] {
+        let (_folder, client) = client();
+        let resident = resident(&client.path, vec![vec![vec![]], vec![vec![other, at(2)]]]);
+        let events = [note("n2")];
+        match client.commit(&commit(&events, None)) {
+            Err(Unanswered::Unknown(why)) => {
+                assert!(why.to_string().contains("another event"), "{why}");
+            }
+            other => panic!("{other:?}"),
+        }
+        // It looked, and sent nothing more.
+        assert_eq!(resident.join().unwrap()[1], [after(1)]);
+    }
 }
 
 #[test]
