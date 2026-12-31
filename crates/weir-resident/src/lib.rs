@@ -179,9 +179,16 @@
 //!   client's ask to take over or to end, and its end with the one line of
 //!   why it ends in its log, which a run killed with no line has its next
 //!   start write. A resident's stop writes that line before it stops any
-//!   task (an-older-client-never-ends-a-newer-resident,
+//!   task, and a tool says that its resident ends before the socket shuts (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
+//! - **The wake** ([`wake`]): the one call by which a command starts its
+//!   tool's resident where none answers. A resident of the whole computer
+//!   belongs to the computer, whoever woke it: the user's service
+//!   manager starts it, so that it descends from no command, with the
+//!   variables that any resident needs and those that the tool names, and no
+//!   other. A service manager that refuses has no resident start
+//!   (the-service-manager-starts-each-resident).
 //! - **The end of a hang** (`hang`): a thread outside the runtime ends the
 //!   process, with one line that names what stood still, where the runtime
 //!   or one turn of a queue stands still for 60 seconds. No tool calls or
@@ -216,6 +223,13 @@
 //!   no-record-of-weirs-holds-a-secret,
 //!   no-wait-on-another-tool-holds-a-resident-past-its-bounds).
 //!
+//! - **The client** ([`client`]): a command's asks of its resident over that
+//!   socket. Where the resident ends in the middle, the client waits for the
+//!   next one, asks a read once more, and looks for a commit's events by their
+//!   ids before it sends them again
+//!   (a-residents-core-stays-synchronous-behind-a-tokio-edge,
+//!   the-service-manager-starts-each-resident).
+//!
 //! - **The registry statement** ([`registry_statement`]): the statement
 //!   with which a program signs its host in to the cloud's registry, which
 //!   `weir-attach` forms with the host's key, for each ask that a tool's
@@ -226,11 +240,79 @@
 //!   a-hosts-statement-for-each-call-and-the-sockets-upgrade-comes-from-weir-attach,
 //!   no-record-of-weirs-holds-a-secret).
 //!
-//! A restart in place, the folder of the socket and a client's start of its
-//! resident stay each tool's: they call the version and the run. A tool's
+//! A restart in place, the folder of the socket and a client's choice to wake
+//! its resident stay each tool's: they call the version, the run and the
+//! wake. A tool's
 //! socket code calls the registry statement too: it reads the ask and
 //! writes the answer in a form of the tool's
 //! (residents-speak-json-lines-over-a-unix-socket).
+//!
+//! # How a tool wakes its resident
+//!
+//! A command of a tool that changes something, and that no resident answers,
+//! wakes the resident with one call and then asks its socket again. A
+//! resident that serves the whole computer holds nothing of that command; a
+//! test, or a run with a sealed home, says [`wake::Serves::Run`], and its
+//! resident ends with it. A tool whose resident starts what goes on past it,
+//! as terminals, says [`wake::Children::OutliveIt`]:
+//!
+//! ```no_run
+//! # fn main() -> std::io::Result<()> {
+//! use std::path::Path;
+//! use weir_resident::wake::{wake, Children, Held, Serves, Unwoken, Wake};
+//!
+//! match wake(&Wake {
+//!     name: "tool host",
+//!     program: &std::env::current_exe()?,
+//!     args: &["host".as_ref()],
+//!     state: Path::new("/home/someone/.local/state/tool"),
+//!     log: Path::new("host.log"),
+//!     needs: &["TOOL_CONFIG"],
+//!     serves: Serves::Computer,
+//!     children: Children::EndWithIt,
+//! }) {
+//!     // Its socket answers soon. With no service manager, as in a container,
+//!     // it can end with this command's run, and the next command wakes it.
+//!     Ok(woken) => {
+//!         if let Held::NoManager(_) = woken.held() {
+//!             eprintln!("the resident started {}", woken.held());
+//!         }
+//!     }
+//!     // As in a sandbox: no resident started. Do what the tool does where
+//!     // none answers, or say how to start one.
+//!     Err(Unwoken::Refused(why)) => {
+//!         eprintln!("No tool host runs. Start it outside of a check: tool host ({why})");
+//!     }
+//!     Err(Unwoken::Failed(error)) => return Err(error),
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # How a tool's resident ends
+//!
+//! A resident that shuts its socket and then finishes its work still runs, and
+//! a command that finds no answer in that time wakes the next one. So the
+//! tool says that its resident ends before the socket shuts, by
+//! [`Run::begin_end`](run::Run::begin_end), and the wake waits for the process
+//! to go. A tool that says it only with [`Run::end`](run::Run::end), after it
+//! has drained, has such a wake answer with the resident that ends:
+//!
+//! ```no_run
+//! # fn main() -> Result<(), weir_resident::run::EndError> {
+//! # use weir_resident::run::{Run, Why};
+//! # fn shut_the_socket() {}
+//! # fn finish_the_work() {}
+//! # fn ends(run: Run, why: Why) -> Result<(), weir_resident::run::EndError> {
+//! let begun = run.begin_end();
+//! shut_the_socket();
+//! finish_the_work();
+//! run.end(why)?;
+//! begun
+//! # }
+//! # Ok(())
+//! # }
+//! ```
 //!
 //! The crate names no tool: the tool gives its store's name, its data
 //! folder and its state folder, its schema and the store as the cloud
@@ -242,6 +324,7 @@
 
 pub mod check;
 pub mod children;
+pub mod client;
 pub mod closed;
 mod hang;
 pub mod health;
@@ -263,6 +346,7 @@ pub mod sync;
 pub mod tasks;
 pub mod version;
 pub mod wait;
+pub mod wake;
 
 #[cfg(test)]
 mod tests;

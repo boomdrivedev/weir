@@ -10,7 +10,9 @@
 //! said why it ended, and then stops the tasks within the tool's bound
 //! (no-wait-on-another-tool-holds-a-resident-past-its-bounds). A restart in
 //! place, which keeps its children and stops no task, goes through
-//! [`Run::end`].
+//! [`Run::end`]. Before any of these, and before its socket shuts, the tool
+//! calls [`Run::begin_end`], so that a wake that finds no answer waits for
+//! this process rather than taking it for the resident.
 //!
 //! A run is marked in `resident/run` while it runs. A run that ends with
 //! no line, as one that the service manager kills does, leaves its mark,
@@ -32,6 +34,8 @@ use std::time::Duration;
 use nix::sys::signal::Signal;
 use time::{OffsetDateTime, UtcOffset};
 
+use crate::children::record::Owner;
+use crate::children::sweep::{self, Running};
 use crate::tasks::{Clock, StillRunning, Tasks};
 use crate::version::{self, one_line, write_whole, Newest, Unraised, Version};
 
@@ -41,6 +45,80 @@ pub const FILE: &str = "run";
 /// The format and major of a run's mark
 /// (every-record-names-its-format-and-major).
 pub const FORMAT: &str = "weir-run/1";
+
+/// How many files a resident may hold open at once, where its hard limit
+/// allows it. launchd gives each service 256, which the stores of a few drives
+/// and their callers' connections fill.
+const FILES: u64 = 65_536;
+
+/// The soft limit of open files that a process of the limits `soft` and `hard`
+/// takes: none where its own is enough already, or can go no higher.
+pub(crate) fn files_for(soft: u64, hard: u64) -> Option<u64> {
+    let files = FILES.min(hard);
+    (soft < files).then_some(files)
+}
+
+/// Raises this process's soft limit of open files, as [`files_for`] says. Each
+/// process that it starts from now on has the limit too.
+fn raise_files() -> io::Result<()> {
+    use nix::libc::{getrlimit, rlimit, setrlimit, RLIMIT_NOFILE};
+    let mut limit = rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: the call writes one `rlimit` to `limit`.
+    if unsafe { getrlimit(RLIMIT_NOFILE, &raw mut limit) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let Some(files) = files_for(limit.rlim_cur, limit.rlim_max) else {
+        return Ok(());
+    };
+    limit.rlim_cur = files;
+    // SAFETY: the call reads one `rlimit` from `limit`.
+    match unsafe { setrlimit(RLIMIT_NOFILE, &raw const limit) } {
+        0 => Ok(()),
+        _ => Err(io::Error::last_os_error()),
+    }
+}
+
+/// The file in [`version::FOLDER`] that names the process of a run that has
+/// begun its end, until the next run starts: that process answers no client
+/// any more, though it can still run for as long as its tasks take to stop.
+const ENDING: &str = "ending";
+
+/// The format and major of an ending run's file.
+const ENDING_FORMAT: &str = "weir-ending/1";
+
+/// Names this process as one that ends, in the state folder `state`.
+fn mark_ending(state: &Path) -> Result<(), EndError> {
+    let file = state.join(version::FOLDER).join(ENDING);
+    let this = sweep::this(&Running).map_err(|error| (file.clone(), error));
+    this.and_then(|Owner { pid, start }| {
+        let text = format!("format: {ENDING_FORMAT}\npid: {pid}\nstart: {start}\n");
+        write_whole(&file, text.as_bytes())
+    })
+    .map_err(|(path, error)| EndError::Io { path, error })
+}
+
+/// The process of the run in the state folder `state` that has begun its end:
+/// none where no run did since the last start, or where its file does not
+/// read, which a wake takes for none.
+pub(crate) fn ending(state: &Path) -> Option<Owner> {
+    let file = state.join(version::FOLDER).join(ENDING);
+    let text = std::fs::read_to_string(file).ok()?;
+    let (mut pid, mut start) = (None, None);
+    for (name, value) in version::fields(&text, ENDING_FORMAT).ok()? {
+        match name {
+            "pid" => pid = value.parse().ok(),
+            "start" => start = value.parse().ok(),
+            _ => {}
+        }
+    }
+    Some(Owner {
+        pid: pid?,
+        start: start?,
+    })
+}
 
 /// A resident's run, from its start to its end: its state folder, its
 /// name, its version, the newer of its version and the record that its
@@ -106,11 +184,16 @@ fn tells_stderr(taken: bool, words: &str) {
     if taken && !io::stderr().is_terminal() {
         return;
     }
-    let program = std::env::current_exe().ok();
-    let name = program.as_deref().and_then(Path::file_name);
-    let name = name.map_or("resident".into(), |name| name.to_string_lossy());
+    let name = program().unwrap_or_else(|| "resident".to_string());
     // Nothing is left that could take the line.
     let _ = write_line(&mut io::stderr(), Clock::system(), &name, words);
+}
+
+/// The name of this process's program, with no folder: none where the system
+/// does not say it.
+pub(crate) fn program() -> Option<String> {
+    let program = std::env::current_exe().ok()?;
+    Some(program.file_name()?.to_string_lossy().into_owned())
 }
 
 impl fmt::Debug for Run {
@@ -144,7 +227,12 @@ impl Run {
     ///    run has a version; a run of no version, which starts only where
     ///    no record is there, writes none;
     /// 4. writes the run's mark `resident/run` whole: its format, its
-    ///    process id, its version where it has one, and its start time.
+    ///    process id, its version where it has one, and its start time, and
+    ///    takes away the file of the last run's end, `resident/ending`.
+    ///
+    /// It then raises the process's soft limit of open files to 65,536, or to
+    /// its hard limit where that is less, however the resident was started. It
+    /// writes a line where the system refuses that, and the run goes on.
     ///
     /// It makes `resident/` in a state folder that stands, and never makes
     /// the state folder.
@@ -192,12 +280,27 @@ impl Run {
         version::folder(state)
             .and_then(|_| write_whole(&mark, marked.bytes().as_bytes()))
             .map_err(|(path, error)| StartError::Io { path, error })?;
+        // A restart in place runs on as the process that the file names.
+        let ending = state.join(version::FOLDER).join(ENDING);
+        match std::fs::remove_file(&ending) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(StartError::Io {
+                    path: ending,
+                    error,
+                })
+            }
+            _ => {}
+        }
         let last = Arc::new(Last {
             state: state.to_path_buf(),
             name: name.to_string(),
             clock,
             log: Mutex::new(log),
         });
+        if let Err(error) = raise_files() {
+            let words = format!("could not raise its limit of open files: {error}");
+            last.line(&words).map_err(StartError::Log)?;
+        }
         *RUN.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(&last);
         Ok(Run {
             last,
@@ -250,6 +353,17 @@ impl Run {
         }
     }
 
+    /// Says that this process ends: names it in `resident/ending`, so that a
+    /// wake waits for its end and takes it for no answer. A tool calls it
+    /// before its resident shuts its socket or answers no more, however long
+    /// it then drains, and ends the run by [`Run::stop`] or [`Run::end`] after
+    /// that. It writes no line and leaves the run's mark, so a run killed as
+    /// it drains is still one that ended with no line. A call that comes again
+    /// changes nothing.
+    pub fn begin_end(&self) -> Result<(), EndError> {
+        mark_ending(&self.last.state)
+    }
+
     /// Stops the resident: ends the run as [`Run::end`] does, with its line
     /// of why, before it cancels or waits for any of `tasks`, the resident's
     /// own; then stops them within `within`, as [`Tasks::stop`] does, also
@@ -265,8 +379,9 @@ impl Run {
         }
     }
 
-    /// Ends the run: writes the one line of why it ends to the log, then
-    /// removes the run's mark (a-resident-writes-why-it-ends). Where the
+    /// Ends the run: writes the one line of why it ends to the log, then names
+    /// this process in `resident/ending`, as [`Run::begin_end`] does before,
+    /// and removes the run's mark (a-resident-writes-why-it-ends). Where the
     /// log does not take the line, the mark stays, so the next start says
     /// that this run ended with no line. A restart in place ends its run
     /// so, with [`Why::TakeOver`], before its exec, since it stops no task;
@@ -283,13 +398,16 @@ impl Last {
         write_line(&mut *log, self.clock, &self.name, words)
     }
 
-    /// Writes the line of `why` to the log, then removes the run's mark.
+    /// Writes the line of `why` to the log, names this process as one that
+    /// ends, whatever became of the line, then removes the run's mark.
     fn end(&self, why: &Why) -> Result<(), EndError> {
-        self.line(&format!("ends: {why}")).map_err(EndError::Log)?;
+        let line = self.line(&format!("ends: {why}"));
+        let ending = mark_ending(&self.state);
+        line.map_err(EndError::Log)?;
         let mark = self.state.join(version::FOLDER).join(FILE);
         match std::fs::remove_file(&mark) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Ok(()) => ending,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => ending,
             Err(error) => Err(EndError::Io { path: mark, error }),
         }
     }
@@ -342,9 +460,9 @@ pub enum EndError {
     /// The log did not take the line of why the run ends, and the run's
     /// mark stays.
     Log(io::Error),
-    /// The run's mark could not be removed.
+    /// The run's mark could not be removed, or the file of its end written.
     Io {
-        /// The mark's file.
+        /// The file.
         path: PathBuf,
         /// What went wrong.
         error: io::Error,
@@ -566,7 +684,12 @@ fn refuse(log: &mut dyn Write, clock: Clock, name: &str, refused: version::Refus
 /// Writes one line to `log`: the time of `clock` in UTC to the second, a
 /// space, the resident's name `name`, `: ` and `words`, each line break a
 /// space, with one write and a flush.
-fn write_line(log: &mut dyn Write, clock: Clock, name: &str, words: &str) -> io::Result<()> {
+pub(crate) fn write_line(
+    log: &mut dyn Write,
+    clock: Clock,
+    name: &str,
+    words: &str,
+) -> io::Result<()> {
     let line = format!(
         "{} {}: {}\n",
         utc(clock.now()),

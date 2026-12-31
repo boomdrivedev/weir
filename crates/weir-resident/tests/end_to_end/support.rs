@@ -79,6 +79,18 @@ pub fn runs(pid: u32) -> bool {
         .is_some_and(|process| process.status() != ProcessStatus::Zombie)
 }
 
+/// The parent of the process `pid`, where it runs.
+pub fn parent(pid: u32) -> Option<u32> {
+    let pid = Pid::from_u32(pid);
+    let mut system = System::new();
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        true,
+        ProcessRefreshKind::nothing(),
+    );
+    Some(system.process(pid)?.parent()?.as_u32())
+}
+
 /// Pauses, in a kit's test, between two looks: on the blocking pool, so
 /// that the kit's runtime runs on and its paused clock stands still.
 pub async fn pause() {

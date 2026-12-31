@@ -20,8 +20,9 @@ use proptest::prelude::*;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
+use crate::children::sweep::{this, Running};
 use crate::kit::{self, Setup};
-use crate::run::{Ask, EndError, Refused, Run, StartError, Why};
+use crate::run::{ending, files_for, Ask, EndError, Refused, Run, StartError, Why};
 use crate::tasks::{Clock, Tasks};
 use crate::version::{reach, Newest, Reach, Version};
 
@@ -440,6 +441,54 @@ fn end_a_lines_form() {
 
 /// The bound of each stop, on the test's clock.
 const WITHIN: Duration = Duration::from_secs(15);
+
+#[test]
+fn start_the_limit_of_open_files_goes_up_and_never_down() {
+    assert_eq!(files_for(256, u64::MAX), Some(65_536));
+    assert_eq!(files_for(256, 4096), Some(4096));
+    assert_eq!(files_for(65_536, u64::MAX), None);
+    assert_eq!(files_for(1_048_576, u64::MAX), None);
+    assert_eq!(files_for(1024, 1024), None);
+}
+
+#[test]
+fn end_names_the_process_until_the_next_start() {
+    let state = state();
+    let log = Log::default();
+    at("2026-12-12T05:00:00Z", |clock| {
+        let run = start(state.path(), "0.39.0", clock, &log).unwrap();
+        assert_eq!(ending(state.path()), None);
+        run.end(idle()).unwrap();
+        let named = ending(state.path()).expect("the process that ends");
+        assert_eq!(named, this(&Running).unwrap());
+        // A restart in place keeps the process.
+        let _again = start(state.path(), "0.40.0", clock, &log).unwrap();
+        assert_eq!(ending(state.path()), None);
+    });
+}
+
+#[test]
+fn end_names_the_process_before_the_resident_drains() {
+    let state = state();
+    let log = Log::default();
+    at("2026-12-12T05:00:00Z", |clock| {
+        let run = start(state.path(), "0.39.0", clock, &log).unwrap();
+        run.begin_end().unwrap();
+        let named = Some(this(&Running).unwrap());
+        assert_eq!(ending(state.path()), named);
+        // The run goes on until its tool ends it.
+        assert_eq!(log.text(), "");
+        assert!(files(state.path()).contains_key("run"));
+        run.begin_end().unwrap();
+        run.end(idle()).unwrap();
+        assert_eq!(ending(state.path()), named);
+        assert_eq!(log.last_words(), "ends: idle for 600s");
+        assert!(!files(state.path()).contains_key("run"));
+        // A restart in place keeps the process.
+        let _again = start(state.path(), "0.40.0", clock, &log).unwrap();
+        assert_eq!(ending(state.path()), None);
+    });
+}
 
 /// `SIGTERM`, as a run's end names it.
 fn sigterm() -> Why {
