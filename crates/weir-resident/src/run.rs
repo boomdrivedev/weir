@@ -32,6 +32,8 @@ use std::time::Duration;
 use nix::sys::signal::Signal;
 use time::{OffsetDateTime, UtcOffset};
 
+use crate::children::record::Owner;
+use crate::children::sweep::{self, Running};
 use crate::tasks::{Clock, StillRunning, Tasks};
 use crate::version::{self, one_line, write_whole, Newest, Unraised, Version};
 
@@ -41,6 +43,45 @@ pub const FILE: &str = "run";
 /// The format and major of a run's mark
 /// (every-record-names-its-format-and-major).
 pub const FORMAT: &str = "weir-run/1";
+
+/// The file in [`version::FOLDER`] that names the process of a run that has
+/// begun its end, until the next run starts: that process answers no client
+/// any more, though it can still run for as long as its tasks take to stop.
+const ENDING: &str = "ending";
+
+/// The format and major of an ending run's file.
+const ENDING_FORMAT: &str = "weir-ending/1";
+
+/// Names this process as one that ends, in the state folder `state`.
+fn mark_ending(state: &Path) -> Result<(), EndError> {
+    let file = state.join(version::FOLDER).join(ENDING);
+    let this = sweep::this(&Running).map_err(|error| (file.clone(), error));
+    this.and_then(|Owner { pid, start }| {
+        let text = format!("format: {ENDING_FORMAT}\npid: {pid}\nstart: {start}\n");
+        write_whole(&file, text.as_bytes())
+    })
+    .map_err(|(path, error)| EndError::Io { path, error })
+}
+
+/// The process of the run in the state folder `state` that has begun its end:
+/// none where no run did since the last start, or where its file does not
+/// read, which a wake takes for none.
+pub(crate) fn ending(state: &Path) -> Option<Owner> {
+    let file = state.join(version::FOLDER).join(ENDING);
+    let text = std::fs::read_to_string(file).ok()?;
+    let (mut pid, mut start) = (None, None);
+    for (name, value) in version::fields(&text, ENDING_FORMAT).ok()? {
+        match name {
+            "pid" => pid = value.parse().ok(),
+            "start" => start = value.parse().ok(),
+            _ => {}
+        }
+    }
+    Some(Owner {
+        pid: pid?,
+        start: start?,
+    })
+}
 
 /// A resident's run, from its start to its end: its state folder, its
 /// name, its version, the newer of its version and the record that its
@@ -149,7 +190,8 @@ impl Run {
     ///    run has a version; a run of no version, which starts only where
     ///    no record is there, writes none;
     /// 4. writes the run's mark `resident/run` whole: its format, its
-    ///    process id, its version where it has one, and its start time.
+    ///    process id, its version where it has one, and its start time, and
+    ///    takes away the file of the last run's end, `resident/ending`.
     ///
     /// It makes `resident/` in a state folder that stands, and never makes
     /// the state folder.
@@ -197,6 +239,17 @@ impl Run {
         version::folder(state)
             .and_then(|_| write_whole(&mark, marked.bytes().as_bytes()))
             .map_err(|(path, error)| StartError::Io { path, error })?;
+        // A restart in place runs on as the process that the file names.
+        let ending = state.join(version::FOLDER).join(ENDING);
+        match std::fs::remove_file(&ending) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(StartError::Io {
+                    path: ending,
+                    error,
+                })
+            }
+            _ => {}
+        }
         let last = Arc::new(Last {
             state: state.to_path_buf(),
             name: name.to_string(),
@@ -270,8 +323,10 @@ impl Run {
         }
     }
 
-    /// Ends the run: writes the one line of why it ends to the log, then
-    /// removes the run's mark (a-resident-writes-why-it-ends). Where the
+    /// Ends the run: writes the one line of why it ends to the log, then names
+    /// this process in `resident/ending`, so that a wake waits for its end and
+    /// takes it for no answer, and removes the run's mark
+    /// (a-resident-writes-why-it-ends). Where the
     /// log does not take the line, the mark stays, so the next start says
     /// that this run ended with no line. A restart in place ends its run
     /// so, with [`Why::TakeOver`], before its exec, since it stops no task;
@@ -288,13 +343,16 @@ impl Last {
         write_line(&mut *log, self.clock, &self.name, words)
     }
 
-    /// Writes the line of `why` to the log, then removes the run's mark.
+    /// Writes the line of `why` to the log, names this process as one that
+    /// ends, whatever became of the line, then removes the run's mark.
     fn end(&self, why: &Why) -> Result<(), EndError> {
-        self.line(&format!("ends: {why}")).map_err(EndError::Log)?;
+        let line = self.line(&format!("ends: {why}"));
+        let ending = mark_ending(&self.state);
+        line.map_err(EndError::Log)?;
         let mark = self.state.join(version::FOLDER).join(FILE);
         match std::fs::remove_file(&mark) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Ok(()) => ending,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => ending,
             Err(error) => Err(EndError::Io { path: mark, error }),
         }
     }
@@ -347,9 +405,9 @@ pub enum EndError {
     /// The log did not take the line of why the run ends, and the run's
     /// mark stays.
     Log(io::Error),
-    /// The run's mark could not be removed.
+    /// The run's mark could not be removed, or the file of its end written.
     Io {
-        /// The mark's file.
+        /// The file.
         path: PathBuf,
         /// What went wrong.
         error: io::Error,

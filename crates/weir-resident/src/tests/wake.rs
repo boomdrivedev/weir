@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
+use std::process::{Command, Stdio};
 
+use crate::children::sweep::{Processes as _, Running, Started};
 use crate::wake::manager::{label, literal, pid_of, plist, unit, Job, Programs};
 use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
@@ -199,6 +201,61 @@ fn a_resident_of_a_user_with_no_service_manager_starts_and_says_so() {
     let log = std::fs::read_to_string(state.path().join("log")).unwrap();
     assert_eq!(log.matches("woken by").count(), 1, "{log}");
     assert!(log.ends_with("\nstarted\n"), "{log}");
+}
+
+/// Names the process `pid`, started at `start`, as a resident of the state
+/// folder `state` that ends.
+fn ends(state: &Path, pid: u32, start: u64) {
+    std::fs::create_dir(state.join("resident")).unwrap();
+    let text = format!("format: weir-ending/1\npid: {pid}\nstart: {start}\n");
+    std::fs::write(state.join("resident/ending"), text).unwrap();
+}
+
+#[test]
+fn a_wake_waits_for_the_end_of_a_resident_that_ends() {
+    let state = tempfile::tempdir().unwrap();
+    // It runs until its input closes.
+    let mut earlier = Command::new("/bin/cat")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = earlier.id();
+    let Started::At(start) = Running.started(pid) else {
+        panic!("its start does not read");
+    };
+    ends(state.path(), pid, start);
+    let ended = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        earlier.wait().unwrap();
+    });
+    let mut started = woken(
+        &started_in(state.path(), &echo()),
+        std::env::vars_os(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(Running.started(pid), Started::Gone, "it was not waited for");
+    ended.join().unwrap();
+    while started.runs().unwrap() {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_wake_waits_for_no_process_that_got_an_ended_residents_number() {
+    let state = tempfile::tempdir().unwrap();
+    // This process runs on, and did not start at the epoch.
+    ends(state.path(), std::process::id(), 0);
+    let mut started = woken(
+        &started_in(state.path(), &echo()),
+        std::env::vars_os(),
+        None,
+    )
+    .unwrap();
+    while started.runs().unwrap() {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 
 #[test]

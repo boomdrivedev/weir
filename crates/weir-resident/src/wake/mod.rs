@@ -43,11 +43,12 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 use weir_words::SecretForm;
 
 use crate::children::sweep::{Processes as _, Running, Started};
-use crate::run::{program, write_line};
+use crate::run::{ending, program, write_line};
 use crate::tasks::Clock;
 
 pub(crate) mod manager;
@@ -88,6 +89,9 @@ const TEMPORARY: &str = "TMPDIR";
 
 /// The variable of the folder where the user's service manager answers.
 const RUNTIME: &str = "XDG_RUNTIME_DIR";
+
+/// The pause between two looks at whether an earlier resident has ended.
+const LOOK: Duration = Duration::from_millis(50);
 
 /// What a resident serves, which says whose it is. The caller says it, and
 /// weir guesses it from no path.
@@ -205,6 +209,16 @@ impl From<io::Error> for Unwoken {
     }
 }
 
+impl From<Unstarted> for Unwoken {
+    fn from(why: Unstarted) -> Unwoken {
+        match why {
+            Unstarted::Refused(why) => Unwoken::Refused(why),
+            Unstarted::Failed(error) => Unwoken::Failed(error),
+            Unstarted::Absent(why) => Unwoken::Failed(io::Error::other(why)),
+        }
+    }
+}
+
 impl fmt::Display for Held {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -247,8 +261,11 @@ impl Woken {
 /// Wakes the resident `wake` and returns once its program has started,
 /// waiting for no answer of it. Each ask of the service manager has its bound,
 /// and where one resident of the tool's name and state folder runs already as
-/// the manager's job, it is the answer, and none starts. The resident starts in the home folder, or
-/// in its state folder where there is no home folder.
+/// the manager's job, it is the answer, and none starts. One that has begun its
+/// end, by [`Run::stop`](crate::run::Run::stop) or
+/// [`Run::end`](crate::run::Run::end), is no answer: the wake waits for its
+/// process to go, and then starts the next. The resident starts in the home
+/// folder, or in its state folder where there is no home folder.
 ///
 /// Is [`Unwoken::Refused`] where the user's service manager is there and
 /// refuses. Fails, naming the path, where the program is not a file by its whole path,
@@ -297,9 +314,9 @@ pub(crate) fn woken(
         }
         Serves::Computer => match managed(wake, &given, &log, &file, programs) {
             Ok(woken) => return Ok(woken),
-            Err(Unstarted::Refused(why)) => return Err(Unwoken::Refused(why)),
-            Err(Unstarted::Failed(error)) => return Err(error.into()),
+            Err(why @ (Unstarted::Refused(_) | Unstarted::Failed(_))) => return Err(why.into()),
             Err(Unstarted::Absent(why)) => {
+                past_ending(wake.state, Instant::now() + manager::WAKE, || Ok(None))?;
                 told(&log, &file, wake, &given)?;
                 Held::NoManager(why)
             }
@@ -326,7 +343,7 @@ fn managed(
         wake.state,
         given,
     )?;
-    let pid = match manager.running()? {
+    let pid = match past_ending(wake.state, manager.until, || manager.running())? {
         Some(pid) => pid,
         None => {
             told(log, file, wake, given)?;
@@ -353,6 +370,34 @@ fn managed(
         process: Process::Managed(pid),
         held: Held::Service(manager.label.clone()),
     })
+}
+
+/// The process that `managed` gives, the service manager's job where it runs,
+/// once no resident of the state folder `state` is one that ends. Such a
+/// resident answers nobody any more and holds its stores until its process
+/// goes, so it is no answer to a wake, and the next one could not start beside
+/// it. Fails where it still runs at `until`.
+fn past_ending(
+    state: &Path,
+    until: Instant,
+    managed: impl Fn() -> Result<Option<u32>, Unstarted>,
+) -> Result<Option<u32>, Unstarted> {
+    loop {
+        let runs = managed()?;
+        // The manager's word counts too: this process may see no process of
+        // the computer's, as in a sandbox of Linux.
+        let ends = ending(state).filter(|ending| {
+            runs == Some(ending.pid) || Running.started(ending.pid) == Started::At(ending.start)
+        });
+        let Some(ends) = ends else {
+            return Ok(runs);
+        };
+        if Instant::now() >= until {
+            let words = format!("the last resident, pid {}, has not ended yet", ends.pid);
+            return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
+        }
+        std::thread::sleep(LOOK);
+    }
 }
 
 /// Writes to the log `log`, whose file is `file`, who wakes the resident

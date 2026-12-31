@@ -20,8 +20,9 @@ use proptest::prelude::*;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
+use crate::children::sweep::{this, Running};
 use crate::kit::{self, Setup};
-use crate::run::{Ask, EndError, Refused, Run, StartError, Why};
+use crate::run::{ending, Ask, EndError, Refused, Run, StartError, Why};
 use crate::tasks::{Clock, Tasks};
 use crate::version::{reach, Newest, Reach, Version};
 
@@ -440,6 +441,22 @@ fn end_a_lines_form() {
 
 /// The bound of each stop, on the test's clock.
 const WITHIN: Duration = Duration::from_secs(15);
+
+#[test]
+fn end_names_the_process_until_the_next_start() {
+    let state = state();
+    let log = Log::default();
+    at("2026-12-12T05:00:00Z", |clock| {
+        let run = start(state.path(), "0.39.0", clock, &log).unwrap();
+        assert_eq!(ending(state.path()), None);
+        run.end(idle()).unwrap();
+        let named = ending(state.path()).expect("the process that ends");
+        assert_eq!(named, this(&Running).unwrap());
+        // A restart in place keeps the process.
+        let _again = start(state.path(), "0.40.0", clock, &log).unwrap();
+        assert_eq!(ending(state.path()), None);
+    });
+}
 
 /// `SIGTERM`, as a run's end names it.
 fn sigterm() -> Why {

@@ -29,7 +29,7 @@ use crate::version::{self, one_line};
 const ASK: Duration = Duration::from_secs(5);
 
 /// How long the asks of one wake may take together.
-const WAKE: Duration = Duration::from_secs(30);
+pub(super) const WAKE: Duration = Duration::from_secs(30);
 
 /// How long a wake waits for another wake of the same resident: longer than
 /// that one can take, with what it cleans up past [`WAKE`].
@@ -109,7 +109,7 @@ pub(crate) struct Manager<'a> {
     /// The label of the resident's job.
     pub label: String,
     /// When the asks of this wake end.
-    until: Instant,
+    pub until: Instant,
     _turn: File,
 }
 

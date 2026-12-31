@@ -67,6 +67,22 @@ A wake that waits for another's end SHALL wait longer than that one can take.
 - **WHEN** a resident has ended, and a command wakes it
 - **THEN** a new process starts under the same label
 
+### Requirement: A resident that ends is no answer to a wake
+
+As a resident's run begins its end, weir SHALL name its process in `resident/ending`, with `format: weir-ending/1`, its process id and its start, until the next run starts. A wake of a resident of the whole computer SHALL wait for that process to go and then start the next, and SHALL NOT answer with it. Where it still runs after 30 seconds, the wake SHALL fail, naming its process id.
+
+#### Scenario: A resident that drains
+- **WHEN** a resident has closed its socket and still finishes its work, and a command wakes the resident
+- **THEN** the wake starts a new resident once the old one's process is gone
+
+#### Scenario: A restart in place
+- **WHEN** a resident ends its run and starts the next one in the same process
+- **THEN** `resident/ending` is gone, and a wake answers with that process
+
+#### Scenario: Another process with the number
+- **WHEN** `resident/ending` names a process id that a process with another start has now
+- **THEN** a wake waits for nothing
+
 ### Requirement: A resident of a user with no service manager says so
 
 Where the user has no service manager, as in a container, weir SHALL start the resident of the whole computer as the waker's child, in a session of its own, and the wake's answer SHALL say so and why. weir SHALL start it so in no other case.
